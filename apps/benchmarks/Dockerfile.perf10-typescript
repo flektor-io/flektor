@@ -1,4 +1,4 @@
-FROM rust:1.95.0-slim-bookworm AS native-build
+FROM rust:1.100.1-slim-bookworm AS native-build
 
 ARG FLEKTOR_SOURCE_COMMIT
 RUN apt-get update \
