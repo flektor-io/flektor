@@ -68,7 +68,7 @@ flektor-messaging = { workspace = true }
 flektor-contracts = { workspace = true, optional = true }
 futures = { workspace = true, optional = true }
 hex = { workspace = true, optional = true }
-lapin = { version = "3.7.2", default-features = false, features = ["rustls", "rustls-webpki-roots-certs"], optional = true }
+lapin = { version = "4.13.0", default-features = false, features = ["rustls", "rustls-webpki-roots-certs"], optional = true }
 metrics = { workspace = true, optional = true }
 quick-xml = { workspace = true, features = ["serialize"], optional = true }
 rdkafka = { workspace = true, optional = true }
