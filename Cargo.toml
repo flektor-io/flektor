@@ -199,7 +199,7 @@ zstd = "0.14"
 chrono-tz = "0.10.4"
 crc32fast = "1.5.5"
 percent-encoding = "2.3.2"
-quick-xml = "0.41.0"
+quick-xml = "0.42.0"
 unicode-normalization = "0.1.26"
 unicode-segmentation = "1.13.3"
 xxhash-rust = { version = "0.8.19", features = ["xxh64"] }
