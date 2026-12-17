@@ -19,12 +19,12 @@
     "check:supply-chain": "python3 ../../../scripts/internal/generate_console_supply_chain.py --check"
   },
   "dependencies": {
-    "preact": "11.2.0"
+    "preact": "11.3.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
-    "@types/node": "26.6.11",
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
     "typescript": "7.0.2",
-    "vite": "8.4.1"
+    "vite": "8.4.3"
   }
 }
