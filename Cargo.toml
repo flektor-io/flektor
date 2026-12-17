@@ -144,7 +144,7 @@ metrics = "0.24"
 http = "1"
 httpdate = "1"
 encoding_rs = "0.8.44"
-jsonwebtoken = { version = "11.1.0", default-features = false, features = ["aws_lc_rs"] }
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["aws_lc_rs"] }
 sqlparser = "0.63.0"
 prost = "0.14.4"
 prost-types = "0.14.4"
