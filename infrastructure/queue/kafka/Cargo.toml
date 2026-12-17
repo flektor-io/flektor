@@ -1,0 +1,64 @@
+[package]
+name = "flektor-infrastructure-queue-kafka"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Kafka-backed durable internal job queue for Flektor"
+publish = false
+autotests = false
+
+[features]
+default = []
+kafka = [
+    "dep:rdkafka",
+    "dep:rdkafka-sys",
+    "dep:sasl2-sys",
+    "rdkafka/tokio",
+    "rdkafka/ssl-vendored",
+    "rdkafka/sasl",
+    "flektor-contracts/metrics",
+]
+
+[lib]
+name = "flektor_queue_kafka"
+doctest = false
+
+[[test]]
+name = "kafka_queue"
+path = "tests/kafka_queue.rs"
+required-features = ["kafka"]
+
+[[test]]
+name = "kafka_ingress"
+path = "tests/kafka_ingress.rs"
+required-features = ["kafka"]
+
+[dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+flektor-contracts = { workspace = true }
+flektor-plugin-sdk.workspace = true
+flektor-host = { workspace = true, features = ["postgres"] }
+hex.workspace = true
+rdkafka = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio-util.workspace = true
+zeroize.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# The default librdkafka build invokes a POSIX configure script, so MSVC uses CMake.
+rdkafka-sys = { version = "4.10.0", default-features = false, features = ["cmake-build"], optional = true }
+sasl2-sys = { workspace = true, optional = true }
+
+[dev-dependencies]
+sqlx.workspace = true
+testcontainers-modules = { version = "0.15.0", features = ["kafka", "postgres"] }
+
+[lints]
+workspace = true

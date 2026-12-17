@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/capability-snapshot.schema.json",
+  "title": "Flektor Capability Snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocolVersion", "ports", "operators", "features"],
+  "properties": {
+    "protocolVersion": { "type": "string", "minLength": 1 },
+    "ports": { "type": "array", "items": { "$ref": "port-manifest.schema.json" } },
+    "operators": { "type": "array", "items": { "type": "object" } },
+    "features": { "type": "array", "items": { "type": "string" } },
+    "maxPayloadBytes": { "type": "integer", "minimum": 1 }
+  }
+}

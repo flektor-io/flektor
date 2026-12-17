@@ -1,0 +1,9 @@
+[package]
+name = "flektor-connector-guide"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+flektor-sdk = { version = "0.1", default-features = false, features = ["json-schema-derive"] }
+schemars = { version = "1.2.3", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }

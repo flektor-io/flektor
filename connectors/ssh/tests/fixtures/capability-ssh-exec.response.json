@@ -1,0 +1,16 @@
+{
+  "capabilityResponse": {
+    "exitCode": 0,
+    "stdout": "Linux",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false
+  },
+  "operatorOutput": {
+    "exitCode": 0,
+    "stdout": "Linux",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false
+  }
+}

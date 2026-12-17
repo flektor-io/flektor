@@ -1,0 +1,67 @@
+{
+  "name": "@flektor-io/typescript-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "packages/*"
+  ],
+  "overrides": {
+    "@apidevtools/json-schema-ref-parser": "15.3.6"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "bun scripts/generate-schema.ts && bun scripts/generate-catalog.ts && bun scripts/generate-contracts.ts && turbo run build",
+    "test": "bun scripts/generate-schema.ts && bun scripts/generate-catalog.ts && bun scripts/generate-contracts.ts && turbo run test",
+    "typecheck": "bun scripts/generate-schema.ts && bun scripts/generate-catalog.ts && bun scripts/generate-contracts.ts && turbo run typecheck",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "format:check": "biome ci .",
+    "generate": "bun scripts/generate-schema.ts && bun scripts/generate-catalog.ts && bun scripts/generate-contracts.ts",
+    "generate:wasm": "bun scripts/generate-wasm.ts",
+    "generate:wasm:decision-table": "bun scripts/generate-decision-table-wasm.ts",
+    "generate:wasm-kernel": "bun scripts/generate-wasm-kernel.ts",
+    "check:contracts": "bun scripts/check-contracts.ts",
+    "check:manifest": "python3 ../../scripts/internal/check_generated_manifest.py",
+    "check:contract-fixtures": "bun run generate && bun scripts/check-contract-fixtures.ts",
+    "check:packages": "bun scripts/check-package-visibility.ts",
+    "check:native-packages": "bun scripts/check-native-runtime-packages.ts",
+    "check:architecture": "bun scripts/check-architecture.ts",
+    "check:bundle-graph": "bun scripts/check-sdk-bundle-graph.ts",
+    "check:sdk": "bun scripts/check-sdk-package.ts",
+    "check:tarball": "bun scripts/check-sdk-tarball.ts",
+    "check:dts": "bun scripts/check-dts-baselines.ts",
+    "check:dependency-ranges": "bun scripts/check-dependency-ranges.ts",
+    "check:wasm:package": "bun scripts/check-packaged-wasm.ts",
+    "check:wasm:kernel:package": "bun scripts/check-kernel-wasm.ts",
+    "check:no-comments": "bun scripts/check-no-comments.ts",
+    "check:file-size": "bun scripts/check-file-size.ts",
+    "check:wasm": "bun scripts/check-wasm.ts",
+    "check:wasm:decision-table": "bun scripts/check-decision-table-wasm.ts",
+    "test:wasm": "bun run generate:wasm && bun run generate:wasm:decision-table && bun run check:wasm && bun run check:wasm:decision-table",
+    "test:wasm:decision-table": "bun run generate:wasm:decision-table && bun run check:wasm:decision-table",
+    "test:wasm:package": "bun run check:wasm:package",
+    "test:conformance": "bun test ./scripts/test-conformance.ts",
+    "test:conformance:code-worker": "bun --preload ./scripts/test-engine-preload.ts ./scripts/test-code-worker-e2e.ts",
+    "doctor": "bun scripts/doctor.ts",
+    "check": "bun run check:contracts && bun run check:manifest && bun run check:contract-fixtures && bun run check:packages && bun run check:native-packages && bun run check:architecture && bun run check:no-comments && bun run check:file-size && bun run build && bun run typecheck && bun run test && bun run test:conformance && bun run check:bundle-graph && bun run check:sdk && bun run check:tarball && bun run check:dts && bun run test:wasm:package && bun run check:wasm:kernel:package"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@bufbuild/protoc-gen-es": "^2.17.0",
+    "@connectrpc/protoc-gen-connect-es": "^1.7.0",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.11",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "json-schema-to-typescript": "^16.0.0",
+    "tsdown": "^0.23.8",
+    "typedoc": "0.28.20",
+    "turbo": "^2.11.13",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
+  },
+  "trustedDependencies": [
+    "koffi"
+  ]
+}

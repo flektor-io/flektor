@@ -1,0 +1,18 @@
+{
+  "diagnostics": [],
+  "digest": "sha256:682e6f14beab414a0a3ecb24c7e1f1767e9e6c64fd2040bc62d4d23d9d190dc1",
+  "entry": [
+    "start"
+  ],
+  "level": "structural",
+  "nodes": [
+    {
+      "dependsOn": [],
+      "effectClass": "pure",
+      "id": "start",
+      "operation": "core.mapping"
+    }
+  ],
+  "schemaVersion": 1,
+  "valid": true
+}

@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package flektor.workflow.v1;
+
+import "google/protobuf/struct.proto";
+
+message JsonRequest {
+  google.protobuf.Struct payload = 1;
+}
+
+message JsonReply {
+  google.protobuf.Struct payload = 1;
+  string error_code = 2;
+  string error_message = 3;
+}
+
+service RuntimeControlService {
+  rpc DrainWorker (JsonRequest) returns (JsonReply);
+  rpc GetWorker (JsonRequest) returns (JsonReply);
+  rpc HeartbeatWorker (JsonRequest) returns (JsonReply);
+  rpc ListPlacements (JsonRequest) returns (JsonReply);
+  rpc ListWorkers (JsonRequest) returns (JsonReply);
+  rpc RecoverStaleWorker (JsonRequest) returns (JsonReply);
+  rpc RegisterWorker (JsonRequest) returns (JsonReply);
+  rpc ResumeWorker (JsonRequest) returns (JsonReply);
+}

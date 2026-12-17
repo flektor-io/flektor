@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/readiness.schema.json",
+  "title": "Flektor Readiness",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ready", "phase", "reports", "errors"],
+  "properties": {
+    "ready": { "type": "boolean" },
+    "phase": { "enum": ["created", "starting", "ready", "draining", "closed"] },
+    "reports": { "type": "object", "additionalProperties": { "$ref": "runtime-health.schema.json" } },
+    "errors": { "type": "array", "items": { "type": "string" } }
+  }
+}

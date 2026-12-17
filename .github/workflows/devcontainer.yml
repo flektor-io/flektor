@@ -1,0 +1,27 @@
+name: Reproducible devcontainer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devcontainer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  development-environment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build pinned development image
+        run: docker build --file .devcontainer/Dockerfile --tag flektor-devcontainer:ci .
+      - name: Verify environment and stable suite in the container
+        run: >-
+          docker run --rm
+          --volume "$GITHUB_WORKSPACE:/workspace"
+          --workdir /workspace
+          flektor-devcontainer:ci
+          sh -c 'cargo fetch --locked && ./scripts/check.sh env && ./scripts/check.sh stable'

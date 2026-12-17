@@ -1,0 +1,640 @@
+{
+  "schema_version": 1,
+  "max_exceptions": 0,
+  "allowed_fields": [
+    "accepted",
+    "actual",
+    "actual_receipts",
+    "action",
+    "activation_id",
+    "alias",
+    "api_version",
+    "answer",
+    "authoring_digest",
+    "asset_name",
+    "available_from",
+    "base",
+    "boundary",
+    "byte_size",
+    "bytes",
+    "capability",
+    "category",
+    "client",
+    "column",
+    "column_name",
+    "code",
+    "code_to_graph",
+    "compressed_size",
+    "connector_id",
+    "count",
+    "decision_id",
+    "definition_id",
+    "depth",
+    "digest",
+    "edge_index",
+    "edges",
+    "entry_version",
+    "event",
+    "event_name",
+    "event_type",
+    "event_wakes",
+    "feature",
+    "execution_id",
+    "exp",
+    "expected",
+    "expected_remote_requests",
+    "expected_hash",
+    "expected_receipts",
+    "expected_simulation_status",
+    "expected_status",
+    "expected_workflow_id",
+    "field",
+    "found",
+    "from",
+    "graph_to_code",
+    "got",
+    "holder",
+    "host",
+    "handler",
+    "hydrated_bytes",
+    "id",
+    "index",
+    "items",
+    "jti",
+    "key_id",
+    "kid",
+    "kind",
+    "label",
+    "lane",
+    "lane_name",
+    "level",
+    "len",
+    "length",
+    "limit",
+    "lifecycle",
+    "location",
+    "major",
+    "max",
+    "max_bytes",
+    "max_depth",
+    "max_exclusive",
+    "max_fan_out",
+    "max_input_bytes",
+    "max_len",
+    "max_module_bytes",
+    "maximum",
+    "max_output_bytes",
+    "max_outputs",
+    "measured",
+    "message_type",
+    "min_inflight",
+    "minor",
+    "module_id",
+    "namespace",
+    "name",
+    "nbf",
+    "next_sequence",
+    "node",
+    "node_id",
+    "observed",
+    "offset",
+    "operation",
+    "operator",
+    "ordinal",
+    "outcome",
+    "owner_key",
+    "package_id",
+    "package_major",
+    "payload_bytes",
+    "patch",
+    "path",
+    "phase",
+    "permissions_hash",
+    "permission",
+    "platform",
+    "pointer",
+    "profile",
+    "profile_id",
+    "published",
+    "received",
+    "received_bytes",
+    "requested",
+    "requested_version",
+    "requested_from",
+    "revision",
+    "retry_after_ms",
+    "retryable",
+    "rule",
+    "run_id",
+    "rows",
+    "schema_version",
+    "scope",
+    "sequence",
+    "server",
+    "server_items",
+    "side",
+    "size",
+    "source_anchor",
+    "step",
+    "status",
+    "supported",
+    "surface",
+    "termination_kind",
+    "termination_status",
+    "target",
+    "target_size",
+    "target_triple",
+    "trigger_id",
+    "version",
+    "workflow_version",
+    "workflow_id",
+    "wit_package",
+    "wit_version",
+    "plugin_id",
+    "protocol",
+    "method",
+    "position",
+    "result_len",
+    "hash",
+    "number",
+    "min",
+    "redacted",
+    "first",
+    "duplicate",
+    "expected_access",
+    "hydration_observed",
+    "to",
+    "partition",
+    "tagged",
+    "asset_field",
+    "referenced_outputs",
+    "restore",
+    "shape",
+    "point",
+    "forbidden",
+    "received_name",
+    "package_key",
+    "required",
+    "resource",
+    "class",
+    "error_code",
+    "existing",
+    "pinned",
+    "children",
+    "child",
+    "last",
+    "bounds",
+    "reference",
+    "selector",
+    "timezone",
+    "wire",
+    "context",
+    "now",
+    "offloadable",
+    "sentinel_index",
+    "active_executions",
+    "active_leases",
+    "command_id",
+    "dependency",
+    "elements",
+    "event_index",
+    "from_version",
+    "in_flight",
+    "instance",
+    "to_version",
+    "transition",
+    "variable"
+  ],
+  "forbidden_fields": [
+    "authorization",
+    "body",
+    "cause",
+    "config",
+    "credential",
+    "diagnostics",
+    "endpoint",
+    "error",
+    "file_path",
+    "headers",
+    "installed_from",
+    "input",
+    "key",
+    "manifest_path",
+    "message",
+    "output",
+    "password",
+    "payload",
+    "query",
+    "reason",
+    "request",
+    "report",
+    "response",
+    "secret",
+    "secrets",
+    "source",
+    "sql",
+    "stderr",
+    "stdout",
+    "token",
+    "url",
+    "absolute_path",
+    "value"
+  ],
+  "string_error_boundaries": [
+    {
+      "path": "apps/benchmarks/benches/ipc_benchmark.rs",
+      "functions": [
+        "blob_hydration_measurement",
+        "blob_offload_measurement",
+        "connect",
+        "main",
+        "measure_queue_lane",
+        "measure_remote_blob_lanes",
+        "measure_stream_lane",
+        "measure_unary_lane",
+        "profile_remote_blob_lane",
+        "profile_streaming_lane",
+        "profile_unary_lane",
+        "spawn_connect_server",
+        "spawn_tonic_server",
+        "tonic",
+        "tonic_message_limit_probe"
+      ],
+      "reason": "Benchmark setup and measurements return text only to the benchmark process so failed samples become readable harness failures."
+    },
+    {
+      "path": "apps/cli/src/local.rs",
+      "functions": [
+        "invoke",
+        "origin_rule_from_str",
+        "session_scope_credential"
+      ],
+      "reason": "Local CLI command and origin parsing errors are displayed to the operator at the command boundary."
+    },
+    {
+      "path": "apps/cli/src/operations/mod.rs",
+      "functions": [
+        "parse_json_path"
+      ],
+      "reason": "Operation argument parsing returns a human-readable diagnostic directly to the CLI boundary."
+    },
+    {
+      "path": "apps/cli/src/output.rs",
+      "functions": [
+        "parse_json_path"
+      ],
+      "reason": "Output selection parsing returns a human-readable diagnostic directly to the CLI boundary."
+    },
+    {
+      "path": "apps/loopback/src/admin.rs",
+      "functions": [
+        "new"
+      ],
+      "reason": "The loopback admin adapter formats configuration failures for the local service startup boundary."
+    },
+    {
+      "path": "apps/loopback/src/bin/conformance-host.rs",
+      "functions": [
+        "parse_origin"
+      ],
+      "reason": "Conformance host command-line parsing reports invalid origins directly to its process boundary."
+    },
+    {
+      "path": "apps/loopback/src/bin/direct_runtime_campaign.rs",
+      "functions": [
+        "build_runtime",
+        "config_from_args",
+        "generate",
+        "load",
+        "main",
+        "parse",
+        "parse",
+        "parse_f64",
+        "parse_u64",
+        "parse_usize",
+        "register_workflow",
+        "run",
+        "run_repetition",
+        "validate",
+        "workflow_digest",
+        "workflow_document",
+        "write_jsonl",
+        "write_markdown"
+      ],
+      "reason": "Campaign parsing, setup, and artifact helpers return diagnostics to the standalone campaign process boundary."
+    },
+    {
+      "path": "apps/loopback/src/bin/flektor-engine-host.rs",
+      "functions": [
+        "activation_stream_with_commands",
+        "authenticate",
+        "invoke"
+      ],
+      "reason": "These methods adapt worker and authenticator protocol errors into the loopback transport boundary."
+    },
+    {
+      "path": "apps/loopback/src/host_operators.rs",
+      "functions": [
+        "encoded_schema_version",
+        "parse_host_operators",
+        "registration",
+        "validate"
+      ],
+      "reason": "Host operator manifest validation is a configuration boundary whose diagnostics are returned to the CLI host process."
+    },
+    {
+      "path": "apps/loopback/src/lib.rs",
+      "functions": [
+        "bind"
+      ],
+      "reason": "Listener binding errors are returned to the loopback service startup boundary."
+    },
+    {
+      "path": "apps/playground/src/harness/connector_testkit.rs",
+      "functions": [
+        "assert_interactions"
+      ],
+      "reason": "The testkit returns assertion text to scenario tests so failures identify mismatched mock interactions."
+    },
+    {
+      "path": "apps/playground/src/harness/runtime.rs",
+      "functions": [
+        "contractual_hashes",
+        "document",
+        "drain",
+        "events",
+        "new",
+        "snapshot",
+        "start",
+        "start_with_options",
+        "wake"
+      ],
+      "reason": "Runtime harness helpers return setup and assertion diagnostics directly to playground tests."
+    },
+    {
+      "path": "apps/playground/src/scenarios/mod.rs",
+      "functions": [
+        "validate_catalog"
+      ],
+      "reason": "Scenario catalog validation returns authoring diagnostics to the playground test harness."
+    },
+    {
+      "path": "apps/playground/src/tutorials.rs",
+      "functions": [
+        "compile_example",
+        "validate_catalog_examples"
+      ],
+      "reason": "Tutorial compilation helpers return readable document diagnostics to the tutorial verification harness."
+    },
+    {
+      "path": "connectors/cache/src/fingerprint.rs",
+      "functions": [
+        "collect_path",
+        "fingerprint",
+        "hash_file",
+        "read_children",
+        "validate"
+      ],
+      "reason": "The connector cache API reports input, filesystem, and hashing failures at its standalone provider boundary."
+    },
+    {
+      "path": "engine/host-api/src/domain/workflow/canonical_document.rs",
+      "functions": [
+        "into_canonical"
+      ],
+      "reason": "Canonicalization returns authoring diagnostics that are rendered at the workflow document boundary."
+    },
+    {
+      "path": "engine/host-api/src/domain/workflow/document/canonicalize.rs",
+      "functions": [
+        "canonicalize_document"
+      ],
+      "reason": "Canonicalization diagnostics are converted into serde or authoring errors without error-class branching."
+    },
+    {
+      "path": "engine/host-api/src/domain/workflow/document/model.rs",
+      "functions": [
+        "canonicalize_authoring",
+        "guard_canonical_shape",
+        "guard_input_size",
+        "guard_shape"
+      ],
+      "reason": "Document size and shape diagnostics are rendered at JSON, YAML, or authoring boundaries."
+    },
+    {
+      "path": "engine/runtime/src/execute/inline.rs",
+      "functions": [
+        "run_inline_body",
+        "run_inline_body_with_environment",
+        "run_inline_node",
+        "run_inline_node_outcome"
+      ],
+      "reason": "Inline execution errors are displayed as node failure text; control flow branches on RunOutcome and typed CoreError before this projection."
+    },
+    {
+      "path": "engine/runtime/src/local/node_execution.rs",
+      "functions": [
+        "resolve_event_suspend",
+        "resolve_promise_composition_suspend",
+        "resolve_promise_suspend",
+        "resolve_suspend_locally",
+        "resolve_suspend_locally_with_timeout",
+        "resolve_timer_suspend"
+      ],
+      "reason": "Local suspension failures are projected into node failure display text; durable scheduling decisions use typed port and Core errors."
+    },
+    {
+      "path": "hosting/src/embedded_host.rs",
+      "functions": [
+        "configure_control_identity_verifier",
+        "configure_scope_credentials",
+        "drain",
+        "from_runtime",
+        "from_runtime_unstarted",
+        "from_runtime_with_admin_control",
+        "from_runtime_with_admission",
+        "from_runtime_with_archive_control",
+        "from_runtime_with_broker",
+        "from_runtime_with_options",
+        "from_runtime_with_profile",
+        "from_runtime_with_profile_unstarted",
+        "from_runtime_with_schedule_control",
+        "from_runtime_with_visibility_identity_verifier",
+        "from_runtime_with_visibility_query",
+        "new",
+        "shutdown",
+        "start_batch_recovery_dispatcher",
+        "validate",
+        "validate_token",
+        "with_http_remote_resolver",
+        "with_port_bridge"
+      ],
+      "reason": "Embedded Host construction and lifecycle methods expose readable startup and shutdown diagnostics through the Host API boundary."
+    },
+    {
+      "path": "hosting/src/embedded_host/batch_recovery_dispatch.rs",
+      "functions": [
+        "spawn"
+      ],
+      "reason": "Dispatcher startup errors are returned to the Host lifecycle boundary."
+    },
+    {
+      "path": "hosting/src/embedded_host/schedules/dispatch.rs",
+      "functions": [
+        "spawn"
+      ],
+      "reason": "Schedule dispatcher startup errors are returned to the Host lifecycle boundary."
+    },
+    {
+      "path": "hosting/src/embedded_host/scope_credentials.rs",
+      "functions": [
+        "static_token",
+        "validate_grants",
+        "verified_identity"
+      ],
+      "reason": "Credential and grant parsing errors are returned to the Host authentication boundary."
+    },
+    {
+      "path": "hosting/src/host/config.rs",
+      "functions": [
+        "validate"
+      ],
+      "reason": "Host configuration validation returns a diagnostic to the public builder boundary."
+    },
+    {
+      "path": "plugins/api/src/api/plugin_protocol.rs",
+      "functions": [
+        "validate",
+        "validate"
+      ],
+      "reason": "Neutral plugin manifest validation returns a readable contract diagnostic to the plugin integration boundary."
+    },
+    {
+      "path": "hosting/src/plugin_host/wasm.rs",
+      "functions": [
+        "clock_now",
+        "filesystem_read",
+        "network_request",
+        "resolve_headers",
+        "secret_get"
+      ],
+      "reason": "Wasm host imports implement WIT result strings as the ABI boundary required by the guest contract."
+    },
+    {
+      "path": "hosting/src/plugin_host/wasm/configuration.rs",
+      "functions": [
+        "authorize",
+        "authorize_with_headers",
+        "get",
+        "get_for_organization",
+        "read",
+        "request",
+        "request_with_headers",
+        "validate",
+        "validate",
+        "validates"
+      ],
+      "reason": "Wasm capability calls preserve string errors required by WIT and configuration-provider ABI contracts."
+    },
+    {
+      "path": "sdk/rust/src/adapters/service/conformance.rs",
+      "functions": [
+        "range",
+        "run_artifact",
+        "run_backpressure",
+        "run_cdc",
+        "run_codec",
+        "run_commands",
+        "run_etl",
+        "run_fault",
+        "run_future",
+        "run_limits",
+        "run_negotiate",
+        "run_profile",
+        "run_replay",
+        "run_suspend",
+        "run_wire",
+        "validate_provenance",
+        "validate_secrets"
+      ],
+      "reason": "Conformance fixture handlers return human-readable case diagnostics to the SDK conformance service boundary."
+    },
+    {
+      "path": "sdk/rust/src/client/mod.rs",
+      "functions": [
+        "into_i64",
+        "into_u64"
+      ],
+      "reason": "These helpers return serde deserialization text for malformed protobuf integer fields at the client wire boundary."
+    },
+    {
+      "path": "sdk/rust/src/host/internal.rs",
+      "functions": [
+        "activation_stream_with_commands",
+        "authenticate",
+        "invoke"
+      ],
+      "reason": "These implementations adapt worker and authenticator string-error contracts at the SDK Host transport boundary."
+    },
+    {
+      "path": "hosting/src/transport_impl/capability_service.rs",
+      "functions": [
+        "new",
+        "serve_capability_provider"
+      ],
+      "reason": "Capability service errors are rendered into transport status and server startup boundaries."
+    },
+    {
+      "path": "hosting/src/transport_impl/engine_service.rs",
+      "functions": [
+        "activation_stream",
+        "activation_stream_with_commands",
+        "authenticate",
+        "authenticate",
+        "duplex_stream",
+        "invoke",
+        "invoke_with_context",
+        "next_stream_item",
+        "remaining_duration",
+        "stream",
+        "with_contract_digest",
+        "with_limits"
+      ],
+      "reason": "Engine service errors are translated to protocol status or stream termination text at the authenticated transport boundary."
+    },
+    {
+      "path": "hosting/src/transport_impl/engine_service/engine_worker.rs",
+      "functions": [
+        "admit",
+        "admit",
+        "admit",
+        "admit_for_engine",
+        "admit_for_engine",
+        "admit_with_engine_identity",
+        "goodbye",
+        "goodbye",
+        "heartbeat",
+        "heartbeat"
+      ],
+      "reason": "Worker admission and lifecycle errors implement protocol-facing transport contracts."
+    },
+    {
+      "path": "hosting/src/transport_impl/engine_service/engine_worker/broker.rs",
+      "functions": [
+        "register",
+        "register_with_deployment_build",
+        "with_engine_identity"
+      ],
+      "reason": "Broker registration errors are converted at the worker transport boundary."
+    },
+    {
+      "path": "hosting/src/transport_impl/engine_service/execution_client.rs",
+      "functions": [
+        "activation_stream_with_commands",
+        "invoke",
+        "invoke_with_context"
+      ],
+      "reason": "Execution client failures are adapted into transport status and stream contracts."
+    }
+  ]
+}

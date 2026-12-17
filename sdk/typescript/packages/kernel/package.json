@@ -1,0 +1,38 @@
+{
+  "name": "@flektor-io/kernel",
+  "version": "0.1.0",
+  "private": false,
+  "license": "MIT",
+  "description": "Host-free Flektor workflow interpreter for JavaScript and TypeScript",
+  "repository": "https://github.com/flektor-io/flektor",
+  "homepage": "https://github.com/flektor-io/flektor",
+  "bugs": {
+    "email": "dylanbarbona97@gmail.com"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "bun run --cwd ../types build && bun run --cwd ../core build && bunx --no-install --bun tsdown && bun ../../scripts/package-wasm.ts kernel",
+    "test": "bun test --preload ../../scripts/test-engine-preload.ts",
+    "typecheck": "bunx --no-install --bun tsc -p tsconfig.json",
+    "check:wasm": "bun ../../scripts/check-kernel-wasm.ts"
+  },
+  "devDependencies": {
+    "@flektor-io/core": "workspace:*",
+    "@flektor-io/types": "workspace:*"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "record": {
+    "schemaVersion": 1,
+    "binding": {
+      "scope": {
+        "organizationId": "org",
+        "projectId": "orders",
+        "environment": "production"
+      },
+      "bindingId": "orders-source",
+      "sourceKind": "queue",
+      "topic": "orders.created",
+      "revision": 1,
+      "target": {
+        "kind": "event_wait",
+        "eventName": "order.created",
+        "correlationKey": "order-1",
+        "catalogDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "enabled": true
+    },
+    "status": "active"
+  }
+}

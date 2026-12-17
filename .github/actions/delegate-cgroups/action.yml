@@ -1,0 +1,21 @@
+name: Delegate cgroups v2 to the runner user
+description: Provision the writable cgroup subtree that the Linux process sandbox (Shell connector and plugin sidecars) requires, so its tests run unprivileged on a hosted runner.
+
+runs:
+  using: composite
+  steps:
+    - name: Provision /sys/fs/cgroup/flektor
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        root=/sys/fs/cgroup
+        echo "cgroup filesystem: $(stat -fc %T "$root")"
+        echo "root controllers: $(cat "$root/cgroup.controllers")"
+        echo "root subtree_control: $(cat "$root/cgroup.subtree_control")"
+        sudo sh -c "echo '+cpu +memory +pids' > '$root/cgroup.subtree_control'" || true
+        sudo mkdir -p "$root/flektor"
+        sudo sh -c "echo '+cpu +memory +pids' > '$root/flektor/cgroup.subtree_control'"
+        sudo chown -R "$(id -u):$(id -g)" "$root/flektor"
+        sudo chown "$(id -u):$(id -g)" "$root/cgroup.procs"
+        echo "flektor subtree_control: $(cat "$root/flektor/cgroup.subtree_control")"
+        echo "FLEKTOR_PLUGIN_CGROUP_ROOT=$root/flektor" >> "$GITHUB_ENV"

@@ -1,0 +1,63 @@
+[package]
+name = "flektor-connector-data-plane-provider"
+version.workspace = true
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/flektor-io/flektor"
+description = "Host-owned data-plane provider for Flektor"
+publish = false
+[features]
+default = []
+data-plane-postgres = [
+    "dep:flektor-host",
+    "dep:flektor-contracts",
+    "dep:futures",
+    "flektor-plugin-sdk/json-schema",
+    "dep:hex",
+    "dep:metrics",
+    "dep:chrono",
+    "dep:serde",
+    "dep:sha2",
+    "dep:sqlx",
+    "dep:url",
+    "dep:zeroize",
+    "flektor-host/host-support",
+    "sqlx/postgres",
+    "sqlx/json",
+    "sqlx/chrono",
+    "sqlx/tls-rustls-ring-webpki",
+]
+
+[dependencies]
+flektor-plugin-sdk.workspace = true
+async-trait = "0.1"
+flektor-data-plane = { workspace = true }
+flektor-host = { workspace = true, optional = true, features = ["plugin-host"] }
+flektor-contracts = { workspace = true, optional = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, default-features = false, features = ["macros", "rt", "time"] }
+futures = { workspace = true, optional = true }
+hex = { workspace = true, optional = true }
+metrics = { workspace = true, optional = true }
+chrono = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+sqlx = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
+
+[dev-dependencies]
+flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+testcontainers-modules = { version = "0.15.0", features = ["postgres"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flektor-host = { workspace = true, features = ["plugin-host"] }
+
+[[bin]]
+name = "flektor-data-plane-sidecar"
+path = "src/bin/sidecar.rs"
+
+[lints]
+workspace = true

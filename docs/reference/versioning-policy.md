@@ -1,0 +1,103 @@
+# Versioning policy
+
+Flektor's first public release establishes the supported API and contract baseline. Pre-release
+implementation details and unpublished package shapes are not compatibility commitments. The
+release contains only the supported Rust and TypeScript SDKs, Plugin SDK, and declared Host,
+connector, and CLI artifacts.
+
+The first registry release of the Rust SDK, Plugin SDK, and TypeScript SDK is `0.1.0`; the
+versioned contract bundle remains `contracts/1.0.0`. During the 0.x series, compatible additions
+increment the minor version, compatible fixes increment the patch version, and incompatible changes
+may increment the minor version. After 1.0, incompatible public API changes require a major version.
+The Plugin SDK may be versioned independently. The contract bundle uses its own `contractVersion`
+because wire and persisted contracts have separate gates.
+
+The implementation-facing contract map is in [feature 24](../features/24-versioning-compatibility-and-contracts.md).
+
+## Support rings
+
+Every release states which capabilities belong to each support ring. The checked inventory covers
+connector packages, SDK capability rows, Rust features, TypeScript exports and transitional packages,
+operator kinds, and versioned contract files. The generated [feature status](status.md) is the
+human-readable view of the current contract inventory.
+
+| Ring | Compatibility promise |
+| --- | --- |
+| Core | Follows the owning package's versioning rules and feature 24 contract compatibility. During 0.x, breaking API changes may use a minor version; after 1.0 they require a major version. |
+| Extended | Compatible within a minor series, with documented limits and a migration note for minor-version changes. |
+| Incubating | No compatibility promise; capabilities may change or be removed in any release. Rust features use `unstable-*` and TypeScript SDK paths use `./unstable/*`. |
+
+Promote an Incubating capability only after the owner records the decision in its RFC, the capability
+has the real-provider evidence required by REL-00 V3, user documentation, and conformance coverage.
+Update the canonical ring inventory and release statement in the same change. The ring labels describe
+compatibility support; they do not claim availability for every target or deployment profile.
+
+The authoritative package versions are listed in [RELEASE.md](../../RELEASE.md). The release
+preparation and publication steps are in the [release checklist](../releasing/README.md).
+
+## Maintenance and security support
+
+Flektor currently has one maintainer and no second regular reviewer with merge rights or backup
+release signer. This single-maintainer continuity risk is explicitly accepted for the current
+release programme and should be considered by adopters. General questions have no committed
+response time.
+
+Security reports follow the response expectations and reporting routes in [SECURITY.md](../../SECURITY.md):
+acknowledgment within 3 business days and an initial assessment within 10 business days. The route is
+GitHub private vulnerability reporting when enabled, or `SECURITY_CONTACT` as the fallback. The
+private reporting setting and monitored fallback contact are not yet verified or provisioned;
+repository administration must configure them before the first registry release.
+
+## Compatibility baselines
+
+| Surface | Source of truth | Validation |
+| --- | --- | --- |
+| `flektor-contracts`, `flektor-plugin-sdk`, `flektor-core`, `flektor-runtime`, `flektor-host`, and `flektor-sdk` public Rust APIs | `api/public-api/` | `./scripts/check.sh api` |
+| Rust API compatibility | `api/compatibility-baseline.json` (`baseline`) and `api/semver-baseline.txt` | `./scripts/check.sh semver` |
+| Protobuf compatibility | `api/compatibility-baseline.json` (`protocolBaseline`) | `./scripts/check.sh proto-breaking` |
+| Wire and serialized contracts | `contracts/1.0.0/` | `./scripts/check.sh contracts` |
+| Core and Wasm ABI catalog | `contracts/1.0.0/sdk-abi.json` | `./scripts/check.sh contracts` |
+
+Review changes to feature defaults, trait requirements, re-exports, stable errors, canonical hashes,
+persisted state, protobuf, WIT, C ABI, generated SDK output, and contract schemas as compatibility-
+sensitive. Run the gate for every affected surface. `./scripts/check.sh gates-selftest` verifies
+that public Rust API changes are rejected by the API baseline.
+
+Before the first publication, `proto-breaking` compares its three modules to the reviewed
+pre-publication protocol checkpoint while Rust SemVer compares with the initial Rust API commit.
+The current protocol checkpoint records the approved draft Control changes in feature 24. The Rust
+SemVer comparison prints an explicit skip because there is no released API; `api` still checks the
+frozen Rust snapshots. After a release is public, update both manifest references and the Rust API
+reference file in a reviewed follow-up commit so both compatibility gates use that release's
+immutable `vX.Y.Z` tag. For the first release, both baselines must become `v0.1.0` before preparing
+another release. The release workflow checks that a tag matches the manifest; it never guesses a
+local branch or silently substitutes another baseline.
+
+The Rust ABI is not stable. Flektor does not hot-load Rust libraries. Binary plugins cross the
+sidecar protocol; Wasm plugins cross the component protocol. Host contracts compiled into
+`flektor-sdk` are composed statically.
+
+## Deprecation and breaking changes
+
+Prefer additive changes. Before removing a public API after publication, mark it deprecated and
+document the planned removal in the generated changelog. Keep it for at least one minor release and
+60 days, whichever is longer. Remove it only in a major release.
+
+Do not add a second reader or legacy alias for persisted formats without an explicit compatibility
+requirement. A breaking format change needs a major release, a focused migration strategy, and a
+test that proves the unsupported format fails clearly. Runtime migration features, where provided,
+are separate product behavior and do not imply general compatibility with pre-release APIs.
+
+## Changelog and commits
+
+`CHANGELOG.md` is generated from Conventional Commits and verified against release tags. The untagged
+`0.1.0` section is the initial release candidate. Do not edit it by
+hand or add an `Unreleased` section. Preview pending changes with
+`./scripts/check.sh changelog --unreleased`; generate a release section with
+`./scripts/check.sh changelog --release X.Y.Z`. The checker validates the generated sections
+against commit history.
+
+Use commit types `feat`, `fix`, `perf`, `refactor`, `docs`, `build`, `ci`, `test`, and `chore`. Keep
+the subject at or below 72 characters, start it with a lowercase imperative, and omit the trailing
+period. Mark incompatible changes with `!` or a `BREAKING CHANGE:` footer. Write commit messages in
+English.

@@ -1,0 +1,369 @@
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "internal"))
+
+from release_versioning import ReleaseVersionError, ReleaseVersions, VersionMapping
+from release_notes_builder import ReleaseNotesBuilder
+from release_test_support import ReleaseRepositoryFixture
+
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+
+
+class ReleaseVersionsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.repository = ReleaseRepositoryFixture()
+        self.versions = ReleaseVersions(self.repository.root)
+
+    def tearDown(self) -> None:
+        self.repository.cleanup()
+
+    def test_check_reports_the_manifest_whose_version_differs(self) -> None:
+        # Arrange
+        mismatches = (
+            ("Cargo.toml", 'version = "1.2.3"', 'version = "1.3.0"'),
+            (
+                "sdk/typescript/packages/sdk/package.json",
+                '"version": "1.2.3"',
+                '"version": "1.3.0"',
+            ),
+        )
+        observed_errors = []
+
+        # Act
+        for relative_path, current, replacement in mismatches:
+            path = self.repository.root / relative_path
+            before = path.read_text(encoding="utf-8")
+            path.write_text(before.replace(current, replacement, 1), encoding="utf-8")
+            observed_errors.append((relative_path, self.versions.check()))
+            path.write_text(before, encoding="utf-8")
+
+        # Assert
+        for relative_path, errors in observed_errors:
+            with self.subTest(path=relative_path):
+                if relative_path == "Cargo.toml":
+                    self.assertTrue(any("version group sdk" in error for error in errors))
+                else:
+                    self.assertTrue(
+                        any(relative_path in error and "1.3.0" in error for error in errors)
+                    )
+
+    def test_check_rejects_a_tag_that_does_not_match_the_version(self) -> None:
+        # Arrange
+        tag = "v1.2.4"
+
+        # Act
+        errors = self.versions.check(tag=tag)
+
+        # Assert
+        self.assertTrue(
+            any(
+                "v1.2.4" in error and "flektor-sdk" in error and "1.2.3" in error
+                for error in errors
+            )
+        )
+
+    def test_check_rejects_a_workspace_dependency_version_mismatch(self) -> None:
+        # Arrange
+        path = self.repository.root / "Cargo.toml"
+        path.write_text(
+            path.read_text().replace(
+                'flektor-sdk = { path = "sdk/rust", version = "1.2.3" }',
+                'flektor-sdk = { path = "sdk/rust", version = "1.2.4" }',
+            ),
+            encoding="utf-8",
+        )
+
+        # Act
+        errors = self.versions.check()
+
+        # Assert
+        self.assertTrue(
+            any("workspace.dependencies.flektor-sdk.version" in error for error in errors)
+        )
+
+    def test_only_plugin_contract_is_independently_versioned(self) -> None:
+        # Arrange
+        self.versions.set_product("flektor-plugin-sdk", "1.3.0")
+        with self.assertRaisesRegex(ReleaseVersionError, "not registered exactly once"):
+            self.versions.set_product("flektor-contracts", "1.1.0")
+
+        # Act
+        errors = self.versions.check(tag="v1.2.3")
+
+        # Assert
+        self.assertEqual(errors, [])
+        self.assertIn(
+            'version = "1.3.0"',
+            (self.repository.root / "plugins/api/Cargo.toml").read_text(),
+        )
+        self.assertIn('flektor-contracts = { path = "engine/host-api", version = "1.2.3" }',
+                      (self.repository.root / "Cargo.toml").read_text())
+
+    def test_independent_contract_dependency_version_must_match_its_artifact(self) -> None:
+        # Arrange
+        self.versions.set_product("flektor-plugin-sdk", "1.3.0")
+        path = self.repository.root / "Cargo.toml"
+        contents = path.read_text(encoding="utf-8")
+        path.write_text(
+            contents.replace(
+                'flektor-plugin-api = { package = "flektor-plugin-sdk", path = "plugins/api", version = "1.3.0" }',
+                'flektor-plugin-api = { package = "flektor-plugin-sdk", path = "plugins/api", version = "1.2.3" }',
+            ),
+            encoding="utf-8",
+        )
+
+        # Act
+        errors = self.versions.check()
+
+        # Assert
+        self.assertTrue(any("flektor-plugin-sdk requires 1.3.0" in error for error in errors))
+
+    def test_check_requires_the_published_sdk_workspace_dependency(self) -> None:
+        # Arrange
+        path = self.repository.root / "Cargo.toml"
+        contents = path.read_text(encoding="utf-8")
+        path.write_text(
+            contents.replace(
+                'flektor-sdk = { path = "sdk/rust", version = "1.2.3" }\n',
+                "",
+            ),
+            encoding="utf-8",
+        )
+
+        # Act
+        errors = self.versions.check()
+
+        # Assert
+        self.assertTrue(
+            any(
+                "required selector workspace.dependencies.flektor-sdk.version" in error
+                for error in errors
+            )
+        )
+
+    def test_set_updates_every_manifest_and_nothing_else(self) -> None:
+        # Arrange
+        unrelated_path = self.repository.root / "unrelated.txt"
+        unrelated_path.write_text("keep\n", encoding="utf-8")
+
+        # Act
+        changes = self.versions.set("2.0.0")
+
+        # Assert
+        self.assertEqual(len(changes), 3)
+        self.assertEqual(self.versions.check(), [])
+        self.assertIn('version = "2.0.0"', (self.repository.root / "Cargo.toml").read_text())
+        self.assertIn('serde = { version = "1"', (self.repository.root / "Cargo.toml").read_text())
+        self.assertEqual(unrelated_path.read_text(encoding="utf-8"), "keep\n")
+        contract = self.repository.root / "contracts/1.0.0/contract-baseline.json"
+        self.assertEqual(
+            json.loads(contract.read_text(encoding="utf-8"))["contractVersion"],
+            "1.0.0",
+        )
+
+    def test_set_cli_prints_the_manifest_diff(self) -> None:
+        # Arrange
+        script = REPOSITORY_ROOT / "scripts/internal/release_version.py"
+
+        # Act
+        result = subprocess.run(
+            [sys.executable, str(script), "--set", "2.0.0", "--root", str(self.repository.root)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+        # Assert
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Cargo.toml", result.stdout)
+        self.assertIn('-version = "1.2.3"', result.stdout)
+        self.assertIn('+version = "2.0.0"', result.stdout)
+
+    def test_first_release_alias_checks_the_initial_version(self) -> None:
+        # Arrange
+        self.versions.set("0.1.0")
+        script = REPOSITORY_ROOT / "scripts/internal/release_version.py"
+
+        # Act
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(script),
+                "--check",
+                "--tag",
+                "v0.1.0",
+                "--first-release",
+                "--root",
+                str(self.repository.root),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+        # Assert
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Release manifests agree on 0.1.0.", result.stdout)
+
+    def test_registry_rejects_a_selector_that_the_checker_does_not_implement(self) -> None:
+        # Arrange
+        registry = self.repository.root / "scripts/internal/release-manifests.json"
+        contents = json.loads(registry.read_text(encoding="utf-8"))
+        typescript = next(item for item in contents["manifests"] if item["kind"] == "npm")
+        typescript["selector"] = "release.version"
+        registry.write_text(json.dumps(contents), encoding="utf-8")
+
+        # Act
+        errors = self.versions.registry_errors()
+
+        # Assert
+        self.assertTrue(
+            any("release.version" in error and "npm selector" in error for error in errors)
+        )
+
+    def test_set_is_atomic_and_rolls_back_on_a_write_failure(self) -> None:
+        # Arrange
+        paths = [
+            self.repository.root / relative_path
+            for relative_path in ("Cargo.toml", "sdk/typescript/packages/sdk/package.json")
+        ]
+        before = {path: path.read_bytes() for path in paths}
+        original_replace = os.replace
+        replace_count = 0
+
+        def fail_once(source: str | os.PathLike[str], target: str | os.PathLike[str]) -> None:
+            nonlocal replace_count
+            replace_count += 1
+            if replace_count == 2:
+                raise OSError("simulated replacement failure")
+            original_replace(source, target)
+
+        # Act
+        with patch("atomic_manifest_writer.os.replace", side_effect=fail_once):
+            with self.assertRaises(ReleaseVersionError):
+                self.versions.set("2.0.0")
+
+        # Assert
+        self.assertGreaterEqual(replace_count, 3)
+        self.assertEqual({path: path.read_bytes() for path in paths}, before)
+
+    def test_invalid_version_modifies_no_file(self) -> None:
+        # Arrange
+        paths = [
+            self.repository.root / relative_path
+            for relative_path in ("Cargo.toml", "sdk/typescript/packages/sdk/package.json")
+        ]
+        before = {path: path.read_bytes() for path in paths}
+
+        # Act
+        with self.assertRaises(ReleaseVersionError):
+            self.versions.set("v2.0")
+
+        # Assert
+        self.assertEqual({path: path.read_bytes() for path in paths}, before)
+
+    def test_first_release_requires_zero_point_one_without_legacy_guides(self) -> None:
+        # Arrange
+        current_errors = self.versions.check(first_release=True)
+        self.versions.set("0.1.0")
+        initial_version_errors = self.versions.check(first_release=True)
+        self.versions.set("0.2.0")
+
+        # Act
+        wrong_first_version_errors = self.versions.check(first_release=True)
+        changelog_path = self.repository.root / "CHANGELOG.md"
+        changelog_path.write_text(
+            "# Changelog\n\n## 0.2.0\n\nNo migration link.\n",
+            encoding="utf-8",
+        )
+        release_notes = ReleaseNotesBuilder(self.repository.root).render("0.2.0")
+
+        # Assert
+        self.assertTrue(any("must use version 0.1.0" in error for error in current_errors))
+        self.assertEqual(initial_version_errors, [])
+        self.assertTrue(
+            any("must use version 0.1.0" in error for error in wrong_first_version_errors)
+        )
+        self.assertNotIn("migration guide", release_notes.lower())
+
+    def test_manifest_list_covers_every_published_product_and_paths_exist(self) -> None:
+        # Arrange
+        versions = ReleaseVersions(REPOSITORY_ROOT)
+
+        # Act
+        errors = versions.registry_errors()
+
+        # Assert
+        self.assertEqual(errors, [])
+
+    def test_vendored_cargo_packages_are_not_first_party_release_products(self) -> None:
+        # Arrange
+        manifest = self.repository.root / "vendor/polars-arrow/Cargo.toml"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(
+            '[package]\nname = "polars-arrow"\nversion = "0.55.2"\n',
+            encoding="utf-8",
+        )
+
+        # Act
+        errors = self.versions.registry_errors()
+
+        # Assert
+        self.assertEqual(errors, [])
+
+    def test_release_version_updates_only_stable_products_and_workspace_dependencies(self) -> None:
+        # Arrange
+        cargo_manifest = self.repository.root / "Cargo.toml"
+        plugin_manifest = self.repository.root / "plugins/api/Cargo.toml"
+
+        # Act
+        changes = self.versions.set("1.2.4")
+        errors = self.versions.check()
+
+        # Assert
+        self.assertEqual(errors, [])
+        self.assertEqual(sum(1 for change in changes if change.path == cargo_manifest), 1)
+        self.assertEqual(
+            {(change.path.relative_to(self.repository.root)).as_posix() for change in changes},
+            {
+                "Cargo.toml",
+                "plugins/api/Cargo.toml",
+                "sdk/typescript/packages/sdk/package.json",
+            },
+        )
+        self.assertIn('version = "1.2.4"', plugin_manifest.read_text())
+
+    def test_check_finds_a_published_manifest_that_is_not_registered(self) -> None:
+        # Arrange
+        unknown = self.repository.root / "extra/Cargo.toml"
+        unknown.parent.mkdir(parents=True)
+        unknown.write_text(
+            '[package]\nname = "extra-product"\nversion = "1.2.3"\n',
+            encoding="utf-8",
+        )
+        extra_npm = self.repository.root / "sdk/typescript/packages/extra/package.json"
+        extra_npm.parent.mkdir(parents=True)
+        extra_npm.write_text(
+            '{"name":"@flektor-io/extra","version":"1.2.3","private":false}\n',
+            encoding="utf-8",
+        )
+
+        # Act
+        errors = self.versions.check()
+
+        # Assert
+        self.assertTrue(any("extra/Cargo.toml" in error for error in errors))
+        self.assertTrue(any("extra/package.json" in error for error in errors))
+
+
+if __name__ == "__main__":
+    unittest.main()

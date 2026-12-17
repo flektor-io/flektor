@@ -1,0 +1,18 @@
+{
+  "capabilityResponse": {
+    "artifact": {
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "batchKey": "batch_orders",
+    "batch": {},
+    "cdc": {}
+  },
+  "operatorOutput": {
+    "artifact": {
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "batchKey": "batch_orders",
+    "batch": {},
+    "cdc": {}
+  }
+}

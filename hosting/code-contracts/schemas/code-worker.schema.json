@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/code-worker.schema.json",
+  "title": "Flektor durable code worker contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "protocol", "capability", "limits", "types"],
+  "properties": {
+    "version": { "const": "3.0.0" },
+    "protocol": { "const": "durable-code-worker-v3" },
+    "capability": { "const": "durable-code-worker-v3" },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxCommands", "maxBoundaries", "maxHistory", "maxInlineBytes", "maxBatchBytes", "maxIdentifierBytes", "maxVersionChangeIdBytes"],
+      "properties": {
+        "maxCommands": { "const": 256 },
+        "maxBoundaries": { "const": 64 },
+        "maxHistory": { "const": 100000 },
+        "maxInlineBytes": { "const": 4194304 },
+        "maxBatchBytes": { "const": 8388608 },
+        "maxIdentifierBytes": { "const": 256 },
+        "maxVersionChangeIdBytes": { "const": 128 }
+      }
+    },
+    "types": {
+      "type": "array",
+      "minItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "fields"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 },
+            "uniqueItems": true
+          }
+        }
+      }
+    }
+  }
+}

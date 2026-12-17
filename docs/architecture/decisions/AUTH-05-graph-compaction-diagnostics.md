@@ -1,0 +1,13 @@
+# AUTH-05: Graph compaction diagnostics
+
+**Outcome:** Implemented.
+
+**Context:** Engines that model every transformation, condition, and formula as its own activity produce workflows of 100 or more nodes. In Flektor, a pure transformation can live in the input of the node that consumes it, and a condition can live in an edge when predicate. Each removed node saves an activation, a commit, and a trace entry. Authors migrating from such engines carry the old shape over unless the tools point it out.
+
+**Decision:** WP1–WP3: added conservative foldable_mapping_node, condition_only_node, and foldable_mapping_chain analysis in the application semantic authoring owner. Entry conditions, joined condition predecessors, non-success routes, external output uses, policy-bearing nodes, and recorded nodes are exempt. WP4–WP5: added an optional compaction summary, Rust and TypeScript allow options, and repeatable CLI --allow codes. Warnings remain non-blocking and run only at the semantic level. WP6: documented before/after folding, exclusions, and trace effects in feature 07. Added shared warning fixtures, TypeScript authoring wiring, and CLI output coverage. Moved Tokio's process feature from flektor-hosting/host to flektor-hosting/protocol, the feature that owns the native managed Host process module, so the bindings-only Wasm build does not compile…
+
+**Evidence:** WP1–WP3: added conservative foldable_mapping_node, condition_only_node, and foldable_mapping_chain analysis in the application semantic authoring owner. Entry conditions, joined condition predecessors, non-success routes, external output uses, policy-bearing nodes, and recorded nodes are exempt. WP4–WP5: added an optional compaction summary, Rust and TypeScript allow options, and repeatable CLI --allow codes. Warnings remain non-blocking and run only at the semantic level. WP6: documented before/after folding, exclusions, and trace effects in feature 07. Added shared warning fixtures, TypeScript authoring wiring, and CLI output coverage. Moved Tokio's process feature from flektor-hosting/host to flektor-hosting/protocol, the feature that owns the native managed Host process module, so the bindings-only…
+
+**Consequences:** New warning codes and an optional report field are additive. Diagnostic codes are compatibility-sensitive once published; follow feature 24 for naming. No runtime impact.
+
+**Source:** [`docs/RFC/RFC-AUTH-05-graph-compaction-diagnostics.md`](../../RFC/RFC-AUTH-05-graph-compaction-diagnostics.md). **Related commit:** ["290977867895"](https://github.com/flektor-io/flektor/commit/290977867895f852fcba1dda6313860e8155f0bc).

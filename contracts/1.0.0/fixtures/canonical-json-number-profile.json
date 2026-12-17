@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "profile": "ecmascript-safe-integer-v1",
+  "cases": [
+    {
+      "name": "decimal-at-negative-six-exponent-threshold",
+      "input": "0.000001",
+      "canonical": "0.000001"
+    },
+    {
+      "name": "exponent-below-negative-six-threshold",
+      "input": "1e-7",
+      "canonical": "1e-7"
+    },
+    {
+      "name": "fraction-below-negative-six-threshold",
+      "input": "1.23e-7",
+      "canonical": "1.23e-7"
+    },
+    {
+      "name": "integral-float",
+      "input": "1.0",
+      "canonical": "1"
+    },
+    {
+      "name": "negative-zero",
+      "input": "-0.0",
+      "canonical": "0"
+    },
+    {
+      "name": "large-safe-integral-float",
+      "input": "1000000000000000.0",
+      "canonical": "1000000000000000"
+    },
+    {
+      "name": "maximum-safe-integer",
+      "input": "9007199254740991",
+      "canonical": "9007199254740991"
+    },
+    {
+      "name": "minimum-safe-integer",
+      "input": "-9007199254740991",
+      "canonical": "-9007199254740991"
+    },
+    {
+      "name": "first-unsafe-positive-integer",
+      "input": "9007199254740992",
+      "error": "unsafe-integer"
+    },
+    {
+      "name": "second-unsafe-positive-integer",
+      "input": "9007199254740993",
+      "error": "unsafe-integer"
+    },
+    {
+      "name": "first-unsafe-negative-integer",
+      "input": "-9007199254740992",
+      "error": "unsafe-integer"
+    },
+    {
+      "name": "unsafe-integral-float",
+      "input": "9007199254740992.0",
+      "error": "unsafe-integer"
+    },
+    {
+      "name": "positive-ecmascript-exponent-threshold-is-unsafe-integer",
+      "input": "1e21",
+      "error": "unsafe-integer"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+.git
+target
+**/target
+**/target/**
+**/node_modules
+**/.turbo
+**/dist
+**/.cache
+fuzz
+sdk/typescript
+.tgrep
+.tools

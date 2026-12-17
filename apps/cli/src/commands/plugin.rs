@@ -1,0 +1,894 @@
+use clap::{Args, Subcommand};
+use flektor_host::plugin_host::{
+    DescribeRequest, ExecuteNodeRequest, ExtensionExecutionMode, HandshakeRequest,
+    LoopbackPluginTransport, PROTOCOL_NAME, PluginConfig, PluginProcessSupervisor,
+    PluginSecurityMode, ResumeSignal, SupervisorConfig,
+};
+use flektor_host::plugin_manager::{
+    ConsentDisclosure, ConsentPlatform, InstalledPlugin, PluginArtifactLane, PluginConsent,
+    PluginConsentKey, PluginConsentStore, PluginError, PluginInstallAdmission, PluginInstaller,
+    PluginPackageManifest, PluginTrustStore, PluginVersionRef, RegistryMode, RootStatus, TrustRoot,
+};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
+use std::fs;
+use std::io::{self, IsTerminal, Write};
+use std::net::TcpListener;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tokio::time::sleep;
+use uuid::Uuid;
+
+use crate::context::{ResolvedContext, TargetKind};
+use crate::operations::OperationError;
+use crate::plugin_registry::PluginRegistryTransport;
+use crate::providers::FirstPartyHostCapabilityProvider;
+
+#[derive(Clone, Debug, Subcommand)]
+pub enum PluginCommand {
+    List(PluginListArgs),
+    Inspect(PluginInspectArgs),
+    Install(PluginInstallArgs),
+    Run(PluginRunArgs),
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct PluginListArgs {
+    #[arg(long)]
+    pub root: Option<PathBuf>,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct PluginInspectArgs {
+    pub package_path: PathBuf,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct PluginInstallArgs {
+    pub archive: PathBuf,
+    #[arg(long)]
+    pub root: Option<PathBuf>,
+    #[arg(long, value_name = "SHA256")]
+    pub accept_permissions_hash: Option<String>,
+    #[arg(long, value_name = "HEX")]
+    pub trust_root_key: Option<String>,
+}
+
+#[derive(Clone, Debug, Args)]
+pub struct PluginRunArgs {
+    pub package_path: PathBuf,
+    #[arg(long)]
+    pub operator: Option<String>,
+    #[arg(long)]
+    pub input: Option<String>,
+}
+
+pub async fn execute(
+    context: &ResolvedContext,
+    command: PluginCommand,
+) -> Result<Value, OperationError> {
+    match command {
+        PluginCommand::List(args) => list(context, args),
+        PluginCommand::Inspect(args) => inspect(&args.package_path),
+        PluginCommand::Install(args) => install(context, args),
+        PluginCommand::Run(args) => run(context, args).await,
+    }
+}
+
+fn list(context: &ResolvedContext, args: PluginListArgs) -> Result<Value, OperationError> {
+    let root = plugin_root(context, args.root)?;
+    let installer = PluginInstaller::new(&root);
+    let plugins = installer
+        .list_installed()
+        .map_err(plugin_error)
+        .map(|plugins| plugins.iter().map(installed_summary).collect::<Vec<_>>())?;
+    Ok(json!({"root": root, "plugins": plugins}))
+}
+
+fn inspect(path: &Path) -> Result<Value, OperationError> {
+    let manifest_path = if path.is_dir() {
+        path.join("manifest.json")
+    } else {
+        path.to_path_buf()
+    };
+    let manifest_bytes = fs::read(&manifest_path).map_err(|source| OperationError::Io {
+        path: manifest_path.clone(),
+        source,
+    })?;
+    let manifest: PluginPackageManifest =
+        serde_json::from_slice(&manifest_bytes).map_err(|source| OperationError::Json {
+            path: manifest_path.clone(),
+            source,
+        })?;
+    manifest.validate().map_err(plugin_error)?;
+    if path.is_dir() {
+        let (root, package) = installed_identity(path, &manifest)?;
+        PluginInstaller::new(root)
+            .verify_installed(&package)
+            .map_err(plugin_error)?;
+    }
+    Ok(manifest_summary(&manifest, path))
+}
+
+fn install(context: &ResolvedContext, args: PluginInstallArgs) -> Result<Value, OperationError> {
+    let root = plugin_root(context, args.root)?;
+    let archive_name = args
+        .archive
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| OperationError::Message("plugin archive name is required".into()))?;
+    let archive_root = args
+        .archive
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let transport = PluginRegistryTransport {
+        mode: RegistryMode::Offline,
+        index_path: archive_root.join("index.json"),
+        signature_path: archive_root.join("index.json.sig"),
+        archive_root,
+    };
+    let archive = transport.load_archive_bytes(archive_name)?;
+    let signed_index_present = require_complete_index_signature_pair(
+        transport.index_path.is_file(),
+        transport.signature_path.is_file(),
+    )?;
+    let signed_index = signed_index_present
+        .then(|| transport.load_index_bytes())
+        .transpose()?;
+    if !signed_index_present && args.trust_root_key.is_some() {
+        return Err(OperationError::Message(
+            "--trust-root-key requires index.json and index.json.sig beside the archive".into(),
+        ));
+    }
+    let installer = PluginInstaller::new(&root);
+    let mut consent_registry = "local_unverified".to_owned();
+    let (manifest, verified_index) = if let Some((index_bytes, signature)) = signed_index {
+        let public_key = args.trust_root_key.as_deref().ok_or_else(|| {
+            OperationError::Message(
+                "a signed plugin index requires --trust-root-key with a trusted Ed25519 public key"
+                    .into(),
+            )
+        })?;
+        let public_key = hex::decode(public_key).map_err(|_| {
+            OperationError::Message("--trust-root-key must be 64 hexadecimal characters".into())
+        })?;
+        if public_key.len() != 32 {
+            return Err(OperationError::Message(
+                "--trust-root-key must decode to a 32-byte Ed25519 public key".into(),
+            ));
+        }
+        fs::create_dir_all(&root).map_err(|source| OperationError::Io {
+            path: root.clone(),
+            source,
+        })?;
+        let registry_id = transport
+            .index_path
+            .canonicalize()
+            .unwrap_or_else(|_| transport.index_path.clone())
+            .to_string_lossy()
+            .into_owned();
+        consent_registry = registry_id.clone();
+        let mut trust = PluginTrustStore::with_sequence_ledger(
+            vec![TrustRoot {
+                id: registry_id.clone(),
+                public_key,
+                status: RootStatus::Active,
+                not_after: None,
+            }],
+            root.join("registry-sequences.json"),
+        )
+        .map_err(plugin_error)?;
+        let verified = trust
+            .verify_index(&registry_id, &index_bytes, &signature)
+            .map_err(plugin_error)?;
+        let manifest = installer
+            .verify_indexed_tar_zst(&verified, archive_name, &archive)
+            .map_err(plugin_error)?;
+        (manifest, Some(verified))
+    } else {
+        (
+            installer.inspect_tar_zst(&archive).map_err(plugin_error)?,
+            None,
+        )
+    };
+    PluginInstallAdmission::current()
+        .plan_install(manifest.lane, verified_index.is_some())
+        .map_err(plugin_error)?;
+    display_permissions_for_consent(&manifest)?;
+    let consent_disclosure = ConsentDisclosure::for_target(&manifest.target_triple);
+    let consent_key = PluginConsentKey::for_manifest(&manifest).map_err(plugin_error)?;
+    let consent_store = PluginConsentStore::new(root.join("consents"));
+    let persisted_consent = consent_store
+        .find(&consent_registry, &consent_key, ConsentPlatform::current())
+        .map_err(plugin_error)?
+        .filter(|consent| consent.disclosure == consent_disclosure);
+    let needs_interactive_confirmation = persisted_consent.is_none()
+        && (args.accept_permissions_hash.is_none() || consent_disclosure.is_some());
+    let interactive_confirmation = if needs_interactive_confirmation && io::stdin().is_terminal() {
+        Some(read_permission_confirmation()?)
+    } else {
+        None
+    };
+    let expected_hash = &consent_key.normalized_permissions_sha256;
+    let accepted_hash = if persisted_consent.is_some() {
+        if args
+            .accept_permissions_hash
+            .as_deref()
+            .is_some_and(|accepted| accepted != expected_hash)
+        {
+            return Err(OperationError::Message(
+                "--accept-permissions-hash does not match the normalized package permissions"
+                    .into(),
+            ));
+        }
+        expected_hash.clone()
+    } else {
+        resolve_permissions_consent(
+            expected_hash,
+            args.accept_permissions_hash.as_deref(),
+            interactive_confirmation,
+            consent_disclosure,
+        )?
+    };
+    if persisted_consent.is_none() {
+        let consent = PluginConsent::approved_for_current_install(
+            consent_key,
+            consent_registry,
+            consent_disclosure,
+        )
+        .map_err(plugin_error)?;
+        consent_store.save(&consent).map_err(plugin_error)?;
+    }
+    let installed_path = if let Some(index) = verified_index.as_ref() {
+        installer
+            .install_verified_indexed_tar_zst_with_consent(
+                index,
+                archive_name,
+                &archive,
+                &accepted_hash,
+            )
+            .map_err(plugin_error)?
+    } else {
+        installer
+            .install_tar_zst_with_consent(&archive, &accepted_hash)
+            .map_err(plugin_error)?
+    };
+    let result = inspect(&installed_path)?;
+    Ok(json!({
+        "root": root,
+        "path": installed_path,
+        "package": result,
+        "integrityVerified": true,
+        "registryMode": transport.mode,
+        "trust": if verified_index.is_some() { "signed_registry" } else { "local_unverified" },
+    }))
+}
+
+fn display_permissions_for_consent(manifest: &PluginPackageManifest) -> Result<(), OperationError> {
+    eprintln!("{}", render_permissions_consent_summary(manifest)?);
+    Ok(())
+}
+
+fn render_permissions_consent_summary(
+    manifest: &PluginPackageManifest,
+) -> Result<String, OperationError> {
+    let permissions = manifest.permissions.normalized().map_err(plugin_error)?;
+    let permissions = serde_json::to_string_pretty(&permissions)
+        .map_err(|error| OperationError::Message(error.to_string()))?;
+    let hash = manifest.permissions_hash().map_err(plugin_error)?;
+    let disclosure = ConsentDisclosure::for_target(&manifest.target_triple)
+        .map(ConsentDisclosure::statement)
+        .map(|statement| format!("\n{statement}"))
+        .unwrap_or_default();
+    Ok(format!(
+        "Plugin: {}@{}\nNormalized permissions:\n{permissions}\nPermissions hash: {hash}{disclosure}",
+        manifest.package_id, manifest.version
+    ))
+}
+
+fn require_complete_index_signature_pair(
+    index_exists: bool,
+    signature_exists: bool,
+) -> Result<bool, OperationError> {
+    match (index_exists, signature_exists) {
+        (true, true) => Ok(true),
+        (false, false) => Ok(false),
+        _ => Err(OperationError::Message(
+            "plugin registry index and signature must be supplied together".into(),
+        )),
+    }
+}
+
+fn read_permission_confirmation() -> Result<bool, OperationError> {
+    eprint!("Install this plugin with the permissions shown above? [y/N] ");
+    io::stderr()
+        .flush()
+        .map_err(|error| OperationError::Message(error.to_string()))?;
+    let mut response = String::new();
+    io::stdin()
+        .read_line(&mut response)
+        .map_err(|error| OperationError::Message(error.to_string()))?;
+    Ok(matches!(
+        response.trim(),
+        "y" | "Y" | "yes" | "YES" | "s" | "S" | "si" | "sí"
+    ))
+}
+
+fn resolve_permissions_consent(
+    expected_hash: &str,
+    accepted_hash: Option<&str>,
+    interactive_confirmation: Option<bool>,
+    disclosure: Option<ConsentDisclosure>,
+) -> Result<String, OperationError> {
+    if disclosure.is_some() {
+        return match (accepted_hash, interactive_confirmation) {
+            (Some(accepted), _) if accepted != expected_hash => Err(OperationError::Message(
+                "--accept-permissions-hash does not match the normalized package permissions".into(),
+            )),
+            (_, Some(true)) => Ok(expected_hash.to_owned()),
+            (_, Some(false)) => Err(OperationError::Message(
+                "plugin installation declined".into(),
+            )),
+            (_, None) => Err(OperationError::Message(
+                "native sidecar installation on this platform requires interactive acceptance of the no-isolation disclosure".into(),
+            )),
+        };
+    }
+    match (accepted_hash, interactive_confirmation) {
+        (Some(accepted), _) if accepted == expected_hash => Ok(expected_hash.to_owned()),
+        (Some(_), _) => Err(OperationError::Message(
+            "--accept-permissions-hash does not match the normalized package permissions".into(),
+        )),
+        (None, Some(true)) => Ok(expected_hash.to_owned()),
+        (None, Some(false)) => Err(OperationError::Message(
+            "plugin installation declined".into(),
+        )),
+        (None, None) => Err(OperationError::Message(format!(
+            "non-interactive installation requires --accept-permissions-hash {expected_hash}"
+        ))),
+    }
+}
+
+async fn run(_context: &ResolvedContext, args: PluginRunArgs) -> Result<Value, OperationError> {
+    let (root, package) = inspect_identity(&args.package_path)?;
+    let installer = PluginInstaller::new(root);
+    let manifest = installer.verify_installed(&package).map_err(plugin_error)?;
+    let executable = installer
+        .verified_executable_path(&package)
+        .map_err(plugin_error)?;
+    let executable_digest = manifest
+        .files
+        .get(&manifest.executable)
+        .cloned()
+        .ok_or_else(|| {
+            OperationError::Message("plugin manifest has no executable digest".into())
+        })?;
+    let endpoint = available_plugin_endpoint()?;
+    let plugin_id = format!("{}-smoke", manifest.package_id);
+    let mut plugin = PluginConfig::new(plugin_id.clone(), executable.clone());
+    plugin.protocol = PROTOCOL_NAME.into();
+    plugin.sha256 = Some(executable_digest);
+    plugin.capabilities = manifest
+        .operators
+        .iter()
+        .flat_map(|operator| operator.required_ports.iter().cloned())
+        .collect();
+    plugin.endpoint = Some(endpoint.clone());
+    plugin.execution_mode = ExtensionExecutionMode::Grpc;
+    let config = SupervisorConfig {
+        plugins: vec![plugin],
+    };
+    let supervisor = PluginProcessSupervisor::new_with_security_mode(
+        config,
+        [executable.clone()],
+        PluginSecurityMode::AllowUnverifiedInDevelopment,
+    )
+    .map_err(|error| OperationError::Message(error.to_string()))?;
+    let provider = FirstPartyHostCapabilityProvider::try_new()
+        .map_err(|error| OperationError::Message(error.to_string()))?;
+    supervisor.set_capability_provider(Arc::new(provider)).await;
+    supervisor
+        .start()
+        .await
+        .map_err(|error| OperationError::Message(error.to_string()))?;
+    let result = smoke_run(&supervisor, &plugin_id, &endpoint, &manifest, &args).await;
+    let stopped = supervisor
+        .stop(Duration::from_secs(5))
+        .await
+        .map_err(|error| OperationError::Message(error.to_string()));
+    match (result, stopped) {
+        (Ok(value), Ok(())) => Ok(value),
+        (Err(error), Ok(())) => Err(error),
+        (Ok(_), Err(error)) => Err(error),
+        (Err(_error), Err(_stop_error)) => Err(OperationError::Message(format!(
+            "{error}; plugin host cleanup failed: {stop_error}",
+            error = "<redacted>",
+            stop_error = "<redacted>"
+        ))),
+    }
+}
+
+async fn smoke_run(
+    supervisor: &PluginProcessSupervisor,
+    plugin_id: &str,
+    endpoint: &str,
+    manifest: &PluginPackageManifest,
+    args: &PluginRunArgs,
+) -> Result<Value, OperationError> {
+    let token = supervisor.launch_token(plugin_id).await.ok_or_else(|| {
+        OperationError::Message("plugin host did not expose a launch token".into())
+    })?;
+    let transport = connect_with_retry(endpoint, token.clone()).await?;
+    let nonce = Uuid::new_v4().to_string();
+    supervisor
+        .handshake(
+            plugin_id,
+            &transport,
+            HandshakeRequest {
+                protocol: PROTOCOL_NAME.into(),
+                host_version: env!("CARGO_PKG_VERSION").into(),
+                package_id: manifest.package_id.clone(),
+                package_version: manifest.version.clone(),
+                nonce: nonce.clone(),
+                required_features: vec!["execute".into()],
+            },
+        )
+        .await
+        .map_err(|error| OperationError::Message(error.to_string()))?;
+    let described = supervisor
+        .describe(
+            plugin_id,
+            &transport,
+            DescribeRequest {
+                package_id: manifest.package_id.clone(),
+                package_version: manifest.version.clone(),
+            },
+        )
+        .await
+        .map_err(|error| OperationError::Message(error.to_string()))?;
+    supervisor
+        .mark_capabilities_verified(plugin_id)
+        .await
+        .map_err(|error| OperationError::Message(error.to_string()))?;
+    supervisor
+        .mark_ready(plugin_id)
+        .await
+        .map_err(|error| OperationError::Message(error.to_string()))?;
+    let health = supervisor
+        .health(plugin_id, &transport)
+        .await
+        .map_err(|error| OperationError::Message(error.to_string()))?;
+    if !health.ready {
+        return Err(OperationError::Message(format!(
+            "plugin host reported not ready: {}",
+            "<redacted>"
+        )));
+    }
+    let operator = args
+        .operator
+        .clone()
+        .or_else(|| manifest.operators.first().map(|item| item.kind.clone()))
+        .ok_or_else(|| OperationError::Message("plugin package has no operators".into()))?;
+    let input = args.input.as_deref().unwrap_or("{}");
+    let input: Value = serde_json::from_str(input).map_err(|_error| {
+        OperationError::Message(format!(
+            "plugin smoke input is not valid JSON: {error}",
+            error = "<redacted>"
+        ))
+    })?;
+    let response = supervisor
+        .execute(
+            plugin_id,
+            &transport,
+            ExecuteNodeRequest {
+                execution_id: "flektorctl-plugin-smoke".into(),
+                invocation_id: Uuid::new_v4().to_string(),
+                invocation_token: String::new(),
+                node_id: "plugin-smoke".into(),
+                extension_id: manifest.package_id.clone(),
+                extension_version: manifest.version.clone(),
+                attempt: 1,
+                deadline_ms: 30_000,
+                idempotency_key: Uuid::new_v4().to_string(),
+                hermetic: false,
+                egress_policy_json: Vec::new(),
+                resolved_input: serde_json::to_vec(&input)
+                    .map_err(|error| OperationError::Message(error.to_string()))?,
+                extension_state: b"{}".to_vec(),
+                resume_signal: ResumeSignal::default(),
+                capabilities: Vec::new(),
+                redacted_context: b"{}".to_vec(),
+                secret_handles: Vec::new(),
+                operator_kind: operator.clone(),
+                schema_version: 1,
+                traceparent: String::new(),
+                tracestate: String::new(),
+                baggage: String::new(),
+            },
+        )
+        .await
+        .map_err(|error| OperationError::Message(error.to_string()))?;
+    Ok(json!({
+        "packageId": manifest.package_id,
+        "version": manifest.version,
+        "operator": operator,
+        "health": health,
+        "descriptorsSha256": described.descriptors_sha256,
+        "response": response,
+    }))
+}
+
+async fn connect_with_retry(
+    endpoint: &str,
+    token: String,
+) -> Result<LoopbackPluginTransport, OperationError> {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        match LoopbackPluginTransport::connect(format!("http://{endpoint}"), token.clone()).await {
+            Ok(transport) => return Ok(transport),
+            Err(_error) if Instant::now() < deadline => sleep(Duration::from_millis(25)).await,
+            Err(error) => return Err(OperationError::Message(error.to_string())),
+        }
+    }
+}
+
+fn plugin_root(
+    context: &ResolvedContext,
+    explicit: Option<PathBuf>,
+) -> Result<PathBuf, OperationError> {
+    if let Some(root) = explicit {
+        return Ok(root);
+    }
+    if context.kind == TargetKind::Grpc {
+        return Err(OperationError::Message(
+            "plugin commands require a local package path or a local context".into(),
+        ));
+    }
+    Ok(context
+        .data_dir
+        .clone()
+        .unwrap_or_else(|| PathBuf::from(".flektor"))
+        .join("plugins"))
+}
+
+fn inspect_identity(path: &Path) -> Result<(PathBuf, PluginVersionRef), OperationError> {
+    if !path.is_dir() {
+        return Err(OperationError::Message(format!(
+            "installed plugin path is not a directory: {}",
+            "<redacted>"
+        )));
+    }
+    let manifest_path = path.join("manifest.json");
+    let bytes = fs::read(&manifest_path).map_err(|source| OperationError::Io {
+        path: manifest_path.clone(),
+        source,
+    })?;
+    let manifest: PluginPackageManifest =
+        serde_json::from_slice(&bytes).map_err(|source| OperationError::Json {
+            path: manifest_path,
+            source,
+        })?;
+    manifest.validate().map_err(plugin_error)?;
+    installed_identity(path, &manifest)
+}
+
+fn installed_identity(
+    path: &Path,
+    manifest: &PluginPackageManifest,
+) -> Result<(PathBuf, PluginVersionRef), OperationError> {
+    let target = if manifest.lane == PluginArtifactLane::Wasm {
+        "wasm32-wasi".into()
+    } else {
+        manifest.target_triple.clone()
+    };
+    let package = PluginVersionRef::new(
+        manifest.package_id.clone(),
+        manifest.version.clone(),
+        target,
+    )
+    .map_err(plugin_error)?;
+    let root = if manifest.lane == PluginArtifactLane::Wasm {
+        path.parent()
+            .and_then(Path::parent)
+            .ok_or_else(|| OperationError::Message("invalid installed plugin path".into()))?
+    } else {
+        path.parent()
+            .and_then(Path::parent)
+            .and_then(Path::parent)
+            .ok_or_else(|| OperationError::Message("invalid installed plugin path".into()))?
+    };
+    Ok((root.to_path_buf(), package))
+}
+
+fn installed_summary(plugin: &InstalledPlugin) -> Value {
+    json!({
+        "packageId": plugin.package.package_id,
+        "version": plugin.package.version,
+        "targetTriple": plugin.package.target_triple,
+        "state": plugin.state,
+        "active": plugin.active,
+        "pinned": plugin.pinned,
+        "installedAt": plugin.installed_at,
+    })
+}
+
+fn manifest_summary(manifest: &PluginPackageManifest, path: &Path) -> Value {
+    let digest = serde_json::to_vec(manifest)
+        .map(|bytes| format!("sha256:{}", hex::encode(Sha256::digest(bytes))))
+        .unwrap_or_else(|_| "sha256:invalid".into());
+    let capabilities = manifest
+        .operators
+        .iter()
+        .flat_map(|operator| operator.required_ports.iter().cloned())
+        .collect::<BTreeSet<_>>();
+    json!({
+        "path": path,
+        "packageId": manifest.package_id,
+        "version": manifest.version,
+        "targetTriple": manifest.target_triple,
+        "lane": manifest.lane,
+        "digest": digest,
+        "permissionsHash": manifest.permissions_hash().ok(),
+        "permissions": manifest.permissions,
+        "capabilities": capabilities,
+        "operators": manifest.operators,
+        "provenance": manifest.provenance,
+    })
+}
+
+fn available_plugin_endpoint() -> Result<String, OperationError> {
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|source| OperationError::Io {
+        path: PathBuf::from("127.0.0.1:0"),
+        source,
+    })?;
+    let address = listener.local_addr().map_err(|source| OperationError::Io {
+        path: PathBuf::from("127.0.0.1:0"),
+        source,
+    })?;
+    drop(listener);
+    Ok(address.to_string())
+}
+
+fn plugin_error(error: PluginError) -> OperationError {
+    OperationError::Message(error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PluginListArgs, list};
+    use crate::commands::plugin::{
+        inspect, plugin_root, render_permissions_consent_summary,
+        require_complete_index_signature_pair, resolve_permissions_consent,
+    };
+    use crate::context::{ResolvedContext, TargetKind};
+    use crate::operations::OperationError;
+    use flektor_host::plugin_manager::{
+        ConsentDisclosure, ConsentPlatform, NativePluginPackageInput, OperatorDescriptor,
+        PluginArtifactLane, PluginPackageManifest, PluginPermissions, PluginProvenance,
+    };
+    use flektor_plugin_sdk::ComponentExecutionPolicy;
+    use serde_json::json;
+    use std::collections::BTreeSet;
+    use std::env::temp_dir as EnvTempDir;
+    use std::fs;
+    use std::path::PathBuf;
+    use uuid::Uuid;
+
+    fn local_context(data_dir: PathBuf) -> ResolvedContext {
+        ResolvedContext {
+            kind: TargetKind::Local,
+            endpoint: "http://127.0.0.1:50051".into(),
+            token: None,
+            organization: "test-org".into(),
+            project: "default".into(),
+            environment: "default".into(),
+            run_id: "run-0".into(),
+            data_dir: Some(data_dir),
+            endpoint_was_explicit: false,
+        }
+    }
+
+    fn temporary_root() -> PathBuf {
+        EnvTempDir().join(format!("flektorctl-plugin-test-{}", Uuid::new_v4()))
+    }
+
+    #[test]
+    fn grpc_plugin_root_requires_an_explicit_local_root() {
+        // Arrange
+        let context = ResolvedContext {
+            kind: TargetKind::Grpc,
+            endpoint: "https://engine.example".into(),
+            token: Some("secret".into()),
+            organization: "test-org".into(),
+            project: "default".into(),
+            environment: "default".into(),
+            run_id: "run-0".into(),
+            data_dir: None,
+            endpoint_was_explicit: true,
+        };
+
+        // Act
+        let result = plugin_root(&context, None);
+
+        // Assert
+        let error = result.expect_err("remote plugin root must be rejected");
+        assert!(matches!(&error, OperationError::Message(_)));
+        assert_eq!(error.to_string(), "<redacted>");
+    }
+
+    #[test]
+    fn inspect_reports_manifest_identity_and_security_metadata() {
+        // Arrange
+        let root = temporary_root();
+        let executable = root.join("source-plugin");
+        fs::create_dir_all(&root).expect("test root");
+        fs::write(&executable, b"plugin executable").expect("test executable");
+        let operator = OperatorDescriptor {
+            kind: "EXAMPLE.PLUGIN:RUN".into(),
+            schema_version: 1,
+            label: "Run".into(),
+            description: "Run".into(),
+            category: "example".into(),
+            icon: "example".into(),
+            config_schema: json!({}).as_object().cloned().unwrap_or_default(),
+            output_schema: json!({}).as_object().cloned().unwrap_or_default(),
+            graph_rules: json!({}).as_object().cloned().unwrap_or_default(),
+            capabilities: vec!["execute".into()],
+            required_ports: vec!["artifact".into()],
+            required_assets: Vec::new(),
+            ..Default::default()
+        };
+        let (manifest, _files) =
+            PluginPackageManifest::native_from_executable(NativePluginPackageInput {
+                package_id: "example-plugin".into(),
+                version: "1.0.0".into(),
+                target_triple: "x86_64-unknown-linux-gnu".into(),
+                executable: "bin/plugin".into(),
+                executable_path: executable,
+                execution_profile: ComponentExecutionPolicy::TrustedNative,
+                engine_compatibility: "^1.0.0".into(),
+                protocol_compatibility: "^1".into(),
+                permissions: PluginPermissions {
+                    filesystem_read: vec!["./data".into()],
+                    ..PluginPermissions::default()
+                },
+                capabilities: BTreeSet::new(),
+                operators: vec![operator],
+                provenance: PluginProvenance::new(
+                    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "https://github.com/flektor-io/flektor",
+                    "flektor-plugin-publication/1",
+                )
+                .expect("provenance"),
+            })
+            .expect("manifest");
+        let manifest_path = root.join("manifest.json");
+        fs::write(
+            &manifest_path,
+            serde_json::to_vec_pretty(&manifest).expect("serialize manifest"),
+        )
+        .expect("write manifest");
+
+        // Act
+        let result = inspect(&manifest_path).expect("inspect package manifest");
+
+        // Assert
+        assert_eq!(result["packageId"], "example-plugin");
+        assert_eq!(
+            result["provenance"]["builder"],
+            "flektor-plugin-publication/1"
+        );
+        assert_eq!(result["version"], "1.0.0");
+        assert_eq!(result["permissions"]["filesystemRead"][0], "./data");
+        assert_eq!(result["capabilities"][0], "artifact");
+        assert!(
+            result["digest"]
+                .as_str()
+                .is_some_and(|value| value.starts_with("sha256:"))
+        );
+        fs::remove_dir_all(root).expect("cleanup test root");
+    }
+
+    #[test]
+    fn local_install_requires_exact_permission_hash_or_interactive_acceptance() {
+        let expected = format!("sha256:{}", "a".repeat(64));
+        assert_eq!(
+            resolve_permissions_consent(&expected, Some(&expected), None, None)
+                .expect("explicit hash accepted"),
+            expected
+        );
+        assert!(resolve_permissions_consent(&expected, Some("sha256:wrong"), None, None).is_err());
+        assert!(resolve_permissions_consent(&expected, None, Some(true), None).is_ok());
+        assert!(resolve_permissions_consent(&expected, None, Some(false), None).is_err());
+        assert!(resolve_permissions_consent(&expected, None, None, None).is_err());
+    }
+
+    #[test]
+    fn local_install_requires_interactive_no_isolation_acknowledgement() {
+        // Arrange
+        let expected = format!("sha256:{}", "a".repeat(64));
+        let disclosure = ConsentDisclosure::for_target("x86_64-pc-windows-msvc");
+
+        // Act
+        let hash_only = resolve_permissions_consent(&expected, Some(&expected), None, disclosure);
+        let interactive =
+            resolve_permissions_consent(&expected, Some(&expected), Some(true), disclosure);
+
+        // Assert
+        assert!(hash_only.is_err());
+        assert_eq!(interactive.expect("interactive disclosure"), expected);
+    }
+
+    #[test]
+    fn local_permission_review_prints_identity_normalized_permissions_and_hash() {
+        let manifest = PluginPackageManifest {
+            schema: "flektor.plugin-package/v1".into(),
+            package_id: "demo".into(),
+            version: "1.2.3".into(),
+            target_triple: "x86_64-pc-windows-msvc".into(),
+            lane: PluginArtifactLane::Native,
+            execution_profile: ComponentExecutionPolicy::TrustedNative,
+            executable: "bin/plugin".into(),
+            engine_compatibility: "^1.0.0".into(),
+            protocol_compatibility: "^1".into(),
+            permissions: PluginPermissions {
+                network: vec![" api.example.test ".into(), "api.example.test".into()],
+                ..PluginPermissions::default()
+            },
+            capabilities: BTreeSet::new(),
+            operators: Vec::new(),
+            files: Default::default(),
+            provenance: PluginProvenance::new(
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "https://github.com/flektor-io/flektor",
+                "test-builder",
+            )
+            .unwrap(),
+            environment_requirements: Default::default(),
+        };
+
+        let summary = render_permissions_consent_summary(&manifest).unwrap();
+        assert!(summary.contains("Plugin: demo@1.2.3"));
+        assert!(summary.contains("api.example.test"));
+        assert_eq!(
+            summary.matches("api.example.test").count(),
+            1,
+            "normalized permissions collapse duplicates"
+        );
+        assert!(summary.contains(&manifest.permissions_hash().unwrap()));
+        assert!(
+            summary.contains(
+                ConsentDisclosure::NoResourceAndFilesystemIsolation {
+                    platform: ConsentPlatform::Windows
+                }
+                .statement()
+            )
+        );
+    }
+
+    #[test]
+    fn local_install_requires_index_and_signature_sidecars_as_a_pair() {
+        assert!(!require_complete_index_signature_pair(false, false).unwrap());
+        assert!(require_complete_index_signature_pair(true, true).unwrap());
+        assert!(require_complete_index_signature_pair(true, false).is_err());
+        assert!(require_complete_index_signature_pair(false, true).is_err());
+    }
+
+    #[test]
+    fn list_uses_the_local_context_plugin_root() {
+        // Arrange
+        let root = temporary_root();
+        let context = local_context(root.clone());
+
+        // Act
+        let result = list(&context, PluginListArgs { root: None }).expect("list plugins");
+
+        // Assert
+        assert_eq!(result["root"], json!(root.join("plugins")));
+        assert_eq!(result["plugins"], json!([]));
+    }
+}

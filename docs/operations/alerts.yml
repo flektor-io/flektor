@@ -1,0 +1,131 @@
+groups:
+  - name: flektor-reference
+    rules:
+      - alert: FlektorQueueBacklogOld
+        expr: flektor_worker_queue_oldest_age_seconds > 30
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: The oldest worker queue item has exceeded the reference age.
+          runbook: docs/operations/runbooks.md#stalled-queue
+      - alert: FlektorNodeRetriesIncreasing
+        expr: rate(flektor_node_attempts_total{outcome="retrying"}[5m]) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Node retries have continued during the reference window.
+          runbook: docs/operations/runbooks.md#stalled-queue
+      - alert: FlektorCommitConflictRatioHigh
+        expr: rate(flektor_store_commit_conflicts_total[5m]) / clamp_min(rate(flektor_store_commit_duration_seconds_count[5m]), 1) > 0.01
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Commit conflicts exceed the suggested one percent ratio.
+          runbook: docs/operations/runbooks.md#lost-lease-or-claim
+      - alert: FlektorAdmissionSaturated
+        expr: rate(flektor_worker_admission_saturation_total[10m]) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Worker admission has remained saturated.
+          runbook: docs/operations/runbooks.md#stalled-queue
+      - alert: FlektorCategorizedNodeFailures
+        expr: rate(flektor_node_failures_by_behavior_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Node failures have continued by bounded failure behavior.
+          runbook: docs/operations/runbooks.md#durable-provider-failure
+      - alert: FlektorDataPlaneCdcLagHigh
+        expr: histogram_quantile(0.95, sum(rate(flektor_data_plane_cdc_lag_seconds_bucket[5m])) by (le)) > 60
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: The 95th percentile age of finite Data Plane CDC commits exceeds the reference threshold.
+          runbook: docs/operations/runbooks.md#postgresql-cdc-lag
+      - alert: FlektorRuntimeEventOutboxGrowing
+        expr: flektor_runtime_event_outbox_pending > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Runtime events remain pending in the durable outbox.
+          runbook: docs/operations/runbooks.md#growing-outbox
+      - alert: FlektorS3UploadObligationsStuck
+        expr: flektor_s3_upload_obligations_pending > 0 and delta(flektor_s3_upload_obligations_pending[15m]) >= 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Pending S3 upload obligations are not draining.
+          runbook: docs/operations/runbooks.md#s3-blob-upload-obligations
+      - alert: FlektorTelemetryQueueFullDrops
+        expr: rate(flektor_telemetry_dropped_total{reason="queue_full"}[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: The bounded telemetry queue continues to drop records.
+          runbook: docs/operations/runbooks.md#telemetry-drops
+      - alert: FlektorFencingRejections
+        expr: rate(flektor_engine_fencing_rejections_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: The engine has rejected stale fenced writes.
+          runbook: docs/operations/runbooks.md#repeated-fencing-rejections-or-claim-recovery
+      - alert: FlektorNodeClaimReclaims
+        expr: rate(flektor_node_claim_reclaims_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Expired workflow node claims are being reclaimed.
+          runbook: docs/operations/runbooks.md#repeated-fencing-rejections-or-claim-recovery
+      - alert: FlektorForcedHostDrain
+        expr: increase(flektor_host_drain_total{phase="forced"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: A Host drain exceeded its graceful deadline.
+          runbook: docs/operations/runbooks.md#forced-drain-outcome
+      - alert: FlektorWorkerStreamCreditStalled
+        expr: sum(flektor_worker_stream_credit_stalled) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Connected worker streams have deliverable work and no credit.
+          runbook: docs/operations/runbooks.md#stalled-queue
+      - alert: FlektorDependencySaturated
+        expr: rate(flektor_dependency_saturated_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: A dependency bulkhead has continued to reject work.
+          runbook: docs/operations/runbooks.md#dependency-saturation
+      - alert: FlektorQueueOldest
+        expr: flektor_worker_queue_oldest_age_seconds > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: The oldest queued worker item has exceeded the starting age threshold.
+          runbook: docs/operations/runbooks.md#stalled-queue
+      - alert: FlektorResultReservationsHigh
+        expr: flektor_result_reservations > 3276
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Result reservation occupancy is above 80 percent of the default limit; adjust this threshold when sessions.maxResultSessions changes.
+          runbook: docs/operations/runbooks.md#result-reservation-capacity

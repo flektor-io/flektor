@@ -1,0 +1,2604 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to validate or publish
+        required: true
+        type: string
+      confirm:
+        description: Validate without publication, or publish after all gates pass
+        required: true
+        type: choice
+        options:
+          - VALIDATE
+          - PUBLISH
+      release_key_id:
+        description: Certified release signing key ID (required for PUBLISH)
+        required: false
+        type: string
+      validation_run_id:
+        description: Successful VALIDATE run ID whose build artifacts PUBLISH must reuse
+        required: false
+        type: string
+      bootstrap_plugin_registry:
+        description: Allow sequence 1 only after confirming the public official index has never been deployed
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: release-publication
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.release_tag }}
+
+jobs:
+  prepare-native-matrix:
+    name: Read native runtime target matrix
+    if: inputs.confirm == 'VALIDATE' || inputs.confirm == 'PUBLISH'
+    runs-on: ubuntu-24.04
+    outputs:
+      targets: ${{ steps.matrix.outputs.targets }}
+      smoke_targets: ${{ steps.matrix.outputs.smoke_targets }}
+      cli_targets: ${{ steps.matrix.outputs.cli_targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - id: matrix
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          import os
+          from pathlib import Path
+
+          support = json.loads(Path("sdk/metadata/inventory/native-host-support.json").read_text())
+          targets = [
+              {"target": item["triple"], "runner": item["runner"], "library": item["library"], "processHost": item["processHost"]}
+              for item in support["targets"]
+              if item.get("release", True)
+          ]
+          print("targets=" + json.dumps(targets, separators=(",", ":")))
+          smoke_targets = [
+              {"target": item["triple"], "profile": profile, "runner": item["runner"]}
+              for item in support["targets"]
+              if item.get("release", True)
+              for profile in support["profiles"]
+          ]
+          print("smoke_targets=" + json.dumps(smoke_targets, separators=(",", ":")))
+          cli_targets = [
+              {"target": item["triple"], "runner": item["runner"], "suffix": ".exe" if item["triple"].endswith("-msvc") else ""}
+              for item in support["targets"]
+          ]
+          print("cli_targets=" + json.dumps(cli_targets, separators=(",", ":")))
+          PY
+
+  verify-validation-run:
+    name: Verify the successful release validation run
+    if: inputs.confirm == 'VALIDATE' || inputs.confirm == 'PUBLISH'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+      - name: Confirm that no prior run is needed for VALIDATE
+        if: inputs.confirm == 'VALIDATE'
+        run: echo "VALIDATE builds the release candidate in this run."
+      - name: Verify and download the successful VALIDATE proof
+        if: inputs.confirm == 'PUBLISH'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+          VALIDATION_RUN_ID: ${{ inputs.validation_run_id }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$VALIDATION_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::PUBLISH requires the successful VALIDATE workflow run ID."
+            exit 1
+          fi
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag is not a supported semantic version tag."
+            exit 1
+          fi
+          source_revision="$(git rev-parse "${RELEASE_TAG}^{commit}")"
+          run_record="$RUNNER_TEMP/release-validation-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$VALIDATION_RUN_ID" > "$run_record"
+          python3 - "$run_record" "$source_revision" <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          run = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          expected_sha = sys.argv[2]
+          if (
+              run.get("path", "").split("@", 1)[0] != ".github/workflows/release.yml"
+              or run.get("event") != "workflow_dispatch"
+              or run.get("status") != "completed"
+              or run.get("conclusion") != "success"
+              or run.get("head_sha") != expected_sha
+              or run.get("head_repository", {}).get("full_name") != os.environ["GITHUB_REPOSITORY"]
+          ):
+              raise SystemExit("validation run must be a successful release workflow for this tag commit")
+          PY
+          validation_attempt="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["run_attempt"])' "$run_record")"
+          proof_name="release-validation-${RELEASE_TAG}"
+          proof_root="$RUNNER_TEMP/release-validation-proof"
+          mkdir -p "$proof_root"
+          gh run download "$VALIDATION_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "$proof_name" --dir "$proof_root"
+          python3 - "$proof_root/manifest.json" "$RELEASE_TAG" "$source_revision" "$VALIDATION_RUN_ID" "$validation_attempt" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          expected = {
+              "schema": "flektor.release-validation/v1",
+              "mode": "VALIDATE",
+              "releaseTag": sys.argv[2],
+              "sourceRevision": sys.argv[3],
+              "runId": int(sys.argv[4]),
+              "runAttempt": int(sys.argv[5]),
+          }
+          if manifest != expected:
+              raise SystemExit("validation proof does not match the release tag, commit, run, and attempt")
+          PY
+          candidate_root="$RUNNER_TEMP/release-validation-candidate"
+          gh run download "$VALIDATION_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name release-sbom-subjects --dir "$candidate_root"
+          python3 scripts/internal/release_candidate_digests.py verify \
+            --root "$candidate_root" \
+            --manifest "$proof_root/artifact-digests.json" \
+            --release-tag "$RELEASE_TAG" \
+            --source-revision "$source_revision"
+          api_reference_root="$RUNNER_TEMP/release-api-reference"
+          gh run download "$VALIDATION_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "release-api-reference-${RELEASE_TAG}" --dir "$api_reference_root"
+          version="${RELEASE_TAG#v}"
+          for required_file in \
+            "$api_reference_root/index.html" \
+            "$api_reference_root/latest/index.html" \
+            "$api_reference_root/$version/index.html" \
+            "$api_reference_root/$version/rust/index.html" \
+            "$api_reference_root/$version/typescript/index.html"; do
+            if [[ ! -s "$required_file" ]]; then
+              echo "::error::validated API reference artifact is incomplete: $required_file"
+              exit 1
+            fi
+          done
+          release_record="$RUNNER_TEMP/existing-release.json"
+          release_error="$RUNNER_TEMP/existing-release-error.txt"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" \
+            > "$release_record" 2> "$release_error"; then
+            existing_names="$RUNNER_TEMP/existing-runtime-asset-names"
+            python3 - "$release_record" > "$existing_names" <<'PY'
+          import json
+          import re
+          import sys
+          from pathlib import Path
+
+          release = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          assets = release.get("assets")
+          if not isinstance(assets, list):
+              raise SystemExit("existing GitHub release has no valid asset inventory")
+          names = []
+          for asset in assets:
+              name = asset.get("name") if isinstance(asset, dict) else None
+              if name == "native-host-manifest.json" or (
+                  isinstance(name, str)
+                  and re.fullmatch(r"flektor-native-host-[A-Za-z0-9_-]+\.zip", name)
+              ):
+                  names.append(name)
+          if len(names) != len(set(names)):
+              raise SystemExit("existing GitHub release has duplicate runtime asset names")
+          print("\n".join(sorted(names)))
+          PY
+            existing_root="$RUNNER_TEMP/existing-runtime-assets"
+            mkdir -p "$existing_root"
+            while IFS= read -r name; do
+              [[ -n "$name" ]] || continue
+              gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+                --pattern "$name" --dir "$existing_root"
+            done < "$existing_names"
+            python3 scripts/internal/release_candidate_digests.py verify-existing-runtime-assets \
+              --candidate-root "$candidate_root" \
+              --existing-root "$existing_root"
+          elif grep --fixed-strings --quiet "HTTP 404" "$release_error"; then
+            echo "No release exists for $RELEASE_TAG; no runtime assets can conflict."
+          else
+            cat "$release_error" >&2
+            echo "::error::Could not verify existing release assets before publication."
+            exit 1
+          fi
+          gh attestation verify "$proof_root/manifest.json" --repo "$GITHUB_REPOSITORY"
+          gh attestation verify "$proof_root/artifact-digests.json" --repo "$GITHUB_REPOSITORY"
+      - name: Download the exact native bridge validation artifacts
+        if: inputs.confirm == 'PUBLISH'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-host-*
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/native-host-validation
+      - name: Verify native bridge provenance from the validation run
+        if: inputs.confirm == 'PUBLISH'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mapfile -d '' subjects < <(find target/native-host-validation -type f -print0)
+          if [[ ${#subjects[@]} -eq 0 ]]; then
+            echo "::error::The validation run has no native bridge subjects."
+            exit 1
+          fi
+          for subject in "${subjects[@]}"; do
+            gh attestation verify "$subject" --repo "$GITHUB_REPOSITORY"
+          done
+
+  native-hosts:
+    name: Build native runtime library (${{ matrix.target }})
+    needs: [prepare-native-matrix, verify-validation-run]
+    if: inputs.confirm == 'VALIDATE'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs['prepare-native-matrix'].outputs.targets) }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+      - name: Cache Cargo sources for the Alpine build
+        if: endsWith(matrix.target, '-unknown-linux-musl')
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: alpine-native-host-rust-1.100.1-${{ matrix.target }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml') }}
+      - name: Build and test the musl native Host in Alpine
+        if: endsWith(matrix.target, '-unknown-linux-musl')
+        env:
+          TARGET: ${{ matrix.target }}
+        run: scripts/release/build_native_host_alpine.sh "$TARGET" universal "$GITHUB_SHA"
+      - name: Build and test GNU Linux targets on the glibc 2.28 baseline
+        if: inputs.confirm == 'VALIDATE' && endsWith(matrix.target, '-unknown-linux-gnu')
+        run: scripts/release/build_native_host_glibc.sh "$TARGET" universal "$GITHUB_SHA"
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Install Rust toolchain and target
+        if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl') && !endsWith(matrix.target, '-unknown-linux-gnu')
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+          rustup default 1.100.1
+          rustup target add "${TARGET}"
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Run native bridge lifecycle tests
+        if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl') && !endsWith(matrix.target, '-unknown-linux-gnu')
+        run: cargo test -p flektor-app-loopback --lib --test bridge_lifecycle --no-default-features --features universal --target "$TARGET" --locked -- --nocapture
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Build release bridge library
+        if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl') && !endsWith(matrix.target, '-unknown-linux-gnu')
+        run: |
+          if [[ "$TARGET" == *-apple-darwin ]]; then
+            export CARGO_PROFILE_RELEASE_STRIP=none
+          fi
+          cargo build -p flektor-app-loopback --lib --no-default-features --features universal --target "$TARGET" --release --locked
+        env:
+          TARGET: ${{ matrix.target }}
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target/native-host-build/${{ matrix.target }}/universal
+          FLEKTOR_SOURCE_REVISION: ${{ github.sha }}
+      - name: Build release process Host executable
+        if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl') && !endsWith(matrix.target, '-unknown-linux-gnu')
+        run: cargo build -p flektor-app-loopback --no-default-features --features universal --bin flektor-engine-host --target "$TARGET" --release --locked
+        env:
+          TARGET: ${{ matrix.target }}
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target/native-host-build/${{ matrix.target }}/universal
+          FLEKTOR_SOURCE_REVISION: ${{ github.sha }}
+      - name: Enforce the glibc 2.28 symbol floor
+        if: inputs.confirm == 'VALIDATE' && endsWith(matrix.target, '-unknown-linux-gnu')
+        env:
+          TARGET: ${{ matrix.target }}
+          LIBRARY: ${{ matrix.library }}
+          PROCESS_HOST: ${{ matrix.processHost }}
+        run: |
+          set -euo pipefail
+          build_root="target/native-host-build/$TARGET/universal/$TARGET/release"
+          binaries=("$build_root/$LIBRARY" "$build_root/$PROCESS_HOST")
+          python3 scripts/release/check_glibc_floor.py --maximum 2.28 "${binaries[@]}"
+      - name: Upload native bridge artifact
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: native-host-${{ matrix.target }}-universal
+          path: target/native-host-build/${{ matrix.target }}/universal/${{ matrix.target }}/release/${{ matrix.library }}
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload process Host executable
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: native-process-host-${{ matrix.target }}-universal
+          path: target/native-host-build/${{ matrix.target }}/universal/${{ matrix.target }}/release/${{ matrix.processHost }}
+          if-no-files-found: error
+          retention-days: 14
+
+  attest-native-hosts:
+    name: Attest native runtime library (${{ matrix.target }})
+    needs: [prepare-native-matrix, native-hosts]
+    if: inputs.confirm == 'VALIDATE'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs['prepare-native-matrix'].outputs.targets) }}
+    permissions:
+      actions: read
+      contents: read
+      attestations: write
+      id-token: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-host-${{ matrix.target }}-universal
+          path: target/native-host-artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-process-host-${{ matrix.target }}-universal
+          path: target/native-process-host-artifacts
+      - name: Attest the exact native bridge artifact
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: target/native-host-artifacts/${{ matrix.library }}
+      - name: Verify native bridge provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh attestation verify "target/native-host-artifacts/${{ matrix.library }}" --repo "$GITHUB_REPOSITORY"
+      - name: Attest the exact process Host executable
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: target/native-process-host-artifacts/${{ matrix.processHost }}
+      - name: Verify process Host provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh attestation verify "target/native-process-host-artifacts/${{ matrix.processHost }}" --repo "$GITHUB_REPOSITORY"
+
+  build-cli:
+    name: Build flektorctl (${{ matrix.target }})
+    needs: [prepare-native-matrix, verify-validation-run]
+    if: inputs.confirm == 'VALIDATE'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs['prepare-native-matrix'].outputs.cli_targets) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - name: Install Rust toolchain and target
+        if: inputs.confirm == 'VALIDATE'
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+          rustup target add "$TARGET"
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Build the release CLI
+        if: inputs.confirm == 'VALIDATE'
+        run: cargo build --package flektor-app-cli --bin flektorctl --target "$TARGET" --release --locked
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Stage the target binary
+        if: inputs.confirm == 'VALIDATE'
+        run: |
+          set -euo pipefail
+          output="target/cli-builds/$TARGET"
+          mkdir -p "$output"
+          cp "target/$TARGET/release/flektorctl$SUFFIX" "$output/flektorctl$SUFFIX"
+          test -s "$output/flektorctl$SUFFIX"
+        env:
+          SUFFIX: ${{ matrix.suffix }}
+          TARGET: ${{ matrix.target }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: cli-build-${{ matrix.target }}
+          path: target/cli-builds/
+          if-no-files-found: error
+          retention-days: 14
+
+  validate:
+    name: Validate release artifacts
+    needs: [prepare-native-matrix, native-hosts, attest-native-hosts, build-cli, verify-validation-run]
+    if: >-
+      always() &&
+      needs['prepare-native-matrix'].result == 'success' &&
+      needs['verify-validation-run'].result == 'success' &&
+      (
+        (inputs.confirm == 'VALIDATE' && needs['native-hosts'].result == 'success' && needs['attest-native-hosts'].result == 'success' && needs['build-cli'].result == 'success') ||
+        (inputs.confirm == 'PUBLISH' && needs['native-hosts'].result == 'skipped' && needs['attest-native-hosts'].result == 'skipped' && needs['build-cli'].result == 'skipped')
+      )
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+      - uses: ./.github/actions/install-protoc
+      - name: Download all native bridge builds
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-host-*
+          path: target/native-host-artifacts
+          merge-multiple: false
+      - name: Download all universal process Host builds
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-process-host-*
+          path: target/native-process-host-artifacts
+          merge-multiple: false
+      - name: Download all CLI target builds
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cli-build-*
+          path: target/cli-builds
+          merge-multiple: true
+      - name: Download the exact validated release candidate
+        if: inputs.confirm == 'PUBLISH'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sbom-subjects
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-artifacts
+      - name: Generate one runtime notice set for each target
+        if: inputs.confirm == 'VALIDATE'
+        run: python3 scripts/internal/generate_third_party_notices.py --check --native-output-dir target/native-notices
+      - name: Package and inventory CLI archives for all targets
+        if: inputs.confirm == 'VALIDATE'
+        run: python3 scripts/internal/package_cli.py
+      - name: Stage native runtime profiles for all targets
+        if: inputs.confirm == 'VALIDATE'
+        run: python3 scripts/release/package_native_hosts.py
+        env:
+          FLEKTOR_REQUIRE_ALL_NATIVE_BRIDGES: "1"
+          FLEKTOR_RELEASE_TAG: ${{ env.RELEASE_TAG }}
+      - name: Validate release tag
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]
+          git rev-parse --verify "refs/tags/$RELEASE_TAG"
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+      - name: Validate the versioned compatibility baseline
+        run: python3 scripts/internal/compatibility_baseline.py --for-release-tag "$RELEASE_TAG"
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+      - name: Verify release versions
+        run: |
+          if [[ "$RELEASE_TAG" == "v0.1.0" ]]; then
+            python3 scripts/internal/release_version.py --check --tag "$RELEASE_TAG" --first-release
+          else
+            python3 scripts/internal/release_version.py --check --tag "$RELEASE_TAG"
+          fi
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+      - name: Require a configured security contact
+        run: python3 scripts/internal/check_release_placeholders.py --for-release
+      - name: Verify generated changelog
+        run: python3 scripts/internal/changelog.py --check --tag "$RELEASE_TAG"
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+      - name: Install Rust toolchain
+        if: inputs.confirm == 'VALIDATE'
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+      - name: Install pinned cargo-bloat
+        if: inputs.confirm == 'VALIDATE'
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-bloat
+          version: 0.12.1
+          toolchain: 1.100.1
+      - name: Install Wasm target
+        if: inputs.confirm == 'VALIDATE'
+        run: rustup target add wasm32-unknown-unknown --toolchain 1.100.1
+      - name: Install pinned wasm-bindgen CLI
+        if: inputs.confirm == 'VALIDATE'
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: wasm-bindgen-cli
+          version: 0.2.130
+          toolchain: 1.100.1
+      - name: Install pinned cargo-about
+        if: inputs.confirm == 'VALIDATE'
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-about
+          version: 0.9.2
+          toolchain: 1.100.1
+      - name: Check and test publishable Rust SDKs
+        if: inputs.confirm == 'VALIDATE'
+        run: |
+          for package in flektor-plugin-sdk flektor-contracts flektor-core flektor-runtime flektor-host flektor-sdk; do
+            cargo +1.100.1 check -p "$package" --lib --all-features --locked
+            cargo +1.100.1 package -p "$package" --list --locked >/dev/null
+          done
+          python3 scripts/internal/check_published_packages.py
+      - name: Install Bun
+        if: inputs.confirm == 'VALIDATE'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          node-version: 26.14.0
+      - name: Install Binaryen wasm-opt 133
+        if: inputs.confirm == 'VALIDATE'
+        run: |
+          ./scripts/toolchain/install_binaryen.sh "$RUNNER_TEMP/binaryen-133"
+          echo "$RUNNER_TEMP/binaryen-133/bin" >> "$GITHUB_PATH"
+      - name: Validate TypeScript npm SDK
+        if: inputs.confirm == 'VALIDATE'
+        working-directory: sdk/typescript
+        env:
+          FLEKTOR_REQUIRE_ALL_NATIVE_BRIDGES: "1"
+          RUSTUP_TOOLCHAIN: 1.100.1
+          SOURCE_DATE_EPOCH: "0"
+        run: |
+          bun install --frozen-lockfile
+          bun run generate:wasm
+          bun run generate:wasm-kernel
+          bun --cwd packages/sdk run build
+          bun --cwd packages/kernel run build
+          bun --cwd packages/kernel run typecheck
+          bun --cwd packages/kernel run test
+          bun --cwd packages/kernel run check:wasm
+          bun --cwd packages/sdk run typecheck
+          bun --cwd packages/sdk run test
+          bun run check:sdk
+          bun run check:tarball
+          bun run check:packages
+      - name: Build the exact API reference site for this release
+        if: inputs.confirm == 'VALIDATE'
+        env:
+          RUSTUP_TOOLCHAIN: 1.100.1
+        run: |
+          python3 scripts/internal/build_api_reference.py \
+            --version "$RELEASE_TAG" \
+            --output-dir target/release-site
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: release-api-reference-${{ env.RELEASE_TAG }}
+          path: target/release-site/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Verify checked-in notices
+        if: inputs.confirm == 'VALIDATE'
+        run: >-
+          python3 scripts/internal/generate_third_party_notices.py
+          --check
+      - name: Install pinned release security and SBOM tools
+        if: inputs.confirm == 'VALIDATE'
+        run: scripts/internal/install_release_tools.sh
+      - name: Audit release dependencies
+        if: inputs.confirm == 'VALIDATE'
+        run: python3 scripts/internal/audit_ecosystems.py --output target/security/audit-report.json
+      - name: Upload release dependency audit report
+        if: always() && inputs.confirm == 'VALIDATE'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: dependency-security-audit
+          path: target/security/audit-report.json
+          if-no-files-found: warn
+      - name: Stage exact release artifact subjects
+        if: inputs.confirm == 'VALIDATE'
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          release_root="$GITHUB_WORKSPACE/target/release-artifacts"
+          mkdir -p "$release_root"/{native,rust,typescript}
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          for package_entry in \
+            flektor-plugin-sdk:plugins/api/Cargo.toml \
+            flektor-contracts:engine/host-api/Cargo.toml \
+            flektor-core:engine/core/Cargo.toml \
+            flektor-runtime:engine/runtime/Cargo.toml \
+            flektor-host:hosting/Cargo.toml \
+            flektor-sdk:sdk/rust/Cargo.toml; do
+            package_name="${package_entry%%:*}"
+            manifest="${package_entry#*:}"
+            package_version="$(python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["package"]["version"])' "$manifest")"
+            cargo +1.100.1 package \
+              --manifest-path "$manifest" \
+              --locked --no-verify --allow-dirty
+            cp "target/package/${package_name}-${package_version}.crate" "$release_root/rust/"
+          done
+          (cd sdk/typescript/packages/kernel && npm pack --pack-destination "$release_root/typescript")
+          (cd sdk/typescript/packages/sdk && npm pack --pack-destination "$release_root/typescript")
+          mkdir -p target/size-inputs/sdk/typescript/packages/sdk/dist
+          cp -R sdk/typescript/packages/sdk/dist/wasm target/size-inputs/sdk/typescript/packages/sdk/dist/
+          mkdir -p target/size-inputs/sdk/typescript/packages/kernel/dist
+          cp -R sdk/typescript/packages/kernel/dist/wasm target/size-inputs/sdk/typescript/packages/kernel/dist/
+          cargo +1.100.1 build --package flektor-sdk --lib --no-default-features --features kernel-bindings \
+            --target wasm32-unknown-unknown --profile release-size --locked --config 'profile.release-size.strip="none"'
+          cargo +1.100.1 build --package flektor-core --lib --no-default-features --features decimal,kernel-bindings \
+            --target wasm32-unknown-unknown --profile release-size --locked --config 'profile.release-size.strip="none"'
+          mkdir -p target/size-inputs/wasm
+          cp target/wasm32-unknown-unknown/release-size/flektor_sdk.wasm target/size-inputs/wasm/flektor_sdk.wasm
+          cp target/wasm32-unknown-unknown/release-size/flektor_core.wasm target/size-inputs/wasm/flektor_kernel.wasm
+          mkdir -p target/size-inputs/composition
+          cargo bloat --release --crates -n 40 --package flektor-app-loopback --lib \
+            --no-default-features --features runtime --target x86_64-unknown-linux-gnu \
+            > target/size-inputs/composition/native-crates.txt
+          cargo bloat --release --crates -n 40 --package flektor-app-cli --bin flektorctl \
+            --target x86_64-unknown-linux-gnu \
+            > target/size-inputs/composition/flektorctl-crates.txt
+          python3 scripts/internal/wasm_size_report.py \
+            target/size-inputs/wasm/flektor_sdk.wasm \
+            --json target/size-inputs/composition/wasm-crates.json \
+            --markdown target/size-inputs/composition/wasm-crates.md \
+            --require-attribution
+          python3 scripts/internal/wasm_size_report.py \
+            target/size-inputs/wasm/flektor_kernel.wasm \
+            --json target/size-inputs/composition/kernel-wasm-crates.json \
+            --markdown target/size-inputs/composition/kernel-wasm-crates.md \
+            --require-attribution
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: release-sbom-inputs
+          path: target/release-artifacts/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: release-size-inputs
+          path: target/size-inputs/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-audit-report:
+    name: Add dependency audit summary to the release notes
+    needs: [validate, native-sdk-smokes, supply-chain, prepare-draft-release, publish-release-assets, attach-supply-chain-evidence]
+    environment: release-publication
+    if: (inputs.confirm == 'PUBLISH') && needs.validate.result == 'success' && needs['native-sdk-smokes'].result == 'success' && needs['supply-chain'].result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dependency-security-audit
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/security
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-license-report
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/license
+      - name: Append the dependency audit summary to release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --json body --jq .body > target/security/release-notes.md
+          python3 scripts/internal/audit_ecosystems.py \
+            --report target/security/audit-report.json \
+            --append-release-notes target/security/release-notes.md
+          gh release edit "$RELEASE_TAG" --notes-file target/security/release-notes.md
+
+  native-sdk-smokes:
+    name: SDK package and bridge smoke (${{ matrix.target }})
+    needs: [prepare-native-matrix, native-hosts, validate]
+    if: >-
+      always() &&
+      needs['prepare-native-matrix'].result == 'success' &&
+      needs.validate.result == 'success' &&
+      (
+        (inputs.confirm == 'VALIDATE' && needs['native-hosts'].result == 'success') ||
+        (inputs.confirm == 'PUBLISH' && needs['native-hosts'].result == 'skipped')
+      )
+    runs-on: ${{ matrix.runner }}
+    env:
+      FLEKTOR_SMOKE_PROFILE: ${{ matrix.profile }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs['prepare-native-matrix'].outputs.smoke_targets) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          pattern: native-host-*
+          path: target/native-host-artifacts
+          merge-multiple: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          pattern: native-process-host-*
+          path: target/native-process-host-artifacts
+          merge-multiple: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'PUBLISH'
+        with:
+          name: release-sbom-subjects
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-artifacts
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+      - name: Stage exact-revision SDK package assets
+        if: inputs.confirm == 'VALIDATE'
+        run: python3 scripts/release/package_native_hosts.py
+        env:
+          FLEKTOR_REQUIRE_ALL_NATIVE_BRIDGES: "1"
+      - name: Check TypeScript package and local bridge lifecycle
+        if: inputs.confirm == 'VALIDATE'
+        env:
+          FLEKTOR_REQUIRE_ALL_NATIVE_BRIDGES: "1"
+        run: |
+          cd sdk/typescript
+          bun install --frozen-lockfile
+          bun run check
+      - name: Install and run the packed npm artifact outside the checkout
+        if: inputs.confirm == 'VALIDATE'
+        run: |
+          set -euo pipefail
+          pack_dir="$RUNNER_TEMP/flektor-npm-pack"
+          consumer_dir="$RUNNER_TEMP/flektor-npm-consumer"
+          mkdir -p "$pack_dir" "$consumer_dir"
+          sdk_version="$(node -p 'require("./sdk/typescript/packages/sdk/package.json").version')"
+          kernel_version="$(node -p 'require("./sdk/typescript/packages/kernel/package.json").version')"
+          (cd sdk/typescript/packages/kernel && npm pack --pack-destination "$pack_dir")
+          (cd sdk/typescript/packages/sdk && npm pack --pack-destination "$pack_dir")
+          cd "$consumer_dir"
+          npm init --yes
+          npm install \
+            "$pack_dir/flektor-io-kernel-${kernel_version}.tgz" \
+            "$pack_dir/flektor-io-sdk-${sdk_version}.tgz"
+          cp "$GITHUB_WORKSPACE/sdk/typescript/scripts/smoke-installed-package.mjs" ./smoke.mjs
+          node ./smoke.mjs
+      - name: Install and run the exact validated npm tarball outside the checkout
+        if: inputs.confirm == 'PUBLISH'
+        run: |
+          set -euo pipefail
+          sdk_version="$(python3 -c 'import json; print(json.load(open("sdk/metadata/inventory/native-host-support.json", encoding="utf-8"))["sdkVersion"])')"
+          sdk_tarball="$GITHUB_WORKSPACE/target/release-artifacts/typescript/flektor-io-sdk-${sdk_version}.tgz"
+          kernel_tarball="$GITHUB_WORKSPACE/target/release-artifacts/typescript/flektor-io-kernel-${sdk_version}.tgz"
+          test -s "$sdk_tarball"
+          test -s "$kernel_tarball"
+          consumer_dir="$RUNNER_TEMP/flektor-npm-consumer"
+          mkdir -p "$consumer_dir"
+          cd "$consumer_dir"
+          npm init --yes
+          npm install "$kernel_tarball" "$sdk_tarball"
+          cp "$GITHUB_WORKSPACE/sdk/typescript/scripts/smoke-installed-package.mjs" ./smoke.mjs
+          node ./smoke.mjs
+  supply-chain:
+    name: Generate SBOMs and audit third-party licenses
+    needs: [validate, native-sdk-smokes, package-plugin-artifacts, verify-validation-run]
+    if: >-
+      always() &&
+      needs.validate.result == 'success' &&
+      needs['native-sdk-smokes'].result == 'success' &&
+      (
+        (inputs.confirm == 'VALIDATE' && needs['package-plugin-artifacts'].result == 'success') ||
+        (inputs.confirm == 'PUBLISH' && needs['package-plugin-artifacts'].result == 'skipped' && needs['verify-validation-run'].result == 'success')
+      )
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: release-sbom-inputs
+          path: target/release-artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: release-size-inputs
+          path: target/size-inputs
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: dependency-security-audit
+          path: target/security
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: plugin-publication-${{ env.RELEASE_TAG }}
+          path: dist/plugin-publication
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'PUBLISH'
+        with:
+          name: release-sbom-subjects
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'PUBLISH'
+        with:
+          name: release-supply-chain-metadata
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/supply-chain
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'PUBLISH'
+        with:
+          name: release-validation-${{ env.RELEASE_TAG }}
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-validation
+      - name: Verify exact candidate subjects from the validation run
+        if: inputs.confirm == 'PUBLISH'
+        run: |
+          python3 scripts/internal/release_candidate_digests.py verify \
+            --root target/release-artifacts \
+            --manifest target/release-validation/artifact-digests.json \
+            --release-tag "$RELEASE_TAG" \
+            --source-revision "$(git rev-parse HEAD)"
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+      - name: Stage the complete connector package inventory
+        if: inputs.confirm == 'VALIDATE'
+        run: |
+          set -euo pipefail
+          mkdir -p target/release-artifacts/plugins target/release-artifacts/plugin-sboms
+          cp dist/plugin-publication/packages/*.tar.zst target/release-artifacts/plugins/
+          cp dist/plugin-publication/sboms/*.cdx.json target/release-artifacts/plugin-sboms/
+          expected="$(python3 -c 'import json; d=json.load(open("plugins/manager/publication-catalog.json", encoding="utf-8")); print(sum(len(v["targets"]) for p in d["packages"] for v in p["variants"]))')"
+          actual="$(find target/release-artifacts/plugins -maxdepth 1 -type f -name '*.tar.zst' | wc -l | tr -d ' ')"
+          test "$actual" = "$expected"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
+      - name: Install pinned Brotli encoder
+        if: inputs.confirm == 'VALIDATE'
+        run: python3 -m pip install --disable-pip-version-check Brotli==1.1.0
+      - name: Measure release artifacts and enforce size budgets
+        if: inputs.confirm == 'VALIDATE'
+        run: |
+          set -euo pipefail
+          mkdir -p target/size-report
+          cp target/size-inputs/composition/native-crates.txt target/size-report/
+          cp target/size-inputs/composition/flektorctl-crates.txt target/size-report/
+          cp target/size-inputs/composition/wasm-crates.json target/size-report/
+          cp target/size-inputs/composition/wasm-crates.md target/size-report/
+          python3 scripts/internal/artifact_sizes.py \
+            --profile release \
+            --artifact-root target/release-artifacts \
+            --extra-root target/size-inputs \
+            --check \
+            --output-dir target/size-report
+          mkdir -p target/release-artifacts/reports
+          cp target/size-report/artifact-sizes.* target/release-artifacts/reports/
+          cat target/size-report/artifact-sizes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: release-size-report
+          path: target/size-report/
+          if-no-files-found: error
+      - name: Validate MIT license metadata in every release artifact
+        if: inputs.confirm == 'VALIDATE'
+        run: python3 scripts/internal/check_license_manifests.py --artifact-root target/release-artifacts
+      - name: Install Rust toolchain
+        if: inputs.confirm == 'VALIDATE'
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+      - name: Install cached cargo-cyclonedx
+        if: inputs.confirm == 'VALIDATE'
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-cyclonedx
+          version: 0.5.9
+          toolchain: 1.100.1
+      - name: Install pinned SBOM tools
+        if: inputs.confirm == 'VALIDATE'
+        run: scripts/internal/install_release_tools.sh --sbom-only
+      - name: Generate, check lockfile coverage, and validate SBOM schemas
+        if: inputs.confirm == 'VALIDATE'
+        env:
+          SOURCE_DATE_EPOCH: "0"
+        run: |
+          python3 scripts/internal/generate_sboms.py \
+            --plan release \
+            --artifact-root target/release-artifacts \
+            --output-root target/supply-chain \
+            --matrix-output target/supply-chain/matrix.json
+      - name: Enforce SDK license policy and write release report
+        if: inputs.confirm == 'VALIDATE'
+        run: python3 scripts/internal/check_licenses_ecosystems.py --sbom-root target/supply-chain/sboms --output target/supply-chain/license-report.json
+      - name: Include SBOMs and license report in the release inventory
+        if: inputs.confirm == 'VALIDATE'
+        run: |
+          set -euo pipefail
+          mkdir -p target/release-artifacts/sboms
+          cp target/supply-chain/sboms/*.json target/release-artifacts/sboms/
+          cp target/supply-chain/license-report.json target/release-artifacts/license-report.json
+          cp target/security/audit-report.json target/release-artifacts/audit-report.json
+      - id: matrix
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+
+          matrix = json.loads(Path("target/supply-chain/matrix.json").read_text(encoding="utf-8"))
+          print("matrix=" + json.dumps(matrix, separators=(",", ":")))
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: release-sbom-subjects
+          path: target/release-artifacts
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: release-sboms
+          path: target/supply-chain/sboms
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: release-license-report
+          path: target/supply-chain/license-report.json
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: release-supply-chain-metadata
+          path: target/supply-chain/matrix.json
+          if-no-files-found: error
+          retention-days: 14
+
+  validate-release-signature:
+    name: Validate Ed25519 release signature with an ephemeral key
+    needs: [supply-chain, attest-artifacts, attest-plugin-artifacts]
+    if: inputs.confirm == 'VALIDATE'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sbom-subjects
+          path: target/release-artifacts
+      - name: Sign and verify the exact release inventory
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/release-validation-key.pem"
+          public_key="$RUNNER_TEMP/release-validation-public-key.pem"
+          trap 'rm -f "$key" "$public_key"' EXIT
+          openssl genpkey -algorithm ED25519 -out "$key"
+          openssl pkey -in "$key" -pubout -out "$public_key"
+          python3 scripts/internal/sign_release_artifacts.py sign \
+            --root target/release-artifacts \
+            --private-key "$key" \
+            --key-id "validation-${GITHUB_RUN_ID}"
+          python3 scripts/internal/sign_release_artifacts.py verify \
+            --root target/release-artifacts \
+            --public-key "$public_key"
+          if python3 scripts/internal/sign_release_artifacts.py verify \
+            --root target/release-artifacts \
+            --trust-roots hosting/trust-roots/first-party.json; then
+            echo "::error::Production verification accepted an ephemeral validation key"
+            exit 1
+          fi
+          echo "Production verification rejected the ephemeral key as expected."
+
+  publish-validation-proof:
+    name: Record the successful release validation candidate
+    needs: [validate-release-signature]
+    if: inputs.confirm == 'VALIDATE'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sbom-subjects
+          path: target/release-artifacts
+      - name: Write the validation run proof
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          mkdir -p target/release-validation
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          manifest = {
+              "schema": "flektor.release-validation/v1",
+              "mode": "VALIDATE",
+              "releaseTag": os.environ["RELEASE_TAG"],
+              "sourceRevision": os.environ["GITHUB_SHA"],
+              "runId": int(os.environ["GITHUB_RUN_ID"]),
+              "runAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"]),
+          }
+          Path("target/release-validation/manifest.json").write_text(
+              json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          python3 scripts/internal/release_candidate_digests.py create \
+            --root target/release-artifacts \
+            --output target/release-validation/artifact-digests.json \
+            --release-tag "$RELEASE_TAG" \
+            --source-revision "$GITHUB_SHA"
+      - name: Attest the validation identity proof
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: target/release-validation/manifest.json
+      - name: Attest the exact candidate digest inventory
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: target/release-validation/artifact-digests.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-validation-${{ env.RELEASE_TAG }}
+          path: target/release-validation/
+          if-no-files-found: error
+          retention-days: 14
+
+  sign-release-artifacts:
+    name: Sign release inventory with the certified production key
+    needs: [supply-chain, attest-artifacts, attest-plugin-artifacts, publish-npm]
+    if: inputs.confirm == 'PUBLISH'
+    runs-on: ubuntu-24.04
+    environment: release-signing
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sbom-subjects
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-validation-${{ env.RELEASE_TAG }}
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-validation
+      - name: Verify exact validated release subjects
+        run: |
+          python3 scripts/internal/release_candidate_digests.py verify \
+            --root target/release-artifacts \
+            --manifest target/release-validation/artifact-digests.json \
+            --release-tag "$RELEASE_TAG" \
+            --source-revision "$(git rev-parse HEAD)"
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+      - name: Verify key certification, sign, and verify the release inventory
+        env:
+          RELEASE_ARTIFACT_SIGNING_KEY: ${{ secrets.RELEASE_ARTIFACT_SIGNING_KEY }}
+          RELEASE_KEY_ID: ${{ inputs.release_key_id }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${RELEASE_ARTIFACT_SIGNING_KEY:-}" || -z "${RELEASE_KEY_ID:-}" ]]; then
+            echo "::error::release-signing requires RELEASE_ARTIFACT_SIGNING_KEY and a certified release_key_id input"
+            exit 1
+          fi
+          key="$RUNNER_TEMP/release-signing-key.pem"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$RELEASE_ARTIFACT_SIGNING_KEY" > "$key"
+          chmod 600 "$key"
+          python3 scripts/internal/sign_release_artifacts.py sign \
+            --root target/release-artifacts \
+            --private-key "$key" \
+            --key-id "$RELEASE_KEY_ID" \
+            --trust-roots hosting/trust-roots/first-party.json
+          python3 scripts/internal/sign_release_artifacts.py verify \
+            --root target/release-artifacts \
+            --trust-roots hosting/trust-roots/first-party.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-signed-assets
+          path: target/release-artifacts
+          if-no-files-found: error
+
+  prepare-draft-release:
+    name: Create or reuse the verified draft release
+    needs: [validate, native-sdk-smokes, supply-chain, attest-artifacts, attest-plugin-artifacts, verify-validation-run]
+    if: inputs.confirm == 'PUBLISH'
+    environment: release-publication
+    runs-on: ubuntu-24.04
+    outputs:
+      is_draft: ${{ steps.state.outputs.is_draft }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
+      - id: state
+        name: Generate release notes and create or inspect the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          mkdir -p target/release
+          python3 scripts/internal/release_notes.py "$version" \
+            --output target/release/release-notes.md
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft \
+            --jq .isDraft > "$RUNNER_TEMP/release-draft-status" 2>/dev/null; then
+            is_draft="$(cat "$RUNNER_TEMP/release-draft-status")"
+            if [[ "$is_draft" != "true" ]]; then
+              echo "Release $RELEASE_TAG is already published; verifying its immutable assets before resuming."
+              echo "is_draft=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "Reusing the existing draft release $RELEASE_TAG."
+              echo "is_draft=true" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --draft --title "Flektor $version" \
+              --notes-file target/release/release-notes.md
+            echo "is_draft=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish-release-assets:
+    name: Upload and verify signed release assets
+    needs: [prepare-draft-release, sign-release-artifacts, publish-npm, publish-native-runtimes]
+    environment: release-publication
+    if: inputs.confirm == 'PUBLISH'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-signed-assets
+          path: target/release-artifacts
+      - name: Upload signed inventory without replacing existing release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          python3 - target/release-artifacts <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          manifest = json.loads((root / "release-artifacts.json").read_text(encoding="utf-8"))
+          names = [Path(item["path"]).name for item in manifest["artifacts"]]
+          if len(names) != len(set(names)):
+              raise SystemExit("release assets must have unique basenames")
+          PY
+          existing="$RUNNER_TEMP/release-existing-assets"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '.assets[].name' > "$existing"
+          upload_dir="$RUNNER_TEMP/release-assets-to-upload"
+          verify_dir="$RUNNER_TEMP/release-assets-existing"
+          mkdir -p "$upload_dir" "$verify_dir"
+          mapfile -d '' assets < <(find target/release-artifacts -type f -print0 | sort -z)
+          if [[ ${#assets[@]} -lt 3 ]]; then
+            echo "::error::Signed release inventory is incomplete"
+            exit 1
+          fi
+          upload_assets=()
+          for asset in "${assets[@]}"; do
+            name="${asset##*/}"
+            if grep --fixed-strings --line-regexp --quiet "$name" "$existing"; then
+              gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+                --pattern "$name" --dir "$verify_dir"
+              if ! cmp --silent "$asset" "$verify_dir/$name"; then
+                echo "::error::Existing release asset differs from the validated candidate: $name"
+                exit 1
+              fi
+            else
+              upload_assets+=("$asset")
+            fi
+          done
+          if [[ ${#upload_assets[@]} -gt 0 ]]; then
+            gh release upload "$RELEASE_TAG" "${upload_assets[@]}" --repo "$GITHUB_REPOSITORY"
+          fi
+      - name: Download and verify the release inventory
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          verify_dir="$RUNNER_TEMP/release-assets"
+          mkdir -p "$verify_dir"
+          mapfile -t names < <(python3 - target/release-artifacts/release-artifacts.json <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          document = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          for artifact in document["artifacts"]:
+              print(Path(artifact["path"]).name)
+          print("release-artifacts.json")
+          print("release-artifacts.json.sig")
+          PY
+          )
+          patterns=()
+          for name in "${names[@]}"; do patterns+=(--pattern "$name"); done
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --dir "$verify_dir" "${patterns[@]}"
+          python3 scripts/internal/sign_release_artifacts.py verify \
+            --root "$verify_dir" \
+            --trust-roots hosting/trust-roots/first-party.json
+
+  attest-artifacts:
+    name: Attest release artifact (${{ matrix.id }})
+    needs: supply-chain
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include: ${{ fromJSON(needs.supply-chain.outputs.matrix) }}
+    permissions:
+      actions: read
+      contents: read
+      attestations: write
+      id-token: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: release-sbom-subjects
+          path: target/release-artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: release-sboms
+          path: target/supply-chain/sboms
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'PUBLISH'
+        with:
+          name: release-sbom-subjects
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'PUBLISH'
+        with:
+          name: release-sboms
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/supply-chain/sboms
+      - name: Attest artifact build provenance
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: target/release-artifacts/${{ matrix.artifact }}
+      - name: Attest artifact SBOM
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: target/release-artifacts/${{ matrix.artifact }}
+          sbom-path: ${{ matrix.sbom }}
+      - name: Verify artifact attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUBJECT_PATH: target/release-artifacts/${{ matrix.artifact }}
+        run: |
+          gh attestation verify "$SUBJECT_PATH" --repo "$GITHUB_REPOSITORY"
+          gh attestation verify "$SUBJECT_PATH" --repo "$GITHUB_REPOSITORY" \
+            --predicate-type https://cyclonedx.org/bom
+      - name: Collect attestation bundles for the release
+        if: inputs.confirm == 'VALIDATE'
+        env:
+          ARTIFACT_ID: ${{ matrix.id }}
+        run: |
+          python3 - "$RUNNER_TEMP/created_attestation_paths.txt" \
+            "target/supply-chain/evidence/$ARTIFACT_ID" <<'PY'
+          import shutil
+          import sys
+          from pathlib import Path
+
+          source_list = Path(sys.argv[1])
+          destination = Path(sys.argv[2])
+          destination.mkdir(parents=True, exist_ok=True)
+          paths = [Path(line) for line in source_list.read_text(encoding="utf-8").splitlines() if line]
+          if len(paths) != 2 or any(not path.is_file() for path in paths):
+              raise SystemExit("expected provenance and SBOM attestation bundles")
+          for index, source in enumerate(paths, start=1):
+              shutil.copyfile(source, destination / f"{destination.name}-{index}{source.suffix}")
+          PY
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: release-evidence-${{ matrix.id }}
+          path: target/supply-chain/evidence/${{ matrix.id }}
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-native-runtimes:
+    name: Publish verified native runtime archives
+    needs: [validate, native-sdk-smokes, attest-artifacts, prepare-draft-release, verify-validation-run]
+    environment: release-publication
+    if: (inputs.confirm == 'PUBLISH') && needs.validate.result == 'success' && needs['native-sdk-smokes'].result == 'success' && needs['attest-artifacts'].result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sbom-subjects
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-validation-${{ env.RELEASE_TAG }}
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-validation
+      - name: Verify exact runtime candidates from the validation run
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          python3 scripts/internal/release_candidate_digests.py verify \
+            --root target/release-artifacts \
+            --manifest target/release-validation/artifact-digests.json \
+            --release-tag "$RELEASE_TAG" \
+            --source-revision "$(git rev-parse HEAD)"
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import zipfile
+          from pathlib import Path
+
+          support = json.loads(Path("sdk/metadata/inventory/native-host-support.json").read_text(encoding="utf-8"))
+          target_support = {item["triple"]: item for item in support["targets"]}
+          artifact_profile = support["artifact"]["profile"]
+          native_root = Path("target/release-artifacts/native")
+          manifest = json.loads((native_root / "native-host-manifest.json").read_text(encoding="utf-8"))
+          expected = {
+              (target["triple"], profile)
+              for target in support["targets"]
+              if target.get("release", True)
+              for profile in support["profiles"]
+          }
+          actual = {(entry["target"], entry["profile"]) for entry in manifest["entries"]}
+          if actual != expected or len(actual) != len(manifest["entries"]):
+              raise SystemExit("validated runtime manifest is missing, duplicating, or adding a target/profile")
+          for target in support["targets"]:
+              if not target.get("release", True):
+                  continue
+              target_entries = [entry for entry in manifest["entries"] if entry["target"] == target["triple"]]
+              if len(target_entries) != len(support["profiles"]):
+                  raise SystemExit(f"runtime manifest has an incomplete profile map for {target['triple']}")
+              if any(
+                  entry.get("artifactProfile") != artifact_profile
+                  or entry.get("asset") != f"flektor-native-host-{target['triple']}-{artifact_profile}.zip"
+                  or entry.get("artifactCapabilities") != support["artifact"]["capabilities"]
+                  or entry.get("capabilities") != support["profileCapabilities"][entry["profile"]]
+                  for entry in target_entries
+              ):
+                  raise SystemExit(f"runtime manifest has an invalid profile or artifact identity for {target['triple']}")
+              if len({entry["sha256"] for entry in target_entries}) != 1:
+                  raise SystemExit(f"runtime profiles do not share the target artifact for {target['triple']}")
+              entry = target_entries[0]
+              candidate = native_root / entry["asset"]
+              if not candidate.is_file():
+                  raise SystemExit(f"validated runtime archive is missing: {entry['asset']}")
+              payload = candidate.read_bytes()
+              if len(payload) != entry["bytes"] or hashlib.sha256(payload).hexdigest() != entry["sha256"]:
+                  raise SystemExit(f"validated runtime archive differs from its manifest: {entry['asset']}")
+              with zipfile.ZipFile(candidate) as archive:
+                  names = set(archive.namelist())
+                  inner = json.loads(archive.read("bridge-manifest.json"))
+                  process_host = target_support[target["triple"]]["processHost"]
+                  expected_names = {
+                      target["library"], process_host, "bridge-manifest.json", "provenance.json",
+                      "THIRD-PARTY-NOTICES.txt", "LICENSE",
+                  }
+                  if names != expected_names:
+                      raise SystemExit(f"universal runtime archive has unexpected contents: {entry['asset']}")
+                  if (
+                      inner.get("schemaVersion") != support["schemaVersion"]
+                      or inner.get("target") != target["triple"]
+                      or inner.get("profile") != artifact_profile
+                      or inner.get("artifactProfile") != artifact_profile
+                      or inner.get("artifactCapabilities") != support["artifact"]["capabilities"]
+                      or inner.get("artifactProcessHost") != process_host
+                      or inner.get("artifactProcessHostProtocol") != support["processHost"]["protocol"]
+                      or inner.get("artifactProcessHostVersion") != support["processHost"]["version"]
+                  ):
+                      raise SystemExit(f"universal runtime archive identity is invalid: {entry['asset']}")
+                  for filename, byte_key, digest_key in (
+                      (target["library"], "libraryBytes", "librarySha256"),
+                      (process_host, "artifactProcessHostBytes", "artifactProcessHostSha256"),
+                  ):
+                      contents = archive.read(filename)
+                      if len(contents) != inner[byte_key] or hashlib.sha256(contents).hexdigest() != inner[digest_key]:
+                          raise SystemExit(f"universal runtime archive member differs from its manifest: {filename}")
+              for logical_entry in target_entries:
+                  if logical_entry["profile"] in support["processHost"]["profiles"]:
+                      if (
+                          logical_entry.get("processHost") != process_host
+                          or logical_entry.get("processHostBytes") != inner["artifactProcessHostBytes"]
+                          or logical_entry.get("processHostSha256") != inner["artifactProcessHostSha256"]
+                      ):
+                          raise SystemExit(f"runtime manifest omits process Host metadata for {logical_entry['profile']}")
+                  elif "processHost" in logical_entry:
+                      raise SystemExit(f"testing profile has a process Host selection: {logical_entry['target']}")
+                  if not logical_entry["url"].endswith(f"/releases/download/{os.environ['RELEASE_TAG']}/{entry['asset']}"):
+                      raise SystemExit(f"runtime URL does not match its release tag: {entry['asset']}")
+          PY
+      - name: Upload exact runtime assets and expose the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          manifest=target/release-artifacts/native/native-host-manifest.json
+          assets=(target/release-artifacts/native/flektor-native-host-*.zip "$manifest")
+          existing="$RUNNER_TEMP/runtime-existing-assets"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '.assets[].name' > "$existing"
+          download_dir="$RUNNER_TEMP/runtime-existing-downloads"
+          mkdir -p "$download_dir"
+          uploads=()
+          for asset in "${assets[@]}"; do
+            name="${asset##*/}"
+            if grep --fixed-strings --line-regexp --quiet "$name" "$existing"; then
+              gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+                --pattern "$name" --dir "$download_dir"
+              if ! cmp --silent "$asset" "$download_dir/$name"; then
+                echo "::error::Existing runtime release asset differs from the validated bytes: $name"
+                exit 1
+              fi
+            else
+              uploads+=("$asset")
+            fi
+          done
+          if [[ ${#uploads[@]} -gt 0 ]]; then
+            gh release upload "$RELEASE_TAG" "${uploads[@]}" --repo "$GITHUB_REPOSITORY"
+          fi
+          release="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json databaseId,isDraft)"
+          draft="$(python3 -c 'import json,sys; print(str(json.load(sys.stdin)["isDraft"]).lower())' <<< "$release")"
+          if [[ "$draft" == true ]]; then
+            release_id="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["databaseId"])' <<< "$release")"
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -F draft=false >/dev/null
+          fi
+      - name: Verify public runtime URLs anonymously
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/public-runtime-assets"
+          python3 - target/release-artifacts/native/native-host-manifest.json "$RELEASE_TAG" > "$RUNNER_TEMP/runtime-downloads.tsv" <<'PY'
+          import hashlib
+          import json
+          import sys
+          from pathlib import Path
+
+          manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          release_tag = sys.argv[2]
+          seen = set()
+          for entry in manifest["entries"]:
+              url = entry["url"]
+              if f"/releases/download/{release_tag}/{entry['asset']}" not in url:
+                  raise SystemExit(f"runtime URL does not match release tag: {entry['asset']}")
+              if entry["asset"] in seen:
+                  continue
+              seen.add(entry["asset"])
+              print("\t".join((entry["asset"], url, str(entry["bytes"]), entry["sha256"])))
+          PY
+          while IFS=$'\t' read -r asset url bytes digest; do
+            downloaded="$RUNNER_TEMP/public-runtime-assets/$asset"
+            curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+              "$url" --output "$downloaded"
+            if [[ "$(wc -c < "$downloaded" | tr -d ' ')" != "$bytes" ]] || \
+              [[ "$(sha256sum "$downloaded" | awk '{print $1}')" != "$digest" ]]; then
+              echo "::error::Anonymous runtime download differs from the validated candidate: $asset"
+              exit 1
+            fi
+            cmp --silent "$downloaded" "target/release-artifacts/native/$asset"
+          done < "$RUNNER_TEMP/runtime-downloads.tsv"
+  verify-published-supply-chain:
+    name: Verify attestations for registry artifacts
+    needs:
+      - supply-chain
+      - attest-artifacts
+      - publish-release-assets
+      - publish-npm
+      - publish-native-runtimes
+      - publish-plugins
+      - attach-supply-chain-evidence
+      - publish-audit-report
+    if: ${{ always() && inputs.confirm == 'PUBLISH' && needs.supply-chain.result == 'success' && needs['attest-artifacts'].result == 'success' && needs['publish-release-assets'].result == 'success' && needs['publish-npm'].result == 'success' && needs['publish-native-runtimes'].result == 'success' && needs['publish-plugins'].result == 'success' && needs['attach-supply-chain-evidence'].result == 'success' && needs['publish-audit-report'].result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sbom-subjects
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sboms
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/supply-chain/sboms
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-validation-${{ env.RELEASE_TAG }}
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-validation
+      - name: Verify candidate digests before public registry comparison
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          python3 scripts/internal/release_candidate_digests.py verify \
+            --root target/release-artifacts \
+            --manifest target/release-validation/artifact-digests.json \
+            --release-tag "$RELEASE_TAG" \
+            --source-revision "$(git rev-parse HEAD)"
+      - name: Download and verify the published SDK and native runtime artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          sdk_version="$(python3 -c 'import json; print(json.load(open("sdk/metadata/inventory/native-host-support.json", encoding="utf-8"))["sdkVersion"])')"
+          mkdir -p target/published/npm/unpacked target/published/rust target/published/native
+          for package_name in flektor-plugin-sdk flektor-contracts flektor-core flektor-runtime flektor-host flektor-sdk; do
+            crate_path="$(find target/release-artifacts/rust -maxdepth 1 -name "${package_name}-*.crate" -print -quit)"
+            if [[ -z "$crate_path" ]]; then
+              echo "::error::Staged crate is missing: ${package_name}"
+              exit 1
+            fi
+            crate="${crate_path##*/}"
+            curl --fail --silent --show-error --location \
+              "https://static.crates.io/crates/${package_name}/${crate}" \
+              --output "target/published/rust/${crate}"
+            cmp "$crate_path" "target/published/rust/${crate}"
+            gh attestation verify "target/published/rust/${crate}" --repo "$GITHUB_REPOSITORY"
+            gh attestation verify "target/published/rust/${crate}" --repo "$GITHUB_REPOSITORY" \
+              --predicate-type https://cyclonedx.org/bom
+          done
+          npm_metadata=target/published/npm/metadata.json
+          curl --fail --silent --show-error --location \
+            "https://registry.npmjs.org/%40flektor-io%2Fsdk/${sdk_version}" \
+            --output "$npm_metadata"
+          npm_tarball_url="$(node -e 'const fs=require("fs"); const value=JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.stdout.write(value.dist?.tarball ?? "")' "$npm_metadata")"
+          if [[ -z "$npm_tarball_url" ]]; then
+            echo "::error::Published npm metadata has no tarball URL"
+            exit 1
+          fi
+          npm_tarball="target/published/npm/flektor-io-sdk-${sdk_version}.tgz"
+          curl --fail --silent --show-error --location "$npm_tarball_url" --output "$npm_tarball"
+          cmp "target/release-artifacts/typescript/flektor-io-sdk-${sdk_version}.tgz" "$npm_tarball"
+          tar -xzf "$npm_tarball" -C target/published/npm/unpacked
+          gh attestation verify "$npm_tarball" --repo "$GITHUB_REPOSITORY"
+          gh attestation verify "$npm_tarball" --repo "$GITHUB_REPOSITORY" \
+            --predicate-type https://cyclonedx.org/bom
+          kernel_version="$(node -p 'require("./sdk/typescript/packages/kernel/package.json").version')"
+          kernel_metadata=target/published/npm/kernel-metadata.json
+          curl --fail --silent --show-error --location \
+            "https://registry.npmjs.org/%40flektor-io%2Fkernel/${kernel_version}" \
+            --output "$kernel_metadata"
+          kernel_tarball_url="$(node -e 'const fs=require("fs"); const value=JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.stdout.write(value.dist?.tarball ?? "")' "$kernel_metadata")"
+          if [[ -z "$kernel_tarball_url" ]]; then
+            echo "::error::Published kernel npm metadata has no tarball URL"
+            exit 1
+          fi
+          kernel_tarball="target/published/npm/flektor-io-kernel-${kernel_version}.tgz"
+          curl --fail --silent --show-error --location "$kernel_tarball_url" --output "$kernel_tarball"
+          cmp "target/release-artifacts/typescript/flektor-io-kernel-${kernel_version}.tgz" "$kernel_tarball"
+          mkdir -p target/published/npm/kernel-unpacked
+          tar -xzf "$kernel_tarball" -C target/published/npm/kernel-unpacked
+          gh attestation verify "$kernel_tarball" --repo "$GITHUB_REPOSITORY"
+          gh attestation verify "$kernel_tarball" --repo "$GITHUB_REPOSITORY" \
+            --predicate-type https://cyclonedx.org/bom
+          python3 - <<'PY' | while IFS= read -r package; do
+          import json
+          from pathlib import Path
+
+          support = json.loads(Path("sdk/metadata/inventory/native-host-support.json").read_text(encoding="utf-8"))
+          for target in support["targets"]:
+              if target.get("release", True):
+                  print(target["npmPackage"])
+          PY
+            package_filename="${package#@}"
+            package_filename="${package_filename//\//-}-${sdk_version}.tgz"
+            package_id="${package#*/}"
+            npm_metadata="target/published/npm/${package_id}.json"
+            encoded_package="${package/@/%40}"
+            encoded_package="${encoded_package//\//%2f}"
+            curl --fail --silent --show-error --location \
+              "https://registry.npmjs.org/${encoded_package}/${sdk_version}" \
+              --output "$npm_metadata"
+            package_tarball_url="$(node -e 'const fs=require("fs"); const value=JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.stdout.write(value.dist?.tarball ?? "")' "$npm_metadata")"
+            if [[ -z "$package_tarball_url" ]]; then
+              echo "::error::Published npm metadata has no tarball URL for ${package}"
+              exit 1
+            fi
+            package_tarball="target/published/npm/${package_filename}"
+            curl --fail --silent --show-error --location "$package_tarball_url" --output "$package_tarball"
+            cmp "target/release-artifacts/typescript/${package_filename}" "$package_tarball"
+            gh attestation verify "$package_tarball" --repo "$GITHUB_REPOSITORY"
+            gh attestation verify "$package_tarball" --repo "$GITHUB_REPOSITORY" \
+              --predicate-type https://cyclonedx.org/bom
+          done
+      - name: Verify published runtime URLs anonymously
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          python3 - "$RELEASE_TAG" <<'PY'
+          import hashlib
+          import json
+          import sys
+          from pathlib import Path
+          from urllib.request import urlopen
+
+          release_tag = sys.argv[1]
+          manifest = json.loads(Path("target/release-artifacts/native/native-host-manifest.json").read_text(encoding="utf-8"))
+          support = json.loads(Path("sdk/metadata/inventory/native-host-support.json").read_text(encoding="utf-8"))
+          expected = {
+              (target["triple"], profile)
+              for target in support["targets"]
+              if target.get("release", True)
+              for profile in support["profiles"]
+          }
+          actual = {(entry["target"], entry["profile"]) for entry in manifest["entries"]}
+          if manifest["profiles"] != support["profiles"] or actual != expected or len(manifest["entries"]) != len(expected):
+              raise SystemExit("published native manifest must contain one asset per supported target and profile")
+          artifacts = {}
+          for target in support["targets"]:
+              if not target.get("release", True):
+                  continue
+              entries = [entry for entry in manifest["entries"] if entry["target"] == target["triple"]]
+              if len(entries) != len(support["profiles"]):
+                  raise SystemExit(f"published native manifest has an incomplete profile map for {target['triple']}")
+              if len({entry["asset"] for entry in entries}) != 1 or len({entry["sha256"] for entry in entries}) != 1:
+                  raise SystemExit(f"published native profiles do not share one target archive: {target['triple']}")
+              if any(entry.get("artifactProfile") != support["artifact"]["profile"] for entry in entries):
+                  raise SystemExit(f"published native manifest has the wrong artifact profile: {target['triple']}")
+              artifacts[entries[0]["asset"]] = entries[0]
+          for entry in manifest["entries"]:
+              if f"/releases/download/{release_tag}/{entry['asset']}" not in entry["url"]:
+                  raise SystemExit(f"published native manifest has an invalid URL for {entry['asset']}")
+          for asset, entry in artifacts.items():
+              downloaded = Path("target/published/native") / entry["asset"]
+              staged = Path("target/release-artifacts/native") / entry["asset"]
+              downloaded.parent.mkdir(parents=True, exist_ok=True)
+              with urlopen(entry["url"], timeout=60) as response:
+                  payload = response.read()
+              downloaded.write_bytes(payload)
+              if payload != staged.read_bytes() or len(payload) != entry["bytes"]:
+                  raise SystemExit(f"anonymous runtime download differs from staged asset: {entry['asset']}")
+              if hashlib.sha256(payload).hexdigest() != entry["sha256"]:
+                  raise SystemExit(f"anonymous runtime hash differs from manifest: {entry['asset']}")
+          PY
+
+  attach-supply-chain-evidence:
+    name: Attach verified SBOM evidence to GitHub Release
+    needs: [prepare-draft-release, publish-release-assets, supply-chain, attest-artifacts]
+    environment: release-publication
+    if: inputs.confirm == 'PUBLISH'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-evidence-*
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/supply-chain/evidence
+          merge-multiple: true
+      - name: Attach verified attestation bundles without replacing existing evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          existing="$RUNNER_TEMP/release-evidence-existing"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '.assets[].name' > "$existing"
+          verify_dir="$RUNNER_TEMP/release-evidence-downloads"
+          mkdir -p "$verify_dir"
+          uploads=()
+          for asset in target/supply-chain/evidence/*; do
+            name="${asset##*/}"
+            if grep --fixed-strings --line-regexp --quiet "$name" "$existing"; then
+              gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+                --pattern "$name" --dir "$verify_dir"
+              cmp --silent "$asset" "$verify_dir/$name" || {
+                echo "::error::Existing release evidence differs from validated attestation bytes: $name"
+                exit 1
+              }
+            else
+              uploads+=("$asset")
+            fi
+          done
+          if [[ ${#uploads[@]} -gt 0 ]]; then
+            gh release upload "$RELEASE_TAG" "${uploads[@]}" --repo "$GITHUB_REPOSITORY"
+          fi
+
+  publish-npm:
+    name: Publish npm packages
+    needs: [validate, native-sdk-smokes, publish-native-runtimes, verify-validation-run]
+    if: (inputs.confirm == 'PUBLISH') && needs.validate.result == 'success' && needs['native-sdk-smokes'].result == 'success'
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sbom-subjects
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-validation-${{ env.RELEASE_TAG }}
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-validation
+      - name: Verify exact validated npm candidate
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          python3 scripts/internal/release_candidate_digests.py verify \
+            --root target/release-artifacts \
+            --manifest target/release-validation/artifact-digests.json \
+            --release-tag "$RELEASE_TAG" \
+            --source-revision "$(git rev-parse HEAD)"
+      - name: Install npm with Trusted Publishing support
+        run: npm install --global npm@11.6.0
+      - name: Check npm publication state
+        id: npm-check
+        run: |
+          set -euo pipefail
+          release_root="$GITHUB_WORKSPACE/target/release-artifacts/typescript"
+          missing=()
+          for package_manifest in sdk/typescript/packages/kernel/package.json sdk/typescript/packages/sdk/package.json; do
+            package="$(node -e 'const fs=require("fs"); console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).name)' "$package_manifest")"
+            version="$(node -e 'const fs=require("fs"); console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).version)' "$package_manifest")"
+            filename="${package#@}"
+            filename="${filename//\//-}-${version}.tgz"
+            tarball="$release_root/$filename"
+            test -s "$tarball"
+            encoded_package="${package//\//%2f}"
+            npm_metadata="$(mktemp)"
+            status="$(curl --silent --show-error --output "$npm_metadata" --write-out '%{http_code}' \
+              "https://registry.npmjs.org/${encoded_package}/${version}")"
+            case "$status" in
+              200)
+                remote_shasum="$(node -e 'const fs=require("fs"); const value=JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.stdout.write(value.dist?.shasum ?? "")' "$npm_metadata")"
+                local_shasum="$(shasum -a 1 "$tarball" | awk '{print $1}')"
+                if [[ -z "$remote_shasum" || "$local_shasum" != "$remote_shasum" ]]; then
+                  echo "::error::Published npm package ${package}@${version} differs from the validated tarball"
+                  rm -f "$npm_metadata"
+                  exit 1
+                fi
+                echo "::notice::Skipping already published npm package ${package}@${version}"
+                ;;
+              404)
+                missing+=("$filename")
+                ;;
+              *)
+                echo "::error::Could not verify ${package}@${version} on npm (HTTP ${status})"
+                rm -f "$npm_metadata"
+                exit 1
+                ;;
+            esac
+            rm -f "$npm_metadata"
+          done
+          {
+            echo 'publish_tarballs<<EOF'
+            printf '%s\n' "${missing[@]}"
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+      - name: Publish npm SDK with OIDC
+        if: steps.npm-check.outputs.publish_tarballs != ''
+        run: |
+          set -euo pipefail
+          while IFS= read -r tarball; do
+            [[ -n "$tarball" ]] && npm publish "$GITHUB_WORKSPACE/target/release-artifacts/typescript/$tarball" --access public
+          done <<< '${{ steps.npm-check.outputs.publish_tarballs }}'
+
+  prepare-plugin-matrix:
+    name: Read plugin package target matrix
+    if: inputs.confirm == 'VALIDATE' || inputs.confirm == 'PUBLISH'
+    runs-on: ubuntu-24.04
+    outputs:
+      variants: ${{ steps.matrix.outputs.variants }}
+      variant_count: ${{ steps.matrix.outputs.variant_count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - id: matrix
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+
+          catalog = json.loads(Path("plugins/manager/publication-catalog.json").read_text())
+          targets = {item["triple"]: item for item in catalog["targets"]}
+          variants = []
+          for package in catalog["packages"]:
+              for variant in package["variants"]:
+                  for target in variant["targets"]:
+                      if variant["lane"] != "native":
+                          raise SystemExit("the release matrix requires a native build for every declared target")
+                      target_spec = targets[target]
+                      variants.append({
+                          "packageId": package["packageId"],
+                          "packageType": package["type"],
+                          "cargoPackage": package["cargoPackage"],
+                          "binaryName": package["binaryName"],
+                          "buildFeatures": ",".join(package.get("buildFeatures", [])),
+                          "target": target,
+                          "runner": target_spec["runner"],
+                          "suffix": target_spec["executableSuffix"],
+                          "assetName": f"{package['packageId']}-{package['version']}-{target}.tar.zst",
+                      })
+          if not variants:
+              raise SystemExit("plugin publication catalog produced an empty target matrix")
+          print("variants=" + json.dumps(variants, separators=(",", ":")))
+          print("variant_count=" + str(len(variants)))
+          PY
+
+  build-plugin-sidecars:
+    name: Build plugin provider (${{ matrix.packageId }} / ${{ matrix.target }})
+    needs: [prepare-plugin-matrix, verify-validation-run]
+    if: inputs.confirm == 'VALIDATE'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs['prepare-plugin-matrix'].outputs.variants) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+      - name: Install pinned Rust toolchain and target
+        if: inputs.confirm == 'VALIDATE'
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+          rustup target add "$TARGET"
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Test provider library for the declared target
+        if: matrix.packageType != 'runner' && inputs.confirm == 'VALIDATE'
+        run: |
+          feature_args=()
+          if [[ -n "$BUILD_FEATURES" ]]; then feature_args+=(--features "$BUILD_FEATURES"); fi
+          cargo test --package "$CARGO_PACKAGE" --lib "${feature_args[@]}" --target "$TARGET" --locked -- --test-threads=1
+        env:
+          BUILD_FEATURES: ${{ matrix.buildFeatures }}
+          CARGO_PACKAGE: ${{ matrix.cargoPackage }}
+          TARGET: ${{ matrix.target }}
+      - name: Check the runner binary for the declared target
+        if: matrix.packageType == 'runner' && inputs.confirm == 'VALIDATE'
+        run: |
+          feature_args=()
+          if [[ -n "$BUILD_FEATURES" ]]; then feature_args+=(--features "$BUILD_FEATURES"); fi
+          cargo check --package "$CARGO_PACKAGE" --bin "$BINARY_NAME" "${feature_args[@]}" --target "$TARGET" --locked
+        env:
+          BUILD_FEATURES: ${{ matrix.buildFeatures }}
+          BINARY_NAME: ${{ matrix.binaryName }}
+          CARGO_PACKAGE: ${{ matrix.cargoPackage }}
+          TARGET: ${{ matrix.target }}
+      - name: Build provider sidecar for the declared target
+        if: inputs.confirm == 'VALIDATE'
+        run: |
+          feature_args=()
+          if [[ -n "$BUILD_FEATURES" ]]; then feature_args+=(--features "$BUILD_FEATURES"); fi
+          cargo build --package "$CARGO_PACKAGE" --bin "$BINARY_NAME" "${feature_args[@]}" --target "$TARGET" --release --locked
+        env:
+          BUILD_FEATURES: ${{ matrix.buildFeatures }}
+          BINARY_NAME: ${{ matrix.binaryName }}
+          CARGO_PACKAGE: ${{ matrix.cargoPackage }}
+          TARGET: ${{ matrix.target }}
+      - name: Capture provider-owned package metadata
+        if: inputs.confirm == 'VALIDATE'
+        run: |
+          set -euo pipefail
+          binary="target/$TARGET/release/$BINARY_NAME$SUFFIX"
+          test -s "$binary"
+          output="dist/plugin-builds/$PACKAGE_ID/$TARGET"
+          mkdir -p "$output"
+          cp "$binary" "$output/binary"
+          if [[ "$PACKAGE_TYPE" != runner ]]; then
+            "$binary" --flektor-package-metadata > "$output/package-metadata.json"
+            test -s "$output/package-metadata.json"
+          fi
+        env:
+          BINARY_NAME: ${{ matrix.binaryName }}
+          PACKAGE_ID: ${{ matrix.packageId }}
+          PACKAGE_TYPE: ${{ matrix.packageType }}
+          SUFFIX: ${{ matrix.suffix }}
+          TARGET: ${{ matrix.target }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          name: plugin-build-${{ matrix.packageId }}-${{ matrix.target }}
+          path: dist/plugin-builds/
+          if-no-files-found: error
+          retention-days: 14
+  package-plugin-artifacts:
+    name: Package and inventory plugin releases
+    needs: [prepare-plugin-matrix, build-plugin-sidecars, verify-validation-run]
+    if: inputs.confirm == 'VALIDATE'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          pattern: plugin-build-*
+          path: dist/plugin-builds
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.confirm == 'PUBLISH'
+        with:
+          pattern: plugin-build-*
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: dist/plugin-builds
+          merge-multiple: true
+      - name: Install package archive and SBOM tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes zstd
+          scripts/internal/install_release_tools.sh --sbom-only
+      - name: Validate provider catalog and package all declared variants
+        run: |
+          set -euo pipefail
+          python3 scripts/internal/publish_plugin_packages.py --check --for-release
+          source_revision="$(git rev-parse HEAD)"
+          python3 scripts/internal/publish_plugin_packages.py \
+            --output dist/preflight \
+            --builds-dir dist/plugin-builds \
+            --archives-dir dist/plugin-archives \
+            --release "$RELEASE_TAG" \
+            --source-revision "$source_revision" \
+            --base-url "https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}"
+          rm -rf dist/preflight
+        env:
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+      - name: Generate and validate CycloneDX SBOMs with the catalog license
+        run: |
+          set -euo pipefail
+          mkdir -p dist/plugin-sboms
+          while IFS= read -r archive; do
+            name="$(basename "$archive")"
+            sbom="dist/plugin-sboms/${name}.cdx.json"
+            syft scan "file:$archive" --source-name "$name" \
+              -o "cyclonedx-json@1.5=$sbom"
+            python3 - "$sbom" "$name" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          sbom_path = Path(sys.argv[1])
+          asset_name = sys.argv[2]
+          catalog = json.loads(Path("plugins/manager/publication-catalog.json").read_text())
+          package = next(
+              item for item in catalog["packages"]
+              if asset_name.startswith(f"{item['packageId']}-{item['version']}-")
+          )
+          document = json.loads(sbom_path.read_text())
+          component = document.setdefault("metadata", {}).setdefault("component", {})
+          component.update({
+              "type": "application",
+              "name": package["packageId"],
+              "version": package["version"],
+              "licenses": [{"expression": package["license"]}],
+          })
+          component["properties"] = sorted(
+              [*component.get("properties", []),
+               {"name": "flektor.package.asset", "value": asset_name},
+               {"name": "flektor.package.type", "value": package["type"]} ],
+              key=lambda item: (item["name"], item["value"]),
+          )
+          sbom_path.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
+          PY
+            docker run --rm --volume "$PWD:/workspace" --workdir /workspace \
+              cyclonedx/cyclonedx-cli@sha256:252c2e26f468c25fea1e63ecde1bc3198ad6e9dbb57f5ed3236bddcb2281b3a7 validate \
+              --input-file "/workspace/$sbom" --input-format json \
+              --input-version v1_5 --fail-on-errors
+          done < <(find dist/plugin-archives -maxdepth 1 -type f -name '*.tar.zst' -print | sort)
+          expected_count="${{ needs['prepare-plugin-matrix'].outputs.variant_count }}"
+          actual_count="$(find dist/plugin-archives -maxdepth 1 -type f -name '*.tar.zst' | wc -l | tr -d ' ')"
+          if [[ "$actual_count" != "$expected_count" ]]; then
+            echo "::error::Expected $expected_count plugin package variants, found $actual_count"
+            exit 1
+          fi
+      - name: Stage package assets for attestation and publication
+        run: |
+          mkdir -p dist/plugin-publication/packages dist/plugin-publication/sboms
+          cp dist/plugin-archives/*.tar.zst dist/plugin-publication/packages/
+          cp dist/plugin-sboms/*.cdx.json dist/plugin-publication/sboms/
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: plugin-publication-${{ env.RELEASE_TAG }}
+          path: dist/plugin-publication/
+          if-no-files-found: error
+          retention-days: 14
+
+  attest-plugin-artifacts:
+    name: Attest plugin package (${{ matrix.packageId }} / ${{ matrix.target }})
+    needs: [prepare-plugin-matrix, package-plugin-artifacts, verify-validation-run]
+    if: >-
+      always() &&
+      needs['prepare-plugin-matrix'].result == 'success' &&
+      (
+        (inputs.confirm == 'VALIDATE' && needs['package-plugin-artifacts'].result == 'success') ||
+        (inputs.confirm == 'PUBLISH' && needs['package-plugin-artifacts'].result == 'skipped' && needs['verify-validation-run'].result == 'success')
+      )
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs['prepare-plugin-matrix'].outputs.variants) }}
+    permissions:
+      actions: read
+      contents: read
+      attestations: write
+      id-token: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - name: Download plugin target builds and generated SBOMs
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugin-publication-${{ env.RELEASE_TAG }}
+          path: dist/plugin-publication
+      - name: Download exact validated connector packages and SBOMs
+        if: inputs.confirm == 'PUBLISH'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sbom-subjects
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-artifacts
+      - name: Attest package build provenance
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/plugin-publication/packages/${{ matrix.assetName }}
+      - name: Attest package SBOM
+        if: inputs.confirm == 'VALIDATE'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/plugin-publication/packages/${{ matrix.assetName }}
+          sbom-path: dist/plugin-publication/sboms/${{ matrix.assetName }}.cdx.json
+      - name: Verify package provenance and SBOM attestations
+        if: inputs.confirm == 'VALIDATE'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUBJECT_PATH: dist/plugin-publication/packages/${{ matrix.assetName }}
+        run: |
+          gh attestation verify "$SUBJECT_PATH" --repo "$GITHUB_REPOSITORY"
+          gh attestation verify "$SUBJECT_PATH" --repo "$GITHUB_REPOSITORY" \
+            --predicate-type https://cyclonedx.org/bom
+      - name: Verify attestations for exact validated connector packages
+        if: inputs.confirm == 'PUBLISH'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUBJECT_PATH: target/release-artifacts/plugins/${{ matrix.assetName }}
+        run: |
+          gh attestation verify "$SUBJECT_PATH" --repo "$GITHUB_REPOSITORY"
+          gh attestation verify "$SUBJECT_PATH" --repo "$GITHUB_REPOSITORY" \
+            --predicate-type https://cyclonedx.org/bom
+
+  publish-plugins:
+    name: Publish plugin packages
+    needs: [validate, native-sdk-smokes, prepare-plugin-matrix, attest-plugin-artifacts, publish-release-assets, attach-supply-chain-evidence, publish-audit-report]
+    if: (inputs.confirm == 'PUBLISH') && needs.validate.result == 'success' && needs['native-sdk-smokes'].result == 'success'
+    runs-on: ubuntu-24.04
+    environment: plugin-registry
+    concurrency:
+      group: plugin-registry-publication
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+      - name: Download exact validated plugin package subjects
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sbom-subjects
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/release-artifacts
+      - name: Fetch the previous public registry generation
+        run: >-
+          python3 scripts/internal/fetch_plugin_registry.py
+          --output-dir previous-site/plugin-registry/first-party
+      - name: Require an explicit registry bootstrap decision
+        env:
+          BOOTSTRAP_PLUGIN_REGISTRY: ${{ inputs.bootstrap_plugin_registry }}
+        run: |
+          set -euo pipefail
+          previous_index=previous-site/plugin-registry/first-party/index.json
+          if [[ -s "$previous_index" ]]; then
+            if [[ "$BOOTSTRAP_PLUGIN_REGISTRY" == "true" ]]; then
+              echo "::error::bootstrap_plugin_registry must be false when a prior index exists"
+              exit 1
+            fi
+          elif [[ "$BOOTSTRAP_PLUGIN_REGISTRY" != "true" ]]; then
+            echo "::error::No prior public index exists; confirm first-generation bootstrap explicitly"
+            exit 1
+          fi
+      - name: Validate production registry trust roots before publication
+        run: python3 scripts/internal/publish_plugin_packages.py --check --for-release
+      - name: Verify the previous signed registry generation
+        run: |
+          set -euo pipefail
+          previous_index=previous-site/plugin-registry/first-party/index.json
+          previous_signature=previous-site/plugin-registry/first-party/index.json.sig
+          if [[ ! -e "$previous_index" && ! -e "$previous_signature" ]]; then
+            echo "::notice::No prior plugin registry generation exists"
+            exit 0
+          fi
+          if [[ ! -s "$previous_index" || ! -s "$previous_signature" ]]; then
+            echo "::error::Previous registry index and signature must be present together"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import base64
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          roots = json.loads(Path("hosting/trust-roots/first-party.json").read_text())
+          roots_by_id = {root["id"]: root for root in roots["roots"]}
+          now = datetime.now(timezone.utc)
+          trusted_keys = []
+          for release_key in roots.get("releaseKeys", []):
+              if release_key.get("notAfter") is None:
+                  continue
+              issuer = roots_by_id.get(release_key.get("rootId"))
+              if issuer is None or issuer.get("status", "active") != "active":
+                  continue
+              if release_key.get("status", "active") != "active":
+                  continue
+              expiries = [
+                  datetime.fromisoformat(value.replace("Z", "+00:00"))
+                  for value in (issuer.get("notAfter"), release_key.get("notAfter"))
+                  if value is not None
+              ]
+              if any(expiry <= now for expiry in expiries):
+                  continue
+              trusted_keys.append(release_key)
+          if not trusted_keys:
+              raise SystemExit("no active root-certified release keys are available")
+          destination = Path("target/previous-plugin-index-roots")
+          destination.mkdir(parents=True, exist_ok=True)
+          for index, root in enumerate(trusted_keys):
+              raw_key = base64.b64decode(root["publicKey"], validate=True)
+              if len(raw_key) != 32:
+                  raise SystemExit("first-party Ed25519 public key must contain 32 bytes")
+              der_key = bytes.fromhex("302a300506032b6570032100") + raw_key
+              pem_key = base64.b64encode(der_key).decode()
+              (destination / f"{index}.pem").write_text(
+                  "-----BEGIN PUBLIC KEY-----\n" + pem_key + "\n-----END PUBLIC KEY-----\n"
+              )
+          PY
+          verified=false
+          for root in target/previous-plugin-index-roots/*.pem; do
+            if openssl pkeyutl -verify -pubin -inkey "$root" \
+              -rawin -in "$previous_index" -sigfile "$previous_signature" >/dev/null 2>&1; then
+              verified=true
+              break
+            fi
+          done
+          if [[ "$verified" != true ]]; then
+            echo "::error::Previous plugin index signature does not match a root in the checked-out SDK bundle"
+            exit 1
+          fi
+          python3 - "$previous_index" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          index = json.loads(Path(sys.argv[1]).read_text())
+          if index.get("schema") != "flektor.plugin-index/v1" or index.get("registry") != "official":
+              raise SystemExit("previous plugin index has the wrong schema or registry")
+          if not isinstance(index.get("sequence"), int) or index["sequence"] <= 0:
+              raise SystemExit("previous plugin index has an invalid sequence")
+          PY
+      - name: Validate registry signer before publishing assets
+        env:
+          PLUGIN_INDEX_SIGNING_KEY: ${{ secrets.PLUGIN_INDEX_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PLUGIN_INDEX_SIGNING_KEY:-}" ]]; then
+            echo "::error::plugin-registry environment must provide PLUGIN_INDEX_SIGNING_KEY"
+            exit 1
+          fi
+          key="$RUNNER_TEMP/plugin-index-signing-key.pem"
+          public_key="$RUNNER_TEMP/plugin-index-signing-public-key.der"
+          printf '%s\n' "$PLUGIN_INDEX_SIGNING_KEY" > "$key"
+          chmod 600 "$key"
+          openssl pkey -in "$key" -check -noout
+          openssl pkey -in "$key" -pubout -outform DER -out "$public_key"
+          python3 - "$public_key" <<'PY'
+          import base64
+          import json
+          import sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          actual = Path(sys.argv[1]).read_bytes()
+          roots = json.loads(Path("hosting/trust-roots/first-party.json").read_text())
+          roots_by_id = {root["id"]: root for root in roots["roots"]}
+          now = datetime.now(timezone.utc)
+          for release_key in roots.get("releaseKeys", []):
+              if release_key.get("notAfter") is None:
+                  continue
+              issuer = roots_by_id.get(release_key.get("rootId"))
+              if issuer is None or issuer.get("status", "active") != "active":
+                  continue
+              if release_key.get("status", "active") != "active":
+                  continue
+              expiries = [
+                  datetime.fromisoformat(value.replace("Z", "+00:00"))
+                  for value in (issuer.get("notAfter"), release_key.get("notAfter"))
+                  if value is not None
+              ]
+              if any(expiry <= now for expiry in expiries):
+                  continue
+              raw_key = base64.b64decode(release_key["publicKey"], validate=True)
+              expected = bytes.fromhex("302a300506032b6570032100") + raw_key
+              if actual == expected:
+                  raise SystemExit(0)
+          raise SystemExit("registry signing key does not match an active root-certified release key")
+          PY
+          rm -f "$key" "$public_key"
+      - name: Confirm plugin assets are present in the signed release inventory
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          assets=(target/release-artifacts/plugins/*.tar.zst target/release-artifacts/plugin-sboms/*.cdx.json)
+          if [[ ${#assets[@]} -eq 0 ]]; then
+            echo "::error::No plugin publication assets were produced"
+            exit 1
+          fi
+          for asset in "${assets[@]}"; do
+            asset_name="${asset##*/}"
+            if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --json assets --jq '.assets[].name' | grep --fixed-strings --line-regexp --quiet "$asset_name"; then
+              echo "::notice::Keeping immutable release asset $asset_name"
+            else
+              echo "::error::Signed release inventory is missing $asset_name"
+              exit 1
+            fi
+          done
+      - name: Verify public plugin asset hashes and bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          downloaded="$RUNNER_TEMP/plugin-release-assets"
+          mkdir -p "$downloaded"
+          for asset in target/release-artifacts/plugins/*.tar.zst; do
+            asset_name="${asset##*/}"
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --pattern "$asset_name" --dir "$downloaded"
+            cmp --silent "$asset" "$downloaded/$asset_name" || {
+              echo "::error::Public release asset differs from the verified local bytes: $asset_name"
+              exit 1
+            }
+          done
+      - name: Build signed plugin index after public asset verification
+        run: |
+          set -euo pipefail
+          previous_args=()
+          previous_index=previous-site/plugin-registry/first-party/index.json
+          if [[ -s "$previous_index" ]]; then
+            previous_args+=(--previous-index "$previous_index")
+          fi
+          source_revision="$(git rev-parse HEAD)"
+          python3 scripts/internal/publish_plugin_packages.py \
+            --output dist/plugins \
+            --archives-dir target/release-artifacts/plugins \
+            "${previous_args[@]}" \
+            --release "$RELEASE_TAG" \
+            --source-revision "$source_revision" \
+            --for-release \
+            --base-url "https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}"
+      - name: Sign plugin index when a registry key is configured
+        env:
+          PLUGIN_INDEX_SIGNING_KEY: ${{ secrets.PLUGIN_INDEX_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PLUGIN_INDEX_SIGNING_KEY:-}" ]]; then
+            echo "::error::plugin-registry environment must provide PLUGIN_INDEX_SIGNING_KEY"
+            exit 1
+          fi
+          key="$(mktemp)"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$PLUGIN_INDEX_SIGNING_KEY" > "$key"
+          openssl pkeyutl -sign -inkey "$key" -rawin -in dist/plugins/index.json -out dist/plugins/index.json.sig
+      - name: Verify plugin index signature against the certified release key
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          roots = json.loads(Path("hosting/trust-roots/first-party.json").read_text())
+          roots_by_id = {root["id"]: root for root in roots["roots"]}
+          now = datetime.now(timezone.utc)
+          active = []
+          for release_key in roots.get("releaseKeys", []):
+              if release_key.get("notAfter") is None:
+                  continue
+              issuer = roots_by_id.get(release_key.get("rootId"))
+              if issuer is None or issuer.get("status", "active") != "active":
+                  continue
+              if release_key.get("status", "active") != "active":
+                  continue
+              expiries = [
+                  datetime.fromisoformat(value.replace("Z", "+00:00"))
+                  for value in (issuer.get("notAfter"), release_key.get("notAfter"))
+                  if value is not None
+              ]
+              if not any(expiry <= now for expiry in expiries):
+                  active.append(release_key)
+          root_directory = Path("target/plugin-index-roots")
+          root_directory.mkdir(parents=True, exist_ok=True)
+          for index, release_key in enumerate(active):
+              raw_key = base64.b64decode(release_key["publicKey"], validate=True)
+              if len(raw_key) != 32:
+                  raise SystemExit("first-party Ed25519 public key must contain 32 bytes")
+              der_key = bytes.fromhex("302a300506032b6570032100") + raw_key
+              pem_key = base64.b64encode(der_key).decode()
+              (root_directory / f"{index}.pem").write_text(
+                  "-----BEGIN PUBLIC KEY-----\n" + pem_key + "\n-----END PUBLIC KEY-----\n"
+              )
+          PY
+          verified=false
+          for root in target/plugin-index-roots/*.pem; do
+            if openssl pkeyutl -verify -pubin -inkey "$root" \
+              -rawin -in dist/plugins/index.json -sigfile dist/plugins/index.json.sig >/dev/null 2>&1; then
+              verified=true
+              break
+            fi
+          done
+          if [[ "$verified" != true ]]; then
+            echo "::error::plugin index signature does not match an active root-certified release key"
+            exit 1
+          fi
+      - name: Upload verified signed registry generation
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: signed-plugin-registry-${{ env.RELEASE_TAG }}
+          path: |
+            dist/plugins/index.json
+            dist/plugins/index.json.sig
+
+  finalize-release:
+    name: Verify the complete public GitHub Release
+    needs: [publish-npm, publish-native-runtimes, publish-plugins, verify-published-supply-chain, attach-supply-chain-evidence, publish-audit-report, deploy-plugin-registry]
+    if: ${{ always() && inputs.confirm == 'PUBLISH' && needs['publish-npm'].result == 'success' && needs['publish-native-runtimes'].result == 'success' && needs['publish-plugins'].result == 'success' && needs['verify-published-supply-chain'].result == 'success' && needs['attach-supply-chain-evidence'].result == 'success' && needs['publish-audit-report'].result == 'success' && needs['deploy-plugin-registry'].result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - name: Verify the complete signed inventory after every publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          release="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft)"
+          draft="$(python3 -c 'import json, sys; print(str(json.load(sys.stdin)["isDraft"]).lower())' <<< "$release")"
+          if [[ "$draft" == true ]]; then
+            echo "::error::The runtime publication did not make release $RELEASE_TAG public."
+            exit 1
+          fi
+          verify_dir="$RUNNER_TEMP/final-release-inventory"
+          mkdir -p "$verify_dir"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir "$verify_dir"
+          python3 scripts/internal/sign_release_artifacts.py verify \
+            --root "$verify_dir" \
+            --trust-roots hosting/trust-roots/first-party.json
+          echo "Verified the complete public release $RELEASE_TAG."
+
+  deploy-plugin-registry:
+    name: Deploy signed plugin registry to GitHub Pages
+    needs: [publish-plugins, verify-published-supply-chain]
+    if: inputs.confirm == 'PUBLISH'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-api-reference-${{ env.RELEASE_TAG }}
+          run-id: ${{ inputs.validation_run_id }}
+          github-token: ${{ github.token }}
+          path: target/site
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-plugin-registry-${{ env.RELEASE_TAG }}
+          path: target/signed-plugin-registry
+      - name: Merge the signed registry into the validated API site
+        run: |
+          set -euo pipefail
+          mkdir -p target/site/plugin-registry/first-party
+          cp target/signed-plugin-registry/index.json target/site/plugin-registry/first-party/index.json
+          cp target/signed-plugin-registry/index.json.sig target/site/plugin-registry/first-party/index.json.sig
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: target/site
+      - name: Deploy signed plugin index to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

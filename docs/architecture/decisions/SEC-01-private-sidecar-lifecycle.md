@@ -1,0 +1,13 @@
+# SEC-01: Private sidecar lifecycle (launch credential and recovery records)
+
+**Outcome:** Implemented.
+
+**Context:** For every sidecar launch the Host generates a UUID launch_token that doubles as the sidecar's authentication credential, **and also uses it as part of the launch directory name**, which is placed under a root that defaults to the OS temporary directory. The same directory path is stored in a process record (<plugin>-<uuid>.pid) in that root, written with default permissions, and the next Host start trusts any .pid file it finds there and may kill the process it describes. This RFC…
+
+**Decision:** implemented (2026-11-22). The local red-first token-path test failed on the pre-fix implementation and passes after the change. Focused Host tests, API snapshots, docs, and workflow lint pass; SemVer is the expected pre-publication skip. Linux multiuser evidence awaits CI. The full check stops at existing architecture findings outside this RFC; the existing sidecar_crash runtime case is blocked locally by Operation not permitted when it starts its child.
+
+**Evidence:** The red-first token-path regression failed before the fix on working_directory.contains(launch_token); it passes after the directory and verified executable use instance_id. The persisted-record unit test checks the actual registry writer's serialized record. Passed: ./scripts/check.sh fast flektor-plugin-host, ./scripts/check.sh fast flektor-sdk, focused Host tests (16 passed across private-root, staging, record-hardening, and orphan-recovery filters), ./scripts/check.sh api, PATH=/tmp/flektor-python-bin:$PATH ./scripts/check.sh docs, actionlint .github/workflows/rust-quality.yml, and git diff --check. ./scripts/check.sh semver returned its documented pre-publication skip. The first full check also reported a wait in the new Linux test; it was replaced with cooperative yielding. The subsequent full check passed disk guard and SDK assembly, then stopped in…
+
+**Consequences:** **A deployment that uses a shared configured root breaks at startup.** Mitigation: the error is explicit and static, the release note gives the remedy, and 0755 roots keep working. Do not add an "allow insecure root" switch: it would recreate the finding. **TOCTOU between verification and use.** The root is verified and the per-launch directory is created non-recursively inside it with 0700; a user who cannot write the root cannot swap entries in it. A…
+
+**Source:** [`docs/RFC/RFC-SEC-01-private-sidecar-lifecycle.md`](../../RFC/RFC-SEC-01-private-sidecar-lifecycle.md). **Related commit:** ["290977867895"](https://github.com/flektor-io/flektor/commit/290977867895f852fcba1dda6313860e8155f0bc).

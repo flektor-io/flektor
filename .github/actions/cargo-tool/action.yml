@@ -1,0 +1,33 @@
+name: Install cached Cargo tool
+description: Restore or install an exact Cargo binary for a pinned Rust toolchain.
+inputs:
+  tool:
+    description: Cargo package and executable name.
+    required: true
+  version:
+    description: Exact package version.
+    required: true
+  toolchain:
+    description: Exact Rust toolchain used to compile the tool.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Restore Cargo binary cache
+      id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cargo/bin/${{ inputs.tool }}
+        key: cargo-tool-${{ runner.os }}-${{ runner.arch }}-${{ inputs.tool }}-${{ inputs.version }}-${{ inputs.toolchain }}
+    - name: Install Cargo tool on cache miss
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        CARGO_TOOL: ${{ inputs.tool }}
+        CARGO_TOOL_VERSION: ${{ inputs.version }}
+        CARGO_TOOLCHAIN: ${{ inputs.toolchain }}
+      run: |
+        [[ "$CARGO_TOOL" =~ ^[a-z0-9-]+$ ]]
+        [[ "$CARGO_TOOL_VERSION" =~ ^[0-9][A-Za-z0-9.+-]*$ ]]
+        [[ "$CARGO_TOOLCHAIN" =~ ^(1\.[0-9]+\.[0-9]+|nightly(-[0-9-]+)?)$ ]]
+        cargo "+$CARGO_TOOLCHAIN" install "$CARGO_TOOL" --version "$CARGO_TOOL_VERSION" --locked

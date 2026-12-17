@@ -1,0 +1,20 @@
+{
+  "cases": [
+    {
+      "name": "missing-operator",
+      "code": "OPERATOR_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "subject": "FLEKTOR.MISSING:OP"
+    },
+    {
+      "name": "missing-capability",
+      "code": "CAPABILITY_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "subject": "flektor.missing.capability.v1"
+    }
+  ]
+}

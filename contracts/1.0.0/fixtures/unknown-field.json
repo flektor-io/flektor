@@ -1,0 +1,16 @@
+{
+  "apiVersion": "1.0.0",
+  "workflow": {
+    "id": "unknown-field",
+    "expansion": "static",
+    "entry": ["start"]
+  },
+  "nodes": [
+    {
+      "id": "start",
+      "operation": "core.mapping",
+      "input": {},
+      "unexpected": true
+    }
+  ]
+}

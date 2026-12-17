@@ -1,0 +1,40 @@
+name: Label priority dependency updates
+
+on:
+  pull_request_target:
+    types: [opened, reopened, edited]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  label:
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Add the security-priority label to sensitive dependency updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPOSITORY: ${{ github.repository }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          for package in wasmtime rustls ring aws-lc-rs sqlx; do
+            if printf '%s\n%s\n' "$PR_TITLE" "$PR_BODY" | grep -Eiq "(^|[^[:alnum:]])${package}([^[:alnum:]]|$)"; then
+              break
+            fi
+            package=""
+          done
+          if [ -z "$package" ]; then
+            exit 0
+          fi
+          if ! gh api "repos/$REPOSITORY/labels/security-priority" >/dev/null 2>&1; then
+            gh api "repos/$REPOSITORY/labels" \
+              -f name=security-priority \
+              -f color=c53929 \
+              -f description='Security-sensitive dependency update'
+          fi
+          gh pr edit "$PR_NUMBER" --repo "$REPOSITORY" --add-label security-priority

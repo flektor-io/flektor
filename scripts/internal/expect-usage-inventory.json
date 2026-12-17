@@ -1,0 +1,1113 @@
+{
+  "functions": {
+    "apps/benchmarks/benches/authoring_benchmark.rs::main": {
+      "expect": 11,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/domain_benchmark.rs::new": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/idempotency_benchmark.rs::main": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::abort_blob_transfer": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::begin_blob_transfer": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::blob_offload_measurement": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::complete_blob_transfer": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::download_blob_chunk": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::fixture_transfer_progress": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::get": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::measure_queue_lane": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::put_if_absent": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::receive_batch": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::reply": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::spawn_connect_server": {
+      "expect": 7,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::spawn_tonic_server": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::timing_json": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::transfer_blob": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs::upload_blob_chunk": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/replay_benchmark.rs::fixture": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/replay_benchmark.rs::main": {
+      "expect": 5,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/replay_benchmark.rs::profile_lane": {
+      "expect": 4,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/runtime_benchmark.rs::measure_admission": {
+      "expect": 4,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/runtime_benchmark.rs::profile_lane": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/streaming_benchmark.rs::json_string_conversion": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/streaming_benchmark.rs::prost_envelope_roundtrip": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/streaming_benchmark.rs::provider": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/streaming_benchmark.rs::url_parse_provider": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/telemetry_span_benchmark.rs::build_span": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/telemetry_span_benchmark.rs::e2e_definition": {
+      "expect": 0,
+      "unwrap": 1
+    },
+    "apps/benchmarks/benches/telemetry_span_benchmark.rs::main": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/telemetry_span_benchmark.rs::measure_async_bounded_sink": {
+      "expect": 4,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/telemetry_span_benchmark.rs::measure_queue_full": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/telemetry_span_benchmark.rs::measure_recording_sink": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/telemetry_span_benchmark.rs::profile_lane": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/telemetry_span_benchmark.rs::run_e2e_once": {
+      "expect": 8,
+      "unwrap": 0
+    },
+    "apps/benchmarks/benches/telemetry_span_benchmark.rs::sample_serialized_span": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/cli/tests/operations.rs::server": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "apps/loopback/build.rs::main": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/loopback/src/bin/direct_runtime_campaign.rs::observe_request": {
+      "expect": 1,
+      "unwrap": 1
+    },
+    "apps/loopback/tests/bridge_lifecycle.rs::assert_service_bridge_exports_a_trace": {
+      "expect": 12,
+      "unwrap": 0
+    },
+    "apps/loopback/tests/bridge_lifecycle.rs::native_http_connector_profile": {
+      "expect": 5,
+      "unwrap": 0
+    },
+    "apps/loopback/tests/bridge_lifecycle.rs::lock_host_start_test": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/harness/clock.rs::normalized_timestamp": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/harness/reporter.rs::render_tutorial": {
+      "expect": 1,
+      "unwrap": 9
+    },
+    "apps/playground/src/scenarios/level_02_expressions.rs::depth_limit": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_02_expressions.rs::invalid_type": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_04_durable_code.rs::all_any": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_04_durable_code.rs::calls_graph_definition": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_04_durable_code.rs::echo_definition": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_04_durable_code.rs::race_quorum": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_04_durable_code.rs::timeout": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_06_plugins.rs::cancellation": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_06_plugins.rs::invalid_digest": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_06_plugins.rs::invalid_manifest": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_07_connectors.rs::cache_contract": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_07_connectors.rs::dataframe_contract": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_07_connectors.rs::decision_table_contract": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_07_connectors.rs::http_contract": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_07_connectors.rs::sql_contract": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_07_connectors.rs::validation_throw": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_08_infra_sec.rs::observability": {
+      "expect": 4,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_08_infra_sec.rs::redaction": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_09_protocols.rs::envelope_codec": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_09_protocols.rs::unknown_version": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_10_orchestration.rs::event_signal_promise": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_11_durable_runtime.rs::restart_preview": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_11_durable_runtime.rs::schedules": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_12_documents_sdk.rs::complete_code": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_12_documents_sdk.rs::semantic_diff_suite": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_12_documents_sdk.rs::semantic_validation": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_13_policies_security.rs::runtime_policy": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_14_host_protocols.rs::worker_activation": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_15_plugins_connectors.rs::plugin_lifecycle": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/level_17_showcase.rs::order_flow": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/mod.rs::env": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/native_authoring.rs::batching_and_rate_limiting": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/native_authoring.rs::event_to_inventory_command": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/native_authoring.rs::inventory": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/native_authoring.rs::inventory_call": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/native_authoring.rs::payment_saga": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/native_authoring.rs::retry_and_delay": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "apps/playground/src/scenarios/native_authoring.rs::wait_for_external_event": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "apps/tests/cluster-tests/src/bin/cluster_host_fixture.rs::run": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "connectors/cache/provider/tests/promotion.rs::key_for_cluster_port": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "connectors/cache/provider/tests/promotion.rs::keys_with_distinct_slots": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/cache/provider/tests/promotion.rs::measure_cache_provider": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "connectors/cache/provider/tests/promotion.rs::observer": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "connectors/cache/provider/tests/promotion.rs::provider": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/cache/provider/tests/promotion.rs::provider_with_egress": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/cache/provider/tests/promotion.rs::reserve_ports": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "connectors/cache/provider/tests/promotion.rs::start": {
+      "expect": 7,
+      "unwrap": 0
+    },
+    "connectors/cache/provider/tests/promotion.rs::try_observer": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/cache/src/contract.rs::into_value": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/cache/src/definition.rs::descriptor": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/data-plane/provider/tests/promotion.rs::configured_provider": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "connectors/data-plane/provider/tests/promotion.rs::dsn": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/data-plane/provider/tests/promotion.rs::install_migration": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/data-plane/provider/tests/promotion.rs::prepare": {
+      "expect": 5,
+      "unwrap": 0
+    },
+    "connectors/data-plane/provider/tests/promotion.rs::rows": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "connectors/data-plane/provider/tests/promotion.rs::sql_request": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/data-plane/provider/tests/promotion.rs::start": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "connectors/data-plane/src/lib.rs::descriptor": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/dataframe/src/definition.rs::descriptor": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/docker/provider/src/profile.rs::fixture": {
+      "expect": 4,
+      "unwrap": 0
+    },
+    "connectors/docker/provider/tests/promotion.rs::assert_fixture_image_is_local": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/docker/provider/tests/promotion.rs::configured_handler_with_network": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "connectors/docker/provider/tests/promotion.rs::configured_identity": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/docker/src/lib.rs::descriptor": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/http/provider/src/provider/adapter.rs::inject_managed_metadata": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/http/provider/src/provider/adapter.rs::invoke": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/http/provider/src/provider/adapter.rs::normalize_headers": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/http/provider/src/provider/capability.rs::capability_catalog": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "connectors/http/src/connector.rs::descriptor": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/http/src/graphql.rs::graphql_descriptor": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/kubernetes/provider/tests/promotion.rs::configured_handler": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "connectors/kubernetes/provider/tests/promotion.rs::invocation_with_journal": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "connectors/kubernetes/provider/tests/promotion.rs::json": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/kubernetes/provider/tests/promotion.rs::route": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/kubernetes/provider/tests/promotion.rs::start": {
+      "expect": 5,
+      "unwrap": 0
+    },
+    "connectors/kubernetes/src/lib.rs::descriptor": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/messaging/src/lib.rs::descriptor": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/python/provider/tests/promotion.rs::handler": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/python/provider/tests/promotion.rs::new": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/python/provider/tests/promotion.rs::package": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "connectors/python/src/definition.rs::capability_requirement": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/s3/src/connector.rs::descriptor": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/s3/src/contract.rs::to_capability_input": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/shell/provider/tests/promotion.rs::create_fifo": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "connectors/shell/provider/tests/promotion.rs::shell_package": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "connectors/shell/src/lib.rs::descriptor": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/src/provider.rs::invoke": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/tests/mysql_promotion.rs::close_observer": {
+      "expect": 5,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/tests/mysql_promotion.rs::provider": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/tests/mysql_promotion.rs::start_with_certificate": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/tests/promotion.rs::abort_upload": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/tests/promotion.rs::begin_upload": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/tests/promotion.rs::configured_provider": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/tests/promotion.rs::configured_provider_with_read": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/tests/promotion.rs::create_items_table": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/tests/promotion.rs::create_ledger_table": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/tests/promotion.rs::finish_upload": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/tests/promotion.rs::open_read": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/tests/promotion.rs::start_with_tls": {
+      "expect": 4,
+      "unwrap": 0
+    },
+    "connectors/sql/provider/tests/promotion.rs::write_part": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/sql/src/definition.rs::descriptor": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/ssh/provider/tests/promotion.rs::handler_with_output_limit": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "connectors/ssh/provider/tests/promotion.rs::prepare_input": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "connectors/ssh/provider/tests/promotion.rs::services": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/ssh/provider/tests/promotion.rs::sftp_handler": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "connectors/ssh/provider/tests/promotion.rs::start_with_server_kex": {
+      "expect": 10,
+      "unwrap": 0
+    },
+    "connectors/ssh/src/lib.rs::descriptor": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/plugin/connector.rs::install_connector_package_with_pin": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::adjusted_add_undo_path": {
+      "expect": 4,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::apply_patch_round_trip": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::check_invariants": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::comparable_bytes": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::from_states": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::rollback": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::validate": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::write_btree_map": {
+      "expect": 5,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::write_hash_key": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::write_json_map": {
+      "expect": 5,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::write_json_value": {
+      "expect": 13,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::write_state_hash": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model/patch.rs::diff_value": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/core/src/application/domain_expressions/consts.rs::resolve_constant_entry": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/application/domain_expressions/node_template.rs::expand_typed": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/application/domain_expressions/workflow_template.rs::enforce_document_limits": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/core/src/application/domain_expressions/workflow_template.rs::expand_node_template": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/application/operators/executors/patch.rs::merge_patch": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/application/operators/executors/patch.rs::run": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/application/plan/compiler/cache.rs::get_or_compile": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/application/plan/compiler/cache.rs::wait": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/application/plan/control.rs::rerun_from_node": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/application/semantic/authoring.rs::canonical_bytes": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/core/src/application/semantic/authoring.rs::expand_fragments": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/core/src/application/semantic/authoring/validation.rs::validate_lets": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/application/semantic/catalog.rs::digest_of": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/application/semantic/compiler.rs::compile_node": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/application/validate/definition.rs::retry_error_catalog": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/application/validate/validated_document/cache.rs::get_or_validate_with_hash": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/context/node.rs::metadata_value": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/context/random.rs::digest_u64": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/error/envelope.rs::error_catalog": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/error/envelope.rs::from_core": {
+      "expect": 6,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/error/envelope.rs::new": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/error/envelope.rs::object_from_details": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/extension.rs::fingerprint": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/node/operation.rs::execution_kind": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/node/operation.rs::kind": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/node/patch.rs::validate": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/runtime/idempotency.rs::for_identity": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/runtime/secrets.rs::expose": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/state/delta.rs::parent_and_key": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/state/feature_decision.rs::digest": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/state/human_task/durable.rs::fingerprint": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/state/human_task/durable.rs::schema": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/state/incident.rs::incident_id": {
+      "expect": 0,
+      "unwrap": 1
+    },
+    "engine/host-api/src/domain/state/kv/durable.rs::encoded_state_bytes": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/state/kv/durable.rs::enforce_state_value_limit": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/state/promise/durable.rs::composition_digest": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/state/promise/durable.rs::value_fingerprint": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/state/snapshot/durable.rs::validate_protocol_resume": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/workflow/consts.rs::single": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/workflow/definition.rs::from_workflow_document": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/workflow/document/edges.rs::digest": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/workflow/event_catalog.rs::canonical_bytes": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/workflow/graph/distributed_layout.rs::checksum": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/workflow/graph/export.rs::to_dot_with": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/workflow/graph/export.rs::to_mermaid_with": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/workflow/limits.rs::measure": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/domain/workflow/terminal/http.rs::normalize_http_terminal_output": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/expressions/math.rs::normalize_result": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/expressions/operators.rs::evaluate_sha256_value": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/expressions/operators.rs::insert_projected_path": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/tests/lite_equivalence.rs::lite_value": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/tests/lite_validation.rs::lite_value": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/tests/operator_reresolution.rs::assert_both_paths": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "engine/core/tests/operator_reresolution.rs::assert_both_paths_fail": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/tests/operator_reresolution.rs::compiled_and_resolved": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "engine/core/tests/tier1_operators.rs::evaluate_with_env": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/host-api/src/durable_migration.rs::default": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/host-api/src/ports/blob.rs::to_value": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/host-api/src/ports/runtime/port_set/runtime_ports/resources.rs::emit_log": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/engine/commit.rs::commit_mutation": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/engine/control/commands.rs::body_step_job": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/engine/control/commands.rs::compensation_step_job": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/engine/control/commands.rs::finally_step_job": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/engine/control/commands.rs::resume_step_job": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/engine/execution/node/run.rs::complete": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/runtime/src/engine/execution/node/run.rs::prepare_graph_execution": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/runtime/src/engine/flow_control.rs::request": {
+      "expect": 6,
+      "unwrap": 0
+    },
+    "engine/runtime/src/engine/wiring.rs::finalize_start_metadata": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/runtime/src/engine/wiring.rs::start_trigger_with_delivery_identity": {
+      "expect": 7,
+      "unwrap": 0
+    },
+    "engine/runtime/src/execute/retry/execution.rs::record_failure": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/local/runner.rs::budget_context": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/local/runner.rs::emit_event": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/local/runner.rs::local_execution_ref": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/local/runner.rs::local_reducer_state": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/runtime/src/local/runner.rs::schedule_pending_wave": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/runtime/src/policy/versioning.rs::resolve": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/policy/versioning.rs::resolve_weighted": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/profile/validate.rs::validate_provenance": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/telemetry/facts.rs::to_json_bytes": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/telemetry/spans.rs::emit_activity_attempt_span": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/worker/batching_model.rs::fixture_job": {
+      "expect": 4,
+      "unwrap": 0
+    },
+    "engine/runtime/src/worker/batching_model.rs::receive_batch": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/code/code_host.rs::canonical_bytes": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/code/code_host.rs::owner_key": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/code/code_runtime/replay.rs::replay_start_message": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/code/shared_core/core_vm.rs::now": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/code/shared_core/envelope/fixtures.rs::envelope_fixtures": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/code/shared_core/envelope/mod.rs::check_known_tags": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/embedded_host.rs::from_runtime_with_node_test_source": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/embedded_host.rs::with_node_test_draft_source": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/embedded_host.rs::with_remote_resolver_and_policy": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "hosting/src/embedded_host.rs::with_remote_resolver_and_trust_root": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/host/config.rs::to_json": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/tests/tenant_admin.rs::commands": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "plugins/api/src/api/json_schema/shape.rs::push_pointer_index": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/plugin_manager/installation.rs::path": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/build_support.rs::generate": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "sdk/rust/src/adapters/service/conformance.rs::run_commands": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "sdk/rust/src/authoring/workflow.rs::build": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "sdk/rust/src/authoring/workflow.rs::json": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "sdk/rust/src/authoring/workflow.rs::yaml": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "sdk/rust/src/client/handle.rs::events_with_options": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "sdk/rust/src/host/internal.rs::shutdown_handle": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "sdk/rust/src/runtime/builder.rs::build": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "sdk/rust/tests/authoring_profile_parity.rs::fixture_reports": {
+      "expect": 8,
+      "unwrap": 0
+    },
+    "sdk/rust/tests/host_composition.rs::register_recoverable_wait_workflow": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "sdk/rust/tests/host_composition.rs::wait_for_recovered_success": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "hosting/src/transport_impl/engine_service/control.rs::from": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/transport_impl/engine_service/control/rest.rs::into_response": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "hosting/src/transport_impl/engine_service/conversion.rs::error_envelope": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "hosting/src/transport_impl/engine_service/port_bridge/json.rs::json_context": {
+      "expect": 1,
+      "unwrap": 0
+    }
+  },
+  "schemaVersion": 1
+}

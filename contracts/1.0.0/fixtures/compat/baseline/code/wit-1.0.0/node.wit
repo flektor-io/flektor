@@ -1,0 +1,44 @@
+package flektor:node@1.0.0;
+
+interface node {
+    record invocation-context {
+        execution-id: string,
+        invocation-id: string,
+        workflow-id: string,
+        version: string,
+        namespace: string,
+        environment: string,
+        idempotency-key: string,
+        deadline-at: option<string>,
+        extension-state: string,
+        traceparent: string,
+        tracestate: string,
+        baggage: string,
+        operator-kind: string,
+        secret-handles: list<string>,
+    }
+
+    run: func(input: string, context: invocation-context) -> result<string, string>;
+}
+
+interface capabilities {
+    record http-header {
+        name: string,
+        value: header-value,
+    }
+
+    variant header-value {
+        literal(string),
+        secret(string),
+    }
+
+    clock-now: func() -> result<string, string>;
+    secret-get: func(handle: string) -> result<string, string>;
+    network-request: func(method: string, url: string, headers: list<http-header>, body: string) -> result<string, string>;
+    filesystem-read: func(path: string) -> result<string, string>;
+}
+
+world extension {
+    import capabilities;
+    export node;
+}

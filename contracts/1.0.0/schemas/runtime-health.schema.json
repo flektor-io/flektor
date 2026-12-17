@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/runtime-health.schema.json",
+  "title": "Flektor Runtime Health",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "ok"],
+  "properties": {
+    "status": { "enum": ["healthy", "stale", "unavailable", "unknown"] },
+    "ok": { "type": "boolean" },
+    "provider": { "type": "string" },
+    "latencyMs": { "type": "number", "minimum": 0 },
+    "checkedAt": { "type": "number", "minimum": 0 },
+    "reason": { "type": "string" }
+  }
+}

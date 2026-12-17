@@ -1,0 +1,165 @@
+name: Platforms nightly
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platforms-nightly-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kubernetes-conformance:
+    name: Kubernetes provider kind conformance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - name: Install kind and kubectl
+        run: |
+          curl -fsSLo /tmp/kind https://kind.sigs.k8s.io/dl/v0.29.0/kind-linux-amd64
+          chmod +x /tmp/kind
+          sudo install /tmp/kind /usr/local/bin/kind
+          curl -fsSLo /tmp/kubectl https://dl.k8s.io/release/v1.33.1/bin/linux/amd64/kubectl
+          chmod +x /tmp/kubectl
+          sudo install /tmp/kubectl /usr/local/bin/kubectl
+      - name: Create a local cluster with split log streams enabled
+        env:
+          KUBECONFIG: ${{ runner.temp }}/flektor-kind-kubeconfig
+        run: |
+          cat > "$RUNNER_TEMP/kind.yaml" <<'EOF'
+          kind: Cluster
+          apiVersion: kind.x-k8s.io/v1alpha4
+          featureGates:
+            PodLogsQuerySplitStreams: true
+          EOF
+          kind create cluster --name flektor-kubernetes --config "$RUNNER_TEMP/kind.yaml" --wait 120s
+          kind export kubeconfig --name flektor-kubernetes --kubeconfig "$KUBECONFIG"
+          kubectl create namespace flektor-conformance
+          kubectl create serviceaccount flektor-worker --namespace flektor-conformance
+      - name: Preload a non-root BusyBox image by digest
+        id: image
+        run: |
+          docker pull cgr.dev/chainguard/busybox:latest
+          image="$(docker image inspect --format '{{index .RepoDigests 0}}' cgr.dev/chainguard/busybox:latest)"
+          test -n "$image"
+          case "$image" in *@sha256:*) ;; *) echo "image was not resolved to a digest" >&2; exit 1 ;; esac
+          kind load docker-image cgr.dev/chainguard/busybox:latest --name flektor-kubernetes
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+      - name: Run digest-pinned Kubernetes provider conformance
+        env:
+          KUBECONFIG: ${{ runner.temp }}/flektor-kind-kubeconfig
+          FLEKTOR_KUBERNETES_IMAGE: ${{ steps.image.outputs.image }}
+        run: >-
+          cargo test -p flektor-connector-kubernetes-provider --features kubernetes
+          --test promotion --locked -- --ignored
+          local_kind_cluster_executes_a_digest_pinned_job_and_confirms_cleanup
+
+  platforms:
+    name: Workspace (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - os: macos-15
+            target: aarch64-apple-darwin
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Start job timer
+        id: timer
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy
+          rustup default 1.100.1
+          rustup target add "$TARGET"
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Cache Cargo dependencies and build artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: >-
+            platforms-${{ matrix.target }}-rust-1.100.1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', 'rust-toolchain.toml') }}-${{ github.sha }}
+          restore-keys: |
+            platforms-${{ matrix.target }}-rust-1.100.1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', 'rust-toolchain.toml') }}-
+      - name: Compile the workspace with default features
+        run: cargo check --workspace --all-targets --target "$TARGET" --locked
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Compile the workspace with all features
+        run: cargo check --workspace --all-targets --all-features --target "$TARGET" --locked
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Test the workspace
+        run: cargo test --workspace --target "$TARGET" --locked
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Test host-crash sidecar cleanup
+        run: >-
+          cargo test -p flektor-sdk --features plugin-host --test sidecar_crash
+          --target "$TARGET" --locked -- --ignored --nocapture
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Test native plugin sidecar admission policy
+        run: >-
+          cargo test -p flektor-sdk --lib --features plugin-host,plugin-manager
+          --target "$TARGET" --locked -- supervisor::tests::sidecar_policy_
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Test the native bridge lifecycle
+        run: cargo test -p flektor-app-loopback --lib --test bridge_lifecycle --no-default-features --features runtime --target "$TARGET" --locked -- --nocapture
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Publish job duration
+        if: always()
+        env:
+          STARTED_AT: ${{ steps.timer.outputs.started_at }}
+          RESULT: ${{ job.status }}
+        run: |
+          now="$(date +%s)"
+          started="${STARTED_AT:-$now}"
+          elapsed=$((now - started))
+          printf '| %s (%s) | %s | %s seconds |\n' "$GITHUB_JOB" "${{ matrix.target }}" "$RESULT" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
+
+  alert:
+    name: Open an issue for a nightly failure
+    needs: platforms
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Open the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Nightly macOS/Windows validation failed ($(date -u +%F))" \
+            --body "The nightly platform workflow failed: $RUN_URL"

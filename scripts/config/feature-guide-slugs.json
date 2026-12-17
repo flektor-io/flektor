@@ -1,0 +1,29 @@
+{
+  "formatVersion": 1,
+  "legacySlugs": {
+    "01-introduccion-y-mapa.md": "01-introduction-and-map.md",
+    "02-fundamentos-rust-y-api-publica.md": "02-rust-fundamentals-and-public-api.md",
+    "03-valores-tipos-y-serializacion.md": "03-values-types-and-serialization.md",
+    "07-definicion-y-composicion-de-workflows.md": "07-workflow-definition-and-composition.md",
+    "09-determinismo-replay-y-durabilidad.md": "09-deterministic-replay-and-durable-execution.md",
+    "10-errores-fallos-y-clasificacion.md": "10-errors-failures-and-classification.md",
+    "14-scheduling-y-ejecucion-concurrente.md": "14-scheduling-and-concurrent-execution.md",
+    "15-persistencia-y-almacenamiento.md": "15-persistence-and-storage.md",
+    "18-02-validacion-de-datos.md": "18-02-data-validation.md",
+    "18-04-tabla-de-decision.md": "18-04-decision-table.md",
+    "18-conectores.md": "18-connectors.md",
+    "19-protocolos-y-comunicacion.md": "19-protocols-and-communication.md",
+    "20-host-workers-y-ejecucion-remota.md": "20-host-workers-and-remote-execution.md",
+    "21-configuracion-y-despliegue.md": "21-configuration-and-deployment.md",
+    "22-observabilidad-y-debugging.md": "22-observability-and-debugging.md",
+    "23-seguridad.md": "23-security.md",
+    "24-compatibilidad-versionado-y-contratos.md": "24-versioning-compatibility-and-contracts.md",
+    "25-testing-y-validacion.md": "25-testing-and-validation.md",
+    "26-casos-de-uso.md": "26-use-cases.md",
+    "28-limitaciones-y-funcionalidades-ausentes.md": "28-limitations-and-absent-capabilities.md",
+    "29-catalogo-final-de-funcionalidades.md": "29-final-feature-catalog.md",
+    "30-entidades-eventos-y-authoring-rust.md": "30-entities-events-and-rust-authoring.md",
+    "32-auditoria-de-negocio-append-only.md": "32-append-only-business-audit.md",
+    "33-bridge-nativo-del-core.md": "33-native-core-bridge.md"
+  }
+}

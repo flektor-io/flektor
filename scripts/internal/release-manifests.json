@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "manifests": [
+    {
+      "path": "Cargo.toml",
+      "kind": "cargo-workspace",
+      "selector": "workspace.package.version",
+      "ecosystem": "cargo",
+      "product": "flektor-sdk",
+      "versionGroup": "sdk",
+      "publishedPath": "sdk/rust/Cargo.toml",
+      "artifact": "flektor-sdk",
+      "install": "cargo add flektor-sdk@{version}",
+      "verify": "cargo test --locked",
+      "firstRelease": false
+    },
+    {
+      "path": "plugins/api/Cargo.toml",
+      "kind": "cargo-package",
+      "selector": "package.version",
+      "ecosystem": "cargo",
+      "product": "flektor-plugin-sdk",
+      "versionGroup": "flektor-plugin-sdk",
+      "publishedPath": "plugins/api/Cargo.toml",
+      "artifact": "flektor-plugin-sdk",
+      "install": "cargo add flektor-plugin-sdk@{version}",
+      "verify": "cargo test --locked",
+      "firstRelease": false
+    },
+    {
+      "path": "engine/host-api/Cargo.toml",
+      "kind": "cargo-package",
+      "selector": "package.version",
+      "ecosystem": "cargo",
+      "product": "flektor-contracts",
+      "versionGroup": "sdk",
+      "publishedPath": "engine/host-api/Cargo.toml",
+      "artifact": "flektor-contracts",
+      "install": "cargo add flektor-contracts@{version}",
+      "verify": "cargo test --locked",
+      "firstRelease": false
+    },
+    {
+      "path": "engine/core/Cargo.toml",
+      "kind": "cargo-package",
+      "selector": "package.version",
+      "ecosystem": "cargo",
+      "product": "flektor-core",
+      "versionGroup": "sdk",
+      "publishedPath": "engine/core/Cargo.toml",
+      "artifact": "flektor-core",
+      "install": "cargo add flektor-core@{version}",
+      "verify": "cargo test --locked",
+      "firstRelease": false
+    },
+    {
+      "path": "engine/runtime/Cargo.toml",
+      "kind": "cargo-package",
+      "selector": "package.version",
+      "ecosystem": "cargo",
+      "product": "flektor-runtime",
+      "versionGroup": "sdk",
+      "publishedPath": "engine/runtime/Cargo.toml",
+      "artifact": "flektor-runtime",
+      "install": "cargo add flektor-runtime@{version}",
+      "verify": "cargo test --locked",
+      "firstRelease": false
+    },
+    {
+      "path": "hosting/Cargo.toml",
+      "kind": "cargo-package",
+      "selector": "package.version",
+      "ecosystem": "cargo",
+      "product": "flektor-host",
+      "versionGroup": "sdk",
+      "publishedPath": "hosting/Cargo.toml",
+      "artifact": "flektor-host",
+      "install": "cargo add flektor-host@{version}",
+      "verify": "cargo test --locked",
+      "firstRelease": false
+    },
+    {
+      "path": "Cargo.toml",
+      "kind": "cargo-workspace-dependencies",
+      "selector": "workspace.dependencies.path.*.version",
+      "ecosystem": "cargo",
+      "product": "workspace dependencies",
+      "firstRelease": false
+    },
+    {
+      "path": "sdk/typescript/packages/sdk/package.json",
+      "kind": "npm",
+      "selector": "version",
+      "ecosystem": "npm",
+      "product": "@flektor-io/sdk",
+      "publishedPath": "sdk/typescript/packages/sdk/package.json",
+      "artifact": "@flektor-io/sdk",
+      "install": "npm install @flektor-io/sdk@{version}",
+      "verify": "npm ls @flektor-io/sdk",
+      "firstRelease": true
+    },
+    {
+      "path": "sdk/typescript/packages/kernel/package.json",
+      "kind": "npm",
+      "selector": "version",
+      "ecosystem": "npm",
+      "product": "@flektor-io/kernel",
+      "publishedPath": "sdk/typescript/packages/kernel/package.json",
+      "artifact": "@flektor-io/kernel",
+      "install": "npm install @flektor-io/kernel@{version}",
+      "verify": "npm ls @flektor-io/kernel",
+      "firstRelease": true
+    }
+  ],
+  "experimentalPaths": [
+    "sdk/typescript/packages/authoring/package.json"
+  ],
+  "releaseArtifacts": [
+    {
+      "ecosystem": "contract",
+      "artifact": "Flektor contract bundle",
+      "versionFile": "contracts/1.0.0/contract-baseline.json",
+      "versionSelector": "contractVersion",
+      "install": "Use the bundle embedded in the matching SDK distribution",
+      "verify": "./scripts/check.sh contracts"
+    }
+  ]
+}

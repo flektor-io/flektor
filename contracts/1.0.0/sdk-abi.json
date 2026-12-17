@@ -1,0 +1,518 @@
+{
+  "version": "1.0.0",
+  "envelope": {
+    "abiMajor": 1,
+    "abiMinor": 0,
+    "envelopeVersion": 1,
+    "maxFields": 64,
+    "kinds": {
+      "unit": 0,
+      "bool": 1,
+      "i64": 2,
+      "f64": 3,
+      "utf8": 4,
+      "bytes": 5,
+      "json": 6
+    }
+  },
+  "notifyFields": [
+    {
+      "tag": 1,
+      "kind": "utf8",
+      "required": true,
+      "name": "kind"
+    },
+    {
+      "tag": 2,
+      "kind": "bytes",
+      "required": false,
+      "name": "bytes"
+    },
+    {
+      "tag": 3,
+      "kind": "utf8",
+      "required": false,
+      "name": "content_type"
+    },
+    {
+      "tag": 4,
+      "kind": "utf8",
+      "required": false,
+      "name": "code"
+    },
+    {
+      "tag": 5,
+      "kind": "utf8",
+      "required": false,
+      "name": "message"
+    },
+    {
+      "tag": 6,
+      "kind": "bool",
+      "required": false,
+      "name": "retryable"
+    },
+    {
+      "tag": 7,
+      "kind": "i64",
+      "required": false,
+      "name": "attempt_duration_ms"
+    }
+  ],
+  "source": "extensions/code/src/shared_core/envelope/mod.rs",
+  "primitives": [
+    {
+      "id": 1,
+      "name": "run",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "utf8",
+          "required": true,
+          "name": "name"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "sleep",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "i64",
+          "required": true,
+          "name": "duration_ms"
+        },
+        {
+          "tag": 2,
+          "kind": "utf8",
+          "required": false,
+          "name": "name"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "stateGet",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "bytes",
+          "required": true,
+          "name": "key"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "stateSet",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "bytes",
+          "required": true,
+          "name": "key"
+        },
+        {
+          "tag": 2,
+          "kind": "bytes",
+          "required": true,
+          "name": "value"
+        },
+        {
+          "tag": 3,
+          "kind": "utf8",
+          "required": true,
+          "name": "content_type"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "stateClear",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "bytes",
+          "required": true,
+          "name": "key"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "call",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "utf8",
+          "required": true,
+          "name": "target.namespace"
+        },
+        {
+          "tag": 2,
+          "kind": "utf8",
+          "required": true,
+          "name": "target.workflow"
+        },
+        {
+          "tag": 3,
+          "kind": "utf8",
+          "required": false,
+          "name": "target.version"
+        },
+        {
+          "tag": 4,
+          "kind": "utf8",
+          "required": true,
+          "name": "target.key"
+        },
+        {
+          "tag": 5,
+          "kind": "utf8",
+          "required": false,
+          "name": "target.handler"
+        },
+        {
+          "tag": 6,
+          "kind": "bytes",
+          "required": true,
+          "name": "payload"
+        },
+        {
+          "tag": 7,
+          "kind": "utf8",
+          "required": true,
+          "name": "content_type"
+        },
+        {
+          "tag": 9,
+          "kind": "utf8",
+          "required": false,
+          "name": "target.environment"
+        },
+        {
+          "tag": 10,
+          "kind": "utf8",
+          "required": false,
+          "name": "target.version_tag"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "send",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "utf8",
+          "required": true,
+          "name": "target.namespace"
+        },
+        {
+          "tag": 2,
+          "kind": "utf8",
+          "required": true,
+          "name": "target.workflow"
+        },
+        {
+          "tag": 3,
+          "kind": "utf8",
+          "required": false,
+          "name": "target.version"
+        },
+        {
+          "tag": 4,
+          "kind": "utf8",
+          "required": true,
+          "name": "target.key"
+        },
+        {
+          "tag": 5,
+          "kind": "utf8",
+          "required": false,
+          "name": "target.handler"
+        },
+        {
+          "tag": 6,
+          "kind": "bytes",
+          "required": true,
+          "name": "payload"
+        },
+        {
+          "tag": 7,
+          "kind": "utf8",
+          "required": true,
+          "name": "content_type"
+        },
+        {
+          "tag": 8,
+          "kind": "utf8",
+          "required": true,
+          "name": "idempotency_key"
+        },
+        {
+          "tag": 9,
+          "kind": "utf8",
+          "required": false,
+          "name": "target.environment"
+        },
+        {
+          "tag": 10,
+          "kind": "utf8",
+          "required": false,
+          "name": "target.version_tag"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "promiseGet",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "utf8",
+          "required": true,
+          "name": "name"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "promiseComplete",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "utf8",
+          "required": true,
+          "name": "name"
+        },
+        {
+          "tag": 2,
+          "kind": "utf8",
+          "required": true,
+          "name": "value.kind"
+        },
+        {
+          "tag": 3,
+          "kind": "bytes",
+          "required": false,
+          "name": "value.bytes"
+        },
+        {
+          "tag": 4,
+          "kind": "utf8",
+          "required": false,
+          "name": "value.content_type"
+        },
+        {
+          "tag": 5,
+          "kind": "utf8",
+          "required": false,
+          "name": "value.code"
+        },
+        {
+          "tag": 6,
+          "kind": "utf8",
+          "required": false,
+          "name": "value.message"
+        },
+        {
+          "tag": 7,
+          "kind": "bool",
+          "required": false,
+          "name": "value.retryable"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "name": "attach",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "utf8",
+          "required": true,
+          "name": "execution.executionId"
+        },
+        {
+          "tag": 2,
+          "kind": "utf8",
+          "required": true,
+          "name": "execution.runId"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "name": "outputOf",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "utf8",
+          "required": true,
+          "name": "execution.executionId"
+        },
+        {
+          "tag": 2,
+          "kind": "utf8",
+          "required": true,
+          "name": "execution.runId"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "name": "output",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "utf8",
+          "required": true,
+          "name": "value.kind"
+        },
+        {
+          "tag": 2,
+          "kind": "bytes",
+          "required": false,
+          "name": "value.bytes"
+        },
+        {
+          "tag": 3,
+          "kind": "utf8",
+          "required": false,
+          "name": "value.content_type"
+        },
+        {
+          "tag": 4,
+          "kind": "utf8",
+          "required": false,
+          "name": "value.code"
+        },
+        {
+          "tag": 5,
+          "kind": "utf8",
+          "required": false,
+          "name": "value.message"
+        },
+        {
+          "tag": 6,
+          "kind": "bool",
+          "required": false,
+          "name": "value.retryable"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "name": "end",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": []
+    },
+    {
+      "id": 14,
+      "name": "cancel",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "utf8",
+          "required": true,
+          "name": "reason"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "name": "progress",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "json",
+          "required": false,
+          "name": "awaiting"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "name": "createAwakeable",
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "fields": [
+        {
+          "tag": 1,
+          "kind": "utf8",
+          "required": true,
+          "name": "name"
+        },
+        {
+          "tag": 2,
+          "kind": "i64",
+          "required": false,
+          "name": "ttl_ms"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "extension": "code",
+  "contractVersion": "1.0.0",
+  "components": {
+    "worker": "code-worker.json",
+    "retryCatalog": "retry-catalog.json",
+    "retryCatalogSchema": "schemas/retry-catalog.schema.json",
+    "contractSchema": "extension-contract.schema.json",
+    "workerSchema": "schemas/code-worker.schema.json",
+    "workerFixture": "fixtures/code-worker.json",
+    "workflowCallFixture": "fixtures/workflow-call.json",
+    "service": "proto/flektor_code_v1.proto"
+  }
+}

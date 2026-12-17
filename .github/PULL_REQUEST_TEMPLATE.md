@@ -1,0 +1,27 @@
+## Summary
+
+Describe the change and the user-visible behavior.
+
+## Change type
+
+- [ ] Bug fix
+- [ ] Feature
+- [ ] Documentation or tooling
+- [ ] Refactor
+
+## Public API and contract impact
+
+Does this change affect a published API, serialized format, digest, protocol, feature default, or generated SDK?
+
+- [ ] No
+- [ ] Yes; explain the impact and the evidence that validates the new contract.
+
+Impact and validation:
+
+## Validation
+
+List the commands run and their results. Include `./scripts/check.sh` before merge.
+
+## DCO sign-off
+
+- [ ] Every commit includes `Signed-off-by` matching its author or committer.

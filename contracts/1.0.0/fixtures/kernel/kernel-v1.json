@@ -1,0 +1,5299 @@
+{
+  "schemaVersion": 1,
+  "profile": "kernel.v1",
+  "description": "Shared deterministic conformance cases for the Flektor kernel and TestSession.",
+  "initialTime": "2026-12-05T00:00:00.000Z",
+  "sharedCases": [
+    {
+      "id": "mapping-01",
+      "category": "mapping",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "mapping-01",
+          "entry": [
+            "map"
+          ],
+          "response_node": "map"
+        },
+        "nodes": [
+          {
+            "id": "map",
+            "operation": "mapping",
+            "input": {
+              "value": "@event.value",
+              "ordinal": 1
+            }
+          }
+        ]
+      },
+      "input": {
+        "value": 0
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 0,
+          "ordinal": 1
+        },
+        "nodeStatuses": {
+          "map": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "mapping-02",
+      "category": "mapping",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "mapping-02",
+          "entry": [
+            "map"
+          ],
+          "response_node": "map"
+        },
+        "nodes": [
+          {
+            "id": "map",
+            "operation": "mapping",
+            "input": {
+              "value": "@event.value",
+              "ordinal": 2
+            }
+          }
+        ]
+      },
+      "input": {
+        "value": 1
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 1,
+          "ordinal": 2
+        },
+        "nodeStatuses": {
+          "map": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "mapping-03",
+      "category": "mapping",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "mapping-03",
+          "entry": [
+            "map"
+          ],
+          "response_node": "map"
+        },
+        "nodes": [
+          {
+            "id": "map",
+            "operation": "mapping",
+            "input": {
+              "value": "@event.value",
+              "ordinal": 3
+            }
+          }
+        ]
+      },
+      "input": {
+        "value": -1
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": -1,
+          "ordinal": 3
+        },
+        "nodeStatuses": {
+          "map": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "mapping-04",
+      "category": "mapping",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "mapping-04",
+          "entry": [
+            "map"
+          ],
+          "response_node": "map"
+        },
+        "nodes": [
+          {
+            "id": "map",
+            "operation": "mapping",
+            "input": {
+              "value": "@event.value",
+              "ordinal": 4
+            }
+          }
+        ]
+      },
+      "input": {
+        "value": 2.5
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 2.5,
+          "ordinal": 4
+        },
+        "nodeStatuses": {
+          "map": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "mapping-05",
+      "category": "mapping",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "mapping-05",
+          "entry": [
+            "map"
+          ],
+          "response_node": "map"
+        },
+        "nodes": [
+          {
+            "id": "map",
+            "operation": "mapping",
+            "input": {
+              "value": "@event.value",
+              "ordinal": 5
+            }
+          }
+        ]
+      },
+      "input": {
+        "value": ""
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": "",
+          "ordinal": 5
+        },
+        "nodeStatuses": {
+          "map": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "mapping-06",
+      "category": "mapping",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "mapping-06",
+          "entry": [
+            "map"
+          ],
+          "response_node": "map"
+        },
+        "nodes": [
+          {
+            "id": "map",
+            "operation": "mapping",
+            "input": {
+              "value": "@event.value",
+              "ordinal": 6
+            }
+          }
+        ]
+      },
+      "input": {
+        "value": "kernel"
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": "kernel",
+          "ordinal": 6
+        },
+        "nodeStatuses": {
+          "map": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "mapping-07",
+      "category": "mapping",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "mapping-07",
+          "entry": [
+            "map"
+          ],
+          "response_node": "map"
+        },
+        "nodes": [
+          {
+            "id": "map",
+            "operation": "mapping",
+            "input": {
+              "value": "@event.value",
+              "ordinal": 7
+            }
+          }
+        ]
+      },
+      "input": {
+        "value": false
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": false,
+          "ordinal": 7
+        },
+        "nodeStatuses": {
+          "map": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "mapping-08",
+      "category": "mapping",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "mapping-08",
+          "entry": [
+            "map"
+          ],
+          "response_node": "map"
+        },
+        "nodes": [
+          {
+            "id": "map",
+            "operation": "mapping",
+            "input": {
+              "value": "@event.value",
+              "ordinal": 8
+            }
+          }
+        ]
+      },
+      "input": {
+        "value": true
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": true,
+          "ordinal": 8
+        },
+        "nodeStatuses": {
+          "map": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "mapping-09",
+      "category": "mapping",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "mapping-09",
+          "entry": [
+            "map"
+          ],
+          "response_node": "map"
+        },
+        "nodes": [
+          {
+            "id": "map",
+            "operation": "mapping",
+            "input": {
+              "value": "@event.value",
+              "ordinal": 9
+            }
+          }
+        ]
+      },
+      "input": {
+        "value": []
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": [],
+          "ordinal": 9
+        },
+        "nodeStatuses": {
+          "map": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "mapping-10",
+      "category": "mapping",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "mapping-10",
+          "entry": [
+            "map"
+          ],
+          "response_node": "map"
+        },
+        "nodes": [
+          {
+            "id": "map",
+            "operation": "mapping",
+            "input": {
+              "value": "@event.value",
+              "ordinal": 10
+            }
+          }
+        ]
+      },
+      "input": {
+        "value": {
+          "nested": "value"
+        }
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": {
+            "nested": "value"
+          },
+          "ordinal": 10
+        },
+        "nodeStatuses": {
+          "map": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "end-01",
+      "category": "end",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "end-01",
+          "entry": [
+            "finish"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "result": "@event.result"
+            }
+          }
+        ]
+      },
+      "input": {
+        "result": {}
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "result": {}
+        },
+        "nodeStatuses": {
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "end-02",
+      "category": "end",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "end-02",
+          "entry": [
+            "finish"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "result": "@event.result"
+            }
+          }
+        ]
+      },
+      "input": {
+        "result": 42
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "result": 42
+        },
+        "nodeStatuses": {
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "end-03",
+      "category": "end",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "end-03",
+          "entry": [
+            "finish"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "result": "@event.result"
+            }
+          }
+        ]
+      },
+      "input": {
+        "result": "done"
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "result": "done"
+        },
+        "nodeStatuses": {
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "end-04",
+      "category": "end",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "end-04",
+          "entry": [
+            "finish"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "result": "@event.result"
+            }
+          }
+        ]
+      },
+      "input": {
+        "result": false
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "result": false
+        },
+        "nodeStatuses": {
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "end-05",
+      "category": "end",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "end-05",
+          "entry": [
+            "finish"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "result": "@event.result"
+            }
+          }
+        ]
+      },
+      "input": {
+        "result": [
+          1,
+          2,
+          3
+        ]
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "result": [
+            1,
+            2,
+            3
+          ]
+        },
+        "nodeStatuses": {
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "end-06",
+      "category": "end",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "end-06",
+          "entry": [
+            "finish"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "result": "@event.result"
+            }
+          }
+        ]
+      },
+      "input": {
+        "result": {
+          "a": {
+            "b": "c"
+          }
+        }
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "result": {
+            "a": {
+              "b": "c"
+            }
+          }
+        },
+        "nodeStatuses": {
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "end-07",
+      "category": "end",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "end-07",
+          "entry": [
+            "finish"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "result": "@event.result"
+            }
+          }
+        ]
+      },
+      "input": {
+        "result": null
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "result": null
+        },
+        "nodeStatuses": {
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "end-08",
+      "category": "end",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "end-08",
+          "entry": [
+            "finish"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "result": "@event.result"
+            }
+          }
+        ]
+      },
+      "input": {
+        "result": -100
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "result": -100
+        },
+        "nodeStatuses": {
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "end-09",
+      "category": "end",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "end-09",
+          "entry": [
+            "finish"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "result": "@event.result"
+            }
+          }
+        ]
+      },
+      "input": {
+        "result": 19.75
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "result": 19.75
+        },
+        "nodeStatuses": {
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "end-10",
+      "category": "end",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "end-10",
+          "entry": [
+            "finish"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "result": "@event.result"
+            }
+          }
+        ]
+      },
+      "input": {
+        "result": "mañana"
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "result": "mañana"
+        },
+        "nodeStatuses": {
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "set-01",
+      "category": "set",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "set-01",
+          "entry": [
+            "assign"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "assign",
+            "operation": "set",
+            "input": {
+              "set": {
+                "value": "@event.value",
+                "label": "@event.label"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "value": "@variables.value",
+              "label": "@variables.label"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "assign",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 3,
+        "label": "item-1"
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 3,
+          "label": "item-1"
+        },
+        "nodeStatuses": {
+          "assign": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "set-02",
+      "category": "set",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "set-02",
+          "entry": [
+            "assign"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "assign",
+            "operation": "set",
+            "input": {
+              "set": {
+                "value": "@event.value",
+                "label": "@event.label"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "value": "@variables.value",
+              "label": "@variables.label"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "assign",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 6,
+        "label": "item-2"
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 6,
+          "label": "item-2"
+        },
+        "nodeStatuses": {
+          "assign": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "set-03",
+      "category": "set",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "set-03",
+          "entry": [
+            "assign"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "assign",
+            "operation": "set",
+            "input": {
+              "set": {
+                "value": "@event.value",
+                "label": "@event.label"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "value": "@variables.value",
+              "label": "@variables.label"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "assign",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 9,
+        "label": "item-3"
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 9,
+          "label": "item-3"
+        },
+        "nodeStatuses": {
+          "assign": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "set-04",
+      "category": "set",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "set-04",
+          "entry": [
+            "assign"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "assign",
+            "operation": "set",
+            "input": {
+              "set": {
+                "value": "@event.value",
+                "label": "@event.label"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "value": "@variables.value",
+              "label": "@variables.label"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "assign",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 12,
+        "label": "item-4"
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 12,
+          "label": "item-4"
+        },
+        "nodeStatuses": {
+          "assign": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "set-05",
+      "category": "set",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "set-05",
+          "entry": [
+            "assign"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "assign",
+            "operation": "set",
+            "input": {
+              "set": {
+                "value": "@event.value",
+                "label": "@event.label"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "value": "@variables.value",
+              "label": "@variables.label"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "assign",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 15,
+        "label": "item-5"
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 15,
+          "label": "item-5"
+        },
+        "nodeStatuses": {
+          "assign": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "set-06",
+      "category": "set",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "set-06",
+          "entry": [
+            "assign"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "assign",
+            "operation": "set",
+            "input": {
+              "set": {
+                "value": "@event.value",
+                "label": "@event.label"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "value": "@variables.value",
+              "label": "@variables.label"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "assign",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 18,
+        "label": "item-6"
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 18,
+          "label": "item-6"
+        },
+        "nodeStatuses": {
+          "assign": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "set-07",
+      "category": "set",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "set-07",
+          "entry": [
+            "assign"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "assign",
+            "operation": "set",
+            "input": {
+              "set": {
+                "value": "@event.value",
+                "label": "@event.label"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "value": "@variables.value",
+              "label": "@variables.label"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "assign",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 21,
+        "label": "item-7"
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 21,
+          "label": "item-7"
+        },
+        "nodeStatuses": {
+          "assign": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "set-08",
+      "category": "set",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "set-08",
+          "entry": [
+            "assign"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "assign",
+            "operation": "set",
+            "input": {
+              "set": {
+                "value": "@event.value",
+                "label": "@event.label"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "value": "@variables.value",
+              "label": "@variables.label"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "assign",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 24,
+        "label": "item-8"
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 24,
+          "label": "item-8"
+        },
+        "nodeStatuses": {
+          "assign": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "set-09",
+      "category": "set",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "set-09",
+          "entry": [
+            "assign"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "assign",
+            "operation": "set",
+            "input": {
+              "set": {
+                "value": "@event.value",
+                "label": "@event.label"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "value": "@variables.value",
+              "label": "@variables.label"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "assign",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 27,
+        "label": "item-9"
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 27,
+          "label": "item-9"
+        },
+        "nodeStatuses": {
+          "assign": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "set-10",
+      "category": "set",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "set-10",
+          "entry": [
+            "assign"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "assign",
+            "operation": "set",
+            "input": {
+              "set": {
+                "value": "@event.value",
+                "label": "@event.label"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "value": "@variables.value",
+              "label": "@variables.label"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "assign",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 30,
+        "label": "item-10"
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 30,
+          "label": "item-10"
+        },
+        "nodeStatuses": {
+          "assign": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "assert-01",
+      "category": "assert",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "assert-01",
+          "entry": [
+            "check"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "check",
+            "operation": "assert",
+            "input": {
+              "condition": {
+                "$eq": [
+                  7,
+                  7
+                ]
+              },
+              "code": "FLEKTOR.ASSERT.CONFORMANCE_FAILED"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "passed": true,
+              "value": "@event.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "check",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 7
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "passed": true,
+          "value": 7
+        },
+        "nodeStatuses": {
+          "check": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "assert-02",
+      "category": "assert",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "assert-02",
+          "entry": [
+            "check"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "check",
+            "operation": "assert",
+            "input": {
+              "condition": {
+                "$eq": [
+                  14,
+                  14
+                ]
+              },
+              "code": "FLEKTOR.ASSERT.CONFORMANCE_FAILED"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "passed": true,
+              "value": "@event.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "check",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 14
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "passed": true,
+          "value": 14
+        },
+        "nodeStatuses": {
+          "check": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "assert-03",
+      "category": "assert",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "assert-03",
+          "entry": [
+            "check"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "check",
+            "operation": "assert",
+            "input": {
+              "condition": {
+                "$eq": [
+                  21,
+                  21
+                ]
+              },
+              "code": "FLEKTOR.ASSERT.CONFORMANCE_FAILED"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "passed": true,
+              "value": "@event.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "check",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 21
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "passed": true,
+          "value": 21
+        },
+        "nodeStatuses": {
+          "check": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "assert-04",
+      "category": "assert",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "assert-04",
+          "entry": [
+            "check"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "check",
+            "operation": "assert",
+            "input": {
+              "condition": {
+                "$eq": [
+                  28,
+                  28
+                ]
+              },
+              "code": "FLEKTOR.ASSERT.CONFORMANCE_FAILED"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "passed": true,
+              "value": "@event.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "check",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 28
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "passed": true,
+          "value": 28
+        },
+        "nodeStatuses": {
+          "check": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "assert-05",
+      "category": "assert",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "assert-05",
+          "entry": [
+            "check"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "check",
+            "operation": "assert",
+            "input": {
+              "condition": {
+                "$eq": [
+                  35,
+                  35
+                ]
+              },
+              "code": "FLEKTOR.ASSERT.CONFORMANCE_FAILED"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "passed": true,
+              "value": "@event.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "check",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 35
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "passed": true,
+          "value": 35
+        },
+        "nodeStatuses": {
+          "check": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "assert-06",
+      "category": "assert",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "assert-06",
+          "entry": [
+            "check"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "check",
+            "operation": "assert",
+            "input": {
+              "condition": {
+                "$eq": [
+                  42,
+                  42
+                ]
+              },
+              "code": "FLEKTOR.ASSERT.CONFORMANCE_FAILED"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "passed": true,
+              "value": "@event.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "check",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 42
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "passed": true,
+          "value": 42
+        },
+        "nodeStatuses": {
+          "check": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "assert-07",
+      "category": "assert",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "assert-07",
+          "entry": [
+            "check"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "check",
+            "operation": "assert",
+            "input": {
+              "condition": {
+                "$eq": [
+                  49,
+                  49
+                ]
+              },
+              "code": "FLEKTOR.ASSERT.CONFORMANCE_FAILED"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "passed": true,
+              "value": "@event.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "check",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 49
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "passed": true,
+          "value": 49
+        },
+        "nodeStatuses": {
+          "check": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "assert-08",
+      "category": "assert",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "assert-08",
+          "entry": [
+            "check"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "check",
+            "operation": "assert",
+            "input": {
+              "condition": {
+                "$eq": [
+                  56,
+                  56
+                ]
+              },
+              "code": "FLEKTOR.ASSERT.CONFORMANCE_FAILED"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "passed": true,
+              "value": "@event.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "check",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 56
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "passed": true,
+          "value": 56
+        },
+        "nodeStatuses": {
+          "check": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "assert-09",
+      "category": "assert",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "assert-09",
+          "entry": [
+            "check"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "check",
+            "operation": "assert",
+            "input": {
+              "condition": {
+                "$eq": [
+                  63,
+                  63
+                ]
+              },
+              "code": "FLEKTOR.ASSERT.CONFORMANCE_FAILED"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "passed": true,
+              "value": "@event.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "check",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 63
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "passed": true,
+          "value": 63
+        },
+        "nodeStatuses": {
+          "check": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "assert-10",
+      "category": "assert",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "assert-10",
+          "entry": [
+            "check"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "check",
+            "operation": "assert",
+            "input": {
+              "condition": {
+                "$eq": [
+                  70,
+                  70
+                ]
+              },
+              "code": "FLEKTOR.ASSERT.CONFORMANCE_FAILED"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "passed": true,
+              "value": "@event.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "check",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "value": 70
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "passed": true,
+          "value": 70
+        },
+        "nodeStatuses": {
+          "check": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "condition-01",
+      "category": "condition",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "condition-01",
+          "entry": [
+            "choice"
+          ],
+          "response_node": "fallback"
+        },
+        "nodes": [
+          {
+            "id": "choice",
+            "operation": "match",
+            "input": {
+              "cases": [
+                {
+                  "id": "accepted",
+                  "branch": "accept",
+                  "when": {
+                    "$gte": [
+                      "@event.score",
+                      10
+                    ]
+                  }
+                }
+              ],
+              "default": {
+                "id": "otherwise",
+                "branch": "fallback"
+              }
+            }
+          },
+          {
+            "id": "accept",
+            "operation": "mapping",
+            "input": {
+              "route": "accepted",
+              "threshold": 10
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "mapping",
+            "input": {
+              "route": "fallback",
+              "threshold": 10
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$gte": [
+                  "@event.score",
+                  10
+                ]
+              }
+            },
+            "to": "accept"
+          },
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$lt": [
+                  "@event.score",
+                  10
+                ]
+              }
+            },
+            "to": "fallback"
+          }
+        ]
+      },
+      "input": {
+        "score": 9
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "route": "fallback",
+          "threshold": 10
+        },
+        "nodeStatuses": {
+          "choice": "succeeded",
+          "fallback": "succeeded",
+          "accept": "skipped"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "condition-02",
+      "category": "condition",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "condition-02",
+          "entry": [
+            "choice"
+          ],
+          "response_node": "accept"
+        },
+        "nodes": [
+          {
+            "id": "choice",
+            "operation": "match",
+            "input": {
+              "cases": [
+                {
+                  "id": "accepted",
+                  "branch": "accept",
+                  "when": {
+                    "$gte": [
+                      "@event.score",
+                      20
+                    ]
+                  }
+                }
+              ],
+              "default": {
+                "id": "otherwise",
+                "branch": "fallback"
+              }
+            }
+          },
+          {
+            "id": "accept",
+            "operation": "mapping",
+            "input": {
+              "route": "accepted",
+              "threshold": 20
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "mapping",
+            "input": {
+              "route": "fallback",
+              "threshold": 20
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$gte": [
+                  "@event.score",
+                  20
+                ]
+              }
+            },
+            "to": "accept"
+          },
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$lt": [
+                  "@event.score",
+                  20
+                ]
+              }
+            },
+            "to": "fallback"
+          }
+        ]
+      },
+      "input": {
+        "score": 20
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "route": "accepted",
+          "threshold": 20
+        },
+        "nodeStatuses": {
+          "choice": "succeeded",
+          "accept": "succeeded",
+          "fallback": "skipped"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "condition-03",
+      "category": "condition",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "condition-03",
+          "entry": [
+            "choice"
+          ],
+          "response_node": "fallback"
+        },
+        "nodes": [
+          {
+            "id": "choice",
+            "operation": "match",
+            "input": {
+              "cases": [
+                {
+                  "id": "accepted",
+                  "branch": "accept",
+                  "when": {
+                    "$gte": [
+                      "@event.score",
+                      30
+                    ]
+                  }
+                }
+              ],
+              "default": {
+                "id": "otherwise",
+                "branch": "fallback"
+              }
+            }
+          },
+          {
+            "id": "accept",
+            "operation": "mapping",
+            "input": {
+              "route": "accepted",
+              "threshold": 30
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "mapping",
+            "input": {
+              "route": "fallback",
+              "threshold": 30
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$gte": [
+                  "@event.score",
+                  30
+                ]
+              }
+            },
+            "to": "accept"
+          },
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$lt": [
+                  "@event.score",
+                  30
+                ]
+              }
+            },
+            "to": "fallback"
+          }
+        ]
+      },
+      "input": {
+        "score": 29
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "route": "fallback",
+          "threshold": 30
+        },
+        "nodeStatuses": {
+          "choice": "succeeded",
+          "fallback": "succeeded",
+          "accept": "skipped"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "condition-04",
+      "category": "condition",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "condition-04",
+          "entry": [
+            "choice"
+          ],
+          "response_node": "accept"
+        },
+        "nodes": [
+          {
+            "id": "choice",
+            "operation": "match",
+            "input": {
+              "cases": [
+                {
+                  "id": "accepted",
+                  "branch": "accept",
+                  "when": {
+                    "$gte": [
+                      "@event.score",
+                      40
+                    ]
+                  }
+                }
+              ],
+              "default": {
+                "id": "otherwise",
+                "branch": "fallback"
+              }
+            }
+          },
+          {
+            "id": "accept",
+            "operation": "mapping",
+            "input": {
+              "route": "accepted",
+              "threshold": 40
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "mapping",
+            "input": {
+              "route": "fallback",
+              "threshold": 40
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$gte": [
+                  "@event.score",
+                  40
+                ]
+              }
+            },
+            "to": "accept"
+          },
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$lt": [
+                  "@event.score",
+                  40
+                ]
+              }
+            },
+            "to": "fallback"
+          }
+        ]
+      },
+      "input": {
+        "score": 40
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "route": "accepted",
+          "threshold": 40
+        },
+        "nodeStatuses": {
+          "choice": "succeeded",
+          "accept": "succeeded",
+          "fallback": "skipped"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "condition-05",
+      "category": "condition",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "condition-05",
+          "entry": [
+            "choice"
+          ],
+          "response_node": "fallback"
+        },
+        "nodes": [
+          {
+            "id": "choice",
+            "operation": "match",
+            "input": {
+              "cases": [
+                {
+                  "id": "accepted",
+                  "branch": "accept",
+                  "when": {
+                    "$gte": [
+                      "@event.score",
+                      50
+                    ]
+                  }
+                }
+              ],
+              "default": {
+                "id": "otherwise",
+                "branch": "fallback"
+              }
+            }
+          },
+          {
+            "id": "accept",
+            "operation": "mapping",
+            "input": {
+              "route": "accepted",
+              "threshold": 50
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "mapping",
+            "input": {
+              "route": "fallback",
+              "threshold": 50
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$gte": [
+                  "@event.score",
+                  50
+                ]
+              }
+            },
+            "to": "accept"
+          },
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$lt": [
+                  "@event.score",
+                  50
+                ]
+              }
+            },
+            "to": "fallback"
+          }
+        ]
+      },
+      "input": {
+        "score": 49
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "route": "fallback",
+          "threshold": 50
+        },
+        "nodeStatuses": {
+          "choice": "succeeded",
+          "fallback": "succeeded",
+          "accept": "skipped"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "condition-06",
+      "category": "condition",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "condition-06",
+          "entry": [
+            "choice"
+          ],
+          "response_node": "accept"
+        },
+        "nodes": [
+          {
+            "id": "choice",
+            "operation": "match",
+            "input": {
+              "cases": [
+                {
+                  "id": "accepted",
+                  "branch": "accept",
+                  "when": {
+                    "$gte": [
+                      "@event.score",
+                      60
+                    ]
+                  }
+                }
+              ],
+              "default": {
+                "id": "otherwise",
+                "branch": "fallback"
+              }
+            }
+          },
+          {
+            "id": "accept",
+            "operation": "mapping",
+            "input": {
+              "route": "accepted",
+              "threshold": 60
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "mapping",
+            "input": {
+              "route": "fallback",
+              "threshold": 60
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$gte": [
+                  "@event.score",
+                  60
+                ]
+              }
+            },
+            "to": "accept"
+          },
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$lt": [
+                  "@event.score",
+                  60
+                ]
+              }
+            },
+            "to": "fallback"
+          }
+        ]
+      },
+      "input": {
+        "score": 60
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "route": "accepted",
+          "threshold": 60
+        },
+        "nodeStatuses": {
+          "choice": "succeeded",
+          "accept": "succeeded",
+          "fallback": "skipped"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "condition-07",
+      "category": "condition",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "condition-07",
+          "entry": [
+            "choice"
+          ],
+          "response_node": "fallback"
+        },
+        "nodes": [
+          {
+            "id": "choice",
+            "operation": "match",
+            "input": {
+              "cases": [
+                {
+                  "id": "accepted",
+                  "branch": "accept",
+                  "when": {
+                    "$gte": [
+                      "@event.score",
+                      70
+                    ]
+                  }
+                }
+              ],
+              "default": {
+                "id": "otherwise",
+                "branch": "fallback"
+              }
+            }
+          },
+          {
+            "id": "accept",
+            "operation": "mapping",
+            "input": {
+              "route": "accepted",
+              "threshold": 70
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "mapping",
+            "input": {
+              "route": "fallback",
+              "threshold": 70
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$gte": [
+                  "@event.score",
+                  70
+                ]
+              }
+            },
+            "to": "accept"
+          },
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$lt": [
+                  "@event.score",
+                  70
+                ]
+              }
+            },
+            "to": "fallback"
+          }
+        ]
+      },
+      "input": {
+        "score": 69
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "route": "fallback",
+          "threshold": 70
+        },
+        "nodeStatuses": {
+          "choice": "succeeded",
+          "fallback": "succeeded",
+          "accept": "skipped"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "condition-08",
+      "category": "condition",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "condition-08",
+          "entry": [
+            "choice"
+          ],
+          "response_node": "accept"
+        },
+        "nodes": [
+          {
+            "id": "choice",
+            "operation": "match",
+            "input": {
+              "cases": [
+                {
+                  "id": "accepted",
+                  "branch": "accept",
+                  "when": {
+                    "$gte": [
+                      "@event.score",
+                      80
+                    ]
+                  }
+                }
+              ],
+              "default": {
+                "id": "otherwise",
+                "branch": "fallback"
+              }
+            }
+          },
+          {
+            "id": "accept",
+            "operation": "mapping",
+            "input": {
+              "route": "accepted",
+              "threshold": 80
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "mapping",
+            "input": {
+              "route": "fallback",
+              "threshold": 80
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$gte": [
+                  "@event.score",
+                  80
+                ]
+              }
+            },
+            "to": "accept"
+          },
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$lt": [
+                  "@event.score",
+                  80
+                ]
+              }
+            },
+            "to": "fallback"
+          }
+        ]
+      },
+      "input": {
+        "score": 80
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "route": "accepted",
+          "threshold": 80
+        },
+        "nodeStatuses": {
+          "choice": "succeeded",
+          "accept": "succeeded",
+          "fallback": "skipped"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "condition-09",
+      "category": "condition",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "condition-09",
+          "entry": [
+            "choice"
+          ],
+          "response_node": "fallback"
+        },
+        "nodes": [
+          {
+            "id": "choice",
+            "operation": "match",
+            "input": {
+              "cases": [
+                {
+                  "id": "accepted",
+                  "branch": "accept",
+                  "when": {
+                    "$gte": [
+                      "@event.score",
+                      90
+                    ]
+                  }
+                }
+              ],
+              "default": {
+                "id": "otherwise",
+                "branch": "fallback"
+              }
+            }
+          },
+          {
+            "id": "accept",
+            "operation": "mapping",
+            "input": {
+              "route": "accepted",
+              "threshold": 90
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "mapping",
+            "input": {
+              "route": "fallback",
+              "threshold": 90
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$gte": [
+                  "@event.score",
+                  90
+                ]
+              }
+            },
+            "to": "accept"
+          },
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$lt": [
+                  "@event.score",
+                  90
+                ]
+              }
+            },
+            "to": "fallback"
+          }
+        ]
+      },
+      "input": {
+        "score": 89
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "route": "fallback",
+          "threshold": 90
+        },
+        "nodeStatuses": {
+          "choice": "succeeded",
+          "fallback": "succeeded",
+          "accept": "skipped"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "condition-10",
+      "category": "condition",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "condition-10",
+          "entry": [
+            "choice"
+          ],
+          "response_node": "accept"
+        },
+        "nodes": [
+          {
+            "id": "choice",
+            "operation": "match",
+            "input": {
+              "cases": [
+                {
+                  "id": "accepted",
+                  "branch": "accept",
+                  "when": {
+                    "$gte": [
+                      "@event.score",
+                      100
+                    ]
+                  }
+                }
+              ],
+              "default": {
+                "id": "otherwise",
+                "branch": "fallback"
+              }
+            }
+          },
+          {
+            "id": "accept",
+            "operation": "mapping",
+            "input": {
+              "route": "accepted",
+              "threshold": 100
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "mapping",
+            "input": {
+              "route": "fallback",
+              "threshold": 100
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$gte": [
+                  "@event.score",
+                  100
+                ]
+              }
+            },
+            "to": "accept"
+          },
+          {
+            "from": {
+              "node": "choice",
+              "on": "succeeded",
+              "when": {
+                "$lt": [
+                  "@event.score",
+                  100
+                ]
+              }
+            },
+            "to": "fallback"
+          }
+        ]
+      },
+      "input": {
+        "score": 100
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "route": "accepted",
+          "threshold": 100
+        },
+        "nodeStatuses": {
+          "choice": "succeeded",
+          "accept": "succeeded",
+          "fallback": "skipped"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "operation-01",
+      "category": "operation-success",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-01",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "lookup"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            }
+          }
+        ]
+      },
+      "input": {
+        "key": "customer-01"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "customer-01"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "record-01"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": "record-01"
+        },
+        "nodeStatuses": {
+          "lookup": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "customer-01"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-02",
+      "category": "operation-success",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-02",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "lookup"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            }
+          }
+        ]
+      },
+      "input": {
+        "key": "customer-02"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "customer-02"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "record-02"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": "record-02"
+        },
+        "nodeStatuses": {
+          "lookup": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "customer-02"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-03",
+      "category": "operation-success",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-03",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "lookup"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            }
+          }
+        ]
+      },
+      "input": {
+        "key": "customer-03"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "customer-03"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "record-03"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": "record-03"
+        },
+        "nodeStatuses": {
+          "lookup": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "customer-03"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-04",
+      "category": "operation-success",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-04",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "lookup"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            }
+          }
+        ]
+      },
+      "input": {
+        "key": "customer-04"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "customer-04"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "record-04"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": "record-04"
+        },
+        "nodeStatuses": {
+          "lookup": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "customer-04"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-05",
+      "category": "operation-success",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-05",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "lookup"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            }
+          }
+        ]
+      },
+      "input": {
+        "key": "customer-05"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "customer-05"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "record-05"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": "record-05"
+        },
+        "nodeStatuses": {
+          "lookup": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "customer-05"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-06",
+      "category": "operation-success",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-06",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "lookup"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            }
+          }
+        ]
+      },
+      "input": {
+        "key": "customer-06"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "customer-06"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "record-06"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": "record-06"
+        },
+        "nodeStatuses": {
+          "lookup": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "customer-06"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-07",
+      "category": "operation-success",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-07",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "lookup"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            }
+          }
+        ]
+      },
+      "input": {
+        "key": "customer-07"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "customer-07"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "record-07"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": "record-07"
+        },
+        "nodeStatuses": {
+          "lookup": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "customer-07"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-08",
+      "category": "operation-success",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-08",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "lookup"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            }
+          }
+        ]
+      },
+      "input": {
+        "key": "customer-08"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "customer-08"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "record-08"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": "record-08"
+        },
+        "nodeStatuses": {
+          "lookup": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "customer-08"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-09",
+      "category": "operation-success",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-09",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "lookup"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            }
+          }
+        ]
+      },
+      "input": {
+        "key": "customer-09"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "customer-09"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "record-09"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": "record-09"
+        },
+        "nodeStatuses": {
+          "lookup": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "customer-09"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-10",
+      "category": "operation-success",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-10",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "lookup"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            }
+          }
+        ]
+      },
+      "input": {
+        "key": "customer-10"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "customer-10"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "record-10"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": "record-10"
+        },
+        "nodeStatuses": {
+          "lookup": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "customer-10"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-failure-01",
+      "category": "failure-edge",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-failure-01",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "fallback"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            },
+            "policies": {
+              "on_failure": "continue"
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "end",
+            "input": {
+              "handled": true,
+              "key": "@event.key"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "lookup",
+            "to": "fallback",
+            "on": "failed"
+          }
+        ]
+      },
+      "input": {
+        "key": "missing-01"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "missing-01"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "failure",
+                "code": "APP.CONFORMANCE.UNAVAILABLE",
+                "retryable": false
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "handled": true,
+          "key": "missing-01"
+        },
+        "nodeStatuses": {
+          "lookup": "failed",
+          "fallback": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "missing-01"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-failure-02",
+      "category": "failure-edge",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-failure-02",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "fallback"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            },
+            "policies": {
+              "on_failure": "continue"
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "end",
+            "input": {
+              "handled": true,
+              "key": "@event.key"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "lookup",
+            "to": "fallback",
+            "on": "failed"
+          }
+        ]
+      },
+      "input": {
+        "key": "missing-02"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "missing-02"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "failure",
+                "code": "APP.CONFORMANCE.UNAVAILABLE",
+                "retryable": true
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "handled": true,
+          "key": "missing-02"
+        },
+        "nodeStatuses": {
+          "lookup": "failed",
+          "fallback": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "missing-02"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-failure-03",
+      "category": "failure-edge",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-failure-03",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "fallback"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            },
+            "policies": {
+              "on_failure": "continue"
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "end",
+            "input": {
+              "handled": true,
+              "key": "@event.key"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "lookup",
+            "to": "fallback",
+            "on": "failed"
+          }
+        ]
+      },
+      "input": {
+        "key": "missing-03"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "missing-03"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "failure",
+                "code": "APP.CONFORMANCE.UNAVAILABLE",
+                "retryable": false
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "handled": true,
+          "key": "missing-03"
+        },
+        "nodeStatuses": {
+          "lookup": "failed",
+          "fallback": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "missing-03"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-failure-04",
+      "category": "failure-edge",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-failure-04",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "fallback"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            },
+            "policies": {
+              "on_failure": "continue"
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "end",
+            "input": {
+              "handled": true,
+              "key": "@event.key"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "lookup",
+            "to": "fallback",
+            "on": "failed"
+          }
+        ]
+      },
+      "input": {
+        "key": "missing-04"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "missing-04"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "failure",
+                "code": "APP.CONFORMANCE.UNAVAILABLE",
+                "retryable": true
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "handled": true,
+          "key": "missing-04"
+        },
+        "nodeStatuses": {
+          "lookup": "failed",
+          "fallback": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "missing-04"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "operation-failure-05",
+      "category": "failure-edge",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LOOKUP"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "operation-failure-05",
+          "entry": [
+            "lookup"
+          ],
+          "response_node": "fallback"
+        },
+        "nodes": [
+          {
+            "id": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "@event.key"
+            },
+            "policies": {
+              "on_failure": "continue"
+            }
+          },
+          {
+            "id": "fallback",
+            "operation": "end",
+            "input": {
+              "handled": true,
+              "key": "@event.key"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "lookup",
+            "to": "fallback",
+            "on": "failed"
+          }
+        ]
+      },
+      "input": {
+        "key": "missing-05"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "lookup",
+              "operation": "APP.CONFORMANCE:LOOKUP",
+              "input": {
+                "key": "missing-05"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "lookup",
+              "result": {
+                "status": "failure",
+                "code": "APP.CONFORMANCE.UNAVAILABLE",
+                "retryable": false
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "handled": true,
+          "key": "missing-05"
+        },
+        "nodeStatuses": {
+          "lookup": "failed",
+          "fallback": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "lookup",
+            "operation": "APP.CONFORMANCE:LOOKUP",
+            "input": {
+              "key": "missing-05"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "parallel-01",
+      "category": "parallel-all-completed",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LEFT",
+        "APP.CONFORMANCE:RIGHT"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "parallel-01",
+          "entry": [
+            "left",
+            "right"
+          ],
+          "response_node": "finish",
+          "completion_policy": "all_completed"
+        },
+        "nodes": [
+          {
+            "id": "left",
+            "operation": "APP.CONFORMANCE:LEFT",
+            "input": {
+              "value": "@event.left"
+            }
+          },
+          {
+            "id": "right",
+            "operation": "APP.CONFORMANCE:RIGHT",
+            "input": {
+              "value": "@event.right"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "left": "@node.left.output.value",
+              "right": "@node.right.output.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "left",
+            "to": "finish"
+          },
+          {
+            "from": "right",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "left": "left-01",
+        "right": "right-01"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "left",
+              "operation": "APP.CONFORMANCE:LEFT",
+              "input": {
+                "value": "left-01"
+              },
+              "attempt": 1
+            },
+            {
+              "nodeId": "right",
+              "operation": "APP.CONFORMANCE:RIGHT",
+              "input": {
+                "value": "right-01"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "left",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "left-result-01"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            },
+            {
+              "nodeId": "right",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "right-result-01"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "left": "left-result-01",
+          "right": "right-result-01"
+        },
+        "nodeStatuses": {
+          "left": "succeeded",
+          "right": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "left",
+            "operation": "APP.CONFORMANCE:LEFT",
+            "input": {
+              "value": "left-01"
+            },
+            "attempt": 1
+          },
+          {
+            "nodeId": "right",
+            "operation": "APP.CONFORMANCE:RIGHT",
+            "input": {
+              "value": "right-01"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "parallel-02",
+      "category": "parallel-all-completed",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LEFT",
+        "APP.CONFORMANCE:RIGHT"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "parallel-02",
+          "entry": [
+            "right",
+            "left"
+          ],
+          "response_node": "finish",
+          "completion_policy": "all_completed"
+        },
+        "nodes": [
+          {
+            "id": "right",
+            "operation": "APP.CONFORMANCE:RIGHT",
+            "input": {
+              "value": "@event.right"
+            }
+          },
+          {
+            "id": "left",
+            "operation": "APP.CONFORMANCE:LEFT",
+            "input": {
+              "value": "@event.left"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "left": "@node.left.output.value",
+              "right": "@node.right.output.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "left",
+            "to": "finish"
+          },
+          {
+            "from": "right",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "left": "left-02",
+        "right": "right-02"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "right",
+              "operation": "APP.CONFORMANCE:RIGHT",
+              "input": {
+                "value": "right-02"
+              },
+              "attempt": 1
+            },
+            {
+              "nodeId": "left",
+              "operation": "APP.CONFORMANCE:LEFT",
+              "input": {
+                "value": "left-02"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "right",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "right-result-02"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            },
+            {
+              "nodeId": "left",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "left-result-02"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "left": "left-result-02",
+          "right": "right-result-02"
+        },
+        "nodeStatuses": {
+          "left": "succeeded",
+          "right": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "right",
+            "operation": "APP.CONFORMANCE:RIGHT",
+            "input": {
+              "value": "right-02"
+            },
+            "attempt": 1
+          },
+          {
+            "nodeId": "left",
+            "operation": "APP.CONFORMANCE:LEFT",
+            "input": {
+              "value": "left-02"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "parallel-03",
+      "category": "parallel-all-completed",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LEFT",
+        "APP.CONFORMANCE:RIGHT"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "parallel-03",
+          "entry": [
+            "left",
+            "right"
+          ],
+          "response_node": "finish",
+          "completion_policy": "all_completed"
+        },
+        "nodes": [
+          {
+            "id": "left",
+            "operation": "APP.CONFORMANCE:LEFT",
+            "input": {
+              "value": "@event.left"
+            }
+          },
+          {
+            "id": "right",
+            "operation": "APP.CONFORMANCE:RIGHT",
+            "input": {
+              "value": "@event.right"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "left": "@node.left.output.value",
+              "right": "@node.right.output.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "left",
+            "to": "finish"
+          },
+          {
+            "from": "right",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "left": "left-03",
+        "right": "right-03"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "left",
+              "operation": "APP.CONFORMANCE:LEFT",
+              "input": {
+                "value": "left-03"
+              },
+              "attempt": 1
+            },
+            {
+              "nodeId": "right",
+              "operation": "APP.CONFORMANCE:RIGHT",
+              "input": {
+                "value": "right-03"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "left",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "left-result-03"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            },
+            {
+              "nodeId": "right",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "right-result-03"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "left": "left-result-03",
+          "right": "right-result-03"
+        },
+        "nodeStatuses": {
+          "left": "succeeded",
+          "right": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "left",
+            "operation": "APP.CONFORMANCE:LEFT",
+            "input": {
+              "value": "left-03"
+            },
+            "attempt": 1
+          },
+          {
+            "nodeId": "right",
+            "operation": "APP.CONFORMANCE:RIGHT",
+            "input": {
+              "value": "right-03"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "parallel-04",
+      "category": "parallel-all-completed",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LEFT",
+        "APP.CONFORMANCE:RIGHT"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "parallel-04",
+          "entry": [
+            "right",
+            "left"
+          ],
+          "response_node": "finish",
+          "completion_policy": "all_completed"
+        },
+        "nodes": [
+          {
+            "id": "right",
+            "operation": "APP.CONFORMANCE:RIGHT",
+            "input": {
+              "value": "@event.right"
+            }
+          },
+          {
+            "id": "left",
+            "operation": "APP.CONFORMANCE:LEFT",
+            "input": {
+              "value": "@event.left"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "left": "@node.left.output.value",
+              "right": "@node.right.output.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "left",
+            "to": "finish"
+          },
+          {
+            "from": "right",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "left": "left-04",
+        "right": "right-04"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "right",
+              "operation": "APP.CONFORMANCE:RIGHT",
+              "input": {
+                "value": "right-04"
+              },
+              "attempt": 1
+            },
+            {
+              "nodeId": "left",
+              "operation": "APP.CONFORMANCE:LEFT",
+              "input": {
+                "value": "left-04"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "right",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "right-result-04"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            },
+            {
+              "nodeId": "left",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "left-result-04"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "left": "left-result-04",
+          "right": "right-result-04"
+        },
+        "nodeStatuses": {
+          "left": "succeeded",
+          "right": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "right",
+            "operation": "APP.CONFORMANCE:RIGHT",
+            "input": {
+              "value": "right-04"
+            },
+            "attempt": 1
+          },
+          {
+            "nodeId": "left",
+            "operation": "APP.CONFORMANCE:LEFT",
+            "input": {
+              "value": "left-04"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "parallel-05",
+      "category": "parallel-all-completed",
+      "hostComparable": true,
+      "operationCatalog": [
+        "APP.CONFORMANCE:LEFT",
+        "APP.CONFORMANCE:RIGHT"
+      ],
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "parallel-05",
+          "entry": [
+            "left",
+            "right"
+          ],
+          "response_node": "finish",
+          "completion_policy": "all_completed"
+        },
+        "nodes": [
+          {
+            "id": "left",
+            "operation": "APP.CONFORMANCE:LEFT",
+            "input": {
+              "value": "@event.left"
+            }
+          },
+          {
+            "id": "right",
+            "operation": "APP.CONFORMANCE:RIGHT",
+            "input": {
+              "value": "@event.right"
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "left": "@node.left.output.value",
+              "right": "@node.right.output.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "left",
+            "to": "finish"
+          },
+          {
+            "from": "right",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {
+        "left": "left-05",
+        "right": "right-05"
+      },
+      "waves": [
+        {
+          "calls": [
+            {
+              "nodeId": "left",
+              "operation": "APP.CONFORMANCE:LEFT",
+              "input": {
+                "value": "left-05"
+              },
+              "attempt": 1
+            },
+            {
+              "nodeId": "right",
+              "operation": "APP.CONFORMANCE:RIGHT",
+              "input": {
+                "value": "right-05"
+              },
+              "attempt": 1
+            }
+          ],
+          "completions": [
+            {
+              "nodeId": "left",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "left-result-05"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            },
+            {
+              "nodeId": "right",
+              "result": {
+                "status": "success",
+                "value": {
+                  "value": "right-result-05"
+                }
+              },
+              "at": "2026-12-05T00:00:00.000Z"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "left": "left-result-05",
+          "right": "right-result-05"
+        },
+        "nodeStatuses": {
+          "left": "succeeded",
+          "right": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": [
+          {
+            "nodeId": "left",
+            "operation": "APP.CONFORMANCE:LEFT",
+            "input": {
+              "value": "left-05"
+            },
+            "attempt": 1
+          },
+          {
+            "nodeId": "right",
+            "operation": "APP.CONFORMANCE:RIGHT",
+            "input": {
+              "value": "right-05"
+            },
+            "attempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "parallel-variable-order-left",
+      "category": "parallel-variable-order",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "parallel-variable-order-left",
+          "entry": [
+            "write-left",
+            "write-right"
+          ],
+          "response_node": "finish",
+          "completion_policy": "all_completed"
+        },
+        "nodes": [
+          {
+            "id": "write-left",
+            "operation": "set",
+            "input": {
+              "set": {
+                "winner": "left"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "write-right",
+            "operation": "set",
+            "input": {
+              "set": {
+                "winner": "right"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "winner": "@variables.winner"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "write-left",
+            "to": "finish"
+          },
+          {
+            "from": "write-right",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {},
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "winner": "right"
+        },
+        "nodeStatuses": {
+          "write-left": "succeeded",
+          "write-right": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "parallel-variable-order-right",
+      "category": "parallel-variable-order",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "parallel-variable-order-right",
+          "entry": [
+            "write-right",
+            "write-left"
+          ],
+          "response_node": "finish",
+          "completion_policy": "all_completed"
+        },
+        "nodes": [
+          {
+            "id": "write-right",
+            "operation": "set",
+            "input": {
+              "set": {
+                "winner": "right"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "write-left",
+            "operation": "set",
+            "input": {
+              "set": {
+                "winner": "left"
+              },
+              "unset": []
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "winner": "@variables.winner"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "write-left",
+            "to": "finish"
+          },
+          {
+            "from": "write-right",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {},
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "winner": "left"
+        },
+        "nodeStatuses": {
+          "write-left": "succeeded",
+          "write-right": "succeeded",
+          "finish": "succeeded"
+        },
+        "calls": []
+      }
+    },
+    {
+      "id": "application-function-01",
+      "category": "application-function",
+      "hostComparable": true,
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "application-function-01",
+          "entry": [
+            "map"
+          ],
+          "response_node": "map"
+        },
+        "nodes": [
+          {
+            "id": "map",
+            "operation": "mapping",
+            "input": {
+              "value": {
+                "$call": {
+                  "fn": "app.double",
+                  "args": [
+                    "@event.value"
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "functions": [
+          {
+            "name": "app.double",
+            "version": "1",
+            "args": 1
+          }
+        ]
+      },
+      "input": {
+        "value": 21
+      },
+      "waves": [],
+      "expected": {
+        "status": "succeeded",
+        "output": {
+          "value": 42
+        },
+        "nodeStatuses": {
+          "map": "succeeded"
+        },
+        "calls": [],
+        "functionCalls": {
+          "app.double": 1
+        }
+      }
+    }
+  ],
+  "kernelOnlyCases": [
+    {
+      "id": "rejects-retry-policy",
+      "action": "compile",
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "rejects-retry-policy",
+          "entry": [
+            "finish"
+          ],
+          "response_node": "finish",
+          "retry_profiles": {
+            "default": {
+              "max_attempts": 2,
+              "backoff_ms": 0
+            }
+          }
+        },
+        "nodes": [
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "ok": true
+            }
+          }
+        ]
+      },
+      "expectedError": "FLEKTOR.KERNEL.UNSUPPORTED_FEATURE"
+    },
+    {
+      "id": "rejects-invalid-event",
+      "action": "invalid-input",
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "rejects-invalid-event",
+          "entry": [
+            "finish"
+          ],
+          "response_node": "finish",
+          "input_schema": {
+            "type": "object",
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "number"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "nodes": [
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "ok": true
+            }
+          }
+        ]
+      },
+      "input": {},
+      "expectedError": "FLEKTOR.KERNEL.INVALID_INPUT"
+    },
+    {
+      "id": "rejects-input-byte-limit",
+      "action": "input-limit",
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "rejects-input-byte-limit",
+          "entry": [
+            "finish"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "ok": true
+            }
+          }
+        ]
+      },
+      "input": {
+        "value": "larger-than-the-configured-limit"
+      },
+      "limit": 4,
+      "expectedError": "FLEKTOR.KERNEL.LIMIT_EXCEEDED"
+    },
+    {
+      "id": "rejects-output-byte-limit",
+      "action": "output-limit",
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "rejects-output-byte-limit",
+          "entry": [
+            "map"
+          ],
+          "response_node": "map"
+        },
+        "nodes": [
+          {
+            "id": "map",
+            "operation": "mapping",
+            "input": {
+              "value": "@event.value"
+            }
+          }
+        ]
+      },
+      "input": {
+        "value": "larger-than-the-configured-limit"
+      },
+      "limit": 4,
+      "expectedError": "FLEKTOR.KERNEL.LIMIT_EXCEEDED"
+    },
+    {
+      "id": "rejects-parallel-pending-limit",
+      "action": "pending-limit",
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "rejects-parallel-pending-limit",
+          "entry": [
+            "left",
+            "right"
+          ],
+          "response_node": "finish",
+          "completion_policy": "all_completed"
+        },
+        "nodes": [
+          {
+            "id": "left",
+            "operation": "APP.CONFORMANCE:LEFT",
+            "input": {
+              "value": 1
+            }
+          },
+          {
+            "id": "right",
+            "operation": "APP.CONFORMANCE:RIGHT",
+            "input": {
+              "value": 2
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "ok": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "left",
+            "to": "finish"
+          },
+          {
+            "from": "right",
+            "to": "finish"
+          }
+        ]
+      },
+      "operationCatalog": [
+        "APP.CONFORMANCE:LEFT",
+        "APP.CONFORMANCE:RIGHT"
+      ],
+      "input": {},
+      "limit": 1,
+      "expectedError": "FLEKTOR.KERNEL.LIMIT_EXCEEDED"
+    },
+    {
+      "id": "rejects-step-limit",
+      "action": "step-limit",
+      "document": {
+        "api_version": "1.0.0",
+        "workflow": {
+          "id": "rejects-step-limit",
+          "entry": [
+            "first"
+          ],
+          "response_node": "finish"
+        },
+        "nodes": [
+          {
+            "id": "first",
+            "operation": "mapping",
+            "input": {
+              "ok": true
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "end",
+            "input": {
+              "ok": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "first",
+            "to": "finish"
+          }
+        ]
+      },
+      "input": {},
+      "limit": 1,
+      "expectedError": "FLEKTOR.KERNEL.LIMIT_EXCEEDED"
+    }
+  ],
+  "portabilityExceptions": []
+}

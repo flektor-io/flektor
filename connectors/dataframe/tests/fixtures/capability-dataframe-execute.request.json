@@ -1,0 +1,55 @@
+{
+  "operatorInput": {
+    "source": {
+      "type": "inline",
+      "format": "csv",
+      "payload": {
+        "kind": "inline",
+        "value": "id,value\n1,book\n"
+      },
+      "csvOptions": {
+        "delimiter": ",",
+        "quote": "\"",
+        "hasHeader": true,
+        "schema": [
+          { "name": "id", "dataType": "i64" },
+          { "name": "value", "dataType": "string" }
+        ],
+        "nullValues": [""],
+        "maxFieldBytes": 64,
+        "maxRowBytes": 128
+      }
+    },
+    "output": { "format": "csv" },
+    "transformations": [],
+    "limits": { "maxRows": 10 },
+    "onLimit": "error"
+  },
+  "capabilityRequest": {
+    "source": {
+      "type": "inline",
+      "format": "csv",
+      "payload": {
+        "kind": "inline",
+        "value": "id,value\n1,book\n"
+      },
+      "csvOptions": {
+        "delimiter": ",",
+        "quote": "\"",
+        "hasHeader": true,
+        "schema": [
+          { "name": "id", "dataType": "i64" },
+          { "name": "value", "dataType": "string" }
+        ],
+        "nullValues": [""],
+        "maxFieldBytes": 64,
+        "maxRowBytes": 128
+      }
+    },
+    "output": { "format": "csv" },
+    "transformations": [],
+    "limits": { "maxRows": 10 },
+    "onLimit": "error"
+  },
+  "generatedFields": []
+}

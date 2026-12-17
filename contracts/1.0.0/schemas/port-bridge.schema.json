@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/port-bridge.schema.json",
+  "title": "Flektor Port Bridge",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "callId", "port", "operation", "args", "context"],
+  "properties": {
+    "version": { "type": "string", "minLength": 1 },
+    "callId": { "type": "string", "minLength": 1 },
+    "port": { "type": "string", "minLength": 1 },
+    "operation": { "type": "string", "minLength": 1 },
+    "args": { "type": "array" },
+    "context": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["requestId", "attempt"],
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1 },
+        "correlationId": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "attempt": { "type": "integer", "minimum": 1 },
+        "deadlineAt": { "type": "integer", "minimum": 1 }
+      }
+    }
+  },
+  "$defs": {
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "callId", "port", "operation", "args", "context"],
+      "properties": {
+        "version": { "type": "string", "const": "1" },
+        "callId": { "type": "string", "minLength": 1 },
+        "port": { "type": "string", "minLength": 1 },
+        "operation": { "type": "string", "minLength": 1 },
+        "args": { "type": "array" },
+        "context": { "$ref": "#/$defs/context" }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["requestId", "attempt"],
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1 },
+        "correlationId": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "attempt": { "type": "integer", "minimum": 1 },
+        "deadlineAt": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "streamOpen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request", "initialCredit"],
+      "properties": {
+        "request": { "$ref": "#/$defs/request" },
+        "afterSequence": { "type": "integer", "minimum": 0 },
+        "initialCredit": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "streamPoll": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["streamId", "maxItems"],
+      "properties": {
+        "streamId": { "type": "string", "minLength": 1 },
+        "maxItems": { "type": "integer", "minimum": 1 },
+        "waitMs": { "type": "integer", "minimum": 0, "maximum": 30000 }
+      }
+    },
+    "streamCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["streamId", "command"],
+      "properties": {
+        "streamId": { "type": "string", "minLength": 1 },
+        "command": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["credit", "ack", "cancel", "close"] },
+            "amount": { "type": "integer", "minimum": 1 },
+            "sequence": { "type": "integer", "minimum": 0 },
+            "reason": { "type": "string" }
+          }
+        }
+      }
+    },
+    "streamEvent": {
+      "oneOf": [
+        { "type": "object", "required": ["type", "streamId"], "properties": { "type": { "const": "opened" }, "streamId": { "type": "string" } } },
+        { "type": "object", "required": ["type", "sequence", "payload"], "properties": { "type": { "const": "item" }, "sequence": { "type": "integer", "minimum": 0 }, "payload": {} } },
+        { "type": "object", "required": ["type", "sequence"], "properties": { "type": { "const": "completed" }, "sequence": { "type": "integer", "minimum": 0 } } },
+        { "type": "object", "required": ["type", "error"], "properties": { "type": { "const": "error" }, "error": { "$ref": "#/$defs/error" } } }
+      ]
+    },
+    "error": {
+      "type": "object",
+      "required": ["code", "message", "kind", "retryable", "terminal"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "message": { "type": "string" },
+        "kind": { "type": "string" },
+        "retryable": { "type": "boolean" },
+        "terminal": { "type": "boolean" },
+        "details": {},
+        "correlationId": { "type": "string" }
+      }
+    },
+    "blobStart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["context", "transferId", "direction", "hash", "totalSize", "contentType", "schemaVersion", "chunkSize"],
+      "properties": {
+        "context": { "$ref": "#/$defs/context" },
+        "transferId": { "type": "string", "minLength": 1 },
+        "direction": { "enum": ["upload", "download"] },
+        "hash": { "type": "string", "pattern": "^sha256:[0-9a-fA-F]{64}$" },
+        "totalSize": { "type": "integer", "minimum": 0 },
+        "location": { "type": "string" },
+        "contentType": { "type": "string", "minLength": 1 },
+        "schemaVersion": { "type": "integer", "const": 1 },
+        "chunkSize": { "type": "integer", "minimum": 65536, "maximum": 1048576 },
+        "afterSequence": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "blobChunk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["transferId", "sequence", "offset", "chunkHash"],
+      "properties": {
+        "transferId": { "type": "string", "minLength": 1 },
+        "sequence": { "type": "integer", "minimum": 0 },
+        "offset": { "type": "integer", "minimum": 0 },
+        "chunkHash": { "type": "string", "pattern": "^sha256:[0-9a-fA-F]{64}$" }
+      }
+    },
+    "blobComplete": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["transferId", "finalSize", "finalHash"],
+      "properties": {
+        "transferId": { "type": "string", "minLength": 1 },
+        "finalSize": { "type": "integer", "minimum": 0 },
+        "finalHash": { "type": "string", "pattern": "^sha256:[0-9a-fA-F]{64}$" }
+      }
+    }
+  }
+}

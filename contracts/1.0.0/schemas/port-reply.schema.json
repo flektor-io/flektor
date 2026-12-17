@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/port-reply.schema.json",
+  "title": "Flektor Port Reply",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["success", "payload"],
+      "properties": { "success": { "const": true }, "payload": {} }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["success", "error"],
+      "properties": {
+        "success": { "const": false },
+        "error": { "$ref": "port-error.schema.json" }
+      }
+    }
+  ]
+}

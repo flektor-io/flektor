@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "scope": { "kind": "host" },
+  "request": {
+    "pageSize": 2,
+    "pageToken": "cursor-after-worker-7"
+  },
+  "response": {
+    "items": [
+      {
+        "workerId": "worker-8",
+        "generation": 4,
+        "buildId": "build-2026-10",
+        "draining": false,
+        "availableSlots": 3,
+        "activeLeases": 1,
+        "capabilities": ["durable-activation"],
+        "protocolRange": ">=1.0,<2.0",
+        "lastSeen": "2026-10-19T12:00:00Z"
+      },
+      {
+        "workerId": "worker-9",
+        "generation": 5,
+        "buildId": "build-2026-10",
+        "draining": true,
+        "availableSlots": 0,
+        "activeLeases": 2,
+        "capabilities": ["durable-activation", "graph-node-v1"],
+        "protocolRange": ">=1.0,<2.0",
+        "lastSeen": "2026-10-19T12:01:00Z"
+      }
+    ],
+    "nextPageToken": "cursor-after-worker-9"
+  }
+}
