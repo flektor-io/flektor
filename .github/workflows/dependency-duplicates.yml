@@ -1,0 +1,79 @@
+name: Quarterly dependency review
+
+on:
+  schedule:
+    - cron: "0 6 1 */3 *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    name: Duplicate dependency and size report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Cache Cargo registry and build outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/dependency-review/cargo-target
+          key: ${{ runner.os }}-${{ runner.arch }}-dependency-review-1.100.1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml') }}
+      - name: Generate duplicate and binary-size measurements
+        run: |
+          output=target/dependency-review
+          mkdir -p "$output"
+          cargo tree -d --locked > "$output/cargo-tree-duplicates.txt"
+          ./scripts/internal/measure_heavy_dependencies.sh "$output/heavy-dependencies"
+          {
+            printf '# Quarterly dependency review\n\n'
+            printf 'Generated from revision %s at %s.\n\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)"
+            printf 'The complete duplicate tree and cold/warm build-size measurements are attached to this workflow run. This report does not update dependencies.\n\n'
+            printf '## Duplicate dependency tree\n\n'
+            printf '```text\n'
+            cat "$output/cargo-tree-duplicates.txt"
+            printf '\n```\n\n'
+            printf '## Artifact\n\n'
+            printf '%s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+          } > "$output/issue-body.md"
+      - name: Upload the review report
+        id: report
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: dependency-review-${{ github.run_id }}
+          path: target/dependency-review/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Open or update the quarterly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          quarter="$(date -u +%Y-Q)$(( ($(date -u +%-m) - 1) / 3 + 1 ))"
+          title="Quarterly dependency review $quarter"
+          issue_data="$(gh issue list --repo "$REPOSITORY" --state all --search "$title in:title" --json number,title,state --jq ".[] | select(.title == \"$title\") | [.number, .state] | @tsv" | head -n 1)"
+          issue="${issue_data%%$'\t'*}"
+          state="${issue_data#*$'\t'}"
+          body="Report for $quarter: $RUN_URL"
+          if [ -n "$issue" ]; then
+            if [ "$state" = "CLOSED" ]; then
+              gh issue reopen "$issue" --repo "$REPOSITORY"
+            fi
+            gh issue comment "$issue" --repo "$REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$REPOSITORY" --title "$title" --body "$body"
+          fi

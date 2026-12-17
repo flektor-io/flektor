@@ -1,0 +1,38 @@
+[package]
+name = "flektor-app-benchmarks-cluster-tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+autotests = false
+
+[[bin]]
+name = "cluster_host_fixture"
+path = "src/bin/cluster_host_fixture.rs"
+
+[[test]]
+name = "cluster_harness"
+path = "tests/cluster_harness.rs"
+
+[dependencies]
+flektor-plugin-sdk.workspace = true
+
+flektor-runtime.workspace = true
+flektor-contracts = { workspace = true }
+flektor-host = { workspace = true, features = ["host", "postgres"] }
+
+async-trait.workspace = true
+chrono.workspace = true
+flektor-control-redis = { workspace = true, features = ["redis"] }
+flektor-queue-kafka = { workspace = true, features = ["kafka"] }
+serde_json.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "process", "rt-multi-thread", "sync", "time"] }
+
+[dev-dependencies]
+testcontainers-modules = { version = "0.15.0", features = ["kafka", "postgres", "redis"] }
+sqlx = { workspace = true, features = ["postgres"] }
+socket2 = "0.6.5"
+
+[lints]
+workspace = true

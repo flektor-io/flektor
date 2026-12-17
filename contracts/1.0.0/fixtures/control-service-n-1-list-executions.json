@@ -1,0 +1,14 @@
+{
+  "fixtureVersion": 1,
+  "sourceCommit": "b6b27ec0",
+  "method": "flektor.control.v1.ControlService.ListExecutions",
+  "message": "flektor.control.v1.ListExecutionsRequest",
+  "requestWireHex": "0a170a0970726f6a6563742d61120a70726f64756374696f6e100a",
+  "expected": {
+    "scope": {
+      "namespace": "project-a",
+      "environment": "production"
+    },
+    "pageSize": 10
+  }
+}

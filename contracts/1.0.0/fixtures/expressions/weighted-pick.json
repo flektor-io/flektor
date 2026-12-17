@@ -1,0 +1,835 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "name": "key-00",
+      "value": "tenant-00",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-01",
+      "value": "tenant-01",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-02",
+      "value": "tenant-02",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-03",
+      "value": "tenant-03",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-04",
+      "value": "tenant-04",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-05",
+      "value": "tenant-05",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-06",
+      "value": "tenant-06",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-07",
+      "value": "tenant-07",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-08",
+      "value": "tenant-08",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-09",
+      "value": "tenant-09",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "13"
+    },
+    {
+      "name": "key-10",
+      "value": "tenant-10",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-11",
+      "value": "tenant-11",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-12",
+      "value": "tenant-12",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-13",
+      "value": "tenant-13",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "13"
+    },
+    {
+      "name": "key-14",
+      "value": "tenant-14",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-15",
+      "value": "tenant-15",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-16",
+      "value": "tenant-16",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-17",
+      "value": "tenant-17",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-18",
+      "value": "tenant-18",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-19",
+      "value": "tenant-19",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-20",
+      "value": 0,
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-21",
+      "value": 1,
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "13"
+    },
+    {
+      "name": "key-22",
+      "value": 2,
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-23",
+      "value": 3,
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-24",
+      "value": 4,
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-25",
+      "value": 5,
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "13"
+    },
+    {
+      "name": "key-26",
+      "value": 6,
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-27",
+      "value": 7,
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-28",
+      "value": 8,
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "13"
+    },
+    {
+      "name": "key-29",
+      "value": 9,
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "13"
+    },
+    {
+      "name": "key-30",
+      "value": {
+        "z": "zone-0",
+        "a": "account-0"
+      },
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "13"
+    },
+    {
+      "name": "key-31",
+      "value": {
+        "z": "zone-1",
+        "a": "account-1"
+      },
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-32",
+      "value": {
+        "z": "zone-2",
+        "a": "account-2"
+      },
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-33",
+      "value": {
+        "z": "zone-3",
+        "a": "account-3"
+      },
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-34",
+      "value": {
+        "z": "zone-4",
+        "a": "account-4"
+      },
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-35",
+      "value": {
+        "z": "zone-5",
+        "a": "account-5"
+      },
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-36",
+      "value": {
+        "z": "zone-6",
+        "a": "account-6"
+      },
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-37",
+      "value": {
+        "z": "zone-7",
+        "a": "account-7"
+      },
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-38",
+      "value": {
+        "z": "zone-8",
+        "a": "account-8"
+      },
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-39",
+      "value": {
+        "z": "zone-9",
+        "a": "account-9"
+      },
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-40",
+      "value": "cliente-ñ-0-🧪",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-41",
+      "value": "cliente-ñ-1-🧪",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-42",
+      "value": "cliente-ñ-2-🧪",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-43",
+      "value": "cliente-ñ-3-🧪",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-44",
+      "value": "cliente-ñ-4-🧪",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-45",
+      "value": "cliente-ñ-5-🧪",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-46",
+      "value": "cliente-ñ-6-🧪",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "13"
+    },
+    {
+      "name": "key-47",
+      "value": "cliente-ñ-7-🧪",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-48",
+      "value": "cliente-ñ-8-🧪",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    },
+    {
+      "name": "key-49",
+      "value": "cliente-ñ-9-🧪",
+      "salt": "policy-7",
+      "choices": [
+        [
+          "12",
+          80
+        ],
+        [
+          "13",
+          20
+        ]
+      ],
+      "expected": "12"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/port-error.schema.json",
+  "title": "Flektor Port Error",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "message", "kind", "retryable", "terminal"],
+  "properties": {
+    "code": { "type": "string", "minLength": 1 },
+    "message": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["retryable", "terminal", "cancelled", "timeout", "conflict", "unavailable"] },
+    "retryable": { "type": "boolean" },
+    "terminal": { "type": "boolean" },
+    "details": {},
+    "correlationId": { "type": "string", "minLength": 1 }
+  }
+}

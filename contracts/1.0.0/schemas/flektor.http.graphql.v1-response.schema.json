@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.http.graphql.v1-response.schema.json",
+  "title": "flektor.http.graphql.v1 response",
+  "type": "object",
+  "properties": {
+    "data": true,
+    "errors": { "type": "array" },
+    "extensions": { "type": "object" }
+  },
+  "additionalProperties": false
+}

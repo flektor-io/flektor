@@ -1,0 +1,565 @@
+{
+  "schemaVersion": 1,
+  "rules": [
+    {
+      "code": "CODE_WORKER_INVALID",
+      "location": "none",
+      "reason": "Code registration returns a typed error without a diagnostic path."
+    },
+    {
+      "code": "bpmn",
+      "location": "none",
+      "reason": "No BPMN parser exists until PRD-50 is implemented."
+    },
+    {
+      "code": "catalog_digest_mismatch",
+      "location": "required",
+      "reason": "A profile pinned to a different operation catalog reports its digest field."
+    },
+    {
+      "code": "classified_data_to_cache_key",
+      "location": "required",
+      "reason": "The authoring guardrail points to the cache key that references classified data."
+    },
+    {
+      "code": "classified_data_to_failure_message",
+      "location": "required",
+      "reason": "The authoring guardrail points to the failure message that references classified data."
+    },
+    {
+      "code": "classified_data_to_http_request",
+      "location": "required",
+      "reason": "The authoring guardrail points to the HTTP request containing a classified reference."
+    },
+    {
+      "code": "classified_data_to_publish_event",
+      "location": "required",
+      "reason": "The authoring guardrail points to the event payload containing a classified reference."
+    },
+    {
+      "code": "classified_data_to_trace_all",
+      "location": "required",
+      "reason": "The authoring guardrail identifies the trace capture-all policy for classified values."
+    },
+    {
+      "code": "classified_data_to_workflow_output",
+      "location": "required",
+      "reason": "The authoring guardrail points to the workflow response node with classified output."
+    },
+    {
+      "code": "condition_only_node",
+      "location": "required",
+      "reason": "The semantic compaction warning identifies the node whose output is used only in edge predicates."
+    },
+    {
+      "code": "defer_fan_out_limit_exceeded",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "document_too_deep",
+      "location": "none",
+      "reason": "The parser failure or document-wide bound cannot identify a node or field."
+    },
+    {
+      "code": "document_too_large",
+      "location": "none",
+      "reason": "The parser failure or document-wide bound cannot identify a node or field."
+    },
+    {
+      "code": "duplicate_const",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "duplicate_defer_id",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "duplicate_edge",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "duplicate_failure_edge_default",
+      "location": "required",
+      "reason": "The validator reports the duplicate default error edge at its edge error field."
+    },
+    {
+      "code": "duplicate_include_section",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "duplicate_included_const",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "duplicate_included_retry_profile",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "duplicate_included_sensitive_data",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "duplicate_let",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "duplicate_message_handler",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "duplicate_node_id",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "edge_leaf_invalid",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "error_filter_on_non_failure_edge",
+      "location": "required",
+      "reason": "The validator reports an error filter attached to an edge that does not select failure."
+    },
+    {
+      "code": "event_catalog_limit_exceeded",
+      "location": "required",
+      "reason": "The catalog limit is reported at eventCatalog."
+    },
+    {
+      "code": "event_name_mismatch",
+      "location": "required",
+      "reason": "The invalid definition belongs to its event catalog entry."
+    },
+    {
+      "code": "foldable_mapping_chain",
+      "location": "required",
+      "reason": "The semantic compaction warning identifies the first node in the foldable chain."
+    },
+    {
+      "code": "foldable_mapping_node",
+      "location": "required",
+      "reason": "The semantic compaction warning identifies the foldable mapping node."
+    },
+    {
+      "code": "forbidden_reference",
+      "location": "required",
+      "reason": "The expression validator reports its authoring expression path."
+    },
+    {
+      "code": "fragment_expansion_failed",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "fragment_input_invalid",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "fragment_operation_conflict",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "http_edges_incomplete",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "http_error_handler_matches_success",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_compensation",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_const",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_defer",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_defer_fan_out",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_document",
+      "location": "optional",
+      "reason": "This code can originate in document-level parsing or field-level conversion."
+    },
+    {
+      "code": "invalid_edge_outcome",
+      "location": "required",
+      "reason": "The authoring parser reports the edge outcome field and supported outcomes."
+    },
+    {
+      "code": "invalid_error_filter",
+      "location": "required",
+      "reason": "The validator reports an empty or blank error filter at the edge error field."
+    },
+    {
+      "code": "invalid_event_catalog_component",
+      "location": "required",
+      "reason": "The invalid catalog revision or event name is reported at eventCatalog."
+    },
+    {
+      "code": "invalid_export",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_expression_shape",
+      "location": "required",
+      "reason": "The expression compiler reports the expression path without operand values."
+    },
+    {
+      "code": "invalid_include",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_json",
+      "location": "none",
+      "reason": "The parser failure or document-wide bound cannot identify a node or field."
+    },
+    {
+      "code": "invalid_let",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_let_edge_expansion",
+      "location": "required",
+      "reason": "The converter reports the edge whose let reference cannot expand."
+    },
+    {
+      "code": "invalid_message_handler",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_named_queue",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_node_dispatch",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_retry_profile",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_signal_handler_node",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_tool_pin",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_weight",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_worker_selector",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "invalid_workflow_timeout",
+      "location": "required",
+      "reason": "The validator reports the workflow timeout field."
+    },
+    {
+      "code": "let_forward_reference",
+      "location": "required",
+      "reason": "The invalid let binding is reported at its declaration path."
+    },
+    {
+      "code": "message_handler_limit_exceeded",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "missing_entry",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "missing_event_catalog",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "missing_node_id",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "missing_operation",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "missing_workflow_id",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "nested_fragment",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "node_reference_order",
+      "location": "required",
+      "reason": "The semantic validator reports the reference expression that conflicts with workflow order."
+    },
+    {
+      "code": "operation_input_mismatch",
+      "location": "required",
+      "reason": "The offline semantic validator reports the operation input field or nested schema path."
+    },
+    {
+      "code": "operation_not_enabled",
+      "location": "required",
+      "reason": "The Host authoring profile validator reports the operation field that is outside its allowlist."
+    },
+    {
+      "code": "origin_not_allowed",
+      "location": "required",
+      "reason": "The Host authoring profile validator reports the endpoint field whose origin is not allowed."
+    },
+    {
+      "code": "out_overlap",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "terminal_overlap",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "too_many_edges",
+      "location": "none",
+      "reason": "The parser failure or document-wide bound cannot identify a node or field."
+    },
+    {
+      "code": "too_many_nodes",
+      "location": "none",
+      "reason": "The parser failure or document-wide bound cannot identify a node or field."
+    },
+    {
+      "code": "triggers_removed",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "unknown_binding_name",
+      "location": "required",
+      "reason": "The authoring profile validator reports the binding reference path."
+    },
+    {
+      "code": "unknown_connection_profile",
+      "location": "required",
+      "reason": "The authoring profile validator reports the connectionProfile field whose name is unavailable."
+    },
+    {
+      "code": "unknown_edge_endpoint",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "unknown_entry",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "unknown_event",
+      "location": "required",
+      "reason": "The binding validator reports the event source field."
+    },
+    {
+      "code": "unknown_export_node",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "unknown_expression_operator",
+      "location": "required",
+      "reason": "The expression compiler reports the expression path and operator name."
+    },
+    {
+      "code": "unknown_fragment",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "unknown_include",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "unknown_let",
+      "location": "required",
+      "reason": "The invalid let binding is reported at its declaration path."
+    },
+    {
+      "code": "unknown_messaging_resource",
+      "location": "required",
+      "reason": "The authoring profile validator reports the messaging resource field whose name is unavailable."
+    },
+    {
+      "code": "unknown_messaging_subscription",
+      "location": "required",
+      "reason": "The authoring profile validator reports the subscription field whose name is unavailable."
+    },
+    {
+      "code": "unknown_reference_prefix",
+      "location": "required",
+      "reason": "The reference parser reports the exact expression reference path."
+    },
+    {
+      "code": "unknown_retry_profile",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "unknown_secret_name",
+      "location": "required",
+      "reason": "The authoring profile validator reports the secret reference path."
+    },
+    {
+      "code": "unresolved_reference",
+      "location": "required",
+      "reason": "The semantic validator reports the unresolved node reference expression path."
+    },
+    {
+      "code": "unsupported_api_version",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "unsupported_event_schema",
+      "location": "required",
+      "reason": "The invalid schema is reported at the event catalog field."
+    },
+    {
+      "code": "weighted_bare_leaf",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "weighted_incomplete",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "weighted_mixed_with_when",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "weighted_on_non_menu",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "weighted_sum_overflow",
+      "location": "required",
+      "reason": "The validator associates this code with its authoring field or element path."
+    },
+    {
+      "code": "decision_table_without_default",
+      "location": "required",
+      "reason": "The workflow authoring guardrail points to the decision-table default field."
+    },
+    {
+      "code": "dynamic_destination",
+      "location": "required",
+      "reason": "The workflow authoring guardrail points to the dynamic destination field."
+    },
+    {
+      "code": "external_call_in_loop",
+      "location": "required",
+      "reason": "The workflow authoring guardrail points to the external operation in the loop."
+    },
+    {
+      "code": "favorable_route_on_nullable_equality",
+      "location": "required",
+      "reason": "The workflow authoring guardrail points to the favorable route predicate."
+    },
+    {
+      "code": "favorable_route_without_failure_path",
+      "location": "required",
+      "reason": "The workflow authoring guardrail points to the external operation without a safe failure route."
+    },
+    {
+      "code": "favorable_unconditional_route",
+      "location": "required",
+      "reason": "The workflow authoring guardrail points to the unconditional favorable route."
+    },
+    {
+      "code": "guardrail_allow_requires_advisory",
+      "location": "required",
+      "reason": "The workflow authoring guardrail points to the disallowed allow entry."
+    },
+    {
+      "code": "guardrail_suppression_invalid",
+      "location": "required",
+      "reason": "The workflow authoring guardrail points to the invalid suppression."
+    },
+    {
+      "code": "literal_credential",
+      "location": "required",
+      "reason": "The workflow authoring guardrail points to the credential-bearing field."
+    },
+    {
+      "code": "match_without_default",
+      "location": "required",
+      "reason": "The workflow authoring guardrail points to the match default field."
+    },
+    {
+      "code": "sql_statement_from_expression",
+      "location": "required",
+      "reason": "The workflow authoring guardrail points to the dynamic SQL statement."
+    },
+    {
+      "code": "uncached_subject_call",
+      "location": "required",
+      "reason": "The workflow authoring guardrail points to the node cache policy."
+    },
+    {
+      "code": "unknown_guardrail_rule_set",
+      "location": "required",
+      "reason": "The workflow authoring guardrail points to the unsupported rule-set field."
+    }
+  ]
+}

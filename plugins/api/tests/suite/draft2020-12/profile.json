@@ -1,0 +1,775 @@
+[
+  {
+    "description": "integer type matches integers",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "integer"
+    },
+    "tests": [
+      {
+        "description": "an integer is an integer",
+        "data": 1,
+        "valid": true
+      },
+      {
+        "description": "a float with zero fractional part is an integer",
+        "data": 1.0,
+        "valid": true
+      },
+      {
+        "description": "a float is not an integer",
+        "data": 1.1,
+        "valid": false
+      },
+      {
+        "description": "a string is not an integer",
+        "data": "foo",
+        "valid": false
+      },
+      {
+        "description": "a string is still not an integer, even if it looks like one",
+        "data": "1",
+        "valid": false
+      },
+      {
+        "description": "an object is not an integer",
+        "data": {},
+        "valid": false
+      },
+      {
+        "description": "an array is not an integer",
+        "data": [],
+        "valid": false
+      },
+      {
+        "description": "a boolean is not an integer",
+        "data": true,
+        "valid": false
+      },
+      {
+        "description": "null is not an integer",
+        "data": null,
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "object properties validation",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "foo": {
+          "type": "integer"
+        },
+        "bar": {
+          "type": "string"
+        }
+      }
+    },
+    "tests": [
+      {
+        "description": "both properties present and valid is valid",
+        "data": {
+          "foo": 1,
+          "bar": "baz"
+        },
+        "valid": true
+      },
+      {
+        "description": "one property invalid is invalid",
+        "data": {
+          "foo": 1,
+          "bar": {}
+        },
+        "valid": false
+      },
+      {
+        "description": "both properties invalid is invalid",
+        "data": {
+          "foo": [],
+          "bar": {}
+        },
+        "valid": false
+      },
+      {
+        "description": "doesn't invalidate other properties",
+        "data": {
+          "quux": []
+        },
+        "valid": true
+      },
+      {
+        "description": "ignores arrays",
+        "data": [],
+        "valid": true
+      },
+      {
+        "description": "ignores other non-objects",
+        "data": 12,
+        "valid": true
+      }
+    ]
+  },
+  {
+    "description": "required validation",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "foo": {},
+        "bar": {}
+      },
+      "required": [
+        "foo"
+      ]
+    },
+    "tests": [
+      {
+        "description": "present required property is valid",
+        "data": {
+          "foo": 1
+        },
+        "valid": true
+      },
+      {
+        "description": "non-present required property is invalid",
+        "data": {
+          "bar": 1
+        },
+        "valid": false
+      },
+      {
+        "description": "ignores arrays",
+        "data": [],
+        "valid": true
+      },
+      {
+        "description": "ignores strings",
+        "data": "",
+        "valid": true
+      },
+      {
+        "description": "ignores other non-objects",
+        "data": 12,
+        "valid": true
+      },
+      {
+        "description": "ignores null",
+        "data": null,
+        "valid": true
+      },
+      {
+        "description": "ignores boolean",
+        "data": true,
+        "valid": true
+      }
+    ]
+  },
+  {
+    "description": "additionalProperties with schema",
+    "specification": [
+      {
+        "core": "10.3.2.3",
+        "quote": "The value of \"additionalProperties\" MUST be a valid JSON Schema."
+      }
+    ],
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "foo": {},
+        "bar": {}
+      },
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "tests": [
+      {
+        "description": "no additional properties is valid",
+        "data": {
+          "foo": 1
+        },
+        "valid": true
+      },
+      {
+        "description": "an additional valid property is valid",
+        "data": {
+          "foo": 1,
+          "bar": 2,
+          "quux": true
+        },
+        "valid": true
+      },
+      {
+        "description": "an additional invalid property is invalid",
+        "data": {
+          "foo": 1,
+          "bar": 2,
+          "quux": 12
+        },
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "a schema given for items",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "tests": [
+      {
+        "description": "valid items",
+        "data": [
+          1,
+          2,
+          3
+        ],
+        "valid": true
+      },
+      {
+        "description": "wrong type of items",
+        "data": [
+          1,
+          "x"
+        ],
+        "valid": false
+      },
+      {
+        "description": "ignores non-arrays",
+        "data": {
+          "foo": "bar"
+        },
+        "valid": true
+      },
+      {
+        "description": "JavaScript pseudo-array is valid",
+        "data": {
+          "0": "invalid",
+          "length": 1
+        },
+        "valid": true
+      }
+    ]
+  },
+  {
+    "description": "minItems validation",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "minItems": 1
+    },
+    "tests": [
+      {
+        "description": "longer is valid",
+        "data": [
+          1,
+          2
+        ],
+        "valid": true
+      },
+      {
+        "description": "exact length is valid",
+        "data": [
+          1
+        ],
+        "valid": true
+      },
+      {
+        "description": "too short is invalid",
+        "data": [],
+        "valid": false
+      },
+      {
+        "description": "ignores non-arrays",
+        "data": "",
+        "valid": true
+      }
+    ]
+  },
+  {
+    "description": "maxItems validation",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "maxItems": 2
+    },
+    "tests": [
+      {
+        "description": "shorter is valid",
+        "data": [
+          1
+        ],
+        "valid": true
+      },
+      {
+        "description": "exact length is valid",
+        "data": [
+          1,
+          2
+        ],
+        "valid": true
+      },
+      {
+        "description": "too long is invalid",
+        "data": [
+          1,
+          2,
+          3
+        ],
+        "valid": false
+      },
+      {
+        "description": "ignores non-arrays",
+        "data": "foobar",
+        "valid": true
+      }
+    ]
+  },
+  {
+    "description": "simple enum validation",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "enum": [
+        1,
+        2,
+        3
+      ]
+    },
+    "tests": [
+      {
+        "description": "one of the enum is valid",
+        "data": 1,
+        "valid": true
+      },
+      {
+        "description": "something else is invalid",
+        "data": 4,
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "const validation",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "const": 2
+    },
+    "tests": [
+      {
+        "description": "same value is valid",
+        "data": 2,
+        "valid": true
+      },
+      {
+        "description": "another value is invalid",
+        "data": 5,
+        "valid": false
+      },
+      {
+        "description": "another type is invalid",
+        "data": "a",
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "minimum validation",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "minimum": 1.1
+    },
+    "tests": [
+      {
+        "description": "above the minimum is valid",
+        "data": 2.6,
+        "valid": true
+      },
+      {
+        "description": "boundary point is valid",
+        "data": 1.1,
+        "valid": true
+      },
+      {
+        "description": "below the minimum is invalid",
+        "data": 0.6,
+        "valid": false
+      },
+      {
+        "description": "ignores non-numbers",
+        "data": "x",
+        "valid": true
+      }
+    ]
+  },
+  {
+    "description": "maximum validation",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "maximum": 3.0
+    },
+    "tests": [
+      {
+        "description": "below the maximum is valid",
+        "data": 2.6,
+        "valid": true
+      },
+      {
+        "description": "boundary point is valid",
+        "data": 3.0,
+        "valid": true
+      },
+      {
+        "description": "above the maximum is invalid",
+        "data": 3.5,
+        "valid": false
+      },
+      {
+        "description": "ignores non-numbers",
+        "data": "x",
+        "valid": true
+      }
+    ]
+  },
+  {
+    "description": "exclusiveMinimum validation",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "exclusiveMinimum": 1.1
+    },
+    "tests": [
+      {
+        "description": "above the exclusiveMinimum is valid",
+        "data": 1.2,
+        "valid": true
+      },
+      {
+        "description": "boundary point is invalid",
+        "data": 1.1,
+        "valid": false
+      },
+      {
+        "description": "below the exclusiveMinimum is invalid",
+        "data": 0.6,
+        "valid": false
+      },
+      {
+        "description": "ignores non-numbers",
+        "data": "x",
+        "valid": true
+      }
+    ]
+  },
+  {
+    "description": "exclusiveMaximum validation",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "exclusiveMaximum": 3.0
+    },
+    "tests": [
+      {
+        "description": "below the exclusiveMaximum is valid",
+        "data": 2.2,
+        "valid": true
+      },
+      {
+        "description": "boundary point is invalid",
+        "data": 3.0,
+        "valid": false
+      },
+      {
+        "description": "above the exclusiveMaximum is invalid",
+        "data": 3.5,
+        "valid": false
+      },
+      {
+        "description": "ignores non-numbers",
+        "data": "x",
+        "valid": true
+      }
+    ]
+  },
+  {
+    "description": "minLength validation",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "minLength": 2
+    },
+    "tests": [
+      {
+        "description": "longer is valid",
+        "data": "foo",
+        "valid": true
+      },
+      {
+        "description": "exact length is valid",
+        "data": "fo",
+        "valid": true
+      },
+      {
+        "description": "too short is invalid",
+        "data": "f",
+        "valid": false
+      },
+      {
+        "description": "ignores non-strings",
+        "data": 1,
+        "valid": true
+      },
+      {
+        "description": "one grapheme is not long enough",
+        "data": "💩",
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "maxLength validation",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "maxLength": 2
+    },
+    "tests": [
+      {
+        "description": "shorter is valid",
+        "data": "f",
+        "valid": true
+      },
+      {
+        "description": "exact length is valid",
+        "data": "fo",
+        "valid": true
+      },
+      {
+        "description": "too long is invalid",
+        "data": "foo",
+        "valid": false
+      },
+      {
+        "description": "ignores non-strings",
+        "data": 100,
+        "valid": true
+      },
+      {
+        "description": "two graphemes is long enough",
+        "data": "💩💩",
+        "valid": true
+      }
+    ]
+  },
+  {
+    "description": "pattern validation",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "pattern": "^a*$"
+    },
+    "tests": [
+      {
+        "description": "a matching pattern is valid",
+        "data": "aaa",
+        "valid": true
+      },
+      {
+        "description": "a non-matching pattern is invalid",
+        "data": "abc",
+        "valid": false
+      },
+      {
+        "description": "ignores booleans",
+        "data": true,
+        "valid": true
+      },
+      {
+        "description": "ignores integers",
+        "data": 123,
+        "valid": true
+      },
+      {
+        "description": "ignores floats",
+        "data": 1.0,
+        "valid": true
+      },
+      {
+        "description": "ignores objects",
+        "data": {},
+        "valid": true
+      },
+      {
+        "description": "ignores arrays",
+        "data": [],
+        "valid": true
+      },
+      {
+        "description": "ignores null",
+        "data": null,
+        "valid": true
+      }
+    ]
+  },
+  {
+    "description": "oneOf",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "oneOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "minimum": 2
+        }
+      ]
+    },
+    "tests": [
+      {
+        "description": "first oneOf valid",
+        "data": 1,
+        "valid": true
+      },
+      {
+        "description": "second oneOf valid",
+        "data": 2.5,
+        "valid": true
+      },
+      {
+        "description": "both oneOf valid",
+        "data": 3,
+        "valid": false
+      },
+      {
+        "description": "neither oneOf valid",
+        "data": 1.5,
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "anyOf",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "minimum": 2
+        }
+      ]
+    },
+    "tests": [
+      {
+        "description": "first anyOf valid",
+        "data": 1,
+        "valid": true
+      },
+      {
+        "description": "second anyOf valid",
+        "data": 2.5,
+        "valid": true
+      },
+      {
+        "description": "both anyOf valid",
+        "data": 3,
+        "valid": true
+      },
+      {
+        "description": "neither anyOf valid",
+        "data": 1.5,
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "allOf",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "allOf": [
+        {
+          "properties": {
+            "bar": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "bar"
+          ]
+        },
+        {
+          "properties": {
+            "foo": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "foo"
+          ]
+        }
+      ]
+    },
+    "tests": [
+      {
+        "description": "allOf",
+        "data": {
+          "foo": "baz",
+          "bar": 2
+        },
+        "valid": true
+      },
+      {
+        "description": "mismatch second",
+        "data": {
+          "foo": "baz"
+        },
+        "valid": false
+      },
+      {
+        "description": "mismatch first",
+        "data": {
+          "bar": 2
+        },
+        "valid": false
+      },
+      {
+        "description": "wrong type",
+        "data": {
+          "foo": "baz",
+          "bar": "quux"
+        },
+        "valid": false
+      }
+    ]
+  },
+  {
+    "description": "the default keyword does not do anything if the property is missing",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "alpha": {
+          "type": "number",
+          "maximum": 3,
+          "default": 5
+        }
+      }
+    },
+    "tests": [
+      {
+        "description": "an explicit property value is checked against maximum (passing)",
+        "data": {
+          "alpha": 1
+        },
+        "valid": true
+      },
+      {
+        "description": "an explicit property value is checked against maximum (failing)",
+        "data": {
+          "alpha": 5
+        },
+        "valid": false
+      },
+      {
+        "description": "missing properties are not filled in with the default",
+        "data": {},
+        "valid": true
+      }
+    ]
+  }
+]

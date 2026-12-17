@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.cache.operation.v1-request.schema.json",
+  "title": "Flektor cache operation request",
+  "type": "object",
+  "required": [
+    "operation"
+  ],
+  "allOf": [
+    {
+      "if": {"properties": {"operation": {"enum": ["mget", "mdelete"]}}, "required": ["operation"]},
+      "then": {"required": ["keys"]}
+    },
+    {
+      "if": {"properties": {"operation": {"const": "mset"}}, "required": ["operation"]},
+      "then": {"required": ["keys", "values"]}
+    },
+    {
+      "if": {"properties": {"operation": {"const": "invalidate_namespace"}}, "required": ["operation"]},
+      "then": {"required": ["namespace"]}
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "enum": ["get", "set", "delete", "exists", "get_or_set", "increment", "decrement", "get_counter", "set_if_absent", "compare_and_set", "ttl", "touch", "get_stale", "set_negative", "release_refresh"]
+          }
+        },
+        "required": ["operation"]
+      },
+      "then": {"required": ["key"]}
+    },
+    {
+      "if": {"properties": {"operation": {"enum": ["set_if_absent", "compare_and_set"]}}, "required": ["operation"]},
+      "then": {"required": ["value"]}
+    },
+    {
+      "if": {"properties": {"operation": {"enum": ["increment", "decrement"]}}, "required": ["operation"]},
+      "then": {"required": ["delta"]}
+    },
+    {
+      "if": {"properties": {"operation": {"const": "compare_and_set"}}, "required": ["operation"]},
+      "then": {"required": ["expectedDigest"]}
+    },
+    {
+      "if": {"properties": {"operation": {"const": "set_negative"}}, "required": ["operation"]},
+      "then": {"required": ["negativeCacheTtlMs"]}
+    }
+  ],
+  "properties": {
+    "operation": {
+      "type": "string",
+      "enum": [
+        "get",
+        "set",
+        "delete",
+        "exists",
+        "get_or_set",
+        "increment",
+        "decrement",
+        "get_counter",
+        "set_if_absent",
+        "compare_and_set",
+        "mget",
+        "mset",
+        "mdelete",
+        "ttl",
+        "touch",
+        "invalidate_namespace",
+        "get_stale",
+        "set_negative",
+        "release_refresh"
+      ]
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "keys": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "values": {
+      "type": "array",
+      "maxItems": 256
+    },
+    "provider": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "invocationId": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "effectKey": {
+      "type": "string",
+      "maxLength": 512
+    },
+    "value": {},
+    "codec": {
+      "type": "object",
+      "properties": {
+        "compression": {
+          "type": "string",
+          "enum": [
+            "none",
+            "gzip"
+          ]
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "raw",
+            "base64"
+          ]
+        },
+        "envelope": {
+          "type": "string",
+          "enum": [
+            "none",
+            "data"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ttlMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2592000000
+    },
+    "delta": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "minValue": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "maxValue": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "expectedDigest": {
+      "type": "string",
+      "pattern": "^(|sha256:[A-Fa-f0-9]{64})$"
+    },
+    "namespace": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "negativeCacheTtlMs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2592000000
+    },
+    "staleForMs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2592000000
+    }
+  },
+  "additionalProperties": false
+}

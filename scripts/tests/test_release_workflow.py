@@ -1,0 +1,798 @@
+from __future__ import annotations
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+import yaml
+
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+DOWNLOAD_ARTIFACT_REF = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
+UPLOAD_ARTIFACT_REF = "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
+ATTEST_REF = "actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6"
+
+
+class ReleaseWorkflowTests(unittest.TestCase):
+    def test_service_profile_e2e_packages_matching_universal_artifacts(self) -> None:
+        script = (REPOSITORY_ROOT / "scripts/tests/run_service_profile_e2e.sh").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("--features universal --lib --bin flektor-engine-host", script)
+        self.assertIn("f'{target}/universal'", script)
+        self.assertIn("FLEKTOR_SKIP_NATIVE_BUILD", script)
+
+    def test_musl_targets_use_alpine_build_and_installed_sdk_smokes(self) -> None:
+        release = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        sdk_quality = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/sdk-quality.yml").read_text(encoding="utf-8")
+        )
+        turbo = json.loads((REPOSITORY_ROOT / "sdk/typescript/turbo.json").read_text(encoding="utf-8"))
+
+        alpine_build = next(
+            step
+            for step in release["jobs"]["native-hosts"]["steps"]
+            if step.get("name") == "Build and test the musl native Host in Alpine"
+        )
+        smoke_job = sdk_quality["jobs"]["sdk-musl-consumer-smokes"]
+        smoke_step = next(
+            step
+            for step in smoke_job["steps"]
+            if step.get("name") == "Build the musl bridge and smoke the installed SDK in Alpine"
+        )
+
+        self.assertIn("-unknown-linux-musl", alpine_build["if"])
+        self.assertIn("scripts/release/build_native_host_alpine.sh", alpine_build["run"])
+        self.assertEqual(smoke_job["runs-on"], "${{ matrix.runner }}")
+        self.assertEqual(smoke_job["strategy"]["matrix"], "${{ fromJSON(needs.changes.outputs.musl_smokes) }}")
+        self.assertIn("scripts/tests/run_musl_sdk_smoke.sh", smoke_step["run"])
+        smoke_script = (REPOSITORY_ROOT / "scripts/tests/run_musl_sdk_smoke.sh").read_text(encoding="utf-8")
+        alpine_script = (REPOSITORY_ROOT / "scripts/release/build_native_host_alpine.sh").read_text(encoding="utf-8")
+        self.assertIn("smoke-installed-package.mjs\" \"$pack_dir/smoke-installed-package.mjs\"", smoke_script)
+        self.assertIn("FLEKTOR_SKIP_MUSL_BUILD", smoke_script)
+        self.assertIn("FLEKTOR_CARGO_BUILD_JOBS", alpine_script)
+        self.assertIn('"CARGO_BUILD_JOBS=$cargo_build_jobs"', alpine_script)
+        self.assertEqual(
+            set(turbo["tasks"]["@flektor-io/sdk#build"]["passThroughEnv"]),
+            {
+                "FLEKTOR_BRIDGE_LIBRARIES",
+                "FLEKTOR_PROCESS_HOSTS",
+                "FLEKTOR_SKIP_NATIVE_BUILD",
+                "FLEKTOR_SOURCE_REVISION",
+            },
+        )
+
+    def test_release_manifest_contains_the_first_release_products(self) -> None:
+        # Arrange
+        manifests = json.loads(
+            (REPOSITORY_ROOT / "scripts/internal/release-manifests.json").read_text(
+                encoding="utf-8"
+            )
+        )["manifests"]
+
+        # Act
+        products = {manifest["product"] for manifest in manifests}
+        ecosystems = {manifest["ecosystem"] for manifest in manifests}
+
+        # Assert
+        self.assertEqual(
+            products,
+            {
+                "flektor-sdk",
+                "flektor-plugin-sdk",
+                "flektor-contracts",
+                "flektor-core",
+                "flektor-runtime",
+                "flektor-host",
+                "workspace dependencies",
+                "@flektor-io/sdk",
+                "@flektor-io/kernel",
+            },
+        )
+        self.assertEqual(ecosystems, {"cargo", "npm"})
+        first_release_products = {
+            manifest["product"]
+            for manifest in manifests
+            if manifest.get("firstRelease") is True
+        }
+        self.assertEqual(first_release_products, {"@flektor-io/kernel", "@flektor-io/sdk"})
+
+    def test_first_publication_stages_rust_but_defers_crates_io_publication(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        validate = workflow["jobs"]["validate"]
+        npm_publish = workflow["jobs"]["publish-npm"]
+        supply_chain = workflow["jobs"]["supply-chain"]
+        verify = workflow["jobs"]["verify-published-supply-chain"]
+
+        # Act
+        validate_script = "\n".join(step.get("run", "") for step in validate["steps"])
+        npm_script = "\n".join(step.get("run", "") for step in npm_publish["steps"])
+        sbom_script = "\n".join(step.get("run", "") for step in supply_chain["steps"])
+        verify_script = "\n".join(step.get("run", "") for step in verify["steps"])
+        sbom_source = (REPOSITORY_ROOT / "scripts/internal/generate_sboms.py").read_text(
+            encoding="utf-8"
+        )
+
+        # Assert
+        for package_name in ("flektor-plugin-sdk", "flektor-sdk"):
+            self.assertIn(package_name, validate_script)
+            self.assertIn(package_name, sbom_source)
+        self.assertIn("sdk/typescript/packages/kernel && npm pack", validate_script)
+        self.assertIn("sdk/typescript/packages/sdk && npm pack", validate_script)
+        self.assertNotIn("publish-rust", workflow["jobs"])
+        self.assertNotIn("rust-sdk-installed-smokes", workflow["jobs"])
+        self.assertNotIn("publish_crate_artifact.py", npm_script)
+        self.assertNotIn("flektor-host-api", validate_script + npm_script + sbom_script + verify_script)
+
+    def test_release_workflow_runs_the_version_check_before_registry_jobs_and_keeps_permissions(
+        self,
+    ) -> None:
+        # Arrange
+        workflow_path = REPOSITORY_ROOT / ".github/workflows/release.yml"
+        workflow = yaml.safe_load(workflow_path.read_text(encoding="utf-8"))
+        validate = workflow["jobs"]["validate"]
+        steps = validate["steps"]
+        version_checks = [
+            index for index, step in enumerate(steps)
+            if "release_version.py --check --tag \"$RELEASE_TAG\"" in step.get("run", "")
+        ]
+        publish_jobs = (
+            "publish-npm",
+            "publish-plugins",
+        )
+
+        # Act
+        version_check_precedes_registry = bool(version_checks) and all(
+            "validate" in workflow["jobs"][name]["needs"] for name in publish_jobs
+        )
+        registry_permissions = {
+            name: workflow["jobs"][name].get("permissions") for name in publish_jobs
+        }
+
+        # Assert
+        self.assertEqual(workflow["permissions"], {"actions": "read", "contents": "read"})
+        self.assertEqual(len(version_checks), 1)
+        self.assertTrue(version_check_precedes_registry)
+        self.assertEqual(
+            registry_permissions,
+            {
+                "publish-npm": {"actions": "read", "contents": "read", "id-token": "write"},
+                "publish-plugins": {
+                    "actions": "read",
+                    "contents": "read",
+                    "attestations": "read",
+                },
+            },
+        )
+        self.assertEqual(
+            {job for job in workflow["jobs"] if job.startswith("publish-")},
+            {
+                "publish-npm",
+                "publish-plugins",
+                "publish-native-runtimes",
+                "publish-release-assets",
+                "publish-audit-report",
+                "publish-validation-proof",
+            },
+        )
+        events = workflow.get("on", workflow.get(True))
+        self.assertEqual(set(events), {"workflow_dispatch"})
+        self.assertEqual(events["workflow_dispatch"]["inputs"]["confirm"]["type"], "choice")
+        self.assertFalse(events["workflow_dispatch"]["inputs"]["validation_run_id"]["required"])
+        self.assertEqual(
+            events["workflow_dispatch"]["inputs"]["confirm"]["options"],
+            ["VALIDATE", "PUBLISH"],
+        )
+
+    def test_release_version_check_runs_in_the_scripts_suite_without_network(self) -> None:
+        # Arrange
+        check_script = (REPOSITORY_ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+
+        # Act
+        release_suite = "release-version)" in check_script
+        scripts_suite = 'run_step "release version consistency"' in check_script
+
+        # Assert
+        self.assertTrue(release_suite)
+        self.assertTrue(scripts_suite)
+        self.assertIn('python3 "$internal/release_version.py" --check', check_script)
+        version_script = (REPOSITORY_ROOT / "scripts/internal/release_version.py").read_text()
+        self.assertNotIn("urllib", version_script)
+        self.assertNotIn("requests", version_script)
+
+    def test_releasing_guide_contains_the_checklist_and_is_linked(self) -> None:
+        # Arrange
+        guide_path = REPOSITORY_ROOT / "docs/releasing/README.md"
+        release = (REPOSITORY_ROOT / "RELEASE.md").read_text(encoding="utf-8")
+        policy = (REPOSITORY_ROOT / "docs/reference/versioning-policy.md").read_text(encoding="utf-8")
+
+        # Act
+        guide = guide_path.read_text(encoding="utf-8") if guide_path.is_file() else ""
+
+        # Assert
+        self.assertIn("docs/releasing/README.md", release)
+        self.assertIn("../releasing/README.md", policy)
+        for required in (
+            "Trusted Publishing",
+            "VALIDATE",
+            "PUBLISH",
+            "partial publication",
+            "rollback",
+            "retire",
+            "maintainers",
+        ):
+            self.assertIn(required.lower(), guide.lower())
+
+    def test_pull_request_size_gate_stages_published_rust_and_npm_tarballs(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/sdk-quality.yml").read_text(
+                encoding="utf-8"
+            )
+        )
+        size_job = next(
+            job
+            for job in workflow["jobs"].values()
+            if any(
+                "artifact_sizes.py" in step.get("run", "")
+                for step in job.get("steps", [])
+            )
+        )
+        steps = size_job["steps"]
+        stage_index = next(
+            index
+            for index, step in enumerate(steps)
+            if step.get("name") == "Stage published SDK packages for size measurement"
+        )
+        check_index = next(
+            index
+            for index, step in enumerate(steps)
+            if "artifact_sizes.py --profile sdk-pr --check" in step.get("run", "")
+        )
+
+        # Act
+        staging = steps[stage_index]["run"]
+
+        # Assert
+        self.assertLess(stage_index, check_index)
+        self.assertIn("CARGO_TARGET_DIR", staging)
+        self.assertIn("cargo +1.100.1 package", staging)
+        for package in (
+            "flektor-plugin-sdk",
+            "flektor-contracts",
+            "flektor-core",
+            "flektor-runtime",
+            "flektor-host",
+            "flektor-sdk",
+        ):
+            with self.subTest(package=package):
+                self.assertIn(package, staging)
+        self.assertNotIn("flektor-assemble", staging)
+        self.assertIn("npm pack", staging)
+
+    def test_runtime_release_matrix_is_checked_against_the_declared_target_inventory(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(
+                encoding="utf-8"
+            )
+        )
+        job = workflow["jobs"]["publish-native-runtimes"]
+        publish_script = "\n".join(step.get("run", "") for step in job["steps"])
+
+        # Act
+        checks_declared_matrix = (
+            'for target in support["targets"]' in publish_script
+            and 'for profile in support["profiles"]' in publish_script
+            and 'actual != expected' in publish_script
+        )
+
+        # Assert
+        self.assertTrue(checks_declared_matrix)
+        self.assertNotIn('len(manifest["entries"]) != 6', publish_script)
+
+    def test_registry_publication_jobs_require_successful_target_validation(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(
+                encoding="utf-8"
+            )
+        )
+        jobs = workflow["jobs"]
+        publishers = (
+            "publish-native-runtimes",
+            "publish-npm",
+            "publish-plugins",
+        )
+
+        # Act
+        validation_depends_on_targets = (
+            "native-hosts" in jobs["validate"]["needs"]
+            and "attest-native-hosts" in jobs["validate"]["needs"]
+        )
+        all_publishers_depend_on_validation = all(
+            "validate" in jobs[name]["needs"]
+            and "needs.validate.result == 'success'" in jobs[name].get("if", "")
+            for name in publishers
+        )
+
+        # Assert
+        self.assertTrue(validation_depends_on_targets)
+        self.assertTrue(all_publishers_depend_on_validation)
+
+    def test_plugin_registry_signer_is_certified_by_an_embedded_offline_root(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(
+                encoding="utf-8"
+            )
+        )
+        publish_script = "\n".join(
+            step.get("run", "")
+            for step in workflow["jobs"]["publish-plugins"]["steps"]
+        )
+        previous_index_step = next(
+            step
+            for step in workflow["jobs"]["publish-plugins"]["steps"]
+            if "Verify the previous signed registry generation" == step.get("name")
+        )
+        previous_index_script = previous_index_step["run"]
+        signature_step = next(
+            step
+            for step in workflow["jobs"]["publish-plugins"]["steps"]
+            if step.get("name") == "Verify plugin index signature against the certified release key"
+        )
+        signature_script = signature_step["run"]
+
+        # Act
+        validates_certified_key = "roots.get(\"releaseKeys\", [])" in publish_script
+        signs_only_with_certified_key = (
+            "registry signing key does not match an active root-certified release key"
+            in publish_script
+        )
+        previous_index_uses_delegated_keys = (
+            "roots.get(\"releaseKeys\", [])" in previous_index_script
+            and "roots_by_id.get(release_key.get(\"rootId\"))" in previous_index_script
+            and "expiry <= now" in previous_index_script
+        )
+        signer_requires_a_live_issuer = (
+            "roots_by_id.get(release_key.get(\"rootId\"))" in publish_script
+            and "expiry <= now" in publish_script
+            and "release_key.get(\"notAfter\") is None" in publish_script
+        )
+        index_signature_uses_only_live_delegated_keys = (
+            "roots_by_id.get(release_key.get(\"rootId\"))" in signature_script
+            and "expiry <= now" in signature_script
+            and "release_key.get(\"notAfter\") is None" in signature_script
+        )
+
+        # Assert
+        self.assertTrue(validates_certified_key)
+        self.assertTrue(signs_only_with_certified_key)
+        self.assertTrue(previous_index_uses_delegated_keys)
+        self.assertTrue(signer_requires_a_live_issuer)
+        self.assertTrue(index_signature_uses_only_live_delegated_keys)
+
+    def test_release_validation_builds_all_products_and_signs_with_an_ephemeral_key(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        jobs = workflow["jobs"]
+
+        # Act
+        validate_signature = jobs["validate-release-signature"]
+        validation_script = "\n".join(step.get("run", "") for step in validate_signature["steps"])
+        product_builds = {
+            name: jobs[name].get("if", "")
+            for name in (
+                "build-cli",
+                "prepare-plugin-matrix",
+                "build-plugin-sidecars",
+                "package-plugin-artifacts",
+                "attest-plugin-artifacts",
+            )
+        }
+
+        # Assert
+        self.assertIn("inputs.confirm == 'VALIDATE'", validate_signature["if"])
+        self.assertIn("openssl genpkey -algorithm ED25519", validation_script)
+        self.assertIn("--trust-roots hosting/trust-roots/first-party.json", validation_script)
+        self.assertIn("Production verification rejected the ephemeral key", validation_script)
+        self.assertTrue(all("inputs.confirm == 'VALIDATE'" in condition for condition in product_builds.values()))
+        self.assertIn("package-plugin-artifacts", jobs["supply-chain"]["needs"])
+        self.assertIn("cli/", (REPOSITORY_ROOT / "scripts/config/size-budgets.json").read_text(encoding="utf-8"))
+        self.assertIn("plugin/", (REPOSITORY_ROOT / "scripts/config/size-budgets.json").read_text(encoding="utf-8"))
+
+    def test_publish_reuses_build_artifacts_from_a_successful_same_commit_validation(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        jobs = workflow["jobs"]
+        verification = jobs["verify-validation-run"]
+        proof = jobs["publish-validation-proof"]
+
+        # Act
+        verification_script = "\n".join(
+            step.get("run", "") for step in verification["steps"]
+        )
+        proof_script = "\n".join(step.get("run", "") for step in proof["steps"])
+        verify_steps = jobs["verify-validation-run"]["steps"]
+        verify_script = "\n".join(step.get("run", "") for step in verify_steps)
+
+        # Assert
+        self.assertEqual(
+            verification["permissions"],
+            {"actions": "read", "contents": "read", "attestations": "read"},
+        )
+        self.assertIn("run.get(\"conclusion\") != \"success\"", verification_script)
+        self.assertIn("run.get(\"head_sha\") != expected_sha", verification_script)
+        self.assertIn('"mode": "VALIDATE"', proof_script)
+        self.assertIn('"sourceRevision": os.environ["GITHUB_SHA"]', proof_script)
+        self.assertIn('"runAttempt": int(os.environ["GITHUB_RUN_ATTEMPT"])', proof_script)
+        self.assertIn("release_candidate_digests.py create", proof_script)
+        self.assertIn("artifact-digests.json", proof_script)
+        self.assertIn("release_candidate_digests.py verify", verify_script)
+        for job_name in ("native-hosts", "build-cli", "build-plugin-sidecars"):
+            self.assertEqual(jobs[job_name]["if"], "inputs.confirm == 'VALIDATE'")
+
+        for job_name in ("validate", "native-sdk-smokes", "supply-chain", "publish-npm"):
+            steps = jobs[job_name]["steps"]
+            candidate_downloads = [
+                step for step in steps
+                if step.get("uses") == DOWNLOAD_ARTIFACT_REF
+                and step.get("if") == "inputs.confirm == 'PUBLISH'"
+                and step.get("with", {}).get("name") == "release-sbom-subjects"
+            ]
+            if job_name == "publish-npm":
+                candidate_downloads = [
+                    step for step in steps
+                    if step.get("uses") == DOWNLOAD_ARTIFACT_REF
+                    and step.get("with", {}).get("name") == "release-sbom-subjects"
+                ]
+            self.assertTrue(candidate_downloads, job_name)
+            self.assertTrue(
+                all(
+                    step.get("with", {}).get("run-id") == "${{ inputs.validation_run_id }}"
+                    for step in candidate_downloads
+                ),
+                job_name,
+            )
+
+    def test_publish_mode_never_rebuilds_release_subjects(self) -> None:
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        jobs = workflow["jobs"]
+        validate = jobs["validate"]
+        validate_steps = {
+            step.get("name", ""): step
+            for step in validate["steps"]
+            if step.get("run") or step.get("uses")
+        }
+        for name in (
+            "Stage native runtime profiles for all targets",
+            "Check and test publishable Rust SDKs",
+            "Validate TypeScript npm SDK",
+            "Stage exact release artifact subjects",
+        ):
+            self.assertEqual(validate_steps[name].get("if"), "inputs.confirm == 'VALIDATE'")
+
+        self.assertEqual(jobs["package-plugin-artifacts"].get("if"), "inputs.confirm == 'VALIDATE'")
+        self.assertEqual(jobs["native-hosts"].get("if"), "inputs.confirm == 'VALIDATE'")
+        supply_chain = jobs["supply-chain"]
+        supply_steps = {step.get("name", ""): step for step in supply_chain["steps"]}
+        for name in (
+            "Install pinned Brotli encoder",
+            "Generate, check lockfile coverage, and validate SBOM schemas",
+            "Enforce SDK license policy and write release report",
+        ):
+            self.assertEqual(supply_steps[name].get("if"), "inputs.confirm == 'VALIDATE'")
+
+        npm_script = "\n".join(step.get("run", "") for step in jobs["publish-npm"]["steps"])
+        self.assertNotIn("publish-rust", jobs)
+        self.assertNotIn("rust-sdk-installed-smokes", jobs)
+        self.assertNotRegex(npm_script, r"(?m)^\s*npm pack(?:\s|$)")
+        self.assertNotIn("bun ", npm_script)
+        self.assertNotIn("run build", npm_script)
+        self.assertIn("npm publish \"$GITHUB_WORKSPACE/target/release-artifacts/typescript/", npm_script)
+        self.assertLess(npm_script.index("packages/kernel/package.json"), npm_script.index("packages/sdk/package.json"))
+
+    def test_existing_runtime_assets_are_preflighted_before_publication(self) -> None:
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        jobs = workflow["jobs"]
+        verification = jobs["verify-validation-run"]
+        verification_script = "\n".join(step.get("run", "") for step in verification["steps"])
+
+        self.assertIn("releases/tags/$RELEASE_TAG", verification_script)
+        self.assertIn("native-host-manifest.json", verification_script)
+        self.assertIn("flektor-native-host-", verification_script)
+        self.assertIn("verify-existing-runtime-assets", verification_script)
+        self.assertIn("HTTP 404", verification_script)
+        self.assertIn("verify-validation-run", jobs["publish-npm"]["needs"])
+        self.assertIn("verify-validation-run", jobs["prepare-draft-release"]["needs"])
+
+    def test_validation_proof_and_candidate_digest_manifest_are_attested(self) -> None:
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        jobs = workflow["jobs"]
+        proof = jobs["publish-validation-proof"]
+        verify = jobs["verify-validation-run"]
+        proof_attestations = [
+            step for step in proof["steps"]
+            if step.get("uses") == ATTEST_REF
+        ]
+        verify_script = "\n".join(step.get("run", "") for step in verify["steps"])
+
+        self.assertEqual(len(proof_attestations), 2)
+        self.assertTrue(all(step.get("if") == "inputs.confirm == 'VALIDATE'" for step in proof_attestations))
+        self.assertEqual(
+            {step["with"]["subject-path"] for step in proof_attestations},
+            {
+                "target/release-validation/manifest.json",
+                "target/release-validation/artifact-digests.json",
+            },
+        )
+        self.assertEqual(verify["permissions"]["attestations"], "read")
+        self.assertIn('gh attestation verify "$proof_root/manifest.json"', verify_script)
+        self.assertIn('gh attestation verify "$proof_root/artifact-digests.json"', verify_script)
+
+    def test_runbook_documents_the_immutable_publication_order(self) -> None:
+        runbook = (REPOSITORY_ROOT / "docs/releasing/1.0-manual-runbook.md").read_text(
+            encoding="utf-8"
+        )
+        publication_steps = runbook.split("Approve the protected environment gates.", 1)[1].split(
+            "Registry publication cannot be rolled back.", 1
+        )[0]
+        runtime = publication_steps.index("Create or reuse the GitHub draft and upload the exact validated runtime")
+        npm = publication_steps.index("Publish the exact validated npm `.tgz` files")
+        kernel = publication_steps.index("@flektor-io/kernel", npm)
+        sdk = publication_steps.index("@flektor-io/sdk", kernel)
+        inventory = publication_steps.index("Sign the release inventory with the certified production key")
+
+        self.assertLess(kernel, sdk)
+        self.assertLess(runtime, kernel)
+        self.assertLess(sdk, inventory)
+        self.assertIn("never rebuilds them", runbook)
+        self.assertIn("Finalization is verify-only", runbook)
+
+    def test_publication_order_is_public_runtimes_then_kernel_then_sdk(self) -> None:
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        jobs = workflow["jobs"]
+        self.assertIn("publish-native-runtimes", jobs["publish-npm"]["needs"])
+        self.assertNotIn("publish-rust", jobs)
+        npm_script = "\n".join(
+            step.get("run", "") for step in jobs["publish-npm"]["steps"]
+        )
+        self.assertLess(npm_script.index("packages/kernel/package.json"), npm_script.index("packages/sdk/package.json"))
+        runtime_script = "\n".join(
+            step.get("run", "") for step in jobs["publish-native-runtimes"]["steps"]
+        )
+        runtime_steps = jobs["publish-native-runtimes"]["steps"]
+        validate_candidates = next(
+            index for index, step in enumerate(runtime_steps)
+            if step.get("name") == "Verify exact runtime candidates from the validation run"
+        )
+        expose_release = next(
+            index for index, step in enumerate(runtime_steps)
+            if step.get("name") == "Upload exact runtime assets and expose the release"
+        )
+        verify_public = next(
+            index for index, step in enumerate(runtime_steps)
+            if step.get("name") == "Verify public runtime URLs anonymously"
+        )
+        anonymous_step = next(
+            step for step in runtime_steps
+            if step.get("name") == "Verify public runtime URLs anonymously"
+        )
+        self.assertNotIn("GH_TOKEN", anonymous_step.get("env", {}))
+        self.assertLess(validate_candidates, expose_release)
+        self.assertLess(expose_release, verify_public)
+        self.assertIn("hashlib.sha256(payload).hexdigest()", runtime_steps[validate_candidates]["run"])
+        self.assertIn("draft=false", runtime_script)
+        self.assertLess(runtime_script.index('cmp --silent "$asset" "$download_dir/$name"'), runtime_script.index("draft=false"))
+        self.assertIn("curl --fail", runtime_script)
+        self.assertIn('cmp --silent "$asset" "$download_dir/$name"', runtime_script)
+        self.assertIn('cmp --silent "$downloaded" "target/release-artifacts/native/$asset"', runtime_script)
+        self.assertIn("publish-npm", jobs["sign-release-artifacts"]["needs"])
+        self.assertIn("publish-npm", jobs["publish-release-assets"]["needs"])
+        self.assertIn("sign_release_artifacts.py verify", "\n".join(
+            step.get("run", "") for step in jobs["finalize-release"]["steps"]
+        ))
+
+    def test_publish_validation_artifacts_expire_after_fourteen_days(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        jobs = workflow["jobs"]
+        artifact_jobs = ("native-hosts", "build-cli", "build-plugin-sidecars", "publish-validation-proof")
+
+        # Act
+        retention_days = {
+            name: [
+                step["with"].get("retention-days")
+                for step in jobs[name]["steps"]
+                if step.get("uses") == UPLOAD_ARTIFACT_REF
+            ]
+            for name in artifact_jobs
+        }
+
+        # Assert
+        self.assertTrue(all(days and all(value == 14 for value in days) for days in retention_days.values()))
+
+    def test_release_assets_are_added_without_replacement_and_final_check_is_read_only(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        jobs = workflow["jobs"]
+        runtime_script = "\n".join(
+            step.get("run", "") for step in jobs["publish-native-runtimes"]["steps"]
+        )
+
+        # Act
+        upload_script = "\n".join(
+            step.get("run", "") for step in jobs["publish-release-assets"]["steps"]
+        )
+        finalize = jobs["finalize-release"]
+        finalize_script = "\n".join(step.get("run", "") for step in finalize["steps"])
+
+        # Assert
+        self.assertIn("--draft", "\n".join(step.get("run", "") for step in jobs["prepare-draft-release"]["steps"]))
+        self.assertIn("gh release download", upload_script)
+        self.assertIn("sign_release_artifacts.py verify", upload_script)
+        self.assertNotIn("--clobber", upload_script)
+        self.assertIn("draft=false", runtime_script)
+        self.assertIn("publish-release-assets", jobs["publish-plugins"]["needs"])
+        self.assertIn("attach-supply-chain-evidence", jobs["publish-plugins"]["needs"])
+        self.assertIn("publish-npm", jobs["sign-release-artifacts"]["needs"])
+        self.assertIn("verify-published-supply-chain", finalize["needs"])
+        self.assertIn("sign_release_artifacts.py verify", finalize_script)
+        self.assertNotIn("--method PATCH", finalize_script)
+        self.assertEqual(jobs["finalize-release"]["permissions"], {"contents": "read"})
+        self.assertIn("verify-published-supply-chain", jobs["deploy-plugin-registry"]["needs"])
+        self.assertIn("deploy-plugin-registry", finalize["needs"])
+        self.assertEqual(jobs["sign-release-artifacts"]["environment"], "release-signing")
+
+    def test_release_deploys_the_validated_api_site_with_the_signed_registry(self) -> None:
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        jobs = workflow["jobs"]
+        validate_steps = jobs["validate"]["steps"]
+        validation_steps = jobs["verify-validation-run"]["steps"]
+        plugin_steps = jobs["publish-plugins"]["steps"]
+        deploy_steps = jobs["deploy-plugin-registry"]["steps"]
+        validate_script = "\n".join(step.get("run", "") for step in validate_steps)
+        proof_script = "\n".join(step.get("run", "") for step in validation_steps)
+        plugin_script = "\n".join(step.get("run", "") for step in plugin_steps)
+        deploy_script = "\n".join(step.get("run", "") for step in deploy_steps)
+        validate_artifacts = json.dumps(validate_steps)
+        deploy_job = json.dumps(jobs["deploy-plugin-registry"])
+        api_download = next(
+            step for step in deploy_steps
+            if step.get("uses") == DOWNLOAD_ARTIFACT_REF
+            and str(step.get("with", {}).get("name", "")).startswith("release-api-reference-")
+        )
+
+        self.assertIn("build_api_reference.py", validate_script)
+        self.assertIn("release-api-reference-${{ env.RELEASE_TAG }}", validate_artifacts)
+        self.assertIn("release-api-reference-${RELEASE_TAG}", proof_script)
+        self.assertIn("latest/index.html", proof_script)
+        self.assertIn("fetch_plugin_registry.py", plugin_script)
+        self.assertIn("bootstrap_plugin_registry", json.dumps(workflow.get("on", workflow.get(True))))
+        self.assertIn("No prior public index exists", plugin_script)
+        self.assertIn("BOOTSTRAP_PLUGIN_REGISTRY", plugin_script)
+        self.assertNotIn("continue-on-error", "\n".join(
+            step.get("continue-on-error", "") for step in plugin_steps
+        ))
+        self.assertNotIn("ref: gh-pages", plugin_script + deploy_script)
+        self.assertNotIn("git archive HEAD", deploy_script)
+        self.assertEqual(api_download["with"]["run-id"], "${{ inputs.validation_run_id }}")
+        self.assertEqual(api_download["with"]["path"], "target/site")
+        self.assertIn("signed-plugin-registry-${{ env.RELEASE_TAG }}", deploy_job)
+        self.assertIn("actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9", "\n".join(
+            step.get("uses", "") for step in deploy_steps
+        ))
+
+    def test_cross_run_artifact_downloaders_have_actions_read(self) -> None:
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        workflow_permissions = workflow.get("permissions", workflow.get(True, {}).get("permissions", {}))
+        downloaders = []
+        for name, job in workflow["jobs"].items():
+            downloads_prior_run = any(
+                step.get("uses", "").startswith("actions/download-artifact@")
+                and "run-id" in step.get("with", {})
+                for step in job.get("steps", [])
+            )
+            if downloads_prior_run:
+                permissions = job.get("permissions", workflow_permissions)
+                downloaders.append((name, permissions.get("actions")))
+
+        self.assertTrue(downloaders)
+        self.assertTrue(all(permission == "read" for _, permission in downloaders), downloaders)
+
+    def test_release_actions_are_pinned_to_full_commit_shas(self) -> None:
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        external_uses = [
+            step["uses"]
+            for job in workflow["jobs"].values()
+            for step in job.get("steps", [])
+            if "uses" in step and not step["uses"].startswith("./")
+        ]
+
+        self.assertTrue(external_uses)
+        self.assertTrue(
+            all(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}", ref) for ref in external_uses),
+            external_uses,
+        )
+        self.assertNotIn("actions/setup-go", "\n".join(external_uses))
+
+    def test_release_tools_are_downloaded_at_verified_digests(self) -> None:
+        installer = (REPOSITORY_ROOT / "scripts/internal/install_release_tools.sh").read_text(
+            encoding="utf-8"
+        )
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        release_workflow = (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("54a87372498168b2d033e876fd41fa4e8035b872699e525a57046e1f2f09c860", installer)
+        self.assertIn("ca69b3d3cd08f889a49dc0a383122f71cc528b83803671df5fd874d97485b108", installer)
+        self.assertIn("cyclonedx-cli@sha256:252c2e26f468c25fea1e63ecde1bc3198ad6e9dbb57f5ed3236bddcb2281b3a7", installer)
+        self.assertIn("cyclonedx-cli@sha256:252c2e26f468c25fea1e63ecde1bc3198ad6e9dbb57f5ed3236bddcb2281b3a7", release_workflow)
+        self.assertNotIn("install.sh", release_workflow)
+        self.assertNotIn("go install github.com/google/osv-scanner", release_workflow)
+        self.assertEqual(workflow["jobs"]["native-hosts"]["permissions"], {"contents": "read"})
+        self.assertEqual(
+            workflow["jobs"]["attest-native-hosts"]["permissions"],
+            {
+                "actions": "read",
+                "contents": "read",
+                "attestations": "write",
+                "id-token": "write",
+                "artifact-metadata": "write",
+            },
+        )
+        verify_script = "\n".join(
+            step.get("run", "") for step in workflow["jobs"]["verify-validation-run"]["steps"]
+        )
+        self.assertIn("Verify native bridge provenance from the validation run", json.dumps(workflow["jobs"]["verify-validation-run"]))
+        self.assertIn("gh attestation verify", verify_script)
+        for job_name, job in workflow["jobs"].items():
+            if job.get("permissions", {}).get("contents") == "write":
+                self.assertEqual(job.get("environment"), "release-publication", job_name)
+
+    def test_publication_runbook_documents_exact_npm_bootstrap_and_defers_cargo(self) -> None:
+        runbook = (REPOSITORY_ROOT / "docs/releasing/1.0-manual-runbook.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("publish_crate_artifact.py", runbook)
+        self.assertIn("Cargo publication is\ndeferred", runbook)
+        self.assertIn("release-sbom-subjects", runbook)
+        self.assertIn("same successful `VALIDATE` run", runbook)
+        self.assertIn("First-time npm registry bootstrap", runbook)
+
+
+if __name__ == "__main__":
+    unittest.main()

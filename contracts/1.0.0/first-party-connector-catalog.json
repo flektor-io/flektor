@@ -1,0 +1,901 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": "1.0.0",
+  "status": "v1",
+  "laterCandidates": [],
+  "connectors": [
+    {
+      "packageId": "flektor-http",
+      "namespace": "flektor.http",
+      "operators": [
+        "FLEKTOR.HTTP:REQUEST",
+        "FLEKTOR.HTTP:GRAPHQL"
+      ],
+      "capabilities": [],
+      "source": "connectors/http",
+      "provider": "connectors/http/provider",
+      "execution": [
+        "capability-mediated",
+        "sidecar"
+      ],
+      "docs": "docs/features/18-05-http.md",
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "consentPermissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "effects": {
+        "FLEKTOR.HTTP:REQUEST": {
+          "effect": {
+            "effectFrom": "effectMode"
+          },
+          "effectVariants": {
+            "at_least_once": {
+              "class": "at_least_once",
+              "keyPlacement": "Host capability invocation context"
+            },
+            "idempotent_by_key": {
+              "class": "idempotent_by_key",
+              "keyPlacement": "Configured outbound HTTP header"
+            }
+          }
+        },
+        "FLEKTOR.HTTP:GRAPHQL": {
+          "effect": {
+            "effectFrom": "effectMode"
+          },
+          "effectVariants": {
+            "at_least_once": {
+              "class": "at_least_once",
+              "keyPlacement": "Host capability invocation context"
+            },
+            "idempotent_by_key": {
+              "class": "idempotent_by_key",
+              "keyPlacement": "GraphQL capability effect_key field"
+            }
+          }
+        }
+      }
+    },
+    {
+      "packageId": "flektor-s3",
+      "namespace": "flektor.s3",
+      "operators": [
+        "FLEKTOR.S3:GET",
+        "FLEKTOR.S3:PUT"
+      ],
+      "capabilities": [],
+      "source": "connectors/s3",
+      "provider": "connectors/s3/provider",
+      "execution": [
+        "capability-mediated",
+        "sidecar"
+      ],
+      "docs": "docs/features/18-12-s3.md",
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "consentPermissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "effects": {
+        "FLEKTOR.S3:GET": {
+          "effect": {
+            "class": "idempotent"
+          },
+          "effectVariants": {}
+        },
+        "FLEKTOR.S3:PUT": {
+          "effect": {
+            "class": "at_least_once"
+          },
+          "effectVariants": {},
+          "keyPlacement": "Host capability invocation context"
+        }
+      }
+    },
+    {
+      "packageId": "flektor-sql",
+      "namespace": "flektor.sql",
+      "operators": [
+        "FLEKTOR.SQL:QUERY",
+        "FLEKTOR.SQL:EXECUTE",
+        "FLEKTOR.SQL:BATCH"
+      ],
+      "capabilities": [
+        "flektor.sql.query.v1",
+        "flektor.sql.execute.v1",
+        "flektor.sql.batch.v1"
+      ],
+      "source": "connectors/sql",
+      "provider": "connectors/sql/provider",
+      "execution": [
+        "capability-mediated",
+        "sidecar"
+      ],
+      "docs": "docs/features/18-06-sql.md",
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "postgresql",
+            "minimumVersion": "17"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "consentPermissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "effects": {
+        "FLEKTOR.SQL:QUERY": {
+          "effect": {
+            "class": "idempotent"
+          },
+          "effectVariants": {}
+        },
+        "FLEKTOR.SQL:EXECUTE": {
+          "effect": {
+            "effectFrom": "idempotencyMode"
+          },
+          "effectVariants": {
+            "unsafe": {
+              "class": "at_least_once",
+              "keyPlacement": "Host capability invocation context"
+            },
+            "ledger": {
+              "class": "idempotent_by_key",
+              "keyPlacement": "flektor_sql_effects.effect_key",
+              "dedupWindow": "ledger row retention"
+            }
+          }
+        },
+        "FLEKTOR.SQL:BATCH": {
+          "effect": {
+            "effectFrom": "idempotencyMode"
+          },
+          "effectVariants": {
+            "unsafe": {
+              "class": "at_least_once",
+              "keyPlacement": "Host capability invocation context"
+            },
+            "ledger": {
+              "class": "idempotent_by_key",
+              "keyPlacement": "flektor_sql_effects.effect_key",
+              "dedupWindow": "ledger row retention"
+            }
+          }
+        }
+      }
+    },
+    {
+      "packageId": "flektor-shell",
+      "namespace": "flektor.shell",
+      "operators": [
+        "FLEKTOR.SHELL:RUN"
+      ],
+      "capabilities": [
+        "flektor.shell.run.v1"
+      ],
+      "source": "connectors/shell",
+      "provider": "connectors/shell/provider",
+      "execution": [
+        "sidecar"
+      ],
+      "docs": "docs/features/18-08-shell.md",
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux"
+        ]
+      },
+      "consentPermissions": {
+        "network": [
+          "profile-controlled Shell network access; hermetic by default"
+        ],
+        "filesystemRead": [
+          "Host-profile allow-listed executable paths",
+          "private per-invocation working directory"
+        ],
+        "filesystemWrite": [
+          "private per-invocation working directory"
+        ],
+        "environment": [
+          "configured environment variables"
+        ],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": true
+      },
+      "effects": {
+        "FLEKTOR.SHELL:RUN": {
+          "effect": {
+            "class": "at_least_once"
+          },
+          "effectVariants": {},
+          "keyPlacement": "FLEKTOR_EFFECT_KEY environment variable"
+        }
+      }
+    },
+    {
+      "packageId": "flektor-docker",
+      "namespace": "flektor.docker",
+      "operators": [
+        "FLEKTOR.DOCKER:RUN"
+      ],
+      "capabilities": [
+        "flektor.docker.run.v1"
+      ],
+      "source": "connectors/docker",
+      "provider": "connectors/docker/provider",
+      "execution": [
+        "sidecar"
+      ],
+      "docs": "docs/features/18-09-docker.md",
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "docker-engine-api",
+            "minimumVersion": "1.41"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos"
+        ]
+      },
+      "consentPermissions": {
+        "network": [
+          "Docker container network when allowed by the Host profile"
+        ],
+        "filesystemRead": [
+          "configured Docker Engine Unix socket",
+          "configured mount sources",
+          "temporary secret files delivered to containers"
+        ],
+        "filesystemWrite": [
+          "configured Docker Engine Unix socket",
+          "configured writable mount sources",
+          "private temporary directory for secret delivery"
+        ],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": true
+      },
+      "effects": {
+        "FLEKTOR.DOCKER:RUN": {
+          "effect": {
+            "class": "at_least_once"
+          },
+          "effectVariants": {},
+          "keyPlacement": "Host capability invocation context"
+        }
+      }
+    },
+    {
+      "packageId": "flektor-kubernetes",
+      "namespace": "flektor.kubernetes",
+      "operators": [
+        "FLEKTOR.KUBERNETES:RUN"
+      ],
+      "capabilities": [
+        "flektor.kubernetes.run.v1"
+      ],
+      "source": "connectors/kubernetes",
+      "provider": "connectors/kubernetes/provider",
+      "execution": [
+        "sidecar"
+      ],
+      "docs": "docs/features/18-10-kubernetes.md",
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "kubernetes-api",
+            "minimumVersion": "1.33.1"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "consentPermissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured kubeconfig secret handles"
+        ],
+        "subprocess": false
+      },
+      "effects": {
+        "FLEKTOR.KUBERNETES:RUN": {
+          "effect": {
+            "class": "at_least_once"
+          },
+          "effectVariants": {},
+          "keyPlacement": "Host capability invocation context"
+        }
+      }
+    },
+    {
+      "packageId": "flektor-ssh",
+      "namespace": "flektor.ssh",
+      "operators": [
+        "FLEKTOR.SSH:RUN",
+        "FLEKTOR.SSH:SFTP"
+      ],
+      "capabilities": [],
+      "source": "connectors/ssh",
+      "provider": "connectors/ssh/provider",
+      "execution": [
+        "sidecar"
+      ],
+      "docs": "docs/features/18-11-ssh-sftp.md",
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "ssh-server",
+            "minimumVersion": "SSH-2.0"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "consentPermissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [
+          "Host-profile allow-listed local transfer roots"
+        ],
+        "filesystemWrite": [
+          "Host-profile allow-listed local transfer roots"
+        ],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "effects": {
+        "FLEKTOR.SSH:RUN": {
+          "effect": {
+            "class": "at_least_once"
+          },
+          "effectVariants": {},
+          "keyPlacement": "Host capability invocation context"
+        },
+        "FLEKTOR.SSH:SFTP": {
+          "effect": {
+            "class": "at_least_once"
+          },
+          "effectVariants": {},
+          "keyPlacement": "Host capability invocation context"
+        }
+      }
+    },
+    {
+      "packageId": "flektor-python",
+      "namespace": "flektor.python",
+      "operators": [
+        "FLEKTOR.PYTHON:RUN"
+      ],
+      "capabilities": [
+        "flektor.python.run.v1"
+      ],
+      "source": "connectors/python",
+      "provider": "connectors/python/provider",
+      "execution": [
+        "capability-mediated",
+        "sidecar"
+      ],
+      "docs": "docs/features/18-07-python.md",
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "consentPermissions": {
+        "network": [],
+        "filesystemRead": [
+          "configured Python module root"
+        ],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [],
+        "subprocess": false
+      },
+      "effects": {
+        "FLEKTOR.PYTHON:RUN": {
+          "effect": {
+            "class": "at_least_once"
+          },
+          "effectVariants": {},
+          "keyPlacement": "Host capability invocation context"
+        }
+      }
+    },
+    {
+      "packageId": "flektor-dataframe",
+      "namespace": "flektor.data",
+      "operators": [
+        "FLEKTOR.DATA:FRAME"
+      ],
+      "capabilities": [
+        "flektor.dataframe.execute.v1"
+      ],
+      "source": "connectors/dataframe",
+      "provider": "connectors/dataframe/provider",
+      "execution": [
+        "capability-mediated",
+        "sidecar"
+      ],
+      "docs": "docs/features/18-03-dataframe.md",
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "consentPermissions": {
+        "network": [],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [],
+        "subprocess": false
+      },
+      "effects": {
+        "FLEKTOR.DATA:FRAME": {
+          "effect": {
+            "class": "at_least_once"
+          },
+          "effectVariants": {},
+          "keyPlacement": "Host capability invocation context"
+        }
+      }
+    },
+    {
+      "packageId": "flektor-data-validation",
+      "namespace": "flektor.data",
+      "operators": [
+        "FLEKTOR.DATA:VALIDATE"
+      ],
+      "capabilities": [],
+      "source": "connectors/data-validation",
+      "provider": "connectors/data-validation/provider",
+      "execution": [
+        "in-process",
+        "sidecar"
+      ],
+      "docs": "docs/features/18-02-validacion-de-datos.md",
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "consentPermissions": {
+        "network": [],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [],
+        "subprocess": false
+      },
+      "effects": {
+        "FLEKTOR.DATA:VALIDATE": {
+          "effect": {
+            "class": "pure"
+          },
+          "effectVariants": {}
+        }
+      }
+    },
+    {
+      "packageId": "flektor-decision-table",
+      "namespace": "flektor.asset",
+      "operators": [
+        "FLEKTOR.ASSET:DECISION_TABLE"
+      ],
+      "capabilities": [],
+      "source": "connectors/decision-table",
+      "provider": "connectors/decision-table/provider",
+      "execution": [
+        "in-process",
+        "sidecar"
+      ],
+      "docs": "docs/features/18-04-tabla-de-decision.md",
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "consentPermissions": {
+        "network": [],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [],
+        "subprocess": false
+      },
+      "effects": {
+        "FLEKTOR.ASSET:DECISION_TABLE": {
+          "effect": {
+            "class": "pure"
+          },
+          "effectVariants": {}
+        }
+      }
+    },
+    {
+      "packageId": "flektor-reconcile",
+      "namespace": "flektor.reconcile",
+      "operators": [
+        "FLEKTOR.RECONCILE:COMPARE"
+      ],
+      "capabilities": [],
+      "source": "connectors/reconcile",
+      "provider": "connectors/reconcile/provider",
+      "execution": [
+        "in-process",
+        "sidecar"
+      ],
+      "docs": "docs/features/18-15-reconcile.md",
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "consentPermissions": {
+        "network": [],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [],
+        "subprocess": false
+      },
+      "effects": {
+        "FLEKTOR.RECONCILE:COMPARE": {
+          "effect": {
+            "class": "pure"
+          },
+          "effectVariants": {}
+        }
+      }
+    },
+    {
+      "packageId": "flektor-messaging",
+      "namespace": "flektor.messaging",
+      "operators": [
+        "FLEKTOR.MESSAGING:PUBLISH",
+        "FLEKTOR.MESSAGING:PUBLISH_BATCH",
+        "FLEKTOR.MESSAGING:CONSUME_WINDOW",
+        "FLEKTOR.MESSAGING:ACK"
+      ],
+      "capabilities": [
+        "flektor.messaging.publish.v1",
+        "flektor.messaging.publish_batch.v1",
+        "flektor.messaging.consume.v1",
+        "flektor.messaging.ack.v1"
+      ],
+      "source": "connectors/messaging",
+      "provider": "connectors/messaging/provider",
+      "execution": [
+        "capability-mediated",
+        "in-process",
+        "sidecar"
+      ],
+      "docs": "docs/features/18-18-messaging.md",
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "kafka-broker",
+            "minimumVersion": "3.8.0"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "consentPermissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "effects": {
+        "FLEKTOR.MESSAGING:PUBLISH": {
+          "effect": {
+            "class": "at_least_once"
+          },
+          "effectVariants": {},
+          "keyPlacement": "Provider effect-key header or attribute and message key"
+        },
+        "FLEKTOR.MESSAGING:PUBLISH_BATCH": {
+          "effect": {
+            "class": "at_least_once"
+          },
+          "effectVariants": {},
+          "keyPlacement": "Per-message provider effect-key header or attribute and message key"
+        },
+        "FLEKTOR.MESSAGING:CONSUME_WINDOW": {
+          "effect": {
+            "class": "idempotent"
+          },
+          "effectVariants": {},
+          "keyPlacement": "Kafka offset and lease identity"
+        },
+        "FLEKTOR.MESSAGING:ACK": {
+          "effect": {
+            "class": "idempotent"
+          },
+          "effectVariants": {},
+          "keyPlacement": "Kafka receipt identity"
+        }
+      }
+    },
+    {
+      "packageId": "flektor-cache",
+      "namespace": "flektor.cache",
+      "operators": [
+        "FLEKTOR.CACHE:OPERATION"
+      ],
+      "capabilities": [
+        "flektor.cache.operation.v1"
+      ],
+      "source": "connectors/cache",
+      "provider": "connectors/cache/provider",
+      "execution": [
+        "capability-mediated",
+        "in-process",
+        "sidecar"
+      ],
+      "docs": "docs/features/18-01-cache.md",
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "redis",
+            "minimumVersion": "7.4"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "consentPermissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "effects": {
+        "FLEKTOR.CACHE:OPERATION": {
+          "effect": {
+            "effectFrom": "operation"
+          },
+          "effectVariants": {
+            "get": {
+              "class": "idempotent"
+            },
+            "set": {
+              "class": "idempotent"
+            },
+            "delete": {
+              "class": "idempotent"
+            },
+            "exists": {
+              "class": "idempotent"
+            },
+            "increment": {
+              "class": "idempotent_by_key",
+              "keyPlacement": "effectKey",
+              "dedupWindow": "30 days"
+            },
+            "decrement": {
+              "class": "idempotent_by_key",
+              "keyPlacement": "effectKey",
+              "dedupWindow": "30 days"
+            },
+            "get_counter": {
+              "class": "idempotent"
+            },
+            "set_if_absent": {
+              "class": "idempotent"
+            },
+            "compare_and_set": {
+              "class": "idempotent"
+            },
+            "mget": {
+              "class": "idempotent"
+            },
+            "mset": {
+              "class": "idempotent"
+            },
+            "mdelete": {
+              "class": "idempotent"
+            },
+            "ttl": {
+              "class": "idempotent"
+            },
+            "touch": {
+              "class": "idempotent"
+            },
+            "invalidate_namespace": {
+              "class": "idempotent_by_key",
+              "keyPlacement": "effectKey",
+              "dedupWindow": "30 days"
+            },
+            "get_or_set": {
+              "class": "at_least_once",
+              "keyPlacement": "Host capability invocation context"
+            },
+            "CACHE": {
+              "class": "at_least_once",
+              "keyPlacement": "Host capability invocation context"
+            },
+            "cache": {
+              "class": "at_least_once",
+              "keyPlacement": "Host capability invocation context"
+            },
+            "cache_aside": {
+              "class": "at_least_once",
+              "keyPlacement": "Host capability invocation context"
+            }
+          }
+        }
+      }
+    },
+    {
+      "packageId": "flektor-data-plane",
+      "namespace": "flektor.data_plane",
+      "operators": [
+        "FLEKTOR.DATA_PLANE:QUALITY",
+        "FLEKTOR.DATA_PLANE:LOAD",
+        "FLEKTOR.DATA_PLANE:CDC_WINDOW"
+      ],
+      "capabilities": [
+        "flektor.data_plane.quality.v1",
+        "flektor.data_plane.load.v1",
+        "flektor.data_plane.cdc_window.v1"
+      ],
+      "source": "connectors/data-plane",
+      "provider": "connectors/data-plane/provider",
+      "execution": [
+        "capability-mediated",
+        "sidecar"
+      ],
+      "docs": "docs/features/18-14-data-plane.md",
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "postgresql",
+            "minimumVersion": "17"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "consentPermissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "effects": {
+        "FLEKTOR.DATA_PLANE:QUALITY": {
+          "effect": {
+            "class": "at_least_once"
+          },
+          "effectVariants": {},
+          "keyPlacement": "Host capability invocation context"
+        },
+        "FLEKTOR.DATA_PLANE:LOAD": {
+          "effect": {
+            "class": "idempotent_by_key"
+          },
+          "effectVariants": {},
+          "keyPlacement": "durable load ledger batch identity",
+          "dedupWindow": "load ledger retention"
+        },
+        "FLEKTOR.DATA_PLANE:CDC_WINDOW": {
+          "effect": {
+            "class": "idempotent"
+          },
+          "effectVariants": {},
+          "keyPlacement": "durable CDC window identity"
+        }
+      }
+    }
+  ]
+}

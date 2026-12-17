@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/worker-manifest.schema.json",
+  "title": "Flektor Worker Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["workerId", "buildId", "protocolRange", "queues", "capabilities", "operators", "workflows"],
+  "properties": {
+    "workerId": { "type": "string", "minLength": 1 },
+    "buildId": { "type": "string", "minLength": 1 },
+    "protocolRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max"],
+      "properties": {
+        "min": { "type": "integer", "minimum": 1 },
+        "max": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "queues": { "type": "array", "items": { "type": "string" } },
+    "capabilities": { "type": "array", "items": { "type": "string" } },
+    "operators": { "type": "array", "items": { "type": "object" } },
+    "workflows": { "type": "array", "items": { "type": "object" } }
+  }
+}

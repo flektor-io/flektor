@@ -1,0 +1,13 @@
+# CONC-00: Host runtime lock scope and concurrency model coverage
+
+**Outcome:** Implemented.
+
+**Context:** EmbeddedControlHost::dispatch_effective_config and EmbeddedControlHost::dispatch_export_replay hold the outer runtime read guard while awaiting configuration or replay work. This can delay a runtime writer for the duration of that operation; the actual replacement impact has not been measured. The current Loom harness models sharded-map and membership invariants but not broker pending/session registration or WorkerHandle drain/cancellation ordering.
+
+**Decision:** Complete (P2, 2026-12-11); source implementation commit 2b4ad7076a84dd9555f201fbfe12c25f57e76316. On macOS, the two deterministic control tests passed: each paused its config/replay read, allowed a runtime writer to finish, and verified the response used the selected snapshot. Six focused broker/session tests and six worker drain/cancellation tests also passed. The configured Loom suite passed all nine models in 22 seconds with its preemption bound of three. ./scripts/check.sh docs and the affected package validation are recorded below; the planner-selected affected --docs run passed repository guards and product-feature compilation, then stopped in its unrelated benchmark all-features target because benchmark binaries install incompatible global allocators. The final repository check and exact-SHA CI…
+
+**Evidence:** **WP3 coverage boundary:** the runtime ShardedMap is compiled directly into the Loom harness. Broker pending/session coordination uses Tokio mutexes, and WorkerHandle combines atomics with Tokio CancellationToken and Notify; the current production transitions have no shared synchronization helper that the Loom harness can compile. Modeling them separately would duplicate their business logic, so the RFC's fallback is deterministic owner tests. Six focused broker/session tests and six focused worker lifecycle tests passed on macOS; no race was reproduced.
+
+**Consequences:** No public API, contract, persistence, or serialized state change is intended. Capturing a runtime-version handle may allow replacement to finish sooner while an old operation continues against the runtime it already selected; tests must pin that behavior. The expected operational benefit is reduced writer wait under a slow read/replay, but no magnitude is claimed without a measurement.
+
+**Source:** [`docs/RFC/RFC-CONC-00-runtime-locks-and-model-coverage.md`](../../RFC/RFC-CONC-00-runtime-locks-and-model-coverage.md). **Related commit:** ["2b4ad7076a84"](https://github.com/flektor-io/flektor/commit/2b4ad7076a84dd9555f201fbfe12c25f57e76316).

@@ -1,0 +1,22 @@
+{
+  "operatorInput": {
+    "image": "registry.example/job@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "namespace": "default",
+    "jobName": "job",
+    "serviceAccountName": "worker",
+    "timeoutMs": 1000,
+    "maxLogBytes": 3
+  },
+  "capabilityRequest": {
+    "image": "registry.example/job@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "namespace": "default",
+    "jobName": "job",
+    "serviceAccountName": "worker",
+    "command": [],
+    "args": [],
+    "secretNames": [],
+    "timeoutMs": 1000,
+    "maxLogBytes": 3
+  },
+  "generatedFields": []
+}

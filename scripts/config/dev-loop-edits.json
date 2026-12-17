@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "edits": {
+    "edit-comment": "diff --git a/engine/runtime/src/policy/experiments.rs b/engine/runtime/src/policy/experiments.rs\n--- a/engine/runtime/src/policy/experiments.rs\n+++ b/engine/runtime/src/policy/experiments.rs\n@@ -329,3 +329,4 @@\n fn sticky_hash(value: &str) -> String {\n+\n     hex::encode(fnv1a64(value.as_bytes()).to_le_bytes())\n }\n",
+    "edit-private-body": {
+      "description": "Equivalent literal spellings in the runtime and domain leaf modules let D03 and D06 probe their respective owners.",
+      "variants": {
+        "runtime": "diff --git a/engine/runtime/src/policy/experiments.rs b/engine/runtime/src/policy/experiments.rs\n--- a/engine/runtime/src/policy/experiments.rs\n+++ b/engine/runtime/src/policy/experiments.rs\n@@ -341,3 +341,3 @@\n     const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;\n-    const PRIME: u64 = 0x0000_0100_0000_01b3;\n+    const PRIME: u64 = 0x0000_0100_0000_01b3_u64;\n     let mut hash = OFFSET;\n",
+        "domain": "diff --git a/engine/host-api/src/domain/context/placement.rs b/engine/host-api/src/domain/context/placement.rs\n--- a/engine/host-api/src/domain/context/placement.rs\n+++ b/engine/host-api/src/domain/context/placement.rs\n@@ -119,3 +119,3 @@\n fn default_capacity_class() -> String {\n-    \"default\".into()\n+    r\"default\".into()\n }\n"
+      }
+    },
+    "edit-public-signature": "diff --git a/engine/host-api/src/durable_signals.rs b/engine/host-api/src/durable_signals.rs\n--- a/engine/host-api/src/durable_signals.rs\n+++ b/engine/host-api/src/durable_signals.rs\n@@ -350,3 +350,5 @@\n         assert_eq!(round_trip.variables, completion.variables);\n     }\n }\n+\n+pub fn __dev_loop_probe() {}\n",
+    "edit-test": "diff --git a/engine/host-api/src/durable_signals.rs b/engine/host-api/src/durable_signals.rs\n--- a/engine/host-api/src/durable_signals.rs\n+++ b/engine/host-api/src/durable_signals.rs\n@@ -350,3 +350,8 @@\n         assert_eq!(round_trip.variables, completion.variables);\n     }\n+\n+    #[test]\n+    fn dev_loop_probe() {\n+        assert_eq!(1, 1);\n+    }\n }\n",
+    "edit-manifest": "diff --git a/connectors/docker/provider/Cargo.toml b/connectors/docker/provider/Cargo.toml\n--- a/connectors/docker/provider/Cargo.toml\n+++ b/connectors/docker/provider/Cargo.toml\n@@ -8,3 +8,3 @@\n homepage = \"https://github.com/flektor-io/flektor\"\n-description = \"Host-owned Docker provider for Flektor\"\n+description = \"Host-owned Docker provider for Flektor (dev loop probe)\"\n publish = false\n"
+  }
+}

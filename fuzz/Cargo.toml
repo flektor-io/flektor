@@ -1,0 +1,160 @@
+[package]
+name = "flektor-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+[package.metadata]
+cargo-fuzz = true
+
+# The shared fuzzing module lists the Code service route when the Host is built with Code;
+# the flektor-sdk dependency below enables that feature, so the route is always present here.
+[features]
+default = ["code"]
+code = []
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
+
+# src/lib.rs includes sdk/rust/src/fuzzing.rs through #[path], which cargo-machete does not follow;
+# flektor-sdk enables the decimal, code, and yaml features the fuzz targets exercise.
+[package.metadata.cargo-machete]
+ignored = ["axum", "flektor-contracts", "flektor-host", "flektor-sdk", "tokio", "tower"]
+
+[dependencies]
+axum.workspace = true
+flektor-core = { workspace = true }
+flektor-contracts = { workspace = true }
+flektor-host = { workspace = true, features = ["plugin-host", "plugin-manager"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net"] }
+tower.workspace = true
+libfuzzer-sys = "0.4"
+flektor-connector-data-plane-provider = { path = "../connectors/data-plane/provider", features = ["data-plane-postgres"] }
+flektor-sdk = { path = "../sdk/rust", default-features = false, features = ["protocol", "plugin-manager", "code", "yaml", "decimal"] }
+serde_json = "1"
+[workspace]
+resolver = "3"
+
+# This isolated cargo-fuzz workspace cannot inherit dependencies from the repository workspace.
+# Keep these versions and local package paths aligned with the root Cargo.toml.
+[workspace.dependencies]
+axum = "0.8.9"
+flektor-core = { path = "../engine/core", version = "0.1.0", default-features = false }
+flektor-contracts = { path = "../engine/host-api", version = "0.1.0", default-features = false }
+flektor-host = { path = "../hosting", version = "0.1.0", default-features = false }
+tokio = { version = "1.47.0", default-features = false, features = ["sync", "time", "macros", "rt"] }
+tower = { version = "0.5.3", features = ["util"] }
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "workflow_json"
+path = "fuzz_targets/workflow_json.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "workflow_yaml"
+path = "fuzz_targets/workflow_yaml.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "engine_worker_command"
+path = "fuzz_targets/engine_worker_command.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "engine_requests"
+path = "fuzz_targets/engine_requests.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "connect_json_body"
+path = "fuzz_targets/connect_json_body.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "port_bridge_json"
+path = "fuzz_targets/port_bridge_json.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "plugin_package"
+path = "fuzz_targets/plugin_package.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "pgoutput_decoder"
+path = "fuzz_targets/pgoutput_decoder.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "decimal_formula"
+path = "fuzz_targets/decimal_formula.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "tier1_regex_json"
+path = "fuzz_targets/tier1_regex_json.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "datetime_pattern"
+path = "fuzz_targets/datetime_pattern.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "extended_template"
+path = "fuzz_targets/extended_template.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "extended_csv"
+path = "fuzz_targets/extended_csv.rs"
+test = false
+doc = false
+bench = false
+
+
+[[bin]]
+name = "extended_xml"
+path = "fuzz_targets/extended_xml.rs"
+test = false
+doc = false
+bench = false

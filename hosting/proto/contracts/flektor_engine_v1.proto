@@ -1,0 +1,356 @@
+syntax = "proto3";
+
+package flektor.engine.v1;
+
+import "google/protobuf/empty.proto";
+
+service EngineService {
+  rpc Invoke(InvokeRequest) returns (InvokeResponse);
+  rpc InvokeBatch(InvokeBatchRequest) returns (InvokeBatchResponse);
+  rpc Stream(StreamRequest) returns (stream StreamChunk);
+  rpc DuplexStream(stream StreamCommand) returns (stream StreamEvent);
+  rpc WorkerActivation(stream WorkerActivationFrame) returns (stream WorkerActivationFrame);
+  rpc ActivateWorkload(ActivateWorkloadRequest) returns (ActivateWorkloadResponse);
+  rpc Capabilities(CapabilitiesRequest) returns (EngineCapabilities);
+  rpc Negotiate(NegotiateRequest) returns (NegotiateResponse);
+  rpc Health(HealthRequest) returns (HealthResponse);
+}
+
+message InvokeRequest {
+  string operation = 1;
+  bytes request = 2;
+  uint64 deadline_ms = 3;
+  string traceparent = 4;
+  string tracestate = 5;
+  string baggage = 6;
+  optional uint64 random_seed = 7;
+  string idempotency_key = 8;
+  string request_fingerprint = 9;
+  string principal_subject = 10;
+  string principal_kind = 11;
+  string principal_on_behalf_of = 12;
+  string invocation_target = 13;
+}
+
+message InvokeResponse {
+  oneof outcome {
+    bytes response = 1;
+    ErrorEnvelope error = 2;
+  }
+}
+
+message WireRequest {
+  string request_id = 1;
+  string operation = 2;
+  bytes request = 3;
+  uint64 deadline_ms = 4;
+  string traceparent = 5;
+  string tracestate = 6;
+  string baggage = 7;
+  optional uint64 random_seed = 8;
+  string idempotency_key = 9;
+  string request_fingerprint = 10;
+  string principal_subject = 11;
+  string principal_kind = 12;
+  string principal_on_behalf_of = 13;
+  string invocation_target = 14;
+}
+
+message WireResult {
+  string request_id = 1;
+  oneof outcome {
+    bytes response = 2;
+    ErrorEnvelope error = 3;
+  }
+}
+
+message InvokeBatchRequest {
+  repeated WireRequest requests = 1;
+}
+
+message InvokeBatchResponse {
+  repeated WireResult results = 1;
+}
+
+message StreamRequest {
+  string operation = 1;
+  bytes request = 2;
+  string stream_id = 3;
+  uint64 deadline_ms = 4;
+  string traceparent = 5;
+  string tracestate = 6;
+  string baggage = 7;
+  optional uint64 random_seed = 8;
+  string idempotency_key = 9;
+  string request_fingerprint = 10;
+  string principal_subject = 11;
+  string principal_kind = 12;
+  string principal_on_behalf_of = 13;
+  string invocation_target = 14;
+}
+
+message StreamChunk {
+  uint64 sequence = 1;
+  oneof outcome {
+    bytes payload = 2;
+    ErrorEnvelope error = 6;
+  }
+  bool final = 3;
+  string stream_id = 4;
+  string checksum = 5;
+}
+
+message StreamCommand {
+  oneof command {
+    StreamOpen open = 1;
+    StreamInput input = 2;
+    StreamCredit credit = 3;
+    StreamAck ack = 4;
+    google.protobuf.Empty close_send = 5;
+    StreamCancel cancel = 6;
+  }
+}
+
+message StreamOpen {
+  StreamRequest request = 1;
+  uint64 after_cursor = 2;
+  uint32 initial_credit = 3;
+  bool durable = 4;
+}
+
+message StreamInput {
+  bytes payload = 1;
+  string content_type = 2;
+}
+
+message StreamCredit {
+  uint32 amount = 1;
+}
+
+message StreamAck {
+  uint64 sequence = 1;
+}
+
+message StreamCancel {
+  string reason = 1;
+}
+
+message StreamEvent {
+  oneof event {
+    StreamOpened opened = 1;
+    StreamItem item = 2;
+    StreamCompleted completed = 3;
+    ErrorEnvelope error = 4;
+  }
+}
+
+message StreamOpened {
+  string stream_id = 1;
+  uint64 cursor = 2;
+}
+
+message StreamItem {
+  string stream_id = 1;
+  uint64 sequence = 2;
+  uint64 cursor = 3;
+  bytes payload = 4;
+  string content_type = 5;
+  bool final = 6;
+  string checksum = 7;
+}
+
+message StreamCompleted {
+  uint64 cursor = 1;
+}
+
+message WorkerActivationFrame {
+  oneof payload {
+    WorkerHello hello = 1;
+    Activation activation = 2;
+    ActivationCompletion completion = 3;
+    ActivationReceipt receipt = 4;
+    FlowControl flow_control = 5;
+    ErrorEnvelope error = 6;
+    WorkerHeartbeat heartbeat = 7;
+    WorkerGoodbye goodbye = 8;
+    ActivationCancel cancel = 9;
+    WorkerCredentialRenewal credential_renewal = 10;
+  }
+}
+
+// Sent only to workers advertising flektor.worker.credential-renewal.v1.
+// Absence of the deadline cancels a previously announced renewal. The relative delay
+// uses the Host clock, so worker wall-clock skew does not postpone renewal.
+message WorkerCredentialRenewal {
+  optional int64 next_not_after_unix_ms = 1;
+  uint64 renew_after_ms = 2;
+}
+
+message ActivateWorkloadRequest {
+  bytes task = 1;
+  string queue = 2;
+  string worker_id = 3;
+  uint64 deadline_ms = 4;
+  string request_id = 5;
+  string correlation_id = 6;
+  string idempotency_key = 7;
+  uint32 attempt = 8;
+  string manifest_digest = 9;
+  repeated string required_capabilities = 10;
+  repeated string required_ports = 11;
+  string activation_id = 12;
+}
+
+message ActivateWorkloadResponse {
+  string lease_token = 1;
+  uint64 fence = 2;
+  bytes result = 3;
+  ErrorEnvelope error = 4;
+  string activation_id = 5;
+  uint32 delivery_attempt = 6;
+  string idempotency_key = 7;
+}
+
+message WorkerHeartbeat {
+  string worker_id = 1;
+  uint32 available_slots = 2;
+  bool draining = 3;
+  string worker_instance_id = 4;
+  string session_id = 5;
+  repeated WorkerActivationReference active_leases = 6;
+  string active_leases_digest = 7;
+}
+
+message WorkerGoodbye {
+  string worker_id = 1;
+  string reason = 2;
+  string worker_instance_id = 3;
+  string session_id = 4;
+}
+
+message ActivationCancel {
+  string lease_token = 1;
+  uint64 fence = 2;
+  string reason = 3;
+  string activation_id = 4;
+}
+
+message WorkerHello {
+  string worker_id = 1;
+  string build_id = 2;
+  repeated string capabilities = 3;
+  uint32 available_slots = 4;
+  repeated string queues = 5;
+  uint32 protocol_min = 6;
+  uint32 protocol_max = 7;
+  bytes operator_manifests_json = 8;
+  bytes workflow_manifests_json = 9;
+  bool draining = 10;
+  repeated string ports = 11;
+  string worker_instance_id = 12;
+  string session_id = 13;
+  repeated WorkerActivationReference reconnect_manifest = 14;
+  string contract_digest = 15;
+  optional string deployment = 16;
+}
+
+message WorkerActivationReference {
+  string activation_id = 1;
+  string lease_token = 2;
+  uint64 fence = 3;
+}
+
+message Activation {
+  string lease_token = 1;
+  bytes task = 2;
+  uint64 fence = 3;
+  string activation_id = 4;
+  uint32 delivery_attempt = 5;
+  string idempotency_key = 6;
+  int64 lease_expires_at_ms = 7;
+}
+
+message ActivationCompletion {
+  string lease_token = 1;
+  uint64 fence = 2;
+  bytes result = 3;
+  ErrorEnvelope error = 4;
+  string activation_id = 5;
+  string session_id = 6;
+}
+
+message ActivationReceipt {
+  string lease_token = 1;
+  bool accepted = 2;
+  ErrorEnvelope error = 3;
+  string activation_id = 4;
+  string session_id = 5;
+  uint64 fence = 6;
+}
+
+message FlowControl {
+  uint32 available_slots = 1;
+}
+
+message ErrorEnvelope {
+  string code = 1;
+  string phase = 2;
+  string message = 3;
+  bool retryable = 4;
+  bool terminal = 5;
+  optional string node = 6;
+  string typed_details_json = 7;
+  string error_contract_version = 8;
+  optional string correlation_id = 9;
+  string scope = 10;
+  string category = 11;
+  optional bool pausable = 12;
+  optional string origin_namespace = 13;
+  optional string origin_code = 14;
+}
+
+message CapabilitiesRequest {}
+
+message EngineCapabilities {
+  string protocol = 1;
+  string version = 2;
+  repeated string features = 3;
+  repeated string operators = 4;
+  repeated string operations = 5;
+  repeated string ports = 6;
+  repeated string modules = 7;
+}
+
+message NegotiateRequest {
+  uint32 client_min_version = 1;
+  uint32 client_max_version = 2;
+  repeated string capabilities = 3;
+  bool handshake = 4;
+  string contract_digest = 5;
+  string product_version = 6;
+  string error_contract_version = 7;
+}
+
+message SemanticDecisionDescriptor {
+  string key = 1;
+  string value_type = 2;
+}
+
+message NegotiateResponse {
+  uint32 version = 1;
+  repeated string capabilities = 2;
+  string protocol = 3;
+  string contract_digest = 4;
+  string product_version = 5;
+  string error_contract_version = 6;
+  string feature_decision_catalog_digest = 7;
+  repeated SemanticDecisionDescriptor feature_decisions = 8;
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1;
+  string version = 2;
+  string message = 3;
+}

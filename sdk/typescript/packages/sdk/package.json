@@ -1,0 +1,107 @@
+{
+  "name": "@flektor-io/sdk",
+  "version": "0.1.0",
+  "private": false,
+  "description": "TypeScript SDK for Flektor workflows and infrastructure integrations",
+  "license": "MIT",
+  "repository": "https://github.com/flektor-io/flektor",
+  "homepage": "https://github.com/flektor-io/flektor",
+  "bugs": {
+    "email": "dylanbarbona97@gmail.com"
+  },
+  "type": "module",
+  "bin": {
+    "flektor": "./dist/bin/flektor.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./nestjs": {
+      "types": "./dist/nestjs.d.ts",
+      "import": "./dist/nestjs.js",
+      "require": "./dist/nestjs.cjs"
+    },
+    "./code": {
+      "types": "./dist/code.d.ts",
+      "import": "./dist/code.js",
+      "require": "./dist/code.cjs"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "import": "./dist/runtime.js",
+      "require": "./dist/runtime.cjs"
+    },
+    "./connect": {
+      "types": "./dist/connect.d.ts",
+      "import": "./dist/connect.js",
+      "require": "./dist/connect.cjs"
+    },
+    "./plugins": {
+      "types": "./dist/plugins.d.ts",
+      "import": "./dist/plugins.js",
+      "require": "./dist/plugins.cjs"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js",
+      "require": "./dist/testing.cjs"
+    },
+    "./unstable/authoring": {
+      "types": "./dist/unstable/authoring.d.ts",
+      "import": "./dist/unstable/authoring.js",
+      "require": "./dist/unstable/authoring.cjs"
+    }
+  },
+  "files": [
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.txt",
+    "dist"
+  ],
+  "scripts": {
+    "build": "bun ../../scripts/generate-decision-table-wasm.ts && bun run --cwd ../plugin-api build && bun run --cwd ../nestjs build && bunx --no-install --bun tsdown && bun ../../scripts/package-wasm.ts sdk && bun ../../scripts/package-native-host.ts",
+    "build:native-host": "bun ../../scripts/package-native-host.ts",
+    "test": "bun test --preload ../../scripts/test-engine-preload.ts",
+    "typecheck": "bunx --no-install --bun tsc -p tsconfig.json",
+    "playground": "bun run ../../examples/playground.ts"
+  },
+  "dependencies": {
+    "@flektor-io/kernel": "^0.1.0",
+    "@bufbuild/protobuf": "^2.5.2",
+    "@connectrpc/connect": "^2.0.2",
+    "@connectrpc/connect-node": "^2.0.2",
+    "koffi": "~3.3.8"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "peerDependenciesMeta": {
+    "@nestjs/common": {
+      "optional": true
+    },
+    "@nestjs/core": {
+      "optional": true
+    },
+    "reflect-metadata": {
+      "optional": true
+    },
+    "rxjs": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@bufbuild/protobuf": "^2.17.0",
+    "@connectrpc/connect": "^2.3.0",
+    "@connectrpc/connect-node": "^2.3.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  }
+}

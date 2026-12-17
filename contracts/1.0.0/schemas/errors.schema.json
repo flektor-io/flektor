@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/errors.schema.json",
+  "type": "object",
+  "required": ["version", "errors"],
+  "properties": {
+    "version": {"const": "1.0.0"},
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["scope", "code", "category", "retryable", "terminal", "pausable", "since", "description", "recommendedAction"],
+        "properties": {
+          "scope": {"enum": ["engine", "sdk"]},
+          "code": {"type": "string", "minLength": 1},
+          "category": {
+            "enum": ["validation", "unavailable", "conflict", "timeout", "retry", "cancelled", "rejected", "internal"]
+          },
+          "retryable": {"type": "boolean"},
+          "terminal": {"type": "boolean"},
+          "pausable": {"type": "boolean"},
+          "since": {
+            "type": "object",
+            "required": ["major", "minor"],
+            "properties": {
+              "major": {"type": "integer", "minimum": 1},
+              "minor": {"type": "integer", "minimum": 0}
+            },
+            "additionalProperties": false
+          },
+          "description": {"type": "string", "minLength": 1},
+          "recommendedAction": {"type": "string", "minLength": 1},
+          "detailsSchema": {"type": "object"}
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false
+}

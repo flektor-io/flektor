@@ -1,0 +1,120 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flektor-typescript-service
+  labels:
+    app.kubernetes.io/name: flektor-typescript-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: flektor-typescript-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: flektor-typescript-service
+    spec:
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: service
+          image: flektor-typescript-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "3000"
+            - name: FLEKTOR_ORGANIZATION
+              value: acme
+            - name: FLEKTOR_PROJECT
+              value: decisions
+            - name: FLEKTOR_ENVIRONMENT
+              value: production
+            - name: FLEKTOR_SERVICE_DRAIN_TIMEOUT_MS
+              value: "10000"
+            - name: FLEKTOR_CACHE_DIR
+              value: /var/cache/flektor
+            - name: FLEKTOR_NATIVE_RUNTIME_ASSET_DIR
+              value: /opt/flektor/runtime
+            - name: FLEKTOR_DISABLE_NATIVE_RUNTIME_DOWNLOAD
+              value: "1"
+            - name: FLEKTOR_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: flektor-service-secrets
+                  key: bearer-token
+          resources:
+            # PERF-10 WP10 reference: docs/analysis/measurements/2026-12-02-perf-10-wp10-reference-cell.md
+            # Its 2-vCPU/4-GiB and 4-vCPU/8-GiB cells are starting references only.
+            # The benchmark missed its adoption target; these values are not capacity guarantees.
+            requests:
+              cpu: "2"
+              memory: 4Gi
+            limits:
+              cpu: "4"
+              memory: 8Gi
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              exec:
+                command: ["node", "-e", "setTimeout(() => process.exit(0), 5000)"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: flektor-cache
+              mountPath: /var/cache/flektor
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: flektor-cache
+          emptyDir:
+            sizeLimit: 512Mi
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flektor-typescript-service
+spec:
+  selector:
+    app.kubernetes.io/name: flektor-typescript-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

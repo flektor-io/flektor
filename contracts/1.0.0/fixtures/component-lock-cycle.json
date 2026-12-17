@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "resolverVersion": "1.0.0",
+  "projectDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "runtime": {
+    "version": "1.0.0",
+    "profile": "runtime",
+    "abi": "1.0.0",
+    "contract": "1.0.0"
+  },
+  "targets": [
+    "x86_64-unknown-linux-gnu"
+  ],
+  "packages": [
+    {
+      "id": "alpha",
+      "registry": "official",
+      "version": "1.0.0",
+      "target": "x86_64-unknown-linux-gnu",
+      "mode": "native",
+      "url": "https://registry.example.invalid/alpha.tar.zst",
+      "bytes": 1024,
+      "archiveSha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "entrypoint": "bin/alpha",
+      "entrypointSha256": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "descriptorDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "dependencies": [
+        "beta@1.0.0#x86_64-unknown-linux-gnu"
+      ],
+      "signedMetadata": {
+        "keyId": "official-v1",
+        "payloadDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+      },
+      "sequence": 1,
+      "grantsDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "consentRef": "official:alpha@1:sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    },
+    {
+      "id": "beta",
+      "registry": "official",
+      "version": "1.0.0",
+      "target": "x86_64-unknown-linux-gnu",
+      "mode": "native",
+      "url": "https://registry.example.invalid/beta.tar.zst",
+      "bytes": 1024,
+      "archiveSha256": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "entrypoint": "bin/beta",
+      "entrypointSha256": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+      "descriptorDigest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+      "dependencies": [
+        "alpha@1.0.0#x86_64-unknown-linux-gnu"
+      ],
+      "signedMetadata": {
+        "keyId": "official-v1",
+        "payloadDigest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+        "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+      },
+      "sequence": 1,
+      "grantsDigest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+      "consentRef": "official:beta@1:sha256:6666666666666666666666666666666666666666666666666666666666666666"
+    }
+  ]
+}

@@ -1,0 +1,7078 @@
+{
+  "schemaVersion": 1,
+  "bpmn": {
+    "status": "ignored",
+    "reason": "PRD-50 is not implemented; add BPMN cases when its parser exists."
+  },
+  "cases": [
+    {
+      "id": "graph-unknown-entry",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "USER_VALUE_SENTINEL",
+          "entry": [
+            "missing"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "unknown_entry",
+          "severity": "error",
+          "node": "missing",
+          "field": "workflow.entry[0]",
+          "path": "workflow.entry[0]",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The local preflight does not guarantee the Core path format for semantic authoring diagnostics."
+        }
+      },
+      "strict": true
+    },
+    {
+      "id": "graph-duplicate-node-id",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "orders",
+          "entry": [
+            "duplicate"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "duplicate",
+            "operation": "core.mapping",
+            "input": {}
+          },
+          {
+            "id": "duplicate",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "duplicate_node_id",
+          "severity": "error",
+          "node": "duplicate",
+          "field": "id",
+          "path": "nodes[1].id",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The local preflight reports this code with a JSON Pointer path rather than the Core authoring path."
+        }
+      },
+      "strict": true
+    },
+    {
+      "id": "graph-missing-workflow-id",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "missing_workflow_id",
+          "severity": "error",
+          "node": null,
+          "field": "workflow.id",
+          "path": "workflow.id",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The local preflight uses SDK-specific codes and does not promise Core diagnostic parity."
+        }
+      },
+      "strict": true
+    },
+    {
+      "id": "code-invalid-manifest",
+      "module": "code",
+      "input": {
+        "workflowId": "orders",
+        "codeVersion": "not-semver",
+        "entrypoint": "run"
+      },
+      "expected": [
+        {
+          "code": "CODE_WORKER_INVALID",
+          "severity": "error",
+          "node": null,
+          "field": null,
+          "path": null,
+          "suggestion": false
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "Code registration exposes a typed error and does not expose diagnostics with source locations."
+        }
+      }
+    },
+    {
+      "id": "bpmn-awaits-prd-50",
+      "module": "bpmn",
+      "input": {},
+      "expected": [],
+      "ignoredReason": "PRD-50 has not introduced a BPMN parser or diagnostic owner."
+    },
+    {
+      "id": "graph-authoring-common-diagnostics",
+      "module": "graph",
+      "input": {
+        "apiVersion": "0.9.0",
+        "workflow": {
+          "id": "",
+          "entry": [],
+          "maxFanOut": 0,
+          "queue": "",
+          "placement": {
+            "requiredLabels": {
+              "": ""
+            }
+          }
+        },
+        "nodes": [
+          {
+            "id": "",
+            "operation": "",
+            "compensateWith": "",
+            "placement": {
+              "requiredLabels": {
+                "": ""
+              }
+            },
+            "dispatch": {
+              "capabilities": [
+                ""
+              ]
+            },
+            "retry": {
+              "profile": "missing"
+            },
+            "input": {
+              "export": {
+                "from": "bad",
+                "nodes": [
+                  {},
+                  {
+                    "id": "missing",
+                    "from": "bad"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "duplicate",
+            "operation": "core.http_request",
+            "input": {
+              "response": {
+                "mode": "envelope"
+              }
+            }
+          },
+          {
+            "id": "duplicate",
+            "operation": "core.mapping",
+            "input": {
+              "export": {
+                "nodes": []
+              }
+            }
+          },
+          {
+            "id": "error_handler",
+            "operation": "core.mapping",
+            "input": {
+              "terminal": true
+            }
+          }
+        ],
+        "consts": [
+          {
+            "one": 1,
+            "two": 2
+          },
+          {
+            "value": 1
+          },
+          {
+            "value": 2
+          }
+        ],
+        "lets": [
+          {
+            "first": "@let.future"
+          },
+          {
+            "future": 1
+          },
+          {
+            "duplicate": 1
+          },
+          {
+            "duplicate": 2
+          },
+          {
+            "last": "@let.unknown"
+          },
+          {
+            "invalidOne": 1,
+            "invalidTwo": 2
+          }
+        ],
+        "includes": [
+          {
+            "ref": "",
+            "bring": [
+              "consts",
+              "consts"
+            ]
+          },
+          {
+            "ref": "missing",
+            "bring": [
+              "consts"
+            ]
+          }
+        ],
+        "tools": {
+          "expected": "other@1.0.0#sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "retryProfiles": {
+          "bad": {
+            "maxAttempts": 0,
+            "backoffMs": 0
+          }
+        },
+        "edges": [
+          {
+            "from": {
+              "node": "ghost"
+            },
+            "to": {
+              "any": []
+            }
+          },
+          {
+            "from": {
+              "node": "start"
+            },
+            "to": {
+              "any": [
+                {
+                  "node": "duplicate",
+                  "weight": 1
+                },
+                "error_handler"
+              ]
+            }
+          },
+          {
+            "from": {
+              "node": "start"
+            },
+            "to": {
+              "any": [
+                {
+                  "node": "duplicate",
+                  "weight": 1
+                },
+                {
+                  "node": "error_handler",
+                  "weight": 0,
+                  "when": {
+                    "$eq": [
+                      1,
+                      1
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "from": {
+              "node": "start"
+            },
+            "to": "error_handler",
+            "on": "succeeded"
+          },
+          {
+            "from": {
+              "node": "start"
+            },
+            "to": "duplicate",
+            "on": "succeeded"
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "unsupported_api_version",
+          "severity": "error",
+          "node": null,
+          "field": "apiVersion",
+          "path": "apiVersion",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_const",
+          "severity": "error",
+          "node": null,
+          "field": "consts[0]",
+          "path": "consts[0]",
+          "suggestion": true
+        },
+        {
+          "code": "duplicate_const",
+          "severity": "error",
+          "node": null,
+          "field": "consts[2]",
+          "path": "consts[2]",
+          "suggestion": true
+        },
+        {
+          "code": "unknown_edge_endpoint",
+          "severity": "error",
+          "node": "ghost",
+          "field": "node",
+          "path": "edges[0].from.node",
+          "suggestion": true
+        },
+        {
+          "code": "edge_leaf_invalid",
+          "severity": "error",
+          "node": null,
+          "field": "any",
+          "path": "edges[0].to.any",
+          "suggestion": true
+        },
+        {
+          "code": "out_overlap",
+          "severity": "error",
+          "node": null,
+          "field": "when",
+          "path": "edges[1].any[1].when",
+          "suggestion": true
+        },
+        {
+          "code": "unknown_edge_endpoint",
+          "severity": "error",
+          "node": "start",
+          "field": "node",
+          "path": "edges[1].from.node",
+          "suggestion": true
+        },
+        {
+          "code": "weighted_incomplete",
+          "severity": "error",
+          "node": null,
+          "field": "to",
+          "path": "edges[1].to",
+          "suggestion": true
+        },
+        {
+          "code": "weighted_on_non_menu",
+          "severity": "error",
+          "node": null,
+          "field": "weight",
+          "path": "edges[1].to.any[0].weight",
+          "suggestion": true
+        },
+        {
+          "code": "unknown_edge_endpoint",
+          "severity": "error",
+          "node": "start",
+          "field": "node",
+          "path": "edges[2].from.node",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_weight",
+          "severity": "error",
+          "node": null,
+          "field": "weight",
+          "path": "edges[2].to.any[1].weight",
+          "suggestion": true
+        },
+        {
+          "code": "unknown_edge_endpoint",
+          "severity": "error",
+          "node": "start",
+          "field": "node",
+          "path": "edges[3].from.node",
+          "suggestion": true
+        },
+        {
+          "code": "unknown_edge_endpoint",
+          "severity": "error",
+          "node": "start",
+          "field": "node",
+          "path": "edges[4].from.node",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_include",
+          "severity": "error",
+          "node": null,
+          "field": "includes[0]",
+          "path": "includes[0]",
+          "suggestion": true
+        },
+        {
+          "code": "let_forward_reference",
+          "severity": "error",
+          "node": null,
+          "field": "first",
+          "path": "lets[0].first",
+          "suggestion": true
+        },
+        {
+          "code": "duplicate_let",
+          "severity": "error",
+          "node": null,
+          "field": "duplicate",
+          "path": "lets[3].duplicate",
+          "suggestion": true
+        },
+        {
+          "code": "unknown_let",
+          "severity": "error",
+          "node": null,
+          "field": "last",
+          "path": "lets[4].last",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_compensation",
+          "severity": "error",
+          "node": null,
+          "field": "compensateWith",
+          "path": "nodes[0].compensateWith",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_node_dispatch",
+          "severity": "error",
+          "node": null,
+          "field": "dispatch",
+          "path": "nodes[0].dispatch",
+          "suggestion": true
+        },
+        {
+          "code": "missing_node_id",
+          "severity": "error",
+          "node": null,
+          "field": "id",
+          "path": "nodes[0].id",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_export",
+          "severity": "error",
+          "node": null,
+          "field": "from",
+          "path": "nodes[0].input.export.from",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_export",
+          "severity": "error",
+          "node": null,
+          "field": "nodes[0]",
+          "path": "nodes[0].input.export.nodes[0]",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_export",
+          "severity": "error",
+          "node": null,
+          "field": "from",
+          "path": "nodes[0].input.export.nodes[1].from",
+          "suggestion": true
+        },
+        {
+          "code": "unknown_export_node",
+          "severity": "error",
+          "node": "missing",
+          "field": "id",
+          "path": "nodes[0].input.export.nodes[1].id",
+          "suggestion": true
+        },
+        {
+          "code": "missing_operation",
+          "severity": "error",
+          "node": null,
+          "field": "operation",
+          "path": "nodes[0].operation",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_worker_selector",
+          "severity": "error",
+          "node": null,
+          "field": "placement",
+          "path": "nodes[0].placement",
+          "suggestion": true
+        },
+        {
+          "code": "unknown_retry_profile",
+          "severity": "error",
+          "node": "missing",
+          "field": "profile",
+          "path": "nodes[0].retry.profile",
+          "suggestion": true
+        },
+        {
+          "code": "duplicate_node_id",
+          "severity": "error",
+          "node": "duplicate",
+          "field": "id",
+          "path": "nodes[2].id",
+          "suggestion": true
+        },
+        {
+          "code": "http_edges_incomplete",
+          "severity": "error",
+          "node": null,
+          "field": "operation",
+          "path": "nodes[duplicate].operation",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_retry_profile",
+          "severity": "error",
+          "node": null,
+          "field": "retryProfiles[bad]",
+          "path": "retryProfiles[bad]",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_tool_pin",
+          "severity": "error",
+          "node": null,
+          "field": "tools[expected]",
+          "path": "tools[expected]",
+          "suggestion": true
+        },
+        {
+          "code": "missing_entry",
+          "severity": "error",
+          "node": null,
+          "field": "entry",
+          "path": "workflow.entry",
+          "suggestion": true
+        },
+        {
+          "code": "missing_workflow_id",
+          "severity": "error",
+          "node": null,
+          "field": "id",
+          "path": "workflow.id",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_defer_fan_out",
+          "severity": "error",
+          "node": null,
+          "field": "maxFanOut",
+          "path": "workflow.maxFanOut",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_worker_selector",
+          "severity": "error",
+          "node": null,
+          "field": "placement",
+          "path": "workflow.placement",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_named_queue",
+          "severity": "error",
+          "node": null,
+          "field": "queue",
+          "path": "workflow.queue",
+          "suggestion": true
+        },
+        {
+          "code": "duplicate_include_section",
+          "severity": "error",
+          "node": null,
+          "field": "bring",
+          "path": "includes[0].bring",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_let",
+          "severity": "error",
+          "node": null,
+          "field": "lets[5]",
+          "path": "lets[5]",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      }
+    },
+    {
+      "id": "graph-invalid-json",
+      "module": "graph",
+      "input": {},
+      "strict": true,
+      "expected": [
+        {
+          "code": "invalid_json",
+          "severity": "error",
+          "node": null,
+          "field": null,
+          "path": "$",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "rawInput": "{"
+    },
+    {
+      "id": "graph-invalid-document",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": "invalid",
+        "nodes": []
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "invalid_document",
+          "severity": "error",
+          "node": null,
+          "field": null,
+          "path": "$",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      }
+    },
+    {
+      "id": "graph-document-too-large",
+      "module": "graph",
+      "input": {},
+      "strict": true,
+      "expected": [
+        {
+          "code": "document_too_large",
+          "severity": "error",
+          "node": null,
+          "field": null,
+          "path": "$",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "resourceLimits": {
+        "maxDocumentBytes": 1
+      }
+    },
+    {
+      "id": "graph-document-too-deep",
+      "module": "graph",
+      "input": {
+        "a": {
+          "b": {
+            "c": 1
+          }
+        }
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "document_too_deep",
+          "severity": "error",
+          "node": null,
+          "field": null,
+          "path": "$",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "resourceLimits": {
+        "maxJsonDepth": 2
+      }
+    },
+    {
+      "id": "graph-triggers-removed",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "legacy",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "triggers": {}
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "triggers_removed",
+          "severity": "error",
+          "node": null,
+          "field": "triggers",
+          "path": "nodes[0].triggers",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      }
+    },
+    {
+      "id": "graph-too-many-nodes",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "bounds",
+          "entry": [
+            "one"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "one",
+            "operation": "core.mapping",
+            "input": {}
+          },
+          {
+            "id": "two",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "too_many_nodes",
+          "severity": "error",
+          "node": null,
+          "field": null,
+          "path": "$",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "resourceLimits": {
+        "maxNodes": 1
+      }
+    },
+    {
+      "id": "graph-too-many-edges",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "bounds",
+          "entry": [
+            "one"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "one",
+            "operation": "core.mapping",
+            "input": {}
+          },
+          {
+            "id": "two",
+            "operation": "core.mapping",
+            "input": {}
+          },
+          {
+            "id": "three",
+            "operation": "core.mapping",
+            "input": {}
+          },
+          {
+            "id": "four",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "all": [
+                "one",
+                "two"
+              ]
+            },
+            "to": {
+              "all": [
+                "three",
+                "four"
+              ]
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "too_many_edges",
+          "severity": "error",
+          "node": null,
+          "field": null,
+          "path": "$",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "resourceLimits": {
+        "maxEdges": 1
+      }
+    },
+    {
+      "id": "graph-defer-and-handler-diagnostics",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "defer-handlers",
+          "entry": [
+            "start"
+          ],
+          "maxFanOut": 1
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "defers": [
+          {
+            "id": "defer",
+            "target": {
+              "type": "workflowRun",
+              "workflowId": "child",
+              "version": "1.0.0"
+            },
+            "runOn": [
+              "success"
+            ],
+            "input": {
+              "expression": "literal",
+              "value": {}
+            },
+            "idempotency": {
+              "expression": "literal",
+              "value": "key"
+            },
+            "maxDepth": 1
+          },
+          {
+            "id": "defer",
+            "target": {
+              "type": "workflowRun",
+              "workflowId": "child",
+              "version": "1.0.0"
+            },
+            "runOn": [
+              "success"
+            ],
+            "input": {
+              "expression": "literal",
+              "value": {}
+            },
+            "idempotency": {
+              "expression": "literal",
+              "value": "key"
+            },
+            "maxDepth": 0
+          }
+        ],
+        "handlers": [
+          {
+            "kind": "query",
+            "name": "",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "signal",
+            "name": "signal",
+            "node": "missing",
+            "payload": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "signal",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "defer_fan_out_limit_exceeded",
+          "severity": "error",
+          "node": null,
+          "field": "defers",
+          "path": "defers",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_defer",
+          "severity": "error",
+          "node": null,
+          "field": "defers[1]",
+          "path": "defers[1]",
+          "suggestion": true
+        },
+        {
+          "code": "duplicate_defer_id",
+          "severity": "error",
+          "node": null,
+          "field": "id",
+          "path": "defers[1].id",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_message_handler",
+          "severity": "error",
+          "node": null,
+          "field": "handlers[0]",
+          "path": "handlers[0]",
+          "suggestion": true
+        },
+        {
+          "code": "invalid_signal_handler_node",
+          "severity": "error",
+          "node": "signal: missing",
+          "field": "node",
+          "path": "handlers[1].node",
+          "suggestion": true
+        },
+        {
+          "code": "duplicate_message_handler",
+          "severity": "error",
+          "node": null,
+          "field": "name",
+          "path": "handlers[2].name",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "graph-resolved-include-diagnostics",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "includes",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "includes": [
+          {
+            "ref": "a",
+            "bring": [
+              "consts",
+              "retryProfiles",
+              "sensitiveData"
+            ]
+          },
+          {
+            "ref": "b",
+            "bring": [
+              "consts",
+              "retryProfiles",
+              "sensitiveData"
+            ]
+          },
+          {
+            "ref": "missing",
+            "bring": [
+              "consts"
+            ]
+          }
+        ]
+      },
+      "resolvedIncludes": {
+        "a": {
+          "apiVersion": "1.0.0",
+          "workflow": {
+            "id": "a",
+            "entry": [],
+            "sensitiveData": [
+              "secret"
+            ]
+          },
+          "nodes": [],
+          "consts": [
+            {
+              "shared": "a"
+            }
+          ],
+          "retryProfiles": {
+            "shared": {
+              "maxAttempts": 1,
+              "backoffMs": 1
+            }
+          }
+        },
+        "b": {
+          "apiVersion": "1.0.0",
+          "workflow": {
+            "id": "b",
+            "entry": [],
+            "sensitiveData": [
+              "secret"
+            ]
+          },
+          "nodes": [],
+          "consts": [
+            {
+              "shared": "b"
+            }
+          ],
+          "retryProfiles": {
+            "shared": {
+              "maxAttempts": 1,
+              "backoffMs": 1
+            }
+          }
+        }
+      },
+      "mergeIncludes": true,
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "duplicate_included_const",
+          "severity": "error",
+          "node": null,
+          "field": "shared",
+          "path": "includes[1].consts.shared",
+          "suggestion": true
+        },
+        {
+          "code": "duplicate_included_retry_profile",
+          "severity": "error",
+          "node": null,
+          "field": "shared",
+          "path": "includes[1].retryProfiles.shared",
+          "suggestion": true
+        },
+        {
+          "code": "duplicate_included_sensitive_data",
+          "severity": "error",
+          "node": null,
+          "field": "secret",
+          "path": "includes[1].sensitiveData.secret",
+          "suggestion": true
+        },
+        {
+          "code": "unknown_include",
+          "severity": "error",
+          "node": null,
+          "field": "ref",
+          "path": "includes[2].ref",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "graph-handler-limit-diagnostic",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "handlers",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "handlers": [
+          {
+            "kind": "query",
+            "name": "handler-0",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-1",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-2",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-3",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-4",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-5",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-6",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-7",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-8",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-9",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-10",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-11",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-12",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-13",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-14",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-15",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-16",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-17",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-18",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-19",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-20",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-21",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-22",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-23",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-24",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-25",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-26",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-27",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-28",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-29",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-30",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-31",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-32",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-33",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-34",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-35",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-36",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-37",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-38",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-39",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-40",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-41",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-42",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-43",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-44",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-45",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-46",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-47",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-48",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-49",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-50",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-51",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-52",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-53",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-54",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-55",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-56",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-57",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-58",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-59",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-60",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-61",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-62",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-63",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-64",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-65",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-66",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-67",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-68",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-69",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-70",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-71",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-72",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-73",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-74",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-75",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-76",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-77",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-78",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-79",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-80",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-81",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-82",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-83",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-84",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-85",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-86",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-87",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-88",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-89",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-90",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-91",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-92",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-93",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-94",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-95",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-96",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-97",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-98",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-99",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-100",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-101",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-102",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-103",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-104",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-105",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-106",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-107",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-108",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-109",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-110",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-111",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-112",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-113",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-114",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-115",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-116",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-117",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-118",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-119",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-120",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-121",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-122",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-123",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-124",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-125",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-126",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-127",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-128",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-129",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-130",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-131",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-132",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-133",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-134",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-135",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-136",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-137",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-138",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-139",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-140",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-141",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-142",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-143",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-144",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-145",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-146",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-147",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-148",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-149",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-150",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-151",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-152",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-153",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-154",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-155",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-156",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-157",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-158",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-159",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-160",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-161",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-162",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-163",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-164",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-165",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-166",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-167",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-168",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-169",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-170",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-171",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-172",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-173",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-174",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-175",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-176",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-177",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-178",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-179",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-180",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-181",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-182",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-183",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-184",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-185",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-186",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-187",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-188",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-189",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-190",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-191",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-192",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-193",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-194",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-195",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-196",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-197",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-198",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-199",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-200",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-201",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-202",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-203",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-204",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-205",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-206",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-207",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-208",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-209",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-210",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-211",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-212",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-213",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-214",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-215",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-216",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-217",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-218",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-219",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-220",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-221",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-222",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-223",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-224",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-225",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-226",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-227",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-228",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-229",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-230",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-231",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-232",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-233",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-234",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-235",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-236",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-237",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-238",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-239",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-240",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-241",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-242",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-243",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-244",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-245",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-246",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-247",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-248",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-249",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-250",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-251",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-252",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-253",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-254",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-255",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          },
+          {
+            "kind": "query",
+            "name": "handler-256",
+            "result": {
+              "expression": "literal",
+              "value": {}
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "message_handler_limit_exceeded",
+          "severity": "error",
+          "node": null,
+          "field": "handlers",
+          "path": "handlers",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "graph-missing-event-catalog",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "events",
+          "entry": [
+            "start"
+          ],
+          "invocationTriggers": [
+            {
+              "id": "trigger",
+              "source": {
+                "source": "event",
+                "name": "orders.created"
+              },
+              "target": {
+                "type": "workflowRun",
+                "workflowId": "child",
+                "version": "1.0.0"
+              },
+              "input": {
+                "expression": "literal",
+                "value": {}
+              },
+              "idempotency": {
+                "expression": "literal",
+                "value": "key"
+              }
+            }
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ]
+      },
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "missing_event_catalog",
+          "severity": "error",
+          "node": "orders.created",
+          "field": "source.name",
+          "path": "workflow.invocationTriggers[0].source.name",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "graph-unknown-event",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "events",
+          "entry": [
+            "start"
+          ],
+          "invocationTriggers": [
+            {
+              "id": "trigger",
+              "source": {
+                "source": "event",
+                "name": "orders.created"
+              },
+              "target": {
+                "type": "workflowRun",
+                "workflowId": "child",
+                "version": "1.0.0"
+              },
+              "input": {
+                "expression": "literal",
+                "value": {}
+              },
+              "idempotency": {
+                "expression": "literal",
+                "value": "key"
+              }
+            }
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "eventCatalog": {
+          "revision": "v1",
+          "events": {}
+        }
+      },
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "unknown_event",
+          "severity": "error",
+          "node": null,
+          "field": "source.name",
+          "path": "workflow.invocationTriggers[0].source.name",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "graph-invalid-event-catalog-component",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "events",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "eventCatalog": {
+          "revision": "",
+          "events": {}
+        }
+      },
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "invalid_event_catalog_component",
+          "severity": "error",
+          "node": null,
+          "field": "eventCatalog",
+          "path": "eventCatalog",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "graph-unsupported-event-schema",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "events",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "eventCatalog": {
+          "revision": "v1",
+          "events": {
+            "orders.created": {
+              "name": "orders.created",
+              "schema": {
+                "type": "not-a-supported-schema"
+              }
+            }
+          }
+        }
+      },
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "unsupported_event_schema",
+          "severity": "error",
+          "node": null,
+          "field": "eventCatalog",
+          "path": "eventCatalog",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "graph-event-name-mismatch",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "events",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "eventCatalog": {
+          "revision": "v1",
+          "events": {
+            "orders.created": {
+              "name": "orders.renamed",
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "event_name_mismatch",
+          "severity": "error",
+          "node": null,
+          "field": "eventCatalog",
+          "path": "eventCatalog",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "graph-event-catalog-limit",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "events",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "eventCatalog": {
+          "revision": "v1",
+          "events": {
+            "event-0": {
+              "name": "event-0",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-1": {
+              "name": "event-1",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-2": {
+              "name": "event-2",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-3": {
+              "name": "event-3",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-4": {
+              "name": "event-4",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-5": {
+              "name": "event-5",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-6": {
+              "name": "event-6",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-7": {
+              "name": "event-7",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-8": {
+              "name": "event-8",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-9": {
+              "name": "event-9",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-10": {
+              "name": "event-10",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-11": {
+              "name": "event-11",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-12": {
+              "name": "event-12",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-13": {
+              "name": "event-13",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-14": {
+              "name": "event-14",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-15": {
+              "name": "event-15",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-16": {
+              "name": "event-16",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-17": {
+              "name": "event-17",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-18": {
+              "name": "event-18",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-19": {
+              "name": "event-19",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-20": {
+              "name": "event-20",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-21": {
+              "name": "event-21",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-22": {
+              "name": "event-22",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-23": {
+              "name": "event-23",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-24": {
+              "name": "event-24",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-25": {
+              "name": "event-25",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-26": {
+              "name": "event-26",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-27": {
+              "name": "event-27",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-28": {
+              "name": "event-28",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-29": {
+              "name": "event-29",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-30": {
+              "name": "event-30",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-31": {
+              "name": "event-31",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-32": {
+              "name": "event-32",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-33": {
+              "name": "event-33",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-34": {
+              "name": "event-34",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-35": {
+              "name": "event-35",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-36": {
+              "name": "event-36",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-37": {
+              "name": "event-37",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-38": {
+              "name": "event-38",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-39": {
+              "name": "event-39",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-40": {
+              "name": "event-40",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-41": {
+              "name": "event-41",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-42": {
+              "name": "event-42",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-43": {
+              "name": "event-43",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-44": {
+              "name": "event-44",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-45": {
+              "name": "event-45",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-46": {
+              "name": "event-46",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-47": {
+              "name": "event-47",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-48": {
+              "name": "event-48",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-49": {
+              "name": "event-49",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-50": {
+              "name": "event-50",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-51": {
+              "name": "event-51",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-52": {
+              "name": "event-52",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-53": {
+              "name": "event-53",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-54": {
+              "name": "event-54",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-55": {
+              "name": "event-55",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-56": {
+              "name": "event-56",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-57": {
+              "name": "event-57",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-58": {
+              "name": "event-58",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-59": {
+              "name": "event-59",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-60": {
+              "name": "event-60",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-61": {
+              "name": "event-61",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-62": {
+              "name": "event-62",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-63": {
+              "name": "event-63",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-64": {
+              "name": "event-64",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-65": {
+              "name": "event-65",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-66": {
+              "name": "event-66",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-67": {
+              "name": "event-67",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-68": {
+              "name": "event-68",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-69": {
+              "name": "event-69",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-70": {
+              "name": "event-70",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-71": {
+              "name": "event-71",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-72": {
+              "name": "event-72",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-73": {
+              "name": "event-73",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-74": {
+              "name": "event-74",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-75": {
+              "name": "event-75",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-76": {
+              "name": "event-76",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-77": {
+              "name": "event-77",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-78": {
+              "name": "event-78",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-79": {
+              "name": "event-79",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-80": {
+              "name": "event-80",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-81": {
+              "name": "event-81",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-82": {
+              "name": "event-82",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-83": {
+              "name": "event-83",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-84": {
+              "name": "event-84",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-85": {
+              "name": "event-85",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-86": {
+              "name": "event-86",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-87": {
+              "name": "event-87",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-88": {
+              "name": "event-88",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-89": {
+              "name": "event-89",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-90": {
+              "name": "event-90",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-91": {
+              "name": "event-91",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-92": {
+              "name": "event-92",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-93": {
+              "name": "event-93",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-94": {
+              "name": "event-94",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-95": {
+              "name": "event-95",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-96": {
+              "name": "event-96",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-97": {
+              "name": "event-97",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-98": {
+              "name": "event-98",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-99": {
+              "name": "event-99",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-100": {
+              "name": "event-100",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-101": {
+              "name": "event-101",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-102": {
+              "name": "event-102",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-103": {
+              "name": "event-103",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-104": {
+              "name": "event-104",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-105": {
+              "name": "event-105",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-106": {
+              "name": "event-106",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-107": {
+              "name": "event-107",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-108": {
+              "name": "event-108",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-109": {
+              "name": "event-109",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-110": {
+              "name": "event-110",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-111": {
+              "name": "event-111",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-112": {
+              "name": "event-112",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-113": {
+              "name": "event-113",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-114": {
+              "name": "event-114",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-115": {
+              "name": "event-115",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-116": {
+              "name": "event-116",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-117": {
+              "name": "event-117",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-118": {
+              "name": "event-118",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-119": {
+              "name": "event-119",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-120": {
+              "name": "event-120",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-121": {
+              "name": "event-121",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-122": {
+              "name": "event-122",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-123": {
+              "name": "event-123",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-124": {
+              "name": "event-124",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-125": {
+              "name": "event-125",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-126": {
+              "name": "event-126",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-127": {
+              "name": "event-127",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-128": {
+              "name": "event-128",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-129": {
+              "name": "event-129",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-130": {
+              "name": "event-130",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-131": {
+              "name": "event-131",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-132": {
+              "name": "event-132",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-133": {
+              "name": "event-133",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-134": {
+              "name": "event-134",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-135": {
+              "name": "event-135",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-136": {
+              "name": "event-136",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-137": {
+              "name": "event-137",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-138": {
+              "name": "event-138",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-139": {
+              "name": "event-139",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-140": {
+              "name": "event-140",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-141": {
+              "name": "event-141",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-142": {
+              "name": "event-142",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-143": {
+              "name": "event-143",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-144": {
+              "name": "event-144",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-145": {
+              "name": "event-145",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-146": {
+              "name": "event-146",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-147": {
+              "name": "event-147",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-148": {
+              "name": "event-148",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-149": {
+              "name": "event-149",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-150": {
+              "name": "event-150",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-151": {
+              "name": "event-151",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-152": {
+              "name": "event-152",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-153": {
+              "name": "event-153",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-154": {
+              "name": "event-154",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-155": {
+              "name": "event-155",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-156": {
+              "name": "event-156",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-157": {
+              "name": "event-157",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-158": {
+              "name": "event-158",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-159": {
+              "name": "event-159",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-160": {
+              "name": "event-160",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-161": {
+              "name": "event-161",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-162": {
+              "name": "event-162",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-163": {
+              "name": "event-163",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-164": {
+              "name": "event-164",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-165": {
+              "name": "event-165",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-166": {
+              "name": "event-166",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-167": {
+              "name": "event-167",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-168": {
+              "name": "event-168",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-169": {
+              "name": "event-169",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-170": {
+              "name": "event-170",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-171": {
+              "name": "event-171",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-172": {
+              "name": "event-172",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-173": {
+              "name": "event-173",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-174": {
+              "name": "event-174",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-175": {
+              "name": "event-175",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-176": {
+              "name": "event-176",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-177": {
+              "name": "event-177",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-178": {
+              "name": "event-178",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-179": {
+              "name": "event-179",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-180": {
+              "name": "event-180",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-181": {
+              "name": "event-181",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-182": {
+              "name": "event-182",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-183": {
+              "name": "event-183",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-184": {
+              "name": "event-184",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-185": {
+              "name": "event-185",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-186": {
+              "name": "event-186",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-187": {
+              "name": "event-187",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-188": {
+              "name": "event-188",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-189": {
+              "name": "event-189",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-190": {
+              "name": "event-190",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-191": {
+              "name": "event-191",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-192": {
+              "name": "event-192",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-193": {
+              "name": "event-193",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-194": {
+              "name": "event-194",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-195": {
+              "name": "event-195",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-196": {
+              "name": "event-196",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-197": {
+              "name": "event-197",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-198": {
+              "name": "event-198",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-199": {
+              "name": "event-199",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-200": {
+              "name": "event-200",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-201": {
+              "name": "event-201",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-202": {
+              "name": "event-202",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-203": {
+              "name": "event-203",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-204": {
+              "name": "event-204",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-205": {
+              "name": "event-205",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-206": {
+              "name": "event-206",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-207": {
+              "name": "event-207",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-208": {
+              "name": "event-208",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-209": {
+              "name": "event-209",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-210": {
+              "name": "event-210",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-211": {
+              "name": "event-211",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-212": {
+              "name": "event-212",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-213": {
+              "name": "event-213",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-214": {
+              "name": "event-214",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-215": {
+              "name": "event-215",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-216": {
+              "name": "event-216",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-217": {
+              "name": "event-217",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-218": {
+              "name": "event-218",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-219": {
+              "name": "event-219",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-220": {
+              "name": "event-220",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-221": {
+              "name": "event-221",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-222": {
+              "name": "event-222",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-223": {
+              "name": "event-223",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-224": {
+              "name": "event-224",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-225": {
+              "name": "event-225",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-226": {
+              "name": "event-226",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-227": {
+              "name": "event-227",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-228": {
+              "name": "event-228",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-229": {
+              "name": "event-229",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-230": {
+              "name": "event-230",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-231": {
+              "name": "event-231",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-232": {
+              "name": "event-232",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-233": {
+              "name": "event-233",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-234": {
+              "name": "event-234",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-235": {
+              "name": "event-235",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-236": {
+              "name": "event-236",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-237": {
+              "name": "event-237",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-238": {
+              "name": "event-238",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-239": {
+              "name": "event-239",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-240": {
+              "name": "event-240",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-241": {
+              "name": "event-241",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-242": {
+              "name": "event-242",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-243": {
+              "name": "event-243",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-244": {
+              "name": "event-244",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-245": {
+              "name": "event-245",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-246": {
+              "name": "event-246",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-247": {
+              "name": "event-247",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-248": {
+              "name": "event-248",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-249": {
+              "name": "event-249",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-250": {
+              "name": "event-250",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-251": {
+              "name": "event-251",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-252": {
+              "name": "event-252",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-253": {
+              "name": "event-253",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-254": {
+              "name": "event-254",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-255": {
+              "name": "event-255",
+              "schema": {
+                "type": "object"
+              }
+            },
+            "event-256": {
+              "name": "event-256",
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "event_catalog_limit_exceeded",
+          "severity": "error",
+          "node": null,
+          "field": "eventCatalog",
+          "path": "eventCatalog",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "graph-fragment-diagnostics",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "fragments",
+          "entry": [
+            "unknown-call"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "unknown-call",
+            "operation": "core.fragment",
+            "fragment": "missing"
+          },
+          {
+            "id": "conflict-call",
+            "operation": "core.mapping",
+            "fragment": "input"
+          },
+          {
+            "id": "schema-call",
+            "operation": "core.fragment",
+            "fragment": "badSchema"
+          },
+          {
+            "id": "nested-call",
+            "operation": "core.fragment",
+            "fragment": "nested"
+          },
+          {
+            "id": "expansion-call",
+            "operation": "core.fragment",
+            "fragment": "expansion",
+            "with": {
+              "id": 42
+            }
+          }
+        ],
+        "fragments": {
+          "input": {
+            "paramsSchema": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              }
+            },
+            "nodes": [
+              {
+                "id": "child",
+                "operation": "core.mapping",
+                "input": {}
+              }
+            ]
+          },
+          "badSchema": {
+            "paramsSchema": {
+              "type": "not-a-supported-schema"
+            },
+            "nodes": [
+              {
+                "id": "child",
+                "operation": "core.mapping",
+                "input": {}
+              }
+            ]
+          },
+          "nested": {
+            "paramsSchema": {
+              "type": "object"
+            },
+            "nodes": [
+              {
+                "id": "inner",
+                "operation": "core.fragment",
+                "fragment": "inner"
+              }
+            ]
+          },
+          "expansion": {
+            "paramsSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "number"
+                }
+              }
+            },
+            "nodes": [
+              {
+                "id": "@with.id",
+                "operation": "core.mapping",
+                "input": {}
+              }
+            ]
+          }
+        }
+      },
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "unknown_fragment",
+          "severity": "error",
+          "node": null,
+          "field": "fragment",
+          "path": "nodes[0].fragment",
+          "suggestion": true
+        },
+        {
+          "code": "fragment_operation_conflict",
+          "severity": "error",
+          "node": null,
+          "field": "operation",
+          "path": "nodes[1].operation",
+          "suggestion": true
+        },
+        {
+          "code": "fragment_input_invalid",
+          "severity": "error",
+          "node": null,
+          "field": "paramsSchema",
+          "path": "fragments.badSchema.paramsSchema",
+          "suggestion": true
+        },
+        {
+          "code": "nested_fragment",
+          "severity": "error",
+          "node": null,
+          "field": "fragment",
+          "path": "fragments.nested.nodes[0].fragment",
+          "suggestion": true
+        },
+        {
+          "code": "fragment_expansion_failed",
+          "severity": "error",
+          "node": null,
+          "field": "nodes[0]",
+          "path": "fragments.expansion.nodes[0]",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "graph-invalid-let-edge-expansion",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "let-edge",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          },
+          {
+            "id": "finish",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "lets": [
+          {
+            "endpoint": 42
+          }
+        ],
+        "edges": [
+          {
+            "from": "@let.endpoint",
+            "to": "finish"
+          }
+        ]
+      },
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "invalid_let_edge_expansion",
+          "severity": "error",
+          "node": null,
+          "field": "edges[0]",
+          "path": "edges[0]",
+          "suggestion": true
+        },
+        {
+          "code": "unknown_edge_endpoint",
+          "severity": "error",
+          "node": "@let.endpoint",
+          "field": "from",
+          "path": "edges[0].from",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "graph-routing-diagnostics",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "routing",
+          "entry": [
+            "source"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "source",
+            "operation": "core.mapping",
+            "input": {
+              "terminal": false
+            }
+          },
+          {
+            "id": "canary",
+            "operation": "core.mapping",
+            "input": {
+              "terminal": false
+            }
+          },
+          {
+            "id": "standard",
+            "operation": "core.mapping",
+            "input": {
+              "terminal": false
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "core.mapping",
+            "input": {
+              "terminal": false
+            }
+          },
+          {
+            "id": "terminal-a",
+            "operation": "core.mapping",
+            "input": {
+              "terminal": true
+            }
+          },
+          {
+            "id": "terminal-b",
+            "operation": "core.mapping",
+            "input": {
+              "terminal": true
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "source",
+            "to": "finish",
+            "when": {
+              "$eq": [
+                "@secret.USER_VALUE_SENTINEL",
+                "x"
+              ]
+            }
+          },
+          {
+            "from": "source",
+            "to": {
+              "any": [
+                "canary",
+                {
+                  "node": "standard",
+                  "weight": 5
+                }
+              ],
+              "select": "weighted"
+            }
+          },
+          {
+            "from": "source",
+            "to": {
+              "any": [
+                {
+                  "node": "canary",
+                  "weight": 5
+                },
+                {
+                  "node": "standard",
+                  "weight": 5,
+                  "when": {
+                    "$eq": [
+                      "@node.source.output.tier",
+                      "standard"
+                    ]
+                  }
+                }
+              ],
+              "select": "weighted"
+            }
+          },
+          {
+            "from": "source",
+            "to": {
+              "any": [
+                {
+                  "node": "canary",
+                  "weight": 18446744073709551615
+                },
+                {
+                  "node": "standard",
+                  "weight": 18446744073709551615
+                }
+              ],
+              "select": "weighted"
+            }
+          },
+          {
+            "from": {
+              "node": "source",
+              "on": "succeeded"
+            },
+            "to": "terminal-a"
+          },
+          {
+            "from": {
+              "node": "source",
+              "on": "succeeded"
+            },
+            "to": "terminal-b"
+          }
+        ]
+      },
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "forbidden_reference",
+          "severity": "error",
+          "node": null,
+          "field": "when",
+          "path": "edges[0].when",
+          "suggestion": true
+        },
+        {
+          "code": "weighted_bare_leaf",
+          "severity": "error",
+          "node": null,
+          "field": "any[0]",
+          "path": "edges[1].to.any[0]",
+          "suggestion": true
+        },
+        {
+          "code": "weighted_mixed_with_when",
+          "severity": "error",
+          "node": null,
+          "field": "any[1]",
+          "path": "edges[2].to.any[1]",
+          "suggestion": true
+        },
+        {
+          "code": "weighted_sum_overflow",
+          "severity": "error",
+          "node": null,
+          "field": "to",
+          "path": "edges[3].to",
+          "suggestion": true
+        },
+        {
+          "code": "terminal_overlap",
+          "severity": "error",
+          "node": null,
+          "field": "to",
+          "path": "edges[5].to",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "graph-http-success-routed-to-error-handler",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "http-lint",
+          "entry": [
+            "request"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "request",
+            "operation": "FLEKTOR.HTTP:REQUEST",
+            "acknowledgeDuplicateEffects": true,
+            "retries": {"maxAttempts": 1, "backoffMs": 1},
+            "input": {
+              "response": {
+                "mode": "envelope"
+              }
+            }
+          },
+          {
+            "id": "ok",
+            "operation": "core.mapping"
+          },
+          {
+            "id": "ErrorHandler",
+            "operation": "core.end",
+            "input": {
+              "terminal": true,
+              "statusCode": 424
+            }
+          }
+        ],
+        "edgesExhaustive": false,
+        "edges": [
+          {
+            "from": "request",
+            "to": {
+              "any": [
+                {
+                  "node": "ok",
+                  "when": {
+                    "$all": [
+                      {
+                        "$gte": [
+                          "@node.request.output.statusCode",
+                          200
+                        ]
+                      },
+                      {
+                        "$lt": [
+                          "@node.request.output.statusCode",
+                          300
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "node": "ErrorHandler",
+                  "when": {
+                    "$not": {
+                      "$eq": [
+                        "@node.request.output.statusCode",
+                        404
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "http_error_handler_matches_success",
+          "severity": "error",
+          "node": "ErrorHandler",
+          "field": "to",
+          "path": "edges[0].to",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "graph-duplicate-edge",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "events",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "start"
+          },
+          {
+            "from": "start",
+            "to": "start"
+          }
+        ]
+      },
+      "strict": true,
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The SDK preflight does not execute Core semantic authoring validation."
+        }
+      },
+      "expected": [
+        {
+          "code": "duplicate_edge",
+          "severity": "error",
+          "node": null,
+          "field": "edges[1]",
+          "path": "edges[1]",
+          "suggestion": true
+        }
+      ]
+    },
+    {
+      "id": "authoring-unknown-reference-prefix",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "authoring-semantic",
+          "entry": [
+            "start"
+          ],
+          "name": "USER_VALUE_SENTINEL"
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {
+              "$eq": [
+                "@evnt.name",
+                1
+              ]
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "unknown_reference_prefix",
+          "severity": "error",
+          "path": "nodes[0].input.$eq[0]",
+          "field": "$eq[0]",
+          "suggestion": true,
+          "subject": "@evnt",
+          "suggestions": [
+            "@event"
+          ],
+          "docs": "features/03#reference-values"
+        }
+      ]
+    },
+    {
+      "id": "authoring-unknown-expression-operator",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "authoring-semantic",
+          "entry": [
+            "start"
+          ],
+          "name": "USER_VALUE_SENTINEL"
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {
+              "$madeup": [
+                1,
+                2
+              ]
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "unknown_expression_operator",
+          "severity": "error",
+          "path": "nodes[0].input",
+          "field": "input",
+          "suggestion": true,
+          "subject": "$madeup",
+          "docs": "features/03#expression-operators"
+        }
+      ]
+    },
+    {
+      "id": "authoring-invalid-expression-shape",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "authoring-semantic",
+          "entry": [
+            "start"
+          ],
+          "name": "USER_VALUE_SENTINEL"
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {
+              "$add": [
+                1
+              ]
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "invalid_expression_shape",
+          "severity": "error",
+          "path": "nodes[0].input",
+          "field": "input",
+          "suggestion": true,
+          "subject": "$add",
+          "docs": "features/03#expression-operators"
+        }
+      ]
+    },
+    {
+      "id": "authoring-forbidden-reference",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "authoring-semantic",
+          "entry": [
+            "start"
+          ],
+          "name": "USER_VALUE_SENTINEL"
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {
+              "$eq": [
+                "@error.code",
+                "denied"
+              ]
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "forbidden_reference",
+          "severity": "error",
+          "path": "nodes[0].input.$eq[0]",
+          "field": "$eq[0]",
+          "suggestion": true,
+          "subject": "@error",
+          "docs": "features/03#reference-values"
+        }
+      ]
+    },
+    {
+      "id": "authoring-unresolved-reference",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "authoring-semantic",
+          "entry": [
+            "start"
+          ],
+          "name": "USER_VALUE_SENTINEL"
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {
+              "$eq": [
+                "@node.missing.output.value",
+                1
+              ]
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "unresolved_reference",
+          "severity": "error",
+          "path": "nodes[0].input.$eq[0]",
+          "field": "$eq[0]",
+          "suggestion": true,
+          "subject": "missing",
+          "docs": "features/07#validation-and-compilation"
+        }
+      ]
+    },
+    {
+      "id": "authoring-node-reference-order",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "authoring-semantic",
+          "entry": [
+            "start"
+          ],
+          "name": "USER_VALUE_SENTINEL"
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {
+              "$eq": [
+                "@node.finish.output.value",
+                1
+              ]
+            }
+          },
+          {
+            "id": "finish",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "finish"
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "node_reference_order",
+          "severity": "error",
+          "path": "nodes[0].input.$eq[0]",
+          "field": "$eq[0]",
+          "suggestion": true,
+          "subject": "finish",
+          "docs": "features/07#validation-and-compilation"
+        }
+      ]
+    },
+    {
+      "id": "authoring-unknown-binding-name",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "authoring-semantic",
+          "entry": [
+            "start"
+          ],
+          "name": "USER_VALUE_SENTINEL"
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {
+              "$eq": [
+                "@config.ordres.url",
+                1
+              ]
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "unknown_binding_name",
+          "severity": "error",
+          "path": "nodes[0].input.$eq[0]",
+          "field": "$eq[0]",
+          "suggestion": true,
+          "subject": "ordres",
+          "docs": "features/21#configuration-profiles"
+        }
+      ],
+      "profile": {
+        "bindings": [
+          "orders"
+        ],
+        "secrets": [
+          "billing"
+        ]
+      }
+    },
+    {
+      "id": "authoring-unknown-secret-name",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "authoring-semantic",
+          "entry": [
+            "start"
+          ],
+          "name": "USER_VALUE_SENTINEL"
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {
+              "$eq": [
+                "@secret.biling",
+                1
+              ]
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "unknown_secret_name",
+          "severity": "error",
+          "path": "nodes[0].input.$eq[0]",
+          "field": "$eq[0]",
+          "suggestion": true,
+          "subject": "biling",
+          "docs": "features/23#secrets"
+        }
+      ],
+      "profile": {
+        "bindings": [
+          "orders"
+        ],
+        "secrets": [
+          "billing"
+        ]
+      }
+    },
+    {
+      "id": "authoring-operation-input-mismatch",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "authoring-semantic",
+          "entry": [
+            "start"
+          ],
+          "name": "USER_VALUE_SENTINEL"
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.delay",
+            "input": {}
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "operation_input_mismatch",
+          "severity": "error",
+          "path": "nodes[0].input",
+          "field": "input",
+          "suggestion": true,
+          "subject": "core.delay",
+          "docs": "features/07#validation-and-compilation"
+        }
+      ]
+    },
+    {
+      "id": "authoring-invalid-edge-outcome",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "authoring-semantic",
+          "entry": [
+            "start"
+          ],
+          "name": "USER_VALUE_SENTINEL"
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "edges": [
+          {
+            "from": {
+              "node": "start",
+              "on": "succeed"
+            },
+            "to": "start"
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "invalid_edge_outcome",
+          "severity": "error",
+          "path": "edges[0].from.on",
+          "field": "on",
+          "suggestion": true,
+          "subject": "succeed",
+          "suggestions": [
+            "succeeded"
+          ],
+          "docs": "features/07#validation-and-compilation"
+        }
+      ]
+    },
+    {
+      "id": "graph-invalid-workflow-timeout",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "bad-timeout",
+          "entry": [
+            "start"
+          ],
+          "timeoutMs": 0
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "invalid_workflow_timeout",
+          "severity": "error",
+          "node": null,
+          "field": "timeoutMs",
+          "path": "workflow.timeoutMs",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The TypeScript preflight does not execute Core graph authoring validation."
+        }
+      },
+      "strict": true
+    },
+    {
+      "id": "graph-duplicate-failure-edge-default",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "duplicate-default",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          },
+          {
+            "id": "one",
+            "operation": "core.mapping"
+          },
+          {
+            "id": "two",
+            "operation": "core.mapping"
+          },
+          {
+            "id": "filtered",
+            "operation": "core.mapping"
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "filtered",
+            "on": "failed",
+            "error": {
+              "errorCodes": [
+                "DECLINED"
+              ]
+            }
+          },
+          {
+            "from": "start",
+            "to": "one",
+            "on": "failed"
+          },
+          {
+            "from": "start",
+            "to": "two",
+            "on": "failed"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "duplicate_failure_edge_default",
+          "severity": "error",
+          "node": null,
+          "field": "error",
+          "path": "edges[2].error",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The TypeScript preflight does not execute Core graph authoring validation."
+        }
+      },
+      "strict": true
+    },
+    {
+      "id": "graph-error-filter-on-non-failure-edge",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "non-failure-filter",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          },
+          {
+            "id": "end",
+            "operation": "core.mapping"
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "end",
+            "on": "succeeded",
+            "error": {
+              "errorCodes": [
+                "DECLINED"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "error_filter_on_non_failure_edge",
+          "severity": "error",
+          "node": null,
+          "field": "error",
+          "path": "edges[0].error",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The TypeScript preflight does not execute Core graph authoring validation."
+        }
+      },
+      "strict": true
+    },
+    {
+      "id": "graph-invalid-error-filter",
+      "module": "graph",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "empty-filter",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          },
+          {
+            "id": "end",
+            "operation": "core.mapping"
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "end",
+            "on": "failed",
+            "error": {}
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "invalid_error_filter",
+          "severity": "error",
+          "node": null,
+          "field": "error",
+          "path": "edges[0].error",
+          "suggestion": true
+        }
+      ],
+      "preflight": {
+        "typescript": {
+          "status": "not_implemented",
+          "reason": "The TypeScript preflight does not execute Core graph authoring validation."
+        }
+      },
+      "strict": true
+    },
+    {
+      "id": "authoring-compaction-foldable-mapping",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "compaction-map",
+          "entry": [
+            "normalize"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "normalize",
+            "operation": "core.mapping",
+            "input": {
+              "name": "@event.customer.name"
+            }
+          },
+          {
+            "id": "store",
+            "operation": "core.mapping",
+            "input": {
+              "customer": "@node.normalize.output.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "normalize",
+            "to": "store"
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "foldable_mapping_node",
+          "severity": "warning",
+          "path": "nodes[0]",
+          "field": "nodes[0]",
+          "suggestion": true,
+          "subject": "normalize",
+          "suggestions": [
+            "Move the mapping expression into the input of 'store' for customer."
+          ],
+          "docs": "features/07#folding-transformations-and-conditions"
+        }
+      ]
+    },
+    {
+      "id": "authoring-compaction-foldable-mapping-chain",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "compaction-chain",
+          "entry": [
+            "first"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "first",
+            "operation": "core.mapping",
+            "input": {
+              "a": "@event.value"
+            }
+          },
+          {
+            "id": "second",
+            "operation": "core.mapping",
+            "input": {
+              "b": "@node.first.output.value"
+            }
+          },
+          {
+            "id": "store",
+            "operation": "core.mapping",
+            "input": {
+              "c": "@node.second.output.value"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "first",
+            "to": "second"
+          },
+          {
+            "from": "second",
+            "to": "store"
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "foldable_mapping_chain",
+          "severity": "warning",
+          "path": "nodes[0]",
+          "field": "nodes[0]",
+          "suggestion": true,
+          "subject": "first -> second",
+          "suggestions": [
+            "Fold this mapping chain into the input of 'store'."
+          ],
+          "docs": "features/07#folding-transformations-and-conditions"
+        }
+      ]
+    },
+    {
+      "id": "authoring-compaction-condition-only-node",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "compaction-condition",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {}
+          },
+          {
+            "id": "condition",
+            "operation": "core.mapping",
+            "input": {
+              "allowed": "@event.allowed"
+            }
+          },
+          {
+            "id": "done",
+            "operation": "core.mapping",
+            "input": {}
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "condition"
+          },
+          {
+            "from": "condition",
+            "to": "done",
+            "when": {
+              "$eq": [
+                "@node.condition.output.value",
+                true
+              ]
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "condition_only_node",
+          "severity": "warning",
+          "path": "nodes[1]",
+          "field": "nodes[1]",
+          "suggestion": true,
+          "subject": "condition",
+          "suggestions": [
+            "Move the condition into the `when` predicate on edge(s) 1."
+          ],
+          "docs": "features/07#folding-transformations-and-conditions"
+        }
+      ]
+    },
+    {
+      "id": "authoring-profile-restrictions",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "profile-restrictions",
+          "entry": [
+            "disabled",
+            "sql",
+            "publish",
+            "consume",
+            "s3"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "disabled",
+            "operation": "FLEKTOR.SQL:EXECUTE",
+            "input": {
+              "connectionProfile": "known-db",
+              "driverProfile": "postgres",
+              "operation": "execute",
+              "statement": "UPDATE accounts SET active = true"
+            },
+            "retries": {
+              "maxAttempts": 1,
+              "backoffMs": 0
+            }
+          },
+          {
+            "id": "sql",
+            "operation": "FLEKTOR.SQL:QUERY",
+            "input": {
+              "connectionProfile": "other-db",
+              "driverProfile": "postgres",
+              "operation": "query",
+              "statement": "SELECT 1"
+            }
+          },
+          {
+            "id": "publish",
+            "operation": "FLEKTOR.MESSAGING:PUBLISH",
+            "input": {
+              "resource": "unknown-resource",
+              "destination": "orders",
+              "payload": {}
+            },
+            "retries": {
+              "maxAttempts": 1,
+              "backoffMs": 0
+            }
+          },
+          {
+            "id": "consume",
+            "operation": "FLEKTOR.MESSAGING:CONSUME_WINDOW",
+            "input": {
+              "subscription": "unknown-subscription",
+              "max_messages": 1,
+              "max_bytes": 1,
+              "max_wait_ms": 1
+            }
+          },
+          {
+            "id": "s3",
+            "operation": "FLEKTOR.S3:GET",
+            "input": {
+              "bucket": "archive",
+              "key": "report.csv",
+              "accessKeyId": "@secret.missing",
+              "secretAccessKey": "@secret.missing",
+              "endpoint": "https://blocked.example/private"
+            }
+          }
+        ]
+      },
+      "profile": {
+        "version": "1.0.0",
+        "catalogDigest": "sha256:c0d0e3868617063cfc5ffa17bde0311c1354af1e2a29726be5814bc20a6cb49b",
+        "operations": [
+          "FLEKTOR.SQL:QUERY",
+          "FLEKTOR.MESSAGING:PUBLISH",
+          "FLEKTOR.MESSAGING:CONSUME_WINDOW",
+          "FLEKTOR.S3:GET"
+        ],
+        "connectionProfiles": {
+          "flektor-sql": [
+            "known-db"
+          ],
+          "flektor-s3": [
+            "other-db"
+          ]
+        },
+        "secrets": [
+          "known-secret"
+        ],
+        "messaging": {
+          "resources": [
+            "known-resource"
+          ],
+          "subscriptions": {
+            "known-resource": [
+              "known-subscription"
+            ]
+          }
+        },
+        "egress": {
+          "originCount": 1,
+          "originsIncluded": true,
+          "allowedOrigins": [
+            "https://allowed.example"
+          ]
+        }
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "operation_not_enabled",
+          "severity": "error",
+          "path": "nodes[0].operation",
+          "field": "operation",
+          "suggestion": true,
+          "subject": "FLEKTOR.SQL:EXECUTE",
+          "docs": "features/07#validation-and-compilation"
+        },
+        {
+          "code": "unknown_connection_profile",
+          "severity": "error",
+          "path": "nodes[1].input.connectionProfile",
+          "field": "connectionProfile",
+          "suggestion": true,
+          "docs": "features/21#configuration-profiles"
+        },
+        {
+          "code": "unknown_messaging_resource",
+          "severity": "error",
+          "path": "nodes[2].input.resource",
+          "field": "resource",
+          "suggestion": true,
+          "docs": "features/18-18-messaging"
+        },
+        {
+          "code": "unknown_messaging_subscription",
+          "severity": "error",
+          "path": "nodes[3].input.subscription",
+          "field": "subscription",
+          "suggestion": true,
+          "docs": "features/18-18-messaging"
+        },
+        {
+          "code": "unknown_secret_name",
+          "severity": "error",
+          "path": "nodes[4].input.accessKeyId",
+          "field": "accessKeyId",
+          "suggestion": true,
+          "docs": "features/23#secrets"
+        },
+        {
+          "code": "unknown_secret_name",
+          "severity": "error",
+          "path": "nodes[4].input.secretAccessKey",
+          "field": "secretAccessKey",
+          "suggestion": true,
+          "docs": "features/23#secrets"
+        },
+        {
+          "code": "origin_not_allowed",
+          "severity": "error",
+          "path": "nodes[4].input.endpoint",
+          "field": "endpoint",
+          "suggestion": true,
+          "docs": "features/23#dns-pinning-de-egress"
+        },
+        {
+          "code": "catalog_digest_mismatch",
+          "severity": "error",
+          "path": "profile.catalogDigest",
+          "field": "catalogDigest",
+          "suggestion": true,
+          "docs": "features/24#contract-owners"
+        }
+      ]
+    },
+    {
+      "id": "authoring-semantic-valid-profile",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "semantic-valid",
+          "name": "USER_VALUE_SENTINEL",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": {
+              "$eq": [
+                "@config.orders.region",
+                "us"
+              ],
+              "secret": "@secret.billing"
+            }
+          }
+        ]
+      },
+      "profile": {
+        "bindings": [
+          "orders"
+        ],
+        "secrets": [
+          "billing"
+        ]
+      },
+      "strict": true,
+      "expected": []
+    },
+    {
+      "id": "authoring-guardrail-configuration-errors",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "guardrails-invalid",
+          "entry": ["start"],
+          "guardrails": {"ruleSet": "decision-strict/v9"}
+        },
+        "nodes": [{"id": "start", "operation": "core.mapping", "input": {}}]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "unknown_guardrail_rule_set",
+          "severity": "error",
+          "path": "workflow.guardrails.ruleSet",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        }
+      ]
+    },
+    {
+      "id": "authoring-guardrail-suppression-requires-reason",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "guardrails-invalid",
+          "entry": ["start"],
+          "guardrails": {
+            "ruleSet": "decision-strict/v1",
+            "allow": ["literal_credential"],
+            "suppressions": [{"code": "unknown", "target": "start", "reason": ""}]
+          }
+        },
+        "nodes": [{"id": "start", "operation": "core.mapping", "input": {}}]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "guardrail_allow_requires_advisory",
+          "severity": "error",
+          "path": "workflow.guardrails.allow[0]",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "guardrail_suppression_invalid",
+          "severity": "error",
+          "path": "workflow.guardrails.suppressions[0]",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        }
+      ]
+    },
+    {
+      "id": "authoring-guardrail-source-and-loop-lints",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "guardrails-source",
+          "entry": ["sql", "http", "graphql", "each", "bureau"],
+          "guardrails": {"ruleSet": "decision-strict/v1"}
+        },
+        "nodes": [
+          {"id": "sql", "operation": "FLEKTOR.SQL:QUERY", "input": {"connectionProfile": "bureau", "driverProfile": "postgres", "statement": "@event.query"}},
+          {"id": "safe-sql", "operation": "FLEKTOR.SQL:QUERY", "input": {"connectionProfile": "bureau", "driverProfile": "postgres", "statement": "SELECT 1"}},
+          {"id": "http", "operation": "FLEKTOR.HTTP:REQUEST", "retries": {"maxAttempts": 1, "backoffMs": 1}, "input": {"url": "https://api.example.test", "method": "GET", "headers": {"Authorization": "Bearer USER_VALUE_SENTINEL"}, "query": {"api_key": "sk_live_USER_VALUE_SENTINEL"}}},
+          {"id": "safe-http", "operation": "FLEKTOR.HTTP:REQUEST", "retries": {"maxAttempts": 1, "backoffMs": 1}, "input": {"url": "https://api.example.test", "method": "GET", "headers": {"Authorization": "@secret.API_TOKEN"}}},
+          {"id": "graphql", "operation": "FLEKTOR.HTTP:GRAPHQL", "retries": {"maxAttempts": 1, "backoffMs": 1}, "input": {"endpoint": "@event.host", "operationType": "query", "document": "query { health }"}},
+          {"id": "each", "operation": "core.while", "input": {"condition": {"$eq": [1, 1]}, "limit": 4, "body": [{"id": "call", "type": "FLEKTOR.HTTP:REQUEST", "input": {"url": "https://api.example.test", "method": "GET"}}]}},
+          {"id": "controlled", "operation": "core.for_each", "input": {"items": [1], "as": "item", "max_concurrency": 4, "body": [{"id": "call2", "type": "FLEKTOR.HTTP:REQUEST", "input": {"url": "https://api.example.test", "method": "GET"}}]}},
+          {"id": "bureau", "operation": "FLEKTOR.HTTP:REQUEST", "costlySubjectCall": true, "retries": {"maxAttempts": 1, "backoffMs": 1}, "input": {"url": "https://api.example.test", "method": "GET"}},
+          {"id": "cached-bureau", "operation": "FLEKTOR.HTTP:REQUEST", "costlySubjectCall": true, "retries": {"maxAttempts": 1, "backoffMs": 1}, "input": {"url": "https://api.example.test", "method": "GET"}, "cache": {"key": "@event.subjectId", "ttlSeconds": 3600}}
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "sql_statement_from_expression",
+          "severity": "warning",
+          "path": "nodes[0].input.statement",
+          "subject": "sql",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "literal_credential",
+          "severity": "warning",
+          "path": "nodes[2].input.headers.Authorization",
+          "subject": "http",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "literal_credential",
+          "severity": "warning",
+          "path": "nodes[2].input.query.api_key",
+          "subject": "http",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "dynamic_destination",
+          "severity": "warning",
+          "path": "nodes[4].input.endpoint",
+          "subject": "graphql",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "external_call_in_loop",
+          "severity": "warning",
+          "path": "nodes[5].input.body.body[0]",
+          "subject": "call",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "uncached_subject_call",
+          "severity": "warning",
+          "path": "nodes[7].cache",
+          "subject": "bureau",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        }
+      ]
+    },
+    {
+      "id": "authoring-guardrail-decision-contract-lints",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "guardrails-decision",
+          "entry": ["bureau", "unconditional", "table", "match"],
+          "guardrails": {"ruleSet": "decision-strict/v1"},
+          "decisionContract": {"outputPath": "result.decision", "favorableValues": ["approved"]}
+        },
+        "nodes": [
+          {"id": "bureau", "operation": "FLEKTOR.HTTP:REQUEST", "retries": {"maxAttempts": 1, "backoffMs": 1}, "input": {"url": "https://api.example.test", "method": "GET"}},
+          {"id": "unconditional", "operation": "core.delay", "input": {"durationMs": 1}},
+          {"id": "table", "operation": "FLEKTOR.ASSET:DECISION_TABLE", "input": {"asset": {"id": "rules", "version": 1, "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}},
+          {"id": "match", "operation": "core.match", "input": {"cases": [{"id": "approved", "branch": "approval", "when": {"$eq": [1, 1]}}]}},
+          {"id": "approval", "operation": "core.end", "input": {"kind": "data", "result": {"decision": "approved"}}},
+          {"id": "reject", "operation": "core.end", "input": {"kind": "data", "result": {"decision": "declined"}}}
+        ],
+        "edges": [
+          {"from": "bureau", "to": "approval", "on": "succeeded", "when": {"$neq": ["@event.status", "blocked"]}},
+          {"from": "unconditional", "to": "approval"},
+          {"from": "table", "to": "approval"},
+          {"from": "match", "to": "approval"}
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "favorable_route_on_nullable_equality",
+          "severity": "error",
+          "path": "edges[0]",
+          "subject": "approval",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "favorable_unconditional_route",
+          "severity": "error",
+          "path": "edges[1]",
+          "subject": "approval",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "favorable_route_without_failure_path",
+          "severity": "error",
+          "path": "nodes[0]",
+          "subject": "bureau",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "decision_table_without_default",
+          "severity": "error",
+          "path": "nodes[2].input.default",
+          "subject": "table",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "match_without_default",
+          "severity": "error",
+          "path": "nodes[3].input.default",
+          "subject": "match",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        }
+      ]
+    },
+    {
+      "id": "authoring-guardrail-decision-contract-safe-routes",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "guardrails-decision-safe",
+          "entry": ["bureau"],
+          "guardrails": {"ruleSet": "decision-strict/v1"},
+          "nullComparisonMode": "strict",
+          "decisionContract": {"outputPath": "result.decision", "favorableValues": ["approved"]}
+        },
+        "nodes": [
+          {"id": "bureau", "operation": "FLEKTOR.HTTP:REQUEST", "retries": {"maxAttempts": 1, "backoffMs": 1}, "input": {"url": "https://api.example.test", "method": "GET"}},
+          {"id": "approval", "operation": "core.end", "input": {"kind": "data", "result": {"decision": "approved"}}},
+          {"id": "reject", "operation": "core.end", "input": {"kind": "data", "result": {"decision": "declined"}}}
+        ],
+        "edges": [
+          {"from": "bureau", "to": "approval", "on": "succeeded", "when": {"$neq": ["@event.status", "blocked"]}},
+          {"from": "bureau", "to": "reject", "on": "failed"}
+        ]
+      },
+      "strict": true,
+      "expected": []
+    },
+    {
+      "id": "authoring-guardrail-failure-path-suppressed",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "guardrails-decision-suppressed",
+          "entry": ["bureau"],
+          "guardrails": {
+            "ruleSet": "decision-strict/v1",
+            "suppressions": [{"code": "favorable_route_without_failure_path", "target": "bureau", "reason": "The integration owner verified failure handling outside this graph."}]
+          },
+          "decisionContract": {"outputPath": "result.decision", "favorableValues": ["approved"]}
+        },
+        "nodes": [
+          {"id": "bureau", "operation": "FLEKTOR.HTTP:REQUEST", "retries": {"maxAttempts": 1, "backoffMs": 1}, "input": {"url": "https://api.example.test", "method": "GET"}},
+          {"id": "approval", "operation": "core.end", "input": {"kind": "data", "result": {"decision": "approved"}}}
+        ],
+        "edges": [
+          {"from": "bureau", "to": "approval", "on": "succeeded", "when": {"$eq": [1, 1]}}
+        ]
+      },
+      "strict": true,
+      "expected": []
+    },
+    {
+      "id": "authoring-guardrail-classified-data-flows",
+      "module": "authoring_semantic",
+      "input": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "classified-data-flows",
+          "entry": ["source"],
+          "responseNode": "source",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "account": {
+                "type": "string",
+                "x-flektor-classification": "personal"
+              }
+            }
+          },
+          "trace": {"capture": {"inputs": "all", "outputs": "all"}},
+          "guardrails": {"ruleSet": "decision-strict/v1"}
+        },
+        "nodes": [
+          {
+            "id": "source",
+            "operation": "core.mapping",
+            "input": {"secret": "@event.secret"},
+            "outputSchema": {
+              "type": "object",
+              "properties": {
+                "secret": {
+                  "type": "string",
+                  "x-flektor-classification": "personal"
+                }
+              }
+            }
+          },
+          {
+            "id": "cache",
+            "operation": "core.mapping",
+            "input": {"secret": "@node.source.output.secret"},
+            "cache": {"key": "@node.source.output.secret"}
+          },
+          {
+            "id": "assert",
+            "operation": "core.assert",
+            "input": {
+              "condition": {"$eq": [1, 1]},
+              "message": "@node.source.output.secret"
+            }
+          },
+          {
+            "id": "request",
+            "operation": "FLEKTOR.HTTP:REQUEST",
+            "acknowledgeDuplicateEffects": true,
+            "retries": {"maxAttempts": 1, "backoffMs": 1},
+            "input": {
+              "url": "https://api.example.test",
+              "method": "POST",
+              "body": {"account": "@node.source.output.secret"}
+            }
+          },
+          {
+            "id": "publish",
+            "operation": "core.publish_event",
+            "acknowledgeDuplicateEffects": true,
+            "retries": {"maxAttempts": 1, "backoffMs": 1},
+            "input": {
+              "destination": "risk-review",
+              "type": "risk.reviewed",
+              "payload": {"account": "@node.source.output.secret"}
+            }
+          }
+        ]
+      },
+      "strict": true,
+      "expected": [
+        {
+          "code": "classified_data_to_cache_key",
+          "severity": "error",
+          "path": "nodes[1].cache.key",
+          "subject": "cache",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "classified_data_to_failure_message",
+          "severity": "error",
+          "path": "nodes[2].input.message",
+          "subject": "assert",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "classified_data_to_http_request",
+          "severity": "warning",
+          "path": "nodes[3].input",
+          "subject": "request",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "classified_data_to_publish_event",
+          "severity": "warning",
+          "path": "nodes[4].input",
+          "subject": "publish",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "classified_data_to_workflow_output",
+          "severity": "warning",
+          "path": "workflow.responseNode",
+          "subject": "source",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "classified_data_to_trace_all",
+          "severity": "error",
+          "path": "workflow.trace.capture.inputs",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        },
+        {
+          "code": "classified_data_to_trace_all",
+          "severity": "error",
+          "path": "workflow.trace.capture.outputs",
+          "suggestion": true,
+          "docs": "features/07#workflow-authoring-guardrails"
+        }
+      ]
+    }
+  ]
+}

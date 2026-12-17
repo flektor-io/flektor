@@ -1,0 +1,89 @@
+{
+  "protocol": "flektor.capability.v1",
+  "contractVersion": "1.0.0",
+  "provider": {
+    "id": "fixture.capability-provider",
+    "version": "1.0.0"
+  },
+  "cases": {
+    "describe": {
+      "request": { "requestId": "describe-1" },
+      "response": {
+        "provider": {
+          "id": "fixture.capability-provider",
+          "version": "1.0.0"
+        },
+        "protocol": "flektor.capability.v1",
+        "contractVersion": "1.0.0",
+        "capabilities": [
+          {
+            "name": "flektor.http.request.v1",
+            "operation": "request",
+            "descriptorVersion": "1.0.0",
+            "label": "HTTP request",
+            "description": "Generic HTTP request capability invoked by first-party connectors.",
+            "owner": "flektor-provider-http",
+            "packageId": "flektor-http",
+            "requestSchema": "contracts/1.0.0/schemas/flektor.http.request.v1-request.schema.json",
+            "responseSchema": "contracts/1.0.0/schemas/flektor.http.request.v1-response.schema.json",
+            "requestSchemaDigest": "sha256:ac543043f4e57dc30fb1e8b56611977d277fccb8fa903a8019485193501972f8",
+            "responseSchemaDigest": "sha256:30fb5d295cd371785501dea873b4609d3db2ec44f23809aa133632745324922b",
+            "secrets": "handles",
+            "egress": true,
+            "retryable": true,
+            "cancellable": true,
+            "maxPayloadBytes": 16777216,
+            "persistence": "none",
+            "digest": "sha256:ca1a53995e2f1b7f293c5a6ca5d880e1b01da7bef5c8d427a5390c9e13d5afc3"
+          }
+        ]
+      }
+    },
+    "health": {
+      "request": { "requestId": "health-1" },
+      "response": { "status": "SERVING", "message": "ready" }
+    },
+    "invoke": {
+      "request": {
+        "capability": "flektor.http.request.v1",
+        "operation": "request",
+        "descriptorDigest": "sha256:ca1a53995e2f1b7f293c5a6ca5d880e1b01da7bef5c8d427a5390c9e13d5afc3",
+        "requestSchemaDigest": "sha256:ac543043f4e57dc30fb1e8b56611977d277fccb8fa903a8019485193501972f8",
+        "responseSchemaDigest": "sha256:30fb5d295cd371785501dea873b4609d3db2ec44f23809aa133632745324922b",
+        "inputJson": "{\"url\":\"https://example.invalid\",\"method\":\"GET\"}",
+        "context": {
+          "requestId": "request-1",
+          "invocationId": "invocation-1",
+          "attempt": 1,
+          "deadlineUnixMs": 4102444800000,
+          "idempotencyKey": "idempotency-1",
+          "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+          "tracestate": "vendor=value",
+          "baggage": "tenant=fixture",
+          "principal": "fixture-user",
+          "hermetic": false,
+          "egressPolicyJson": "eyJhbGxvd2VkT3JpZ2lucyI6W119",
+          "metadataJson": "{\"tenant\":\"fixture\"}",
+          "secretHandles": ["@secret.API_TOKEN"],
+          "resourceRefs": ["resource://fixture/request"]
+        }
+      },
+      "response": {
+        "outputJson": "{\"statusCode\":200,\"body\":\"ok\"}",
+        "correlationId": "invocation-1"
+      }
+    },
+    "structuredError": {
+      "response": {
+        "error": {
+          "code": "FLEKTOR.CAPABILITY.PROVIDER_FAILED",
+          "kind": "transient",
+          "message": "provider temporarily unavailable",
+          "retryAfterSeconds": 1,
+          "correlationId": "invocation-2",
+          "detailsJson": "{\"upstream\":\"fixture\"}"
+        }
+      }
+    }
+  }
+}

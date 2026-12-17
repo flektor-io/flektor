@@ -1,0 +1,21 @@
+{
+  "operatorInput": {
+    "subscription": "orders-worker",
+    "max_messages": 10,
+    "max_bytes": 4096,
+    "max_wait_ms": 100,
+    "lease_ms": 1000,
+    "payload_mode": "inline_or_artifact",
+    "ack_mode": "on_success"
+  },
+  "capabilityRequest": {
+    "subscription": "orders-worker",
+    "max_messages": 10,
+    "max_bytes": 4096,
+    "max_wait_ms": 100,
+    "lease_ms": 1000,
+    "payload_mode": "inline_or_artifact",
+    "ack_mode": "on_success"
+  },
+  "generatedFields": []
+}

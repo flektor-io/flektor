@@ -1,0 +1,498 @@
+syntax = "proto3";
+
+package flektor.admin.v1;
+
+import "google/protobuf/struct.proto";
+
+service HostAdminService {
+  rpc GetAdminStatus(GetAdminStatusRequest) returns (AdminStatus);
+  rpc PauseAdmission(PauseAdmissionRequest) returns (AdminReceipt);
+  rpc ResumeAdmission(ResumeAdmissionRequest) returns (AdminReceipt);
+  rpc DrainHost(DrainHostRequest) returns (AdminReceipt);
+  rpc GetAdminReceipt(GetAdminReceiptRequest) returns (AdminReceipt);
+  rpc MoveWorkflowTag(MoveWorkflowTagRequest) returns (AdminReceipt);
+  rpc DisableWorkflowVersion(DisableWorkflowVersionRequest) returns (AdminReceipt);
+  rpc EnableWorkflowVersion(EnableWorkflowVersionRequest) returns (AdminReceipt);
+  rpc ListWorkflowVersions(ListWorkflowVersionsRequest) returns (ListWorkflowVersionsResponse);
+  rpc ListWorkers(ListWorkersRequest) returns (ListWorkersResponse);
+  rpc GetWorkflowTagHistory(GetWorkflowTagHistoryRequest) returns (WorkflowTagHistory);
+  rpc ApplyConfig(ApplyConfigRequest) returns (AdminReceipt);
+  rpc RollbackConfig(RollbackConfigRequest) returns (AdminReceipt);
+  rpc SetAcceptedTokens(SetAcceptedTokensRequest) returns (AdminReceipt);
+  rpc RevokeSession(RevokeSessionRequest) returns (AdminReceipt);
+  rpc ApplyEgressPolicy(ApplyEgressPolicyRequest) returns (AdminReceipt);
+  rpc GetTenantEgressPolicy(GetTenantEgressPolicyRequest) returns (TenantEgressPolicyStatus);
+  rpc GetTenantOperatorAllowSet(GetTenantOperatorAllowSetRequest) returns (TenantOperatorAllowSet);
+  rpc SetTenantOperatorAllowSet(SetTenantOperatorAllowSetRequest) returns (AdminReceipt);
+  rpc ReprocessQuarantined(ReprocessQuarantinedRequest) returns (AdminReceipt);
+  rpc GetDeployment(GetDeploymentRequest) returns (DeploymentBuildsResponse);
+  rpc ListDeployments(ListDeploymentsRequest) returns (DeploymentBuildsResponse);
+  rpc SetRolloutPolicy(SetRolloutPolicyRequest) returns (AdminReceipt);
+  rpc SetBuildState(SetBuildStateRequest) returns (AdminReceipt);
+  rpc SetTenantQuota(SetTenantQuotaRequest) returns (AdminReceipt);
+  rpc GetTenantUsage(GetTenantUsageRequest) returns (TenantUsage);
+  rpc PreviewOrganizationOffboarding(PreviewOrganizationOffboardingRequest) returns (TenantOffboardingPreview);
+  rpc OffboardOrganization(OffboardOrganizationRequest) returns (AdminReceipt);
+  rpc GetOrganizationOffboardingReceipt(GetOrganizationOffboardingReceiptRequest) returns (TenantOffboardingReceipt);
+}
+
+message HostAdminScope {
+  oneof selector {
+    HostScope host = 1;
+    TenantScope tenant = 2;
+    WorkflowScope workflow = 3;
+  }
+}
+
+message HostScope {}
+
+message TenantScope {
+  string tenant_id = 1;
+}
+
+message WorkflowScope {
+  string organization_id = 1;
+  string namespace = 2;
+  string environment = 3;
+  string workflow_id = 4;
+}
+
+message GetAdminStatusRequest {
+  HostAdminScope scope = 1;
+}
+
+message ListWorkersRequest {
+  HostAdminScope scope = 1;
+  uint32 page_size = 2;
+  string page_token = 3;
+}
+
+message WorkerSummary {
+  string worker_id = 1;
+  uint64 generation = 2;
+  string build_id = 3;
+  bool draining = 4;
+  uint32 available_slots = 5;
+  uint32 active_leases = 6;
+  repeated string capabilities = 7;
+  string protocol_range = 8;
+  string last_seen = 9;
+}
+
+message ListWorkersResponse {
+  repeated WorkerSummary items = 1;
+  string next_page_token = 2;
+  repeated DeploymentBuild deployment_builds = 3;
+}
+
+message DeploymentProductScope {
+  string organization_id = 1;
+  string project_id = 2;
+  string environment = 3;
+}
+
+message GetDeploymentRequest {
+  HostAdminScope scope = 1;
+  DeploymentProductScope product_scope = 2;
+  string deployment = 3;
+}
+
+message ListDeploymentsRequest {
+  HostAdminScope scope = 1;
+  DeploymentProductScope product_scope = 2;
+  uint32 limit = 3;
+  string page_token = 4;
+}
+
+message SetRolloutPolicyRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  DeploymentProductScope product_scope = 3;
+  string workflow_id = 4;
+  google.protobuf.Struct policy = 5;
+}
+
+message SetBuildStateRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  DeploymentProductScope product_scope = 3;
+  string deployment = 4;
+  string build_id = 5;
+  string state = 6;
+}
+
+message SetTenantQuotaRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  optional uint32 max_concurrent_executions = 3;
+  optional uint32 max_starts_per_minute = 4;
+  optional uint32 max_concurrent_activations = 5;
+}
+
+message GetTenantUsageRequest {
+  HostAdminScope scope = 1;
+  string window = 2;
+}
+
+message PreviewOrganizationOffboardingRequest {
+  HostAdminScope scope = 1;
+  string running_policy = 2;
+  string archive_policy = 3;
+}
+
+message OffboardOrganizationRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  string preview_id = 3;
+  string preview_digest = 4;
+  string running_policy = 5;
+  string archive_policy = 6;
+  optional uint64 wait_timeout_ms = 7;
+}
+
+message GetOrganizationOffboardingReceiptRequest {
+  HostAdminScope scope = 1;
+  string preview_id = 2;
+}
+
+message TenantOffboardingCounts {
+  uint64 workflows = 1;
+  uint64 entities = 2;
+  uint64 source_bindings = 3;
+  uint64 executions = 4;
+  uint64 active_executions = 5;
+  uint64 schedules = 6;
+  bool quota_configured = 7;
+  bool secret_allowlist_configured = 8;
+}
+
+message TenantOffboardingPreview {
+  string organization_id = 1;
+  string preview_id = 2;
+  string digest = 3;
+  string generated_at = 4;
+  string expires_at = 5;
+  string running_policy = 6;
+  string archive_policy = 7;
+  TenantOffboardingCounts counts = 8;
+}
+
+message TenantOffboardingStageReceipt {
+  string stage = 1;
+  string completed_at = 2;
+  uint64 affected_records = 3;
+}
+
+message TenantOffboardingReceipt {
+  string organization_id = 1;
+  string command_id = 2;
+  string preview_id = 3;
+  repeated TenantOffboardingStageReceipt stages = 4;
+  bool completed = 5;
+}
+
+message TenantQuotaUsage {
+  uint64 used = 1;
+  uint32 limit = 2;
+}
+
+message TenantQuotaConsumption {
+  TenantQuotaUsage max_concurrent_executions = 1;
+  TenantQuotaUsage max_starts_per_minute = 2;
+  TenantQuotaUsage max_concurrent_activations = 3;
+}
+
+message TenantUsage {
+  string organization = 1;
+  string window = 2;
+  string window_start = 3;
+  string window_end = 4;
+  uint64 executions_started = 5;
+  uint64 executions_running = 6;
+  uint64 executions_succeeded = 7;
+  uint64 executions_failed = 8;
+  uint64 activations = 9;
+  double activation_seconds = 10;
+  TenantQuotaConsumption quotas = 11;
+}
+
+message DeploymentWorkflow {
+  string workflow_id = 1;
+  string version = 2;
+  string manifest_digest = 3;
+}
+
+message DeploymentBuild {
+  DeploymentProductScope product_scope = 1;
+  string deployment = 2;
+  string build_id = 3;
+  string contract_digest = 4;
+  repeated string capabilities = 5;
+  repeated DeploymentWorkflow workflows = 6;
+  uint64 protocol_min_major = 7;
+  uint64 protocol_max_exclusive_major = 8;
+  string state = 9;
+  uint64 revision = 10;
+  uint32 connected_workers = 11;
+  string created_at = 12;
+  string updated_at = 13;
+}
+
+message DeploymentBuildsResponse {
+  repeated DeploymentBuild builds = 1;
+  string next_page_token = 2;
+}
+
+message AdminStatus {
+  bool admission_paused = 1;
+  uint64 admission_revision = 2;
+  uint64 in_flight = 3;
+  bool membership_active = 4;
+  uint64 accepted_tokens_revision = 5;
+  bool token_overlap_active = 6;
+  optional int64 next_token_not_after_unix_ms = 7;
+  uint64 engine_accepted_tokens_revision = 8;
+  bool engine_token_overlap_active = 9;
+  optional int64 engine_next_token_not_after_unix_ms = 10;
+  uint64 session_revocations_revision = 11;
+  uint64 egress_policy_revision = 12;
+  repeated DeploymentBuild deployment_builds = 13;
+  uint64 tenant_egress_policy_revision = 14;
+  uint64 tenant_operator_allow_set_revision = 15;
+}
+
+enum CredentialTokenScope {
+  CREDENTIAL_TOKEN_SCOPE_UNSPECIFIED = 0;
+  CREDENTIAL_TOKEN_SCOPE_ADMIN = 1;
+  CREDENTIAL_TOKEN_SCOPE_ENGINE = 2;
+}
+
+message AdminCommandMetadata {
+  string command_id = 1;
+  optional uint64 expected_revision = 2;
+  string reason = 3;
+}
+
+message PauseAdmissionRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  optional uint64 max_duration_ms = 3;
+}
+
+message ResumeAdmissionRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+}
+
+message DrainHostRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  uint64 deadline_ms = 3;
+}
+
+message GetAdminReceiptRequest {
+  HostAdminScope scope = 1;
+  string command_id = 2;
+}
+
+message MoveWorkflowTagRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  string tag = 3;
+  string target_version = 4;
+  optional uint32 canary_percent = 5;
+}
+
+message DisableWorkflowVersionRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  string version = 3;
+}
+
+message EnableWorkflowVersionRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  string version = 3;
+}
+
+message RuntimeConfigSnapshot {
+  uint32 schema_version = 1;
+  string revision = 2;
+  google.protobuf.Struct values = 3;
+  string fingerprint = 4;
+  string loaded_at = 5;
+}
+
+message ApplyConfigRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  RuntimeConfigSnapshot snapshot = 3;
+}
+
+message RollbackConfigRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  string revision = 3;
+}
+
+message SetAcceptedTokensRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  string current_token = 3;
+  optional string next_token = 4;
+  optional int64 next_token_not_after_unix_ms = 5;
+  CredentialTokenScope credential_scope = 6;
+}
+
+message RevokeSessionRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  string worker_id = 3;
+  string session_id = 4;
+}
+
+message EgressOriginRule {
+  string scheme = 1;
+  string host = 2;
+  optional uint32 port = 3;
+}
+
+message EgressPolicy {
+  repeated EgressOriginRule allowed_origins = 1;
+  bool allow_private_networks = 2;
+  optional uint32 max_redirects = 3;
+  optional uint64 max_response_bytes = 4;
+  optional uint64 request_timeout_ms = 5;
+  bool deny_by_default = 6;
+}
+
+message ApplyEgressPolicyRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  EgressPolicy policy = 3;
+}
+
+message GetTenantEgressPolicyRequest {
+  HostAdminScope scope = 1;
+}
+
+message TenantEgressPolicyStatus {
+  uint64 revision = 1;
+  EgressPolicy policy = 2;
+  bool inherits_host_default = 3;
+}
+
+message TenantOperatorGrant {
+  string kind = 1;
+  optional string package_id = 2;
+}
+
+message TenantOperatorAllowSet {
+  uint64 revision = 1;
+  repeated TenantOperatorGrant operators = 2;
+  bool inherits_host_default = 3;
+}
+
+message GetTenantOperatorAllowSetRequest {
+  HostAdminScope scope = 1;
+}
+
+message SetTenantOperatorAllowSetRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  repeated TenantOperatorGrant operators = 3;
+}
+
+enum QuarantineState {
+  QUARANTINE_STATE_UNSPECIFIED = 0;
+  QUARANTINE_STATE_QUARANTINED = 1;
+  QUARANTINE_STATE_FAILED = 2;
+}
+
+message ReprocessQuarantinedRequest {
+  HostAdminScope scope = 1;
+  AdminCommandMetadata command = 2;
+  repeated string quarantine_ids = 3;
+  QuarantineState expected_state = 4;
+}
+
+message AdminConfigRejection {
+  string code = 1;
+  repeated string keys = 2;
+}
+
+message ListWorkflowVersionsRequest {
+  HostAdminScope scope = 1;
+  optional string after_version = 2;
+  uint32 limit = 3;
+}
+
+enum WorkflowVersionStatus {
+  WORKFLOW_VERSION_STATUS_UNSPECIFIED = 0;
+  WORKFLOW_VERSION_STATUS_ACTIVE = 1;
+  WORKFLOW_VERSION_STATUS_DISABLED = 2;
+}
+
+message WorkflowVersionSummary {
+  string version = 1;
+  WorkflowVersionStatus status = 2;
+  repeated string tags = 3;
+  uint64 active_executions = 4;
+  optional string disabled_reason = 5;
+  optional string disabled_actor = 6;
+  optional string disabled_at = 7;
+}
+
+message ListWorkflowVersionsResponse {
+  repeated WorkflowVersionSummary items = 1;
+  optional string next_after = 2;
+  bool active_counts_approximate = 3;
+  uint64 revision = 4;
+}
+
+message GetWorkflowTagHistoryRequest {
+  HostAdminScope scope = 1;
+  string tag = 2;
+}
+
+message WorkflowTagHistoryEntry {
+  string tag = 1;
+  optional string previous_version = 2;
+  string current_version = 3;
+  string actor = 4;
+  string reason = 5;
+  string at = 6;
+  string command_id = 7;
+  uint64 revision = 8;
+}
+
+message WorkflowTagHistory {
+  repeated WorkflowTagHistoryEntry entries = 1;
+}
+
+enum AdminCommandState {
+  ADMIN_COMMAND_STATE_UNSPECIFIED = 0;
+  ADMIN_COMMAND_STATE_REQUESTED = 1;
+  ADMIN_COMMAND_STATE_VALIDATED = 2;
+  ADMIN_COMMAND_STATE_ACCEPTED = 3;
+  ADMIN_COMMAND_STATE_APPLYING = 4;
+  ADMIN_COMMAND_STATE_APPLIED = 5;
+  ADMIN_COMMAND_STATE_PENDING_RESTART = 6;
+  ADMIN_COMMAND_STATE_REJECTED = 7;
+  ADMIN_COMMAND_STATE_FAILED = 8;
+  ADMIN_COMMAND_STATE_ROLLED_BACK = 9;
+}
+
+message AdminReceipt {
+  HostAdminScope scope = 1;
+  string command_id = 2;
+  string fingerprint = 3;
+  AdminCommandState state = 4;
+  optional uint64 expected_revision = 5;
+  optional uint64 applied_revision = 6;
+  string actor_subject = 7;
+  string actor_kind = 8;
+  bool durable = 9;
+  AdminConfigRejection rejection = 10;
+  repeated string pending_restart_paths = 11;
+}

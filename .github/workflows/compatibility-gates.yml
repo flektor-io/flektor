@@ -1,0 +1,45 @@
+name: Compatibility gate mutation self-test
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compatibility-gates-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates-selftest:
+    name: Compatibility gates mutation self-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Install cargo-semver-checks
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-semver-checks
+          version: 0.50.0
+          toolchain: 1.100.1
+      - name: Install pinned Buf CLI
+        uses: bufbuild/buf-action@8c6a16e16f12ba20b6470afa9c2ba9b5ba8c97c3 # v1.5.0
+        with:
+          version: 1.76.0
+          setup_only: true
+          lint: false
+          format: false
+          breaking: false
+          push: false
+          archive: false
+      - name: Verify clean gates and injected compatibility failures
+        run: ./scripts/check.sh gates-selftest

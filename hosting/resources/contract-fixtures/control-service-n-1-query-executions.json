@@ -1,0 +1,14 @@
+{
+  "fixtureVersion": 1,
+  "sourceCommit": "b6b27ec0",
+  "method": "flektor.control.v1.ControlService.QueryExecutions",
+  "message": "flektor.control.v1.QueryExecutionsRequest",
+  "requestWireHex": "0a090a026e731203646576200a",
+  "expected": {
+    "scope": {
+      "namespace": "ns",
+      "environment": "dev"
+    },
+    "pageSize": 10
+  }
+}

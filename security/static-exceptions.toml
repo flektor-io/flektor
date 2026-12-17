@@ -1,0 +1,137 @@
+version = 1
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "private-key"
+path = "connectors/http/provider/tests/fixtures/client-key.pem"
+reason = "self-signed test material used only by provider tests"
+owner = "Security maintainer"
+expires = "2027-03-05"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "private-key"
+path = "connectors/kubernetes/provider/tests/fixtures/kube-api-key.pem"
+reason = "self-signed test material used only by provider tests"
+owner = "Security maintainer"
+expires = "2027-03-05"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "private-key"
+path = "connectors/messaging/provider/tests/fixtures/kafka-auth/server-key.pem"
+reason = "self-signed test material used only by provider tests"
+owner = "Security maintainer"
+expires = "2027-03-05"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "private-key"
+path = "connectors/sql/provider/tests/fixtures/mysql-tls/server-key.pem"
+reason = "self-signed test material used only by provider tests"
+owner = "Security maintainer"
+expires = "2027-03-05"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "private-key"
+path = "connectors/sql/provider/tests/fixtures/mysql-tls/server-key-mismatch.pem"
+reason = "self-signed test material used only by provider tests"
+owner = "Security maintainer"
+expires = "2027-03-05"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "private-key"
+path = "connectors/sql/provider/tests/fixtures/postgres-tls/server-key.pem"
+reason = "self-signed test material used only by provider tests"
+owner = "Security maintainer"
+expires = "2027-03-05"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "private-key"
+path = "connectors/sql/provider/tests/fixtures/postgres-tls/server-key-dns.pem"
+reason = "self-signed test material used only by provider tests"
+owner = "Security maintainer"
+expires = "2027-03-05"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "private-key"
+path = "connectors/sql/provider/tests/fixtures/postgres-tls/server-key-mismatch.pem"
+reason = "self-signed test material used only by provider tests"
+owner = "Security maintainer"
+expires = "2027-03-05"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "generic-api-key"
+path = "apps/playground/src/scenarios/level_17_showcase.rs"
+reason = "synthetic idempotency and correlation identifiers in a demo scenario"
+owner = "Security maintainer"
+expires = "2027-03-13"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "generic-api-key"
+path = "contracts/1.0.0/fixtures/capability-provider.json"
+reason = "synthetic idempotency identifier in a contract fixture"
+owner = "Security maintainer"
+expires = "2027-03-13"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "generic-api-key"
+path = "fuzz/corpus/port_bridge_json/payload-capability-provider"
+reason = "synthetic idempotency identifier in a fuzz corpus input"
+owner = "Security maintainer"
+expires = "2027-03-13"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "generic-api-key"
+path = "plugins/api/src/api/neutral/data_provider_support_tests.rs"
+reason = "synthetic correlation identifier in a unit test"
+owner = "Security maintainer"
+expires = "2027-03-13"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "generic-api-key"
+path = "hosting/src/transport_impl/engine_service/tests.rs"
+reason = "synthetic idempotency identifier in a unit test"
+owner = "Security maintainer"
+expires = "2027-03-13"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "generic-api-key"
+path = "sdk/metadata/conformance/facade-conformance.json"
+reason = "synthetic idempotency and correlation identifiers in conformance vectors"
+owner = "Security maintainer"
+expires = "2027-03-13"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "curl-auth-header"
+path = "examples/deployment/typescript-service/README.md"
+reason = "placeholder Authorization value in a deployment documentation example"
+owner = "Security maintainer"
+expires = "2027-03-13"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "pkcs12-file"
+path = "connectors/messaging/provider/tests/fixtures/kafka-auth/server-keystore.p12"
+reason = "Kafka provider test keystore fixture used only by provider tests"
+owner = "Security maintainer"
+expires = "2027-03-13"
+
+[[exceptions]]
+tool = "gitleaks"
+rule = "pkcs12-file"
+path = "connectors/messaging/provider/tests/fixtures/kafka-auth-dns/server-keystore.p12"
+reason = "Kafka provider test keystore fixture used only by provider tests"
+owner = "Security maintainer"
+expires = "2027-03-13"

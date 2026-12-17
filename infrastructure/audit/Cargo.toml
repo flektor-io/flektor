@@ -1,0 +1,28 @@
+[package]
+name = "flektor-infrastructure-audit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Business audit capability adapters for Flektor hosts"
+publish = false
+
+[lib]
+doctest = false
+[dependencies]
+flektor-host.workspace = true
+flektor-plugin-sdk.workspace = true
+flektor-contracts.workspace = true
+async-trait.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+flektor-runtime.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+
+[lints]
+workspace = true

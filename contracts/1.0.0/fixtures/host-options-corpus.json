@@ -1,0 +1,418 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "empty-runtime-defaults-to-development",
+      "hostConfig": {
+        "runtime": {}
+      },
+      "inputs": {},
+      "expect": {
+        "profile": "development"
+      }
+    },
+    {
+      "id": "removed-sqlite-backend-is-rejected",
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.durability.backend=sqlite"
+      },
+      "hostConfig": {
+        "durability": {
+          "backend": "sqlite",
+          "path": "./state.sqlite"
+        }
+      }
+    },
+    {
+      "id": "unknown-section-is-rejected",
+      "hostConfig": {
+        "runtmie": {
+          "profile": "production"
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.runtmie"
+      }
+    },
+    {
+      "id": "adapter-without-source-is-rejected",
+      "hostConfig": {
+        "adapters": {
+          "executionStore": {}
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.adapters.executionStore"
+      }
+    },
+    {
+      "id": "false-local-source-is-rejected",
+      "hostConfig": {
+        "adapters": {
+          "executionStore": {
+            "local": false
+          }
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.adapters.executionStore"
+      }
+    },
+    {
+      "id": "incomplete-runtime-is-rejected",
+      "hostConfig": {
+        "runtime": {
+          "profiel": "production"
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.runtime"
+      }
+    },
+    {
+      "id": "operator-version-rejects-partial-semver",
+      "hostConfig": {
+        "operators": {
+          "acme.notify": {
+            "endpoint": "https://operators.example/notify",
+            "version": "1.garbage"
+          }
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.operators.acme.notify.version"
+      }
+    },
+    {
+      "id": "operator-version-aliases-must-agree",
+      "hostConfig": {
+        "operators": {
+          "acme.notify": {
+            "endpoint": "https://operators.example/notify",
+            "schemaVersion": 2,
+            "version": "3.0.0"
+          }
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.operators.acme.notify.version"
+      }
+    },
+    {
+      "id": "unsupported-security-does-not-leak-values",
+      "hostConfig": {
+        "security": {
+          "token": "corpus-secret"
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.security.token",
+        "secret": "corpus-secret"
+      }
+    },
+    {
+      "id": "unsupported-observability-is-rejected",
+      "hostConfig": {
+        "observability": {
+          "mode": "verbose"
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.observability.mode"
+      }
+    },
+    {
+      "id": "egress-profile-requires-explicit-host-origins",
+      "hostConfig": {
+        "connectorProfile": {
+          "allowEgress": true
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "POLICY_REJECTED",
+        "field": "egressOrigins"
+      }
+    },
+    {
+      "id": "nonempty-sections-replace-runtime-host-base",
+      "hostConfig": {
+        "runtime": {
+          "profile": "production",
+          "host": {
+            "workers": [
+              {
+                "capabilities": [
+                  "base"
+                ]
+              }
+            ]
+          }
+        },
+        "workers": [
+          {
+            "capabilities": [
+              "override"
+            ]
+          }
+        ]
+      },
+      "inputs": {},
+      "expect": {
+        "profile": "production",
+        "workerCapability": "override"
+      }
+    },
+    {
+      "id": "empty-and-null-sections-preserve-runtime-host-base",
+      "hostConfig": {
+        "runtime": {
+          "profile": "production",
+          "host": {
+            "workers": [
+              {
+                "capabilities": [
+                  "base"
+                ]
+              }
+            ]
+          }
+        },
+        "workers": [],
+        "resources": null,
+        "connectors": [],
+        "operators": null,
+        "limits": {},
+        "retention": null
+      },
+      "inputs": {},
+      "expect": {
+        "profile": "production",
+        "workerCapability": "base"
+      }
+    },
+    {
+      "id": "one-remote-adapter-derives-bridge",
+      "hostConfig": {
+        "adapters": {
+          "executionStore": {
+            "remote": {
+              "endpoint": "http://127.0.0.1:9000",
+              "token": "remote-token"
+            }
+          }
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "profile": "development",
+        "portBridgeEndpoint": "http://127.0.0.1:9000",
+        "startCode": "HOST_START_FAILED"
+      }
+    },
+    {
+      "id": "explicit-bridge-is-the-sdk-aggregation-endpoint",
+      "hostConfig": {
+        "adapters": {
+          "executionStore": {
+            "remote": {
+              "endpoint": "http://adapter.example:9000",
+              "token": "adapter-token"
+            }
+          }
+        }
+      },
+      "inputs": {
+        "portBridgeEndpoint": "http://127.0.0.1:9001",
+        "portBridgeToken": "bridge-token-0000000000000000000000000000000000000000000000000000000000000000",
+        "portBridgeProtocol": "json"
+      },
+      "expect": {
+        "profile": "development",
+        "portBridgeEndpoint": "http://127.0.0.1:9001",
+        "startCode": "HOST_START_FAILED"
+      }
+    },
+    {
+      "id": "conflicting-derived-bridges-are-rejected",
+      "hostConfig": {
+        "adapters": {
+          "executionStore": {
+            "remote": {
+              "endpoint": "http://adapter.example:9000"
+            }
+          },
+          "queue": {
+            "remote": {
+              "endpoint": "http://adapter.example:9001"
+            }
+          }
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.adapters.queue.remote"
+      }
+    },
+    {
+      "id": "local-adapter-requires-authenticated-bridge",
+      "hostConfig": {
+        "adapters": {
+          "executionStore": {
+            "local": true
+          }
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "portBridgeEndpoint"
+      }
+    },
+    {
+      "id": "short-explicit-bridge-token-is-rejected",
+      "hostConfig": {},
+      "inputs": {
+        "portBridgeEndpoint": "http://127.0.0.1:9000",
+        "portBridgeToken": "short"
+      },
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "portBridgeToken"
+      }
+    },
+    {
+      "id": "listener-unknown-field-is-rejected",
+      "hostConfig": {
+        "listener": {
+          "port": 9000
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.listener.port"
+      }
+    },
+    {
+      "id": "server-and-session-limits-accept-schema-extremes",
+      "hostConfig": {
+        "server": {
+          "maxConcurrentStreams": 4096,
+          "maxInflightMessagesPerWorkflow": 4096,
+          "maxInflightMessagesPerScope": 65536
+        },
+        "sessions": {
+          "maxResultSessions": 16,
+          "watchPollIntervalMs": 5000,
+          "terminalMonitor": {
+            "retryInitialMs": 10000,
+            "retryMaxMs": 10000
+          }
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "profile": "development",
+        "server": {
+          "maxConcurrentStreams": 4096,
+          "maxInflightMessagesPerWorkflow": 4096,
+          "maxInflightMessagesPerScope": 65536
+        },
+        "sessions": {
+          "maxResultSessions": 16,
+          "watchPollIntervalMs": 5000
+        }
+      }
+    },
+    {
+      "id": "unknown-server-limit-field-is-rejected",
+      "hostConfig": {
+        "server": {
+          "maxConcurrentStream": 64
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.server.maxConcurrentStream"
+      }
+    },
+    {
+      "id": "server-limit-out-of-range-is-rejected",
+      "hostConfig": {
+        "server": {
+          "maxInflightMessagesPerWorkflow": 4097
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.server.maxInflightMessagesPerWorkflow"
+      }
+    },
+    {
+      "id": "unknown-session-limit-field-is-rejected",
+      "hostConfig": {
+        "sessions": {
+          "maxResultSession": 4096
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.sessions.maxResultSession"
+      }
+    },
+    {
+      "id": "session-limit-out-of-range-is-rejected",
+      "hostConfig": {
+        "sessions": {
+          "maxResultSessions": 15
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.sessions.maxResultSessions"
+      }
+    },
+    {
+      "id": "unknown-runtime-event-delivery-field-is-rejected",
+      "hostConfig": {
+        "runtime": {
+          "profile": "production",
+          "host": {
+            "eventDelivery": {
+              "extra": true
+            }
+          }
+        }
+      },
+      "inputs": {},
+      "expect": {
+        "code": "INVALID_INPUT",
+        "field": "hostConfig.runtime.host.eventDelivery.extra"
+      }
+    }
+  ]
+}

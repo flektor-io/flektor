@@ -1,0 +1,32 @@
+[package]
+name = "flektor-connector-shell-provider"
+version.workspace = true
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/flektor-io/flektor"
+description = "Host-owned shell provider for Flektor"
+publish = false
+[dependencies]
+flektor-plugin-sdk = { workspace = true, features = ["sandbox-linux"] }
+async-trait = "0.1"
+flektor-shell = { workspace = true }
+serde_json = { workspace = true }
+serde.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+tracing.workspace = true
+tokio = { workspace = true, default-features = false, features = ["io-util", "macros", "process", "rt", "time"] }
+
+[dev-dependencies]
+flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flektor-host = { workspace = true, features = ["plugin-host"] }
+
+[[bin]]
+name = "flektor-shell-sidecar"
+path = "src/bin/sidecar.rs"
+
+[lints]
+workspace = true

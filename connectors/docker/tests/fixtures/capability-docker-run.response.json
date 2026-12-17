@@ -1,0 +1,20 @@
+{
+  "capabilityResponse": {
+    "exitCode": 0,
+    "success": true,
+    "stdout": "",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "oomKilled": false
+  },
+  "operatorOutput": {
+    "exitCode": 0,
+    "success": true,
+    "stdout": "",
+    "stderr": "",
+    "stdoutTruncated": false,
+    "stderrTruncated": false,
+    "oomKilled": false
+  }
+}

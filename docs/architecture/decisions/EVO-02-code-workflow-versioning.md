@@ -1,0 +1,13 @@
+# EVO-02: Code workflow versioning
+
+**Outcome:** Implemented.
+
+**Context:** A Code execution is pinned to its owner, artifact digest, and worker build. The Graph migration planner rejects Code programs, and the Code context has no primitive that lets new code behave as before for executions that started earlier. The only supported strategy is to keep the old worker build serving until every pinned execution ends, which is not written down, and a bug in a waiting Code execution cannot be fixed.
+
+**Decision:** **Implementation (2026-11-23, WPs 1–4).** Reserved version in Code manifests; added the replayed CodeVersionDecision, protocol v3 request/batch fields, Rust and TypeScript context methods, the pausable CODE_VERSION_UNSUPPORTED error, and legacy boundary-state upgrade. Decisions are persisted in Code-owned opaque extension state and included in the worker result digest; they do not consume a shared command index or completion handle. Documented rollout by pinned build and retirement by the lowest live Code version. **Focused validation:** cargo test -p flektor-extension-code --lib passed 108 tests; cargo test -p flektor-runtime registered_pausable_extension_failures_preserve_code_and_details --lib passed 1 test; the TypeScript Code worker, NestJS worker, and activation-worker suites passed 7, 4, and 2 tests respectively. The…
+
+**Evidence:** **Implementation (2026-11-23, WPs 1–4).** Reserved version in Code manifests; added the replayed CodeVersionDecision, protocol v3 request/batch fields, Rust and TypeScript context methods, the pausable CODE_VERSION_UNSUPPORTED error, and legacy boundary-state upgrade. Decisions are persisted in Code-owned opaque extension state and included in the worker result digest; they do not consume a shared command index or completion handle. Documented rollout by pinned build and retirement by the lowest live Code version. **Focused validation:** cargo test -p flektor-extension-code --lib passed 108 tests; cargo test -p flektor-runtime registered_pausable_extension_failures_preserve_code_and_details --lib passed 1 test; the TypeScript Code worker, NestJS worker, and activation-worker suites passed 7, 4…
+
+**Consequences:** Adds a Code version decision, a worker v3 request/batch field, an error code, and SDK methods, and changes the Code manifest digest. One persisted decision per change ID per execution; no shared command index or completion handle is added, and Graph execution is unchanged.
+
+**Source:** [`docs/RFC/RFC-EVO-02-code-workflow-versioning.md`](../../RFC/RFC-EVO-02-code-workflow-versioning.md). **Related commit:** ["561bb6b54c5b"](https://github.com/flektor-io/flektor/commit/561bb6b54c5b14c189594323ec362757da6c2baf).

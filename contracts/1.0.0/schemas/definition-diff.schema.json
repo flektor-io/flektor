@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/definition-diff.schema.json",
+  "title": "Flektor semantic definition comparison",
+  "description": "Versioned, bounded semantic comparison of two authoring workflow documents.",
+  "type": "object",
+  "required": ["schemaVersion", "truncated", "diff"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": "1" },
+    "truncated": { "type": "boolean" },
+    "diff": { "$ref": "#/$defs/definitionDiff" }
+  },
+  "$defs": {
+    "definitionDiff": {
+      "type": "object",
+      "required": [
+        "changed",
+        "changes",
+        "suggestedBump",
+        "compatibility",
+        "nodesAdded",
+        "nodesRemoved",
+        "nodesChanged",
+        "edgesAdded",
+        "edgesRemoved",
+        "affectedNodes",
+        "topLevelChanged",
+        "baseFingerprint",
+        "targetFingerprint"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "changed": { "type": "boolean" },
+        "changes": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": { "$ref": "#/$defs/change" }
+        },
+        "suggestedBump": { "enum": ["patch", "minor", "major"] },
+        "compatibility": { "enum": ["compatible", "risky", "breaking"] },
+        "nodesAdded": { "$ref": "#/$defs/identifiers" },
+        "nodesRemoved": { "$ref": "#/$defs/identifiers" },
+        "nodesChanged": { "$ref": "#/$defs/identifiers" },
+        "edgesAdded": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+        "edgesRemoved": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+        "affectedNodes": { "$ref": "#/$defs/identifiers" },
+        "topLevelChanged": { "type": "boolean" },
+        "baseFingerprint": { "$ref": "#/$defs/fingerprint" },
+        "targetFingerprint": { "$ref": "#/$defs/fingerprint" }
+      }
+    },
+    "change": {
+      "type": "object",
+      "required": ["type", "path", "message", "compatibility"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "message": { "type": "string" },
+        "compatibility": { "enum": ["compatible", "risky", "breaking"] },
+        "before": {},
+        "after": {},
+        "beforePath": { "type": "string" },
+        "afterPath": { "type": "string" }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["source", "target", "event", "expressionPath"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "type": "string" },
+        "target": { "type": "string" },
+        "event": { "type": "string" },
+        "expressionPath": { "type": "string" },
+        "condition": { "type": "object" }
+      }
+    },
+    "identifiers": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

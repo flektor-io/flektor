@@ -1,0 +1,9 @@
+[package]
+name = "flektor-messages-example"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+flektor-sdk = { path = "@FLEKTOR_RUST_SDK@", default-features = false, features = ["protocol"] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "=1.53.1", features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.cache.operation.v1-response.schema.json",
+  "title": "Flektor cache operation response",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "hit": {"type": "boolean"},
+        "negative": {"type": "boolean"},
+        "stale": {"type": "boolean"},
+        "refresh": {"type": "boolean"},
+        "value": {},
+        "stored": {"type": "boolean"},
+        "deleted": {"type": "boolean"},
+        "exists": {"type": "boolean"},
+        "ttlMs": {"type": ["integer", "null"]},
+        "expires": {"type": "boolean"},
+        "touched": {"type": "boolean"},
+        "generation": {"type": "integer"},
+        "digest": {"type": ["string", "null"]},
+        "conflict": {"type": "boolean"},
+        "deduplicated": {"type": "boolean"},
+        "released": {"type": "boolean"},
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ok": {"type": "boolean"},
+              "hit": {"type": "boolean"},
+              "stored": {"type": "boolean"},
+              "deleted": {"type": "boolean"},
+              "error": {"type": "string"},
+              "value": {}
+            },
+            "required": ["ok"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "null"
+    }
+  ]
+}

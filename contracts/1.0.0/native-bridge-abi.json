@@ -1,0 +1,82 @@
+{
+  "version": "1.0.0",
+  "abiMajor": 2,
+  "abiMinor": 3,
+  "symbols": [
+    {
+      "name": "flektor_loopback_host_abi_version",
+      "signature": "uint32_t(void)"
+    },
+    {
+      "name": "flektor_loopback_host_admin_endpoint",
+      "signature": "int32_t(const FlektorLoopbackHost *, FlektorLoopbackBuffer *, FlektorLoopbackBuffer *)"
+    },
+    {
+      "name": "flektor_loopback_host_admin_token",
+      "signature": "int32_t(const FlektorLoopbackHost *, FlektorLoopbackBuffer *, FlektorLoopbackBuffer *)"
+    },
+    {
+      "name": "flektor_loopback_host_buffer_free",
+      "signature": "void(FlektorLoopbackBuffer *)"
+    },
+    {
+      "name": "flektor_loopback_host_cancel_start",
+      "signature": "int32_t(const uint8_t *, size_t, FlektorLoopbackBuffer *)"
+    },
+    {
+      "name": "flektor_loopback_host_endpoint",
+      "signature": "int32_t(const FlektorLoopbackHost *, FlektorLoopbackBuffer *, FlektorLoopbackBuffer *)"
+    },
+    {
+      "name": "flektor_loopback_host_free",
+      "signature": "void(FlektorLoopbackHost *)"
+    },
+    {
+      "name": "flektor_loopback_host_info",
+      "signature": "int32_t(FlektorLoopbackBuffer *, FlektorLoopbackBuffer *)"
+    },
+    {
+      "name": "flektor_loopback_host_start",
+      "signature": "int32_t(const uint8_t *, size_t, FlektorLoopbackHost **, FlektorLoopbackBuffer *)"
+    },
+    {
+      "name": "flektor_loopback_host_stop",
+      "signature": "int32_t(FlektorLoopbackHost *, uint64_t, FlektorLoopbackBuffer *)"
+    },
+    {
+      "name": "flektor_loopback_host_token",
+      "signature": "int32_t(const FlektorLoopbackHost *, FlektorLoopbackBuffer *, FlektorLoopbackBuffer *)"
+    },
+    {
+      "name": "flektor_loopback_host_workflow_circuit_breaker",
+      "signature": "int32_t(const FlektorLoopbackHost *, const uint8_t *, size_t, FlektorLoopbackBuffer *, FlektorLoopbackBuffer *)"
+    },
+    {
+      "name": "flektor_loopback_test_session_create",
+      "signature": "int32_t(const uint8_t *, size_t, FlektorTestSession **, FlektorLoopbackBuffer *)"
+    },
+    {
+      "name": "flektor_loopback_test_session_dispatch",
+      "signature": "int32_t(const FlektorTestSession *, const uint8_t *, size_t, FlektorLoopbackBuffer *, FlektorLoopbackBuffer *)"
+    },
+    {
+      "name": "flektor_loopback_test_session_free",
+      "signature": "void(FlektorTestSession *)"
+    }
+  ],
+  "types": [
+    {
+      "name": "FlektorLoopbackBuffer",
+      "fields": [
+        {
+          "name": "data",
+          "type": "uint8_t *"
+        },
+        {
+          "name": "len",
+          "type": "size_t"
+        }
+      ]
+    }
+  ]
+}

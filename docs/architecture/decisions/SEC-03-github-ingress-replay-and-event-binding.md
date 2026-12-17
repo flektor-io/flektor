@@ -1,0 +1,13 @@
+# SEC-03: GitHub ingress replay and event binding
+
+**Outcome:** Implemented.
+
+**Context:** GitHub signs only the request body (X-Hub-Signature-256). The delivery GUID (X-GitHub-Delivery) and the event name (X-GitHub-Event) are **not** covered by the signature, yet the adapter derives both the durable delivery identity (GUID) and the event type (header) from them. A party that holds one valid signed body, for example from a logging proxy or an exposed request, and can reach the route from an allowed peer can resend it with a fresh GUID to create a new delivery of the…
+
+**Decision:** implemented 2026-11-23. WP1 step 0 selected payload-only identity: the durable request digest includes the event type, so reusing the body identity with another event name conflicts. All work items are complete; the implementation and validation record is below.
+
+**Evidence:** Baseline reproduction: with the correct test features, the original fresh-GUID replay test passed on the unchanged implementation and observed a second event. The desired duplicate assertion then failed red-first with 202 instead of 200. With the event-shape check temporarily omitted, the mismatch test failed red-first with 202 instead of 400; the final implementation passes it. cargo test -p flektor-ingress-http --features 'ingress-http security-test-support' --locked --test github: passed, 20 tests. Current owner equivalent verified 2026-12-14: `cargo test -p flektor-host --features ingress-http,security-test-support --locked --test ingress_http_github` passed 20/20 tests. cargo test -p flektor-sdk --features ingress-http --locked --test ingress_http_api github_ingress_exposes_payload_and_delivery_guid_identity_controls: passed, 1 test. The unfiltered test binary ran 2 tests; the new API test passed and the existing listener lifecycle test could…
+
+**Consequences:** **Dropping legitimate identical events.** Two real deliveries with byte-identical bodies collapse into one under the default. The README lists the events known to repeat and the per-event exception; an operator who sees a missing delivery can find the duplicate receipt in the ledger. **Shape rules drifting from GitHub's payloads**: operator-owned, with documented examples to verify against GitHub's documentation; a mismatch is a loud 400, not a silent drop. **Retention is the replay window**: after the…
+
+**Source:** [`docs/RFC/RFC-SEC-03-github-ingress-replay-and-event-binding.md`](../../RFC/RFC-SEC-03-github-ingress-replay-and-event-binding.md). **Related commit:** ["290977867895"](https://github.com/flektor-io/flektor/commit/290977867895f852fcba1dda6313860e8155f0bc).

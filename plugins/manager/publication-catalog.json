@@ -1,0 +1,877 @@
+{
+  "schema": "flektor.plugin-publication/v2",
+  "builder": "flektor-plugin-publication/2",
+  "repository": "https://github.com/flektor-io/flektor",
+  "engineCompatibility": "^1.0.0",
+  "protocolCompatibility": "^1",
+  "contractCompatibility": "^1.0.0",
+  "abiCompatibility": "^1.0.0",
+  "targets": [
+    {
+      "triple": "x86_64-apple-darwin",
+      "runner": "macos-15-intel",
+      "executableSuffix": ""
+    },
+    {
+      "triple": "aarch64-apple-darwin",
+      "runner": "macos-15",
+      "executableSuffix": ""
+    },
+    {
+      "triple": "x86_64-unknown-linux-gnu",
+      "runner": "ubuntu-24.04",
+      "executableSuffix": ""
+    },
+    {
+      "triple": "aarch64-unknown-linux-gnu",
+      "runner": "ubuntu-24.04-arm",
+      "executableSuffix": ""
+    },
+    {
+      "triple": "x86_64-pc-windows-msvc",
+      "runner": "windows-2025",
+      "executableSuffix": ".exe"
+    },
+    {
+      "triple": "aarch64-pc-windows-msvc",
+      "runner": "windows-11-arm",
+      "executableSuffix": ".exe"
+    }
+  ],
+  "packages": [
+    {
+      "packageId": "flektor-http",
+      "namespace": "flektor.http",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-http-provider",
+      "binaryName": "flektor-http-sidecar",
+      "buildFeatures": [],
+      "requiredPermissions": [
+        "network.egress"
+      ],
+      "permissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.HTTP:REQUEST",
+        "FLEKTOR.HTTP:GRAPHQL"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            "aarch64-pc-windows-msvc"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-s3",
+      "namespace": "flektor.s3",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-s3-provider",
+      "binaryName": "flektor-s3-sidecar",
+      "buildFeatures": [],
+      "requiredPermissions": [
+        "network.egress"
+      ],
+      "permissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.S3:GET",
+        "FLEKTOR.S3:PUT"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            "aarch64-pc-windows-msvc"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-sql",
+      "namespace": "flektor.sql",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-sql-provider",
+      "binaryName": "flektor-sql-sidecar",
+      "buildFeatures": [
+        "sql-postgres",
+        "sql-mysql"
+      ],
+      "requiredPermissions": [
+        "database.batch",
+        "database.execute",
+        "database.query"
+      ],
+      "permissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.SQL:QUERY",
+        "FLEKTOR.SQL:EXECUTE",
+        "FLEKTOR.SQL:BATCH"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            "aarch64-pc-windows-msvc"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "postgresql",
+            "minimumVersion": "17"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-shell",
+      "namespace": "flektor.shell",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-shell-provider",
+      "binaryName": "flektor-shell-sidecar",
+      "buildFeatures": [],
+      "requiredPermissions": [
+        "process.execute"
+      ],
+      "permissions": {
+        "network": [
+          "profile-controlled Shell network access; hermetic by default"
+        ],
+        "filesystemRead": [
+          "Host-profile allow-listed executable paths",
+          "private per-invocation working directory"
+        ],
+        "filesystemWrite": [
+          "private per-invocation working directory"
+        ],
+        "environment": [
+          "configured environment variables"
+        ],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": true
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.SHELL:RUN"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-docker",
+      "namespace": "flektor.docker",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-docker-provider",
+      "binaryName": "flektor-docker-sidecar",
+      "buildFeatures": [],
+      "requiredPermissions": [
+        "process.execute"
+      ],
+      "permissions": {
+        "network": [
+          "Docker container network when allowed by the Host profile"
+        ],
+        "filesystemRead": [
+          "configured Docker Engine Unix socket",
+          "configured mount sources",
+          "temporary secret files delivered to containers"
+        ],
+        "filesystemWrite": [
+          "configured Docker Engine Unix socket",
+          "configured writable mount sources",
+          "private temporary directory for secret delivery"
+        ],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": true
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.DOCKER:RUN"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "docker-engine-api",
+            "minimumVersion": "1.41"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-kubernetes",
+      "namespace": "flektor.kubernetes",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-kubernetes-provider",
+      "binaryName": "flektor-kubernetes-sidecar",
+      "buildFeatures": [
+        "kubernetes"
+      ],
+      "requiredPermissions": [
+        "network.egress"
+      ],
+      "permissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured kubeconfig secret handles"
+        ],
+        "subprocess": false
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.KUBERNETES:RUN"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            "aarch64-pc-windows-msvc"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "kubernetes-api",
+            "minimumVersion": "1.33.1"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-ssh",
+      "namespace": "flektor.ssh",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-ssh-provider",
+      "binaryName": "flektor-ssh-sidecar",
+      "buildFeatures": [
+        "ssh"
+      ],
+      "requiredPermissions": [
+        "network.egress"
+      ],
+      "permissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [
+          "Host-profile allow-listed local transfer roots"
+        ],
+        "filesystemWrite": [
+          "Host-profile allow-listed local transfer roots"
+        ],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.SSH:RUN",
+        "FLEKTOR.SSH:SFTP"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            "aarch64-pc-windows-msvc"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "ssh-server",
+            "minimumVersion": "SSH-2.0"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-python",
+      "namespace": "flektor.python",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-python-provider",
+      "binaryName": "flektor-python-sidecar",
+      "buildFeatures": [],
+      "requiredPermissions": [
+        "wasm.execute"
+      ],
+      "permissions": {
+        "network": [],
+        "filesystemRead": [
+          "configured Python module root"
+        ],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [],
+        "subprocess": false
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.PYTHON:RUN"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            "aarch64-pc-windows-msvc"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-dataframe",
+      "namespace": "flektor.data",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-dataframe-provider",
+      "binaryName": "flektor-dataframe-sidecar",
+      "buildFeatures": [
+        "dataframe"
+      ],
+      "requiredPermissions": [
+        "data.read"
+      ],
+      "permissions": {
+        "network": [],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [],
+        "subprocess": false
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.DATA:FRAME"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            "aarch64-pc-windows-msvc"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-data-validation",
+      "namespace": "flektor.data",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-data-validation-provider",
+      "binaryName": "flektor-data-validation-sidecar",
+      "buildFeatures": [],
+      "requiredPermissions": [
+        "schema.resolve"
+      ],
+      "permissions": {
+        "network": [],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [],
+        "subprocess": false
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.DATA:VALIDATE"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            "aarch64-pc-windows-msvc"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-decision-table",
+      "namespace": "flektor.asset",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-decision-table-provider",
+      "binaryName": "flektor-decision-table-sidecar",
+      "buildFeatures": [],
+      "requiredPermissions": [
+        "asset.resolve"
+      ],
+      "permissions": {
+        "network": [],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [],
+        "subprocess": false
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.ASSET:DECISION_TABLE"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            "aarch64-pc-windows-msvc"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-reconcile",
+      "namespace": "flektor.reconcile",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-reconcile-provider",
+      "binaryName": "flektor-reconcile-sidecar",
+      "buildFeatures": [],
+      "requiredPermissions": [],
+      "permissions": {
+        "network": [],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [],
+        "subprocess": false
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.RECONCILE:COMPARE"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            "aarch64-pc-windows-msvc"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-messaging",
+      "namespace": "flektor.messaging",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-messaging-provider",
+      "binaryName": "flektor-messaging-sidecar",
+      "buildFeatures": [
+        "messaging-kafka",
+        "messaging-amqp",
+        "messaging-sqs"
+      ],
+      "requiredPermissions": [],
+      "permissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.MESSAGING:PUBLISH",
+        "FLEKTOR.MESSAGING:PUBLISH_BATCH",
+        "FLEKTOR.MESSAGING:CONSUME_WINDOW",
+        "FLEKTOR.MESSAGING:ACK"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            "aarch64-pc-windows-msvc"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "kafka-broker",
+            "minimumVersion": "3.8.0"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-cache",
+      "namespace": "flektor.cache",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-cache-provider",
+      "binaryName": "flektor-cache-sidecar",
+      "buildFeatures": [
+        "cache-redis"
+      ],
+      "requiredPermissions": [
+        "cache.read_write"
+      ],
+      "permissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.CACHE:OPERATION"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            "aarch64-pc-windows-msvc"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "redis",
+            "minimumVersion": "7.4"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      }
+    },
+    {
+      "packageId": "flektor-data-plane",
+      "namespace": "flektor.data_plane",
+      "version": "1.0.0",
+      "type": "connector",
+      "license": "MIT",
+      "cargoPackage": "flektor-connector-data-plane-provider",
+      "binaryName": "flektor-data-plane-sidecar",
+      "buildFeatures": [
+        "data-plane-postgres"
+      ],
+      "requiredPermissions": [
+        "data_plane.cdc",
+        "data_plane.load",
+        "data_plane.quality"
+      ],
+      "permissions": {
+        "network": [
+          "host-mediated:network.egress"
+        ],
+        "filesystemRead": [],
+        "filesystemWrite": [],
+        "environment": [],
+        "secrets": [
+          "configured secret handles"
+        ],
+        "subprocess": false
+      },
+      "dependencies": [],
+      "operators": [
+        "FLEKTOR.DATA_PLANE:QUALITY",
+        "FLEKTOR.DATA_PLANE:LOAD",
+        "FLEKTOR.DATA_PLANE:CDC_WINDOW"
+      ],
+      "variants": [
+        {
+          "lane": "native",
+          "profile": "trusted-native",
+          "mode": "sidecar",
+          "targets": [
+            "x86_64-apple-darwin",
+            "aarch64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            "aarch64-pc-windows-msvc"
+          ]
+        }
+      ],
+      "environmentRequirements": {
+        "services": [
+          {
+            "name": "postgresql",
+            "minimumVersion": "17"
+          }
+        ],
+        "supportedOperatingSystems": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      }
+    }
+  ]
+}

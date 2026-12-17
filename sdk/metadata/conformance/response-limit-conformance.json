@@ -1,0 +1,43 @@
+{
+  "normal": {
+    "default": 8388608,
+    "minimum": 1048576,
+    "maximum": 67108864
+  },
+  "error": {
+    "default": 65536,
+    "minimum": 4096,
+    "maximum": 262144
+  },
+  "frame": {
+    "maximum": 1048576
+  },
+  "cases": [
+    {
+      "name": "exact",
+      "bytes": 8388608,
+      "expect": "ok"
+    },
+    {
+      "name": "overByOne",
+      "bytes": 8388609,
+      "expect": "RESPONSE_TOO_LARGE"
+    },
+    {
+      "name": "errorOverflow",
+      "status": 500,
+      "bytes": 70000,
+      "expect": "truncated"
+    },
+    {
+      "name": "eventFrameExact",
+      "bytes": 1048576,
+      "expect": "ok"
+    },
+    {
+      "name": "eventFrameOverByOne",
+      "bytes": 1048577,
+      "expect": "frame_too_large"
+    }
+  ]
+}

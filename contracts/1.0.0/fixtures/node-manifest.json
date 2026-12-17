@@ -1,0 +1,10 @@
+{
+  "role": "worker",
+  "execution": "remote",
+  "ownership": "remote",
+  "protocolVersion": "1.0.0",
+  "nodeId": "worker-example",
+  "capabilities": ["operator:normalize-text"],
+  "transport": "connect",
+  "authentication": "optional"
+}

@@ -1,0 +1,16 @@
+{
+  "capabilityResponse": {
+    "exitCode": 0,
+    "logTail": "done",
+    "artifactReferences": []
+  },
+  "operatorOutput": {
+    "exitCode": 0,
+    "logTail": "don",
+    "logTruncated": true,
+    "artifactReferences": []
+  },
+  "workflowOutput": {
+    "logTail": "don"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "minimumLinePercent": 85.0,
+  "components": [
+    {
+      "name": "core ring Rust",
+      "include": [
+        "engine/host-api/src/**/*.rs",
+        "engine/core/src/expressions/**/*.rs",
+        "engine/core/src/application/**/*.rs",
+        "engine/runtime/src/**/*.rs",
+        "engine/runtime/src/adapters/**/*.rs",
+        "engine/runtime/src/composition/**/*.rs",
+        "engine/core/src/engine_api/**/*.rs",
+        "hosting/src/transport_impl/**/*.rs",
+        "hosting/src/**/*.rs",
+        "hosting/src/storage_postgres_implementation/**/*.rs",
+        "connectors/http/src/**/*.rs",
+        "connectors/http/provider/src/**/*.rs",
+        "connectors/sql/src/**/*.rs",
+        "connectors/sql/provider/src/**/*.rs",
+        "sdk/rust/src/**/*.rs"
+      ]
+    }
+  ]
+}

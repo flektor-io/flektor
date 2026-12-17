@@ -1,0 +1,13 @@
+# AUTH-00: Authoring functions and evaluation baseline
+
+**Outcome:** Implemented.
+
+**Context:** A model can produce a valid Flektor workflow from natural language if it is given small, current, structured answers instead of a long prompt, and if each attempt is checked by a validation ladder and returned as structured feedback. Most of what is needed already exists as separate pieces (a parser, structural validation, a catalog check, explain, and an in-memory simulation runtime), but they are not packaged as one set of functions, and nothing measures how well a model does…
+
+**Decision:** WP0–WP1: added experimental @flektor-io/authoring with the nine authoring tools, depending on the published SDK; the SDK does not depend on the authoring package. WP2: generated 17 operation entries from versioned contracts and capability schemas. Every available schema has a passing example; 16 connector operation schemas are listed as unavailable. WP3–WP5: validation levels report run and skipped states; deterministic operation, reference, and edge-outcome suggestions, names-only host profiles, policy exclusions, and bounded document/session settings are implemented. Host validation and model adapter calls have explicit timeouts. WP6–WP7: added 100 deterministic evaluation tasks (80 workflow requests and 20 refusal/red-team requests), authored fixtures, an adapter harness, and V1–V4, behavior, policy…
+
+**Evidence:** WP0–WP1: added experimental @flektor-io/authoring with the nine authoring tools, depending on the published SDK; the SDK does not depend on the authoring package. WP2: generated 17 operation entries from versioned contracts and capability schemas. Every available schema has a passing example; 16 connector operation schemas are listed as unavailable. WP3–WP5: validation levels report run and skipped states; deterministic operation, reference, and edge-outcome suggestions, names-only host profiles, policy exclusions, and bounded document/session settings are implemented. Host validation and model adapter calls have explicit timeouts. WP6–WP7: added 100 deterministic evaluation tasks (80 workflow requests and 20 refusal/red-team requests), authored fixtures, an adapter…
+
+**Consequences:** A new experimental package and documentation; no engine, contract, protocol, or SDK API change. Functions are bounded by the authoring limits. The corpus and recorded outputs add files only.
+
+**Source:** [`docs/RFC/RFC-AUTH-00-authoring-functions-and-evaluation-baseline.md`](../../RFC/RFC-AUTH-00-authoring-functions-and-evaluation-baseline.md). **Related commit:** ["b669d9182986"](https://github.com/flektor-io/flektor/commit/b669d918298694c6baef3c71fb13f1faca9036b6).

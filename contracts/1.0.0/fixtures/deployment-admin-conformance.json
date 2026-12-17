@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "productScope": {
+    "organizationId": "org-1",
+    "projectId": "project-1",
+    "environment": "production"
+  },
+  "deployment": "orders",
+  "build": {
+    "deployment": "orders",
+    "buildId": "build-2026-10",
+    "contractDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "capabilities": ["durable-activation", "graph-node-v1"],
+    "workflows": [
+      {
+        "workflowId": "orders",
+        "version": "2.1.0",
+        "manifestDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    ],
+    "protocolMinMajor": 1,
+    "protocolMaxExclusiveMajor": 2,
+    "state": "ready",
+    "revision": 7,
+    "connectedWorkers": 2,
+    "createdAt": "2026-10-20T12:00:00Z",
+    "updatedAt": "2026-10-21T12:00:00Z"
+  },
+  "setBuildState": {
+    "commandId": "orders-build-drain-1",
+    "expectedRevision": 7,
+    "reason": "replace the current worker build",
+    "state": "draining"
+  },
+  "expected": {
+    "readMethod": "/flektor.admin.v1.HostAdminService/GetDeployment",
+    "writeMethod": "/flektor.admin.v1.HostAdminService/SetBuildState",
+    "appliedRevision": 8
+  },
+  "rejections": {
+    "nonexistentBuild": {
+      "errorCode": "BUILD_NOT_REGISTERED"
+    },
+    "prematureRetirement": {
+      "errorCode": "BUILD_IN_USE",
+      "activeLeases": 1,
+      "activeExecutions": 1
+    },
+    "policyWithDrainingBuild": {
+      "errorCode": "ROLLOUT_POLICY_INVALID"
+    },
+    "rollbackToRetiredBuild": {
+      "errorCode": "ROLLOUT_POLICY_INVALID"
+    },
+    "foreignScope": {
+      "errorCode": "INVALID_INPUT",
+      "tenantId": "org-foreign"
+    }
+  }
+}

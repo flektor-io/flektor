@@ -1,0 +1,9 @@
+{
+  "flektor.claimCheck.v1": {
+    "bucket": "workflow-objects",
+    "key": "events/1234",
+    "sizeBytes": 16,
+    "sha256": "d47b8a4a8957c55f9041c79df63619faff6d1955f7abbd88af97ed2a892dcc27",
+    "contentType": "application/json"
+  }
+}

@@ -1,0 +1,110 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      security-priority:
+        applies-to: version-updates
+        patterns:
+          - wasmtime
+          - rustls
+          - ring
+          - aws-lc-rs
+          - sqlx
+          - openssl-src
+          - rdkafka-sys
+      security-priority-alerts:
+        applies-to: security-updates
+        patterns:
+          - wasmtime
+          - rustls
+          - ring
+          - aws-lc-rs
+          - sqlx
+          - openssl-src
+          - rdkafka-sys
+      all-minor-patch:
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - wasmtime
+          - rustls
+          - ring
+          - aws-lc-rs
+          - sqlx
+          - openssl-src
+          - rdkafka-sys
+  - package-ecosystem: bun
+    directory: "/apps/console/web"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      all-minor-patch:
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: bun
+    directory: "/sdk/typescript"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      all-minor-patch:
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      all-minor-patch:
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      all-minor-patch:
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: docker
+    directory: "/.devcontainer"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      all-minor-patch:
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: docker
+    directory: "/apps/benchmarks"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      all-minor-patch:
+        update-types:
+          - minor
+          - patch
+  - package-ecosystem: docker
+    directory: "/examples/deployment/typescript-service"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      all-minor-patch:
+        update-types:
+          - minor
+          - patch

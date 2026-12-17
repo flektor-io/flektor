@@ -1,0 +1,351 @@
+{
+  "formatVersion": 1,
+  "tools": [
+    {
+      "name": "Git",
+      "commands": [["git", "--version"]],
+      "mode": "presence",
+      "expected": "installed",
+      "suites": ["all", "api", "changelog", "contracts", "dependencies", "disk", "docs", "env", "evidence", "generated", "plan", "regen", "scripts", "semver", "stable"],
+      "installation": {"macos": "brew install git", "linux": "Install git with the distribution package manager.", "windows": "Use Git inside WSL2: sudo apt install git."}
+    },
+    {
+      "name": "Rustup",
+      "commands": [["rustup", "--version"]],
+      "mode": "presence",
+      "expected": "installed",
+      "suites": ["all", "api", "architecture", "contracts", "coverage", "dependencies", "fast", "generated", "msrv", "regen", "scripts", "semver", "stable"],
+      "installation": {"macos": "Install rustup from https://rustup.rs", "linux": "Install rustup from https://rustup.rs", "windows": "Use rustup inside WSL2."}
+    },
+    {
+      "name": "Rust compiler",
+      "commands": [["rustc", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "1.100.1",
+      "versionPattern": "rustc (?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["all", "api", "architecture", "contracts", "coverage", "dependencies", "fast", "generated", "plan", "regen", "scripts", "semver", "stable"],
+      "installation": {"macos": "rustup toolchain install 1.100.1 --profile minimal", "linux": "rustup toolchain install 1.100.1 --profile minimal", "windows": "Use rustup inside WSL2."}
+    },
+    {
+      "name": "Cargo",
+      "commands": [["cargo", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "1.100.1",
+      "versionPattern": "cargo (?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["all", "api", "architecture", "contracts", "coverage", "dependencies", "fast", "generated", "plan", "regen", "scripts", "semver", "stable"],
+      "installation": {"macos": "Install the 1.100.1 toolchain with rustup; Cargo is included.", "linux": "Install the 1.100.1 toolchain with rustup; Cargo is included.", "windows": "Use rustup inside WSL2."}
+    },
+    {
+      "name": "Active Rust toolchain",
+      "commands": [["rustup", "show", "active-toolchain"]],
+      "mode": "contains",
+      "expected": "1.100.1",
+      "suites": ["all", "api", "architecture", "contracts", "coverage", "dependencies", "fast", "generated", "regen", "scripts", "semver", "stable"],
+      "installation": {"macos": "Run rustup default 1.100.1.", "linux": "Run rustup default 1.100.1.", "windows": "Use rustup inside WSL2."}
+    },
+    {
+      "name": "rustfmt component",
+      "commands": [["rustup", "component", "list", "--installed"]],
+      "mode": "contains",
+      "expected": "rustfmt",
+      "suites": ["all", "stable"],
+      "installation": {"macos": "rustup component add rustfmt --toolchain 1.100.1", "linux": "rustup component add rustfmt --toolchain 1.100.1", "windows": "Use rustup inside WSL2."}
+    },
+    {
+      "name": "Clippy component",
+      "commands": [["rustup", "component", "list", "--installed"]],
+      "mode": "contains",
+      "expected": "clippy",
+      "suites": ["all", "stable"],
+      "installation": {"macos": "rustup component add clippy --toolchain 1.100.1", "linux": "rustup component add clippy --toolchain 1.100.1", "windows": "Use rustup inside WSL2."}
+    },
+    {
+      "name": "WebAssembly Rust target",
+      "commands": [["rustup", "target", "list", "--installed"]],
+      "mode": "contains",
+      "expected": "wasm32-unknown-unknown",
+      "suites": ["all", "contracts", "stable"],
+      "installation": {"macos": "rustup target add wasm32-unknown-unknown --toolchain 1.100.1", "linux": "rustup target add wasm32-unknown-unknown --toolchain 1.100.1", "windows": "Use rustup inside WSL2."}
+    },
+    {
+      "name": "Pinned nightly Rust toolchain",
+      "commands": [["rustup", "toolchain", "list"]],
+      "mode": "contains",
+      "expected": "nightly-2026-10-03",
+      "suites": ["api", "fuzz", "published-sdk"],
+      "installation": {"macos": "rustup toolchain install nightly-2026-10-03 --profile minimal", "linux": "rustup toolchain install nightly-2026-10-03 --profile minimal", "windows": "Use rustup inside WSL2."}
+    },
+    {
+      "name": "Rust MSRV toolchain",
+      "commands": [["rustup", "toolchain", "list"]],
+      "mode": "contains",
+      "expected": "1.95.0",
+      "suites": ["msrv"],
+      "installation": {"macos": "rustup toolchain install 1.95.0 --profile minimal", "linux": "rustup toolchain install 1.95.0 --profile minimal", "windows": "Use rustup inside WSL2."}
+    },
+    {
+      "name": "Python",
+      "commands": [["python3", "--version"]],
+      "mode": "version",
+      "comparison": "minimum",
+      "expected": "3.11.0",
+      "versionPattern": "Python (?P<version>\\d+\\.\\d+(?:\\.\\d+)?)",
+      "suites": ["all", "architecture", "changelog", "contracts", "disk", "docs", "env", "evidence", "generated", "plan", "regen", "scripts", "security-static", "stable"],
+"installation": {"macos": "brew install python@3.15", "linux": "Install Python 3.11 or newer with the distribution package manager.", "windows": "Use Python inside WSL2."}
+    },
+    {
+      "name": "PyYAML script-test dependency",
+      "commands": [["python3", "-c", "import yaml; print(yaml.__version__)"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "6.0.4",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["all", "stable"],
+      "installation": {"macos": "python3 -m pip install --user PyYAML==6.0.4", "linux": "python3 -m pip install --user PyYAML==6.0.4", "windows": "Install PyYAML 6.0.4 inside WSL2."}
+    },
+    {
+      "name": "C11 compiler",
+      "commands": [["cc", "--version"], ["clang", "--version"]],
+      "mode": "c11",
+      "expected": "a working C11 compiler",
+      "suites": ["all", "stable"],
+      "installation": {"macos": "xcode-select --install", "linux": "Install build-essential or clang with the distribution package manager.", "windows": "Use a C compiler inside WSL2."}
+    },
+    {
+      "name": "Clang WebAssembly compiler",
+      "commands": [["clang", "--version"]],
+      "mode": "presence",
+      "expected": "installed",
+      "suites": ["stable"],
+      "installation": {"macos": "xcode-select --install", "linux": "Install clang with the distribution package manager.", "windows": "Install clang inside WSL2."}
+    },
+    {
+      "name": "Protocol Buffers compiler",
+      "commands": [["protoc", "--version"]],
+      "mode": "presence",
+      "expected": "installed",
+      "suites": ["all", "contracts", "regen", "stable"],
+      "installation": {"macos": "brew install protobuf", "linux": "Install protobuf-compiler with the distribution package manager.", "windows": "Use protobuf-compiler inside WSL2."}
+    },
+    {
+      "name": "Node.js",
+      "commands": [["node", "--version"]],
+      "mode": "version",
+      "comparison": "minimum",
+      "expected": "22.13.0",
+      "versionPattern": "v(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["all", "contracts", "generated"],
+      "installation": {"macos": "Install Node.js 22.13.0 or newer with nvm or Homebrew.", "linux": "Install Node.js 22.13.0 or newer.", "windows": "Use Node.js inside WSL2."}
+    },
+    {
+      "name": "Bun",
+      "commands": [["bun", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "1.4.5",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["all", "contracts", "generated"],
+      "installation": {"macos": "Install Bun 1.4.5 with the official installer.", "linux": "Install Bun 1.4.5 with the official installer.", "windows": "Use Bun inside WSL2."}
+    },
+    {
+      "name": "Brotli encoder module",
+      "commands": [["python3", "-c", "import brotli"], ["brotli", "--version"]],
+      "mode": "presence",
+      "expected": "installed",
+      "suites": ["size"],
+      "installation": {"macos": "python3 -m pip install Brotli==1.1.0", "linux": "python3 -m pip install Brotli==1.1.0", "windows": "Use Python and Brotli inside WSL2."}
+    },
+    {
+      "name": "cargo-public-api",
+      "commands": [["cargo", "public-api", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "0.52.0",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["api"],
+      "installation": {"macos": "cargo install cargo-public-api --version 0.52.0 --locked", "linux": "cargo install cargo-public-api --version 0.52.0 --locked", "windows": "Use Cargo inside WSL2."}
+    },
+    {
+      "name": "cargo-bloat",
+      "commands": [["cargo", "bloat", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "0.12.1",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["size"],
+      "installation": {"macos": "cargo install cargo-bloat --version 0.12.1 --locked", "linux": "cargo install cargo-bloat --version 0.12.1 --locked", "windows": "Use Cargo inside WSL2."}
+    },
+    {
+      "name": "cargo-semver-checks",
+      "commands": [["cargo", "semver-checks", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "0.50.0",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["semver"],
+      "installation": {"macos": "cargo install cargo-semver-checks --version 0.50.0 --locked", "linux": "cargo install cargo-semver-checks --version 0.50.0 --locked", "windows": "Use Cargo inside WSL2."}
+    },
+    {
+      "name": "cargo-llvm-cov",
+      "commands": [["cargo", "llvm-cov", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "0.9.0",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["coverage"],
+      "installation": {"macos": "cargo install cargo-llvm-cov --version 0.9.0 --locked", "linux": "cargo install cargo-llvm-cov --version 0.9.0 --locked", "windows": "Use Cargo inside WSL2."}
+    },
+    {
+      "name": "cargo-hack",
+      "commands": [["cargo", "hack", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "0.6.46",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["all", "sdk-features"],
+      "installation": {"macos": "cargo install cargo-hack --version 0.6.46 --locked", "linux": "cargo install cargo-hack --version 0.6.46 --locked", "windows": "Use Cargo inside WSL2."}
+    },
+    {
+      "name": "cargo-machete",
+      "commands": [["cargo", "machete", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "0.10.1",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["all", "stable"],
+      "installation": {"macos": "cargo install cargo-machete --version 0.10.1 --locked", "linux": "cargo install cargo-machete --version 0.10.1 --locked", "windows": "Use Cargo inside WSL2."}
+    },
+    {
+      "name": "cargo-deny",
+      "commands": [["cargo", "deny", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "0.20.2",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["dependencies", "security"],
+      "installation": {"macos": "cargo install cargo-deny --version 0.20.2 --locked", "linux": "cargo install cargo-deny --version 0.20.2 --locked", "windows": "Use Cargo inside WSL2."}
+    },
+    {
+      "name": "cargo-audit",
+      "commands": [["cargo", "audit", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "0.22.2",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["dependencies", "security"],
+      "installation": {"macos": "cargo install cargo-audit --version 0.22.2 --locked", "linux": "cargo install cargo-audit --version 0.22.2 --locked", "windows": "Use Cargo inside WSL2."}
+    },
+    {
+      "name": "cargo-mutants",
+      "commands": [["cargo", "mutants", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "27.1.0",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["mutants"],
+      "installation": {"macos": "cargo install cargo-mutants --version 27.1.0 --locked", "linux": "cargo install cargo-mutants --version 27.1.0 --locked", "windows": "Use Cargo inside WSL2."}
+    },
+    {
+      "name": "cargo-fuzz",
+      "commands": [["cargo-fuzz", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "0.13.2",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["fuzz"],
+      "installation": {"macos": "cargo install cargo-fuzz --version 0.13.2 --locked", "linux": "cargo install cargo-fuzz --version 0.13.2 --locked", "windows": "Use Cargo inside WSL2."}
+    },
+    {
+      "name": "cargo-about",
+      "commands": [["cargo-about", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "0.9.2",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["release"],
+      "installation": {"macos": "cargo install cargo-about --version 0.9.2 --locked --features cli", "linux": "cargo install cargo-about --version 0.9.2 --locked --features cli", "windows": "Use Cargo inside WSL2."}
+    },
+    {
+      "name": "wasm-bindgen-cli",
+      "commands": [["wasm-bindgen", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "0.2.130",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["contracts"],
+      "installation": {"macos": "cargo install wasm-bindgen-cli --version 0.2.130 --locked", "linux": "cargo install wasm-bindgen-cli --version 0.2.130 --locked", "windows": "Use Cargo inside WSL2."}
+    },
+    {
+      "name": "Binaryen wasm-opt",
+      "commands": [["wasm-opt", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "133",
+      "versionPattern": "(?:wasm-opt version|Binaryen version) (?P<version>\\d+)",
+      "suites": ["contracts"],
+      "installation": {"macos": "./scripts/toolchain/install_binaryen.sh .tools/binaryen-133", "linux": "./scripts/toolchain/install_binaryen.sh .tools/binaryen-133", "windows": "Use a Binaryen 133 release inside WSL2."}
+    },
+    {
+      "name": "Buf CLI",
+      "commands": [["buf", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "1.76.0",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["contracts", "proto-breaking"],
+      "installation": {"macos": "Install Buf CLI 1.76.0 with its official package manager.", "linux": "Install Buf CLI 1.76.0 from buf.build/docs/cli/installation.", "windows": "Use Buf inside WSL2."}
+    },
+    {
+      "name": "OSV-Scanner",
+      "commands": [["osv-scanner", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "2.6.0",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["security"],
+      "installation": {"macos": "Install OSV-Scanner 2.6.0 from the official release binaries.", "linux": "Install OSV-Scanner 2.6.0 from the official release binaries.", "windows": "Use the Linux release inside WSL2."}
+    },
+    {
+      "name": "actionlint",
+      "commands": [["actionlint", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "1.7.12",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["security-static"],
+      "installation": {"macos": "python3 scripts/toolchain/install_security_tools.py actionlint; add target/tools/security to PATH.", "linux": "python3 scripts/toolchain/install_security_tools.py actionlint; add target/tools/security to PATH.", "windows": "Use the Linux pinned binary inside WSL2."}
+    },
+    {
+      "name": "Gitleaks",
+      "commands": [["gitleaks", "version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "8.30.1",
+      "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["security-static"],
+      "installation": {"macos": "python3 scripts/toolchain/install_security_tools.py gitleaks; add target/tools/security to PATH.", "linux": "python3 scripts/toolchain/install_security_tools.py gitleaks; add target/tools/security to PATH.", "windows": "Use the Linux pinned binary inside WSL2."}
+    },
+    {
+      "name": "zizmor",
+      "commands": [["zizmor", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "1.30.1",
+      "versionPattern": "zizmor (?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["security-static"],
+      "installation": {"macos": "python3 scripts/toolchain/install_security_tools.py zizmor; add target/tools/security to PATH.", "linux": "python3 scripts/toolchain/install_security_tools.py zizmor; add target/tools/security to PATH.", "windows": "Use the Linux pinned binary inside WSL2."}
+    },
+    {
+      "name": "Trivy",
+      "commands": [["trivy", "--version"]],
+      "mode": "version",
+      "comparison": "exact",
+      "expected": "0.77.0",
+      "versionPattern": "Version: (?P<version>\\d+\\.\\d+\\.\\d+)",
+      "suites": ["security-static-images"],
+      "installation": {"macos": "python3 scripts/toolchain/install_security_tools.py trivy; add target/tools/security to PATH.", "linux": "python3 scripts/toolchain/install_security_tools.py trivy; add target/tools/security to PATH.", "windows": "Use the Linux pinned binary inside WSL2."}
+    }
+  ]
+}

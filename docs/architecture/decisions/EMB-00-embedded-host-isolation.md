@@ -1,0 +1,13 @@
+# EMB-00: Embedded Host isolation
+
+**Outcome:** Implemented.
+
+**Context:** A managed local Host runs inside the consumer process. Panics are contained at the bridge boundary and at the operator boundary when the build unwinds, and sidecar plugins are separate processes. What is not contained is anything that aborts or exhausts the process: a build with panic = "abort", a double panic, a native fault, a stack overflow, and memory exhaustion. The shipped native library is built to unwind, but a Rust consumer chooses its own profile and gets no…
+
+**Decision:** **Historical blocker (2026-11-18).** The earlier implementation attempt found no total covering queued activation payloads and active executions. WP1 now accounts compact JSON bytes for execution views and queued or delivered jobs, reserves capacity before accepting starts, and releases it as jobs and executions leave retention. The Windows protoc.exe issue was resolved before this implementation. **WP1–WP2 (2026-11-25).** Added the managed default retained-payload bound, standalone opt-in, retryable HOST_MEMORY_PRESSURE, status and telemetry reporting, panic-strategy status and GetInfo, abort-strategy readiness note and warning, and Rust SDK guidance. **WP3 (2026-11-25).** Shared Rust supervision now serves the CLI and Rust SDK. Rust and TypeScript managed sessions can start the target Host…
+
+**Evidence:** **Historical blocker (2026-11-18).** The earlier implementation attempt found no total covering queued activation payloads and active executions. WP1 now accounts compact JSON bytes for execution views and queued or delivered jobs, reserves capacity before accepting starts, and releases it as jobs and executions leave retention. The Windows protoc.exe issue was resolved before this implementation. **WP1–WP2 (2026-11-25).** Added the managed default retained-payload bound, standalone opt-in, retryable HOST_MEMORY_PRESSURE, status and telemetry reporting, panic-strategy status and GetInfo, abort-strategy readiness note and warning, and Rust SDK guidance. **WP3 (2026-11-25).** Shared Rust supervision now serves the CLI and Rust SDK. Rust and TypeScript managed sessions…
+
+**Consequences:** Adds a HostOptions key, a status field, an error code, a creation option, and a release artifact. The admission check reads a counter on the start path and must not add a lock. Process mode keeps the per-operation path unchanged because both modes already use loopback; it adds process startup.
+
+**Source:** [`docs/RFC/RFC-EMB-00-embedded-host-isolation.md`](../../RFC/RFC-EMB-00-embedded-host-isolation.md). **Related commit:** ["d06dd1a0d611"](https://github.com/flektor-io/flektor/commit/d06dd1a0d6116b6cc95faf070353d1fb57cc4c12).

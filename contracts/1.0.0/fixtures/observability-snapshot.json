@@ -1,0 +1,2079 @@
+{
+  "contractVersion": "1.0.0",
+  "metrics": [
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_archive_bytes_total",
+      "unit": "bytes"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_archive_exports_total",
+      "unit": "exports"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_archive_failures_total",
+      "unit": "failures"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "blocker"
+      ],
+      "name": "flektor_archive_purge_blockers_total",
+      "unit": "blockers"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_archive_purges_total",
+      "unit": "purges"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_archive_restores_total",
+      "unit": "restores"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "class",
+        "verdict"
+      ],
+      "name": "flektor_backlog_admissions_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_batch_recovery_active_batches",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_batch_recovery_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_batch_recovery_in_flight",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_batch_recovery_items_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "transition"
+      ],
+      "name": "flektor_batch_recovery_transitions_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "operation"
+      ],
+      "name": "flektor_cache_provider_batch_size",
+      "unit": "items"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_cache_provider_conflicts_total",
+      "unit": "conflicts"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_cache_provider_corrupt_envelopes_total",
+      "unit": "envelopes"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "operation",
+        "outcome"
+      ],
+      "name": "flektor_cache_provider_operations_total",
+      "unit": "operations"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_cas_retries_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_data_plane_cdc_lag_bytes",
+      "unit": "bytes"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_data_plane_cdc_lag_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "policy"
+      ],
+      "name": "flektor_decision_budget_exhausted_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "dependency"
+      ],
+      "name": "flektor_dependency_acquire_wait_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "class",
+        "dependency"
+      ],
+      "name": "flektor_dependency_errors_total",
+      "unit": "errors"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "dependency"
+      ],
+      "name": "flektor_dependency_inflight",
+      "unit": "requests"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "dependency"
+      ],
+      "name": "flektor_dependency_request_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "dependency"
+      ],
+      "name": "flektor_dependency_saturated_total",
+      "unit": "requests"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "operation",
+        "outcome"
+      ],
+      "name": "flektor_distributed_control_operations_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "storage"
+      ],
+      "name": "flektor_durable_checkpoints_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_durable_child_runs_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_durable_continuations_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "kind",
+        "outcome"
+      ],
+      "name": "flektor_durable_messages_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "outbox"
+      ],
+      "name": "flektor_durable_outbox_oldest_age_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "outbox"
+      ],
+      "name": "flektor_durable_outbox_pending",
+      "unit": "items"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_durable_schedules_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "status"
+      ],
+      "name": "flektor_durable_updates_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_egress_pinned_client_pool_misses_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_egress_pinned_client_pool_reuses_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "state"
+      ],
+      "name": "flektor_engine_claims",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_engine_drain_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_engine_drains_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "resource"
+      ],
+      "name": "flektor_engine_fencing_rejections_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_engine_heartbeats_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_engine_lease_recoveries_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "state"
+      ],
+      "name": "flektor_engine_membership",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "kind"
+      ],
+      "name": "flektor_engine_recovery_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_execution_history_limit_warnings_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_execution_snapshot_corrupt_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "scope"
+      ],
+      "name": "flektor_executions_purged_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "connector"
+      ],
+      "name": "flektor_external_outcomes_uncertain_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "connector"
+      ],
+      "name": "flektor_external_reservations_active",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_feature_decision_admissions_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "reason"
+      ],
+      "name": "flektor_feature_decision_rejections_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_feature_decision_snapshot_bytes",
+      "unit": "bytes"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_feature_decision_validation_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_flow_control_release_age_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_flow_control_release_errors_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_flow_control_release_lag_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_flow_control_release_pending",
+      "unit": "items"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_flow_control_release_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_handler_panics_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_host_admission_paused_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_host_admission_rejections_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_host_admission_state",
+      "unit": "boolean"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_host_backlog_pressure",
+      "unit": "boolean"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_host_drain_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "phase"
+      ],
+      "name": "flektor_host_drain_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_host_lifecycle_state",
+      "unit": "enum"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_host_registered_definition_bytes",
+      "unit": "bytes"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_host_registered_workflow_versions",
+      "unit": "versions"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_host_retained_payload_bytes",
+      "unit": "bytes"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_host_retained_payload_limit_bytes",
+      "unit": "bytes"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_host_workflow_evictions_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "result"
+      ],
+      "name": "flektor_host_workflow_loads_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "binding"
+      ],
+      "name": "flektor_http_binding_egress_pin_misses_total",
+      "unit": "misses"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_http_egress_pin_misses_total",
+      "unit": "misses"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_http_ingress_deliveries_total",
+      "unit": "deliveries"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_http_ingress_github_event_mismatch_total",
+      "unit": "rejections"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "reason"
+      ],
+      "name": "flektor_http_ingress_github_signature_rejections_total",
+      "unit": "rejections"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "code"
+      ],
+      "name": "flektor_http_ingress_rejections_total",
+      "unit": "rejections"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_http_ingress_request_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "binding",
+        "cross_origin"
+      ],
+      "name": "flektor_http_redirects_total",
+      "unit": "redirects"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "binding"
+      ],
+      "name": "flektor_http_request_bytes_total",
+      "unit": "bytes"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "binding",
+        "status_class"
+      ],
+      "name": "flektor_http_request_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "binding",
+        "status_class"
+      ],
+      "name": "flektor_http_requests_total",
+      "unit": "requests"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "binding"
+      ],
+      "name": "flektor_http_response_bytes_total",
+      "unit": "bytes"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "binding"
+      ],
+      "name": "flektor_http_retry_hints_total",
+      "unit": "hints"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_human_task_wait_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_human_tasks_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "reason"
+      ],
+      "name": "flektor_job_delivery_quarantined_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_journal_events_compacted_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "provider"
+      ],
+      "name": "flektor_kafka_broker_health",
+      "unit": "boolean"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "provider"
+      ],
+      "name": "flektor_kafka_in_flight",
+      "unit": "deliveries"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "provider"
+      ],
+      "name": "flektor_kafka_ingress_accepted_total",
+      "unit": "messages"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "provider"
+      ],
+      "name": "flektor_kafka_ingress_duplicate_total",
+      "unit": "messages"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "provider"
+      ],
+      "name": "flektor_kafka_ingress_lag",
+      "unit": "messages"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "code",
+        "provider"
+      ],
+      "name": "flektor_kafka_ingress_quarantined_total",
+      "unit": "messages"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "provider"
+      ],
+      "name": "flektor_kafka_outbox_oldest_age_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "provider"
+      ],
+      "name": "flektor_kafka_outbox_pending",
+      "unit": "messages"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "provider"
+      ],
+      "name": "flektor_kafka_queue_lag",
+      "unit": "messages"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "provider"
+      ],
+      "name": "flektor_kafka_relay_failures_total",
+      "unit": "failures"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "provider"
+      ],
+      "name": "flektor_kafka_relay_published_total",
+      "unit": "messages"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "listener"
+      ],
+      "name": "flektor_listener_connections_current",
+      "unit": "connections"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "listener"
+      ],
+      "name": "flektor_listener_connections_rejected_total",
+      "unit": "connections"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_messaging_publish_total",
+      "unit": "messages"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "operation",
+        "result"
+      ],
+      "name": "flektor_node_attempt_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "operation",
+        "outcome"
+      ],
+      "name": "flektor_node_attempts_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_node_cache_lookup_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "result"
+      ],
+      "name": "flektor_node_cache_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_node_claim_reclaims_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "operation",
+        "outcome"
+      ],
+      "name": "flektor_node_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "behavior"
+      ],
+      "name": "flektor_node_failures_by_behavior_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "operation"
+      ],
+      "name": "flektor_node_panics_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "operation"
+      ],
+      "name": "flektor_node_queue_wait_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_placement_delivery_blocked_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_placement_draining_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "worker-id"
+      ],
+      "name": "flektor_placement_observed_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_placement_stale_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "state"
+      ],
+      "name": "flektor_placement_workers",
+      "unit": "items"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_process_resident_bytes",
+      "unit": "bytes"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_processed_row_sweep_failures_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "table"
+      ],
+      "name": "flektor_processed_rows_swept_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_promise_wait_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_promises_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_result_reservations",
+      "unit": "reservations"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_retry_denied_by_budget_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_runtime_config_pending_restart_keys",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_runtime_config_reloads_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_runtime_event_delivery_dlq_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_runtime_event_delivery_failure_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_runtime_event_delivery_retry_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_runtime_event_delivery_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_runtime_event_outbox_pending",
+      "unit": "items"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "operation",
+        "outcome"
+      ],
+      "name": "flektor_s3_object_operations_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_s3_upload_obligations_pending",
+      "unit": "items"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "outcome",
+        "workflow_id"
+      ],
+      "name": "flektor_saga_compensation_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "outcome"
+      ],
+      "name": "flektor_saga_steps_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "reason"
+      ],
+      "name": "flektor_scheduler_selections_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "binding",
+        "operation"
+      ],
+      "name": "flektor_sql_bytes",
+      "unit": "bytes"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "binding"
+      ],
+      "name": "flektor_sql_pool_wait_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "binding",
+        "operation"
+      ],
+      "name": "flektor_sql_rows",
+      "unit": "rows"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "binding",
+        "operation"
+      ],
+      "name": "flektor_sql_statement_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "phase"
+      ],
+      "name": "flektor_stateless_terminal_cleanup_failure_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_store_commit_conflicts_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_store_commit_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_store_memory_apply_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_store_outbox_pending",
+      "unit": "items"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "reason",
+        "sink"
+      ],
+      "name": "flektor_telemetry_dropped_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_validation_cache_entries",
+      "unit": "items"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_validation_cache_evictions_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_validation_cache_hits_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_validation_cache_misses_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_visibility_indexed_rows",
+      "unit": "items"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_visibility_lag_ms",
+      "unit": "milliseconds"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_visibility_pending_updates",
+      "unit": "items"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_visibility_rebuilt_rows_total",
+      "unit": "items"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_worker_admission_limit",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_worker_admission_saturation_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_worker_admission_wait_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "limit"
+      ],
+      "name": "flektor_worker_batch_size",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_worker_inflight",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_worker_queue_depth",
+      "unit": "items"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_worker_queue_oldest_age_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [],
+      "name": "flektor_worker_resume_wait_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "queue_class"
+      ],
+      "name": "flektor_worker_stream_credit_stall_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [
+        "queue_class"
+      ],
+      "name": "flektor_worker_stream_credit_stalled",
+      "unit": "streams"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_worker_suspended_activations",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "result"
+      ],
+      "name": "flektor_workflow_call_detached_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "result",
+        "state"
+      ],
+      "name": "flektor_workflow_circuit_admissions_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_workflow_circuit_store_errors_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "from",
+        "to"
+      ],
+      "name": "flektor_workflow_circuit_transitions_total",
+      "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_workflow_compiler_entries",
+      "unit": "items"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_workflow_compiler_evictions_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_workflow_compiler_hits_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_workflow_compiler_misses_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "terminal_state",
+        "workflow_id"
+      ],
+      "name": "flektor_workflow_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "node",
+        "outcome",
+        "workflow_id"
+      ],
+      "name": "flektor_workflow_node_attempt_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "node",
+        "outcome",
+        "workflow_id"
+      ],
+      "name": "flektor_workflow_node_attempts_total",
+      "unit": "count"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "node",
+        "outcome",
+        "workflow_id"
+      ],
+      "name": "flektor_workflow_node_duration_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "histogram",
+      "labelKeys": [
+        "node",
+        "outcome",
+        "workflow_id"
+      ],
+      "name": "flektor_workflow_node_queue_wait_seconds",
+      "unit": "seconds"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "node",
+        "outcome",
+        "workflow_id"
+      ],
+      "name": "flektor_workflow_node_retries_total",
+      "unit": "count"
+    },
+    {
+      "kind": "counter",
+      "labelKeys": [
+        "terminal_state",
+        "workflow_id"
+      ],
+      "name": "flektor_workflow_total",
+      "unit": "count"
+    }
+  ],
+  "referenceWorkflow": {
+    "logs": [
+      {
+        "code": "compensated",
+        "fieldKeys": [
+          "code"
+        ],
+        "level": "info",
+        "message": "reference workflow finished"
+      },
+      {
+        "code": "failed",
+        "fieldKeys": [
+          "code"
+        ],
+        "level": "info",
+        "message": "reference workflow finished"
+      },
+      {
+        "code": "succeeded",
+        "fieldKeys": [
+          "code"
+        ],
+        "level": "info",
+        "message": "reference workflow finished"
+      }
+    ],
+    "metrics": [
+      {
+        "kind": "counter",
+        "labelKeys": [
+          "behavior"
+        ],
+        "name": "flektor_node_failures_by_behavior_total"
+      },
+      {
+        "kind": "counter",
+        "labelKeys": [
+          "operation",
+          "outcome"
+        ],
+        "name": "flektor_node_attempts_total"
+      },
+      {
+        "kind": "counter",
+        "labelKeys": [
+          "outcome"
+        ],
+        "name": "flektor_feature_decision_admissions_total"
+      },
+      {
+        "kind": "counter",
+        "labelKeys": [
+          "outcome"
+        ],
+        "name": "flektor_saga_steps_total"
+      },
+      {
+        "kind": "counter",
+        "labelKeys": [
+          "terminal_state",
+          "workflow_id"
+        ],
+        "name": "flektor_workflow_total"
+      },
+      {
+        "kind": "counter",
+        "labelKeys": [],
+        "name": "flektor_validation_cache_hits_total"
+      },
+      {
+        "kind": "counter",
+        "labelKeys": [],
+        "name": "flektor_validation_cache_misses_total"
+      },
+      {
+        "kind": "counter",
+        "labelKeys": [],
+        "name": "flektor_workflow_compiler_hits_total"
+      },
+      {
+        "kind": "counter",
+        "labelKeys": [],
+        "name": "flektor_workflow_compiler_misses_total"
+      },
+      {
+        "kind": "gauge",
+        "labelKeys": [
+          "state"
+        ],
+        "name": "flektor_engine_claims"
+      },
+      {
+        "kind": "gauge",
+        "labelKeys": [],
+        "name": "flektor_host_admission_paused_seconds"
+      },
+      {
+        "kind": "gauge",
+        "labelKeys": [],
+        "name": "flektor_host_admission_state"
+      },
+      {
+        "kind": "gauge",
+        "labelKeys": [],
+        "name": "flektor_host_retained_payload_bytes"
+      },
+      {
+        "kind": "gauge",
+        "labelKeys": [],
+        "name": "flektor_host_retained_payload_limit_bytes"
+      },
+      {
+        "kind": "gauge",
+        "labelKeys": [],
+        "name": "flektor_validation_cache_entries"
+      },
+      {
+        "kind": "gauge",
+        "labelKeys": [],
+        "name": "flektor_workflow_compiler_entries"
+      },
+      {
+        "kind": "histogram",
+        "labelKeys": [
+          "operation",
+          "outcome"
+        ],
+        "name": "flektor_node_duration_seconds"
+      },
+      {
+        "kind": "histogram",
+        "labelKeys": [
+          "operation",
+          "result"
+        ],
+        "name": "flektor_node_attempt_duration_seconds"
+      },
+      {
+        "kind": "histogram",
+        "labelKeys": [
+          "operation"
+        ],
+        "name": "flektor_node_queue_wait_seconds"
+      },
+      {
+        "kind": "histogram",
+        "labelKeys": [
+          "outcome",
+          "workflow_id"
+        ],
+        "name": "flektor_saga_compensation_duration_seconds"
+      },
+      {
+        "kind": "histogram",
+        "labelKeys": [
+          "terminal_state",
+          "workflow_id"
+        ],
+        "name": "flektor_workflow_duration_seconds"
+      },
+      {
+        "kind": "histogram",
+        "labelKeys": [],
+        "name": "flektor_feature_decision_snapshot_bytes"
+      },
+      {
+        "kind": "histogram",
+        "labelKeys": [],
+        "name": "flektor_feature_decision_validation_seconds"
+      },
+      {
+        "kind": "histogram",
+        "labelKeys": [],
+        "name": "flektor_store_commit_duration_seconds"
+      }
+    ],
+    "outcomes": [
+      "succeeded",
+      "failed",
+      "compensated"
+    ],
+    "spans": [
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      },
+      {
+        "attributeKeys": [
+          "duration_ms",
+          "node_id",
+          "result",
+          "workflow_id"
+        ],
+        "kind": "flektor.node",
+        "name": "node.execute"
+      }
+    ]
+  },
+  "spanKinds": [
+    "flektor.admission",
+    "flektor.queue",
+    "flektor.execution",
+    "flektor.attempt",
+    "flektor.node",
+    "flektor.suspension",
+    "flektor.wake",
+    "flektor.workflow_call",
+    "flektor.child",
+    "flektor.compensation",
+    "flektor.commit"
+  ],
+  "traceAttributes": [
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "action",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "attempt",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "attempt_history",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "attempts",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "forbidden",
+      "events": false,
+      "key": "authorization",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "batch_recovery_transition",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": false,
+      "key": "blocked_reason",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "capacity_keys",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "capacity_rule",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "cleanup_phase",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "code",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "connector",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "forbidden",
+      "events": false,
+      "key": "correlation_id",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "deadline_ms",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": false,
+      "key": "duration_ms",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "low_cardinality",
+      "events": false,
+      "key": "environment",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "error",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "error_category",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "error_code",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "error_scope",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "event",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "correlation_identifier",
+      "events": false,
+      "key": "execution_id",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "finished_at",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "forbidden",
+      "events": false,
+      "key": "idempotency_key",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "in_flight",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "message",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": false,
+      "key": "namespace",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "low_cardinality",
+      "events": false,
+      "key": "node",
+      "metricLabels": true,
+      "spans": false
+    },
+    {
+      "class": "correlation_identifier",
+      "events": false,
+      "key": "node_id",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "forbidden",
+      "events": false,
+      "key": "owner_id",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "panic_strategy",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "forbidden",
+      "events": false,
+      "key": "payload",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "phase",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "policy",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "ready_at",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "reason",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "rekeyed",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "remaining_ms",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": false,
+      "key": "replay",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "forbidden",
+      "events": false,
+      "key": "request",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "forbidden",
+      "events": false,
+      "key": "request_id",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": false,
+      "key": "result",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "retained",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "revision",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "correlation_identifier",
+      "events": false,
+      "key": "run_id",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "forbidden",
+      "events": false,
+      "key": "secret",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "selector_kind",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "status",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": true,
+      "key": "summary",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "forbidden",
+      "events": false,
+      "key": "tenant",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "forbidden",
+      "events": false,
+      "key": "tenant_id",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "forbidden",
+      "events": false,
+      "key": "token",
+      "metricLabels": false,
+      "spans": false
+    },
+    {
+      "class": "low_cardinality",
+      "events": false,
+      "key": "version",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "low_cardinality",
+      "events": false,
+      "key": "waiting",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "low_cardinality",
+      "events": false,
+      "key": "wake_reason",
+      "metricLabels": false,
+      "spans": true
+    },
+    {
+      "class": "low_cardinality",
+      "events": false,
+      "key": "workflow_id",
+      "metricLabels": true,
+      "spans": true
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+name: Platforms pull request
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platforms-pr-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Platform change selection
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      relevant: ${{ steps.selection.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Detect changes that touch sockets, permissions, or file paths
+        id: selection
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.sha }}
+        run: python3 scripts/internal/ci_platform_paths.py --base "$BASE" --head "$HEAD" >> "$GITHUB_OUTPUT"
+
+  platforms-pr:
+    name: Reduced platform tests (${{ matrix.target }})
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Start job timer
+        id: timer
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+          rustup target add "$TARGET"
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Cache Cargo dependencies and build artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: >-
+            platforms-pr-${{ matrix.target }}-rust-1.100.1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', 'rust-toolchain.toml') }}-${{ github.sha }}
+          restore-keys: |
+            platforms-pr-${{ matrix.target }}-rust-1.100.1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', 'rust-toolchain.toml') }}-
+      - name: Test the native bridge lifecycle
+        run: cargo test -p flektor-app-loopback --lib --test bridge_lifecycle --no-default-features --features runtime --target "$TARGET" --locked
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Test the CLI
+        run: cargo test -p flektor-app-cli --target "$TARGET" --locked
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Test the plugin manager and the file secret provider
+        run: |
+          cargo test -p flektor-plugin-manager --target "$TARGET" --locked
+          cargo test -p flektor-infrastructure-secrets-file --target "$TARGET" --locked
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Publish job duration
+        if: always()
+        env:
+          STARTED_AT: ${{ steps.timer.outputs.started_at }}
+          RESULT: ${{ job.status }}
+        run: |
+          now="$(date +%s)"
+          started="${STARTED_AT:-$now}"
+          elapsed=$((now - started))
+          printf '| %s (%s) | %s | %s seconds |\n' "$GITHUB_JOB" "${{ matrix.target }}" "$RESULT" "$elapsed" >> "$GITHUB_STEP_SUMMARY"

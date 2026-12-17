@@ -1,0 +1,36 @@
+[package]
+name = "flektor-wasm-guest-fixture"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[workspace]
+resolver = "3"
+
+[features]
+benchmark-guest = []
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+serde = { version = "1.0.229", default-features = false, features = ["alloc"] }
+serde_json = { version = "1.0.151", default-features = false, features = ["alloc"] }
+wit-bindgen = { version = "=0.57.1", default-features = false, features = ["macros", "realloc", "macro-string"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wit-component = "=0.254.2"
+
+[dev-dependencies]
+flektor-host = { path = "../../../../hosting", features = ["plugin-wasm"] }
+hex = "0.4.3"
+serde_json = "1.0.151"
+sha2 = "0.11.0"
+tokio = { version = "1.53.1", features = ["macros", "rt", "time"] }
+
+[[bin]]
+name = "componentize"
+path = "src/bin/componentize.rs"

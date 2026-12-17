@@ -1,0 +1,134 @@
+{
+  "protocol": "flektor.plugin.v1",
+  "package": {
+    "id": "example.echo",
+    "version": "1.0.0",
+    "entrypoint": "main",
+    "capabilities": ["flektor.http.request.v1"]
+  },
+  "operator": {
+    "kind": "EXAMPLE.ECHO",
+    "schemaVersion": 1,
+    "label": "Echo",
+    "description": "Shared plugin protocol fixture",
+    "descriptorVersion": "1.0.0",
+    "executionModes": ["grpc"],
+    "packageId": "example.echo",
+    "owner": "flektor"
+  },
+  "authToken": "fixture-token",
+  "descriptorDigestVectors": [
+    {
+      "descriptors": [
+        { "kind": "zeta", "schemaVersion": 2, "nested": { "z": 1, "a": "x" } },
+        { "kind": "alpha", "schemaVersion": 1 }
+      ],
+      "canonicalJson": "[{\"kind\":\"alpha\",\"schemaVersion\":1},{\"kind\":\"zeta\",\"nested\":{\"a\":\"x\",\"z\":1},\"schemaVersion\":2}]",
+      "sha256": "sha256:a5d5cd6c8e4364745bad6b433af130f653976296e7ab165d14580a42ef995967"
+    }
+  ],
+  "cases": {
+    "handshake": {
+      "request": {
+        "authToken": "fixture-token",
+        "protocol": "flektor.plugin.v1",
+        "hostVersion": "1.0.0",
+        "packageId": "example.echo",
+        "packageVersion": "1.0.0",
+        "nonce": "nonce-1",
+        "requiredFeatures": []
+      },
+      "response": {
+        "pluginId": "example.echo",
+        "protocol": "flektor.plugin.v1",
+        "version": "1.0.0",
+        "nonce": "nonce-1",
+        "supportedTransports": ["tcp.v1", "unix.v1"]
+      }
+    },
+    "describe": {
+      "request": {
+        "authToken": "fixture-token",
+        "packageId": "example.echo",
+        "packageVersion": "1.0.0"
+      },
+      "kind": "EXAMPLE.ECHO"
+    },
+    "execute": {
+      "request": {
+        "authToken": "fixture-token",
+        "executionId": "exec-1",
+        "invocationId": "inv-execute",
+        "nodeId": "echo",
+        "attempt": 1,
+        "idempotencyKey": "echo-1",
+        "resolvedInput": { "value": "ok" }
+      },
+      "output": { "value": "ok" }
+    },
+    "deadline": {
+      "request": {
+        "authToken": "fixture-token",
+        "executionId": "exec-deadline",
+        "invocationId": "inv-deadline",
+        "nodeId": "echo",
+        "attempt": 1,
+        "deadlineMs": 1,
+        "resolvedInput": { "value": "late" }
+      },
+      "errorCode": "DEADLINE_EXCEEDED"
+    },
+    "cancellation": {
+      "request": {
+        "authToken": "fixture-token",
+        "executionId": "exec-cancel",
+        "invocationId": "inv-cancel",
+        "nodeId": "echo",
+        "attempt": 1,
+        "cancelled": true,
+        "resolvedInput": { "value": "nope" }
+      },
+      "errorCode": "CANCELLED"
+    },
+    "capability": {
+      "name": "flektor.http.request.v1",
+      "input": { "url": "https://example.invalid" },
+      "output": { "ok": true }
+    },
+    "artifact": {
+      "uri": "artifact://echo",
+      "chunk": "echo-bytes"
+    },
+    "secret": {
+      "handle": "@secret.TOKEN",
+      "value": "s3cret"
+    },
+    "structuredError": {
+      "request": {
+        "authToken": "fixture-token",
+        "executionId": "exec-error",
+        "invocationId": "inv-error",
+        "nodeId": "echo",
+        "attempt": 1,
+        "resolvedInput": { "fail": true }
+      },
+      "error": {
+        "code": "EXAMPLE.DENIED",
+        "message": "denied",
+        "retryable": false
+      }
+    },
+    "replay": {
+      "request": {
+        "authToken": "fixture-token",
+        "executionId": "exec-replay",
+        "invocationId": "inv-replay",
+        "nodeId": "echo",
+        "attempt": 1,
+        "idempotencyKey": "replay-1",
+        "resolvedInput": { "value": "once" }
+      },
+      "output": { "value": "once" }
+    }
+  }
+}

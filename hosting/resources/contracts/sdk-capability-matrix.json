@@ -1,0 +1,1522 @@
+{
+  "version": "1.0.0",
+  "schemaVersion": 1,
+  "contractVersion": "1.0.0",
+  "levels": [
+    "required",
+    "optional",
+    "Rust-only",
+    "not-applicable",
+    "planned"
+  ],
+  "languages": [
+    "rust",
+    "typescript"
+  ],
+  "rows": [
+    {
+      "id": "authoring-json-yaml",
+      "group": "authoring",
+      "capability": "parse and emit JSON and YAML documents",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "workflow-authoring-guardrails",
+      "group": "authoring",
+      "capability": "opt-in workflow rule sets, strict null comparisons, decision contracts, and semantic diagnostics",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "decision-table-coverage-analysis",
+      "group": "authoring",
+      "capability": "bounded offline decision-table gap and overlap analysis",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "incubating"
+    },
+    {
+      "id": "engine-negotiation",
+      "group": "negotiation",
+      "capability": "authenticated transport, contract negotiation, and feature-decision catalog",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "execution-control",
+      "group": "execution",
+      "capability": "start, snapshot, result, status, events, pause, resume, cancel, terminate",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "control.effective-config",
+      "group": "control",
+      "capability": "read-only effective runtime configuration with per-key origin",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "control-observation",
+      "group": "control",
+      "capability": "info, execution pages, pending status and gates, timeline pages, execution traces, receipts; stateless Hosts do not retain timeline events",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "execution-visibility",
+      "group": "control",
+      "capability": "typed live execution search, keyset cursor pagination, exact-or-bounded count, and projection consistency",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "execution-migration",
+      "group": "executions",
+      "capability": "Durable execution migration planning, application, and receipt recovery",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "control-streaming",
+      "group": "control",
+      "capability": "cursor-based execution streams with reconnect and cancellation",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "graph-workflow-lifecycle",
+      "group": "authoring",
+      "capability": "Graph registration, authoritative validation, node tests, and idempotent start",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "code-workflow-lifecycle",
+      "group": "authoring",
+      "capability": "Code workflow registration and activation",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "extended"
+    },
+    {
+      "id": "advanced-control",
+      "group": "control",
+      "capability": "rerun, saga resume, wake, human tasks, reschedule, dequeue, breakpoint resume",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "replay-restart-reset",
+      "group": "replay",
+      "capability": "replay export, restart preview, restart-as-new, reset preview and reset-to-point on durable Hosts; stateless Hosts return HISTORY_NOT_RETAINED",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "messages",
+      "group": "control",
+      "capability": "workflow signal, snapshot query, update submission and result lookup",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "promise-callbacks",
+      "group": "control",
+      "capability": "authenticated durable promise settlement, lookup, idempotency recovery, and typed receipts",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "events-and-policy",
+      "group": "control",
+      "capability": "event publication and batch policy evaluation",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "plugin-clients",
+      "group": "plugins",
+      "capability": "plugin invocation, host capability invocation, secret resolution and artifact reads",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "durable-code-workers",
+      "group": "workers",
+      "capability": "activation stream, lease, ack, cancel, reconnect, stale-stream, BlobRef",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "extended"
+    },
+    {
+      "id": "plugin-protocol",
+      "group": "plugins",
+      "capability": "plugin host/server, capability client, secrets, artifacts",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "embedded-local-runtime",
+      "group": "engine",
+      "capability": "EmbeddedLocal stateless runtime; PostgreSQL adapter internals",
+      "rust": "Rust-only",
+      "typescript": "not-applicable",
+      "ring": "core"
+    },
+    {
+      "id": "stateless-local-host",
+      "group": "host",
+      "capability": "local stateless Host lifecycle through the common SDK facade, with current-view results and no retained journal history",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "sdk-managed-loopback-host",
+      "group": "host",
+      "capability": "managed loopback Host process lifecycle through the private native ABI",
+      "rust": "not-applicable",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "durable-semantics",
+      "group": "engine",
+      "capability": "journal, replay, scheduling, fencing, durable activation authority",
+      "rust": "Rust-only",
+      "typescript": "not-applicable",
+      "ring": "core"
+    },
+    {
+      "id": "engine-backed-testing",
+      "group": "testing",
+      "capability": "engine-backed non-durable workflow testing with a manual clock, scripted operator replies, offline replay checks, and redelivery assertions",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "error-envelope",
+      "group": "errors",
+      "capability": "versioned scoped error envelope, safe context, unknown-code handling, and call-versus-execution result separation",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "host-status",
+      "group": "control",
+      "capability": "bounded read-only Host lifecycle, configuration, worker, registry, and readiness status",
+      "rust": "required",
+      "typescript": "required",
+      "ring": "core"
+    },
+    {
+      "id": "host-admission-drain",
+      "group": "control",
+      "capability": "direct in-process Rust Host admission pause, resume, and drain; remote administrative operations are listed separately",
+      "rust": "Rust-only",
+      "typescript": "planned",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin",
+      "group": "host",
+      "capability": "opt-in authenticated Host administration; stable and experimental operations are listed individually below",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-status",
+      "group": "host",
+      "capability": "host.status",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-workers-list",
+      "group": "host",
+      "capability": "host.workers.list",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-admission-pause",
+      "group": "host",
+      "capability": "host.admission.pause",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-admission-resume",
+      "group": "host",
+      "capability": "host.admission.resume",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-drain",
+      "group": "host",
+      "capability": "host.drain",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-admin_receipt-read",
+      "group": "host",
+      "capability": "host.admin_receipt.read",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-workflow-tag-move",
+      "group": "host",
+      "capability": "host.workflow.tag.move",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-workflow-version-disable",
+      "group": "host",
+      "capability": "host.workflow.version.disable",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-workflow-version-enable",
+      "group": "host",
+      "capability": "host.workflow.version.enable",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-workflow-versions-read",
+      "group": "host",
+      "capability": "host.workflow.versions.read",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-workflow-tag_history-read",
+      "group": "host",
+      "capability": "host.workflow.tag_history.read",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-config-apply",
+      "group": "host",
+      "capability": "host.config.apply",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-config-rollback",
+      "group": "host",
+      "capability": "host.config.rollback",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-credential-token-set_accepted",
+      "group": "host",
+      "capability": "host.credential.token.set_accepted",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-credential-session-revoke",
+      "group": "host",
+      "capability": "host.credential.session.revoke",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-egress-policy-apply",
+      "group": "host",
+      "capability": "host.egress.policy.apply",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-ingress-quarantine-reprocess",
+      "group": "host",
+      "capability": "host.ingress.quarantine.reprocess",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-deployment-read",
+      "group": "host",
+      "capability": "host.deployment.read",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-deployment-rollout-set_policy",
+      "group": "host",
+      "capability": "host.deployment.rollout.set_policy",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-deployment-build-set-state",
+      "group": "host",
+      "capability": "host.deployment.build.set_state",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-schedule-backfill",
+      "group": "host",
+      "capability": "host.schedule.backfill",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-schedule-trigger",
+      "group": "host",
+      "capability": "host.schedule.trigger",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-execution-migration-apply",
+      "group": "host",
+      "capability": "host.execution.migration.apply",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-execution-migration-receipt-read",
+      "group": "host",
+      "capability": "host.execution.migration.receipt.read",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "durable-schedules",
+      "group": "control",
+      "capability": "experimental durable schedule management, manual trigger, and bounded backfill on Hosts with a durable scheduler",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "kernel-host-free-workflow",
+      "group": "execution",
+      "capability": "Host-free workflow interpretation with caller-owned operations, logical time, and bounded in-memory runs",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "extended"
+    }
+  ],
+  "publicSurface": {
+    "rustFeatures": [
+      {
+        "name": "authoring",
+        "ring": "core"
+      },
+      {
+        "name": "campaign-metrics",
+        "ring": "core"
+      },
+      {
+        "name": "client",
+        "ring": "core"
+      },
+      {
+        "name": "code",
+        "ring": "extended"
+      },
+      {
+        "name": "decimal",
+        "ring": "core"
+      },
+      {
+        "name": "default",
+        "ring": "core"
+      },
+      {
+        "name": "egress",
+        "ring": "core"
+      },
+      {
+        "name": "full",
+        "ring": "core"
+      },
+      {
+        "name": "host",
+        "ring": "core"
+      },
+      {
+        "name": "json-schema-derive",
+        "ring": "extended"
+      },
+      {
+        "name": "kernel",
+        "ring": "extended"
+      },
+      {
+        "name": "kernel-bindings",
+        "ring": "extended"
+      },
+      {
+        "name": "memory-diagnostics",
+        "ring": "extended"
+      },
+      {
+        "name": "metrics",
+        "ring": "core"
+      },
+      {
+        "name": "node-cache-compression",
+        "ring": "core"
+      },
+      {
+        "name": "plugin-host",
+        "ring": "core"
+      },
+      {
+        "name": "plugin-manager",
+        "ring": "core"
+      },
+      {
+        "name": "plugins",
+        "ring": "core"
+      },
+      {
+        "name": "postgres",
+        "ring": "core"
+      },
+      {
+        "name": "protocol",
+        "ring": "core"
+      },
+      {
+        "name": "remote-url",
+        "ring": "core"
+      },
+      {
+        "name": "runtime",
+        "ring": "core"
+      },
+      {
+        "name": "schedules-tz",
+        "ring": "core"
+      },
+      {
+        "name": "secret-env",
+        "ring": "core"
+      },
+      {
+        "name": "secret-file",
+        "ring": "core"
+      },
+      {
+        "name": "server",
+        "ring": "extended"
+      },
+      {
+        "name": "tempfile",
+        "ring": "extended"
+      },
+      {
+        "name": "testing",
+        "ring": "core"
+      },
+      {
+        "name": "yaml",
+        "ring": "core"
+      }
+    ],
+    "typescriptExports": [
+      {
+        "name": ".",
+        "ring": "core"
+      },
+      {
+        "name": "./code",
+        "ring": "extended"
+      },
+      {
+        "name": "./connect",
+        "ring": "core"
+      },
+      {
+        "name": "./nestjs",
+        "ring": "core"
+      },
+      {
+        "name": "./plugins",
+        "ring": "core"
+      },
+      {
+        "name": "./runtime",
+        "ring": "core"
+      },
+      {
+        "name": "./testing",
+        "ring": "core"
+      },
+      {
+        "name": "./unstable/authoring",
+        "ring": "incubating"
+      }
+    ],
+    "typescriptPackages": [
+      {
+        "name": "@flektor-io/kernel",
+        "ring": "extended"
+      },
+      {
+        "name": "@flektor-io/sdk",
+        "ring": "core"
+      }
+    ],
+    "operatorKinds": [
+      {
+        "name": "FLEKTOR.ASSET:DECISION_TABLE",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.CACHE:OPERATION",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.DATA:FRAME",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.DATA:VALIDATE",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.DATA_PLANE:CDC_WINDOW",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.DATA_PLANE:LOAD",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.DATA_PLANE:QUALITY",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.DOCKER:RUN",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.HTTP:GRAPHQL",
+        "ring": "core"
+      },
+      {
+        "name": "FLEKTOR.HTTP:REQUEST",
+        "ring": "core"
+      },
+      {
+        "name": "FLEKTOR.KUBERNETES:RUN",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.MESSAGING:ACK",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.MESSAGING:CONSUME_WINDOW",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.MESSAGING:PUBLISH",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.MESSAGING:PUBLISH_BATCH",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.PYTHON:RUN",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.RECONCILE:COMPARE",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.S3:GET",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.S3:PUT",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.SHELL:RUN",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.SQL:BATCH",
+        "ring": "core"
+      },
+      {
+        "name": "FLEKTOR.SQL:EXECUTE",
+        "ring": "core"
+      },
+      {
+        "name": "FLEKTOR.SQL:QUERY",
+        "ring": "core"
+      },
+      {
+        "name": "FLEKTOR.SSH:RUN",
+        "ring": "incubating"
+      },
+      {
+        "name": "FLEKTOR.SSH:SFTP",
+        "ring": "incubating"
+      },
+      {
+        "name": "core.assert",
+        "ring": "core"
+      },
+      {
+        "name": "core.batch",
+        "ring": "core"
+      },
+      {
+        "name": "core.continue_as_new",
+        "ring": "core"
+      },
+      {
+        "name": "core.delay",
+        "ring": "core"
+      },
+      {
+        "name": "core.end",
+        "ring": "core"
+      },
+      {
+        "name": "core.entity_call",
+        "ring": "core"
+      },
+      {
+        "name": "core.for_each",
+        "ring": "core"
+      },
+      {
+        "name": "core.human_task",
+        "ring": "core"
+      },
+      {
+        "name": "core.lock",
+        "ring": "core"
+      },
+      {
+        "name": "core.mapping",
+        "ring": "core"
+      },
+      {
+        "name": "core.match",
+        "ring": "core"
+      },
+      {
+        "name": "core.patch",
+        "ring": "core"
+      },
+      {
+        "name": "core.promise",
+        "ring": "core"
+      },
+      {
+        "name": "core.publish_event",
+        "ring": "core"
+      },
+      {
+        "name": "core.set",
+        "ring": "core"
+      },
+      {
+        "name": "core.signal",
+        "ring": "core"
+      },
+      {
+        "name": "core.state",
+        "ring": "core"
+      },
+      {
+        "name": "core.try",
+        "ring": "core"
+      },
+      {
+        "name": "core.wait_callback",
+        "ring": "core"
+      },
+      {
+        "name": "core.wait_event",
+        "ring": "core"
+      },
+      {
+        "name": "core.while",
+        "ring": "core"
+      },
+      {
+        "name": "core.workflow_call",
+        "ring": "core"
+      }
+    ],
+    "contractFiles": [
+      {
+        "name": "contracts/1.0.0/README.md",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/capability-descriptors.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/conformance-matrix.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/connector-status.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/contract-baseline.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/contract.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/deployment-profiles.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/errors.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/feature-decisions.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/first-party-connector-catalog.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/archive-manifest-v0-unsupported.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/authoring-builder-parity.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/authoring-builder-parity.yaml",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/authoring-definition-diff.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/authoring-invalid-yaml/alias.yaml",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/authoring-invalid-yaml/duplicate-key.yaml",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/authoring-invalid-yaml/merge-key.yaml",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/authoring-invalid-yaml/non-finite-number.yaml",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/authoring-invalid-yaml/non-string-key.yaml",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/authoring-invalid-yaml/tag.yaml",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/authoring-parity.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/authoring-parity.yaml",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/authoring-structural.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/canonical-json-number-profile.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/capability-provider.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/capacity-formulas.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/compat/baseline/code/envelopes/envelopes.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/compat/baseline/code/wit-1.0.0/node.wit",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/compat/baseline/manifest.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/compat/baseline/transcripts/negotiate.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/compat/baseline/transcripts/register.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/compat/baseline/transcripts/result.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/compat/baseline/transcripts/start.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/component-bootstrap-options.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/component-lock-cycle.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/component-lock-multitarget.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/component-lock-tampered-grants.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/component-project-secret-config.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/component-project-stale.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/component-project-unknown-field.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/component-project-valid.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/connect-json-mapping.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/connector-pilot.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/connector-pilot.yaml",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/connector-profile-validation.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/contract-bundle-neutral.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/control-service-n-1-list-executions.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/control-service-n-1-query-executions.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/credential-egress-admin-conformance.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/decimal-output-profile.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/decision-table-coverage.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/deployment-admin-conformance.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/durable-schema-v1-to-v1.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/durable-schema-v1.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/error-envelopes.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/event-ingress.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/expressions/weighted-pick.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/feature-decision-snapshot.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/for-each-combinations.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/host-admin-conformance.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/host-options-close-timeout.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/host-options-corpus.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/host-options-response-limits.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/host-options-result-reservation.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/incident-upgrade.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/kernel/kernel-v1.json",
+        "ring": "extended"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/messaging-claim-check-envelope.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/missing-diagnostics.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/native-operator-identities.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/node-cache-attempt.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/node-manifest.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/observability-snapshot.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/operation-catalog-patterns.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/plugin-protocol.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/runtime-config-admin-conformance.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/runtime-config.snapshot.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/sdk-playground.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/source-binding.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/tenant-admin-role-conformance.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/unknown-field.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/validation-diagnostics-rules.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/validation-diagnostics.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/worker-list-admin-conformance.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/worker-protocol.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/workflow-ref.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/fixtures/workflow-registry-admin-conformance.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/ga-evidence-matrix.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/limits.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/native-bridge-abi.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/operation-catalog.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/operations.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/ownership.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/profiles/kernel.v1.json",
+        "ring": "extended"
+      },
+      {
+        "name": "contracts/1.0.0/proto/buf.yaml",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/proto/flektor_admin_v1.proto",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/proto/flektor_engine_v1.proto",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/proto/flektor_execution_v1.proto",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/retry-catalog.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/authoring-operations.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/authoring-profile.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/authoring.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/capability-descriptors.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/capability-request.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/capability-response.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/capability-snapshot.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/component-bootstrap-options.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/component-lock.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/component-project.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/connector-profile.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/connector-status.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/contract-bundle-fixture.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/contract.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/definition-diff.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/entity.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/error-envelopes.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/errors.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/execution-status.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/feature-decision-snapshot.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/feature-decisions.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.audit.append.v1-request.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.audit.append.v1-response.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.audit.event.v1.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.audit.query.v1-request.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.audit.query.v1-response.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.cache.operation.v1-request.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.cache.operation.v1-response.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.http.graphql.v1-request.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.http.graphql.v1-response.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.http.request.v1-request.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.http.request.v1-response.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.messaging.ack.v1-request.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.messaging.ack.v1-response.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.messaging.claim-check.v1.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.messaging.consume.v1-request.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.messaging.consume.v1-response.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.messaging.publish-batch.v1-request.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.messaging.publish-batch.v1-response.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.messaging.publish.v1-request.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.messaging.publish.v1-response.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.s3.transfer.v1-request.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/flektor.s3.transfer.v1-response.schema.json",
+        "ring": "incubating"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/health-report.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/host-options.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/kernel-profile.schema.json",
+        "ring": "extended"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/limits.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/native-bridge-abi.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/node-manifest.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/operation-catalog.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/operations.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/operator-context.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/operator-invocation.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/operator-manifest.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/operator-result.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/port-bridge.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/port-error.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/port-invocation.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/port-manifest.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/port-reply.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/readiness-report.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/readiness.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/retry-catalog.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/runtime-config.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/runtime-health.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/runtime-manifest.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/sdk-abi.schema.json",
+        "ring": "extended"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/sdk-capability-matrix.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/source-binding.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/stream-event.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/schemas/worker-manifest.schema.json",
+        "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/sdk-abi.json",
+        "ring": "extended"
+      },
+      {
+        "name": "contracts/1.0.0/sdk-capability-matrix.json",
+        "ring": "core"
+      },
+      {
+        "name": "crates/hosts/protocol/proto/flektor_capability_v1.proto",
+        "ring": "core"
+      },
+      {
+        "name": "crates/hosts/protocol/proto/flektor_control_v1.proto",
+        "ring": "core"
+      },
+      {
+        "name": "crates/hosts/protocol/proto/flektor_port_bridge_v1.proto",
+        "ring": "core"
+      },
+      {
+        "name": "crates/hosts/protocol/proto/flektor_runtime_control_v1.proto",
+        "ring": "core"
+      },
+      {
+        "name": "crates/plugins/host/proto/flektor_plugin_v1.proto",
+        "ring": "core"
+      },
+      {
+        "name": "plugins/host/wit/node.wit",
+        "ring": "incubating"
+      }
+    ]
+  }
+}

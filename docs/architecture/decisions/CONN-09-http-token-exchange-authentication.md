@@ -1,0 +1,13 @@
+# CONN-09: HTTP token exchange authentication
+
+**Outcome:** Implemented.
+
+**Context:** The HTTP provider supports bearer, basic, API key, AWS SigV4, HMAC, mTLS, and OAuth2 (client_credentials and jwt_bearer). Many internal token services are not OAuth2: they take a JSON or form request with application credentials and return a token under an arbitrary field, with an expiry in another field or none at all. Today a workflow fetches such a token with its own HTTP node and references the output in later nodes. That costs one token call per execution, puts the…
+
+**Decision:** WP1 replaces the unbounded OAuth token map with a 1,024-entry default LRU, a provider-configured tokenCacheMaxEntries limit, expiry checks, and per-key single-flight refresh. OAuth2 still uses the same request and cache-key inputs; the existing promotion test verifies reuse and 401 invalidation. WP2 adds token_exchange for static JSON or form POST bodies, organization-scoped secret handles, JSON Pointer extraction, JWT exp and configured lifetime fallbacks, custom sensitive headers, and the provider's pinned egress client. WP3 adds stable token-exchange status/response errors, maps oversized token bodies to FLEKTOR.HTTP.OAUTH_RESPONSE_TOO_LARGE, and keeps token wrappers and applied headers redacted. The provider codes are listed in the HTTP error table; the shared errors.json catalog…
+
+**Evidence:** WP1 replaces the unbounded OAuth token map with a 1,024-entry default LRU, a provider-configured tokenCacheMaxEntries limit, expiry checks, and per-key single-flight refresh. OAuth2 still uses the same request and cache-key inputs; the existing promotion test verifies reuse and 401 invalidation. WP2 adds token_exchange for static JSON or form POST bodies, organization-scoped secret handles, JSON Pointer extraction, JWT exp and configured lifetime fallbacks, custom sensitive headers, and the provider's pinned egress client. WP3 adds stable token-exchange status/response errors, maps oversized token bodies to FLEKTOR.HTTP.OAUTH_RESPONSE_TOO_LARGE, and keeps token wrappers and applied headers redacted. The provider codes are listed in the HTTP error…
+
+**Consequences:** Additive mode. WP1 bounds a cache that was unbounded; with the default bound no current workload reaches eviction. For the adoption workload, token calls drop from one per execution to one per process per token lifetime, and one node per policy disappears.
+
+**Source:** [`docs/RFC/RFC-CONN-09-http-token-exchange-authentication.md`](../../RFC/RFC-CONN-09-http-token-exchange-authentication.md). **Related commit:** ["b181620ce50e"](https://github.com/flektor-io/flektor/commit/b181620ce50ebfb09d5e295cb049685733ba0c95).
