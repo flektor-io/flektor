@@ -49,16 +49,16 @@
     "check": "bun run check:contracts && bun run check:manifest && bun run check:contract-fixtures && bun run check:packages && bun run check:native-packages && bun run check:architecture && bun run check:no-comments && bun run check:file-size && bun run build && bun run typecheck && bun run test && bun run test:conformance && bun run check:bundle-graph && bun run check:sdk && bun run check:tarball && bun run check:dts && bun run test:wasm:package && bun run check:wasm:kernel:package"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@bufbuild/protoc-gen-es": "^2.17.0",
     "@connectrpc/protoc-gen-connect-es": "^1.7.0",
     "@types/bun": "^1.4.5",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@typescript/native": "npm:typescript@^7.0.2",
     "json-schema-to-typescript": "^16.0.0",
-    "tsdown": "^0.23.8",
+    "tsdown": "^0.23.10",
     "typedoc": "0.28.20",
-    "turbo": "^2.11.13",
+    "turbo": "^2.11.14",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   },
   "trustedDependencies": [

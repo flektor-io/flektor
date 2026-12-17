@@ -22,7 +22,7 @@
   "dependencies": {
     "@flektor-io/code": "workspace:*",
     "@bufbuild/protobuf": "^2.17.0",
-    "@connectrpc/connect": "^2.3.0",
+    "@connectrpc/connect": "^2.4.1",
     "@flektor-io/client": "workspace:*",
     "@flektor-io/contracts": "workspace:*",
     "@flektor-io/plugins": "workspace:*",
