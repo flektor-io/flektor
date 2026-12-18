@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Flektor: prepare API debug environment",
+      "type": "shell",
+      "command": "node scripts/debug/prepare.mjs",
+      "options": { "cwd": "${workspaceFolder}/../flektor-api" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Flektor: start API infrastructure",
+      "type": "shell",
+      "command": "docker compose -f docker/compose/docker-compose.yml up --wait postgres postgres-engine redis keycloak",
+      "options": { "cwd": "${workspaceFolder}/../flektor-api" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Flektor: watch TypeScript SDK",
+      "type": "shell",
+      "command": "bun scripts/debug-watch-sdk.ts",
+      "options": { "cwd": "${workspaceFolder}/sdk/typescript" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "flektor-sdk",
+        "pattern": { "regexp": ".*" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".*",
+          "endsPattern": ".*"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@flektor-io/runtime-win32-arm64-msvc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Flektor native runtime for Windows arm64",
+  "license": "MIT",
+  "repository": "https://github.com/flektor-io/flektor",
+  "main": "runtime/manifest.json",
+  "files": ["LICENSE", "THIRD-PARTY-NOTICES.txt", "runtime"],
+  "os": ["win32"],
+  "cpu": ["arm64"]
+}

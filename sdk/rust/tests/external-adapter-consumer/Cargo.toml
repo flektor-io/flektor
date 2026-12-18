@@ -1,0 +1,28 @@
+[package]
+name = "flektor-external-adapter-consumer"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+# chrono and sqlx-core pin the runtime, TLS, and chrono features of the external PostgreSQL adapter build;
+# the shared adapter sources included through #[path] use flektor-contracts.
+[package.metadata.cargo-machete]
+ignored = ["chrono", "flektor-contracts", "sqlx-core"]
+
+[dependencies]
+async-trait = "0.1"
+flektor-sdk = { path = "../..", default-features = false, features = ["protocol", "testing"] }
+flektor-host = { path = "../../../../hosting", features = ["postgres"] }
+flektor-contracts = { path = "../../../../engine/host-api" }
+flektor-plugin-sdk = { package = "flektor-plugin-sdk", path = "../../../../plugins/api" }
+chrono = { version = "0.4", default-features = false, features = ["serde", "clock"] }
+serde_json = "1"
+sqlx = { version = "=0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "chrono", "json", "tls-rustls-ring-webpki"] }
+sqlx-core = { version = "=0.9.1", default-features = false, features = ["_rt-tokio", "chrono", "json", "_tls-rustls-ring-webpki"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+
+[dev-dependencies]
+testcontainers-modules = { version = "0.15.0", features = ["postgres"] }
+
+[workspace]

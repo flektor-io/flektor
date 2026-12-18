@@ -1,0 +1,1054 @@
+use crate::telemetry::Metrics;
+
+use crate::application::plan as planner;
+use crate::application::plan::CompiledWorkflow as PlannedWorkflow;
+use crate::application::plan::ScheduledNode;
+use crate::application::plan::{
+    KernelTransition, NodeCompletion, TransitionInput, TransitionKernel,
+};
+use crate::contracts::platform::MonotonicInstant;
+use crate::domain::error::CoreError;
+use crate::domain::error::{FailureBehavior, NodeFailure};
+use crate::domain::node::VariablePatch;
+use crate::domain::state::JobKind;
+use crate::domain::state::StateKeys;
+use crate::domain::state::{
+    AttemptRecord, ErrorAttribution, ErrorEvent, ExecutionView, Job, NodeState,
+    STATE_HISTORY_LIMIT_WARNING, TimelineEntry,
+};
+use crate::domain::state::{SagaOp, SagaStack};
+use crate::domain::utils::JsonMap;
+use crate::domain::workflow::NodeStatus;
+use crate::domain::workflow::{
+    AttemptStatus, EventKind, SkipReason, TraceCaptureSelection, WorkflowStatus,
+};
+use chrono::{DateTime, Utc};
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+
+use crate::engine::core::{
+    append_node_starts, clear_claim, next_batch_index, node_start_entry, node_start_time,
+};
+use crate::engine::saga;
+use crate::engine::{STATE_CLAIMS, STATE_SAGA, STATE_STATUSES, STATE_SUBSCRIPTIONS};
+
+#[derive(Clone, Debug)]
+pub(crate) struct CompletionOutcome {
+    pub node_id: String,
+    pub output: JsonMap,
+    pub error: Option<String>,
+    pub scheduling_batch_index: i32,
+    pub matched_trigger_rule_index: i32,
+    pub matched_trigger: JsonMap,
+    pub finished_at: DateTime<Utc>,
+    pub pause_requested: bool,
+    pub terminate_requested: bool,
+    pub variables: VariablePatch,
+    pub skip_reason: Option<SkipReason>,
+}
+
+pub(crate) struct PureTransition {
+    pub kernel: TransitionKernel,
+    pub transition: KernelTransition,
+    pub ready: Vec<ScheduledNode>,
+    pub saga: SagaStack,
+    pub status: WorkflowStatus,
+    pub compensating: Option<String>,
+}
+
+pub(crate) fn advance_saga(
+    stack: &mut SagaStack,
+    kernel: &mut TransitionKernel,
+    ready: &mut Vec<ScheduledNode>,
+    mut status: WorkflowStatus,
+    blocked_by_failure: bool,
+    paused: bool,
+    at: DateTime<Utc>,
+) -> (WorkflowStatus, Option<String>) {
+    if paused {
+        return (status, None);
+    }
+    let mut compensating = None;
+    match saga::next_action(stack, status, blocked_by_failure) {
+        saga::SagaAction::Compensate { node } => {
+            if let Some(scheduled) = kernel.planner_mut().schedule_compensation(&node) {
+                stack.apply(&[SagaOp::MarkCompensating { node: node.clone() }], at);
+                ready.push(scheduled);
+                status = WorkflowStatus::Compensating;
+                compensating = Some(node);
+            } else {
+                stack.apply(
+                    &[SagaOp::MarkFailed {
+                        node,
+                        error: "compensation node is missing from the definition".into(),
+                    }],
+                    at,
+                );
+                status = WorkflowStatus::Failed;
+            }
+        }
+        saga::SagaAction::Settle { status: settled } => status = settled,
+        saga::SagaAction::None => {}
+    }
+    (status, compensating)
+}
+
+pub(crate) fn apply_pure_transition(
+    current: &ExecutionView,
+    outcome: CompletionOutcome,
+    compiled: &PlannedWorkflow,
+    mut planner_options: planner::Options,
+) -> Result<PureTransition, CoreError> {
+    planner_options.variables = current.variables.clone();
+    planner_options.config = current.config.as_ref().clone();
+    planner_options.execution = current.metadata.clone();
+    planner_options.failure_route_choices =
+        planner::failure_route_choices_from_timeline(&current.timeline);
+    let mut current_planner = planner::Planner::new_with_compiled(
+        Arc::new(compiled.clone()),
+        current.event.as_ref().clone(),
+        current.context.as_ref().clone(),
+        planner_options,
+    )?;
+    current_planner.restore_timeline_errors(&current.timeline);
+    current_planner.restore_timed_out_nodes(&current.timeline);
+
+    let restore_started = MonotonicInstant::now();
+    current_planner.restore_from_nodes(
+        &current.nodes,
+        current.node_outputs(),
+        current.variables.clone(),
+    );
+    Metrics::restore_observed(restore_started.elapsed());
+    current_planner.restore_skip_reasons(current.nodes.iter().filter_map(|(name, node)| {
+        (node.status == NodeStatus::Skipped)
+            .then(|| {
+                node.skip_reason
+                    .clone()
+                    .map(|reason| (name.clone(), reason))
+            })
+            .flatten()
+    }));
+    let mut kernel = TransitionKernel::new(current_planner);
+
+    let completion = TransitionInput::at_completion(NodeCompletion {
+        node_id: outcome.node_id.clone(),
+        output: outcome.output,
+        error: outcome.error,
+        scheduling_batch_index: outcome.scheduling_batch_index,
+        matched_trigger_rule_index: outcome.matched_trigger_rule_index,
+        matched_trigger: outcome.matched_trigger,
+        finished_at: outcome.finished_at,
+        variables: outcome.variables,
+    });
+    let transition = if let Some(reason) = outcome.skip_reason {
+        kernel.apply_running_skip(completion, reason)?
+    } else {
+        kernel.apply(completion)?
+    };
+    let mut ready = transition.ready.clone();
+    let mut status = transition.terminal_status;
+    if current.status == WorkflowStatus::Compensating {
+        status = WorkflowStatus::Compensating;
+    }
+    if outcome.pause_requested {
+        ready.clear();
+        status = WorkflowStatus::Paused;
+    } else if outcome.terminate_requested {
+        ready.clear();
+        status = WorkflowStatus::Failed;
+    }
+
+    let mut saga_stack = StateKeys::saga_stack(current.state.get("saga"));
+    saga_stack.apply(&transition.saga_ops, outcome.finished_at);
+    let (status, compensating) = advance_saga(
+        &mut saga_stack,
+        &mut kernel,
+        &mut ready,
+        status,
+        transition.blocked_by_failure,
+        outcome.pause_requested,
+        outcome.finished_at,
+    );
+
+    Ok(PureTransition {
+        kernel,
+        transition,
+        ready,
+        saga: saga_stack,
+        status,
+        compensating,
+    })
+}
+
+pub(crate) fn completion_batch_index(
+    current: &ExecutionView,
+    node_id: &str,
+) -> (i32, i32, JsonMap) {
+    let entry = node_start_entry(current, node_id);
+    (
+        entry
+            .map(|item| item.scheduling_batch_index)
+            .unwrap_or_default(),
+        entry
+            .map(|item| item.matched_trigger_rule_index)
+            .unwrap_or_default(),
+        entry
+            .map(|item| item.matched_trigger.clone())
+            .unwrap_or_default(),
+    )
+}
+
+pub(crate) fn enqueue_compensation_jobs(
+    jobs: &mut [Job],
+    compensating: Option<&str>,
+    execution_id: &str,
+    saga_node: &str,
+) {
+    let Some(node) = compensating else {
+        return;
+    };
+    if let Some(job) = jobs.last_mut() {
+        job.kind = JobKind::Compensate {
+            for_node: node.to_string(),
+        };
+        job.node.input = saga::with_idempotency_key(&job.node.input, execution_id, saga_node);
+    }
+}
+
+pub(crate) struct PersistSnapshotInput<'a> {
+    pub(crate) current: &'a ExecutionView,
+    pub(crate) job: &'a Job,
+    pub(crate) kernel: &'a TransitionKernel,
+    pub(crate) transition: &'a KernelTransition,
+    pub(crate) saga: &'a SagaStack,
+    pub(crate) ready: &'a [ScheduledNode],
+    pub(crate) compensating: Option<&'a str>,
+    pub(crate) pending: BTreeMap<String, String>,
+    pub(crate) status: WorkflowStatus,
+    pub(crate) output: JsonMap,
+    pub(crate) run_err: Option<String>,
+    pub(crate) attempts: i32,
+    pub(crate) max_attempts: i32,
+    pub(crate) attempt_history: &'a [AttemptRecord],
+    pub(crate) failure: Option<NodeFailure>,
+    pub(crate) finished_at: DateTime<Utc>,
+    pub(crate) history_warning: bool,
+}
+
+pub(crate) fn persist_snapshot_and_timeline(input: PersistSnapshotInput<'_>) -> ExecutionView {
+    let PersistSnapshotInput {
+        current,
+        job,
+        kernel,
+        transition,
+        saga,
+        ready,
+        compensating,
+        pending,
+        status,
+        output,
+        run_err,
+        attempts,
+        max_attempts,
+        attempt_history,
+        failure,
+        finished_at,
+        history_warning,
+    } = input;
+    let mut snapshot = (*current).clone();
+    snapshot.extensions_state = current.extensions_state.clone();
+    snapshot.variables = kernel.planner().variables();
+    append_node_starts(
+        &mut snapshot.timeline,
+        ready,
+        finished_at,
+        next_batch_index(&current.timeline),
+    );
+
+    let statuses = kernel.planner().statuses();
+    snapshot.state.insert(
+        STATE_STATUSES.into(),
+        serde_json::Value::Object(
+            statuses
+                .iter()
+                .map(|(name, status)| (name.clone(), serde_json::Value::String(status.to_string())))
+                .collect(),
+        ),
+    );
+    snapshot.state.insert(
+        STATE_SAGA.into(),
+        serde_json::to_value(saga).unwrap_or(serde_json::Value::Array(Vec::new())),
+    );
+    snapshot.state.insert(
+        STATE_CLAIMS.into(),
+        clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
+    );
+    if let Some(subscriptions) = current.state.get(STATE_SUBSCRIPTIONS) {
+        snapshot
+            .state
+            .insert(STATE_SUBSCRIPTIONS.into(), subscriptions.clone());
+    }
+    snapshot.status = status;
+    if let Some(failure) = &failure
+        && let FailureBehavior::Pause { reason } = &failure.behavior
+    {
+        snapshot.control.pause_requested = true;
+        snapshot.control.pause_reason = reason.clone();
+    }
+    snapshot.pending_invocations = pending;
+    snapshot.revision = current.revision + 1;
+    let held_for_job = transition
+        .held_output
+        .as_ref()
+        .filter(|(node, _)| node == job.node.id.as_ref())
+        .map(|(_, output)| output.clone());
+    snapshot.nodes.insert(
+        job.node.id.to_string(),
+        NodeState {
+            name: job.node.id.to_string(),
+            status: transition.node_status,
+            output: held_for_job
+                .is_some()
+                .then(JsonMap::new)
+                .unwrap_or(output)
+                .into(),
+            held_output: held_for_job,
+            error: run_err.unwrap_or_default(),
+            attempts,
+            max_attempts,
+            attempt_history: attempt_history.to_vec(),
+            retry_deadline_at: None,
+            skip_reason: kernel.planner().skip_reason(&job.node.id).cloned(),
+            repeat_state: current.repeat_state(&job.node.id).cloned(),
+            provenance: None,
+            started_at: node_start_time(current, &job.node.id).unwrap_or(finished_at),
+            finished_at,
+        },
+    );
+    if let Some((name, held_output)) = &transition.held_output
+        && name != job.node.id.as_ref()
+    {
+        let node = snapshot
+            .nodes
+            .entry(name.clone())
+            .or_insert_with(|| NodeState {
+                name: name.clone(),
+                ..NodeState::default()
+            });
+        node.output = JsonMap::new().into();
+        node.held_output = Some(held_output.clone());
+        node.status = NodeStatus::Succeeded;
+    }
+    register_ready_nodes(&mut snapshot, ready, finished_at);
+    sync_node_statuses(&mut snapshot, &statuses, &job.node.id);
+    sync_node_outputs(
+        &mut snapshot,
+        &transition.outputs,
+        &statuses,
+        &job.node.id,
+        finished_at,
+    );
+    register_skipped_nodes(&mut snapshot, kernel.planner());
+    push_retrying_events(
+        &mut snapshot,
+        attempt_history,
+        &job.node.id,
+        &job.node.as_node_def().operation.to_string(),
+        &current.execution.execution_id,
+        current.revision + 1,
+    );
+    snapshot.timeline.extend(transition.timeline_delta.clone());
+    let activity = job.node.as_node_def().operation.to_string();
+    apply_timeline_tail(
+        &mut snapshot,
+        transition,
+        failure,
+        TimelineTailContext {
+            attempts,
+            node_id: &job.node.id,
+            compensating,
+            finished_at,
+            activity: &activity,
+            execution_id: &current.execution.execution_id,
+            revision: current.revision + 1,
+        },
+    );
+    if history_warning {
+        snapshot.state.insert(
+            STATE_HISTORY_LIMIT_WARNING.into(),
+            serde_json::Value::Bool(true),
+        );
+        snapshot.timeline.push(TimelineEntry {
+            kind: EventKind::HistoryLimitWarning,
+            at: finished_at,
+            error_message: "execution history is approaching its configured limit".into(),
+            ..TimelineEntry::default()
+        });
+    }
+    rebalance_trace_capture_inputs(&mut snapshot);
+    snapshot
+}
+
+fn rebalance_trace_capture_inputs(snapshot: &mut ExecutionView) {
+    let workflow_capture = snapshot
+        .definition
+        .workflow
+        .trace
+        .as_ref()
+        .and_then(|trace| trace.capture.as_ref());
+    let workflow_all =
+        workflow_capture.is_some_and(|capture| capture.inputs == TraceCaptureSelection::All);
+    let has_node_policy = snapshot.definition.nodes.iter().any(|node| {
+        node.trace
+            .as_ref()
+            .and_then(|trace| trace.input.as_ref())
+            .is_some_and(|policy| policy.enabled != Some(false))
+    });
+    if !workflow_all && !has_node_policy {
+        return;
+    }
+
+    struct Candidate {
+        priority: u8,
+        node_id: String,
+        attempt_index: usize,
+        bytes: usize,
+    }
+
+    let mut candidates = Vec::new();
+    for (node_id, state) in &snapshot.nodes {
+        let definition = snapshot
+            .definition
+            .nodes
+            .iter()
+            .find(|definition| definition.id == *node_id);
+        let node_policy = definition.and_then(|definition| {
+            definition
+                .trace
+                .as_ref()
+                .and_then(|trace| trace.input.as_ref())
+        });
+        let node_policy_enabled = node_policy.is_some_and(|policy| policy.enabled != Some(false));
+        let workflow_all_enabled =
+            workflow_all && !node_policy.is_some_and(|policy| policy.enabled == Some(false));
+        let priority = if node_policy_enabled {
+            0
+        } else if workflow_all_enabled {
+            1
+        } else {
+            2
+        };
+        for (attempt_index, attempt) in state.attempt_history.iter().enumerate() {
+            let Some(input) = attempt.input.as_ref() else {
+                continue;
+            };
+            candidates.push(Candidate {
+                priority,
+                node_id: node_id.clone(),
+                attempt_index,
+                bytes: serde_json::to_vec(input)
+                    .map(|serialized| serialized.len())
+                    .unwrap_or(usize::MAX),
+            });
+        }
+    }
+    candidates.sort_by(|left, right| {
+        left.priority
+            .cmp(&right.priority)
+            .then_with(|| left.node_id.cmp(&right.node_id))
+            .then_with(|| left.attempt_index.cmp(&right.attempt_index))
+    });
+
+    let mut remaining = snapshot
+        .metadata
+        .trace_capture_budget_bytes
+        .unwrap_or(256 * 1024);
+    let mut used = 0usize;
+    for candidate in candidates {
+        if candidate.bytes <= remaining {
+            remaining -= candidate.bytes;
+            used = used.saturating_add(candidate.bytes);
+            continue;
+        }
+        if let Some(attempt) = snapshot
+            .nodes
+            .get_mut(&candidate.node_id)
+            .and_then(|node| node.attempt_history.get_mut(candidate.attempt_index))
+        {
+            attempt.input = None;
+            attempt.input_capture_status = Some("omitted_budget".into());
+        }
+    }
+    snapshot.metadata.trace_capture_budget_bytes_used = Some(used);
+}
+
+fn register_ready_nodes(
+    snapshot: &mut ExecutionView,
+    ready: &[ScheduledNode],
+    finished_at: DateTime<Utc>,
+) {
+    for scheduled in ready {
+        let name = scheduled.spec.id.clone();
+        let node = snapshot
+            .nodes
+            .entry(name.clone())
+            .or_insert_with(|| NodeState {
+                name,
+
+                started_at: finished_at,
+                ..NodeState::default()
+            });
+        node.status = NodeStatus::Running;
+        node.finished_at = finished_at;
+    }
+}
+
+fn sync_node_statuses(
+    snapshot: &mut ExecutionView,
+    statuses: &HashMap<String, NodeStatus>,
+    current_node: &str,
+) {
+    for (name, status) in statuses {
+        if name == current_node {
+            continue;
+        }
+        if let Some(node) = snapshot.nodes.get_mut(name)
+            && node.status != *status
+        {
+            node.status = *status;
+        }
+    }
+}
+
+fn sync_node_outputs(
+    snapshot: &mut ExecutionView,
+    outputs: &HashMap<String, JsonMap>,
+    statuses: &HashMap<String, NodeStatus>,
+    current_node: &str,
+    finished_at: DateTime<Utc>,
+) {
+    for (name, output) in outputs {
+        if name == current_node {
+            continue;
+        }
+        match snapshot.nodes.get_mut(name) {
+            Some(node) if node.output.as_ref() != output => node.output = output.clone().into(),
+            Some(_) => {}
+            None => {
+                snapshot.nodes.insert(
+                    name.clone(),
+                    NodeState {
+                        name: name.clone(),
+                        status: statuses.get(name).copied().unwrap_or_default(),
+                        output: output.clone().into(),
+                        started_at: finished_at,
+                        finished_at,
+                        ..NodeState::default()
+                    },
+                );
+            }
+        }
+    }
+}
+
+fn register_skipped_nodes(snapshot: &mut ExecutionView, planner: &planner::Planner) {
+    for (name, reason) in planner.skip_reasons() {
+        if planner.status(&name) != Some(NodeStatus::Skipped) {
+            continue;
+        }
+        let entry = snapshot
+            .nodes
+            .entry(name.clone())
+            .or_insert_with(|| NodeState {
+                name: name.clone(),
+                status: NodeStatus::Skipped,
+                skip_reason: Some(reason.clone()),
+                ..NodeState::default()
+            });
+        entry.status = NodeStatus::Skipped;
+        entry.skip_reason = Some(reason);
+    }
+}
+
+fn push_retrying_events(
+    snapshot: &mut ExecutionView,
+    attempt_history: &[AttemptRecord],
+    node_id: &str,
+    activity: &str,
+    execution_id: &str,
+    revision: i64,
+) {
+    for attempt in attempt_history {
+        if attempt.status == AttemptStatus::Retrying {
+            let attribution = attempt.failure.as_ref().map(|failure| {
+                ErrorAttribution::from_failure(
+                    &format!("{execution_id}:{revision}:{}", attempt.attempt),
+                    activity,
+                    node_id,
+                    failure,
+                    latest_error_id_for_node(&snapshot.timeline, node_id),
+                )
+            });
+            snapshot.timeline.push(TimelineEntry {
+                kind: EventKind::NodeRetrying,
+                node_id: node_id.to_string(),
+                at: attempt.at,
+                error_message: attempt.error.clone(),
+                failure: attempt.failure.clone(),
+                error: attempt
+                    .failure
+                    .as_ref()
+                    .map(|failure| ErrorEvent::from_failure(failure, attempt.attempt)),
+                attribution,
+                ..TimelineEntry::default()
+            });
+        }
+    }
+}
+
+fn apply_timeline_tail(
+    snapshot: &mut ExecutionView,
+    transition: &KernelTransition,
+    failure: Option<NodeFailure>,
+    context: TimelineTailContext<'_>,
+) {
+    if let Some(failure) = failure {
+        let error = ErrorEvent::from_failure(&failure, context.attempts);
+        let attribution = ErrorAttribution::from_failure(
+            &format!(
+                "{}:{}:{}:{}",
+                context.execution_id, context.revision, context.node_id, context.attempts
+            ),
+            context.activity,
+            context.node_id,
+            &failure,
+            latest_error_id(&snapshot.timeline),
+        );
+        let updated = snapshot.timeline.update_last(
+            |entry| entry.kind == EventKind::NodeFinished && entry.node_id == context.node_id,
+            |entry| {
+                entry.failure = Some(failure.clone());
+                entry.error = Some(error.clone());
+                entry.attribution = Some(attribution.clone());
+            },
+        );
+        if !updated {
+            snapshot.timeline.push(TimelineEntry {
+                kind: EventKind::NodeFinished,
+                node_id: context.node_id.to_string(),
+                at: context.finished_at,
+                failure: Some(failure),
+                error: Some(error),
+                attribution: Some(attribution),
+                ..TimelineEntry::default()
+            });
+        }
+    }
+    for op in &transition.saga_ops {
+        let SagaOp::MarkCompensated { node } = op else {
+            continue;
+        };
+        snapshot.timeline.push(TimelineEntry {
+            kind: EventKind::NodeCompensated,
+            node_id: node.clone(),
+            at: context.finished_at,
+            ..TimelineEntry::default()
+        });
+    }
+    if let Some(node) = context.compensating {
+        snapshot.timeline.push(TimelineEntry {
+            kind: EventKind::NodeCompensating,
+            node_id: node.to_string(),
+            at: context.finished_at,
+            ..TimelineEntry::default()
+        });
+    }
+}
+
+struct TimelineTailContext<'a> {
+    attempts: i32,
+    node_id: &'a str,
+    compensating: Option<&'a str>,
+    finished_at: DateTime<Utc>,
+    activity: &'a str,
+    execution_id: &'a str,
+    revision: i64,
+}
+
+fn latest_error_id_for_node(timeline: &[TimelineEntry], node_id: &str) -> Option<String> {
+    timeline.iter().rev().find_map(|entry| {
+        (entry.node_id == node_id)
+            .then(|| entry.attribution.as_ref().map(|item| item.id.clone()))
+            .flatten()
+    })
+}
+
+fn latest_error_id(timeline: &[TimelineEntry]) -> Option<String> {
+    timeline
+        .iter()
+        .rev()
+        .find_map(|entry| entry.attribution.as_ref().map(|item| item.id.clone()))
+}
+
+pub(crate) fn evaluate_terminal_state(current: &ExecutionView, status: &mut WorkflowStatus) {
+    let subscriptions = StateKeys::subscriptions(current.state.get("subscriptions"));
+    if status.is_terminal() && subscriptions.active_count() > 0 {
+        *status = WorkflowStatus::Running;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::domain::node::{EventSubscription, Subscriptions};
+    use crate::domain::state::{
+        AttemptRecord, FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot, JobNodeRef,
+    };
+    use crate::domain::utils::Version;
+    use crate::domain::workflow::{
+        AttemptStatus, NodeTracePolicy, TraceCaptureSelection, TraceValuePolicy, Workflow,
+        WorkflowTraceCapture, WorkflowTracePolicy,
+    };
+
+    use crate::application::operators::BuiltinOperators;
+    use crate::application::validate::WorkflowDocumentIntoValidatedExt;
+    use crate::domain::context::{
+        DefinitionHash, ExecutionContext, ExecutionRef, InvocationId, TransitionId,
+    };
+    use crate::domain::error::{ErrorCode, FailureBehavior};
+    use crate::domain::node::{NodeDefinition, Operation, SubscriptionKind, SubscriptionState};
+    use crate::domain::state::{ExecutionControl, NORMALIZED_SCHEMA_VERSION};
+    use crate::domain::utils::ENGINE_SEMANTICS_VERSION;
+    use crate::domain::workflow::{WorkflowDocument, WorkflowStatus};
+    use crate::engine::transition::{
+        EventKind, ExecutionView, Job, JobKind, JsonMap, KernelTransition, NodeFailure, NodeState,
+        NodeStatus, STATE_SUBSCRIPTIONS, SagaOp, SagaStack, TimelineEntry, TimelineTailContext,
+        TransitionKernel, Utc, advance_saga, apply_timeline_tail, completion_batch_index,
+        enqueue_compensation_jobs, evaluate_terminal_state, planner,
+        rebalance_trace_capture_inputs, sync_node_outputs, sync_node_statuses,
+    };
+    use serde_json::json;
+    use std::collections::HashMap;
+    use std::sync::Arc;
+
+    fn view() -> ExecutionView {
+        serde_json::from_value(json!({
+            "schema_version": 1,
+            "execution": {"executionId": "transition", "runId": "run-0"},
+            "event": {},
+            "context": {},
+            "feature_decision_catalog_digest": FEATURE_DECISION_CATALOG_DIGEST,
+            "feature_decision_snapshot": serde_json::to_value(FeatureDecisionSnapshot::empty()).expect("feature snapshot"),
+            "metadata": serde_json::to_value(ExecutionContext::default()).expect("execution metadata"),
+            "state": {},
+            "status": "running",
+            "revision": 1,
+            "pending_invocations": {},
+            "timeline": [],
+            "nodes": {}
+        }))
+        .unwrap()
+    }
+
+    fn job() -> Job {
+        Job {
+            schema_version: NORMALIZED_SCHEMA_VERSION,
+            execution: ExecutionRef::new("transition", "run-0").unwrap(),
+            invocation_id: InvocationId::new("invocation").expect("invocation id"),
+            namespace: "namespace".into(),
+            environment: "environment".into(),
+            enqueued_at: None,
+            generation: 0,
+            definition_hash: DefinitionHash::legacy_empty(),
+            transition_id: TransitionId::new("transition").expect("transition id"),
+            node: JobNodeRef::named("mapping").expect("node id"),
+            kind: JobKind::Run,
+        }
+    }
+
+    #[test]
+    fn transition_helpers_update_outputs_statuses_saga_timeline_and_jobs() {
+        let at = Utc::now();
+        let mut snapshot = view();
+        snapshot
+            .nodes
+            .insert("existing".into(), NodeState::default());
+        snapshot.nodes.insert(
+            "same".into(),
+            NodeState {
+                output: JsonMap::from_iter([(String::from("value"), json!(1))]).into(),
+                ..NodeState::default()
+            },
+        );
+        snapshot
+            .nodes
+            .insert("current".into(), NodeState::default());
+        let statuses = HashMap::from([
+            ("existing".into(), NodeStatus::Succeeded),
+            ("same".into(), NodeStatus::Succeeded),
+            ("missing".into(), NodeStatus::Waiting),
+            ("current".into(), NodeStatus::Failed),
+        ]);
+        sync_node_statuses(&mut snapshot, &statuses, "current");
+        let outputs = HashMap::from([
+            (
+                "existing".into(),
+                JsonMap::from_iter([(String::from("value"), json!(2))]),
+            ),
+            (
+                "same".into(),
+                JsonMap::from_iter([(String::from("value"), json!(1))]),
+            ),
+            (
+                "missing".into(),
+                JsonMap::from_iter([(String::from("value"), json!(3))]),
+            ),
+            (
+                "current".into(),
+                JsonMap::from_iter([(String::from("value"), json!(4))]),
+            ),
+        ]);
+        sync_node_outputs(&mut snapshot, &outputs, &statuses, "current", at);
+
+        snapshot.timeline.push(TimelineEntry {
+            kind: EventKind::NodeStarted,
+            node_id: "mapping".into(),
+            scheduling_batch_index: 3,
+            matched_trigger_rule_index: 2,
+            matched_trigger: JsonMap::from_iter([(String::from("route"), json!("yes"))]),
+            ..TimelineEntry::default()
+        });
+        snapshot.timeline.push(TimelineEntry {
+            kind: EventKind::NodeFinished,
+            node_id: "mapping".into(),
+            ..TimelineEntry::default()
+        });
+        assert_eq!(completion_batch_index(&snapshot, "mapping").0, 3);
+        assert_eq!(completion_batch_index(&snapshot, "mapping").1, 2);
+        assert_eq!(
+            completion_batch_index(&snapshot, "missing"),
+            (0, 0, JsonMap::new())
+        );
+
+        let failure = NodeFailure::new(ErrorCode::NodeFailed, "failed", FailureBehavior::Fail);
+        let transition = KernelTransition {
+            saga_ops: vec![
+                SagaOp::MarkCompensated {
+                    node: "mapping".into(),
+                },
+                SagaOp::Push {
+                    node: "ignored".into(),
+                    compensate_with: "undo".into(),
+                },
+            ],
+            ..KernelTransition::default()
+        };
+        snapshot.timeline.push(TimelineEntry {
+            kind: EventKind::NodeFinished,
+            node_id: "mapping".into(),
+            ..TimelineEntry::default()
+        });
+        apply_timeline_tail(
+            &mut snapshot,
+            &transition,
+            Some(failure),
+            TimelineTailContext {
+                attempts: 2,
+                node_id: "mapping",
+                compensating: Some("mapping"),
+                finished_at: at,
+                activity: "mapping",
+                execution_id: "execution",
+                revision: 1,
+            },
+        );
+        let failure_entry = snapshot
+            .timeline
+            .iter()
+            .rev()
+            .find(|entry| entry.kind == EventKind::NodeFinished && entry.node_id == "mapping")
+            .expect("failure timeline entry");
+        assert_eq!(
+            failure_entry.attribution.as_ref().map(|item| item.code),
+            Some(ErrorCode::NodeFailed)
+        );
+        assert!(
+            snapshot
+                .timeline
+                .iter()
+                .any(|entry| entry.kind == EventKind::NodeCompensated)
+        );
+        assert!(
+            snapshot
+                .timeline
+                .iter()
+                .any(|entry| entry.kind == EventKind::NodeCompensating)
+        );
+
+        let mut jobs = vec![job()];
+        enqueue_compensation_jobs(&mut jobs, None, "transition", "mapping");
+        enqueue_compensation_jobs(&mut jobs, Some("mapping"), "transition", "mapping");
+        assert!(matches!(jobs[0].kind, JobKind::Compensate { .. }));
+        assert_eq!(
+            jobs[0].node.input["headers"]["Idempotency-Key"],
+            "comp-transition-mapping"
+        );
+
+        assert_eq!(snapshot.nodes["existing"].status, NodeStatus::Succeeded);
+        assert_eq!(snapshot.nodes["existing"].output["value"], 2);
+        assert_eq!(snapshot.nodes["same"].output["value"], 1);
+        assert_eq!(snapshot.nodes["missing"].status, NodeStatus::Waiting);
+        assert_eq!(snapshot.nodes["current"].status, NodeStatus::default());
+    }
+
+    #[test]
+    fn terminal_state_and_saga_actions_cover_paused_and_active_subscription_paths() {
+        let at = Utc::now();
+        let mut snapshot = view();
+        let subscription = EventSubscription {
+            node: "waiting".into(),
+            invocation_id: "invocation".into(),
+            kind: SubscriptionKind::Timer,
+            registered_at: at,
+            expires_at: None,
+            state: SubscriptionState::Pending,
+            registration: json!({"kind": "timer"}),
+            requested_wake: None,
+        };
+        let mut subscriptions = Subscriptions::default();
+        subscriptions.register(subscription);
+        snapshot.state.insert(
+            STATE_SUBSCRIPTIONS.into(),
+            serde_json::to_value(subscriptions).unwrap(),
+        );
+        let mut status = WorkflowStatus::Succeeded;
+        evaluate_terminal_state(&snapshot, &mut status);
+        assert_eq!(status, WorkflowStatus::Running);
+
+        let mut paused = status;
+        let mut ready = Vec::new();
+        let mut stack = SagaStack::default();
+        let document = WorkflowDocument::new(
+            Version::new(1, 0, 0),
+            Workflow {
+                id: "saga".into(),
+                entry: vec!["mapping".into()],
+                event_schema: Some(json!({"type": "object"}).as_object().unwrap().clone()),
+                ..Default::default()
+            },
+            vec![NodeDefinition {
+                id: "mapping".into(),
+                operation: Operation::Mapping,
+                ..NodeDefinition::default()
+            }],
+        );
+        let registry = BuiltinOperators::with_builtins().unwrap();
+        let validated = document.clone().into_validated(&registry).unwrap();
+        let compiled = planner::WorkflowCompiler::global()
+            .get_or_compile(&validated)
+            .unwrap();
+        let planner = planner::Planner::new_with_compiled(
+            compiled,
+            JsonMap::new(),
+            JsonMap::new(),
+            planner::Options::default(),
+        )
+        .unwrap();
+        let mut kernel = TransitionKernel::new(planner);
+        let result = advance_saga(&mut stack, &mut kernel, &mut ready, paused, false, true, at);
+        paused = result.0;
+        assert_eq!(paused, WorkflowStatus::Running);
+        assert!(result.1.is_none());
+        assert!(ready.is_empty());
+        assert!(stack.is_empty());
+        assert_eq!(ENGINE_SEMANTICS_VERSION, snapshot.engine_semantics);
+        let _ = ExecutionControl::default();
+    }
+
+    #[test]
+    fn trace_input_budget_keeps_node_policy_before_workflow_all() {
+        let mut snapshot = view();
+        let declared_input = json!({"keep": true}).as_object().unwrap().clone();
+        let budget = serde_json::to_vec(&declared_input).unwrap().len();
+        snapshot.metadata.trace_capture_budget_bytes = Some(budget);
+        snapshot.definition = Arc::new(WorkflowDocument {
+            workflow: Workflow {
+                trace: Some(WorkflowTracePolicy {
+                    capture: Some(WorkflowTraceCapture {
+                        inputs: TraceCaptureSelection::All,
+                        ..WorkflowTraceCapture::default()
+                    }),
+                    ..WorkflowTracePolicy::default()
+                }),
+                ..Workflow::default()
+            },
+            nodes: vec![
+                NodeDefinition {
+                    id: "a_all".into(),
+                    operation: Operation::Mapping,
+                    ..NodeDefinition::default()
+                },
+                NodeDefinition {
+                    id: "z_declared".into(),
+                    operation: Operation::Mapping,
+                    trace: Some(NodeTracePolicy {
+                        input: Some(TraceValuePolicy {
+                            fields: Some(vec!["keep".into()]),
+                            ..TraceValuePolicy::default()
+                        }),
+                        ..NodeTracePolicy::default()
+                    }),
+                    ..NodeDefinition::default()
+                },
+            ],
+            ..WorkflowDocument::default()
+        });
+        snapshot.nodes.insert(
+            "a_all".into(),
+            NodeState {
+                attempt_history: vec![AttemptRecord {
+                    input: Some(
+                        json!({"large": "x".repeat(200)})
+                            .as_object()
+                            .unwrap()
+                            .clone(),
+                    ),
+                    input_capture_status: Some("projected".into()),
+                    status: AttemptStatus::Succeeded,
+                    ..AttemptRecord::default()
+                }],
+                ..NodeState::default()
+            },
+        );
+        snapshot.nodes.insert(
+            "z_declared".into(),
+            NodeState {
+                attempt_history: vec![AttemptRecord {
+                    input: Some(declared_input.clone()),
+                    input_capture_status: Some("projected".into()),
+                    status: AttemptStatus::Succeeded,
+                    ..AttemptRecord::default()
+                }],
+                ..NodeState::default()
+            },
+        );
+
+        rebalance_trace_capture_inputs(&mut snapshot);
+
+        assert!(
+            snapshot.nodes["z_declared"].attempt_history[0]
+                .input
+                .is_some()
+        );
+        assert_eq!(
+            snapshot.nodes["a_all"].attempt_history[0]
+                .input_capture_status
+                .as_deref(),
+            Some("omitted_budget")
+        );
+        assert_eq!(
+            snapshot.metadata.trace_capture_budget_bytes_used,
+            Some(budget)
+        );
+    }
+}

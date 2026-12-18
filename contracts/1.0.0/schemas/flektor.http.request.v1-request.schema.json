@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.http.request.v1-request.schema.json",
+  "title": "flektor.http.request.v1 request",
+  "type": "object",
+  "required": ["url", "method"],
+  "properties": {
+    "url": { "type": "string", "minLength": 1, "maxLength": 8192 },
+    "method": { "type": "string", "minLength": 1 },
+    "resource": { "type": "string" },
+    "headers": {
+      "type": "object"
+    },
+    "query": { "type": "object" },
+    "cookies": { "type": "object" },
+    "body": true,
+    "bodyEncoding": { "type": "string" },
+    "maxRequestBytes": { "type": "integer", "minimum": 1, "maximum": 536870912, "default": 10485760 },
+    "timeoutMs": { "type": "integer", "minimum": 0, "maximum": 120000 },
+    "followRedirects": { "type": "boolean" },
+    "maxRedirects": { "type": "integer", "minimum": 0, "maximum": 10, "default": 5 },
+    "insecureSkipTlsVerify": { "type": "boolean" },
+    "response": {
+      "type": "object",
+      "properties": {
+        "mode": { "type": "string", "enum": ["envelope", "inline", "artifact"] },
+        "as": { "type": "string", "enum": ["json", "text", "bytes", "artifact"] },
+        "artifactThresholdBytes": { "type": "integer", "minimum": 1, "maximum": 536870912, "default": 1048576 },
+        "resumeFrom": { "type": "object", "required": ["kind", "reference", "digest", "sizeBytes"], "properties": { "kind": { "const": "artifact" }, "reference": { "type": "string", "minLength": 1 }, "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }, "sizeBytes": { "type": "integer", "minimum": 0 }, "mediaType": { "type": "string" } }, "additionalProperties": false },
+        "resumeValidator": { "type": "string", "minLength": 1 },
+        "failOn": { "type": "array", "items": { "type": "integer", "minimum": 100, "maximum": 599 } },
+        "maxBytes": { "type": "integer", "minimum": 1, "maximum": 536870912, "default": 536870912 }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["oauth2", "bearer", "basic", "api_key", "aws_sigv4", "hmac", "mtls", "token_exchange"] },
+        "grantType": { "type": "string", "enum": ["client_credentials", "jwt_bearer"] },
+        "tokenUrl": { "type": "string", "minLength": 1 },
+        "clientId": { "type": "string", "pattern": "^@secret\\." },
+        "clientSecret": { "type": "string", "pattern": "^@secret\\." },
+        "assertion": { "type": "string", "pattern": "^@secret\\." },
+        "bearerToken": { "type": "string", "pattern": "^@secret\\." },
+        "username": { "type": "string", "pattern": "^@secret\\." },
+        "password": { "type": "string", "pattern": "^@secret\\." },
+        "apiKey": { "type": "string", "pattern": "^@secret\\." },
+        "placement": { "type": "string", "enum": ["header", "query"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "region": { "type": "string", "minLength": 1 },
+        "service": { "type": "string", "minLength": 1 },
+        "accessKeyId": { "type": "string", "pattern": "^@secret\\." },
+        "secretAccessKey": { "type": "string", "pattern": "^@secret\\." },
+        "secretKey": { "type": "string", "pattern": "^@secret\\." },
+        "algorithm": { "type": "string", "const": "sha256" },
+        "signatureHeader": { "type": "string", "minLength": 1 },
+        "canonicalTemplate": { "type": "string", "minLength": 1, "maxLength": 8192 },
+        "certificate": { "type": "string", "pattern": "^@secret\\." },
+        "privateKey": { "type": "string", "pattern": "^@secret\\." },
+        "audience": { "type": "string" },
+        "scopes": { "type": "array", "items": { "type": "string" } },
+        "cache": { "oneOf": [{ "type": "boolean" }, { "type": "object", "required": ["enabled"], "properties": { "enabled": { "type": "boolean" }, "namespace": { "type": "string" } }, "additionalProperties": false }] },
+        "cacheNamespace": { "type": "string" },
+        "tokenTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 120000 },
+        "invalidateOnUnauthorized": { "type": "boolean" },
+        "request": {
+          "type": "object",
+          "required": ["method", "url", "body"],
+          "properties": {
+            "method": { "const": "POST" },
+            "url": { "type": "string", "minLength": 1, "maxLength": 8192 },
+            "body": {
+              "type": "object",
+              "required": ["kind", "value"],
+              "properties": {
+                "kind": { "type": "string", "enum": ["json", "form"] },
+                "value": { "type": "object" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "response": {
+          "type": "object",
+          "required": ["tokenPointer"],
+          "properties": {
+            "tokenPointer": { "type": "string", "pattern": "^(?:/(?:[^~/]|~[01])*)*$" },
+            "expiresFrom": { "type": "string", "enum": ["jwtExp", "expiresIn", "expiresAt"] },
+            "expiresInPointer": { "type": "string", "pattern": "^(?:/(?:[^~/]|~[01])*)*$" },
+            "expiresAtPointer": { "type": "string", "pattern": "^(?:/(?:[^~/]|~[01])*)*$" },
+            "defaultTtlSeconds": { "type": "integer", "minimum": 1 }
+          },
+          "additionalProperties": false
+        },
+        "apply": {
+          "type": "object",
+          "properties": {
+            "header": { "type": "string", "pattern": "^[!#$%&'*+.^_\\u0060|~0-9A-Za-z-]+$" },
+            "prefix": { "type": "string", "maxLength": 512 }
+          },
+          "additionalProperties": false
+        },
+        "refreshSkewSeconds": { "type": "integer", "minimum": 0, "maximum": 31536000 },
+        "tokenResponseMaxBytes": { "type": "integer", "minimum": 1, "maximum": 536870912 }
+      }
+    },
+    "tracePropagation": { "type": "string" },
+    "pagination": {
+      "type": "object",
+      "properties": {
+        "strategy": { "type": "string", "enum": ["none", "link_header", "cursor", "page_number", "offset", "next_url_in_body"] },
+        "nextPointer": { "type": "string" },
+        "itemsPointer": { "type": "string" },
+        "cursorParameter": { "type": "string" },
+        "pageParameter": { "type": "string" },
+        "offsetParameter": { "type": "string" },
+        "pageSize": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "maxPages": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 1 },
+        "maxItems": { "type": "integer", "minimum": 1, "maximum": 1000000, "default": 1000000 },
+        "maxBytes": { "type": "integer", "minimum": 1, "maximum": 536870912, "default": 536870912 }
+      }
+    }
+  },
+  "additionalProperties": false
+}

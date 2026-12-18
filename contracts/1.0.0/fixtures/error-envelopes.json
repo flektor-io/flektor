@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "known-engine-error",
+      "action": "project_remote_error",
+      "status": 503,
+      "envelope": {
+        "scope": "engine",
+        "code": "NODE_TIMEOUT",
+        "category": "timeout",
+        "retryable": true,
+        "terminal": false,
+        "pausable": false,
+        "phase": "node_run",
+        "node": "wait-for-provider",
+        "message": "provider authorization=fixture-message-secret timed out",
+        "contractVersion": "1.0.0",
+        "correlationId": "corr-fixture-1",
+        "origin": {
+          "namespace": "connector.sql",
+          "code": "FLEKTOR.SQL.CONNECTION_TIMEOUT"
+        },
+        "details": {
+          "attempt": 2,
+          "deliveryState": "outcome_unknown",
+          "authorization": "fixture-detail-secret",
+          "safe": {
+            "message": "retry scheduled"
+          }
+        }
+      },
+      "expected": {
+        "scope": "engine",
+        "code": "NODE_TIMEOUT",
+        "category": "timeout",
+        "retryable": true,
+        "terminal": false,
+        "pausable": false,
+        "phase": "node_run",
+        "node": "wait-for-provider",
+        "contractVersion": "1.0.0",
+        "correlationId": "corr-fixture-1",
+        "origin": {
+          "namespace": "connector.sql",
+          "code": "FLEKTOR.SQL.CONNECTION_TIMEOUT"
+        },
+        "deliveryState": "outcome_unknown",
+        "redactedValue": "••••"
+      }
+    },
+    {
+      "id": "sdk-query-rate-limit",
+      "action": "project_remote_error",
+      "status": 429,
+      "envelope": {
+        "scope": "sdk",
+        "code": "QUERY_RATE_LIMITED",
+        "category": "retry",
+        "retryable": true,
+        "terminal": false,
+        "pausable": false,
+        "phase": "dispatch",
+        "message": "execution visibility query rate limit exceeded",
+        "contractVersion": "1.0.0",
+        "correlationId": "corr-visibility-1",
+        "details": {
+          "deliveryState": "not_sent"
+        }
+      },
+      "expected": {
+        "scope": "sdk",
+        "code": "QUERY_RATE_LIMITED",
+        "category": "retry",
+        "retryable": true,
+        "terminal": false,
+        "pausable": false,
+        "phase": "dispatch",
+        "contractVersion": "1.0.0",
+        "correlationId": "corr-visibility-1",
+        "deliveryState": "not_sent"
+      }
+    },
+    {
+      "id": "unknown-engine-error",
+      "action": "project_remote_error",
+      "status": 502,
+      "envelope": {
+        "scope": "engine",
+        "code": "FUTURE_PROVIDER_FAILURE",
+        "category": "unknown",
+        "retryable": false,
+        "terminal": false,
+        "pausable": false,
+        "phase": "dispatch",
+        "message": "future provider failure",
+        "contractVersion": "1.0.0",
+        "correlationId": "corr-fixture-2",
+        "origin": {
+          "namespace": "connector.future",
+          "code": "VENDOR.RETRY_LATER"
+        },
+        "details": {
+          "deliveryState": "not_sent",
+          "requestId": "request-fixture-2"
+        }
+      },
+      "expected": {
+        "scope": "engine",
+        "code": "FUTURE_PROVIDER_FAILURE",
+        "category": "unknown",
+        "retryable": false,
+        "terminal": false,
+        "pausable": false,
+        "phase": "dispatch",
+        "contractVersion": "1.0.0",
+        "correlationId": "corr-fixture-2",
+        "origin": {
+          "namespace": "connector.future",
+          "code": "VENDOR.RETRY_LATER"
+        },
+        "deliveryState": "not_sent"
+      }
+    },
+    {
+      "id": "application-operator-terminal-failure",
+      "action": "project_remote_error",
+      "status": 200,
+      "envelope": {
+        "scope": "engine",
+        "code": "APP.SDK10.UNAVAILABLE",
+        "category": "unknown",
+        "retryable": false,
+        "terminal": false,
+        "pausable": false,
+        "phase": "node_run",
+        "node": "lookup",
+        "message": "service unavailable",
+        "contractVersion": "1.0.0",
+        "details": {
+          "applicationCode": "APP.SDK10.UNAVAILABLE"
+        }
+      },
+      "expected": {
+        "scope": "engine",
+        "code": "APP.SDK10.UNAVAILABLE",
+        "category": "unknown",
+        "retryable": false,
+        "terminal": false,
+        "pausable": false,
+        "phase": "node_run",
+        "node": "lookup",
+        "contractVersion": "1.0.0",
+        "applicationCode": "APP.SDK10.UNAVAILABLE"
+      }
+    }
+  ],
+  "negativeCases": [
+    {
+      "id": "unsupported-contract-version",
+      "action": "project_incompatible_error",
+      "envelope": {
+        "scope": "engine",
+        "code": "NODE_TIMEOUT",
+        "category": "timeout",
+        "retryable": true,
+        "terminal": false,
+        "pausable": false,
+        "message": "future contract",
+        "contractVersion": "2.0.0"
+      },
+      "rustDeserialization": "reject",
+      "sdkProjection": "preserve-pair-as-unknown"
+    },
+    {
+      "id": "contradictory-classification",
+      "action": "project_incompatible_error",
+      "envelope": {
+        "scope": "engine",
+        "code": "NODE_TIMEOUT",
+        "category": "internal",
+        "retryable": false,
+        "terminal": true,
+        "pausable": true,
+        "message": "classification must come from catalog",
+        "contractVersion": "1.0.0"
+      },
+      "rustDeserialization": "reject",
+      "sdkProjection": "derive-from-catalog"
+    },
+    {
+      "id": "unsupported-scope",
+      "action": "project_incompatible_error",
+      "envelope": {
+        "scope": "connector",
+        "code": "NODE_TIMEOUT",
+        "category": "timeout",
+        "retryable": true,
+        "terminal": false,
+        "pausable": false,
+        "message": "scope is outside the error contract",
+        "contractVersion": "1.0.0"
+      },
+      "rustDeserialization": "reject",
+      "sdkProjection": "reject"
+    }
+  ]
+}

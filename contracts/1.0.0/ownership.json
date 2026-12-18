@@ -1,0 +1,58 @@
+{
+  "contractVersion": "1.0.0",
+  "normativeRepository": "flektor",
+  "domains": [
+    {
+      "name": "workflowSemantics",
+      "owner": "flektor",
+      "sources": [
+        "engine/host-api/src/domain",
+        "engine/runtime"
+      ],
+      "consumers": ["flektor-api"]
+    },
+    {
+      "name": "canonicalizationAndDigests",
+      "owner": "flektor",
+      "sources": [
+        "engine/host-api/src/domain",
+        "plugins/api/src/api/neutral.rs",
+        "contracts/1.0.0/contract.json"
+      ],
+      "consumers": ["flektor-api"]
+    },
+    {
+      "name": "serializedContracts",
+      "owner": "flektor",
+      "sources": [
+        "contracts/1.0.0/proto",
+        "contracts/1.0.0/schemas",
+        "contracts/1.0.0/capability-descriptors.json",
+        "transport/proto"
+      ],
+      "consumers": ["flektor-api", "flektor-sdk"]
+    },
+    {
+      "name": "stableErrors",
+      "owner": "flektor",
+      "sources": [
+        "contracts/1.0.0/errors.json",
+        "engine/host-api/src/domain",
+        "plugins/api/src/api/neutral.rs"
+      ],
+      "consumers": ["flektor-api", "flektor-sdk"]
+    },
+    {
+      "name": "crossLanguageFixtures",
+      "owner": "flektor",
+      "sources": ["contracts/1.0.0/fixtures"],
+      "consumers": ["flektor-api", "flektor-sdk"]
+    },
+    {
+      "name": "productContracts",
+      "owner": "flektor-api",
+      "sources": [],
+      "consumers": ["flektor"]
+    }
+  ]
+}

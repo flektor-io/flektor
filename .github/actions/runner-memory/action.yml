@@ -1,0 +1,24 @@
+name: Prepare runner memory
+description: Add swap and record memory usage so heavy Rust and Wasm builds do not make the hosted runner agent unresponsive.
+
+runs:
+  using: composite
+  steps:
+    - name: Add swap and start the memory monitor
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        free -m
+        swap_file="$RUNNER_TEMP/flektor-ci.swap"
+        if sudo fallocate -l 8G "$swap_file" \
+          && sudo chmod 600 "$swap_file" \
+          && sudo mkswap "$swap_file" >/dev/null \
+          && sudo swapon "$swap_file"; then
+          sudo sysctl -w vm.swappiness=10 >/dev/null
+        else
+          echo "::warning::Could not enable the extra swap file; continuing with the runner defaults"
+        fi
+        free -m
+        monitor="$RUNNER_TEMP/memory-monitor.log"
+        nohup bash -c 'while true; do date -u +%FT%TZ; free -m | sed -n 2,3p; ps -eo rss,comm --sort=-rss | head -4; sleep 30; done' >"$monitor" 2>&1 &
+        echo "MEMORY_MONITOR_LOG=$monitor" >> "$GITHUB_ENV"

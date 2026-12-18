@@ -1,0 +1,108 @@
+{
+  "blocked": {
+    "activations": [],
+    "blockers": [
+      {
+        "code": "completed_node_changed",
+        "explanation": "A completed node changed and has no explicit destination mapping.",
+        "node": "work"
+      }
+    ],
+    "class": "blocked",
+    "expiresAt": "2027-01-15T08:15:00Z",
+    "pinDigestBefore": "sha256:281abd7909507e176e9ce4be48c3fa10a79790efb815360389d87d9a848bedf4",
+    "planDigest": "sha256:a650c63b23fcab6bab055441b97340eaa42895a6fc05adc1c90e794410e5817c",
+    "requiredValues": [],
+    "revision": 8,
+    "source": {
+      "digest": "sha256:c5154067d98f832656a90c0d00a39f7e28c87c480942dd1db2472fe9a2a897b0",
+      "version": "1.0.0",
+      "workflowId": "orders"
+    },
+    "steps": [
+      {
+        "class": "not_migratable",
+        "code": "completed_node_changed",
+        "explanation": "A completed node changed and has no explicit destination mapping.",
+        "node": "work",
+        "sourceNode": "work",
+        "status": "succeeded"
+      }
+    ],
+    "target": {
+      "digest": "sha256:90e1c03f864f977774c223b66a1e4c16470666a4fc9d866a67d02eca2f9cd5c1",
+      "version": "2.0.0",
+      "workflowId": "orders"
+    },
+    "timers": [],
+    "waits": []
+  },
+  "compatible": {
+    "activations": [],
+    "blockers": [],
+    "class": "compatible",
+    "expiresAt": "2027-01-15T08:15:00Z",
+    "pinDigestBefore": "sha256:281abd7909507e176e9ce4be48c3fa10a79790efb815360389d87d9a848bedf4",
+    "planDigest": "sha256:499abd2f04118a22bd091b033f08da9bae25a80dabccde835394b499c3c0b0e9",
+    "requiredValues": [],
+    "revision": 8,
+    "source": {
+      "digest": "sha256:c5154067d98f832656a90c0d00a39f7e28c87c480942dd1db2472fe9a2a897b0",
+      "version": "1.0.0",
+      "workflowId": "orders"
+    },
+    "steps": [
+      {
+        "class": "compatible",
+        "code": "node_unchanged",
+        "explanation": "Node identity and definition match the registered destination.",
+        "node": "work",
+        "sourceNode": "work",
+        "status": "succeeded"
+      }
+    ],
+    "target": {
+      "digest": "sha256:c5154067d98f832656a90c0d00a39f7e28c87c480942dd1db2472fe9a2a897b0",
+      "version": "2.0.0",
+      "workflowId": "orders"
+    },
+    "timers": [],
+    "waits": []
+  },
+  "requires_transform": {
+    "activations": [],
+    "blockers": [],
+    "class": "requires_transform",
+    "expiresAt": "2027-01-15T08:15:00Z",
+    "pinDigestBefore": "sha256:281abd7909507e176e9ce4be48c3fa10a79790efb815360389d87d9a848bedf4",
+    "planDigest": "sha256:bc84ab6f212ab72476219ac8eb7791f6f3c99bce4323f14598c0c13cac8101d0",
+    "requiredValues": [],
+    "revision": 8,
+    "source": {
+      "digest": "sha256:c5154067d98f832656a90c0d00a39f7e28c87c480942dd1db2472fe9a2a897b0",
+      "version": "1.0.0",
+      "workflowId": "orders"
+    },
+    "steps": [
+      {
+        "class": "requires_transform",
+        "code": "node_mapping_requires_transform",
+        "explanation": "A registered node mapping changes the destination identity or definition.",
+        "node": "work",
+        "sourceNode": "work",
+        "status": "succeeded"
+      }
+    ],
+    "target": {
+      "digest": "sha256:90e1c03f864f977774c223b66a1e4c16470666a4fc9d866a67d02eca2f9cd5c1",
+      "version": "2.0.0",
+      "workflowId": "orders"
+    },
+    "timers": [],
+    "transformDigest": "sha256:9087bb7cb9f51f03b7caef114da5f122fdda31cb8dfad276d2af3f012e410072",
+    "waits": []
+  },
+  "stale": {
+    "error": "stale_transform"
+  }
+}

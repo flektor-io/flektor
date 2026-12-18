@@ -1,0 +1,491 @@
+name: SDK quality
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - ".github/actions/**"
+      - ".github/workflows/sdk-quality.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "apps/**"
+      - "connectors/**"
+      - "contracts/**"
+      - "engine/**"
+      - "extensions/**"
+      - "hosting/**"
+      - "infrastructure/**"
+      - "plugins/**"
+      - "sdk/**"
+      - "scripts/release/**"
+      - "scripts/internal/ci_changed_sdks.py"
+      - "transport/**"
+      - "rust-toolchain.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: SDK change selection
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      sdks: ${{ steps.selection.outputs.sdks }}
+      typescript_matrix: ${{ steps.selection.outputs.typescript_matrix }}
+      consumer_smokes: ${{ steps.selection.outputs.consumer_smokes }}
+      musl_smokes: ${{ steps.selection.outputs.musl_smokes }}
+      cargo_packages: ${{ steps.selection.outputs.cargo_packages }}
+      full_suite: ${{ steps.selection.outputs.full_suite }}
+      docs_only: ${{ steps.selection.outputs.docs_only }}
+      quickstarts: ${{ steps.selection.outputs.quickstarts }}
+    steps:
+      - name: Start job timer
+        id: timer
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Resolve affected SDKs and version matrices
+        id: selection
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          FULL_SUITE_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-suite') }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$BASE" ]]; then
+            BASE="$(git rev-parse HEAD^)"
+          fi
+          selection_args=(--base "$BASE" --head "$HEAD")
+          if [[ "$EVENT_NAME" != "pull_request" || "$FULL_SUITE_LABEL" == "true" ]]; then
+            selection_args+=(--force-full)
+          fi
+          result="$(python3 scripts/internal/ci_changed_sdks.py "${selection_args[@]}")"
+          {
+            echo "sdks=$(jq -c '.sdks' <<< "$result")"
+            echo "cargo_packages=$(jq -c '.cargo_packages' <<< "$result")"
+            echo "full_suite=$(jq -r '.full_suite' <<< "$result")"
+            echo "docs_only=$(jq -r '.docs_only' <<< "$result")"
+            echo "quickstarts=$(jq -r '.quickstarts' <<< "$result")"
+            echo "typescript_matrix=$(jq -c '.matrices.typescript' <<< "$result")"
+            echo "consumer_smokes=$(jq -c '.consumer_smokes' <<< "$result")"
+            echo "musl_smokes=$(jq -c '.musl_smokes' <<< "$result")"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "Full suite: $(jq -r '.full_suite' <<< "$result")"
+            echo "Affected Cargo packages: $(jq -r '.cargo_packages | join(", ")' <<< "$result")"
+            echo "SDK lanes: $(jq -r '.sdks | join(", ")' <<< "$result")"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish job duration
+        if: always()
+        env:
+          STARTED_AT: ${{ steps.timer.outputs.started_at }}
+          RESULT: ${{ job.status }}
+        run: |
+          now="$(date +%s)"
+          started="${STARTED_AT:-$now}"
+          elapsed=$((now - started))
+          printf '| %s | %s | %s seconds |\n' "$GITHUB_JOB" "$RESULT" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
+
+  sdk-musl-consumer-smokes:
+    name: Alpine SDK consumer smoke / ${{ matrix.target }}
+    needs: changes
+    if: needs.changes.outputs.musl_smokes != '{"include":[]}'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.musl_smokes) }}
+    steps:
+      - name: Start job timer
+        id: timer
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.17.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - name: Cache Cargo sources for the Alpine build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: alpine-sdk-smoke-rust-1.100.1-${{ matrix.target }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml') }}
+      - name: Build the musl bridge and smoke the installed SDK in Alpine
+        env:
+          TARGET: ${{ matrix.target }}
+        run: scripts/tests/run_musl_sdk_smoke.sh "$TARGET"
+      - name: Publish job duration
+        if: always()
+        env:
+          STARTED_AT: ${{ steps.timer.outputs.started_at }}
+          RESULT: ${{ job.status }}
+        run: |
+          now="$(date +%s)"
+          started="${STARTED_AT:-$now}"
+          elapsed=$((now - started))
+          printf '| %s (%s) | %s | %s seconds |\n' "$GITHUB_JOB" "${{ matrix.target }}" "$RESULT" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
+
+  quickstarts:
+    name: Quickstarts
+    needs: changes
+    if: needs.changes.outputs.quickstarts == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start job timer
+        id: timer
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.13.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: github.event_name == 'schedule'
+      - name: Verify stable SDK quickstarts outside the checkout
+        run: python3 scripts/internal/verify_quickstarts.py --languages rust typescript
+      - name: Publish job duration
+        if: always()
+        env:
+          STARTED_AT: ${{ steps.timer.outputs.started_at }}
+          RESULT: ${{ job.status }}
+        run: |
+          now="$(date +%s)"
+          started="${STARTED_AT:-$now}"
+          elapsed=$((now - started))
+          printf '| %s | %s | %s seconds |\n' "$GITHUB_JOB" "$RESULT" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
+
+  package-native-bridge:
+    name: Package native SDK bridge
+    needs: changes
+    if: needs.changes.outputs.quickstarts == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Start job timer
+        id: timer
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - name: Cache Cargo dependencies and bridge build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-sdk-bridge-rust-1.100.1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'rust-toolchain.toml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-sdk-bridge-rust-1.100.1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'rust-toolchain.toml') }}-
+      - name: Build and stage the Linux bridge
+        run: python3 scripts/release/package_native_hosts.py
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sdk-linux-native-bridge
+          path: target/native-host-build/x86_64-unknown-linux-gnu
+          if-no-files-found: error
+      - name: Publish job duration
+        if: always()
+        env:
+          STARTED_AT: ${{ steps.timer.outputs.started_at }}
+          RESULT: ${{ job.status }}
+        run: |
+          now="$(date +%s)"
+          started="${STARTED_AT:-$now}"
+          elapsed=$((now - started))
+          printf '| %s | %s | %s seconds |\n' "$GITHUB_JOB" "$RESULT" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
+
+  sdk-size:
+    name: SDK artifact size and composition
+    needs: [changes, package-native-bridge]
+    if: contains(fromJSON(needs.changes.outputs.sdks), 'typescript')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-linux-native-bridge
+          path: target/native-host-artifacts
+      - name: Install pinned Brotli encoder
+        run: python3 -m pip install --disable-pip-version-check Brotli==1.1.0
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain and Wasm target
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.100.1
+      - name: Install pinned Cargo size tools
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-bloat
+          version: 0.12.1
+          toolchain: 1.100.1
+      - name: Install pinned wasm-bindgen CLI
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: wasm-bindgen-cli
+          version: 0.2.130
+          toolchain: 1.100.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.13.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - name: Install Binaryen wasm-opt 133
+        run: |
+          ./scripts/toolchain/install_binaryen.sh "$RUNNER_TEMP/binaryen-133"
+          echo "$RUNNER_TEMP/binaryen-133/bin" >> "$GITHUB_PATH"
+      - name: Install TypeScript workspace dependencies
+        working-directory: sdk/typescript
+        run: bun install --frozen-lockfile
+      - name: Build SDK and kernel Wasm packages for measurement
+        working-directory: sdk/typescript
+        env:
+          SOURCE_DATE_EPOCH: "0"
+        run: |
+          bun run generate:wasm
+          bun run generate:wasm-kernel
+          bun --cwd packages/sdk run build
+          bun --cwd packages/kernel run build
+          bun --cwd packages/kernel run typecheck
+          bun --cwd packages/kernel run test
+          bun --cwd packages/kernel run check:wasm
+      - name: Stage published SDK packages for size measurement
+        env:
+          SOURCE_DATE_EPOCH: "0"
+        run: |
+          set -euo pipefail
+          release_root="$GITHUB_WORKSPACE/target/release-artifacts"
+          mkdir -p "$release_root/rust" "$release_root/typescript"
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          for package_entry in \
+            flektor-plugin-sdk:plugins/api/Cargo.toml \
+            flektor-contracts:engine/host-api/Cargo.toml \
+            flektor-core:engine/core/Cargo.toml \
+            flektor-runtime:engine/runtime/Cargo.toml \
+            flektor-host:hosting/Cargo.toml \
+            flektor-sdk:sdk/rust/Cargo.toml; do
+            package_name="${package_entry%%:*}"
+            manifest="${package_entry#*:}"
+            package_version="$(python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["package"]["version"])' "$manifest")"
+            cargo +1.100.1 package \
+              --manifest-path "$manifest" \
+              --locked --no-verify --allow-dirty
+            cp "target/package/${package_name}-${package_version}.crate" "$release_root/rust/"
+          done
+          (cd sdk/typescript/packages/sdk && npm pack --pack-destination "$release_root/typescript")
+          (cd sdk/typescript/packages/kernel && npm pack --pack-destination "$release_root/typescript")
+      - name: Publish size and composition reports
+        env:
+          TARGET: x86_64-unknown-linux-gnu
+        run: |
+          set -euo pipefail
+          mkdir -p target/size-report
+          cargo check -p flektor-app-loopback --lib --no-default-features --features graph --target "$TARGET" --locked
+          cargo check -p flektor-app-loopback --lib --no-default-features --features runtime --target "$TARGET" --locked
+          cargo bloat --release --crates -n 40 --package flektor-app-loopback --lib --no-default-features --features runtime --target "$TARGET" > target/size-report/native-crates.txt
+          cargo +1.100.1 build --package flektor-sdk --lib --no-default-features --features kernel-bindings \
+            --target wasm32-unknown-unknown --profile release-size --locked --config 'profile.release-size.strip="none"'
+          python3 scripts/internal/wasm_size_report.py \
+            target/wasm32-unknown-unknown/release-size/flektor_sdk.wasm \
+            --json target/size-report/wasm-crates.json \
+            --markdown target/size-report/wasm-crates.md \
+            --require-attribution
+          python3 scripts/internal/artifact_sizes.py --profile sdk-pr --check --output-dir target/size-report
+          cat target/size-report/artifact-sizes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sdk-size-report
+          path: target/size-report/
+          if-no-files-found: error
+
+  sdk-typescript:
+    name: SDK TypeScript / ${{ matrix.version }}
+    needs: [changes, package-native-bridge]
+    if: contains(fromJSON(needs.changes.outputs.sdks), 'typescript')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      FLEKTOR_SKIP_NATIVE_BUILD: "1"
+      FLEKTOR_NATIVE_RUNTIME_ASSET_DIR: ${{ github.workspace }}/target/sdk-host-assets
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.typescript_matrix) }}
+    steps:
+      - name: Start job timer
+        id: timer
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-linux-native-bridge
+          path: target/native-host-artifacts
+      - name: Stage native SDK assets
+        run: python3 scripts/release/package_native_hosts.py
+      - name: Install pinned Rust toolchain and Wasm target
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.100.1
+      - uses: ./.github/actions/cargo-tool
+        with:
+          tool: wasm-bindgen-cli
+          version: 0.2.130
+          toolchain: 1.100.1
+      - name: Install Binaryen wasm-opt 133
+        run: |
+          ./scripts/toolchain/install_binaryen.sh "$RUNNER_TEMP/binaryen-133"
+          echo "$RUNNER_TEMP/binaryen-133/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ matrix.bun }}
+      - name: Cache Bun packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-sdk-typescript-node-${{ matrix.node }}-bun-${{ matrix.bun }}-${{ hashFiles('sdk/typescript/bun.lock') }}
+      - name: Install TypeScript workspace dependencies
+        working-directory: sdk/typescript
+        run: bun install --frozen-lockfile
+      - name: Run TypeScript SDK check and package tests
+        working-directory: sdk/typescript
+        run: |
+          bun run check
+          bun --cwd packages/sdk run test
+      - name: Load built SDK with the selected Node version
+        working-directory: sdk/typescript
+        run: node --input-type=module -e "await import('./packages/sdk/dist/index.js')"
+      - name: Publish job duration
+        if: always()
+        env:
+          STARTED_AT: ${{ steps.timer.outputs.started_at }}
+          RESULT: ${{ job.status }}
+        run: |
+          now="$(date +%s)"
+          started="${STARTED_AT:-$now}"
+          elapsed=$((now - started))
+          printf '| %s | %s | %s seconds |\n' "$GITHUB_JOB" "$RESULT" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
+
+  sdk-consumer-smokes:
+    name: SDK consumer smoke / ${{ matrix.sdk }}
+    needs: [changes, package-native-bridge]
+    if: needs.changes.outputs.consumer_smokes != '{"include":[]}'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      FLEKTOR_SKIP_NATIVE_BUILD: "1"
+      FLEKTOR_NATIVE_RUNTIME_ASSET_DIR: ${{ github.workspace }}/target/sdk-host-assets
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.consumer_smokes) }}
+    steps:
+      - name: Start job timer
+        id: timer
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-linux-native-bridge
+          path: target/native-host-artifacts
+      - name: Stage native SDK assets
+        run: python3 scripts/release/package_native_hosts.py
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.sdk == 'typescript'
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: matrix.sdk == 'typescript'
+        with:
+          bun-version: ${{ matrix.bun }}
+      - name: Cache TypeScript consumer dependencies
+        if: matrix.sdk == 'typescript'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-sdk-typescript-node-${{ matrix.node }}-bun-${{ matrix.bun }}-${{ hashFiles('sdk/typescript/bun.lock') }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.sdk == 'python'
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install Rust toolchain for the Rust consumer
+        if: matrix.sdk == 'rust'
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+          rustup target add x86_64-unknown-linux-gnu
+      - name: Run installed TypeScript consumer
+        if: matrix.sdk == 'typescript'
+        env:
+          NODE_VERSION: ${{ matrix.node }}
+        run: |
+          set -euo pipefail
+          cd sdk/typescript
+          bun install --frozen-lockfile
+          bun run build
+          package_dir="$GITHUB_WORKSPACE/sdk/typescript/packages/sdk"
+          pack_dir="$RUNNER_TEMP/flektor-npm-pack"
+          consumer_dir="$RUNNER_TEMP/flektor-npm-consumer"
+          mkdir -p "$pack_dir" "$consumer_dir"
+          cd "$package_dir"
+          npm pack --pack-destination "$pack_dir"
+          cd "$consumer_dir"
+          npm init --yes
+          npm install "$pack_dir"/*.tgz
+          cp "$GITHUB_WORKSPACE/sdk/typescript/scripts/smoke-installed-package.mjs" ./smoke.mjs
+          node ./smoke.mjs
+      - name: Run installed Rust consumer outside the checkout
+        if: matrix.sdk == 'rust'
+        run: python3 scripts/conformance/consumers/smoke_rust_consumer.py --target x86_64-unknown-linux-gnu --sdk-path "$GITHUB_WORKSPACE"
+      - name: Publish job duration
+        if: always()
+        env:
+          STARTED_AT: ${{ steps.timer.outputs.started_at }}
+          RESULT: ${{ job.status }}
+        run: |
+          now="$(date +%s)"
+          started="${STARTED_AT:-$now}"
+          elapsed=$((now - started))
+          printf '| %s | %s | %s seconds |\n' "$GITHUB_JOB" "$RESULT" "$elapsed" >> "$GITHUB_STEP_SUMMARY"

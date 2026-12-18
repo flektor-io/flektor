@@ -1,0 +1,40 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": []
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "flektor-sdk",
+            "version": "0.1.0"
+          },
+          "spans": [
+            {
+              "traceId": "00112233445566778899aabbccddeeff",
+              "spanId": "0011223344556677",
+              "name": "execution",
+              "kind": 1,
+              "startTimeUnixNano": "<timestamp>",
+              "endTimeUnixNano": "<timestamp>",
+              "attributes": [
+                {
+                  "key": "duration_ms",
+                  "value": {
+                    "stringValue": "5"
+                  }
+                }
+              ],
+              "links": [],
+              "status": {
+                "code": 0
+              },
+              "parentSpanId": "ffeeddccbbaa9988"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

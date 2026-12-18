@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.messaging.ack.v1-response.schema.json",
+  "title": "flektor.messaging.ack.v1 report",
+  "type": "object",
+  "required": ["acknowledged", "committedOffsets"],
+  "properties": {
+    "acknowledged": { "type": "integer", "minimum": 0, "maximum": 10000 },
+    "committedOffsets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["topic", "partition", "nextOffset"],
+        "properties": {
+          "topic": { "type": "string", "minLength": 1, "maxLength": 249 },
+          "partition": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+          "nextOffset": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,21 @@
+[package]
+name = "flektor-app-benchmarks-runtime-loom-tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[target.'cfg(loom)'.dependencies]
+loom = "0.7.2"
+
+# Mirror workspace lint policy while allowing the model-checking-only dependency in ordinary builds.
+[lints.rust]
+unsafe_code = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("metrics", "math", "postgres", "mysql"))', 'cfg(docsrs)', 'cfg(flektor_embedded)', 'cfg(flektor_host_composition)', 'cfg(fuzzing)', 'cfg(loom)'] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+disallowed_methods = "allow"
+unwrap_used = "warn"
+expect_used = "warn"

@@ -1,0 +1,116 @@
+{
+  "name": "worker-protocol",
+  "frames": {
+    "credentialRenewal": {
+      "nextNotAfterUnixMs": 1792764000000,
+      "renewAfterMs": 30000
+    },
+    "credentialRenewalCancelled": {
+      "renewAfterMs": 0
+    },
+    "hello": {
+      "workerId": "worker-1",
+      "buildId": "build-1",
+      "deployment": "orders",
+      "workerInstanceId": "instance-1",
+      "sessionId": "session-1",
+      "contractDigest": "sha256:contract",
+      "capabilities": ["stream-activation-v1", "durable-worker-activation-v1"],
+      "availableSlots": 2,
+      "queues": ["default"],
+      "protocolMin": 1,
+      "protocolMax": 1,
+      "draining": false,
+      "reconnectManifest": [
+        {
+          "activationId": "activation-1",
+          "leaseToken": "lease-1",
+          "fence": 4
+        }
+      ]
+    },
+    "activation": {
+      "activationId": "activation-1",
+      "leaseToken": "lease-1",
+      "fence": 4,
+      "deliveryAttempt": 1,
+      "idempotencyKey": "activation-1",
+      "leaseExpiresAtMs": 12345,
+      "task": "dGFzaw==",
+      "payload": { "kind": "inline", "value": { "ok": true } }
+    },
+    "receipt": {
+      "activationId": "activation-1",
+      "sessionId": "session-1",
+      "leaseToken": "lease-1",
+      "fence": 4,
+      "accepted": true
+    },
+    "flowControl": {
+      "availableSlots": 1
+    },
+    "completion": {
+      "activationId": "activation-1",
+      "sessionId": "session-1",
+      "leaseToken": "lease-1",
+      "fence": 4,
+      "result": "Y29tcGxldGVk"
+    },
+    "heartbeat": {
+      "workerId": "worker-1",
+      "workerInstanceId": "instance-1",
+      "sessionId": "session-1",
+      "availableSlots": 1,
+      "draining": false,
+      "activeLeases": [
+        {
+          "activationId": "activation-1",
+          "leaseToken": "lease-1",
+          "fence": 4
+        }
+      ]
+    },
+    "goodbye": {
+      "workerId": "worker-1",
+      "workerInstanceId": "instance-1",
+      "sessionId": "session-1",
+      "reason": "closed"
+    },
+    "blobRef": {
+      "kind": "blob",
+      "reference": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "cancel": {
+      "activationId": "activation-1",
+      "leaseToken": "lease-1",
+      "fence": 4,
+      "reason": "deadline"
+    },
+    "staleStream": {
+      "activationId": "activation-1",
+      "leaseToken": "lease-stale",
+      "fence": 3
+    }
+  },
+  "lifecycle": [
+    "hello",
+    "activation",
+    "receipt",
+    "flowControl",
+    "heartbeat",
+    "completion",
+    "goodbye"
+  ],
+  "reconnect": {
+    "firstSession": "session-1",
+    "nextSession": "session-2",
+    "retainedLease": {
+      "activationId": "activation-1",
+      "leaseToken": "lease-1",
+      "fence": 4
+    }
+  },
+  "errors": {
+    "staleStream": "WORKER_STALE_STREAM"
+  }
+}

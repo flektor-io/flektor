@@ -1,0 +1,247 @@
+[workspace]
+resolver = "3"
+members = [
+    "apps/console",
+    "apps/cli",
+    "apps/component-runner",
+    "sdk/rust",
+    "sdk/wasm-authoring",
+    "connectors/http/provider",
+    "connectors/s3/provider",
+    "connectors/cache/provider",
+    "connectors/data-plane/provider",
+    "connectors/data-validation/provider",
+    "connectors/dataframe/provider",
+    "connectors/decision-table/provider",
+    "connectors/docker/provider",
+    "connectors/kubernetes/provider",
+    "connectors/messaging/provider",
+    "connectors/python/provider",
+    "connectors/shell/provider",
+    "connectors/sql/provider",
+    "connectors/ssh/provider",
+    "connectors/reconcile/provider",
+    "apps/loopback",
+    "apps/benchmarks",
+    "apps/playground",
+    "connectors/data-plane",
+    "connectors/cache",
+    "connectors/data-validation",
+    "connectors/dataframe",
+    "connectors/decision-table",
+    "connectors/docker",
+    "connectors/http",
+    "connectors/kubernetes",
+    "connectors/s3",
+    "connectors/shell",
+    "connectors/sql",
+    "connectors/ssh",
+    "connectors/reconcile",
+    "connectors/python",
+    "connectors/messaging",
+    "apps/tests/runtime-loom-tests",
+    "apps/tests/cluster-tests",
+    "scripts/operation-catalog",
+    "engine/core",
+    "engine/runtime",
+    "engine/host-api",
+    "plugins/api",
+    "infrastructure/secrets/vault",
+    "infrastructure/identity/oidc",
+    "infrastructure/control/redis",
+    "infrastructure/queue/kafka",
+    "infrastructure/audit",
+    "infrastructure/telemetry",
+    "hosting",
+    "hosting/testkit",
+]
+exclude = [
+    "connectors/messaging/provider/vendor/rdkafka",
+    "plugins/host/tests/wasm-guest-fixture",
+    "sdk/rust/tests/external-adapter-consumer",
+    "**/.DS_Store",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.95"
+repository = "https://github.com/flektor-io/flektor"
+homepage = "https://github.com/flektor-io/flektor"
+
+[workspace.dependencies]
+bytes = "1.12.1"
+flektor-sdk = { path = "sdk/rust", version = "0.1.0", default-features = false }
+flektor-contracts = { path = "engine/host-api", version = "0.1.0", default-features = false }
+flektor-core = { path = "engine/core", version = "0.1.0", default-features = false }
+flektor-runtime = { path = "engine/runtime", version = "0.1.0", default-features = false }
+flektor-plugin-sdk = { path = "plugins/api", version = "0.1.0", default-features = false }
+flektor-host = { path = "hosting", version = "0.1.0", default-features = false }
+flektor-hosting-testkit = { path = "hosting/testkit", version = "0.1.0", default-features = false }
+flektor-secret-vault = { package = "flektor-infrastructure-secrets-vault", path = "infrastructure/secrets/vault", version = "0.1.0", default-features = false }
+flektor-identity-oidc = { package = "flektor-infrastructure-identity-oidc", path = "infrastructure/identity/oidc", version = "0.1.0", default-features = false }
+flektor-control-redis = { package = "flektor-infrastructure-control-redis", path = "infrastructure/control/redis", version = "0.1.0", default-features = false }
+flektor-queue-kafka = { package = "flektor-infrastructure-queue-kafka", path = "infrastructure/queue/kafka", version = "0.1.0", default-features = false }
+flektor-infrastructure-audit = { path = "infrastructure/audit", version = "0.1.0", default-features = false }
+flektor-infrastructure-telemetry = { path = "infrastructure/telemetry", version = "0.1.0", default-features = false }
+flektor-cache = { package = "flektor-connector-cache", path = "connectors/cache", version = "0.1.0" }
+flektor-data-plane = { package = "flektor-connector-data-plane", path = "connectors/data-plane", version = "0.1.0" }
+sdk-connector-data-plane = { package = "flektor-connector-data-plane", path = "connectors/data-plane", version = "0.1.0" }
+flektor-data-validation = { package = "flektor-connector-data-validation", path = "connectors/data-validation", version = "0.1.0" }
+flektor-dataframe = { package = "flektor-connector-dataframe", path = "connectors/dataframe", version = "0.1.0" }
+flektor-decision-table = { package = "flektor-connector-decision-table", path = "connectors/decision-table", version = "0.1.0" }
+flektor-docker = { package = "flektor-connector-docker", path = "connectors/docker", version = "0.1.0" }
+sdk-connector-docker = { package = "flektor-connector-docker", path = "connectors/docker", version = "0.1.0" }
+flektor-http = { package = "flektor-connector-http", path = "connectors/http", version = "0.1.0" }
+flektor-kubernetes = { package = "flektor-connector-kubernetes", path = "connectors/kubernetes", version = "0.1.0" }
+sdk-connector-kubernetes = { package = "flektor-connector-kubernetes", path = "connectors/kubernetes", version = "0.1.0" }
+flektor-s3 = { package = "flektor-connector-s3", path = "connectors/s3", version = "0.1.0" }
+flektor-shell = { package = "flektor-connector-shell", path = "connectors/shell", version = "0.1.0" }
+sdk-connector-shell = { package = "flektor-connector-shell", path = "connectors/shell", version = "0.1.0" }
+flektor-sql = { package = "flektor-connector-sql", path = "connectors/sql", version = "0.1.0" }
+flektor-ssh = { package = "flektor-connector-ssh", path = "connectors/ssh", version = "0.1.0" }
+sdk-connector-ssh = { package = "flektor-connector-ssh", path = "connectors/ssh", version = "0.1.0" }
+flektor-reconcile = { package = "flektor-connector-reconcile", path = "connectors/reconcile", version = "0.1.0" }
+sdk-connector-reconcile = { package = "flektor-connector-reconcile", path = "connectors/reconcile", version = "0.1.0" }
+flektor-python = { package = "flektor-connector-python", path = "connectors/python", version = "0.1.0" }
+flektor-messaging = { package = "flektor-connector-messaging", path = "connectors/messaging", version = "0.1.0" }
+sdk-connector-messaging = { package = "flektor-connector-messaging", path = "connectors/messaging", version = "0.1.0" }
+flektor-cli = { package = "flektor-app-cli", path = "apps/cli", version = "0.1.0" }
+flektor-app-cli = { package = "flektor-app-cli", path = "apps/cli", version = "0.1.0" }
+flektor-console = { path = "apps/console", version = "0.1.0" }
+flektor-provider-http = { package = "flektor-connector-http-provider", path = "connectors/http/provider", version = "0.1.0" }
+flektor-provider-aws-s3 = { package = "flektor-connector-s3-provider", path = "connectors/s3/provider", version = "0.1.0" }
+flektor-provider-cache = { package = "flektor-connector-cache-provider", path = "connectors/cache/provider", version = "0.1.0" }
+flektor-provider-data-plane = { package = "flektor-connector-data-plane-provider", path = "connectors/data-plane/provider", version = "0.1.0" }
+flektor-provider-dataframe = { package = "flektor-connector-dataframe-provider", path = "connectors/dataframe/provider", version = "0.1.0" }
+flektor-provider-docker = { package = "flektor-connector-docker-provider", path = "connectors/docker/provider", version = "0.1.0" }
+flektor-provider-kubernetes = { package = "flektor-connector-kubernetes-provider", path = "connectors/kubernetes/provider", version = "0.1.0" }
+flektor-provider-messaging = { package = "flektor-connector-messaging-provider", path = "connectors/messaging/provider", version = "0.1.0" }
+flektor-provider-python = { package = "flektor-connector-python-provider", path = "connectors/python/provider", version = "0.1.0" }
+flektor-provider-shell = { package = "flektor-connector-shell-provider", path = "connectors/shell/provider", version = "0.1.0" }
+flektor-connector-sql-provider = { path = "connectors/sql/provider", version = "0.1.0" }
+flektor-provider-ssh = { package = "flektor-connector-ssh-provider", path = "connectors/ssh/provider", version = "0.1.0" }
+async-trait = "0.1"
+axum = "0.8.9"
+base64 = "0.23.1"
+blake3 = "1"
+hyper = { version = "1.10.0", default-features = false }
+hyper-util = { version = "0.1.21", default-features = false, features = ["server-auto", "service", "tokio"] }
+http-body-util = "0.1"
+pin-project-lite = "0.2.17"
+chrono = { version = "0.4.16", default-features = false, features = ["serde", "clock"] }
+fasteval = "=0.2.4"
+futures = "0.3.34"
+getrandom = "0.4.3"
+getrandom_02 = { package = "getrandom", version = "0.2.17" }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+hex = "0.4.3"
+hashlink = "0.12.2"
+hmac = "0.13"
+libc = "0.2.172"
+metrics = "0.24"
+http = "1"
+httpdate = "1"
+encoding_rs = "0.8.44"
+jsonwebtoken = { version = "11.1.0", default-features = false, features = ["aws_lc_rs"] }
+sqlparser = "0.63.0"
+prost = "0.14.4"
+prost-types = "0.14.4"
+proptest = "1"
+ethnum = "1.5.3"
+rand = "0.10"
+regex = "1.10.4"
+regex-lite = "0.1.9"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "stream", "gzip", "http2", "multipart", "rustls-no-provider"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+russh = { version = "0.65.1", default-features = false, features = ["ring"] }
+russh-sftp = "3.0.1"
+sasl2-sys = { version = "0.1.22", default-features = false, features = ["plain", "scram"] }
+rdkafka = { version = "0.40.0", path = "connectors/messaging/provider/vendor/rdkafka", default-features = false }
+redis = { version = "1.8.1", default-features = false }
+ring = "0.17"
+serde = { version = "1.0.219", features = ["derive", "rc"] }
+serde_json = "1.0.140"
+serde_path_to_error = "0.1"
+schemars = { version = "1.2.3", features = ["derive"] }
+serde_norway = "0.9"
+semver = "1"
+sha2 = "0.11"
+sha3 = "0.12"
+subtle = "2.6.1"
+smallvec = "1"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio"] }
+sqlx-core = { version = "0.9.1", default-features = false }
+sqlx-postgres = { version = "0.9.1", default-features = false }
+sqlx-mysql = { version = "0.9.1", default-features = false }
+sysinfo = "0.40.1"
+tar = "0.4"
+tempfile = "3"
+thiserror = "2.0.18"
+tracing = "0.1.41"
+tokio = { version = "1.45.0", default-features = false, features = ["sync", "time", "macros", "rt"] }
+tokio-stream = "0.1.3"
+tokio-util = "0.7"
+tower = { version = "0.5.3", features = ["util"] }
+tonic = { version = "0.14.9", features = ["transport"] }
+tonic-prost = "0.14.9"
+tonic-prost-build = "0.14.9"
+url = { version = "2.5.8", default-features = false, features = ["std"] }
+uuid = { version = "1", features = ["v4", "v5"] }
+zeroize = "1"
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+wasm-bindgen-futures = "0.4"
+web-time = "1.1.0"
+wasmtime = { version = "=48.0.11", default-features = false, features = ["component-model-async", "cranelift"] }
+zstd = "0.14"
+chrono-tz = "0.10.4"
+crc32fast = "1.5.5"
+percent-encoding = "2.3.2"
+quick-xml = "0.41.0"
+unicode-normalization = "0.1.26"
+unicode-segmentation = "1.13.3"
+xxhash-rust = { version = "0.8.19", features = ["xxh64"] }
+clap = { version = "4.6.7", features = ["derive"] }
+proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
+proc-macro-crate = "3.5.0"
+prettyplease = "0.3.0"
+quote = "1.0.47"
+syn = { version = "3.0.9", features = ["full", "parsing", "proc-macro", "visit", "visit-mut"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("metrics", "math", "postgres", "mysql"))', 'cfg(docsrs)', 'cfg(flektor_embedded)', 'cfg(flektor_host_composition)', 'cfg(fuzzing)', 'cfg(loom)'] }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+disallowed_methods = "allow"
+disallowed_types = "allow"
+unwrap_used = "warn"
+expect_used = "warn"
+large_futures = "warn"
+absolute_paths = "warn"
+undocumented_unsafe_blocks = "warn"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+debug = 0
+strip = "symbols"
+panic = "unwind"
+incremental = false
+
+[profile.release-size]
+inherits = "release"
+opt-level = "z"
+lto = "thin"
+panic = "abort"
+
+# Optimized code with symbols for xctrace/perf diagnosis. Do not compare its
+# wall-clock output with release benchmark results; use it to locate hot paths.
+[profile.profiling]
+inherits = "release"
+debug = 2
+strip = "none"

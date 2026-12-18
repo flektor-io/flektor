@@ -1,0 +1,5839 @@
+[
+  {
+    "area": "flektor.asset",
+    "description": "Evaluates a pinned decision-table asset deterministically in process.",
+    "effectClass": "pure",
+    "example": {
+      "asset": {
+        "id": "eligibility-rules",
+        "version": 1,
+        "digest": "sha256:6ac45e4765df4f6ebd639c45c4ce183673384ad9aa9d7174de49d26b0c667963"
+      },
+      "values": {
+        "age": 32,
+        "segments": [
+          "employee",
+          "premium"
+        ],
+        "status": "active"
+      }
+    },
+    "inputSchema": {
+      "properties": {
+        "asset": {
+          "type": "object"
+        },
+        "values": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "asset"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.ASSET:DECISION_TABLE",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.cache",
+    "description": "Performs a provider-neutral cache operation through the host capability boundary.",
+    "effectClass": null,
+    "example": {
+      "operation": "get",
+      "key": "example"
+    },
+    "inputSchema": {
+      "anyOf": [
+        {
+          "required": [
+            "key"
+          ]
+        },
+        {
+          "required": [
+            "operation",
+            "inputs",
+            "produce"
+          ]
+        },
+        {
+          "required": [
+            "operation",
+            "keys"
+          ]
+        },
+        {
+          "required": [
+            "operation",
+            "namespace"
+          ]
+        }
+      ],
+      "properties": {
+        "codec": {
+          "type": "object"
+        },
+        "delta": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "expectedDigest": {
+          "pattern": "^(|sha256:[A-Fa-f0-9]{64})$",
+          "type": "string"
+        },
+        "inputs": {
+          "items": {
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "key": {
+          "type": "string"
+        },
+        "keys": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "maxValue": {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "minValue": {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "namespace": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "negativeCacheTtlMs": {
+          "maximum": 2592000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "onCacheError": {
+          "enum": [
+            "fail",
+            "miss"
+          ]
+        },
+        "operation": {
+          "default": "get",
+          "enum": [
+            "get",
+            "set",
+            "delete",
+            "exists",
+            "get_or_set",
+            "increment",
+            "decrement",
+            "get_counter",
+            "set_if_absent",
+            "compare_and_set",
+            "mget",
+            "mset",
+            "mdelete",
+            "ttl",
+            "touch",
+            "invalidate_namespace",
+            "CACHE",
+            "cache",
+            "cache_aside"
+          ],
+          "type": "string"
+        },
+        "produce": {
+          "type": "object"
+        },
+        "promoteFallback": {
+          "type": "boolean"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "staleForMs": {
+          "maximum": 2592000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "ttlMs": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "value": {},
+        "values": {
+          "maxItems": 256,
+          "type": "array"
+        },
+        "writeKey": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.CACHE:OPERATION",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.data",
+    "description": "Reads and transforms bounded tabular artifacts.",
+    "effectClass": "at_least_once",
+    "example": {
+      "source": {
+        "type": "inline",
+        "format": "parquet",
+        "payload": {
+          "kind": "inline",
+          "value": "example"
+        }
+      },
+      "output": {
+        "format": "parquet"
+      }
+    },
+    "inputSchema": {
+      "$defs": {
+        "assetPin": {
+          "additionalProperties": false,
+          "properties": {
+            "digest": {
+              "pattern": "^sha256:[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "id": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "version": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "version",
+            "digest"
+          ],
+          "type": "object"
+        },
+        "columnList": {
+          "items": {
+            "$ref": "#/$defs/columnName"
+          },
+          "maxItems": 1024,
+          "minItems": 1,
+          "type": "array"
+        },
+        "columnName": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "csvOptions": {
+          "additionalProperties": false,
+          "properties": {
+            "delimiter": {
+              "maxLength": 1,
+              "minLength": 1,
+              "pattern": "^[\\x00-\\x7F]$",
+              "type": "string"
+            },
+            "hasHeader": {
+              "const": true
+            },
+            "maxFieldBytes": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxRowBytes": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "nullValues": {
+              "items": {
+                "maxLength": 256,
+                "type": "string"
+              },
+              "maxItems": 32,
+              "type": "array"
+            },
+            "quote": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "maxLength": 1,
+                  "minLength": 1,
+                  "pattern": "^[\\x00-\\x7F]$",
+                  "type": "string"
+                }
+              ]
+            },
+            "schema": {
+              "items": {
+                "additionalProperties": false,
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "dataType": {
+                          "const": "decimal"
+                        }
+                      },
+                      "required": [
+                        "dataType"
+                      ]
+                    },
+                    "then": {
+                      "required": [
+                        "precision",
+                        "scale"
+                      ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "dataType": {
+                          "enum": [
+                            "string",
+                            "bool",
+                            "i64",
+                            "u64",
+                            "f64"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "dataType"
+                      ]
+                    },
+                    "then": {
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "precision"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "scale"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "properties": {
+                  "dataType": {
+                    "enum": [
+                      "string",
+                      "bool",
+                      "i64",
+                      "u64",
+                      "f64",
+                      "decimal"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "$ref": "#/$defs/columnName"
+                  },
+                  "precision": {
+                    "maximum": 38,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "scale": {
+                    "maximum": 38,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "name",
+                  "dataType"
+                ],
+                "type": "object"
+              },
+              "maxItems": 1024,
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "delimiter",
+            "hasHeader",
+            "schema",
+            "nullValues",
+            "maxFieldBytes",
+            "maxRowBytes"
+          ],
+          "type": "object"
+        },
+        "payload": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "inline"
+                },
+                "value": {
+                  "oneOf": [
+                    {
+                      "maxLength": 262144,
+                      "type": "string"
+                    },
+                    {
+                      "items": {
+                        "maximum": 255,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "maxItems": 262144,
+                      "type": "array"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "digest": {
+                  "pattern": "^sha256:[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "artifact"
+                },
+                "mediaType": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "reference": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "maximum": 536870912,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "reference",
+                "digest",
+                "sizeBytes"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "predicate": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "column": {
+                  "$ref": "#/$defs/columnName"
+                },
+                "operator": {
+                  "enum": [
+                    "eq",
+                    "ne",
+                    "lt",
+                    "lte",
+                    "gt",
+                    "gte"
+                  ],
+                  "type": "string"
+                },
+                "type": {
+                  "const": "compare"
+                },
+                "value": {
+                  "type": [
+                    "null",
+                    "boolean",
+                    "number",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "column",
+                "operator",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "conditions": {
+                  "items": {
+                    "$ref": "#/$defs/predicate"
+                  },
+                  "maxItems": 16,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "type": {
+                  "const": "and"
+                }
+              },
+              "required": [
+                "type",
+                "conditions"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "transform": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "columns": {
+                  "$ref": "#/$defs/columnList"
+                },
+                "type": {
+                  "const": "select"
+                }
+              },
+              "required": [
+                "type",
+                "columns"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "columns": {
+                  "additionalProperties": {
+                    "$ref": "#/$defs/columnName"
+                  },
+                  "maxProperties": 1024,
+                  "minProperties": 1,
+                  "propertyNames": {
+                    "$ref": "#/$defs/columnName"
+                  },
+                  "type": "object"
+                },
+                "type": {
+                  "const": "rename"
+                }
+              },
+              "required": [
+                "type",
+                "columns"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "columns": {
+                  "additionalProperties": {
+                    "enum": [
+                      "string",
+                      "bool",
+                      "i64",
+                      "u64",
+                      "f64"
+                    ],
+                    "type": "string"
+                  },
+                  "maxProperties": 1024,
+                  "minProperties": 1,
+                  "propertyNames": {
+                    "$ref": "#/$defs/columnName"
+                  },
+                  "type": "object"
+                },
+                "type": {
+                  "const": "cast"
+                }
+              },
+              "required": [
+                "type",
+                "columns"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "predicate": {
+                  "$ref": "#/$defs/predicate"
+                },
+                "type": {
+                  "const": "filter"
+                }
+              },
+              "required": [
+                "type",
+                "predicate"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "columns": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "column": {
+                        "$ref": "#/$defs/columnName"
+                      },
+                      "descending": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "column"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 1024,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "type": {
+                  "const": "sort"
+                }
+              },
+              "required": [
+                "type",
+                "columns"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "aggregations": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "as": {
+                        "$ref": "#/$defs/columnName"
+                      },
+                      "column": {
+                        "$ref": "#/$defs/columnName"
+                      },
+                      "operation": {
+                        "enum": [
+                          "count",
+                          "sum",
+                          "min",
+                          "max",
+                          "mean"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "operation",
+                      "column",
+                      "as"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 1024,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "keys": {
+                  "$ref": "#/$defs/columnList"
+                },
+                "type": {
+                  "const": "group_by"
+                }
+              },
+              "required": [
+                "type",
+                "keys",
+                "aggregations"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "rows": {
+                  "maximum": 4294967295,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": {
+                  "const": "limit"
+                }
+              },
+              "required": [
+                "type",
+                "rows"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "drop_nulls"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "distinct"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "limits": {
+          "additionalProperties": false,
+          "maxProperties": 16,
+          "properties": {
+            "maxArtifactBytes": {
+              "maximum": 67108864,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxBytes": {
+              "maximum": 67108864,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxColumns": {
+              "maximum": 1024,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxInputBytes": {
+              "maximum": 67108864,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxMemoryBytes": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxRows": {
+              "maximum": 100000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxThreads": {
+              "maximum": 256,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "onLimit": {
+          "enum": [
+            "error"
+          ],
+          "type": "string"
+        },
+        "output": {
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "enum": [
+                "csv",
+                "parquet"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "format"
+          ],
+          "type": "object"
+        },
+        "source": {
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "format": {
+                    "const": "csv"
+                  }
+                },
+                "required": [
+                  "format"
+                ]
+              },
+              "then": {
+                "required": [
+                  "csvOptions"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "format": {
+                    "const": "parquet"
+                  }
+                },
+                "required": [
+                  "format"
+                ]
+              },
+              "then": {
+                "not": {
+                  "required": [
+                    "csvOptions"
+                  ]
+                }
+              }
+            },
+            {
+              "oneOf": [
+                {
+                  "not": {
+                    "required": [
+                      "asset"
+                    ]
+                  },
+                  "properties": {
+                    "payload": {
+                      "properties": {
+                        "kind": {
+                          "const": "inline"
+                        }
+                      }
+                    },
+                    "type": {
+                      "const": "inline"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "format",
+                    "payload"
+                  ]
+                },
+                {
+                  "not": {
+                    "required": [
+                      "asset"
+                    ]
+                  },
+                  "properties": {
+                    "payload": {
+                      "properties": {
+                        "kind": {
+                          "const": "artifact"
+                        }
+                      }
+                    },
+                    "type": {
+                      "const": "artifact"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "format",
+                    "payload"
+                  ]
+                },
+                {
+                  "not": {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "format"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "payload"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "csvOptions"
+                        ]
+                      }
+                    ]
+                  },
+                  "properties": {
+                    "type": {
+                      "const": "asset"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "asset"
+                  ]
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "asset": {
+              "$ref": "#/$defs/assetPin"
+            },
+            "csvOptions": {
+              "$ref": "#/$defs/csvOptions"
+            },
+            "format": {
+              "enum": [
+                "csv",
+                "parquet"
+              ],
+              "type": "string"
+            },
+            "payload": {
+              "$ref": "#/$defs/payload"
+            },
+            "type": {
+              "enum": [
+                "artifact",
+                "asset",
+                "inline"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        "transformations": {
+          "items": {
+            "$ref": "#/$defs/transform"
+          },
+          "maxItems": 128,
+          "type": "array"
+        }
+      },
+      "required": [
+        "source",
+        "output"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.DATA:FRAME",
+    "outputShape": {
+      "$defs": {
+        "payload": {
+          "additionalProperties": false,
+          "properties": {
+            "digest": {
+              "pattern": "^sha256:[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "kind": {
+              "const": "artifact"
+            },
+            "mediaType": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "reference": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "sizeBytes": {
+              "maximum": 67108864,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "reference",
+            "digest",
+            "sizeBytes"
+          ],
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/payload"
+        },
+        "byteCount": {
+          "maximum": 67108864,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "columnCount": {
+          "maximum": 1024,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1024,
+          "type": "array"
+        },
+        "digest": {
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "engineVersion": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "planFingerprint": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "rowCount": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "schemaFingerprint": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact",
+        "rowCount",
+        "columnCount",
+        "columns",
+        "byteCount",
+        "digest",
+        "engineVersion",
+        "planFingerprint",
+        "schemaFingerprint"
+      ],
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.data",
+    "description": "Validates a value against an inline or host-resolved JSON Schema.",
+    "effectClass": "pure",
+    "example": {
+      "value": null
+    },
+    "inputSchema": {
+      "properties": {
+        "mode": {
+          "enum": [
+            "throw",
+            "return"
+          ]
+        },
+        "schema": {
+          "type": "object"
+        },
+        "schemaRef": {},
+        "value": {}
+      },
+      "required": [
+        "value"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.DATA:VALIDATE",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.data_plane",
+    "description": "Reads a bounded change-data-capture window.",
+    "effectClass": "idempotent",
+    "example": {
+      "subscriptionId": "example",
+      "pipelineId": "example",
+      "sourceProfile": "example",
+      "shard": "example",
+      "maxChanges": 1
+    },
+    "inputSchema": {
+      "properties": {
+        "emptyWindow": {
+          "enum": [
+            "suspend",
+            "complete"
+          ]
+        },
+        "maxChanges": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "pipelineId": {
+          "type": "string"
+        },
+        "retentionPolicy": {
+          "enum": [
+            "fail",
+            "reseed_from_snapshot",
+            "skip_with_record"
+          ]
+        },
+        "shard": {
+          "type": "string"
+        },
+        "sourceProfile": {
+          "type": "string"
+        },
+        "subscriptionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subscriptionId",
+        "pipelineId",
+        "sourceProfile",
+        "shard",
+        "maxChanges"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.DATA_PLANE:CDC_WINDOW",
+    "outputShape": {
+      "required": [
+        "artifact",
+        "batchKey",
+        "batch",
+        "cdc"
+      ],
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.data_plane",
+    "description": "Loads a bounded data batch into its configured destination.",
+    "effectClass": "idempotent_by_key",
+    "example": {
+      "batch": {},
+      "artifact": null,
+      "destination": {}
+    },
+    "inputSchema": {
+      "properties": {
+        "artifact": {},
+        "batch": {
+          "type": "object"
+        },
+        "cdc": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "destination": {
+          "type": "object"
+        },
+        "quality": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "batch",
+        "artifact",
+        "destination"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.DATA_PLANE:LOAD",
+    "outputShape": {
+      "required": [
+        "batchKey",
+        "status"
+      ],
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.data_plane",
+    "description": "Validates source data against a declared schema.",
+    "effectClass": "at_least_once",
+    "example": {
+      "source": null
+    },
+    "inputSchema": {
+      "properties": {
+        "quarantine": {
+          "type": "object"
+        },
+        "schema": {
+          "type": "object"
+        },
+        "schemaRef": {},
+        "source": {}
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.DATA_PLANE:QUALITY",
+    "outputShape": {
+      "required": [
+        "artifact",
+        "invalidRows"
+      ],
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.docker",
+    "description": "Runs a digest-pinned container with explicit daemon access.",
+    "effectClass": "at_least_once",
+    "example": {
+      "image": "example.test/image@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "memoryBytes": 1,
+      "cpuNanoCpus": 1,
+      "pidsLimit": 1,
+      "writableBytes": 1,
+      "networkMode": "none"
+    },
+    "inputSchema": {
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "command": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cpuNanoCpus": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "daemonSocket": {
+          "type": "string"
+        },
+        "environment": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "image": {
+          "pattern": "^(?:[a-z0-9._-]+(?::[0-9]+)?/)?[a-z0-9._-]+(?:/[a-z0-9._-]+)*@sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "maxOutputBytes": {
+          "maximum": 67108864,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "memoryBytes": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "mounts": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "readOnly": {
+                "default": true,
+                "type": "boolean"
+              },
+              "source": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "target"
+            ],
+            "type": "object"
+          },
+          "maxItems": 64,
+          "type": "array"
+        },
+        "networkMode": {
+          "default": "none",
+          "enum": [
+            "none",
+            "bridge"
+          ],
+          "type": "string"
+        },
+        "pidsLimit": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "pullPolicy": {
+          "enum": [
+            "never",
+            "if_not_present",
+            "always"
+          ],
+          "type": "string"
+        },
+        "secretEnvironment": {
+          "additionalProperties": {
+            "pattern": "^@secret\\.",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "timeoutMs": {
+          "maximum": 300000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "writableBytes": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "image",
+        "memoryBytes",
+        "cpuNanoCpus",
+        "pidsLimit",
+        "writableBytes"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.DOCKER:RUN",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.http",
+    "description": "Executes a bounded GraphQL query or mutation through a host capability.",
+    "effectClass": null,
+    "example": {
+      "endpoint": "example",
+      "operationType": "query",
+      "effectMode": "at_least_once"
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "type": "object"
+        },
+        "document": {
+          "maxLength": 65536,
+          "type": "string"
+        },
+        "effectMode": {
+          "default": "at_least_once",
+          "enum": [
+            "at_least_once",
+            "idempotent_by_key"
+          ],
+          "type": "string"
+        },
+        "endpoint": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "operationName": {
+          "type": "string"
+        },
+        "operationType": {
+          "enum": [
+            "query",
+            "mutation"
+          ]
+        },
+        "pagination": {
+          "additionalProperties": false,
+          "properties": {
+            "hasNextPointer": {
+              "pattern": "^/",
+              "type": "string"
+            },
+            "itemsPointer": {
+              "pattern": "^/",
+              "type": "string"
+            },
+            "maxItems": {
+              "maximum": 1000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxPages": {
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "nextPointer": {
+              "pattern": "^/",
+              "type": "string"
+            },
+            "strategy": {
+              "const": "cursor"
+            },
+            "variable": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "strategy",
+            "itemsPointer",
+            "nextPointer",
+            "hasNextPointer",
+            "variable"
+          ],
+          "type": "object"
+        },
+        "persistedQuery": {
+          "required": [
+            "id",
+            "digest"
+          ],
+          "type": "object"
+        },
+        "response": {
+          "additionalProperties": false,
+          "properties": {
+            "maxBytes": {
+              "maximum": 536870912,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "mode": {
+              "enum": [
+                "inline",
+                "artifact"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "variables": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "endpoint",
+        "operationType"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.HTTP:GRAPHQL",
+    "outputShape": {
+      "properties": {
+        "data": {},
+        "errors": {
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.http",
+    "description": "Invokes an HTTP endpoint through the host capability boundary.",
+    "effectClass": null,
+    "example": {
+      "url": "example",
+      "method": "example",
+      "effectMode": "at_least_once",
+      "maxRedirects": 5,
+      "maxRequestBytes": 10485760
+    },
+    "inputSchema": {
+      "properties": {
+        "auth": {
+          "additionalProperties": false,
+          "properties": {
+            "accessKeyId": {
+              "pattern": "^@secret\\.",
+              "type": "string"
+            },
+            "algorithm": {
+              "const": "sha256"
+            },
+            "apiKey": {
+              "pattern": "^@secret\\.",
+              "type": "string"
+            },
+            "apply": {
+              "additionalProperties": false,
+              "properties": {
+                "header": {
+                  "pattern": "^[!#$%&'*+.^_\\u0060|~0-9A-Za-z-]+$",
+                  "type": "string"
+                },
+                "prefix": {
+                  "maxLength": 512,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "assertion": {
+              "pattern": "^@secret\\.",
+              "type": "string"
+            },
+            "audience": {
+              "type": "string"
+            },
+            "bearerToken": {
+              "pattern": "^@secret\\.",
+              "type": "string"
+            },
+            "cache": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "namespace": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "enabled"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "cacheNamespace": {
+              "type": "string"
+            },
+            "canonicalTemplate": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "certificate": {
+              "pattern": "^@secret\\.",
+              "type": "string"
+            },
+            "clientId": {
+              "pattern": "^@secret\\.",
+              "type": "string"
+            },
+            "clientSecret": {
+              "pattern": "^@secret\\.",
+              "type": "string"
+            },
+            "grantType": {},
+            "invalidateOnUnauthorized": {
+              "type": "boolean"
+            },
+            "name": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "password": {
+              "pattern": "^@secret\\.",
+              "type": "string"
+            },
+            "placement": {
+              "enum": [
+                "header",
+                "query"
+              ]
+            },
+            "privateKey": {
+              "pattern": "^@secret\\.",
+              "type": "string"
+            },
+            "refreshSkewSeconds": {
+              "maximum": 31536000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "region": {
+              "type": "string"
+            },
+            "request": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "json",
+                        "form"
+                      ]
+                    },
+                    "value": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "value"
+                  ],
+                  "type": "object"
+                },
+                "method": {
+                  "const": "POST"
+                },
+                "url": {
+                  "maxLength": 8192,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "method",
+                "url",
+                "body"
+              ],
+              "type": "object"
+            },
+            "response": {
+              "additionalProperties": false,
+              "properties": {
+                "defaultTtlSeconds": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "expiresAtPointer": {
+                  "pattern": "^(?:/(?:[^~/]|~[01])*)*$",
+                  "type": "string"
+                },
+                "expiresFrom": {
+                  "enum": [
+                    "jwtExp",
+                    "expiresIn",
+                    "expiresAt"
+                  ]
+                },
+                "expiresInPointer": {
+                  "pattern": "^(?:/(?:[^~/]|~[01])*)*$",
+                  "type": "string"
+                },
+                "tokenPointer": {
+                  "pattern": "^(?:/(?:[^~/]|~[01])*)*$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tokenPointer"
+              ],
+              "type": "object"
+            },
+            "scopes": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "secretAccessKey": {
+              "pattern": "^@secret\\.",
+              "type": "string"
+            },
+            "secretKey": {
+              "pattern": "^@secret\\.",
+              "type": "string"
+            },
+            "service": {
+              "type": "string"
+            },
+            "signatureHeader": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "tokenResponseMaxBytes": {
+              "maximum": 536870912,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "tokenTimeoutMs": {
+              "maximum": 120000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "tokenUrl": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "oauth2",
+                "bearer",
+                "basic",
+                "api_key",
+                "aws_sigv4",
+                "hmac",
+                "mtls",
+                "token_exchange"
+              ],
+              "type": "string"
+            },
+            "username": {
+              "pattern": "^@secret\\.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "body": {},
+        "bodyEncoding": {
+          "type": "string"
+        },
+        "cookies": {
+          "type": "object"
+        },
+        "effectMode": {
+          "default": "at_least_once",
+          "enum": [
+            "at_least_once",
+            "idempotent_by_key"
+          ],
+          "type": "string"
+        },
+        "followRedirects": {
+          "type": "boolean"
+        },
+        "headers": {
+          "type": "object"
+        },
+        "idempotencyHeader": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "insecureSkipTlsVerify": {
+          "type": "boolean"
+        },
+        "maxRedirects": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "maxRequestBytes": {
+          "default": 10485760,
+          "maximum": 536870912,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "method": {
+          "type": "string"
+        },
+        "pagination": {
+          "additionalProperties": false,
+          "properties": {
+            "cursorParameter": {
+              "type": "string"
+            },
+            "itemsPointer": {
+              "type": "string"
+            },
+            "maxBytes": {
+              "maximum": 536870912,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": {
+              "maximum": 1000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxPages": {
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "nextPointer": {
+              "type": "string"
+            },
+            "offsetParameter": {
+              "type": "string"
+            },
+            "pageParameter": {
+              "type": "string"
+            },
+            "pageSize": {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "strategy": {
+              "enum": [
+                "none",
+                "link_header",
+                "cursor",
+                "page_number",
+                "offset",
+                "next_url_in_body"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "query": {
+          "type": "object"
+        },
+        "resource": {
+          "type": "string"
+        },
+        "response": {
+          "additionalProperties": false,
+          "properties": {
+            "artifactThresholdBytes": {
+              "default": 1048576,
+              "maximum": 536870912,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "as": {
+              "enum": [
+                "json",
+                "text",
+                "bytes",
+                "artifact"
+              ]
+            },
+            "failOn": {
+              "items": {
+                "maximum": 599,
+                "minimum": 100,
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "maxBytes": {
+              "maximum": 536870912,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "mode": {
+              "enum": [
+                "envelope",
+                "inline",
+                "artifact"
+              ]
+            },
+            "resumeFrom": {
+              "type": "object"
+            },
+            "resumeValidator": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "timeoutMs": {
+          "maximum": 120000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tracePropagation": {
+          "enum": [
+            "w3c",
+            "disabled"
+          ],
+          "type": "string"
+        },
+        "url": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "method"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.HTTP:REQUEST",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.kubernetes",
+    "description": "Runs a digest-pinned Kubernetes workload through the host capability boundary.",
+    "effectClass": "at_least_once",
+    "example": {
+      "image": "example.test/image@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "jobName": "example",
+      "serviceAccountName": "example"
+    },
+    "inputSchema": {
+      "properties": {
+        "args": {
+          "items": {
+            "maxLength": 65536,
+            "type": "string"
+          },
+          "maxItems": 128,
+          "type": "array"
+        },
+        "command": {
+          "items": {
+            "maxLength": 65536,
+            "type": "string"
+          },
+          "maxItems": 128,
+          "type": "array"
+        },
+        "image": {
+          "pattern": "@sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "jobName": {
+          "maxLength": 40,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "type": "string"
+        },
+        "kubeconfig": {
+          "pattern": "^@secret\\.",
+          "type": "string"
+        },
+        "maxLogBytes": {
+          "maximum": 8388608,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "secretNames": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32,
+          "type": "array"
+        },
+        "serviceAccountName": {
+          "maxLength": 63,
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "type": "string"
+        },
+        "timeoutMs": {
+          "maximum": 300000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "image",
+        "jobName",
+        "serviceAccountName"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.KUBERNETES:RUN",
+    "outputShape": {
+      "properties": {
+        "artifactReferences": {
+          "type": "array"
+        },
+        "exitCode": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "logTail": {
+          "type": "string"
+        },
+        "logTruncated": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.messaging",
+    "description": "Bounded provider-neutral messaging operation.",
+    "effectClass": "idempotent",
+    "example": {
+      "receipts": [
+        null
+      ]
+    },
+    "inputSchema": {
+      "properties": {
+        "receipts": {
+          "maxItems": 10000,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "receipts"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.MESSAGING:ACK",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.messaging",
+    "description": "Bounded provider-neutral messaging operation.",
+    "effectClass": "idempotent",
+    "example": {
+      "subscription": null,
+      "max_messages": null,
+      "max_bytes": null,
+      "max_wait_ms": null,
+      "ack_mode": "explicit"
+    },
+    "inputSchema": {
+      "properties": {
+        "ack_mode": {
+          "default": "explicit",
+          "enum": [
+            "explicit",
+            "on_success"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "subscription",
+        "max_messages",
+        "max_bytes",
+        "max_wait_ms"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.MESSAGING:CONSUME_WINDOW",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.messaging",
+    "description": "Bounded provider-neutral messaging operation.",
+    "effectClass": "at_least_once",
+    "example": {
+      "resource": "example",
+      "destination": "example",
+      "payload": {},
+      "partitioner": "key_hash"
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "destination": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "headers": {
+          "additionalProperties": {
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "maxProperties": 16,
+          "propertyNames": {
+            "pattern": "^[!#$%&'*+-.^_`|~0-9A-Za-z]{1,64}$"
+          },
+          "type": "object"
+        },
+        "key": {
+          "maxLength": 1024,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "partition": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "partitioner": {
+          "default": "key_hash",
+          "enum": [
+            "key_hash",
+            "round_robin",
+            "explicit"
+          ],
+          "type": "string"
+        },
+        "payload": {
+          "type": "object"
+        },
+        "resource": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "resource",
+        "destination",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.MESSAGING:PUBLISH",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.messaging",
+    "description": "Bounded provider-neutral messaging operation.",
+    "effectClass": "at_least_once",
+    "example": {
+      "resource": "example",
+      "messages": [
+        {
+          "destination": "example",
+          "payload": {},
+          "partitioner": "key_hash"
+        }
+      ]
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "messages": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "destination": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "headers": {
+                "additionalProperties": {
+                  "maxLength": 1024,
+                  "type": "string"
+                },
+                "maxProperties": 16,
+                "propertyNames": {
+                  "pattern": "^[!#$%&'*+-.^_`|~0-9A-Za-z]{1,64}$"
+                },
+                "type": "object"
+              },
+              "key": {
+                "maxLength": 1024,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "partition": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "partitioner": {
+                "default": "key_hash",
+                "enum": [
+                  "key_hash",
+                  "round_robin",
+                  "explicit"
+                ],
+                "type": "string"
+              },
+              "payload": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "destination",
+              "payload"
+            ],
+            "type": "object"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "type": "array"
+        },
+        "resource": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "resource",
+        "messages"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.MESSAGING:PUBLISH_BATCH",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.python",
+    "description": "Executes Python-compatible code through the neutral WASM capability boundary.",
+    "effectClass": "at_least_once",
+    "example": {
+      "functionId": "example"
+    },
+    "inputSchema": {
+      "properties": {
+        "context": {
+          "type": "object"
+        },
+        "functionId": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": "object"
+        },
+        "resource": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "functionId"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.PYTHON:RUN",
+    "outputShape": {
+      "additionalProperties": true,
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.reconcile",
+    "description": "Compares bounded ordered datasets by deterministic keys.",
+    "effectClass": "pure",
+    "example": {
+      "left": null,
+      "right": null,
+      "keys": []
+    },
+    "inputSchema": {
+      "properties": {
+        "keys": {
+          "type": "array"
+        },
+        "left": {},
+        "options": {
+          "properties": {
+            "duplicate_keys": {
+              "enum": [
+                "error",
+                "first",
+                "last"
+              ],
+              "type": "string"
+            },
+            "emit_diff_artifact": {
+              "default": true,
+              "type": "boolean"
+            },
+            "max_diff_bytes": {
+              "default": 67108864,
+              "maximum": 268435456,
+              "minimum": 1024,
+              "type": "integer"
+            },
+            "max_diff_rows": {
+              "default": 10000,
+              "maximum": 1000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "max_input_bytes": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "max_rows": {
+              "default": 500000,
+              "maximum": 5000000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "right": {},
+        "rules": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "keys"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.RECONCILE:COMPARE",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.s3",
+    "description": "Performs bounded S3 object storage through the host capability boundary.",
+    "effectClass": "idempotent",
+    "example": {
+      "bucket": "example",
+      "key": "example",
+      "accessKeyId": "@secret.EXAMPLE",
+      "secretAccessKey": "@secret.EXAMPLE"
+    },
+    "inputSchema": {
+      "properties": {
+        "accessKeyId": {
+          "pattern": "^@secret\\.",
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "bodyBase64": {
+          "contentEncoding": "base64",
+          "type": "string"
+        },
+        "bucket": {
+          "type": "string"
+        },
+        "endpoint": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "maxBytes": {
+          "maximum": 536870912,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "region": {
+          "type": "string"
+        },
+        "secretAccessKey": {
+          "pattern": "^@secret\\.",
+          "type": "string"
+        },
+        "timeoutMs": {
+          "maximum": 300000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bucket",
+        "key",
+        "accessKeyId",
+        "secretAccessKey"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.S3:GET",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.s3",
+    "description": "Performs bounded S3 object storage through the host capability boundary.",
+    "effectClass": "at_least_once",
+    "example": {
+      "bucket": "example",
+      "key": "example",
+      "accessKeyId": "@secret.EXAMPLE",
+      "secretAccessKey": "@secret.EXAMPLE"
+    },
+    "inputSchema": {
+      "properties": {
+        "accessKeyId": {
+          "pattern": "^@secret\\.",
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "bodyBase64": {
+          "contentEncoding": "base64",
+          "type": "string"
+        },
+        "bucket": {
+          "type": "string"
+        },
+        "endpoint": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "maxBytes": {
+          "maximum": 536870912,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "region": {
+          "type": "string"
+        },
+        "secretAccessKey": {
+          "pattern": "^@secret\\.",
+          "type": "string"
+        },
+        "timeoutMs": {
+          "maximum": 300000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bucket",
+        "key",
+        "accessKeyId",
+        "secretAccessKey"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.S3:PUT",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.shell",
+    "description": "Executes a bounded command in the isolated connector sidecar.",
+    "effectClass": "at_least_once",
+    "example": {
+      "command": "example"
+    },
+    "inputSchema": {
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "command": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "environment": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "maxOutputBytes": {
+          "maximum": 67108864,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "secretEnvironment": {
+          "additionalProperties": {
+            "pattern": "^@secret\\.",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "timeoutMs": {
+          "maximum": 300000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "workingDirectory": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.SHELL:RUN",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.sql",
+    "description": "Executes a bounded parametrized relational query through the host capability boundary.",
+    "effectClass": null,
+    "example": {
+      "connectionProfile": "example",
+      "driverProfile": "postgres",
+      "idempotencyMode": "unsafe"
+    },
+    "inputSchema": {
+      "$defs": {
+        "parameter": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/sqlValue"
+            }
+          },
+          "required": [
+            "name",
+            "value"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "additionalProperties": false,
+          "properties": {
+            "max_bytes": {
+              "maximum": 536870912,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "max_rows": {
+              "maximum": 1000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "mode": {
+              "enum": [
+                "inline",
+                "artifact"
+              ],
+              "type": "string"
+            },
+            "row_format": {
+              "const": "jsonl",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "sqlValue": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "null"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "boolean"
+                },
+                "value": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "integer"
+                },
+                "value": {
+                  "maxLength": 256,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "float"
+                },
+                "value": {
+                  "maxLength": 256,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "decimal"
+                },
+                "value": {
+                  "maxLength": 256,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "text"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "bytes"
+                },
+                "value": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "date"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "timestamp"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "uuid"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "time"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "timestamp_tz"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "interval"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "element_type": {
+                  "enum": [
+                    "boolean",
+                    "integer",
+                    "float",
+                    "decimal",
+                    "text",
+                    "bytes",
+                    "uuid",
+                    "date",
+                    "time",
+                    "timestamp",
+                    "timestamp_tz",
+                    "interval",
+                    "json"
+                  ],
+                  "type": "string"
+                },
+                "type": {
+                  "const": "array"
+                },
+                "values": {
+                  "items": {
+                    "$ref": "#/$defs/sqlValue"
+                  },
+                  "maxItems": 100000,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "type",
+                "element_type",
+                "values"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "json"
+                },
+                "value": {}
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "column_name": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "row_index": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "statement_index": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": {
+                  "const": "reference"
+                }
+              },
+              "required": [
+                "type",
+                "statement_index",
+                "row_index",
+                "column_name"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "transactionStatement": {
+          "additionalProperties": false,
+          "properties": {
+            "params": {
+              "items": {
+                "$ref": "#/$defs/parameter"
+              },
+              "maxItems": 1000,
+              "type": "array"
+            },
+            "result": {
+              "$ref": "#/$defs/result"
+            },
+            "statement": {
+              "maxLength": 65536,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "statement"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "connectionProfile": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "driverProfile": {
+          "enum": [
+            "postgres",
+            "mysql",
+            "snowflake",
+            "duckdb"
+          ],
+          "type": "string"
+        },
+        "idempotencyMode": {
+          "default": "unsafe",
+          "enum": [
+            "unsafe",
+            "ledger"
+          ],
+          "type": "string"
+        },
+        "operation": {
+          "enum": [
+            "query",
+            "execute",
+            "batch",
+            "transaction"
+          ],
+          "type": "string"
+        },
+        "parameterSets": {
+          "maxItems": 1000,
+          "type": "array"
+        },
+        "params": {
+          "type": "array"
+        },
+        "placeholderStyle": {
+          "enum": [
+            "",
+            "named_colon",
+            "positional"
+          ],
+          "type": "string"
+        },
+        "result": {
+          "type": "object"
+        },
+        "statement": {
+          "type": "string"
+        },
+        "statementTimeoutMs": {
+          "maximum": 300000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "statements": {
+          "items": {
+            "$ref": "#/$defs/transactionStatement"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array"
+        },
+        "transaction": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "connectionProfile",
+        "driverProfile"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.SQL:BATCH",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.sql",
+    "description": "Executes a bounded parametrized relational query through the host capability boundary.",
+    "effectClass": null,
+    "example": {
+      "connectionProfile": "example",
+      "driverProfile": "postgres",
+      "idempotencyMode": "unsafe"
+    },
+    "inputSchema": {
+      "$defs": {
+        "parameter": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/sqlValue"
+            }
+          },
+          "required": [
+            "name",
+            "value"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "additionalProperties": false,
+          "properties": {
+            "max_bytes": {
+              "maximum": 536870912,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "max_rows": {
+              "maximum": 1000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "mode": {
+              "enum": [
+                "inline",
+                "artifact"
+              ],
+              "type": "string"
+            },
+            "row_format": {
+              "const": "jsonl",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "sqlValue": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "null"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "boolean"
+                },
+                "value": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "integer"
+                },
+                "value": {
+                  "maxLength": 256,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "float"
+                },
+                "value": {
+                  "maxLength": 256,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "decimal"
+                },
+                "value": {
+                  "maxLength": 256,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "text"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "bytes"
+                },
+                "value": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "date"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "timestamp"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "uuid"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "time"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "timestamp_tz"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "interval"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "element_type": {
+                  "enum": [
+                    "boolean",
+                    "integer",
+                    "float",
+                    "decimal",
+                    "text",
+                    "bytes",
+                    "uuid",
+                    "date",
+                    "time",
+                    "timestamp",
+                    "timestamp_tz",
+                    "interval",
+                    "json"
+                  ],
+                  "type": "string"
+                },
+                "type": {
+                  "const": "array"
+                },
+                "values": {
+                  "items": {
+                    "$ref": "#/$defs/sqlValue"
+                  },
+                  "maxItems": 100000,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "type",
+                "element_type",
+                "values"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "json"
+                },
+                "value": {}
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "column_name": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "row_index": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "statement_index": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": {
+                  "const": "reference"
+                }
+              },
+              "required": [
+                "type",
+                "statement_index",
+                "row_index",
+                "column_name"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "transactionStatement": {
+          "additionalProperties": false,
+          "properties": {
+            "params": {
+              "items": {
+                "$ref": "#/$defs/parameter"
+              },
+              "maxItems": 1000,
+              "type": "array"
+            },
+            "result": {
+              "$ref": "#/$defs/result"
+            },
+            "statement": {
+              "maxLength": 65536,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "statement"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "connectionProfile": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "driverProfile": {
+          "enum": [
+            "postgres",
+            "mysql",
+            "snowflake",
+            "duckdb"
+          ],
+          "type": "string"
+        },
+        "idempotencyMode": {
+          "default": "unsafe",
+          "enum": [
+            "unsafe",
+            "ledger"
+          ],
+          "type": "string"
+        },
+        "operation": {
+          "enum": [
+            "query",
+            "execute",
+            "batch",
+            "transaction"
+          ],
+          "type": "string"
+        },
+        "parameterSets": {
+          "maxItems": 1000,
+          "type": "array"
+        },
+        "params": {
+          "type": "array"
+        },
+        "placeholderStyle": {
+          "enum": [
+            "",
+            "named_colon",
+            "positional"
+          ],
+          "type": "string"
+        },
+        "result": {
+          "type": "object"
+        },
+        "statement": {
+          "type": "string"
+        },
+        "statementTimeoutMs": {
+          "maximum": 300000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "statements": {
+          "items": {
+            "$ref": "#/$defs/transactionStatement"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array"
+        },
+        "transaction": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "connectionProfile",
+        "driverProfile"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.SQL:EXECUTE",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.sql",
+    "description": "Executes a bounded parametrized relational query through the host capability boundary.",
+    "effectClass": "idempotent",
+    "example": {
+      "connectionProfile": "example",
+      "driverProfile": "postgres",
+      "idempotencyMode": "unsafe"
+    },
+    "inputSchema": {
+      "$defs": {
+        "parameter": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/sqlValue"
+            }
+          },
+          "required": [
+            "name",
+            "value"
+          ],
+          "type": "object"
+        },
+        "result": {
+          "additionalProperties": false,
+          "properties": {
+            "max_bytes": {
+              "maximum": 536870912,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "max_rows": {
+              "maximum": 1000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "mode": {
+              "enum": [
+                "inline",
+                "artifact"
+              ],
+              "type": "string"
+            },
+            "row_format": {
+              "const": "jsonl",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "sqlValue": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "null"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "boolean"
+                },
+                "value": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "integer"
+                },
+                "value": {
+                  "maxLength": 256,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "float"
+                },
+                "value": {
+                  "maxLength": 256,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "decimal"
+                },
+                "value": {
+                  "maxLength": 256,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "text"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "bytes"
+                },
+                "value": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "date"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "timestamp"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "uuid"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "time"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "timestamp_tz"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "interval"
+                },
+                "value": {
+                  "maxLength": 16384,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "element_type": {
+                  "enum": [
+                    "boolean",
+                    "integer",
+                    "float",
+                    "decimal",
+                    "text",
+                    "bytes",
+                    "uuid",
+                    "date",
+                    "time",
+                    "timestamp",
+                    "timestamp_tz",
+                    "interval",
+                    "json"
+                  ],
+                  "type": "string"
+                },
+                "type": {
+                  "const": "array"
+                },
+                "values": {
+                  "items": {
+                    "$ref": "#/$defs/sqlValue"
+                  },
+                  "maxItems": 100000,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "type",
+                "element_type",
+                "values"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "json"
+                },
+                "value": {}
+              },
+              "required": [
+                "type",
+                "value"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "column_name": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "row_index": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "statement_index": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": {
+                  "const": "reference"
+                }
+              },
+              "required": [
+                "type",
+                "statement_index",
+                "row_index",
+                "column_name"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "transactionStatement": {
+          "additionalProperties": false,
+          "properties": {
+            "params": {
+              "items": {
+                "$ref": "#/$defs/parameter"
+              },
+              "maxItems": 1000,
+              "type": "array"
+            },
+            "result": {
+              "$ref": "#/$defs/result"
+            },
+            "statement": {
+              "maxLength": 65536,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "statement"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "connectionProfile": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "driverProfile": {
+          "enum": [
+            "postgres",
+            "mysql",
+            "snowflake",
+            "duckdb"
+          ],
+          "type": "string"
+        },
+        "idempotencyMode": {
+          "default": "unsafe",
+          "enum": [
+            "unsafe",
+            "ledger"
+          ],
+          "type": "string"
+        },
+        "operation": {
+          "enum": [
+            "query",
+            "execute",
+            "batch",
+            "transaction"
+          ],
+          "type": "string"
+        },
+        "parameterSets": {
+          "maxItems": 1000,
+          "type": "array"
+        },
+        "params": {
+          "type": "array"
+        },
+        "placeholderStyle": {
+          "enum": [
+            "",
+            "named_colon",
+            "positional"
+          ],
+          "type": "string"
+        },
+        "result": {
+          "type": "object"
+        },
+        "statement": {
+          "type": "string"
+        },
+        "statementTimeoutMs": {
+          "maximum": 300000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "statements": {
+          "items": {
+            "$ref": "#/$defs/transactionStatement"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array"
+        },
+        "transaction": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "connectionProfile",
+        "driverProfile"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.SQL:QUERY",
+    "outputShape": {
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.ssh",
+    "description": "Executes a host-key-verified SSH operation through the Host provider.",
+    "effectClass": "at_least_once",
+    "example": {
+      "host": "example",
+      "username": "example",
+      "knownHosts": "example",
+      "hostKey": "example",
+      "argv": [
+        "example"
+      ]
+    },
+    "inputSchema": {
+      "properties": {
+        "argv": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "destination": {
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "upload",
+            "download"
+          ],
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "hostKey": {
+          "type": "string"
+        },
+        "knownHosts": {
+          "type": "string"
+        },
+        "password": {
+          "pattern": "^@secret\\.",
+          "type": "string"
+        },
+        "port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "privateKey": {
+          "pattern": "^@secret\\.",
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "timeoutMs": {
+          "maximum": 300000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "username": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "username",
+        "knownHosts",
+        "hostKey",
+        "argv"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.SSH:RUN",
+    "outputShape": {
+      "properties": {
+        "exitCode": {
+          "type": "integer"
+        },
+        "stderr": {
+          "type": "string"
+        },
+        "stderrTruncated": {
+          "type": "boolean"
+        },
+        "stdout": {
+          "type": "string"
+        },
+        "stdoutTruncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "exitCode",
+        "stdout",
+        "stderr",
+        "stdoutTruncated",
+        "stderrTruncated"
+      ],
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "flektor.ssh",
+    "description": "Executes a host-key-verified SSH operation through the Host provider.",
+    "effectClass": "at_least_once",
+    "example": {
+      "host": "example",
+      "username": "example",
+      "knownHosts": "example",
+      "hostKey": "example",
+      "direction": "upload",
+      "source": "example",
+      "destination": "example"
+    },
+    "inputSchema": {
+      "properties": {
+        "argv": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "destination": {
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "upload",
+            "download"
+          ],
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "hostKey": {
+          "type": "string"
+        },
+        "knownHosts": {
+          "type": "string"
+        },
+        "password": {
+          "pattern": "^@secret\\.",
+          "type": "string"
+        },
+        "port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "privateKey": {
+          "pattern": "^@secret\\.",
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "timeoutMs": {
+          "maximum": 300000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "username": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "username",
+        "knownHosts",
+        "hostKey",
+        "direction",
+        "source",
+        "destination"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304,
+      "downloadMaxBytes": 536870912,
+      "inlineMaxBytes": 262144,
+      "totalOutputMaxBytes": 536870912,
+      "uploadMaxBytes": 536870912
+    },
+    "name": "FLEKTOR.SSH:SFTP",
+    "outputShape": {
+      "properties": {
+        "transferredBytes": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "transferredBytes"
+      ],
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Verifica una condición determinista y falla con un código estable si no se cumple.",
+    "effectClass": "pure",
+    "example": {
+      "condition": {
+        "example_1": "example"
+      }
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "pattern": "^FLEKTOR\\.ASSERT\\.[A-Z0-9_]+$",
+          "type": "string"
+        },
+        "condition": {
+          "minProperties": 1,
+          "type": "object"
+        },
+        "details": {
+          "type": "object"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "condition"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.assert",
+    "outputShape": {
+      "additionalProperties": false,
+      "properties": {
+        "passed": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Agrupa una colección en lotes deterministas con concurrencia acotada.",
+    "effectClass": "idempotent",
+    "example": {
+      "items": [],
+      "batch_size": 1,
+      "max_concurrency": 1,
+      "body": []
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "aggregation": {
+          "enum": [
+            "ordered_results",
+            "none"
+          ],
+          "type": "string"
+        },
+        "batch_size": {
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "body": {
+          "type": "array"
+        },
+        "failure_policy": {
+          "enum": [
+            "fail_fast",
+            "collect"
+          ],
+          "type": "string"
+        },
+        "items": {
+          "type": "array"
+        },
+        "max_concurrency": {
+          "maximum": 256,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "batch_size",
+        "max_concurrency",
+        "body"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.batch",
+    "outputShape": {
+      "additionalProperties": false,
+      "properties": {
+        "completed": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "array"
+        },
+        "results": {
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Continúa una ejecución como una nueva generación.",
+    "effectClass": "idempotent",
+    "example": {
+      "event": {},
+      "carry_state": []
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "carry_state": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "event": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "event",
+        "carry_state"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.continue_as_new",
+    "outputShape": {
+      "additionalProperties": true,
+      "properties": {},
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Espera una duración o timestamp.",
+    "effectClass": "idempotent",
+    "example": {
+      "durationMs": 1
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "durationMs"
+          ]
+        },
+        {
+          "required": [
+            "until"
+          ]
+        }
+      ],
+      "properties": {
+        "durationMs": {
+          "maximum": 31536000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "until": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.delay",
+    "outputShape": {
+      "additionalProperties": false,
+      "properties": {
+        "waitedMs": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Nodo terminal del workflow.",
+    "effectClass": "pure",
+    "example": {
+      "kind": "http"
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {},
+        "eventType": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "kind": {
+          "enum": [
+            "http",
+            "event",
+            "data",
+            "none"
+          ],
+          "type": "string"
+        },
+        "payload": {
+          "type": "object"
+        },
+        "result": {},
+        "statusCode": {
+          "maximum": 599,
+          "minimum": 100,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.end",
+    "outputShape": {
+      "additionalProperties": true,
+      "properties": {},
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Invoca un handler durable de entidad.",
+    "effectClass": "idempotent",
+    "example": {
+      "target": {
+        "type": null,
+        "key": null,
+        "handler": null
+      }
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {},
+        "resource": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "target": {
+          "required": [
+            "type",
+            "key",
+            "handler"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.entity_call",
+    "outputShape": {
+      "additionalProperties": false,
+      "properties": {
+        "commandId": {
+          "type": "string"
+        },
+        "output": {},
+        "revision": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Procesa una colección con ejecución durable y acotada.",
+    "effectClass": "idempotent",
+    "example": {
+      "as": "example",
+      "body": [],
+      "max_concurrency": 1,
+      "items": []
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "not": {
+            "required": [
+              "combinations"
+            ]
+          },
+          "required": [
+            "items"
+          ]
+        },
+        {
+          "not": {
+            "required": [
+              "items"
+            ]
+          },
+          "required": [
+            "combinations"
+          ]
+        }
+      ],
+      "properties": {
+        "aggregate": {
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "else": {
+                "not": {
+                  "required": [
+                    "index"
+                  ]
+                }
+              },
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "pick"
+                  }
+                }
+              },
+              "then": {}
+            }
+          ],
+          "properties": {
+            "index": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mode": {
+              "enum": [
+                "concat",
+                "join",
+                "pick"
+              ],
+              "type": "string"
+            },
+            "source": {
+              "enum": [
+                "results",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode",
+            "source"
+          ],
+          "type": "object"
+        },
+        "as": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "body": {
+          "type": "array"
+        },
+        "combinations": {
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "not": {
+                "required": [
+                  "input"
+                ]
+              },
+              "required": [
+                "dimensions"
+              ]
+            },
+            {
+              "not": {
+                "required": [
+                  "dimensions"
+                ]
+              },
+              "required": [
+                "input"
+              ]
+            }
+          ],
+          "properties": {
+            "dimensions": {
+              "anyOf": [
+                {
+                  "minItems": 2,
+                  "type": "array"
+                },
+                {
+                  "type": "object"
+                },
+                {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              ]
+            },
+            "input": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "object"
+                },
+                {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              ]
+            },
+            "mode": {
+              "enum": [
+                "cartesian",
+                "list"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "type": "object"
+        },
+        "items": {
+          "type": "array"
+        },
+        "max_concurrency": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "on_error": {
+          "enum": [
+            "fail_fast",
+            "collect"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "as",
+        "body",
+        "max_concurrency"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.for_each",
+    "outputShape": {
+      "additionalProperties": true,
+      "properties": {},
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Espera la resolución de una tarea humana durable.",
+    "effectClass": "idempotent",
+    "example": {
+      "task_id": "example",
+      "title": "example"
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "assignee": {
+          "type": "object"
+        },
+        "description": {
+          "type": "string"
+        },
+        "form": {
+          "type": "array"
+        },
+        "on_cancel": {
+          "enum": [
+            "fail",
+            "continue"
+          ],
+          "type": "string"
+        },
+        "on_expire": {
+          "enum": [
+            "fail",
+            "continue"
+          ],
+          "type": "string"
+        },
+        "reminder": {
+          "type": "object"
+        },
+        "task_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "timeoutMs": {
+          "maximum": 31536000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "title": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "title"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.human_task",
+    "outputShape": {
+      "additionalProperties": true,
+      "properties": {},
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Adquiere, libera o renueva un lock durable.",
+    "effectClass": "idempotent",
+    "example": {
+      "key": "example"
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_revision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fencing_token": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "key": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "acquire",
+            "release",
+            "renew"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.lock",
+    "outputShape": {
+      "additionalProperties": true,
+      "properties": {},
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Nodo interna de transformación.",
+    "effectClass": "pure",
+    "example": {},
+    "inputSchema": {
+      "additionalProperties": true,
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.mapping",
+    "outputShape": {
+      "additionalProperties": true,
+      "properties": {},
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Selecciona exactamente una rama según predicados deterministas ordenados.",
+    "effectClass": "pure",
+    "example": {
+      "cases": [
+        {
+          "id": "example",
+          "branch": "example"
+        }
+      ]
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cases": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "branch": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "equals": {},
+              "id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "when": {}
+            },
+            "required": [
+              "id",
+              "branch"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "default": {
+          "additionalProperties": false,
+          "properties": {
+            "branch": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "branch"
+          ],
+          "type": "object"
+        },
+        "selector": {}
+      },
+      "required": [
+        "cases"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.match",
+    "outputShape": {
+      "additionalProperties": false,
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "defaulted": {
+          "type": "boolean"
+        },
+        "matchedCaseId": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Aplica JSON Patch RFC 6902 o Merge Patch RFC 7396 de forma determinista.",
+    "effectClass": "pure",
+    "example": {
+      "target": null,
+      "patch": null
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "json_patch",
+            "merge_patch"
+          ],
+          "type": "string"
+        },
+        "patch": {},
+        "target": {}
+      },
+      "required": [
+        "target",
+        "patch"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.patch",
+    "outputShape": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {}
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Crea, espera o resuelve una promesa durable.",
+    "effectClass": "idempotent",
+    "example": {
+      "mode": "wait"
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "combinator": {
+          "enum": [
+            "all",
+            "any"
+          ],
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "wait",
+            "resolve",
+            "reject"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "of": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "timeoutMs": {
+          "maximum": 31536000000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "token": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "value": {}
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.promise",
+    "outputShape": {
+      "additionalProperties": true,
+      "properties": {},
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Publica un evento externo después del commit mediante el outbox durable.",
+    "effectClass": "at_least_once",
+    "example": {
+      "destination": "example",
+      "type": "example",
+      "payload": null
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "destination": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "idempotency": {
+          "enum": [
+            "auto"
+          ],
+          "type": "string"
+        },
+        "key": {},
+        "payload": {},
+        "type": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "destination",
+        "type",
+        "payload"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.publish_event",
+    "outputShape": {
+      "additionalProperties": false,
+      "properties": {
+        "effectKey": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "published": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Updates or removes host-owned workflow variables.",
+    "effectClass": "idempotent",
+    "example": {},
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "set": {
+          "type": "object"
+        },
+        "unset": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.set",
+    "outputShape": {
+      "additionalProperties": true,
+      "properties": {},
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Envía una señal a otra ejecución.",
+    "effectClass": "idempotent_by_key",
+    "example": {
+      "target": {},
+      "signal": "example"
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "onConflict": {
+          "enum": [
+            "overwrite",
+            "ignore",
+            "enqueue"
+          ],
+          "type": "string"
+        },
+        "payload": {},
+        "signal": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "target": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "target",
+        "signal"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.signal",
+    "outputShape": {
+      "additionalProperties": true,
+      "properties": {},
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Lee y muta estado durable en el mismo commit que la nodo.",
+    "effectClass": "idempotent",
+    "example": {
+      "scope": "execution"
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "createOnly": {
+          "type": "boolean"
+        },
+        "default": {},
+        "expectedRevision": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "includeValues": {
+          "type": "boolean"
+        },
+        "key": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "limit": {
+          "maximum": 1024,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "namespace": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "get",
+            "set",
+            "delete",
+            "list",
+            "diff"
+          ],
+          "type": "string"
+        },
+        "prefix": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "scope": {
+          "enum": [
+            "execution",
+            "root_execution",
+            "entity",
+            "workflow",
+            "namespace"
+          ],
+          "type": "string"
+        },
+        "update": {
+          "type": "boolean"
+        },
+        "value": {}
+      },
+      "required": [
+        "scope"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.state",
+    "outputShape": {
+      "additionalProperties": false,
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "created": {
+          "type": "boolean"
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "found": {
+          "type": "boolean"
+        },
+        "key": {
+          "type": "string"
+        },
+        "keys": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "previous": {},
+        "revision": {
+          "type": "integer"
+        },
+        "value": {},
+        "values": {
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Ejecuta un bloque con compensación durable.",
+    "effectClass": "idempotent",
+    "example": {
+      "body": []
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "body"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.try",
+    "outputShape": {
+      "additionalProperties": true,
+      "properties": {},
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Espera un callback externo mediante el camino durable de awakeables.",
+    "effectClass": "idempotent",
+    "example": {
+      "timeoutMs": 1
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "payload_schema": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "result_path": {
+          "pattern": "^\\$.+",
+          "type": "string"
+        },
+        "timeoutMs": {
+          "maximum": 31536000000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "timeoutMs"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.wait_callback",
+    "outputShape": {
+      "additionalProperties": false,
+      "properties": {
+        "payload": {},
+        "receivedAt": {
+          "type": "string"
+        },
+        "tokenDigest": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Espera un evento correlacionado.",
+    "effectClass": "idempotent",
+    "example": {
+      "eventName": "example",
+      "correlationKey": "example",
+      "timeoutMs": 1
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "correlationKey": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "eventName": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "match": {
+          "type": "object"
+        },
+        "resource": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "timeoutMs": {
+          "maximum": 31536000000,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "eventName",
+        "correlationKey",
+        "timeoutMs"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.wait_event",
+    "outputShape": {
+      "additionalProperties": false,
+      "properties": {
+        "correlationKey": {
+          "type": "string"
+        },
+        "event": {
+          "type": "object"
+        },
+        "eventName": {
+          "type": "string"
+        },
+        "matched": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Runs a sequential body with a durable condition and iteration limit.",
+    "effectClass": "idempotent",
+    "example": {
+      "condition": {},
+      "body": [],
+      "limit": 1
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "array"
+        },
+        "condition": {
+          "type": "object"
+        },
+        "intervalMs": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "limit": {
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "onLimit": {
+          "enum": [
+            "fail",
+            "complete",
+            "pause"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "condition",
+        "body",
+        "limit"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.while",
+    "outputShape": {
+      "additionalProperties": true,
+      "properties": {},
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  },
+  {
+    "area": "core",
+    "description": "Invoca otro workflow.",
+    "effectClass": "idempotent",
+    "example": {
+      "workflowId": "example"
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "detached": {
+                "const": true
+              }
+            },
+            "required": [
+              "detached"
+            ]
+          },
+          "then": {
+            "properties": {
+              "async": {
+                "const": true
+              }
+            },
+            "required": [
+              "async"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "async": {
+          "type": "boolean"
+        },
+        "bindVariables": {
+          "type": "boolean"
+        },
+        "context": {
+          "type": "object"
+        },
+        "detached": {
+          "type": "boolean"
+        },
+        "event": {
+          "type": "object"
+        },
+        "input": {
+          "additionalProperties": false,
+          "properties": {
+            "map": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "map"
+          ],
+          "type": "object"
+        },
+        "output": {
+          "additionalProperties": false,
+          "properties": {
+            "map": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "map"
+          ],
+          "type": "object"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "maxProperties": 1,
+              "minProperties": 1,
+              "type": "object"
+            }
+          ]
+        },
+        "versionTag": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "workflowId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "workflowId"
+      ],
+      "type": "object"
+    },
+    "limits": {
+      "effectBytes": 16777216,
+      "inputBytes": 4194304,
+      "outputBytes": 16777216,
+      "stateBytes": 4194304
+    },
+    "name": "core.workflow_call",
+    "outputShape": {
+      "additionalProperties": true,
+      "properties": {
+        "executionId": {
+          "type": "string"
+        },
+        "receiptOutcome": {},
+        "runId": {
+          "type": "string"
+        },
+        "variables": {
+          "type": "object"
+        },
+        "version": {
+          "type": "string"
+        },
+        "workflowId": {
+          "type": "string"
+        },
+        "workflowStatus": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "schemaSource": "contracts/1.0.0/operation-catalog.json"
+  }
+]

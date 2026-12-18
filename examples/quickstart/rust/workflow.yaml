@@ -1,0 +1,25 @@
+apiVersion: "1.0.0"
+workflow:
+  id: "quickstart-orders"
+  entry:
+    - "map_order"
+nodes:
+  - id: "map_order"
+    operation: "core.mapping"
+    input:
+      orderId: "@event.orderId"
+  - id: "set_status"
+    operation: "core.set"
+    input:
+      set:
+        status: "processed"
+  - id: "finish"
+    operation: "core.end"
+    input:
+      orderId: "@event.orderId"
+      status: "@variables.status"
+edges:
+  - from: "map_order"
+    to: "set_status"
+  - from: "set_status"
+    to: "finish"

@@ -1,0 +1,49 @@
+{
+  "operatorInput": {
+    "connectionProfile": "database:orders",
+    "driverProfile": "postgres",
+    "operation": "batch",
+    "statement": "insert into orders (id) values (:id)",
+    "statementTimeoutMs": null,
+    "statements": [],
+    "parameterSets": [
+      {
+        "id": {
+          "type": "integer",
+          "value": "7"
+        }
+      }
+    ]
+  },
+  "capabilityRequest": {
+    "connectionProfile": "database:orders",
+    "driverProfile": "postgres",
+    "operation": "batch",
+    "statement": "insert into orders (id) values (:id)",
+    "statementTimeoutMs": null,
+    "statements": [],
+    "placeholderStyle": "",
+    "params": [],
+    "parameterSets": [
+      {
+        "id": {
+          "type": "integer",
+          "value": "7"
+        }
+      }
+    ],
+    "result": {
+      "mode": "inline",
+      "row_format": "jsonl",
+      "max_rows": 100000,
+      "max_bytes": 67108864
+    },
+    "transaction": {
+      "mode": "none",
+      "isolation": null,
+      "readOnly": false
+    },
+    "idempotencyMode": "unsafe"
+  },
+  "generatedFields": ["invocation_id", "effect_key"]
+}

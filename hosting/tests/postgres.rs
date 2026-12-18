@@ -1,0 +1,54 @@
+//! PostgreSQL integration tests for the Host-owned storage implementation.
+
+#[path = "postgres/batch_preview.rs"]
+mod batch_preview;
+#[path = "postgres/batch_recovery.rs"]
+mod batch_recovery;
+#[path = "postgres/external_execution_journal.rs"]
+mod external_execution_journal;
+#[path = "postgres/migration_apply.rs"]
+mod migration_apply;
+#[path = "postgres/postgres_archive.rs"]
+mod postgres_archive;
+#[path = "postgres/postgres_blob_refs.rs"]
+mod postgres_blob_refs;
+#[path = "postgres/postgres_conformance.rs"]
+mod postgres_conformance;
+#[path = "postgres/postgres_delta_chain.rs"]
+mod postgres_delta_chain;
+#[path = "postgres/postgres_entities.rs"]
+mod postgres_entities;
+#[path = "postgres/postgres_failures.rs"]
+mod postgres_failures;
+#[path = "postgres/postgres_flow_control_releases.rs"]
+mod postgres_flow_control_releases;
+#[path = "postgres/postgres_human_tasks.rs"]
+mod postgres_human_tasks;
+#[path = "postgres/postgres_ingress.rs"]
+mod postgres_ingress;
+#[path = "postgres/postgres_job_outbox.rs"]
+mod postgres_job_outbox;
+#[path = "postgres/postgres_locks.rs"]
+mod postgres_locks;
+#[path = "postgres/postgres_measurements.rs"]
+mod postgres_measurements;
+#[path = "postgres/postgres_membership_clock.rs"]
+mod postgres_membership_clock;
+#[path = "postgres/postgres_processed_row_sweep.rs"]
+mod postgres_processed_row_sweep;
+#[path = "postgres/postgres_promises.rs"]
+mod postgres_promises;
+#[path = "postgres/postgres_quarantine.rs"]
+mod postgres_quarantine;
+#[path = "postgres/postgres_schedule_control.rs"]
+mod postgres_schedule_control;
+#[path = "postgres/postgres_scheduling.rs"]
+mod postgres_scheduling;
+#[path = "postgres/postgres_state_conformance.rs"]
+mod postgres_state_conformance;
+#[path = "postgres/postgres_visibility.rs"]
+mod postgres_visibility;
+#[path = "postgres/postgres_vqueue.rs"]
+mod postgres_vqueue;
+#[path = "postgres/visibility_query.rs"]
+mod visibility_query;

@@ -1,0 +1,11 @@
+[package]
+name = "flektor-quickstart-rust"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+flektor-sdk = { version = "0.1", features = ["runtime", "testing"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[workspace]

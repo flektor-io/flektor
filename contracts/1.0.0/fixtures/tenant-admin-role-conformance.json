@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "role": "tenant_operator",
+  "tenant": {
+    "organization": "tenant-a",
+    "project": "orders",
+    "environment": "prod"
+  },
+  "allowed": {
+    "tenant": ["host.status.read", "host.admission.control"],
+    "workflow": ["registry.tag.move", "registry.version.disable"]
+  },
+  "denied": {
+    "tenant": [
+      "host.quota.configure",
+      "host.organization.offboard",
+      "credential.rotate"
+    ],
+    "host": ["host.status.read", "host.admission.control", "host.drain"]
+  }
+}

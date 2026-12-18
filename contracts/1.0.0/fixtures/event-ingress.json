@@ -1,0 +1,24 @@
+{
+  "request": {
+    "scope": {
+      "namespace": "payments",
+      "environment": "production"
+    },
+    "event": {
+      "eventType": "orders.created",
+      "payload": {
+        "orderId": "order-42"
+      },
+      "eventId": "evt-42",
+      "correlationKey": "order-42",
+      "occurredAt": "2026-01-02T03:04:05Z",
+      "schemaVersion": 1
+    },
+    "eventCatalogDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "receipt": {
+    "eventId": "evt-42",
+    "deliveredWaits": 2,
+    "duplicate": false
+  }
+}

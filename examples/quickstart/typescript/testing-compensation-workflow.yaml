@@ -1,0 +1,23 @@
+apiVersion: "1.0.0"
+workflow:
+  id: "quickstart-compensation"
+  entry:
+    - "reserve"
+nodes:
+  - id: "reserve"
+    operation: "core.mapping"
+    input:
+      reservation: "held"
+    compensateWith: "release"
+  - id: "reject"
+    operation: "core.assert"
+    input:
+      condition:
+        $eq: [1, 2]
+  - id: "release"
+    operation: "core.mapping"
+    input:
+      reservation: "released"
+edges:
+  - from: "reserve"
+    to: "reject"

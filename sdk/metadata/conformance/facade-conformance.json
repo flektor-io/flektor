@@ -1,0 +1,3051 @@
+{
+  "schemaVersion": 1,
+  "description": "Shared Rust and TypeScript session conformance cases.",
+  "cases": [
+    {
+      "id": "register-graph-workflow",
+      "capabilityId": "graph-workflow-lifecycle",
+      "operation": "registerGraph",
+      "input": {
+        "workflow": {
+          "apiVersion": "1.0.0",
+          "workflow": {
+            "id": "facade-orders",
+            "entry": [
+              "finish"
+            ]
+          },
+          "nodes": [
+            {
+              "id": "finish",
+              "operation": "core.end",
+              "input": {
+                "accepted": true
+              }
+            }
+          ]
+        }
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/RegisterGraphWorkflow",
+          "request": {
+            "workflowId": "facade-orders",
+            "workflowVersion": "1.0.0"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/RegisterGraphWorkflow",
+          "response": {
+            "workflowId": "facade-orders",
+            "workflowVersion": "1.0.0",
+            "digest": "sha256:facade-graph",
+            "status": "registered",
+            "duplicate": false,
+            "outcome": "Created"
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "workflowId": "facade-orders",
+          "workflowVersion": "1.0.0"
+        }
+      },
+      "normalizations": [],
+      "fixtureRef": "contracts/1.0.0/fixtures/authoring-structural.json",
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "register-code-workflow",
+      "capabilityId": "code-workflow-lifecycle",
+      "operation": "registerCode",
+      "input": {
+        "workflowId": "facade-code",
+        "workflowVersion": "1.0.0"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.code.v1.CodeService/RegisterWorkflow",
+          "request": {
+            "workflowId": "facade-code",
+            "workflowVersion": "1.0.0"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.code.v1.CodeService/RegisterWorkflow",
+          "response": {
+            "workflowId": "facade-code",
+            "workflowVersion": "1.0.0",
+            "digest": "sha256:facade-code",
+            "status": "registered",
+            "duplicate": false,
+            "outcome": "Created"
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "workflowId": "facade-code",
+          "workflowVersion": "1.0.0"
+        }
+      },
+      "normalizations": [],
+      "fixtureRef": "hosting/code-contracts/fixtures/code-worker.json",
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "execution-visibility-search-and-count",
+      "capabilityId": "execution-visibility",
+      "operation": "executionVisibility",
+      "input": {
+        "statuses": [
+          "running"
+        ],
+        "order": {
+          "key": "updatedAt",
+          "direction": "descending"
+        },
+        "pageSize": 25,
+        "cursor": "opaque-cursor"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/QueryExecutions",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "filter": {
+              "statuses": [
+                "running"
+              ]
+            },
+            "order": {
+              "key": "updatedAt",
+              "direction": "descending"
+            },
+            "pageSize": 25,
+            "cursor": "opaque-cursor"
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/CountExecutions",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "filter": {
+              "statuses": [
+                "running"
+              ]
+            }
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/QueryExecutions",
+          "response": {
+            "executions": [],
+            "nextCursor": "next-opaque-cursor",
+            "consistency": {
+              "indexedThrough": 12,
+              "readAt": "2026-10-19T00:00:00Z",
+              "lagMs": 4
+            }
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/CountExecutions",
+          "response": {
+            "count": 2,
+            "atLeast": false,
+            "consistency": {
+              "indexedThrough": 12,
+              "readAt": "2026-10-19T00:00:00Z",
+              "lagMs": 4
+            }
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "nextCursor": "next-opaque-cursor",
+          "count": 2,
+          "atLeast": false
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "start-scoped-workflow",
+      "capabilityId": "execution-control",
+      "operation": "startScoped",
+      "input": {
+        "workflowRef": {
+          "namespace": "commerce",
+          "environment": "staging",
+          "workflowId": "facade-orders",
+          "version": "1.0.0"
+        },
+        "input": {
+          "orderId": "42"
+        },
+        "scope": {
+          "organization": "test-org",
+          "project": "commerce",
+          "environment": "staging"
+        },
+        "requestId": "facade-request-1",
+        "idempotencyKey": "facade-key-1",
+        "executionId": "facade-execution-1",
+        "runId": "facade-run-1"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/StartExecution",
+          "request": {
+            "workflowId": "facade-orders",
+            "workflowVersion": "1.0.0",
+            "scope": {
+              "organization": "test-org",
+              "project": "commerce",
+              "environment": "staging"
+            },
+            "requestId": "facade-request-1",
+            "idempotencyKey": "facade-key-1"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/StartExecution",
+          "response": {
+            "execution": {
+              "executionId": "facade-execution-1",
+              "runId": "facade-run-1"
+            },
+            "status": "submitted"
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "executionId": "facade-execution-1"
+        }
+      },
+      "normalizations": [],
+      "fixtureRef": "contracts/1.0.0/fixtures/workflow-ref.json",
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "start-with-feature-decisions",
+      "capabilityId": "execution-control",
+      "operation": "startWithFeatureDecisions",
+      "input": {
+        "workflowId": "facade-orders",
+        "input": {
+          "orderId": "43"
+        },
+        "featureDecisionFixture": "contracts/1.0.0/fixtures/feature-decision-snapshot.json",
+        "requestId": "facade-request-2",
+        "idempotencyKey": "facade-key-2",
+        "executionId": "facade-execution-2",
+        "runId": "facade-run-2"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/StartExecution",
+          "request": {
+            "workflowId": "facade-orders",
+            "featureDecisionSnapshot": {
+              "fingerprint": "sha256:2493e41aec61b722acc5abe62c8b1261e86c973411f227ab6609205ec25de02d"
+            }
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/StartExecution",
+          "response": {
+            "execution": {
+              "executionId": "facade-execution-2",
+              "runId": "facade-run-2"
+            },
+            "status": "submitted"
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "executionId": "facade-execution-2"
+        }
+      },
+      "normalizations": [],
+      "fixtureRef": "contracts/1.0.0/fixtures/feature-decision-snapshot.json",
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "consume-success-result",
+      "capabilityId": "execution-control",
+      "operation": "consumeResultSuccess",
+      "input": {
+        "workflowId": "facade-orders",
+        "executionId": "facade-result-1",
+        "runId": "facade-run-1"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/StartExecution",
+          "request": {
+            "workflowId": "facade-orders"
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/TakeExecutionResult",
+          "request": {
+            "execution": {
+              "executionId": "facade-result-1",
+              "runId": "facade-run-1"
+            }
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/StartExecution",
+          "response": {
+            "execution": {
+              "executionId": "facade-result-1",
+              "runId": "facade-run-1"
+            },
+            "status": "submitted"
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/TakeExecutionResult",
+          "response": {
+            "status": "SUCCEEDED",
+            "resultJson": "eyJhY2NlcHRlZCI6dHJ1ZX0="
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "status": "succeeded",
+          "output": {
+            "accepted": true
+          }
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "consume-failure-result",
+      "capabilityId": "error-envelope",
+      "operation": "consumeResultFailure",
+      "input": {
+        "workflowId": "facade-orders",
+        "executionId": "facade-result-2",
+        "runId": "facade-run-2"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/StartExecution",
+          "request": {
+            "workflowId": "facade-orders"
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/TakeExecutionResult",
+          "request": {
+            "execution": {
+              "executionId": "facade-result-2",
+              "runId": "facade-run-2"
+            }
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/StartExecution",
+          "response": {
+            "execution": {
+              "executionId": "facade-result-2",
+              "runId": "facade-run-2"
+            },
+            "status": "submitted"
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/TakeExecutionResult",
+          "response": {
+            "status": "FAILED",
+            "errorMessage": "provider timed out",
+            "errorEnvelopeJson": "eyJjb250cmFjdFZlcnNpb24iOiIxLjAuMCIsInNjb3BlIjoiZW5naW5lIiwiY29kZSI6Ik5PREVfVElNRU9VVCIsImNhdGVnb3J5IjoidGltZW91dCIsIm1lc3NhZ2UiOiJwcm92aWRlciB0aW1lZCBvdXQiLCJyZXRyeWFibGUiOnRydWUsInRlcm1pbmFsIjpmYWxzZSwicGF1c2FibGUiOmZhbHNlfQ=="
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "status": "failed",
+          "error": {
+            "code": "NODE_TIMEOUT",
+            "scope": "engine"
+          }
+        }
+      },
+      "normalizations": [],
+      "fixtureRef": "contracts/1.0.0/fixtures/error-envelopes.json",
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "control-with-receipt",
+      "capabilityId": "control-observation",
+      "operation": "controlWithReceipt",
+      "input": {
+        "execution": {
+          "executionId": "facade-control-1",
+          "runId": "facade-run-1"
+        },
+        "commandId": "facade-command-1",
+        "action": {
+          "pause": {}
+        },
+        "expectedRevision": "7",
+        "scope": {
+          "organization": "test-org",
+          "project": "default",
+          "environment": "default"
+        }
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/GetControlReceipt",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "commandId": "facade-command-1",
+            "execution": {
+              "executionId": "facade-control-1"
+            }
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/GetControlReceipt",
+          "response": {
+            "commandId": "facade-command-1",
+            "status": "accepted",
+            "appliedRevision": "8"
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "commandId": "facade-command-1",
+          "status": "accepted",
+          "appliedRevision": "8"
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "publish-event-with-cursor",
+      "capabilityId": "events-and-policy",
+      "operation": "publishEventWithCursor",
+      "input": {
+        "eventName": "order.accepted",
+        "eventId": "facade-event-1",
+        "correlationKey": "facade-correlation-1",
+        "occurredAt": "2026-10-06T00:00:00Z",
+        "payload": {
+          "orderId": "42"
+        },
+        "scope": {
+          "organization": "test-org",
+          "project": "commerce",
+          "environment": "staging"
+        }
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/PublishEvent",
+          "request": {
+            "eventId": "facade-event-1",
+            "eventName": "order.accepted",
+            "correlationKey": "facade-correlation-1"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/PublishEvent",
+          "response": {
+            "eventId": "facade-event-1",
+            "deliveredWaits": "1",
+            "duplicate": false
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "eventId": "facade-event-1",
+          "duplicate": false
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "node-test-result",
+      "capabilityId": "graph-workflow-lifecycle",
+      "operation": "nodeTest",
+      "input": {
+        "draftId": "facade-draft-1",
+        "expectedRevision": "4",
+        "nodeId": "finish",
+        "event": {},
+        "context": {},
+        "scope": {
+          "organization": "test-org",
+          "project": "commerce",
+          "environment": "staging"
+        }
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/StartNodeTest",
+          "request": {
+            "draftId": "facade-draft-1",
+            "nodeId": "finish",
+            "expectedRevision": "4"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/StartNodeTest",
+          "response": {
+            "execution": {
+              "executionId": "facade-node-test-1",
+              "runId": "facade-run-1"
+            },
+            "status": "running"
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "execution": {
+            "executionId": "facade-node-test-1"
+          },
+          "status": "running"
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "export-replay",
+      "capabilityId": "replay-restart-reset",
+      "operation": "exportReplay",
+      "input": {
+        "execution": {
+          "executionId": "facade-replay-1",
+          "runId": "facade-run-1"
+        },
+        "scope": {
+          "organization": "test-org",
+          "project": "default",
+          "environment": "default"
+        }
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/ExportReplay",
+          "request": {
+            "execution": {
+              "executionId": "facade-replay-1"
+            },
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            }
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/ExportReplay",
+          "response": {
+            "replayJson": "{\"workflowId\":\"facade-orders\",\"events\":[]}",
+            "historyComplete": true,
+            "exportedAt": "2026-10-06T00:00:00Z"
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "replayJson": "{\"workflowId\":\"facade-orders\",\"events\":[]}",
+          "historyComplete": true
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "observe-timeline-page",
+      "capabilityId": "control-observation",
+      "operation": "observeTimeline",
+      "input": {
+        "execution": {
+          "executionId": "facade-timeline-1",
+          "runId": "facade-run-1"
+        },
+        "scope": {
+          "organization": "test-org",
+          "project": "commerce",
+          "environment": "staging"
+        },
+        "pageSize": 10,
+        "pageToken": "cursor-7"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/ListTimeline",
+          "request": {
+            "execution": {
+              "executionId": "facade-timeline-1"
+            },
+            "pageToken": "cursor-7",
+            "pageSize": 10
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/ListTimeline",
+          "response": {
+            "entries": [
+              {
+                "sequence": "8",
+                "kind": "node_completed",
+                "nodeId": "finish",
+                "at": "2026-10-06T00:00:00Z",
+                "terminalStatus": "succeeded",
+                "errorMessage": ""
+              }
+            ],
+            "nextPageToken": "cursor-8",
+            "availableFrom": "1"
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "entries": [
+            {
+              "sequence": "8",
+              "nodeId": "finish"
+            }
+          ],
+          "nextPageToken": "cursor-8"
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "effective-config",
+      "capabilityId": "control.effective-config",
+      "operation": "effectiveConfig",
+      "input": {},
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/GetEffectiveConfig",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            }
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/GetEffectiveConfig",
+          "response": {
+            "revision": "static",
+            "fingerprint": "sha256:facade",
+            "entries": [
+              {
+                "path": "worker.concurrency",
+                "valueJson": "4",
+                "origin": "default",
+                "mutability": "dynamic",
+                "pendingRestart": false,
+                "desiredValueJson": ""
+              }
+            ],
+            "pendingRestartPaths": [],
+            "desiredRevision": "",
+            "reloadsApplied": 0,
+            "reloadsRejected": 0,
+            "lastError": ""
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "revision": "static",
+          "fingerprint": "sha256:facade",
+          "entries": [
+            {
+              "path": "worker.concurrency",
+              "origin": "default",
+              "mutability": "dynamic"
+            }
+          ]
+        }
+      },
+      "normalizations": [],
+      "fixtureRef": "contracts/1.0.0/fixtures/authoring-structural.json",
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "host-status",
+      "capabilityId": "host-status",
+      "operation": "hostStatus",
+      "input": {},
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/GetHostStatus",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            }
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/GetHostStatus",
+          "response": {
+            "lifecycle": "started",
+            "admission": "open",
+            "config": {
+              "revision": "static",
+              "fingerprint": "sha256:host",
+              "loadedAt": "2026-10-17T00:00:00Z",
+              "desiredRevision": "static",
+              "pendingRestartPaths": [],
+              "reloadsApplied": 2,
+              "reloadsRejected": 1,
+              "lastErrorCode": "CONFIG_INVALID",
+              "lastErrorField": "worker.concurrency"
+            },
+            "registry": {
+              "catalogFingerprint": "sha256:catalog",
+              "workflowTags": [],
+              "workflowTagsTruncated": false,
+              "workflowUsage": [
+                {
+                  "workflowId": "orders",
+                  "version": "2.0.0",
+                  "activeExecutions": 3
+                }
+              ],
+              "packageUsage": [
+                {
+                  "packageId": "flektor-core",
+                  "version": "1.0.0",
+                  "activeExecutions": 3
+                }
+              ],
+              "usageApproximate": true,
+              "usageTruncated": false
+            },
+            "worker": {
+              "lifecycle": "running",
+              "inFlight": 3,
+              "concurrencyEffective": 8,
+              "concurrencyAvailable": true
+            },
+            "membership": {
+              "configured": false,
+              "state": "unconfigured",
+              "epoch": 0,
+              "epochAvailable": false
+            },
+            "cluster": {
+              "membershipAvailable": true,
+              "activeHosts": 2,
+              "startingHosts": 1,
+              "drainingHosts": 0,
+              "terminatedHosts": 0,
+              "staleHosts": 1,
+              "selfOwnerFingerprint": "sha256:owner-fingerprint",
+              "selfMembershipState": "active",
+              "selfEpoch": 7,
+              "selfEpochAvailable": true,
+              "hostsTruncated": false,
+              "staleClaimsRecent": 0,
+              "staleClaimsRecentAvailable": false
+            },
+            "readiness": {
+              "ready": true,
+              "reasons": []
+            },
+            "packages": [],
+            "processScopedKeys": [
+              "worker.concurrency"
+            ],
+            "packagesTruncated": false
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "lifecycle": "started",
+          "readiness": {
+            "ready": true
+          },
+          "cluster": {
+            "membershipAvailable": true,
+            "activeHosts": 2,
+            "staleHosts": 1,
+            "selfOwnerFingerprint": "sha256:owner-fingerprint",
+            "selfEpoch": 7,
+            "staleClaimsRecentAvailable": false
+          },
+          "registry": {
+            "workflowUsage": [
+              {
+                "workflowId": "orders",
+                "version": "2.0.0",
+                "activeExecutions": 3
+              }
+            ],
+            "packageUsage": [
+              {
+                "packageId": "flektor-core",
+                "version": "1.0.0",
+                "activeExecutions": 3
+              }
+            ],
+            "usageApproximate": true
+          },
+          "processScopedKeys": [
+            "worker.concurrency"
+          ]
+        }
+      },
+      "normalizations": [],
+      "fixtureRef": "contracts/1.0.0/fixtures/authoring-structural.json",
+      "consumers": [
+        "typescript"
+      ]
+    },
+    {
+      "id": "host-status-with-cluster",
+      "capabilityId": "host-status",
+      "operation": "hostStatusWithCluster",
+      "input": {},
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/GetHostStatus",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            }
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/GetHostStatus",
+          "response": {
+            "lifecycle": "started",
+            "admission": "open",
+            "config": {
+              "revision": "static",
+              "fingerprint": "sha256:host",
+              "loadedAt": "2026-10-17T00:00:00Z",
+              "desiredRevision": "static",
+              "pendingRestartPaths": [],
+              "reloadsApplied": 2,
+              "reloadsRejected": 1,
+              "lastErrorCode": "CONFIG_INVALID",
+              "lastErrorField": "worker.concurrency"
+            },
+            "registry": {
+              "catalogFingerprint": "sha256:catalog",
+              "workflowTags": [],
+              "workflowTagsTruncated": false,
+              "workflowUsage": [],
+              "packageUsage": [],
+              "usageApproximate": true,
+              "usageTruncated": false
+            },
+            "worker": {
+              "lifecycle": "running",
+              "inFlight": 3,
+              "concurrencyEffective": 8,
+              "concurrencyAvailable": true
+            },
+            "membership": {
+              "configured": false,
+              "state": "unconfigured",
+              "epoch": 0,
+              "epochAvailable": false
+            },
+            "readiness": {
+              "ready": true,
+              "reasons": []
+            },
+            "packages": [],
+            "processScopedKeys": [
+              "worker.concurrency"
+            ],
+            "packagesTruncated": false,
+            "cluster": {
+              "membershipAvailable": true,
+              "activeHosts": 2,
+              "startingHosts": 1,
+              "drainingHosts": 0,
+              "terminatedHosts": 0,
+              "staleHosts": 1,
+              "selfOwnerFingerprint": "sha256:owner-fingerprint",
+              "selfMembershipState": "active",
+              "selfEpoch": 7,
+              "selfEpochAvailable": true,
+              "hostsTruncated": false,
+              "staleClaimsRecent": 0,
+              "staleClaimsRecentAvailable": false
+            }
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "cluster": {
+            "membershipAvailable": true,
+            "activeHosts": 2,
+            "startingHosts": 1,
+            "staleHosts": 1,
+            "selfOwnerFingerprint": "sha256:owner-fingerprint",
+            "selfMembershipState": "active",
+            "selfEpoch": 7,
+            "selfEpochAvailable": true,
+            "hostsTruncated": false,
+            "staleClaimsRecent": 0,
+            "staleClaimsRecentAvailable": false
+          }
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust"
+      ]
+    },
+    {
+      "id": "required-capability-unavailable",
+      "capabilityId": "engine-negotiation",
+      "operation": "invalidCapability",
+      "input": {
+        "requiredCapability": "facade-unavailable-v1"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.engine.v1.EngineService/Negotiate",
+          "request": {}
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.engine.v1.EngineService/Negotiate",
+          "response": {
+            "version": 1,
+            "protocol": "flektor.engine.v1",
+            "contractDigest": "sha256:57bc91475cd3f07c51e40af1f31660159f711e2bf27a2e3a34f83bbe3caffe45",
+            "productVersion": "1.0.0",
+            "errorContractVersion": "1.0.0",
+            "capabilities": [
+              "batch-invoke",
+              "streaming",
+              "structured-errors",
+              "state-partial-hydration",
+              "signed-identity",
+              "durable-random-seed",
+              "stream-activation-v1",
+              "durable-stream-v1",
+              "duplex-stream-v1",
+              "stream-ack-v1",
+              "embedded-c-abi-v1",
+              "deterministic-feature-decisions-v1"
+            ],
+            "featureDecisionCatalogDigest": "sha256:ad689c6b4befef9f813477235c622932bb2455720dad9542d311a66dded98055",
+            "featureDecisions": []
+          }
+        }
+      ],
+      "expected": {
+        "error": {
+          "code": "CONTRACT_INCOMPATIBLE"
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "malformed-start-response",
+      "capabilityId": "error-envelope",
+      "operation": "malformedResponse",
+      "input": {
+        "workflowId": "facade-orders"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/StartExecution",
+          "request": {
+            "workflowId": "facade-orders"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/StartExecution",
+          "response": {}
+        }
+      ],
+      "expected": {
+        "error": {
+          "code": "EXECUTION_ID_MISSING"
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "signal-accepted",
+      "capabilityId": "messages",
+      "operation": "signal",
+      "input": {
+        "execution": {
+          "executionId": "facade-message-1",
+          "runId": "facade-message-run-1"
+        },
+        "name": "approve",
+        "payload": {
+          "approved": true
+        }
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/SendSignal",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "facade-message-1",
+              "runId": "facade-message-run-1"
+            },
+            "name": "approve",
+            "payload": "eyJhcHByb3ZlZCI6dHJ1ZX0=",
+            "contentType": "application/json"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/SendSignal",
+          "response": {
+            "signalId": "signal-1",
+            "accepted": true,
+            "duplicate": false,
+            "sequence": 1,
+            "acceptedAt": "2026-10-16T00:00:00Z",
+            "revision": 8
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "signalId": "signal-1",
+          "accepted": true,
+          "duplicate": false,
+          "revision": 8
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "signal-duplicate",
+      "capabilityId": "messages",
+      "operation": "signal",
+      "input": {
+        "execution": {
+          "executionId": "facade-message-1",
+          "runId": "facade-message-run-1"
+        },
+        "name": "approve",
+        "payload": {
+          "approved": true
+        },
+        "idempotencyKey": "facade-signal-key"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/SendSignal",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "facade-message-1",
+              "runId": "facade-message-run-1"
+            },
+            "idempotencyKey": "facade-signal-key",
+            "name": "approve",
+            "payload": "eyJhcHByb3ZlZCI6dHJ1ZX0=",
+            "contentType": "application/json"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/SendSignal",
+          "response": {
+            "signalId": "signal-1",
+            "accepted": true,
+            "duplicate": true,
+            "sequence": 1,
+            "acceptedAt": "2026-10-16T00:00:00Z",
+            "revision": 8
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "idempotencyKey": "facade-signal-key",
+          "signalId": "signal-1",
+          "duplicate": true,
+          "revision": 8
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "query-observed-revision",
+      "capabilityId": "messages",
+      "operation": "query",
+      "input": {
+        "execution": {
+          "executionId": "facade-message-1",
+          "runId": "facade-message-run-1"
+        },
+        "name": "status",
+        "payload": {
+          "orderId": "42"
+        }
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/QueryExecution",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "facade-message-1",
+              "runId": "facade-message-run-1"
+            },
+            "operation": "status",
+            "payload": "eyJvcmRlcklkIjoiNDIifQ==",
+            "contentType": "application/json"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/QueryExecution",
+          "response": {
+            "payload": "eyJzdGF0dXMiOiJyZWFkeSJ9",
+            "contentType": "application/json",
+            "observedRevision": 19,
+            "consistency": 1
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "payload": {
+            "status": "ready"
+          },
+          "observedRevision": 19,
+          "consistency": "snapshot_committed"
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "update-accepted-then-completed",
+      "capabilityId": "messages",
+      "operation": "updateThenResult",
+      "input": {
+        "execution": {
+          "executionId": "facade-message-1",
+          "runId": "facade-message-run-1"
+        },
+        "name": "approve",
+        "payload": {
+          "approved": true
+        },
+        "idempotencyKey": "facade-update-key",
+        "updateId": "update-1"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/SubmitUpdate",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "facade-message-1",
+              "runId": "facade-message-run-1"
+            },
+            "idempotencyKey": "facade-update-key",
+            "operation": "approve",
+            "payload": "eyJhcHByb3ZlZCI6dHJ1ZX0=",
+            "contentType": "application/json"
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/GetUpdateResult",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "facade-message-1",
+              "runId": "facade-message-run-1"
+            },
+            "updateId": "update-1"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/SubmitUpdate",
+          "response": {
+            "updateId": "update-1",
+            "state": 1,
+            "duplicate": false,
+            "acceptedAt": "2026-10-16T00:00:00Z",
+            "revision": 20
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/GetUpdateResult",
+          "response": {
+            "updateId": "update-1",
+            "state": 2,
+            "payload": "eyJhcHByb3ZlZCI6dHJ1ZX0=",
+            "contentType": "application/json"
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "receipt": {
+            "idempotencyKey": "facade-update-key",
+            "updateId": "update-1",
+            "state": "accepted"
+          },
+          "result": {
+            "updateId": "update-1",
+            "state": "completed",
+            "output": {
+              "approved": true
+            }
+          }
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "update-lost-response-recovery",
+      "capabilityId": "messages",
+      "operation": "updateLostResponseRecovery",
+      "input": {
+        "execution": {
+          "executionId": "facade-message-1",
+          "runId": "facade-message-run-1"
+        },
+        "name": "approve",
+        "payload": {
+          "approved": true
+        },
+        "idempotencyKey": "facade-recovery-key"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/SubmitUpdate",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "facade-message-1",
+              "runId": "facade-message-run-1"
+            },
+            "idempotencyKey": "facade-recovery-key",
+            "operation": "approve",
+            "payload": "eyJhcHByb3ZlZCI6dHJ1ZX0=",
+            "contentType": "application/json"
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/SubmitUpdate",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "facade-message-1",
+              "runId": "facade-message-run-1"
+            },
+            "idempotencyKey": "facade-recovery-key",
+            "operation": "approve",
+            "payload": "eyJhcHByb3ZlZCI6dHJ1ZX0=",
+            "contentType": "application/json"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/SubmitUpdate",
+          "status": 503,
+          "error": {
+            "scope": "sdk",
+            "code": "TRANSPORT_ERROR",
+            "message": "response delivery was interrupted",
+            "contractVersion": "1.0.0",
+            "details": {
+              "deliveryState": "outcome_unknown"
+            }
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/SubmitUpdate",
+          "response": {
+            "updateId": "update-recovered",
+            "state": 1,
+            "duplicate": true,
+            "acceptedAt": "2026-10-16T00:00:00Z",
+            "revision": 21
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "idempotencyKey": "facade-recovery-key",
+          "updateId": "update-recovered",
+          "state": "accepted",
+          "duplicate": true
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "message-target-not-found",
+      "capabilityId": "messages",
+      "operation": "signal",
+      "input": {
+        "execution": {
+          "executionId": "facade-message-1",
+          "runId": "facade-message-run-1"
+        },
+        "name": "approve",
+        "payload": {},
+        "idempotencyKey": "facade-target-key"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/SendSignal",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "facade-message-1",
+              "runId": "facade-message-run-1"
+            },
+            "idempotencyKey": "facade-target-key",
+            "name": "approve",
+            "payload": "e30=",
+            "contentType": "application/json"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/SendSignal",
+          "status": 404,
+          "error": {
+            "scope": "engine",
+            "code": "MESSAGE_TARGET_NOT_FOUND",
+            "category": "unavailable",
+            "retryable": false,
+            "terminal": true,
+            "pausable": false,
+            "message": "message operation failed",
+            "contractVersion": "1.0.0"
+          }
+        }
+      ],
+      "expected": {
+        "error": {
+          "scope": "engine",
+          "code": "MESSAGE_TARGET_NOT_FOUND",
+          "category": "unavailable",
+          "retryable": false
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "message-auth-denied",
+      "capabilityId": "messages",
+      "operation": "signal",
+      "input": {
+        "execution": {
+          "executionId": "facade-message-1",
+          "runId": "facade-message-run-1"
+        },
+        "name": "approve",
+        "payload": {},
+        "idempotencyKey": "facade-auth-key"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/SendSignal",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "facade-message-1",
+              "runId": "facade-message-run-1"
+            },
+            "idempotencyKey": "facade-auth-key",
+            "name": "approve",
+            "payload": "e30=",
+            "contentType": "application/json"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/SendSignal",
+          "status": 403,
+          "error": {
+            "scope": "engine",
+            "code": "AUTHORIZATION_DENIED",
+            "category": "validation",
+            "retryable": false,
+            "terminal": true,
+            "pausable": false,
+            "message": "message operation failed",
+            "contractVersion": "1.0.0"
+          }
+        }
+      ],
+      "expected": {
+        "error": {
+          "scope": "engine",
+          "code": "AUTHORIZATION_DENIED",
+          "category": "validation",
+          "retryable": false
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "message-idempotency-conflict",
+      "capabilityId": "messages",
+      "operation": "update",
+      "input": {
+        "execution": {
+          "executionId": "facade-message-1",
+          "runId": "facade-message-run-1"
+        },
+        "name": "approve",
+        "payload": {
+          "approved": true
+        },
+        "idempotencyKey": "facade-conflict-key"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/SubmitUpdate",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "facade-message-1",
+              "runId": "facade-message-run-1"
+            },
+            "idempotencyKey": "facade-conflict-key",
+            "operation": "approve",
+            "payload": "eyJhcHByb3ZlZCI6dHJ1ZX0=",
+            "contentType": "application/json"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/SubmitUpdate",
+          "status": 409,
+          "error": {
+            "scope": "engine",
+            "code": "MESSAGE_IDEMPOTENCY_CONFLICT",
+            "category": "conflict",
+            "retryable": false,
+            "terminal": true,
+            "pausable": false,
+            "message": "message operation failed",
+            "contractVersion": "1.0.0"
+          }
+        }
+      ],
+      "expected": {
+        "error": {
+          "scope": "engine",
+          "code": "MESSAGE_IDEMPOTENCY_CONFLICT",
+          "category": "conflict",
+          "retryable": false
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "message-deadline",
+      "capabilityId": "messages",
+      "operation": "query",
+      "input": {
+        "execution": {
+          "executionId": "facade-message-1",
+          "runId": "facade-message-run-1"
+        },
+        "name": "status",
+        "payload": {
+          "orderId": "42"
+        }
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/QueryExecution",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "facade-message-1",
+              "runId": "facade-message-run-1"
+            },
+            "operation": "status",
+            "payload": "eyJvcmRlcklkIjoiNDIifQ==",
+            "contentType": "application/json"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/QueryExecution",
+          "status": 504,
+          "error": {
+            "scope": "engine",
+            "code": "DEADLINE_EXPIRED",
+            "category": "timeout",
+            "retryable": false,
+            "terminal": true,
+            "pausable": false,
+            "message": "message operation failed",
+            "contractVersion": "1.0.0"
+          }
+        }
+      ],
+      "expected": {
+        "error": {
+          "scope": "engine",
+          "code": "DEADLINE_EXPIRED",
+          "category": "timeout",
+          "retryable": false
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "error-projection-catalog-entry",
+      "capabilityId": "error-envelope",
+      "operation": "errorProjection",
+      "input": {
+        "scope": "engine",
+        "code": "ADAPTER_FAILED",
+        "message": "catalog parity"
+      },
+      "expectedCalls": [],
+      "injectedResponses": [],
+      "expected": {
+        "projection": {
+          "scope": "engine",
+          "code": "ADAPTER_FAILED",
+          "category": "internal",
+          "retryable": true,
+          "terminal": false,
+          "pausable": false
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "schedule-manual-trigger-lost-response-and-bounded-backfill",
+      "capabilityId": "durable-schedules",
+      "operation": "scheduleRecoveryAndBackfill",
+      "input": {
+        "scheduleId": "facade-hourly",
+        "workflowId": "facade-orders",
+        "target": { "version": "1.0.0" },
+        "spec": {},
+        "createCommandId": "create-hourly-1",
+        "triggerId": "manual-trigger-1",
+        "triggerCommandId": "trigger-command-1",
+        "expectedRevision": 1,
+        "from": "2026-10-19T00:00:00Z",
+        "to": "2026-10-20T00:00:00Z",
+        "maxOccurrences": 2,
+        "backfillCommandId": "backfill-command-1"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/CreateSchedule",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "scheduleId": "facade-hourly",
+            "workflowId": "facade-orders",
+            "target": { "version": "1.0.0" },
+            "specJson": "e30=",
+            "commandId": "create-hourly-1"
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/TriggerSchedule",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "scheduleId": "facade-hourly",
+            "triggerId": "manual-trigger-1",
+            "commandId": "trigger-command-1",
+            "expectedRevision": 1
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/TriggerSchedule",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "scheduleId": "facade-hourly",
+            "triggerId": "manual-trigger-1",
+            "commandId": "trigger-command-1",
+            "expectedRevision": 1
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/BackfillSchedule",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "scheduleId": "facade-hourly",
+            "from": "2026-10-19T00:00:00Z",
+            "to": "2026-10-20T00:00:00Z",
+            "maxOccurrences": 2,
+            "commandId": "backfill-command-1"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/CreateSchedule",
+          "response": {
+            "scheduleId": "facade-hourly",
+            "revision": 1,
+            "status": 1,
+            "duplicate": false
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/TriggerSchedule",
+          "status": 503,
+          "error": {
+            "scope": "sdk",
+            "code": "TRANSPORT_ERROR",
+            "message": "response delivery was interrupted",
+            "contractVersion": "1.0.0",
+            "details": {
+              "deliveryState": "outcome_unknown"
+            }
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/TriggerSchedule",
+          "response": {
+            "scheduleId": "facade-hourly",
+            "commandId": "trigger-command-1",
+            "occurrences": [
+              {
+                "occurrenceAt": "2026-10-20T00:00:00Z",
+                "outcome": 1
+              }
+            ],
+            "duplicate": true
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/BackfillSchedule",
+          "response": {
+            "scheduleId": "facade-hourly",
+            "commandId": "backfill-command-1",
+            "occurrences": [
+              {
+                "occurrenceAt": "2026-10-19T12:00:00Z",
+                "outcome": 3,
+                "skipReason": {
+                  "code": 4
+                }
+              }
+            ],
+            "duplicate": false
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "created": {
+            "scheduleId": "facade-hourly",
+            "revision": 1,
+            "status": "active",
+            "duplicate": false
+          },
+          "trigger": {
+            "commandId": "trigger-command-1",
+            "duplicate": true,
+            "outcomes": [
+              "created"
+            ]
+          },
+          "backfill": {
+            "commandId": "backfill-command-1",
+            "duplicate": false,
+            "occurrences": [
+              {
+                "outcome": "skipped",
+                "skipCode": "already_succeeded"
+              }
+            ]
+          }
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "schedule-operations-unavailable-without-durable-scheduler",
+      "capabilityId": "durable-schedules",
+      "operation": "scheduleUnavailable",
+      "input": {
+        "scheduleId": "unavailable-schedule",
+        "triggerId": "unavailable-trigger",
+        "triggerCommandId": "unavailable-trigger-command",
+        "expectedRevision": 1,
+        "from": "2026-10-19T00:00:00Z",
+        "to": "2026-10-20T00:00:00Z",
+        "maxOccurrences": 1,
+        "backfillCommandId": "unavailable-backfill-command"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/TriggerSchedule",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "scheduleId": "unavailable-schedule",
+            "triggerId": "unavailable-trigger",
+            "commandId": "unavailable-trigger-command",
+            "expectedRevision": 1
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/BackfillSchedule",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "scheduleId": "unavailable-schedule",
+            "from": "2026-10-19T00:00:00Z",
+            "to": "2026-10-20T00:00:00Z",
+            "maxOccurrences": 1,
+            "commandId": "unavailable-backfill-command"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/TriggerSchedule",
+          "status": 503,
+          "error": {
+            "scope": "engine",
+            "code": "SCHEDULES_UNAVAILABLE",
+            "message": "durable schedule storage is not configured",
+            "contractVersion": "1.0.0",
+            "details": {
+              "deliveryState": "not_sent"
+            }
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/BackfillSchedule",
+          "status": 503,
+          "error": {
+            "scope": "engine",
+            "code": "SCHEDULES_UNAVAILABLE",
+            "message": "durable schedule storage is not configured",
+            "contractVersion": "1.0.0",
+            "details": {
+              "deliveryState": "not_sent"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "triggerCode": "SCHEDULES_UNAVAILABLE",
+          "backfillCode": "SCHEDULES_UNAVAILABLE"
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "migration-command-receipt-recovery",
+      "capabilityId": "execution-migration",
+      "operation": "migrationPlanApplyReceipt",
+      "input": {
+        "execution": {
+          "executionId": "execution-1",
+          "runId": "run-1"
+        },
+        "commandId": "migration-command-1",
+        "targetVersion": "2.0.0"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/GetInfo",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            }
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/PlanMigration",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "execution-1",
+              "runId": "run-1"
+            },
+            "targetVersion": "2.0.0",
+            "transformDigest": ""
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/ApplyMigration",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "execution-1",
+              "runId": "run-1"
+            },
+            "expectedRevision": 7,
+            "commandId": "migration-command-1",
+            "planExpiresAt": "2026-10-24T00:00:30Z",
+            "targetVersion": "2.0.0",
+            "transformDigest": "",
+            "planDigest": "sha256:plan"
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/GetMigrationReceipt",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "execution-1",
+              "runId": "run-1"
+            },
+            "commandId": "migration-command-1"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/GetInfo",
+          "response": {
+            "descriptor": {
+              "capabilities": [
+                {
+                  "id": "execution_migration.v1",
+                  "state": "HOST_CAPABILITY_STATE_AVAILABLE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/PlanMigration",
+          "response": {
+            "revision": 7,
+            "source": {
+              "workflowId": "orders",
+              "version": "1.0.0",
+              "digest": "sha256:source"
+            },
+            "target": {
+              "workflowId": "orders",
+              "version": "2.0.0",
+              "digest": "sha256:target"
+            },
+            "transformDigest": "",
+            "classification": "compatible",
+            "steps": [],
+            "waits": [],
+            "timers": [],
+            "activations": [],
+            "requiredValues": [],
+            "blockers": [],
+            "expiresAt": "2026-10-24T00:00:30Z",
+            "planDigest": "sha256:plan"
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/ApplyMigration",
+          "response": {
+            "migrationId": "migration-1",
+            "execution": {
+              "executionId": "execution-1",
+              "runId": "run-1"
+            },
+            "source": {
+              "workflowId": "orders",
+              "version": "1.0.0",
+              "digest": "sha256:source"
+            },
+            "target": {
+              "workflowId": "orders",
+              "version": "2.0.0",
+              "digest": "sha256:target"
+            },
+            "planDigest": "sha256:plan",
+            "transformId": "identity",
+            "transformVersion": 1,
+            "duplicate": false,
+            "appliedAt": "2026-10-24T00:00:00Z",
+            "appliedRevision": 8,
+            "commandId": "migration-command-1"
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/GetMigrationReceipt",
+          "response": {
+            "migrationId": "migration-1",
+            "execution": {
+              "executionId": "execution-1",
+              "runId": "run-1"
+            },
+            "source": {
+              "workflowId": "orders",
+              "version": "1.0.0",
+              "digest": "sha256:source"
+            },
+            "target": {
+              "workflowId": "orders",
+              "version": "2.0.0",
+              "digest": "sha256:target"
+            },
+            "planDigest": "sha256:plan",
+            "transformId": "identity",
+            "transformVersion": 1,
+            "duplicate": false,
+            "appliedAt": "2026-10-24T00:00:00Z",
+            "appliedRevision": 8,
+            "commandId": "migration-command-1"
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "applied": {
+            "migrationId": "migration-1",
+            "commandId": "migration-command-1",
+            "duplicate": false
+          },
+          "recovered": {
+            "migrationId": "migration-1",
+            "commandId": "migration-command-1",
+            "duplicate": false
+          }
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "migration-lost-apply-response-receipt-recovery",
+      "capabilityId": "execution-migration",
+      "operation": "migrationLostApplyResponseRecovery",
+      "input": {
+        "execution": {
+          "executionId": "execution-1",
+          "runId": "run-1"
+        },
+        "commandId": "migration-command-1",
+        "targetVersion": "2.0.0"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/GetInfo",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            }
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/PlanMigration",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "execution-1",
+              "runId": "run-1"
+            },
+            "targetVersion": "2.0.0",
+            "transformDigest": ""
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/ApplyMigration",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "execution-1",
+              "runId": "run-1"
+            },
+            "expectedRevision": 7,
+            "commandId": "migration-command-1",
+            "planExpiresAt": "2026-10-24T00:00:30Z",
+            "targetVersion": "2.0.0",
+            "transformDigest": "",
+            "planDigest": "sha256:plan"
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/GetMigrationReceipt",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "execution": {
+              "executionId": "execution-1",
+              "runId": "run-1"
+            },
+            "commandId": "migration-command-1"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/GetInfo",
+          "response": {
+            "descriptor": {
+              "capabilities": [
+                {
+                  "id": "execution_migration.v1",
+                  "state": "HOST_CAPABILITY_STATE_AVAILABLE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/PlanMigration",
+          "response": {
+            "revision": 7,
+            "source": {
+              "workflowId": "orders",
+              "version": "1.0.0",
+              "digest": "sha256:source"
+            },
+            "target": {
+              "workflowId": "orders",
+              "version": "2.0.0",
+              "digest": "sha256:target"
+            },
+            "transformDigest": "",
+            "classification": "compatible",
+            "steps": [],
+            "waits": [],
+            "timers": [],
+            "activations": [],
+            "requiredValues": [],
+            "blockers": [],
+            "expiresAt": "2026-10-24T00:00:30Z",
+            "planDigest": "sha256:plan"
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/ApplyMigration",
+          "status": 503,
+          "error": {
+            "scope": "sdk",
+            "code": "TRANSPORT_ERROR",
+            "message": "response delivery was interrupted",
+            "contractVersion": "1.0.0",
+            "details": {
+              "deliveryState": "outcome_unknown",
+              "commandId": "migration-command-1"
+            }
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/GetMigrationReceipt",
+          "response": {
+            "migrationId": "migration-1",
+            "execution": {
+              "executionId": "execution-1",
+              "runId": "run-1"
+            },
+            "source": {
+              "workflowId": "orders",
+              "version": "1.0.0",
+              "digest": "sha256:source"
+            },
+            "target": {
+              "workflowId": "orders",
+              "version": "2.0.0",
+              "digest": "sha256:target"
+            },
+            "planDigest": "sha256:plan",
+            "transformId": "identity",
+            "transformVersion": 1,
+            "duplicate": false,
+            "appliedAt": "2026-10-24T00:00:00Z",
+            "appliedRevision": 8,
+            "commandId": "migration-command-1"
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "recovered": {
+            "migrationId": "migration-1",
+            "commandId": "migration-command-1",
+            "duplicate": false,
+            "appliedRevision": 8
+          }
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "migration-unsupported-before-plan",
+      "capabilityId": "execution-migration",
+      "operation": "migrationUnsupported",
+      "input": {
+        "execution": {
+          "executionId": "execution-unsupported",
+          "runId": "run-unsupported"
+        },
+        "targetVersion": "2.0.0"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/GetInfo",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            }
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/GetInfo",
+          "response": {
+            "descriptor": {
+              "capabilities": [
+                {
+                  "id": "execution_migration.v1",
+                  "state": "HOST_CAPABILITY_STATE_UNAVAILABLE"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "scope": "engine",
+          "code": "MIGRATION_UNSUPPORTED",
+          "category": "unavailable",
+          "retryable": false
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "batch-all-typed-operations",
+      "capabilityId": "execution-control",
+      "operation": "batch",
+      "input": {
+        "selector": {
+          "workflowId": "facade-batch-orders",
+          "failedNode": "charge"
+        },
+        "action": { "type": "restart_as_new" },
+        "previewCommandId": "batch-preview-command",
+        "previewPageSize": 25,
+        "previewId": "batch-preview-1",
+        "previewDigest": "sha256:batch-preview",
+        "applyCommandId": "batch-apply-1",
+        "getCommandId": "batch-pause-1",
+        "getPageSize": 10,
+        "getCursor": "batch-items-cursor",
+        "pauseCommandId": "batch-pause-1",
+        "pauseExpectedRevision": 1,
+        "resumeCommandId": "batch-resume-1",
+        "resumeExpectedRevision": 2,
+        "cancelCommandId": "batch-cancel-1",
+        "cancelExpectedRevision": 3
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/PreviewBatch",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "selector": {
+              "workflowId": "facade-batch-orders",
+              "failedNode": "charge"
+            },
+            "action": { "type": "restart_as_new" },
+            "commandId": "batch-preview-command",
+            "pageSize": 25
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/ApplyBatch",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "previewId": "batch-preview-1",
+            "previewDigest": "sha256:batch-preview",
+            "commandId": "batch-apply-1"
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/PauseBatch",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "batchId": "batch-1",
+            "commandId": "batch-pause-1",
+            "expectedRevision": 1
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/GetBatch",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "commandId": "batch-pause-1",
+            "pageSize": 10,
+            "cursor": "batch-items-cursor"
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/ResumeBatch",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "batchId": "batch-1",
+            "commandId": "batch-resume-1",
+            "expectedRevision": 2
+          }
+        },
+        {
+          "method": "/flektor.control.v1.ControlService/CancelBatch",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "batchId": "batch-1",
+            "commandId": "batch-cancel-1",
+            "expectedRevision": 3
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/PreviewBatch",
+          "response": {
+            "previewId": "batch-preview-1",
+            "previewDigest": "sha256:batch-preview",
+            "expiresAt": "2026-10-27T00:15:00Z",
+            "total": 1,
+            "eligible": 1,
+            "ineligible": 0,
+            "items": [
+              {
+                "execution": {
+                  "executionId": "batch-execution-1",
+                  "runId": "batch-run-1"
+                },
+                "observedRevision": 9,
+                "eligible": true,
+                "reason": "eligible",
+                "action": "restart_as_new",
+                "warnings": []
+              }
+            ],
+            "nextCursor": "",
+            "visibilityLagExceeded": false
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/ApplyBatch",
+          "response": {
+            "commandId": "batch-apply-1",
+            "duplicate": false,
+            "batch": {
+              "scope": {
+                "organization": "test-org",
+                "project": "default",
+                "environment": "default"
+              },
+              "principal": "operator@example.test",
+              "batchId": "batch-1",
+              "commandId": "batch-apply-1",
+              "previewId": "batch-preview-1",
+              "previewDigest": "sha256:batch-preview",
+              "selector": {
+                "workflowId": "facade-batch-orders",
+                "failedNode": "charge"
+              },
+              "action": { "type": "restart_as_new" },
+              "state": "running",
+              "total": 1,
+              "eligible": 1,
+              "restarted": 0,
+              "skipped": 0,
+              "conflicts": 0,
+              "ineligible": 0,
+              "failed": 0,
+              "consecutiveFailures": 0,
+              "revision": 1,
+              "createdAt": "2026-10-27T00:00:00Z",
+              "updatedAt": "2026-10-27T00:00:00Z"
+            }
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/GetBatch",
+          "response": {
+            "batch": {
+              "scope": {
+                "organization": "test-org",
+                "project": "default",
+                "environment": "default"
+              },
+              "principal": "operator@example.test",
+              "batchId": "batch-1",
+              "commandId": "batch-apply-1",
+              "previewId": "batch-preview-1",
+              "previewDigest": "sha256:batch-preview",
+              "selector": {
+                "workflowId": "facade-batch-orders",
+                "failedNode": "charge"
+              },
+              "action": { "type": "restart_as_new" },
+              "state": "paused",
+              "total": 1,
+              "eligible": 1,
+              "restarted": 0,
+              "skipped": 0,
+              "conflicts": 0,
+              "ineligible": 0,
+              "failed": 0,
+              "consecutiveFailures": 0,
+              "revision": 2,
+              "createdAt": "2026-10-27T00:00:00Z",
+              "updatedAt": "2026-10-27T00:00:01Z"
+            },
+            "items": [
+              {
+                "preview": {
+                  "execution": {
+                    "executionId": "batch-execution-1",
+                    "runId": "batch-run-1"
+                  },
+                  "observedRevision": 9,
+                  "eligible": true,
+                  "reason": "eligible",
+                  "action": "restart_as_new",
+                  "warnings": []
+                },
+                "commandId": "batch-apply-1",
+                "outcome": "processing",
+                "errorCode": ""
+              }
+            ],
+            "nextCursor": "batch-items-next",
+            "commandReceipt": {
+              "commandId": "batch-pause-1",
+              "duplicate": false,
+              "batch": {
+                "scope": {
+                  "organization": "test-org",
+                  "project": "default",
+                  "environment": "default"
+                },
+                "principal": "operator@example.test",
+                "batchId": "batch-1",
+                "commandId": "batch-apply-1",
+                "previewId": "batch-preview-1",
+                "previewDigest": "sha256:batch-preview",
+                "selector": {
+                  "workflowId": "facade-batch-orders",
+                  "failedNode": "charge"
+                },
+                "action": { "type": "restart_as_new" },
+                "state": "paused",
+                "total": 1,
+                "eligible": 1,
+                "restarted": 0,
+                "skipped": 0,
+                "conflicts": 0,
+                "ineligible": 0,
+                "failed": 0,
+                "consecutiveFailures": 0,
+                "revision": 2,
+                "createdAt": "2026-10-27T00:00:00Z",
+                "updatedAt": "2026-10-27T00:00:01Z"
+              }
+            }
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/PauseBatch",
+          "response": {
+            "commandId": "batch-pause-1",
+            "duplicate": false,
+            "batch": {
+              "scope": {
+                "organization": "test-org",
+                "project": "default",
+                "environment": "default"
+              },
+              "principal": "operator@example.test",
+              "batchId": "batch-1",
+              "commandId": "batch-apply-1",
+              "previewId": "batch-preview-1",
+              "previewDigest": "sha256:batch-preview",
+              "selector": {
+                "workflowId": "facade-batch-orders",
+                "failedNode": "charge"
+              },
+              "action": { "type": "restart_as_new" },
+              "state": "paused",
+              "total": 1,
+              "eligible": 1,
+              "restarted": 0,
+              "skipped": 0,
+              "conflicts": 0,
+              "ineligible": 0,
+              "failed": 0,
+              "consecutiveFailures": 0,
+              "revision": 2,
+              "createdAt": "2026-10-27T00:00:00Z",
+              "updatedAt": "2026-10-27T00:00:01Z"
+            }
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/ResumeBatch",
+          "response": {
+            "commandId": "batch-resume-1",
+            "duplicate": false,
+            "batch": {
+              "scope": {
+                "organization": "test-org",
+                "project": "default",
+                "environment": "default"
+              },
+              "principal": "operator@example.test",
+              "batchId": "batch-1",
+              "commandId": "batch-apply-1",
+              "previewId": "batch-preview-1",
+              "previewDigest": "sha256:batch-preview",
+              "selector": {
+                "workflowId": "facade-batch-orders",
+                "failedNode": "charge"
+              },
+              "action": { "type": "restart_as_new" },
+              "state": "running",
+              "total": 1,
+              "eligible": 1,
+              "restarted": 0,
+              "skipped": 0,
+              "conflicts": 0,
+              "ineligible": 0,
+              "failed": 0,
+              "consecutiveFailures": 0,
+              "revision": 3,
+              "createdAt": "2026-10-27T00:00:00Z",
+              "updatedAt": "2026-10-27T00:00:02Z"
+            }
+          }
+        },
+        {
+          "for": "/flektor.control.v1.ControlService/CancelBatch",
+          "response": {
+            "commandId": "batch-cancel-1",
+            "duplicate": false,
+            "batch": {
+              "scope": {
+                "organization": "test-org",
+                "project": "default",
+                "environment": "default"
+              },
+              "principal": "operator@example.test",
+              "batchId": "batch-1",
+              "commandId": "batch-apply-1",
+              "previewId": "batch-preview-1",
+              "previewDigest": "sha256:batch-preview",
+              "selector": {
+                "workflowId": "facade-batch-orders",
+                "failedNode": "charge"
+              },
+              "action": { "type": "restart_as_new" },
+              "state": "cancelled",
+              "total": 1,
+              "eligible": 1,
+              "restarted": 0,
+              "skipped": 0,
+              "conflicts": 0,
+              "ineligible": 0,
+              "failed": 0,
+              "consecutiveFailures": 0,
+              "revision": 4,
+              "createdAt": "2026-10-27T00:00:00Z",
+              "updatedAt": "2026-10-27T00:00:03Z"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "preview": {
+            "previewId": "batch-preview-1",
+            "previewDigest": "sha256:batch-preview",
+            "total": 1,
+            "eligible": 1,
+            "ineligible": 0,
+            "items": [
+              {
+                "execution": {
+                  "executionId": "batch-execution-1",
+                  "runId": "batch-run-1"
+                },
+                "observedRevision": 9,
+                "eligible": true,
+                "reason": "eligible",
+                "action": "restart_as_new"
+              }
+            ]
+          },
+          "applied": {
+            "commandId": "batch-apply-1",
+            "duplicate": false,
+            "batch": {
+              "batchId": "batch-1",
+              "state": "running",
+              "revision": 1
+            }
+          },
+          "get": {
+            "batch": {
+              "batchId": "batch-1",
+              "state": "paused",
+              "revision": 2
+            },
+            "items": [
+              {
+                "outcome": "processing",
+                "errorCode": ""
+              }
+            ],
+            "nextCursor": "batch-items-next",
+            "commandReceipt": {
+              "commandId": "batch-pause-1",
+              "duplicate": false,
+              "batch": {
+                "batchId": "batch-1",
+                "state": "paused",
+                "revision": 2
+              }
+            }
+          },
+          "paused": {
+            "commandId": "batch-pause-1",
+            "duplicate": false,
+            "batch": {
+              "batchId": "batch-1",
+              "state": "paused",
+              "revision": 2
+            }
+          },
+          "resumed": {
+            "commandId": "batch-resume-1",
+            "duplicate": false,
+            "batch": {
+              "batchId": "batch-1",
+              "state": "running",
+              "revision": 3
+            }
+          },
+          "cancelled": {
+            "commandId": "batch-cancel-1",
+            "duplicate": false,
+            "batch": {
+              "batchId": "batch-1",
+              "state": "cancelled",
+              "revision": 4
+            }
+          }
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    },
+    {
+      "id": "batch-recovery-expired-preview-error",
+      "capabilityId": "execution-control",
+      "operation": "batchExpiredPreview",
+      "input": {
+        "previewId": "expired-preview",
+        "previewDigest": "sha256:expired-preview",
+        "commandId": "expired-apply-command"
+      },
+      "expectedCalls": [
+        {
+          "method": "/flektor.control.v1.ControlService/ApplyBatch",
+          "request": {
+            "scope": {
+              "organization": "test-org",
+              "project": "default",
+              "environment": "default"
+            },
+            "previewId": "expired-preview",
+            "previewDigest": "sha256:expired-preview",
+            "commandId": "expired-apply-command"
+          }
+        }
+      ],
+      "injectedResponses": [
+        {
+          "for": "/flektor.control.v1.ControlService/ApplyBatch",
+          "status": 400,
+          "error": {
+            "scope": "sdk",
+            "code": "BATCH_PREVIEW_EXPIRED",
+            "message": "batch recovery preview has expired",
+            "contractVersion": "1.0.0"
+          }
+        }
+      ],
+      "expected": {
+        "projection": {
+          "scope": "sdk",
+          "code": "BATCH_PREVIEW_EXPIRED",
+          "category": "validation",
+          "retryable": false
+        }
+      },
+      "normalizations": [],
+      "consumers": [
+        "rust",
+        "typescript"
+      ]
+    }
+  ],
+  "suiteEvidence": [
+    {
+      "language": "rust",
+      "capabilityId": "workflow-authoring-guardrails",
+      "source": "sdk/rust/tests/validation_diagnostics.rs",
+      "test": "offline_authoring_semantic_diagnostics_match_the_shared_fixture"
+    },
+    {
+      "language": "typescript",
+      "capabilityId": "workflow-authoring-guardrails",
+      "source": "sdk/typescript/scripts/check-wasm.ts",
+      "test": "for (const testCase of semanticCases)"
+    },
+    {
+      "language": "rust",
+      "capabilityId": "engine-backed-testing",
+      "source": "sdk/rust/src/test_session.rs",
+      "test": "engine_backed_session_runs_builtin_and_mocked_nodes"
+    },
+    {
+      "language": "typescript",
+      "capabilityId": "engine-backed-testing",
+      "source": "sdk/typescript/packages/sdk/src/__tests__/host.conformance.test.ts",
+      "test": "TestSession advances a TypeScript Code timer with its manual clock"
+    },
+    {
+      "language": "typescript",
+      "capabilityId": "error-envelope",
+      "source": "sdk/typescript/packages/core/src/__tests__/errors.test.ts",
+      "test": "projects every scoped catalog entry with its registered classification"
+    },
+    {
+      "language": "rust",
+      "capabilityId": "authoring-json-yaml",
+      "source": "sdk/rust/src/authoring/tests.rs",
+      "test": "example_emits_a_canonical_document_with_the_pinned_digest"
+    },
+    {
+      "language": "typescript",
+      "capabilityId": "authoring-json-yaml",
+      "source": "sdk/typescript/packages/core/src/__tests__/authoring.test.ts",
+      "test": "parses JSON and YAML without losing canonical identity"
+    },
+    {
+      "language": "rust",
+      "capabilityId": "control-streaming",
+      "source": "sdk/rust/src/client/tests.rs",
+      "test": "response_limit_stream_continues_when_total_bytes_exceed_frame_limit"
+    },
+    {
+      "language": "typescript",
+      "capabilityId": "control-streaming",
+      "source": "sdk/typescript/packages/sdk/src/__tests__/runtime-api.test.ts",
+      "test": "reconnects a scoped execution event stream after transport loss"
+    },
+    {
+      "language": "rust",
+      "capabilityId": "promise-callbacks",
+      "source": "sdk/rust/src/client/messages.rs",
+      "test": "shared_callback_corpus_projects_idempotency_and_lost_response_recovery"
+    },
+    {
+      "language": "typescript",
+      "capabilityId": "promise-callbacks",
+      "source": "sdk/typescript/packages/sdk/src/__tests__/promises.test.ts",
+      "test": "executes the shared duplicate, conflict and lost-response callback corpus"
+    },
+    {
+      "language": "rust",
+      "capabilityId": "stateless-local-host",
+      "source": "sdk/rust/src/client/tests.rs",
+      "test": "create_with_default_options_runs_stateless_and_retains_terminal_execution"
+    },
+    {
+      "language": "typescript",
+      "capabilityId": "stateless-local-host",
+      "source": "sdk/typescript/packages/sdk/src/__tests__/host.e2e.test.ts",
+      "test": "executes the shared administrative corpus against a managed Host"
+    },
+    {
+      "language": "typescript",
+      "capabilityId": "sdk-managed-loopback-host",
+      "source": "sdk/typescript/packages/sdk/src/host.test.ts",
+      "test": "starts after verifying the library identity and exposes endpoint and token"
+    },
+    {
+      "language": "rust",
+      "capabilityId": "advanced-control",
+      "source": "sdk/rust/tests/protocol/control.rs",
+      "test": "grpc_conformance_covers_scope_identity_actions_idempotency_and_stream_gaps"
+    },
+    {
+      "language": "typescript",
+      "capabilityId": "advanced-control",
+      "source": "sdk/typescript/packages/client/src/__tests__/clients.test.ts",
+      "test": "maps typed control actions, node tests, events, and restart previews"
+    },
+    {
+      "language": "rust",
+      "capabilityId": "plugin-clients",
+      "source": "sdk/rust/tests/plugin_host_neutral_interop.rs",
+      "test": "neutral_plugin_contract_round_trips_over_grpc"
+    },
+    {
+      "language": "typescript",
+      "capabilityId": "plugin-clients",
+      "source": "sdk/typescript/packages/client/src/__tests__/clients.test.ts",
+      "test": "maps plugin client operations across unary and streaming services"
+    },
+    {
+      "language": "rust",
+      "capabilityId": "durable-code-workers",
+      "source": "sdk/rust/tests/external-adapter-consumer/tests/contract.rs",
+      "test": "external_activation_adapter_runs_shared_conformance_with_call_counters"
+    },
+    {
+      "language": "typescript",
+      "capabilityId": "durable-code-workers",
+      "source": "sdk/typescript/packages/client/src/__tests__/protocol-worker.test.ts",
+      "test": "protocol worker completes, rejects stale streams, and reconnects"
+    },
+    {
+      "language": "rust",
+      "capabilityId": "plugin-protocol",
+      "source": "sdk/rust/tests/plugin_host_neutral_interop.rs",
+      "test": "neutral_plugin_contract_round_trips_over_grpc"
+    },
+    {
+      "language": "typescript",
+      "capabilityId": "plugin-protocol",
+      "source": "sdk/typescript/packages/plugin-host/src/__tests__/host.test.ts",
+      "test": "consumes the shared plugin protocol fixture without a second invoke"
+    }
+  ]
+}

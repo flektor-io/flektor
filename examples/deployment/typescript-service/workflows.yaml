@@ -1,0 +1,10 @@
+apiVersion: "1.0.0"
+workflow:
+  id: "delayed-approval"
+  entry:
+    - "wait"
+nodes:
+  - id: "wait"
+    operation: "core.delay"
+    input:
+      durationMs: 8000

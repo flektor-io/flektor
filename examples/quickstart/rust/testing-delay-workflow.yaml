@@ -1,0 +1,10 @@
+apiVersion: "1.0.0"
+workflow:
+  id: "quickstart-delay"
+  entry:
+    - "reminder"
+nodes:
+  - id: "reminder"
+    operation: "core.delay"
+    input:
+      durationMs: 5000

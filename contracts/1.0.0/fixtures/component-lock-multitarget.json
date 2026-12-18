@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "resolverVersion": "1.0.0",
+  "projectDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "runtime": {
+    "version": "1.0.0",
+    "profile": "runtime",
+    "abi": "1.0.0",
+    "contract": "1.0.0"
+  },
+  "targets": [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu"
+  ],
+  "packages": [
+    {
+      "id": "flektor-http",
+      "registry": "official",
+      "version": "1.0.0",
+      "target": "x86_64-unknown-linux-gnu",
+      "mode": "native",
+      "url": "https://registry.example.invalid/flektor-http-1.0.0-linux-x86_64.tar.zst",
+      "bytes": 1024,
+      "archiveSha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "entrypoint": "bin/flektor-http",
+      "entrypointSha256": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "descriptorDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "dependencies": [],
+      "signedMetadata": {
+        "keyId": "official-v1",
+        "payloadDigest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+        "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+      },
+      "sequence": 1,
+      "grantsDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "consentRef": "official:flektor-http@1:sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "providerAuthorities": [
+        "http.request"
+      ]
+    },
+    {
+      "id": "flektor-s3",
+      "registry": "official",
+      "version": "1.1.0",
+      "target": "aarch64-unknown-linux-gnu",
+      "mode": "native",
+      "url": "https://registry.example.invalid/flektor-s3-1.1.0-linux-aarch64.tar.zst",
+      "bytes": 2048,
+      "archiveSha256": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "entrypoint": "bin/flektor-s3",
+      "entrypointSha256": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+      "descriptorDigest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+      "dependencies": [],
+      "signedMetadata": {
+        "keyId": "official-v1",
+        "payloadDigest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+        "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+      },
+      "sequence": 1,
+      "grantsDigest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+      "consentRef": "official:flektor-s3@1:sha256:6666666666666666666666666666666666666666666666666666666666666666",
+      "providerAuthorities": [
+        "s3.transfer"
+      ]
+    },
+    {
+      "id": "flektor-http",
+      "registry": "official",
+      "version": "1.0.0",
+      "target": "aarch64-unknown-linux-gnu",
+      "mode": "native",
+      "url": "https://registry.example.invalid/flektor-http-1.0.0-linux-aarch64.tar.zst",
+      "bytes": 1024,
+      "archiveSha256": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "entrypoint": "bin/flektor-http",
+      "entrypointSha256": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "descriptorDigest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "dependencies": [],
+      "signedMetadata": {
+        "keyId": "official-v1",
+        "payloadDigest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+        "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+      },
+      "sequence": 1,
+      "grantsDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "consentRef": "official:flektor-http@1:sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "providerAuthorities": [
+        "http.request"
+      ]
+    },
+    {
+      "id": "flektor-s3",
+      "registry": "official",
+      "version": "1.1.0",
+      "target": "x86_64-unknown-linux-gnu",
+      "mode": "native",
+      "url": "https://registry.example.invalid/flektor-s3-1.1.0-linux-x86_64.tar.zst",
+      "bytes": 2048,
+      "archiveSha256": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+      "entrypoint": "bin/flektor-s3",
+      "entrypointSha256": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+      "descriptorDigest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+      "dependencies": [],
+      "signedMetadata": {
+        "keyId": "official-v1",
+        "payloadDigest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+        "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+      },
+      "sequence": 1,
+      "grantsDigest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+      "consentRef": "official:flektor-s3@1:sha256:6666666666666666666666666666666666666666666666666666666666666666",
+      "providerAuthorities": [
+        "s3.transfer"
+      ]
+    }
+  ]
+}

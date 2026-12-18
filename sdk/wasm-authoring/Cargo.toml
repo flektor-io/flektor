@@ -1,0 +1,28 @@
+[package]
+name = "flektor-sdk-wasm-authoring"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Private WebAssembly bindings for Flektor authoring utilities"
+publish = false
+
+[lib]
+name = "flektor_sdk_wasm_authoring"
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+flektor-decision-table.workspace = true
+flektor-contracts.workspace = true
+flektor-core.workspace = true
+flektor-sdk = { workspace = true, features = ["authoring", "yaml"] }
+hex.workspace = true
+serde_norway.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true

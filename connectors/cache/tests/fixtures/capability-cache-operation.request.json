@@ -1,0 +1,13 @@
+{
+  "operatorInput": {
+    "operation": "get",
+    "key": "orders:7",
+    "ttlMs": 1000
+  },
+  "capabilityRequest": {
+    "operation": "get",
+    "key": "orders:7",
+    "ttlMs": 1000
+  },
+  "generatedFields": []
+}

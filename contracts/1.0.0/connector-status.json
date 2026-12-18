@@ -1,0 +1,379 @@
+{
+  "version": "1.0.0",
+  "schemaVersion": 1,
+  "contractVersion": "1.0.0",
+  "connectors": [
+    {
+      "packageId": "flektor-http",
+      "ring": "core",
+      "status": "operational",
+      "documentation": "docs/features/18-05-http.md",
+      "evidence": [
+        "connectors/http/src/connector.rs",
+        "connectors/http/src/contract.rs",
+        "connectors/http/provider/src/provider/auth.rs",
+        "connectors/http/provider/src/provider/adapter.rs",
+        "connectors/http/provider/src/provider/mod.rs",
+        "connectors/http/provider/src/provider/settings.rs",
+        "connectors/http/provider/src/provider/tests.rs",
+        "connectors/http/provider/tests/promotion.rs"
+      ],
+      "serviceTests": [
+        "connectors/http/provider/tests/promotion.rs"
+      ],
+      "providerEvidence": [
+        "local-fake"
+      ]
+    },
+    {
+      "packageId": "flektor-sql",
+      "ring": "core",
+      "status": "operational",
+      "documentation": "docs/features/18-06-sql.md",
+      "requiredCapability": [
+        "flektor.sql.query.v1",
+        "flektor.sql.execute.v1",
+        "flektor.sql.batch.v1"
+      ],
+      "evidence": [
+        "connectors/sql/provider/src/mysql.rs",
+        "connectors/sql/provider/src/postgres.rs",
+        "connectors/sql/provider/src/provider.rs",
+        "connectors/sql/provider/src/router.rs",
+        "connectors/sql/provider/tests/mysql_promotion.rs",
+        "connectors/sql/provider/tests/promotion.rs",
+        "connectors/sql/src/config.rs",
+        "connectors/sql/src/definition.rs"
+      ],
+      "serviceTests": [
+        "connectors/sql/provider/tests/promotion.rs",
+        "connectors/sql/provider/tests/mysql_promotion.rs"
+      ],
+      "declaredOperations": [
+        "FLEKTOR.SQL:QUERY",
+        "FLEKTOR.SQL:EXECUTE",
+        "FLEKTOR.SQL:BATCH"
+      ],
+      "operations": {
+        "FLEKTOR.SQL:QUERY": "operational",
+        "FLEKTOR.SQL:EXECUTE": "operational",
+        "FLEKTOR.SQL:BATCH": "operational"
+      },
+      "providerEvidence": [
+        "real-service-ci"
+      ]
+    },
+    {
+      "packageId": "flektor-python",
+      "ring": "incubating",
+      "status": "operational",
+      "documentation": "docs/features/18-07-python.md",
+      "requiredCapability": [
+        "flektor.python.run.v1"
+      ],
+      "evidence": [
+        "connectors/python/provider/src/provider.rs",
+        "connectors/python/src/definition.rs",
+        "connectors/python/provider/src/registry.rs",
+        "connectors/python/provider/src/wasm.rs"
+      ],
+      "serviceTests": [
+        "connectors/python/provider/tests/promotion.rs"
+      ],
+      "providerEvidence": [
+        "mock-only"
+      ]
+    },
+    {
+      "packageId": "flektor-dataframe",
+      "ring": "incubating",
+      "status": "operational",
+      "documentation": "docs/features/18-03-dataframe.md",
+      "requiredCapability": [
+        "flektor.dataframe.execute.v1"
+      ],
+      "evidence": [
+        "connectors/dataframe/provider/src/polars_engine.rs",
+        "connectors/dataframe/provider/src/provider.rs",
+        "connectors/dataframe/provider/tests/promotion.rs",
+        "connectors/dataframe/src/config.rs",
+        "connectors/dataframe/src/definition.rs"
+      ],
+      "serviceTests": [
+        "connectors/dataframe/provider/tests/promotion.rs"
+      ],
+      "declaredOperations": [
+        "FLEKTOR.DATA:FRAME"
+      ],
+      "operations": {
+        "FLEKTOR.DATA:FRAME": "operational"
+      },
+      "providerEvidence": [
+        "mock-only"
+      ]
+    },
+    {
+      "packageId": "flektor-data-plane",
+      "ring": "incubating",
+      "status": "operational",
+      "documentation": "docs/features/18-14-data-plane.md",
+      "requiredCapability": [
+        "flektor.data_plane.quality.v1",
+        "flektor.data_plane.load.v1",
+        "flektor.data_plane.cdc_window.v1"
+      ],
+      "evidence": [
+        "connectors/data-plane/provider/src/lib.rs",
+        "connectors/data-plane/provider/src/postgres.rs",
+        "connectors/data-plane/provider/src/quality.rs",
+        "connectors/data-plane/src/lib.rs",
+        "connectors/data-plane/provider/tests/promotion.rs"
+      ],
+      "declaredOperations": [
+        "FLEKTOR.DATA_PLANE:QUALITY",
+        "FLEKTOR.DATA_PLANE:LOAD",
+        "FLEKTOR.DATA_PLANE:CDC_WINDOW"
+      ],
+      "operations": {
+        "FLEKTOR.DATA_PLANE:QUALITY": "operational",
+        "FLEKTOR.DATA_PLANE:LOAD": "operational",
+        "FLEKTOR.DATA_PLANE:CDC_WINDOW": "operational"
+      },
+      "serviceTests": [
+        "connectors/data-plane/provider/tests/promotion.rs"
+      ],
+      "providerEvidence": [
+        "real-service-ci"
+      ]
+    },
+    {
+      "packageId": "flektor-cache",
+      "ring": "incubating",
+      "status": "operational",
+      "documentation": "docs/features/18-01-cache.md",
+      "requiredCapability": [
+        "flektor.cache.operation.v1"
+      ],
+      "evidence": [
+        "connectors/cache/provider/src/lib.rs",
+        "connectors/cache/provider/src/redis_provider.rs",
+        "connectors/cache/provider/src/redis_provider/redis_operations.rs",
+        "connectors/cache/src/definition.rs",
+        "connectors/cache/provider/tests/promotion.rs"
+      ],
+      "declaredOperations": [
+        "FLEKTOR.CACHE:OPERATION#get",
+        "FLEKTOR.CACHE:OPERATION#set",
+        "FLEKTOR.CACHE:OPERATION#delete",
+        "FLEKTOR.CACHE:OPERATION#exists",
+        "FLEKTOR.CACHE:OPERATION#increment",
+        "FLEKTOR.CACHE:OPERATION#decrement",
+        "FLEKTOR.CACHE:OPERATION#get_counter",
+        "FLEKTOR.CACHE:OPERATION#set_if_absent",
+        "FLEKTOR.CACHE:OPERATION#compare_and_set",
+        "FLEKTOR.CACHE:OPERATION#mget",
+        "FLEKTOR.CACHE:OPERATION#mset",
+        "FLEKTOR.CACHE:OPERATION#mdelete",
+        "FLEKTOR.CACHE:OPERATION#ttl",
+        "FLEKTOR.CACHE:OPERATION#touch",
+        "FLEKTOR.CACHE:OPERATION#invalidate_namespace",
+        "FLEKTOR.CACHE:OPERATION#get_or_set",
+        "FLEKTOR.CACHE:OPERATION#CACHE",
+        "FLEKTOR.CACHE:OPERATION#cache_aside"
+      ],
+      "operations": {
+        "FLEKTOR.CACHE:OPERATION": "operational"
+      },
+      "serviceTests": [
+        "connectors/cache/provider/tests/promotion.rs"
+      ],
+      "providerEvidence": [
+        "real-service-ci"
+      ]
+    },
+    {
+      "packageId": "flektor-data-validation",
+      "ring": "incubating",
+      "status": "operational",
+      "documentation": "docs/features/18-02-data-validation.md",
+      "evidence": [
+        "connectors/data-validation/src/provider.rs",
+        "connectors/data-validation/src/validation.rs",
+        "connectors/data-validation/tests/promotion.rs"
+      ],
+      "serviceTests": [
+        "connectors/data-validation/tests/promotion.rs"
+      ],
+      "providerEvidence": [
+        "mock-only"
+      ]
+    },
+    {
+      "packageId": "flektor-decision-table",
+      "ring": "incubating",
+      "status": "operational",
+      "documentation": "docs/features/18-04-decision-table.md",
+      "evidence": [
+        "connectors/decision-table/src/provider.rs",
+        "connectors/decision-table/src/evaluation.rs",
+        "connectors/decision-table/src/definition.rs"
+      ],
+      "serviceTests": [
+        "connectors/decision-table/tests/promotion.rs"
+      ],
+      "providerEvidence": [
+        "mock-only"
+      ]
+    },
+    {
+      "packageId": "flektor-shell",
+      "ring": "incubating",
+      "status": "operational",
+      "documentation": "docs/features/18-08-shell.md",
+      "requiredCapability": [
+        "flektor.shell.run.v1"
+      ],
+      "evidence": [
+        "connectors/shell/provider/src/lib.rs",
+        "connectors/shell/provider/src/profile.rs",
+        "connectors/shell/provider/src/runner.rs",
+        "connectors/shell/provider/tests/promotion.rs",
+        "connectors/shell/src/lib.rs"
+      ],
+      "serviceTests": [
+        "connectors/shell/provider/tests/promotion.rs"
+      ],
+      "providerEvidence": [
+        "local-fake"
+      ]
+    },
+    {
+      "packageId": "flektor-docker",
+      "ring": "incubating",
+      "status": "operational",
+      "documentation": "docs/features/18-09-docker.md",
+      "requiredCapability": [
+        "flektor.docker.run.v1"
+      ],
+      "evidence": [
+        "connectors/docker/provider/src/lib.rs",
+        "connectors/docker/provider/src/engine.rs",
+        "connectors/docker/provider/src/profile.rs",
+        "connectors/docker/provider/src/runner.rs",
+        "connectors/docker/provider/src/secrets.rs",
+        "connectors/docker/provider/tests/promotion.rs",
+        "connectors/docker/src/lib.rs"
+      ],
+      "serviceTests": [
+        "connectors/docker/provider/tests/promotion.rs"
+      ],
+      "providerEvidence": [
+        "real-service-ci"
+      ]
+    },
+    {
+      "packageId": "flektor-kubernetes",
+      "ring": "incubating",
+      "status": "operational",
+      "documentation": "docs/features/18-10-kubernetes.md",
+      "requiredCapability": [
+        "flektor.kubernetes.run.v1"
+      ],
+      "evidence": [
+        "connectors/kubernetes/provider/src/client.rs",
+        "connectors/kubernetes/provider/src/lib.rs",
+        "connectors/kubernetes/provider/src/profile.rs",
+        "connectors/kubernetes/provider/src/runner.rs",
+        "connectors/kubernetes/provider/tests/promotion.rs",
+        "connectors/kubernetes/src/lib.rs"
+      ],
+      "serviceTests": [
+        "connectors/kubernetes/provider/tests/promotion.rs"
+      ],
+      "providerEvidence": [
+        "local-fake",
+        "real-service-ci"
+      ]
+    },
+    {
+      "packageId": "flektor-ssh",
+      "ring": "incubating",
+      "status": "operational",
+      "documentation": "docs/features/18-11-ssh-sftp.md",
+      "evidence": [
+        "connectors/ssh/src/lib.rs",
+        "connectors/ssh/provider/src/lib.rs",
+        "connectors/ssh/provider/src/profile.rs",
+        "connectors/ssh/provider/src/client.rs",
+        "connectors/ssh/provider/src/runner.rs",
+        "connectors/ssh/provider/tests/promotion.rs"
+      ],
+      "serviceTests": [
+        "connectors/ssh/provider/tests/promotion.rs"
+      ],
+      "providerEvidence": [
+        "local-fake"
+      ]
+    },
+    {
+      "packageId": "flektor-s3",
+      "ring": "incubating",
+      "status": "operational",
+      "documentation": "docs/features/18-12-s3.md",
+      "evidence": [
+        "connectors/s3/provider/src/provider/adapter.rs",
+        "connectors/s3/provider/src/provider/mod.rs",
+        "connectors/s3/provider/tests/promotion.rs"
+      ],
+      "serviceTests": [
+        "connectors/s3/provider/tests/promotion.rs"
+      ],
+      "providerEvidence": [
+        "local-fake"
+      ]
+    },
+    {
+      "packageId": "flektor-reconcile",
+      "ring": "incubating",
+      "status": "operational",
+      "documentation": "docs/features/18-15-reconcile.md",
+      "evidence": [
+        "connectors/reconcile/src/provider.rs",
+        "connectors/reconcile/src/contract.rs",
+        "connectors/reconcile/src/definition.rs",
+        "connectors/reconcile/tests/promotion.rs"
+      ],
+      "serviceTests": [
+        "connectors/reconcile/tests/promotion.rs"
+      ],
+      "providerEvidence": [
+        "mock-only"
+      ]
+    },
+    {
+      "packageId": "flektor-messaging",
+      "ring": "incubating",
+      "status": "operational",
+      "documentation": "docs/features/18-18-messaging.md",
+      "evidence": [
+        "connectors/messaging/provider/src/lib.rs",
+        "connectors/messaging/provider/src/kafka.rs",
+        "connectors/messaging/provider/src/kafka/consume.rs",
+        "connectors/messaging/provider/src/amqp.rs",
+        "connectors/messaging/provider/src/sqs.rs",
+        "connectors/messaging/provider/src/claim_check.rs",
+        "connectors/messaging/provider/src/payload.rs",
+        "connectors/messaging/src/lib.rs",
+        "connectors/messaging/provider/tests/kafka_conformance.rs",
+        "connectors/messaging/provider/tests/promotion.rs"
+      ],
+      "serviceTests": [
+        "connectors/messaging/provider/tests/kafka_conformance.rs",
+        "connectors/messaging/provider/tests/promotion.rs"
+      ],
+      "providerEvidence": [
+        "real-service-ci"
+      ]
+    }
+  ]
+}

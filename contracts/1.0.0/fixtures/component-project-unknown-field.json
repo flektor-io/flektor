@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "runtime": { "version": "1.0.0", "profile": "runtime" },
+  "packages": [],
+  "executionPolicy": "isolated",
+  "permissions": {},
+  "executablePath": "./untrusted"
+}

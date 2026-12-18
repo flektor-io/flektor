@@ -1,0 +1,565 @@
+// Reference resolver copied from c76ccb205c49fdd56b41ddc8d603dbca69f18f1b for differential tests only.
+
+#![allow(dead_code)] // The complete baseline is retained only for differential comparisons.
+
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use semver::{Version, VersionReq};
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::plugin_manager::project::{
+    ComponentLock, ComponentLockPackage, ComponentLockRuntime, ComponentProject,
+    ComponentSignedMetadata, LockedArtifactMode,
+};
+use crate::plugin_manager::{
+    ComponentExecutionPolicy, ConsentPlatform, NormalizedPluginPermissions, PluginArtifact,
+    PluginArtifactLane, PluginConsentKey, PluginConsentStore, PluginError, PluginIndexEntry,
+    PluginPackageType, PluginPermissions, VerifiedPluginIndex,
+};
+
+#[derive(Clone, Debug)]
+pub struct ComponentConsentRequest {
+    pub registry: String,
+    pub key: PluginConsentKey,
+    pub grants_digest: String,
+    pub consent_ref: String,
+    pub package_id: String,
+    pub version: String,
+    pub target: String,
+    pub permissions: PluginPermissions,
+}
+
+#[derive(Clone, Debug)]
+pub struct ComponentResolution {
+    pub lock: ComponentLock,
+    pub consent_requests: Vec<ComponentConsentRequest>,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ComponentResolver;
+
+#[derive(Clone)]
+struct SelectedPackage {
+    registry: String,
+    index: VerifiedPluginIndex,
+    entry: PluginIndexEntry,
+    artifact: PluginArtifact,
+}
+
+#[derive(Clone)]
+struct PendingPackage {
+    package_id: String,
+    requirement: VersionReq,
+    registry: String,
+    required_type: Option<PluginPackageType>,
+}
+
+#[derive(Clone)]
+enum ResolutionStep {
+    Package(PendingPackage),
+    Complete(String),
+}
+
+struct ResolverContext<'a> {
+    project: &'a ComponentProject,
+    target: &'a str,
+    indexes: &'a [VerifiedPluginIndex],
+    engine_version: &'a Version,
+    protocol_version: &'a Version,
+    grants: &'a NormalizedPluginPermissions,
+}
+
+struct ResolverState {
+    pending: Vec<ResolutionStep>,
+    selected: BTreeMap<String, SelectedPackage>,
+    active: BTreeSet<String>,
+}
+
+impl ComponentResolver {
+    pub fn resolve(
+        project: &ComponentProject,
+        targets: &[String],
+        indexes: &[VerifiedPluginIndex],
+        consent_store: &PluginConsentStore,
+        engine_version: &str,
+        protocol_version: &str,
+    ) -> Result<ComponentResolution, PluginError> {
+        project.validate()?;
+        let has_local_packages = !project.packages.is_empty()
+            || project
+                .adapters
+                .iter()
+                .any(|adapter| adapter.package.is_some());
+        if targets.is_empty() || indexes.is_empty() || !has_local_packages {
+            return Err(PluginError::Invalid(
+                "component resolution requires packages, targets, and verified registries".into(),
+            ));
+        }
+        let engine = Version::parse(engine_version)
+            .map_err(|_| PluginError::Invalid("engine version is invalid".into()))?;
+        let protocol = Version::parse(protocol_version)
+            .map_err(|_| PluginError::Invalid("protocol version is invalid".into()))?;
+        let mut unique_targets = BTreeSet::new();
+        if targets.iter().any(|target| {
+            ComponentProject::validate_identifier(target, "component target").is_err()
+                || !unique_targets.insert(target.as_str())
+        }) {
+            return Err(PluginError::Invalid(
+                "component targets must be unique valid identifiers".into(),
+            ));
+        }
+        let mut unique_registries = BTreeSet::new();
+        if indexes
+            .iter()
+            .any(|index| !unique_registries.insert(index.registry_id()))
+        {
+            return Err(PluginError::Invalid(
+                "component resolution received duplicate registries".into(),
+            ));
+        }
+
+        let granted_permissions = project.permissions.as_plugin_permissions().normalized()?;
+        let project_permission_digest = project
+            .permissions
+            .as_plugin_permissions()
+            .normalized_hash()?;
+        let mut lock_packages = Vec::new();
+        let mut consent_requests = Vec::new();
+
+        for target in targets {
+            let selected = Self::select_for_target(
+                project,
+                target,
+                indexes,
+                &engine,
+                &protocol,
+                &granted_permissions,
+            )?;
+            Self::validate_adapter_packages(project, &selected)?;
+            for package in selected.values() {
+                let version = Version::parse(&package.entry.version).map_err(|_| {
+                    PluginError::Invalid("registry package version is invalid".into())
+                })?;
+                let grants_digest = project.grants_digest(&package.entry.package_id, target)?;
+                let consent_ref = ComponentLock::consent_reference(
+                    &package.registry,
+                    &package.entry.package_id,
+                    version.major,
+                    &project_permission_digest,
+                    target,
+                    project.runtime.profile,
+                    &grants_digest,
+                );
+                let key = PluginConsentKey::new(
+                    package.entry.package_id.as_str(),
+                    version.major,
+                    project_permission_digest.as_str(),
+                )?;
+                let has_consent = consent_store
+                    .find_component_grants(
+                        &package.registry,
+                        &key,
+                        &grants_digest,
+                        ConsentPlatform::current(),
+                    )?
+                    .is_some();
+                if !has_consent {
+                    consent_requests.push(ComponentConsentRequest {
+                        registry: package.registry.clone(),
+                        key,
+                        grants_digest: grants_digest.clone(),
+                        consent_ref: consent_ref.clone(),
+                        package_id: package.entry.package_id.clone(),
+                        version: package.entry.version.clone(),
+                        target: target.clone(),
+                        permissions: package.artifact.permissions.clone(),
+                    });
+                }
+                let dependencies = package
+                    .entry
+                    .metadata
+                    .dependencies
+                    .iter()
+                    .map(|dependency| {
+                        selected
+                            .get(&dependency.package_id)
+                            .map(|selected| {
+                                format!(
+                                    "{}@{}#{}",
+                                    selected.entry.package_id, selected.entry.version, target
+                                )
+                            })
+                            .ok_or_else(|| PluginError::PackageUnavailable {
+                                package_id: dependency.package_id.clone(),
+                            })
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                let signed_metadata = ComponentSignedMetadata {
+                    key_id: package.index.signed_by().to_owned(),
+                    payload_digest: package.index.payload_digest().to_owned(),
+                    signature: STANDARD.encode(package.index.signature_bytes()),
+                };
+                lock_packages.push(ComponentLockPackage {
+                    id: package.entry.package_id.clone(),
+                    registry: package.registry.clone(),
+                    version: package.entry.version.clone(),
+                    target: target.clone(),
+                    mode: match package.artifact.lane {
+                        PluginArtifactLane::Native => LockedArtifactMode::Native,
+                        PluginArtifactLane::Wasm => LockedArtifactMode::Wasm,
+                    },
+                    url: package.artifact.download_url.clone(),
+                    bytes: package.artifact.compressed_size,
+                    archive_sha256: package.artifact.sha256.clone(),
+                    entrypoint: package.artifact.executable_path.clone(),
+                    entrypoint_sha256: package.artifact.executable_sha256.clone(),
+                    descriptor_digest: package.artifact.operator_descriptors_digest.clone(),
+                    dependencies,
+                    signed_metadata,
+                    sequence: package.index.index().sequence,
+                    grants_digest,
+                    consent_ref,
+                    provider_authorities: package
+                        .entry
+                        .metadata
+                        .adapter_descriptor
+                        .as_ref()
+                        .map_or_else(
+                            || package.artifact.capabilities.clone(),
+                            |descriptor| descriptor.authorities.clone(),
+                        ),
+                    adapter_descriptor: package.entry.metadata.adapter_descriptor.clone(),
+                });
+            }
+        }
+
+        let lock = ComponentLock {
+            schema_version: 1,
+            resolver_version: env!("CARGO_PKG_VERSION").into(),
+            project_digest: project.digest()?,
+            runtime: ComponentLockRuntime {
+                version: project.runtime.version.clone(),
+                profile: project.runtime.profile,
+                abi: project.runtime.version.clone(),
+                contract: project.runtime.version.clone(),
+            },
+            targets: targets.to_vec(),
+            packages: lock_packages,
+        };
+        lock.validate()?;
+        consent_requests.sort_by(|left, right| {
+            left.target
+                .cmp(&right.target)
+                .then_with(|| left.package_id.cmp(&right.package_id))
+        });
+        Ok(ComponentResolution {
+            lock,
+            consent_requests,
+        })
+    }
+
+    fn select_for_target(
+        project: &ComponentProject,
+        target: &str,
+        indexes: &[VerifiedPluginIndex],
+        engine_version: &Version,
+        protocol_version: &Version,
+        grants: &NormalizedPluginPermissions,
+    ) -> Result<BTreeMap<String, SelectedPackage>, PluginError> {
+        let mut pending = project
+            .packages
+            .iter()
+            .map(|request| {
+                Ok(PendingPackage {
+                    package_id: request.id.clone(),
+                    requirement: VersionReq::parse(&request.version).map_err(|_| {
+                        PluginError::Invalid("component version requirement is invalid".into())
+                    })?,
+                    registry: request.registry.as_deref().unwrap_or("official").to_owned(),
+                    required_type: None,
+                })
+            })
+            .collect::<Result<Vec<_>, PluginError>>()?;
+        pending.extend(
+            project
+                .adapters
+                .iter()
+                .filter_map(|adapter| {
+                    adapter.package.as_ref().map(|request| {
+                        Ok(PendingPackage {
+                            package_id: request.id.clone(),
+                            requirement: VersionReq::parse(&request.version).map_err(|_| {
+                                PluginError::Invalid(
+                                    "component version requirement is invalid".into(),
+                                )
+                            })?,
+                            registry: request.registry.as_deref().unwrap_or("official").to_owned(),
+                            required_type: Some(PluginPackageType::Adapter),
+                        })
+                    })
+                })
+                .collect::<Result<Vec<_>, PluginError>>()?,
+        );
+        let mut pending = pending
+            .into_iter()
+            .map(ResolutionStep::Package)
+            .collect::<Vec<_>>();
+        pending.reverse();
+        let context = ResolverContext {
+            project,
+            target,
+            indexes,
+            engine_version,
+            protocol_version,
+            grants,
+        };
+        Self::resolve_pending(
+            &context,
+            ResolverState {
+                pending,
+                selected: BTreeMap::new(),
+                active: BTreeSet::new(),
+            },
+        )
+    }
+
+    fn resolve_pending(
+        context: &ResolverContext<'_>,
+        mut state: ResolverState,
+    ) -> Result<BTreeMap<String, SelectedPackage>, PluginError> {
+        let Some(step) = state.pending.pop() else {
+            return Ok(state.selected);
+        };
+        let request = match step {
+            ResolutionStep::Complete(package_id) => {
+                state.active.remove(&package_id);
+                return Self::resolve_pending(context, state);
+            }
+            ResolutionStep::Package(request) => request,
+        };
+        if let Some(existing) = state.selected.get(&request.package_id) {
+            let version = Version::parse(&existing.entry.version)
+                .map_err(|_| PluginError::Invalid("registry package version is invalid".into()))?;
+            if existing.registry != request.registry || !request.requirement.matches(&version) {
+                return Err(PluginError::Invalid(
+                    "component dependency version or registry requirements conflict".into(),
+                ));
+            }
+            if request
+                .required_type
+                .is_some_and(|required| existing.entry.metadata.package_type != required)
+            {
+                return Err(PluginError::Invalid(
+                    "adapter package must have adapter package type".into(),
+                ));
+            }
+            if state.active.contains(&request.package_id) {
+                return Err(PluginError::Invalid(
+                    "component dependencies contain a cycle".into(),
+                ));
+            }
+            return Self::resolve_pending(context, state);
+        }
+
+        let candidates = Self::select_candidates(
+            &request,
+            context.target,
+            context.indexes,
+            context.engine_version,
+            context.protocol_version,
+            context.project.execution_policy,
+            context.grants,
+        )?;
+        let mut last_error = None;
+        for candidate in candidates {
+            let package_id = candidate.entry.package_id.clone();
+            let mut candidate_pending = state.pending.clone();
+            candidate_pending.push(ResolutionStep::Complete(package_id.clone()));
+            for dependency in candidate.entry.metadata.dependencies.iter().rev() {
+                let requirement =
+                    VersionReq::parse(&dependency.version_compatibility).map_err(|_| {
+                        PluginError::Invalid(
+                            "component dependency version requirement is invalid".into(),
+                        )
+                    })?;
+                candidate_pending.push(ResolutionStep::Package(PendingPackage {
+                    package_id: dependency.package_id.clone(),
+                    requirement,
+                    registry: candidate.registry.clone(),
+                    required_type: None,
+                }));
+            }
+            let mut candidate_selected = state.selected.clone();
+            candidate_selected.insert(package_id.clone(), candidate);
+            let mut candidate_active = state.active.clone();
+            candidate_active.insert(package_id);
+            match Self::resolve_pending(
+                context,
+                ResolverState {
+                    pending: candidate_pending,
+                    selected: candidate_selected,
+                    active: candidate_active,
+                },
+            ) {
+                Ok(resolved) => return Ok(resolved),
+                Err(error) => last_error = Some(error),
+            }
+        }
+        Err(match last_error {
+            Some(error) => error,
+            None => PluginError::PackageUnavailable {
+                package_id: request.package_id,
+            },
+        })
+    }
+
+    fn select_candidates(
+        request: &PendingPackage,
+        target: &str,
+        indexes: &[VerifiedPluginIndex],
+        engine_version: &Version,
+        protocol_version: &Version,
+        execution_policy: ComponentExecutionPolicy,
+        grants: &NormalizedPluginPermissions,
+    ) -> Result<Vec<SelectedPackage>, PluginError> {
+        let mut candidates = Vec::new();
+        for index in indexes {
+            if index.registry_id() != request.registry {
+                continue;
+            }
+            for entry in &index.index().packages {
+                if entry.package_id != request.package_id {
+                    continue;
+                }
+                let version = Version::parse(&entry.version).map_err(|_| {
+                    PluginError::Invalid("registry package version is invalid".into())
+                })?;
+                if !request.requirement.matches(&version)
+                    || request
+                        .required_type
+                        .is_some_and(|required| entry.metadata.package_type != required)
+                    || !Self::compatible(&entry.engine_compatibility, engine_version)?
+                    || !Self::compatible(&entry.protocol_compatibility, protocol_version)?
+                    || !Self::compatible(&entry.metadata.abi_compatibility, engine_version)?
+                    || !Self::compatible(&entry.metadata.contract_compatibility, protocol_version)?
+                {
+                    continue;
+                }
+                let mut artifacts = entry.artifacts.iter().filter(|artifact| {
+                    (artifact.target_triple.as_deref() == Some(target)
+                        || (artifact.lane == PluginArtifactLane::Wasm
+                            && artifact.target_triple.is_none()))
+                        && artifact.profile == execution_policy
+                });
+                let Some(artifact) = artifacts.next() else {
+                    continue;
+                };
+                if artifacts.next().is_some() {
+                    return Err(PluginError::AmbiguousArtifact {
+                        package_id: entry.package_id.clone(),
+                    });
+                }
+                Self::validate_permissions(
+                    &entry.package_id,
+                    target,
+                    &artifact.permissions,
+                    grants,
+                )?;
+                candidates.push((version, index, entry, artifact));
+            }
+        }
+        candidates.sort_by(|left, right| right.0.cmp(&left.0));
+        if candidates.is_empty() {
+            return Err(PluginError::PackageUnavailable {
+                package_id: request.package_id.clone(),
+            });
+        }
+        Ok(candidates
+            .into_iter()
+            .map(|(_, index, entry, artifact)| SelectedPackage {
+                registry: request.registry.clone(),
+                index: index.clone(),
+                entry: entry.clone(),
+                artifact: artifact.clone(),
+            })
+            .collect())
+    }
+
+    fn validate_adapter_packages(
+        project: &ComponentProject,
+        selected: &BTreeMap<String, SelectedPackage>,
+    ) -> Result<(), PluginError> {
+        for adapter in &project.adapters {
+            let Some(request) = &adapter.package else {
+                continue;
+            };
+            let package =
+                selected
+                    .get(&request.id)
+                    .ok_or_else(|| PluginError::PackageUnavailable {
+                        package_id: request.id.clone(),
+                    })?;
+            if package.entry.metadata.package_type != PluginPackageType::Adapter
+                || package
+                    .entry
+                    .metadata
+                    .adapter_descriptor
+                    .as_ref()
+                    .is_none_or(|descriptor| {
+                        adapter.bindings.iter().any(|binding| {
+                            !descriptor
+                                .authorities
+                                .iter()
+                                .any(|authority| authority == binding.as_str())
+                        })
+                    })
+            {
+                return Err(PluginError::Invalid(
+                    "adapter package does not declare its bound authorities".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn compatible(requirement: &str, version: &Version) -> Result<bool, PluginError> {
+        VersionReq::parse(requirement)
+            .map(|requirement| requirement.matches(version))
+            .map_err(|_| PluginError::Invalid("registry compatibility range is invalid".into()))
+    }
+
+    fn validate_permissions(
+        package_id: &str,
+        target: &str,
+        required: &PluginPermissions,
+        grants: &NormalizedPluginPermissions,
+    ) -> Result<(), PluginError> {
+        let required = required.normalized()?;
+        let all_granted = required
+            .network
+            .iter()
+            .all(|item| grants.network.contains(item))
+            && required
+                .filesystem_read
+                .iter()
+                .all(|item| grants.filesystem_read.contains(item))
+            && required
+                .filesystem_write
+                .iter()
+                .all(|item| grants.filesystem_write.contains(item))
+            && required
+                .environment
+                .iter()
+                .all(|item| grants.environment.contains(item))
+            && required
+                .secrets
+                .iter()
+                .all(|item| grants.secrets.contains(item))
+            && (!required.subprocess || grants.subprocess);
+        if !all_granted {
+            return Err(PluginError::Invalid(format!(
+                "component {package_id} requires grants absent from target {target}"
+            )));
+        }
+        Ok(())
+    }
+}

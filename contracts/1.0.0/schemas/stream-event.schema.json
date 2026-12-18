@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/stream-event.schema.json",
+  "title": "Flektor Stream Event",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "streamId"],
+      "properties": { "type": { "const": "opened" }, "streamId": { "type": "string", "minLength": 1 } }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "sequence", "payload"],
+      "properties": { "type": { "const": "item" }, "sequence": { "type": "integer", "minimum": 0 }, "payload": {} }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "sequence"],
+      "properties": { "type": { "const": "completed" }, "sequence": { "type": "integer", "minimum": 0 } }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "error"],
+      "properties": { "type": { "const": "error" }, "error": { "$ref": "port-error.schema.json" } }
+    }
+  ]
+}

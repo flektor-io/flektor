@@ -1,0 +1,39 @@
+{
+  "name": "@flektor-io/authoring",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Experimental library tools for authoring and evaluating Flektor workflows",
+  "license": "MIT",
+  "repository": "https://github.com/flektor-io/flektor",
+  "homepage": "https://github.com/flektor-io/flektor",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "dist"
+  ],
+  "scripts": {
+    "build": "bun ../../scripts/generate-authoring-data.ts && bunx --no-install --bun tsdown",
+    "test": "bun ../../scripts/generate-authoring-data.ts --check && bun test --preload ../../scripts/test-engine-wasm-preload.ts",
+    "typecheck": "bunx --no-install --bun tsc -p tsconfig.json",
+    "baseline:ollama": "bun scripts/ollama-baseline.ts"
+  },
+  "dependencies": {
+    "@flektor-io/kernel": "^0.1.0",
+    "@flektor-io/sdk": "^0.1.0",
+    "ajv": "^8.20.0"
+  },
+  "devDependencies": {
+    "@flektor-io/types": "workspace:*"
+  }
+}

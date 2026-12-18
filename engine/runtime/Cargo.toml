@@ -1,0 +1,61 @@
+[package]
+name = "flektor-runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Deterministic workflow runtime, adapters, and durable coordination for Flektor"
+autobins = false
+
+[features]
+default = []
+testing = ["flektor-contracts/testing"]
+memory-diagnostics = []
+protocol = ["flektor-contracts/protocol", "flektor-core/protocol"]
+bindings = []
+metrics = ["dep:metrics", "flektor-contracts/metrics"]
+campaign-metrics = ["flektor-contracts/campaign-metrics"]
+egress = ["flektor-contracts/egress-policy"]
+schedules-tz = ["dep:chrono-tz"]
+node-cache-compression = ["dep:zstd"]
+
+[lib]
+doctest = false
+[dependencies]
+flektor-core = { workspace = true, default-features = false, features = ["full"] }
+flektor-contracts = { workspace = true, features = ["egress-policy"] }
+flektor-plugin-sdk.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+chrono-tz = { workspace = true, optional = true }
+futures.workspace = true
+hashlink.workspace = true
+hex.workspace = true
+metrics = { workspace = true, optional = true }
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+zstd = { workspace = true, optional = true }
+thiserror.workspace = true
+tracing.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio-util.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { workspace = true, features = ["fs", "io-util", "net", "process", "rt", "sync", "time"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+chrono = { workspace = true, features = ["wasmbind"] }
+
+[dev-dependencies]
+flektor-contracts = { workspace = true, features = ["testing"] }
+proptest.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "time", "test-util"] }
+
+[lints]
+workspace = true

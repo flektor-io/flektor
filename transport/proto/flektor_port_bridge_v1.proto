@@ -1,0 +1,225 @@
+syntax = "proto3";
+
+package flektor.port_bridge.v1;
+
+import "google/protobuf/empty.proto";
+
+service PortBridgeService {
+  rpc Invoke (PortRequest) returns (PortReply);
+  rpc TransferBlob (stream BlobTransferCommand) returns (stream BlobTransferEvent);
+  rpc BeginBlobTransfer (BlobTransferStart) returns (BlobTransferSession);
+  rpc UploadBlobChunk (BlobTransferChunk) returns (BlobTransferAck);
+  rpc DownloadBlobChunk (BlobTransferChunkRequest) returns (BlobTransferChunk);
+  rpc CompleteBlobTransfer (BlobTransferComplete) returns (BlobTransferResult);
+  rpc AbortBlobTransfer (BlobTransferAbort) returns (google.protobuf.Empty);
+  rpc OpenStream (stream PortStreamCommand) returns (stream PortStreamEvent);
+  rpc Capabilities (CapabilitiesRequest) returns (CapabilitiesResponse);
+  rpc Health (HealthRequest) returns (HealthResponse);
+}
+
+message CallContext {
+  string request_id = 1;
+  string correlation_id = 2;
+  string idempotency_key = 3;
+  uint32 attempt = 4;
+  uint64 deadline_at = 5;
+  bytes trace_context_json = 6;
+  bytes principal_json = 7;
+  bytes baggage_json = 8;
+  bytes metadata_json = 9;
+}
+
+message PortRequest {
+  string version = 1;
+  string call_id = 2;
+  string port = 3;
+  string operation = 4;
+  bytes args_json = 5;
+  CallContext context = 6;
+}
+
+message PortReply {
+  oneof outcome {
+    bytes payload_json = 1;
+    PortError error = 2;
+  }
+}
+
+enum BlobTransferDirection {
+  BLOB_TRANSFER_DIRECTION_UPLOAD = 0;
+  BLOB_TRANSFER_DIRECTION_DOWNLOAD = 1;
+}
+
+message BlobTransferStart {
+  CallContext context = 1;
+  string transfer_id = 2;
+  BlobTransferDirection direction = 3;
+  string hash = 4;
+  uint64 total_size = 5;
+  string location = 6;
+  string content_type = 7;
+  uint32 schema_version = 8;
+  uint32 chunk_size = 9;
+  uint64 after_sequence = 10;
+}
+
+message BlobTransferSession {
+  string transfer_id = 1;
+  bool accepted = 2;
+  string hash = 3;
+  uint64 total_size = 4;
+  string location = 5;
+  string content_type = 6;
+  uint32 schema_version = 7;
+  uint32 chunk_size = 8;
+  uint64 credit_bytes = 9;
+  string message = 10;
+  uint64 next_sequence = 11;
+  uint64 received_bytes = 12;
+}
+
+message BlobTransferChunk {
+  string transfer_id = 1;
+  uint64 sequence = 2;
+  uint64 offset = 3;
+  bytes payload = 4;
+  string chunk_hash = 5;
+}
+
+message BlobTransferChunkRequest {
+  string transfer_id = 1;
+  uint64 sequence = 2;
+  uint32 max_bytes = 3;
+}
+
+message BlobTransferAck {
+  string transfer_id = 1;
+  uint64 highest_contiguous_sequence = 2;
+  uint64 received_bytes = 3;
+  uint64 credit_bytes = 4;
+  bool complete = 5;
+  string message = 6;
+}
+
+message BlobTransferComplete {
+  string transfer_id = 1;
+  uint64 final_size = 2;
+  string final_hash = 3;
+}
+
+message BlobTransferResult {
+  bool accepted = 1;
+  string hash = 2;
+  uint64 size = 3;
+  string location = 4;
+  string content_type = 5;
+  uint32 schema_version = 6;
+  string message = 7;
+  string transfer_id = 8;
+}
+
+message BlobTransferAbort {
+  string transfer_id = 1;
+  string reason = 2;
+  bool retryable = 3;
+}
+
+message BlobTransferCommand {
+  oneof command {
+    BlobTransferStart start = 1;
+    BlobTransferChunk chunk = 2;
+    BlobTransferCredit credit = 3;
+    StreamAck ack = 4;
+    BlobTransferComplete complete = 5;
+    BlobTransferAbort abort = 6;
+  }
+}
+
+message BlobTransferCredit {
+  uint64 credit_bytes = 1;
+}
+
+message BlobTransferEvent {
+  oneof event {
+    BlobTransferSession session = 1;
+    BlobTransferAck ack = 2;
+    BlobTransferChunk chunk = 3;
+    BlobTransferResult completed = 4;
+    PortError error = 5;
+  }
+}
+
+message PortError {
+  string code = 1;
+  string message = 2;
+  string kind = 3;
+  bool retryable = 4;
+  bool terminal = 5;
+  bytes details_json = 6;
+  string correlation_id = 7;
+}
+
+message PortStreamCommand {
+  oneof command {
+    StreamOpen open = 1;
+    StreamCredit credit = 2;
+    StreamAck ack = 3;
+    StreamCancel cancel = 4;
+    google.protobuf.Empty close = 5;
+  }
+}
+
+message StreamOpen {
+  PortRequest request = 1;
+  uint64 after_sequence = 2;
+  uint32 initial_credit = 3;
+}
+
+message StreamCredit {
+  uint32 amount = 1;
+}
+
+message StreamAck {
+  uint64 sequence = 1;
+}
+
+message StreamCancel {
+  string reason = 1;
+}
+
+message PortStreamEvent {
+  oneof event {
+    StreamOpened opened = 1;
+    StreamItem item = 2;
+    StreamCompleted completed = 3;
+    PortError error = 4;
+  }
+}
+
+message StreamOpened {
+  string stream_id = 1;
+}
+
+message StreamItem {
+  uint64 sequence = 1;
+  bytes payload_json = 2;
+}
+
+message StreamCompleted {
+  uint64 sequence = 1;
+}
+
+message CapabilitiesRequest {}
+
+message CapabilitiesResponse {
+  repeated string port = 1;
+  repeated string capability = 2;
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  bool ok = 1;
+  string status = 2;
+  string reason = 3;
+}

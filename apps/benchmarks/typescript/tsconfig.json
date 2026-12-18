@@ -1,0 +1,8 @@
+{
+  "extends": "../../../sdk/typescript/tsconfig.base.json",
+  "include": ["./decision-load.ts"],
+  "compilerOptions": {
+    "typeRoots": ["../../../sdk/typescript/node_modules/@types"],
+    "allowImportingTsExtensions": true
+  }
+}

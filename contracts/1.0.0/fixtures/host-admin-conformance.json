@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "commands": [
+    {
+      "operation": "pause",
+      "commandId": "host-admin-shared-pause",
+      "expectedRevision": 0,
+      "reason": "shared admin conformance"
+    },
+    {
+      "operation": "resume",
+      "commandId": "host-admin-shared-resume",
+      "expectedRevision": 1,
+      "reason": "shared admin conformance"
+    },
+    {
+      "operation": "drain",
+      "commandId": "host-admin-shared-drain",
+      "expectedRevision": 2,
+      "deadlineMs": 1000,
+      "reason": "shared admin conformance"
+    }
+  ],
+  "retryCommandIndex": 0,
+  "expected": {
+    "initialAdmissionPaused": false,
+    "initialAdmissionRevision": 0,
+    "appliedState": "APPLIED",
+    "appliedRevisions": [1, 2, 3],
+    "finalAdmissionPaused": true,
+    "finalAdmissionRevision": 3
+  }
+}

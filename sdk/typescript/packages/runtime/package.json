@@ -1,0 +1,63 @@
+{
+  "name": "@flektor-io/runtime",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./adapter-composition": {
+      "types": "./dist/adapter-composition.d.ts",
+      "import": "./dist/adapter-composition.js",
+      "require": "./dist/adapter-composition.cjs"
+    },
+    "./bridge": {
+      "types": "./dist/bridge.d.ts",
+      "import": "./dist/bridge.js",
+      "require": "./dist/bridge.cjs"
+    },
+    "./dispatcher": {
+      "types": "./dist/dispatcher.d.ts",
+      "import": "./dist/dispatcher.js",
+      "require": "./dist/dispatcher.cjs"
+    },
+    "./execution-backend": {
+      "types": "./dist/execution-backend.d.ts",
+      "import": "./dist/execution-backend.js",
+      "require": "./dist/execution-backend.cjs"
+    },
+    "./lifecycle": {
+      "types": "./dist/lifecycle.d.ts",
+      "import": "./dist/lifecycle.js",
+      "require": "./dist/lifecycle.cjs"
+    },
+    "./rust-port-adapters": {
+      "types": "./dist/rust-port-adapters.d.ts",
+      "import": "./dist/rust-port-adapters.js",
+      "require": "./dist/rust-port-adapters.cjs"
+    },
+    "./workflow-registry": {
+      "types": "./dist/workflow-registry.d.ts",
+      "import": "./dist/workflow-registry.js",
+      "require": "./dist/workflow-registry.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "bunx --no-install --bun tsdown",
+    "test": "bun test --preload ../../scripts/test-engine-preload.ts",
+    "typecheck": "bunx --no-install --bun tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@flektor-io/code": "workspace:*",
+    "@flektor-io/contracts": "workspace:*",
+    "@flektor-io/core": "workspace:*",
+    "@flektor-io/types": "workspace:*"
+  }
+}

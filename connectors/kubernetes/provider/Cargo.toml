@@ -1,0 +1,54 @@
+[package]
+name = "flektor-connector-kubernetes-provider"
+version.workspace = true
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/flektor-io/flektor"
+description = "Host-owned Kubernetes provider for Flektor"
+publish = false
+[features]
+default = []
+kubernetes = [
+    "dep:base64",
+    "dep:flektor-host",
+    "dep:flektor-kubernetes",
+    "dep:flektor-host",
+    "dep:flektor-contracts",
+    "dep:reqwest",
+    "dep:rustls",
+    "dep:serde_norway",
+]
+[dependencies]
+base64 = { workspace = true, optional = true }
+flektor-host = { workspace = true, optional = true, features = ["external-execution", "plugin-host"] }
+flektor-plugin-sdk.workspace = true
+flektor-contracts = { workspace = true, features = ["egress"], optional = true }
+async-trait = "0.1"
+flektor-kubernetes = { workspace = true, features = ["kubernetes"], optional = true }
+reqwest = { workspace = true, optional = true }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+serde.workspace = true
+serde_norway = { workspace = true, optional = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, default-features = false, features = ["macros", "rt", "time"] }
+url.workspace = true
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flektor-host = { workspace = true, optional = true, features = ["plugin-host"] }
+[dev-dependencies]
+flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+tokio = { workspace = true, features = ["io-util", "net"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+[lints]
+workspace = true
+
+[[test]]
+name = "promotion"
+path = "tests/promotion.rs"
+required-features = ["kubernetes"]
+
+
+[[bin]]
+name = "flektor-kubernetes-sidecar"
+path = "src/bin/sidecar.rs"
+required-features = ["kubernetes"]

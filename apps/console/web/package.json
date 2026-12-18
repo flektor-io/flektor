@@ -1,0 +1,30 @@
+{
+  "name": "@flektor-io/console-web",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "bun run build && playwright test",
+    "check:a11y": "bun run build && playwright test e2e/accessibility.spec.ts",
+    "check:reproducible": "bun scripts/check-reproducible.ts",
+    "check:supply-chain": "python3 ../../../scripts/internal/generate_console_supply_chain.py --check"
+  },
+  "dependencies": {
+    "preact": "11.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "name": "nominal-blocking-all-registry-formulas",
+      "formula": [
+        "little_law_poisson_margin",
+        "memory_budget_per_session",
+        "claim_lease_rtt_margin",
+        "idle_wait_latency_budget",
+        "batch_amortization_latency_bound",
+        "distinct_workflow_cache_floor",
+        "conflict_failure_budget",
+        "telemetry_overhead_budget",
+        "result_reservation_start_delay",
+        "node_timeout_service_p999"
+      ],
+      "inputs": {
+        "rate_per_minute": 60,
+        "mean_s": 1,
+        "std_s": 0.1,
+        "service_kind": "blocking",
+        "cores": 4,
+        "memory_mib": 1024,
+        "cpu_ms_per_workflow": 10,
+        "bytes_per_inflight": 128,
+        "distinct_workflows": 3,
+        "start_delay_p999_ms": 2000,
+        "commit_cost_ms": 5,
+        "latency_budget_ms": 500,
+        "storage_rtt_p999_ms": 20,
+        "cas_conflict_probability": 0.2,
+        "cas_failure_budget": 0.01,
+        "span_cost_us": 100,
+        "spans_per_second": 5000
+      },
+      "expected": {
+        "worker.concurrency": {"status": "ready", "value": 5, "formula": "little_law_poisson_margin"},
+        "sessions.maxResultSessions": {"status": "ready", "value": 16, "formula": "memory_budget_per_session"},
+        "worker.claimLeaseMs": {"status": "ready", "value": 1000, "formula": "claim_lease_rtt_margin"},
+        "worker.idleReceiveWaitMs": {"status": "ready", "value": 25, "formula": "idle_wait_latency_budget"},
+        "worker.receiveBatchSize": {"status": "ready", "value": 1, "formula": "batch_amortization_latency_bound"},
+        "workflowCompilerCapacity": {"status": "ready", "value": 3, "formula": "distinct_workflow_cache_floor"},
+        "validatedDocumentCapacity": {"status": "ready", "value": 3, "formula": "distinct_workflow_cache_floor"},
+        "casRetryPolicy.maxAttempts": {"status": "ready", "value": 3, "formula": "conflict_failure_budget"},
+        "telemetry.spans.sampleRateBasisPoints": {"status": "ready", "value": 400, "formula": "telemetry_overhead_budget"},
+        "resultReservationMs": {"status": "ready", "value": 4000, "formula": "result_reservation_start_delay"},
+        "workflow.nodeTimeoutMs": {"status": "ready", "value": 1964, "formula": "node_timeout_service_p999"}
+      }
+    },
+    {
+      "name": "zero-standard-deviation",
+      "formula": [
+        "little_law_poisson_margin",
+        "memory_budget_per_session",
+        "result_reservation_start_delay",
+        "node_timeout_service_p999"
+      ],
+      "inputs": {
+        "rate_per_minute": 60,
+        "mean_s": 0.25,
+        "std_s": 0,
+        "service_kind": "timer",
+        "cores": 4,
+        "memory_mib": 1024
+      },
+      "expected": {
+        "worker.concurrency": {"status": "ready", "value": 4, "formula": "little_law_poisson_margin"},
+        "sessions.maxResultSessions": {"status": "ready", "value": 16, "formula": "memory_budget_per_session"},
+        "resultReservationMs": {"status": "ready", "value": 10000, "formula": "result_reservation_start_delay"},
+        "workflow.nodeTimeoutMs": {"status": "ready", "value": 375, "formula": "node_timeout_service_p999"}
+      }
+    },
+    {
+      "name": "high-coefficient-of-variation-confirmed",
+      "formula": ["little_law_poisson_margin"],
+      "inputs": {
+        "rate_per_minute": 60,
+        "mean_s": 1,
+        "std_s": 0.5,
+        "service_kind": "timer",
+        "cores": 4,
+        "memory_mib": 1024,
+        "confirm_high_cv": true
+      },
+      "expected": {
+        "worker.concurrency": {"status": "ready", "value": 4, "formula": "little_law_poisson_margin"}
+      }
+    },
+    {
+      "name": "memory-budget-below-registry-maximum",
+      "formula": ["memory_budget_per_session"],
+      "inputs": {
+        "rate_per_minute": 100,
+        "mean_s": 40,
+        "std_s": 0,
+        "service_kind": "blocking",
+        "cores": 4,
+        "memory_mib": 64,
+        "bytes_per_inflight": 1048576
+      },
+      "expected": {
+        "sessions.maxResultSessions": {"status": "no_fit", "value": null, "formula": "memory_budget_per_session"}
+      }
+    },
+    {
+      "name": "hard-runtime-and-memory-limits",
+      "formula": ["little_law_poisson_margin", "memory_budget_per_session"],
+      "inputs": {
+        "rate_per_minute": 1000000,
+        "mean_s": 1000,
+        "std_s": 0,
+        "service_kind": "timer",
+        "cores": 4,
+        "memory_mib": 64,
+        "bytes_per_inflight": 1024
+      },
+      "expected": {
+        "worker.concurrency": {"status": "no_fit", "value": null, "formula": "little_law_poisson_margin"},
+        "sessions.maxResultSessions": {"status": "no_fit", "value": null, "formula": "memory_budget_per_session"}
+      }
+    }
+  ]
+}

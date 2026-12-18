@@ -1,0 +1,225 @@
+[package]
+name = "flektor-sdk"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Rust authoring and replay SDK for Flektor"
+documentation = "https://docs.rs/flektor-sdk"
+keywords = ["workflow", "orchestration", "runtime", "sdk"]
+categories = ["asynchronous", "development-tools"]
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+include = [
+    "/src/*",
+    "/src/**/*",
+    "/tests/*",
+    "/tests/**/*",
+    "/examples/*",
+    "/examples/**/*",
+]
+[features]
+default = ["authoring"]
+full = ["flektor-core/full"]
+decimal = ["flektor-core/decimal"]
+authoring = ["full", "remote-url", "schedules-tz", "yaml"]
+kernel = ["flektor-core/kernel"]
+kernel-bindings = ["kernel", "flektor-core/kernel-bindings"]
+runtime = ["authoring", "host", "protocol", "egress", "plugin-manager", "node-cache-compression", "dep:flektor-runtime"]
+server = ["runtime", "flektor-host/ingress-http"]
+client = ["authoring", "protocol"]
+testing = ["runtime", "flektor-contracts/testing", "flektor-runtime/testing", "flektor-host/testing"]
+host = ["dep:flektor-host", "dep:sysinfo", "flektor-host/host"]
+secret-env = ["runtime", "flektor-host/secret-env"]
+secret-file = ["runtime", "flektor-host/secret-file"]
+code = ["runtime", "flektor-host/code"]
+plugins = ["runtime", "plugin-host", "plugin-manager"]
+json-schema-derive = ["flektor-plugin-sdk/json-schema-derive"]
+plugin-host = ["flektor-host/plugin-host"]
+plugin-manager = ["flektor-host/plugin-manager"]
+protocol = ["dep:flektor-host", "dep:flektor-runtime", "flektor-host/protocol", "flektor-contracts/protocol", "flektor-core/protocol", "flektor-runtime/protocol", "flektor-plugin-sdk/protocol", "dep:axum", "dep:prost", "dep:prost-types", "dep:reqwest", "dep:serde_path_to_error", "dep:tonic", "tonic/tls-ring", "tonic/tls-webpki-roots", "dep:tokio-stream", "dep:tower"]
+egress = ["flektor-contracts/egress-policy", "flektor-contracts/http-egress", "dep:reqwest", "dep:rustls", "flektor-runtime?/egress", "flektor-host?/egress"]
+remote-url = ["flektor-contracts/remote-url", "flektor-core/remote-url"]
+schedules-tz = ["flektor-runtime?/schedules-tz"]
+node-cache-compression = ["flektor-runtime/node-cache-compression"]
+yaml = ["dep:serde_norway", "flektor-contracts/yaml", "flektor-host?/yaml", "flektor-core/yaml"]
+metrics = ["dep:metrics", "flektor-core/metrics", "flektor-contracts/metrics", "flektor-runtime?/metrics"]
+campaign-metrics = ["flektor-contracts/campaign-metrics", "flektor-runtime?/campaign-metrics"]
+postgres = ["runtime", "flektor-host/postgres", "flektor-host/postgres-promises"]
+memory-diagnostics = ["runtime", "flektor-host/memory-diagnostics"]
+[lib]
+name = "flektor_sdk"
+crate-type = ["rlib", "cdylib"]
+[dependencies]
+flektor-host = { workspace = true, optional = true }
+flektor-core = { workspace = true, features = ["full"] }
+flektor-contracts = { workspace = true, features = ["egress-policy"] }
+flektor-plugin-sdk = { workspace = true, features = ["json-schema"] }
+flektor-runtime = { workspace = true, optional = true }
+async-trait.workspace = true
+base64.workspace = true
+chrono.workspace = true
+futures.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_norway = { workspace = true, optional = true }
+sha2.workspace = true
+thiserror.workspace = true
+tempfile = { workspace = true, optional = true }
+tracing.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio-util.workspace = true
+tower = { workspace = true, optional = true }
+url.workspace = true
+uuid.workspace = true
+axum = { workspace = true, optional = true }
+prost = { workspace = true, optional = true }
+prost-types = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+serde_path_to_error = { workspace = true, optional = true }
+semver.workspace = true
+sysinfo = { workspace = true, optional = true }
+tokio-stream = { workspace = true, optional = true, features = ["net", "sync"] }
+tonic = { workspace = true, optional = true }
+metrics = { workspace = true, optional = true }
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rustls = { workspace = true, optional = true }
+ring.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "macros", "net", "process", "rt", "sync", "time"] }
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { workspace = true, features = ["wasm_js"] }
+getrandom_02 = { workspace = true, features = ["js"] }
+uuid = { version = "1", features = ["v4", "js"] }
+[dev-dependencies]
+async-trait.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+proptest.workspace = true
+reqwest.workspace = true
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+tempfile = "3"
+testcontainers-modules = { version = "0.15.0", features = ["postgres"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "net"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+tokio-stream = { workspace = true, features = ["net"] }
+tower.workspace = true
+tonic.workspace = true
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = "0.3.80"
+[lints]
+workspace = true
+
+[[example]]
+name = "playground"
+path = "examples/playground.rs"
+required-features = ["testing"]
+
+
+[[test]]
+name = "public_surface"
+path = "tests/public_surface.rs"
+
+
+[[test]]
+name = "workflow_language"
+path = "tests/workflow_language.rs"
+required-features = ["runtime"]
+
+
+[[test]]
+name = "engine_core_prelude"
+path = "tests/engine_core_prelude.rs"
+required-features = ["host"]
+
+
+[[test]]
+name = "plugin_host_neutral_interop"
+path = "tests/plugin_host_neutral_interop.rs"
+required-features = ["plugin-host"]
+
+
+[[test]]
+name = "plugin_trust"
+path = "tests/plugin_trust.rs"
+required-features = ["plugin-manager"]
+
+
+[[test]]
+name = "protocol_control"
+path = "tests/protocol/control.rs"
+required-features = ["protocol"]
+
+
+[[test]]
+name = "protocol_grpc"
+path = "tests/protocol/grpc.rs"
+required-features = ["protocol"]
+
+
+[[test]]
+name = "transport_limits"
+path = "tests/protocol/transport_limits.rs"
+required-features = ["protocol"]
+
+
+[[test]]
+name = "protocol_embedded_host"
+path = "tests/protocol/embedded_host.rs"
+required-features = ["protocol", "testing"]
+
+
+[[test]]
+name = "compat_matrix"
+path = "tests/compat_matrix/main.rs"
+required-features = ["protocol", "postgres", "code", "kernel-bindings", "testing"]
+
+
+[[test]]
+name = "message_control"
+path = "tests/message_control.rs"
+required-features = ["code", "protocol", "postgres", "testing"]
+
+
+[[test]]
+name = "consumer_extensibility"
+path = "tests/consumer_extensibility.rs"
+required-features = ["code", "protocol", "postgres", "testing"]
+
+
+[[test]]
+name = "kernel_conformance"
+path = "tests/kernel_conformance.rs"
+required-features = ["testing"]
+
+
+[[test]]
+name = "host_status_credit"
+path = "tests/host_status_credit.rs"
+required-features = ["protocol"]
+
+
+[[test]]
+name = "application_runtime_expressions"
+path = "tests/application_runtime_expressions.rs"
+required-features = ["protocol"]
+
+
+[[test]]
+name = "campaign_metrics"
+path = "tests/campaign_metrics.rs"
+required-features = ["testing"]
+
+
+[[test]]
+name = "migration_live_host"
+path = "tests/migration_live_host.rs"
+required-features = ["protocol"]
+
+
+[[test]]
+name = "process_scope"
+path = "tests/process_scope.rs"
+required-features = ["runtime"]

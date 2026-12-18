@@ -1,0 +1,16 @@
+[package]
+name = "flektor-app-component-runner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Managed Wasmtime process for verified Flektor components"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+flektor-host = { workspace = true, features = ["plugin-wasm", "plugin-host"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

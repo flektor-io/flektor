@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "profile": "decimal-formula-output-v1",
+  "cases": [
+    {
+      "name": "exact-safe-decimal-number",
+      "input": "1.25",
+      "output": 1.25,
+      "canonicalJson": "1.25"
+    },
+    {
+      "name": "unsafe-integral-result-as-string",
+      "input": "9007199254740993",
+      "output": "9007199254740993",
+      "canonicalJson": "\"9007199254740993\""
+    },
+    {
+      "name": "forced-decimal-string",
+      "input": "1.25",
+      "as": "string",
+      "output": "1.25",
+      "canonicalJson": "\"1.25\""
+    }
+  ]
+}

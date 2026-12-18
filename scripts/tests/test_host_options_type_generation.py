@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/internal"))
+
+from generate_host_options_types import HostOptionsTypeGenerator, LANGUAGES, SCHEMA, SECTIONS
+from generated_scopes import ScopeSelector
+from regen_affected import RegenPlan
+
+
+class HostOptionsTypeGenerationTests(unittest.TestCase):
+    @staticmethod
+    def host_options_section_surfaces() -> dict[str, set[str]]:
+        rust = (ROOT / "sdk/rust/src/client/mod.rs").read_text(encoding="utf-8")
+        rust = rust.split("pub struct HostOptions {", 1)[1].split("\n}", 1)[0]
+        rust_sections = set(re.findall(r"pub (\w+):", rust))
+        rust_sections.discard("cas_retry")
+        rust_sections.add("casRetry")
+
+        typescript = (ROOT / "sdk/typescript/packages/sdk/src/runtime-api.ts").read_text(
+            encoding="utf-8"
+        )
+        typescript = typescript.split("export type HostOptions = {", 1)[1].split("\n};", 1)[0]
+        typescript_sections = set(
+            re.findall(r"^\s+readonly\s+(\w+)\??:", typescript, re.MULTILINE)
+        )
+        return {
+            "rust": rust_sections & set(SECTIONS),
+            "typescript": typescript_sections & set(SECTIONS),
+        }
+
+    def test_inventory_matches_schema_and_active_sdk_surfaces(self) -> None:
+        schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+        generator = HostOptionsTypeGenerator(schema)
+        inventory = generator.inventory()
+        outputs = {path.name: content for path, content in generator.outputs().items()}
+        expected_fields = {
+            path.rsplit(".", 1)[-1].removesuffix("[]")
+            for section, paths in inventory["keys"].items()
+            for path in paths
+            if path != section
+        }
+        actual_fields = set(
+            re.findall(
+                r"^\s*readonly\s+([A-Za-z_$][\w$]*)\??:",
+                outputs["host-options-types.generated.ts"],
+                re.MULTILINE,
+            )
+        ) - {"path", "minimum", "maximum"}
+
+        self.assertEqual(inventory["sections"], list(SECTIONS))
+        self.assertEqual(LANGUAGES, ("typescript",))
+        self.assertEqual(inventory["languages"], {"typescript": inventory["keys"]})
+        for language, sections in self.host_options_section_surfaces().items():
+            self.assertEqual(set(SECTIONS), sections, language)
+        all_keys = {path for section in inventory["keys"].values() for path in section}
+        self.assertTrue(set(inventory["registryKeys"]).issubset(all_keys))
+        self.assertEqual(actual_fields, expected_fields)
+
+    def test_generator_emits_closed_security_types_and_range_constraints(self) -> None:
+        schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+        outputs = HostOptionsTypeGenerator(schema).outputs()
+        rendered = {path.name: content for path, content in outputs.items()}
+        typescript = rendered["host-options-types.generated.ts"]
+
+        self.assertIn("readonly [key: string]: never", typescript)
+        self.assertIn("HOST_OPTIONS_RANGE_CONSTRAINTS", typescript)
+        self.assertIn('path: "worker.concurrency"', typescript)
+        self.assertIn(
+            'export type AdminRole = "workflow_user" | "tenant_operator" | "migration_operator" | "host_administrator";',
+            typescript,
+        )
+        self.assertFalse(any("python" in name or "go" in name or "kotlin" in name for name in rendered))
+
+    def test_changed_host_options_schema_selects_type_and_contract_scopes(self) -> None:
+        scopes = ScopeSelector.from_paths(
+            ("contracts/1.0.0/schemas/host-options.schema.json",)
+        )
+        self.assertEqual(scopes, ("contracts", "host-options-types", "schemas"))
+
+    def test_changed_renderer_selects_host_options_type_scope(self) -> None:
+        scopes = ScopeSelector.from_paths(
+            ("scripts/internal/host_options_type_renderers.py",)
+        )
+        self.assertEqual(scopes, ("host-options-types",))
+
+    def test_host_options_type_scope_runs_sdk_feature_check(self) -> None:
+        steps = RegenPlan(ROOT, ("host-options-types",)).steps()
+        self.assertIn(
+            ("./scripts/check.sh", "sdk-features"),
+            [step.arguments for step in steps],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,981 @@
+{
+  "documents": [
+    {
+      "name": "minimal",
+      "structurallyValid": true,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "minimal",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ]
+      }
+    },
+    {
+      "name": "try-with-finally",
+      "structurallyValid": true,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "try-with-finally",
+          "entry": [
+            "cleanup-scope"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "cleanup-scope",
+            "operation": "try",
+            "input": {
+              "body": [
+                {
+                  "id": "work",
+                  "operation": "core.mapping"
+                }
+              ],
+              "compensate": [
+                {
+                  "for": "work",
+                  "with": {
+                    "id": "undo",
+                    "operation": "core.mapping"
+                  }
+                }
+              ],
+              "finally": [
+                {
+                  "id": "cleanup",
+                  "operation": "core.mapping"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "flow-control",
+      "structurallyValid": true,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "flow-control",
+          "entry": [
+            "start"
+          ],
+          "invocationTriggers": [
+            {
+              "id": "orders",
+              "source": {
+                "source": "event",
+                "name": "order.created"
+              },
+              "target": {
+                "type": "workflowRun",
+                "workflowId": "flow-control",
+                "version": "1.0.0"
+              },
+              "input": {
+                "expression": "literal",
+                "value": {}
+              },
+              "idempotency": {
+                "expression": "path",
+                "value": "$.id"
+              },
+              "flowControl": {
+                "singleton": {
+                  "key": "@event.customerId",
+                  "mode": "cancel",
+                  "reason": "newer order supersedes the active order"
+                }
+              }
+            }
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "flowControl": {
+              "concurrency": {
+                "key": "@event.customerId",
+                "limit": 10,
+                "scope": "trigger"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "flow-control-debounce-and-batch",
+      "structurallyValid": false,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "invalid-flow-control",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "flowControl": {
+              "debounce": {
+                "periodMs": 30000,
+                "timeoutMs": 90000
+              },
+              "batch": {
+                "size": 5
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "all-optional-shapes",
+      "structurallyValid": true,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "complete",
+          "entry": [
+            "start"
+          ],
+          "name": "Complete workflow",
+          "inputSchema": {
+            "type": "object"
+          },
+          "sensitiveData": [
+            "token"
+          ],
+          "completionPolicy": "all_completed",
+          "responseNode": "start",
+          "outputMode": "json",
+          "metricsPolicy": {
+            "builtIn": { "node.queueWait": true }
+          },
+          "runtimeProfile": {
+            "profileId": "default",
+            "version": {
+              "kind": "pinned",
+              "value": 7
+            },
+            "namespace": "payments"
+          },
+          "placement": {
+            "requiredLabels": {
+              "region": "us-east"
+            },
+            "requiredCapabilities": [
+              "network"
+            ],
+            "requiredPorts": [
+              "http"
+            ],
+            "forbiddenLabels": {
+              "tier": "spot"
+            },
+            "scope": "tenant-a",
+            "locality": "remote"
+          },
+          "queue": "payments",
+          "decisionBudgetMs": 5000,
+          "onBudgetExhausted": {
+            "mode": "TERMINATE",
+            "output": {
+              "timedOut": true
+            }
+          },
+          "trace": {
+            "captureFailedAttemptInputs": true,
+            "attributes": {
+              "sample": true
+            }
+          },
+          "invocationTriggers": [
+            {
+              "id": "cancel-order",
+              "source": {
+                "source": "event",
+                "name": "order.cancelled",
+                "predicate": null
+              },
+              "target": {
+                "type": "workflowRun",
+                "workflowId": "complete",
+                "version": "1.0.0",
+                "scope": null
+              },
+              "key": null,
+              "input": {
+                "expression": "path",
+                "value": "$.payload"
+              },
+              "idempotency": {
+                "expression": "path",
+                "value": "$.request_id"
+              },
+              "cancelOn": {
+                "event": "order.cancelled",
+                "match": {
+                  "$eq": [
+                    "@event.state",
+                    "cancelled"
+                  ]
+                },
+                "timeoutMs": 60000
+              },
+              "cancelPrevious": {
+                "scope": "orders",
+                "graceMs": 100
+              }
+            }
+          ]
+        },
+        "consts": [
+          {
+            "BASE_URL": "https://example.test"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "hermetic": true,
+            "input": {
+              "url": "@consts.BASE_URL"
+            },
+            "timeout": 1000,
+            "retries": {
+              "maxAttempts": 3,
+              "backoffMs": 50,
+              "maxBackoffMs": 500,
+              "backoffMultiplier": 2,
+              "retryOn": {
+                "httpStatuses": [
+                  429,
+                  503
+                ],
+                "errorCodes": [
+                  "transient"
+                ]
+              },
+              "onMaxAttempts": "pause",
+              "maxNextDelayMs": 1000,
+              "expirationMs": 10000,
+              "nonRetryable": [
+                "EXECUTION_CONFLICT",
+                "category:conflict"
+              ],
+              "retryIf": {
+                "$eq": [
+                  "@error.code",
+                  "NODE_FAILED"
+                ]
+              }
+            },
+            "cache": {
+              "key": "orders",
+              "ttlSeconds": 60,
+              "condition": "fresh"
+            },
+            "circuitBreaker": {
+              "group": "payments",
+              "threshold": 5,
+              "openForMs": 30000
+            },
+            "compensateWith": "rollback",
+            "onFailure": "continue",
+            "onSkip": "mark_success",
+            "repeat": {
+              "mode": "while",
+              "condition": {
+                "ready": true
+              },
+              "intervalMs": 100,
+              "backoffMultiplier": 1.5,
+              "maxIntervalMs": 1000,
+              "limit": 3,
+              "onLimit": "complete",
+              "jitter": 0.1
+            },
+            "precondition": {
+              "enabled": true
+            },
+            "outputSchema": {
+              "type": "object"
+            },
+            "placement": {
+              "locality": "local"
+            },
+            "trace": {
+              "name": "orders"
+            },
+            "simulation": {
+              "forceFailure": false,
+              "failureMessage": "simulated",
+              "latencyMs": 1
+            }
+          }
+        ],
+        "edges": [
+          {
+            "from": "start",
+            "to": "start",
+            "when": {
+              "$eq": [
+                1,
+                1
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "explicit-null-optionals",
+      "structurallyValid": true,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "nullable",
+          "entry": [
+            "start"
+          ],
+          "name": null,
+          "inputSchema": null,
+          "sensitiveData": null,
+          "completionPolicy": null,
+          "responseNode": null,
+          "outputMode": null,
+          "metricsPolicy": null,
+          "runtimeProfile": null,
+          "placement": null,
+          "queue": null,
+          "decisionBudgetMs": null,
+          "onBudgetExhausted": null,
+          "trace": null
+        },
+        "consts": null,
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "input": null,
+            "timeout": null,
+            "retries": null,
+            "cache": null,
+            "circuitBreaker": null,
+            "compensateWith": null,
+            "onFailure": null,
+            "onSkip": null,
+            "repeat": null,
+            "precondition": null,
+            "outputSchema": null,
+            "placement": null,
+            "trace": null,
+            "simulation": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown-root-field",
+      "structurallyValid": false,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "invalid",
+          "entry": []
+        },
+        "nodes": [],
+        "unknown": true
+      }
+    },
+    {
+      "name": "unknown-workflow-field",
+      "structurallyValid": false,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "invalid",
+          "entry": [],
+          "unknown": true
+        },
+        "nodes": []
+      }
+    },
+    {
+      "name": "unknown-node-field",
+      "structurallyValid": false,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "invalid",
+          "entry": []
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "unknown": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown-condition-field",
+      "structurallyValid": false,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "invalid",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "edges": [
+              {
+                "from": "start",
+                "to": "start",
+                "unknown": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown-policy-field",
+      "structurallyValid": false,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "invalid",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "retries": {
+              "maxAttempts": 2,
+              "backoffMs": 1,
+              "unknown": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-tag",
+      "structurallyValid": false,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "invalid",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping",
+            "onSkip": "invalid"
+          }
+        ]
+      }
+    },
+    {
+      "name": "missing-workflow-entry",
+      "structurallyValid": false,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "invalid"
+        },
+        "nodes": []
+      }
+    },
+    {
+      "name": "empty-workflow-id",
+      "structurallyValid": true,
+      "semanticCodes": [
+        "missing_workflow_id"
+      ],
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty-entry",
+      "structurallyValid": true,
+      "semanticCodes": [
+        "missing_entry"
+      ],
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "empty-entry",
+          "entry": []
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown-entry",
+      "structurallyValid": true,
+      "semanticCodes": [
+        "unknown_entry"
+      ],
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "unknown-entry",
+          "entry": [
+            "missing"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ]
+      }
+    },
+    {
+      "name": "duplicate-node-id",
+      "structurallyValid": true,
+      "semanticCodes": [
+        "duplicate_node_id"
+      ],
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "duplicate",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          },
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ]
+      }
+    },
+    {
+      "name": "batch-trigger",
+      "structurallyValid": true,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "batched-orders",
+          "entry": [
+            "start"
+          ],
+          "invocationTriggers": [
+            {
+              "id": "orders",
+              "source": {
+                "source": "event",
+                "name": "order.created"
+              },
+              "target": {
+                "type": "workflowRun",
+                "workflowId": "batched-orders",
+                "version": "1.0.0"
+              },
+              "input": {
+                "expression": "literal",
+                "value": {}
+              },
+              "idempotency": {
+                "expression": "literal",
+                "value": "batch"
+              },
+              "batch": {
+                "maxSize": 10,
+                "timeoutMs": 5000
+              }
+            }
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ]
+      }
+    },
+    {
+      "name": "batch-trigger-with-cancel-on",
+      "structurallyValid": true,
+      "semanticCodes": [
+        "invalid_document"
+      ],
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "invalid-batch",
+          "entry": [
+            "start"
+          ],
+          "invocationTriggers": [
+            {
+              "id": "orders",
+              "source": {
+                "source": "event",
+                "name": "order.created"
+              },
+              "target": {
+                "type": "workflowRun",
+                "workflowId": "invalid-batch",
+                "version": "1.0.0"
+              },
+              "input": {
+                "expression": "literal",
+                "value": {}
+              },
+              "idempotency": {
+                "expression": "literal",
+                "value": "batch"
+              },
+              "cancelOn": {
+                "event": "order.cancelled",
+                "timeoutMs": 1000
+              },
+              "batch": {
+                "maxSize": 2,
+                "timeoutMs": 1000
+              }
+            }
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ]
+      }
+    },
+    {
+      "name": "for-each-cartesian-matrix",
+      "structurallyValid": true,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "for-each-cartesian-matrix",
+          "entry": [
+            "matrix"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "matrix",
+            "operation": "for_each",
+            "input": {
+              "combinations": {
+                "mode": "cartesian",
+                "dimensions": [
+                  [
+                    "us-east",
+                    "us-west",
+                    "eu-west"
+                  ],
+                  [
+                    "small",
+                    "large",
+                    "xlarge",
+                    "gpu"
+                  ]
+                ]
+              },
+              "as": "item",
+              "max_concurrency": 4,
+              "body": [
+                {
+                  "id": "work",
+                  "operation": "core.mapping"
+                }
+              ],
+              "aggregate": {
+                "mode": "pick",
+                "source": "results",
+                "index": 0
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "for-each-list-combinations",
+      "structurallyValid": true,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "for-each-list-combinations",
+          "entry": [
+            "matrix"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "matrix",
+            "operation": "for_each",
+            "input": {
+              "combinations": {
+                "mode": "list",
+                "input": [
+                  [
+                    "red",
+                    1
+                  ],
+                  [
+                    "blue",
+                    2
+                  ],
+                  [
+                    "green",
+                    3
+                  ]
+                ]
+              },
+              "as": "item",
+              "max_concurrency": 3,
+              "body": [
+                {
+                  "id": "work",
+                  "operation": "core.mapping"
+                }
+              ],
+              "aggregate": {
+                "mode": "concat",
+                "source": "results"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "for-each-aggregate-modes",
+      "structurallyValid": true,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "for-each-aggregate-modes",
+          "entry": [
+            "concat"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "concat",
+            "operation": "for_each",
+            "input": {
+              "items": [
+                [
+                  1
+                ],
+                [
+                  2
+                ]
+              ],
+              "as": "item",
+              "max_concurrency": 2,
+              "body": [
+                {
+                  "id": "work",
+                  "operation": "core.mapping"
+                }
+              ],
+              "aggregate": {
+                "mode": "concat",
+                "source": "results"
+              }
+            }
+          },
+          {
+            "id": "join",
+            "operation": "for_each",
+            "input": {
+              "items": [
+                "a",
+                "b"
+              ],
+              "as": "item",
+              "max_concurrency": 2,
+              "body": [
+                {
+                  "id": "work",
+                  "operation": "core.mapping"
+                }
+              ],
+              "aggregate": {
+                "mode": "join",
+                "source": "results"
+              }
+            }
+          },
+          {
+            "id": "pick",
+            "operation": "for_each",
+            "input": {
+              "items": [
+                1,
+                2
+              ],
+              "as": "item",
+              "max_concurrency": 2,
+              "body": [
+                {
+                  "id": "work",
+                  "operation": "core.mapping"
+                }
+              ],
+              "aggregate": {
+                "mode": "pick",
+                "source": "failed"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "pinned-tools",
+      "structurallyValid": true,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "pinned-tools",
+          "entry": [
+            "start"
+          ]
+        },
+        "tools": {
+          "jq": "jq@1.7.1#sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ]
+      }
+    },
+    {
+      "name": "deferred-child",
+      "structurallyValid": true,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "deferred-child",
+          "entry": [
+            "start"
+          ],
+          "maxFanOut": 4
+        },
+        "defers": [
+          {
+            "id": "notify-finished",
+            "target": {
+              "type": "workflowRun",
+              "workflowId": "notifications",
+              "version": "1.0.0"
+            },
+            "runOn": [
+              "success",
+              "failure",
+              "cancelled"
+            ],
+            "input": {
+              "expression": "path",
+              "value": "$.execution"
+            },
+            "idempotency": {
+              "expression": "literal",
+              "value": "notify-finished"
+            },
+            "maxDepth": 3
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unpinned-tool",
+      "structurallyValid": false,
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "unpinned-tool",
+          "entry": [
+            "start"
+          ]
+        },
+        "tools": {
+          "jq": "jq@latest"
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ]
+      }
+    }
+  ]
+}

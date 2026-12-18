@@ -1,0 +1,31 @@
+{
+  "operatorInput": {
+    "receipts": [
+      {
+        "receiptId": "process-1:receipt-7",
+        "topic": "orders",
+        "partition": 2,
+        "offset": 19,
+        "leaseExpiresAt": 1760000000000,
+        "deliveryId": "orders-worker:orders:2:19",
+        "attempt": 1,
+        "ack": "strong"
+      }
+    ]
+  },
+  "capabilityRequest": {
+    "receipts": [
+      {
+        "receiptId": "process-1:receipt-7",
+        "topic": "orders",
+        "partition": 2,
+        "offset": 19,
+        "leaseExpiresAt": 1760000000000,
+        "deliveryId": "orders-worker:orders:2:19",
+        "attempt": 1,
+        "ack": "strong"
+      }
+    ]
+  },
+  "generatedFields": []
+}

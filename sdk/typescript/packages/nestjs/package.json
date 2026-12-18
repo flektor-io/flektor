@@ -1,0 +1,47 @@
+{
+  "name": "@flektor-io/nestjs",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "bunx --no-install --bun tsdown",
+    "test": "bun test --preload ../../scripts/test-engine-preload.ts",
+    "typecheck": "bunx --no-install --bun tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@flektor-io/code": "workspace:*",
+    "@bufbuild/protobuf": "^2.17.0",
+    "@connectrpc/connect": "^2.3.0",
+    "@flektor-io/client": "workspace:*",
+    "@flektor-io/contracts": "workspace:*",
+    "@flektor-io/plugins": "workspace:*",
+    "@flektor-io/runtime": "workspace:*",
+    "@flektor-io/types": "workspace:*",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3"
+  },
+  "devDependencies": {
+    "@flektor-io/core": "workspace:*",
+    "@flektor-io/plugins": "workspace:*",
+    "@flektor-io/plugin-host": "workspace:*",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/testing": "^12.6.3",
+    "typescript": "^7.0.2"
+  }
+}

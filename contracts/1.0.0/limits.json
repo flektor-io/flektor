@@ -1,0 +1,265 @@
+{
+  "version": "1.0.0",
+  "schemaVersion": 1,
+  "limits": [
+    {
+      "id": "loopback.maxOptionsBytes",
+      "value": 65536,
+      "unit": "bytes",
+      "class": "contract",
+      "description": "Maximum UTF-8 options document accepted by the Core bridge start call. A generated HostOptions sample with every bounded scalar at its schema maximum and one representative item per unbounded collection remains below 32 KiB; every actual document is still checked against this 64 KiB ceiling."
+    },
+    {
+      "id": "loopback.maxConcurrentHosts",
+      "value": 4,
+      "unit": "count",
+      "class": "safety-ceiling",
+      "description": "Maximum simultaneously starting or active native bridge Hosts per process. Each Host reserves a 64 MiB bridge thread stack, so this ceiling bounds bridge thread stacks to 256 MiB."
+    },
+    {
+      "id": "secrets.file.maxBytes",
+      "value": 65536,
+      "unit": "bytes",
+      "class": "contract",
+      "description": "Default maximum bytes read from one file-backed secret. FileSecretProvider allows a configured limit from 1 byte through 1 MiB."
+    },
+    {
+      "id": "secrets.file.maxBytesUpperBound",
+      "value": 1048576,
+      "unit": "bytes",
+      "class": "safety-ceiling",
+      "description": "Largest configurable per-file secret byte limit accepted by FileSecretProvider."
+    },
+    {
+      "id": "timeline.entries",
+      "value": 50000,
+      "unit": "count",
+      "class": "contract",
+      "description": "Default maximum lifetime timeline entries retained by one execution; the warning threshold is 80 percent of the configured cap."
+    },
+    {
+      "id": "backlog.warnAfterMs",
+      "value": 300000,
+      "unit": "ms",
+      "class": "contract",
+      "description": "Default age of the oldest durable outbox item at which the Host reports backlog pressure."
+    },
+    {
+      "id": "backlog.pauseAdmissionAfterMs",
+      "value": 1800000,
+      "unit": "ms",
+      "class": "contract",
+      "description": "Default age of the oldest durable outbox item at which the Host pauses admission of new starts."
+    },
+    {
+      "id": "listeners.engine.maxConnections",
+      "value": 1024,
+      "unit": "count",
+      "class": "contract",
+      "description": "Default accepted connection ceiling for the engine listener, which also carries worker streams."
+    },
+    {
+      "id": "listeners.control.maxConnections",
+      "value": 1024,
+      "unit": "count",
+      "class": "contract",
+      "description": "Default accepted connection ceiling for the Control Connect JSON listener."
+    },
+    {
+      "id": "listeners.admin.maxConnections",
+      "value": 1024,
+      "unit": "count",
+      "class": "contract",
+      "description": "Default accepted connection ceiling for the Host Admin listener."
+    },
+    {
+      "id": "listeners.worker.maxConnections",
+      "value": 1024,
+      "unit": "count",
+      "class": "contract",
+      "description": "Default worker connection ceiling; worker streams share the engine listener and are counted there."
+    },
+    {
+      "id": "listeners.ingress.maxConnections",
+      "value": 1024,
+      "unit": "count",
+      "class": "contract",
+      "description": "Default accepted connection ceiling for HTTP ingress listeners."
+    },
+    {
+      "id": "loopback.defaultStartupTimeoutMs",
+      "value": 30000,
+      "unit": "ms",
+      "class": "contract",
+      "description": "Startup timeout used when the managed Host caller omits one."
+    },
+    {
+      "id": "loopback.maxStartupTimeoutMs",
+      "value": 300000,
+      "unit": "ms",
+      "class": "safety-ceiling",
+      "description": "Upper bound of the managed Host startup timeout."
+    },
+    {
+      "id": "loopback.defaultStopDeadlineMs",
+      "value": 30000,
+      "unit": "ms",
+      "class": "contract",
+      "description": "Stop deadline used when the caller passes zero."
+    },
+    {
+      "id": "loopback.maxStopDeadlineMs",
+      "value": 300000,
+      "unit": "ms",
+      "class": "safety-ceiling",
+      "description": "Upper bound of the managed Host stop deadline."
+    },
+    {
+      "id": "portBridge.maxBodyBytes",
+      "value": 16777216,
+      "unit": "bytes",
+      "class": "contract",
+      "description": "Maximum JSON body accepted by a PortBridge request or reply."
+    },
+    {
+      "id": "blob.minChunkBytes",
+      "value": 65536,
+      "unit": "bytes",
+      "class": "contract",
+      "description": "Smallest blob transfer chunk the PortBridge accepts."
+    },
+    {
+      "id": "blob.maxChunkBytes",
+      "value": 1048576,
+      "unit": "bytes",
+      "class": "contract",
+      "description": "Largest blob transfer chunk the PortBridge accepts."
+    },
+    {
+      "id": "blob.defaultChunkBytes",
+      "value": 262144,
+      "unit": "bytes",
+      "class": "contract",
+      "description": "Blob transfer chunk size used when the caller omits one."
+    },
+    {
+      "id": "pluginPackage.maxArchiveEntries",
+      "value": 512,
+      "unit": "count",
+      "class": "safety-ceiling",
+      "description": "Maximum raw tar entries in a plugin package, including directories and GNU/PAX metadata records."
+    },
+    {
+      "id": "pluginPackage.maxArchiveMetadataBytes",
+      "value": 1048576,
+      "unit": "bytes",
+      "class": "safety-ceiling",
+      "description": "Maximum total GNU/PAX metadata payload bytes in a plugin package."
+    },
+    {
+      "id": "pluginPackage.maxCompressedBytes",
+      "value": 67108864,
+      "unit": "bytes",
+      "class": "safety-ceiling",
+      "description": "Maximum compressed zstd plugin package size accepted by the installer."
+    },
+    {
+      "id": "pluginPackage.maxDecompressedBytes",
+      "value": 270009344,
+      "unit": "bytes",
+      "class": "safety-ceiling",
+      "description": "Maximum total decompressed tar stream: 256 MiB of regular files, 1 MiB of metadata, 1 KiB per raw entry for headers and padding, and a 1 KiB end marker."
+    },
+    {
+      "id": "pluginPackage.maxEntryMetadataBytes",
+      "value": 16384,
+      "unit": "bytes",
+      "class": "safety-ceiling",
+      "description": "Maximum payload size of one GNU long-name/link or PAX metadata entry."
+    },
+    {
+      "id": "pluginPackage.maxFiles",
+      "value": 256,
+      "unit": "count",
+      "class": "safety-ceiling",
+      "description": "Maximum regular files in a plugin package, including manifest.json."
+    },
+    {
+      "id": "pluginPackage.maxUnpackedBytes",
+      "value": 268435456,
+      "unit": "bytes",
+      "class": "safety-ceiling",
+      "description": "Maximum combined uncompressed contents of regular files in a plugin package."
+    },
+    {
+      "id": "jobDelivery.maxAttempts",
+      "value": 8,
+      "unit": "count",
+      "class": "contract",
+      "description": "Maximum durable job claims before quarantine. The count is committed when a job is claimed before dispatch; after the eighth failed attempt, or when an eighth claimed attempt is abandoned by a crash, the next queue receive quarantines the job. Permanent storage decode failures are quarantined immediately."
+    },
+    {
+      "id": "jobDelivery.maxBatch",
+      "value": 1000,
+      "unit": "count",
+      "class": "contract",
+      "description": "Maximum number of durable jobs accepted by one queue receive call."
+    },
+    {
+      "id": "bridge.status.ok",
+      "value": 0,
+      "unit": "count",
+      "class": "contract",
+      "description": "Core bridge status for a completed call."
+    },
+    {
+      "id": "bridge.status.invalidArgument",
+      "value": 1,
+      "unit": "count",
+      "class": "contract",
+      "description": "Core bridge status for a rejected argument."
+    },
+    {
+      "id": "bridge.status.startFailed",
+      "value": 2,
+      "unit": "count",
+      "class": "contract",
+      "description": "Core bridge status for a Host that failed to start."
+    },
+    {
+      "id": "bridge.status.stopFailed",
+      "value": 3,
+      "unit": "count",
+      "class": "contract",
+      "description": "Core bridge status for a Host that failed to stop."
+    },
+    {
+      "id": "bridge.status.panic",
+      "value": 4,
+      "unit": "count",
+      "class": "contract",
+      "description": "Core bridge status for a panic contained at the bridge boundary."
+    },
+    {
+      "id": "bridge.status.timeout",
+      "value": 5,
+      "unit": "count",
+      "class": "contract",
+      "description": "Core bridge status for a startup or stop deadline that elapsed."
+    },
+    {
+      "id": "bridge.abiMajor",
+      "value": 2,
+      "unit": "count",
+      "class": "contract",
+      "description": "Major version of the Core loopback bridge ABI."
+    },
+    {
+      "id": "bridge.abiMinor",
+      "value": 3,
+      "unit": "count",
+      "class": "contract",
+      "description": "Minor version of the Core loopback bridge ABI."
+    }
+  ]
+}

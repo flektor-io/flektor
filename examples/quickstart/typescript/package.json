@@ -1,0 +1,13 @@
+{
+  "name": "flektor-quickstart-typescript",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/main.ts --target=node --external @flektor-io/sdk --outdir=dist",
+    "start": "node dist/main.js",
+    "test": "node --test src/testing.test.js"
+  },
+  "dependencies": {
+    "@flektor-io/sdk": "^0.1.0"
+  }
+}

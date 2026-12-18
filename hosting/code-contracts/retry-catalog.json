@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "methods": {
+    "flektor.code.v1.CodeService.RegisterWorkflow": {
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": ["idempotency_key"]
+    }
+  }
+}

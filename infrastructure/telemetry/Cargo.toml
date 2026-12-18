@@ -1,0 +1,34 @@
+[package]
+name = "flektor-infrastructure-telemetry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Optional stdout and OTLP telemetry exporters for Flektor"
+publish = false
+
+[features]
+default = []
+telemetry-stdout = []
+telemetry-otlp = ["dep:flate2", "dep:metrics", "dep:reqwest", "flektor-contracts/metrics", "flektor-contracts/tls-provider"]
+
+[lib]
+doctest = false
+[dependencies]
+flektor-contracts = { workspace = true }
+async-trait.workspace = true
+flate2 = { workspace = true, optional = true }
+metrics = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+chrono.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "rt-multi-thread", "sync", "time", "test-util"] }
+
+[lints]
+workspace = true

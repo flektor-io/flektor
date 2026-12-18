@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.messaging.publish.v1-response.schema.json",
+  "title": "flektor.messaging.publish.v1 receipt",
+  "type": "object",
+  "required": ["topic", "partition", "offset", "timestampMs", "effectKey"],
+  "properties": {
+    "topic": { "type": "string", "minLength": 1, "maxLength": 249 },
+    "partition": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+    "offset": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 },
+    "timestampMs": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 },
+    "effectKey": { "type": "string", "pattern": "^fx:v1:[a-z2-7]{52}$" }
+  },
+  "additionalProperties": false
+}

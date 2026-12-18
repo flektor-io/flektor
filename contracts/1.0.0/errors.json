@@ -1,0 +1,5372 @@
+{
+  "version": "1.0.0",
+  "errors": [
+    {
+      "scope": "engine",
+      "code": "ADAPTER_FAILED",
+      "category": "internal",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured adapter failed while the engine was processing its operation.",
+      "recommendedAction": "Inspect correlated diagnostics for the Host adapter failure identified by ADAPTER_FAILED before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "ADAPTER_NOT_CONFIGURED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required adapter is not available to the engine.",
+      "recommendedAction": "Restore or enable the Host adapter not configured dependency identified by ADAPTER_NOT_CONFIGURED, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "ADMIN_AUDIT_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The administrative audit store is unavailable for an operation that requires audit persistence.",
+      "recommendedAction": "Restore the configured administrative audit store and retry the command with its original command ID."
+    },
+    {
+      "scope": "engine",
+      "code": "ADMIN_COMMAND_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The administrative command ID is already bound to a different request.",
+      "recommendedAction": "Use a new command ID for the changed administrative request."
+    },
+    {
+      "scope": "engine",
+      "code": "ADMIN_RATE_LIMITED",
+      "category": "retry",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host rejected an administrative request because its rate or concurrency limit was reached.",
+      "recommendedAction": "Retry the administrative request after the indicated limit window with the same command ID."
+    },
+    {
+      "scope": "engine",
+      "code": "ADMIN_REVISION_CONFLICT",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested administrative revision does not match the current Host control state.",
+      "recommendedAction": "Read current Host admission state and retry the administrative command with its latest revision."
+    },
+    {
+      "scope": "engine",
+      "code": "ADMIN_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host administrative dependency is unavailable for the requested operation.",
+      "recommendedAction": "Restore administrative Host availability and retry an idempotent command with its original command ID."
+    },
+    {
+      "scope": "engine",
+      "code": "ARTIFACT_ALREADY_PUBLISHED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested artifact already published conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host artifact state identified by ARTIFACT_ALREADY_PUBLISHED and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "ARTIFACT_CORRUPT",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The artifact bytes failed integrity or decoding checks before the engine could use them.",
+      "recommendedAction": "Inspect correlated diagnostics for the Host artifact failure identified by ARTIFACT_CORRUPT before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "ARTIFACT_EXPIRED",
+      "category": "timeout",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The artifact operation exceeded its allowed time or validity window.",
+      "recommendedAction": "Check the Host artifact deadline identified by ARTIFACT_EXPIRED and dependency health before deciding whether to retry."
+    },
+    {
+      "scope": "engine",
+      "code": "ARTIFACT_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested artifact does not exist in the selected scope.",
+      "recommendedAction": "Restore or enable the Host artifact dependency identified by ARTIFACT_NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "ARTIFACT_PROVIDER_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required artifact provider is not available to the engine.",
+      "recommendedAction": "Restore or enable the Host artifact provider dependency identified by ARTIFACT_PROVIDER_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "ARTIFACT_QUOTA_EXCEEDED",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The artifact write would exceed the quota assigned to the artifact scope.",
+      "recommendedAction": "Read the current Host artifact quota exceeded state identified by ARTIFACT_QUOTA_EXCEEDED and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "ARTIFACT_SCOPE_DENIED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The artifact belongs to a scope that the caller is not authorized to access.",
+      "recommendedAction": "Correct the Host artifact scope input or policy identified by ARTIFACT_SCOPE_DENIED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "ARTIFACT_WRITE_CANCELLED",
+      "category": "cancelled",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The artifact write was cancelled before the engine committed the stored object.",
+      "recommendedAction": "Treat the operation as cancelled and start a new one only when the caller intends to."
+    },
+    {
+      "scope": "engine",
+      "code": "ATTACH_TIMEOUT",
+      "category": "timeout",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The attach operation exceeded its allowed time or validity window.",
+      "recommendedAction": "Check the Host attach timeout deadline identified by ATTACH_TIMEOUT and dependency health before deciding whether to retry."
+    },
+    {
+      "scope": "engine",
+      "code": "AUDIT_CURSOR_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The audit query cursor was malformed, altered, expired by key rotation, or bound to another tenant or filter.",
+      "recommendedAction": "Correct the Host audit cursor input or policy identified by AUDIT_CURSOR_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "AUDIT_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "An execution audit identity was reused with different canonical record content.",
+      "recommendedAction": "Reconcile the execution audit record identity and content before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "AUDIT_EVENT_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "An audit idempotency key was reused with different canonical event content.",
+      "recommendedAction": "Read the current Host audit event state identified by AUDIT_EVENT_CONFLICT and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "AUDIT_EVENT_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The audit event was invalid, oversized, or did not satisfy its registered producer schema.",
+      "recommendedAction": "Correct the Host audit event input or policy identified by AUDIT_EVENT_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "AUDIT_QUERY_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The audit query contained invalid filters, timestamps, or pagination parameters.",
+      "recommendedAction": "Correct the Host audit query input or policy identified by AUDIT_QUERY_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "AUDIT_RECORD_FAILED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow completed but the Host did not accept its execution audit completion record.",
+      "recommendedAction": "Reconcile the execution and its possible effects using its begin record and execution identifiers."
+    },
+    {
+      "scope": "engine",
+      "code": "AUDIT_STORAGE_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured audit adapter could not confirm or read durable audit storage.",
+      "recommendedAction": "Restore or enable the Host audit storage dependency identified by AUDIT_STORAGE_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "AUDIT_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host could not accept the execution audit begin record before starting the workflow.",
+      "recommendedAction": "Restore the configured execution audit adapter and retry the start with its original idempotency identity."
+    },
+    {
+      "scope": "engine",
+      "code": "AUTHORIZATION_DENIED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The caller's authorization policy does not permit the requested engine operation.",
+      "recommendedAction": "Correct the Host authorization input or policy identified by AUTHORIZATION_DENIED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "AUTHORIZATION_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required authorization is not available to the engine.",
+      "recommendedAction": "Restore or enable the Host authorization dependency identified by AUTHORIZATION_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "BATCH_ALREADY_COMMITTED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested batch already committed conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host batch state identified by BATCH_ALREADY_COMMITTED and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "BATCH_KEY_CONTENT_MISMATCH",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The batch idempotency key is already bound to different canonical batch content.",
+      "recommendedAction": "Read the current Host batch key state identified by BATCH_KEY_CONTENT_MISMATCH and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "BATCH_LIMIT_EXCEEDED",
+      "category": "validation",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The submitted batch contains more operations than the engine admission limit allows.",
+      "recommendedAction": "Correct the Host batch input or policy identified by BATCH_LIMIT_EXCEEDED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "BUILD_IN_USE",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The worker build cannot be retired while active leases or executions still pin it.",
+      "recommendedAction": "Allow the active leases to complete and pinned executions to finish or be explicitly migrated, then retry retirement with the current revision."
+    },
+    {
+      "scope": "engine",
+      "code": "BUILD_NOT_REGISTERED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested worker build is not registered for the requested scope.",
+      "recommendedAction": "Register the build in the deployment registry for the requested scope, then retry with its build ID."
+    },
+    {
+      "scope": "engine",
+      "code": "BUILD_STATE_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested worker build state transition is not allowed by the deployment lifecycle.",
+      "recommendedAction": "Move the build through the allowed lifecycle states and retry with the current revision."
+    },
+    {
+      "scope": "engine",
+      "code": "CANCELLED",
+      "category": "cancelled",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The engine stopped the operation after its caller requested cancellation.",
+      "recommendedAction": "Treat the operation as cancelled and start a new one only when the caller intends to."
+    },
+    {
+      "scope": "engine",
+      "code": "CAPABILITY_INCOMPATIBLE",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The selected capability does not satisfy the workflow's required contract or version.",
+      "recommendedAction": "Read the current Host capability state identified by CAPABILITY_INCOMPATIBLE and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "CAPABILITY_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required capability is not available to the engine.",
+      "recommendedAction": "Restore or enable the Host capability dependency identified by CAPABILITY_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "CHECKPOINT_BEHIND_RETENTION",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested checkpoint precedes the oldest journal position still retained by the engine.",
+      "recommendedAction": "Correct the Host checkpoint behind retention input or policy identified by CHECKPOINT_BEHIND_RETENTION, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "CODE_VERSION_UNSUPPORTED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": true,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "A Code workflow reached a version decision that its current supported range does not contain.",
+      "recommendedAction": "Restore a compatible Code worker or raise the supported minimum only after no live execution uses the retired version."
+    },
+    {
+      "scope": "engine",
+      "code": "COMBINATOR_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow combinator expression has a shape or operator arrangement the planner cannot evaluate.",
+      "recommendedAction": "Correct the Host combinator input or policy identified by COMBINATOR_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "COMBINATOR_TOO_DEEP",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow combinator nesting exceeds the planner's supported depth.",
+      "recommendedAction": "Correct the Host combinator input or policy identified by COMBINATOR_TOO_DEEP, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "COMBINATOR_TOO_LARGE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow combinator expression exceeds the planner's configured size bound.",
+      "recommendedAction": "Correct the Host combinator input or policy identified by COMBINATOR_TOO_LARGE, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "COMMAND_ALREADY_TERMINAL",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested command already terminal conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host command already terminal state identified by COMMAND_ALREADY_TERMINAL and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "COMMAND_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested command does not exist in the selected scope.",
+      "recommendedAction": "Restore or enable the Host command dependency identified by COMMAND_NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "CONSUMER_CANCELLED",
+      "category": "cancelled",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The waiting consumer cancelled its request before the engine delivered the result.",
+      "recommendedAction": "Treat the operation as cancelled and start a new one only when the caller intends to."
+    },
+    {
+      "scope": "engine",
+      "code": "DANGLING_EFFECT",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The journal contains a committed effect without the completion record required for replay.",
+      "recommendedAction": "Inspect correlated diagnostics for the Host dangling effect failure identified by DANGLING_EFFECT before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "DEADLINE_EXPIRED",
+      "category": "timeout",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The deadline operation exceeded its allowed time or validity window.",
+      "recommendedAction": "Check the Host deadline deadline identified by DEADLINE_EXPIRED and dependency health before deciding whether to retry."
+    },
+    {
+      "scope": "engine",
+      "code": "DEFINITION_FINGERPRINT_MISMATCH",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The registered workflow definition differs from the fingerprint pinned to the execution.",
+      "recommendedAction": "Read the current Host definition fingerprint mismatch state identified by DEFINITION_FINGERPRINT_MISMATCH and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "DEPENDENCY_SATURATED",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "A Host dependency binding reached its configured in-flight limit before the acquisition deadline.",
+      "recommendedAction": "Retry the dependency operation using its configured retry policy, then inspect the binding's saturation and acquire-wait signals."
+    },
+    {
+      "scope": "engine",
+      "code": "DEPLOYMENT_LIMIT_EXCEEDED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested deployment configuration exceeds a configured build or rollout limit.",
+      "recommendedAction": "Reduce the deployment configuration to the documented limit before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "DEPLOYMENT_REGISTRY_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The durable deployment registry is unavailable.",
+      "recommendedAction": "Restore the durable deployment registry and retry with the original command ID."
+    },
+    {
+      "scope": "engine",
+      "code": "DEPLOYMENT_REVISION_CONFLICT",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The deployment revision changed since the caller read it.",
+      "recommendedAction": "Read the latest deployment revision and retry the update with that revision."
+    },
+    {
+      "scope": "engine",
+      "code": "DESTINATION_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required destination is not available to the engine.",
+      "recommendedAction": "Restore or enable the Host destination dependency identified by DESTINATION_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "DURABLE_AUTHORITY_REQUIRED",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "Signal and update operations require a durable execution authority.",
+      "recommendedAction": "Configure a durable execution authority for this Host, then retry the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "ENTITY_CONFLICT",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested entity conflict conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host entity state identified by ENTITY_CONFLICT and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "ENTITY_LOCKED",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested entity locked conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host entity state identified by ENTITY_LOCKED and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "EPOCH_FENCED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested epoch fenced conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host epoch fenced state identified by EPOCH_FENCED and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "EXECUTION_CONFLICT",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested execution conflict conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host execution state identified by EXECUTION_CONFLICT and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "EXECUTION_HISTORY_LIMIT",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The execution history reached its configured maximum number of entries.",
+      "recommendedAction": "Use continue-as-new to start a fresh history or reduce the number of events produced by the workflow."
+    },
+    {
+      "scope": "engine",
+      "code": "HISTORY_NOT_RETAINED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The stateless Host does not retain the history required by this operation.",
+      "recommendedAction": "Use a durable Host for operations that require retained execution history."
+    },
+    {
+      "scope": "engine",
+      "code": "EXECUTION_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested execution does not exist in the selected scope.",
+      "recommendedAction": "Restore or enable the Host execution dependency identified by EXECUTION_NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "EXECUTION_STATE_INVALID",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "A persisted execution snapshot contains invalid typed node state.",
+      "recommendedAction": "Inspect the correlated durable snapshot and repair or restore it before resuming the execution."
+    },
+    {
+      "scope": "engine",
+      "code": "EXTENSION_NOT_INSTALLED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required extension is not available to the engine.",
+      "recommendedAction": "Restore or enable the Host extension not installed dependency identified by EXTENSION_NOT_INSTALLED, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "EXTENSION_STATE_INCOMPATIBLE",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The installed extension cannot read the persisted state produced by the prior extension version.",
+      "recommendedAction": "Read the current Host extension state state identified by EXTENSION_STATE_INCOMPATIBLE and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "EXTENSION_STATE_TOO_LARGE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The extension state exceeds the maximum size accepted by the engine.",
+      "recommendedAction": "Correct the Host extension state input or policy identified by EXTENSION_STATE_TOO_LARGE, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "EXTENSION_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required extension is not available to the engine.",
+      "recommendedAction": "Restore or enable the Host extension dependency identified by EXTENSION_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "EXTENSION_VERSION_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required extension version is not available to the engine.",
+      "recommendedAction": "Restore or enable the Host extension version dependency identified by EXTENSION_VERSION_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "EXTENSION_WAIT_REJECTED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The extension requested a wait that the engine cannot admit for this execution.",
+      "recommendedAction": "Correct the Host extension wait input or policy identified by EXTENSION_WAIT_REJECTED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "FEATURE_DECISION_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested feature decision conflict conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host feature decision state identified by FEATURE_DECISION_CONFLICT and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "FEATURE_DECISION_INCOMPATIBLE",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The feature decision snapshot does not match the capabilities declared by the workflow.",
+      "recommendedAction": "Read the current Host feature decision state identified by FEATURE_DECISION_INCOMPATIBLE and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "FEATURE_DECISION_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The feature decision snapshot is malformed or violates its versioned catalog constraints.",
+      "recommendedAction": "Correct the Host feature decision input or policy identified by FEATURE_DECISION_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "FENCING_TOKEN_STALE",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The fencing token is older than the token currently held for the durable resource.",
+      "recommendedAction": "Read the current Host fencing token state identified by FENCING_TOKEN_STALE and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "FENCING_TOKEN_UNKNOWN",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The supplied fencing token does not identify an active owner of the durable resource.",
+      "recommendedAction": "Read the current Host fencing token state identified by FENCING_TOKEN_UNKNOWN and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "HOST_ADMISSION_PAUSED",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host has paused new execution starts for the selected scope.",
+      "recommendedAction": "Resume admission for the affected Host scope or retry after the reported duration."
+    },
+    {
+      "scope": "engine",
+      "code": "HOST_BACKLOG_PRESSURE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host paused new execution starts because a durable outbox backlog exceeded its age threshold.",
+      "recommendedAction": "Allow durable outbox consumers to drain the backlog, then retry the start after its oldest item is younger than the warning threshold."
+    },
+    {
+      "scope": "engine",
+      "code": "HOST_MEMORY_PRESSURE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host retained-payload budget would be exceeded by the requested operation.",
+      "recommendedAction": "Reduce retained payload usage or raise the Host retained-payload limit before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "HOST_QUEUE_FULL",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host job queue has reached its configured capacity.",
+      "recommendedAction": "Wait for queue capacity to become available or increase the configured Host queue limit."
+    },
+    {
+      "scope": "engine",
+      "code": "HUMAN_TASK_ALREADY_COMPLETED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested human task already completed conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host human task state identified by HUMAN_TASK_ALREADY_COMPLETED and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "HUMAN_TASK_EXPIRED",
+      "category": "timeout",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The human task operation exceeded its allowed time or validity window.",
+      "recommendedAction": "Check the Host human task deadline identified by HUMAN_TASK_EXPIRED and dependency health before deciding whether to retry."
+    },
+    {
+      "scope": "engine",
+      "code": "HUMAN_TASK_INPUT_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The submitted human task response does not satisfy the task's declared input schema.",
+      "recommendedAction": "Correct the Host human task input input or policy identified by HUMAN_TASK_INPUT_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "HUMAN_TASK_LIMIT_EXCEEDED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The scope has reached its configured limit for active human tasks.",
+      "recommendedAction": "Correct the Host human task input or policy identified by HUMAN_TASK_LIMIT_EXCEEDED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "HUMAN_TASK_NOT_AWAITING",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The human task is not waiting for input and cannot accept another response.",
+      "recommendedAction": "Read the current Host human task state identified by HUMAN_TASK_NOT_AWAITING and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "HUMAN_TASK_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested human task does not exist in the selected scope.",
+      "recommendedAction": "Restore or enable the Host human task dependency identified by HUMAN_TASK_NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "HUMAN_TASK_UNAUTHORIZED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The caller is not authorized to submit input for the selected human task.",
+      "recommendedAction": "Correct the Host human task unauthorized input or policy identified by HUMAN_TASK_UNAUTHORIZED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "IDEMPOTENCY_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested idempotency conflict conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host idempotency state identified by IDEMPOTENCY_CONFLICT and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "IDEMPOTENCY_REQUIRED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The state-changing engine request requires an idempotency key to protect retries.",
+      "recommendedAction": "Correct the Host idempotency input or policy identified by IDEMPOTENCY_REQUIRED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "INBOX_FULL",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The durable message inbox has reached its configured capacity and cannot admit another item.",
+      "recommendedAction": "Restore or enable the Host inbox full dependency identified by INBOX_FULL, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "INTERNAL",
+      "category": "internal",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The engine encountered an unexpected internal failure.",
+      "recommendedAction": "Inspect correlated diagnostics for the Host internal failure identified by INTERNAL before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "INVALID_INPUT",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The engine request contains a missing or malformed field required by the selected operation.",
+      "recommendedAction": "Correct the Host invalid input input or policy identified by INVALID_INPUT, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "INVALID_WORKFLOW",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow document violates a structural or semantic rule required for durable execution.",
+      "recommendedAction": "Correct the Host invalid workflow input or policy identified by INVALID_WORKFLOW, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "JOURNAL_BOUNDARY_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested journal boundary is outside the valid range for the selected execution.",
+      "recommendedAction": "Correct the Host journal boundary input or policy identified by JOURNAL_BOUNDARY_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "JOURNAL_RANGE_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required journal range is not available to the engine.",
+      "recommendedAction": "Restore or enable the Host journal range dependency identified by JOURNAL_RANGE_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "LIFECYCLE_HOOK_FAILED",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "A configured Host lifecycle hook failed while the engine was starting or stopping.",
+      "recommendedAction": "Inspect correlated diagnostics for the Host lifecycle hook failure identified by LIFECYCLE_HOOK_FAILED before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "LOAD_TIMEOUT",
+      "category": "timeout",
+      "retryable": true,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The load operation exceeded its allowed time or validity window.",
+      "recommendedAction": "Check the Host load timeout deadline identified by LOAD_TIMEOUT and dependency health before deciding whether to retry."
+    },
+    {
+      "scope": "engine",
+      "code": "MESSAGE_HANDLER_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow does not have a registered handler for the requested message operation.",
+      "recommendedAction": "Register the handler for this workflow version before retrying the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "MESSAGE_IDEMPOTENCY_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The idempotency key is already bound to different message content.",
+      "recommendedAction": "Use the original content for this key or submit the message with a new idempotency key."
+    },
+    {
+      "scope": "engine",
+      "code": "MESSAGE_INFLIGHT_LIMIT_EXCEEDED",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured in-flight message limit for the workflow or scope has been reached.",
+      "recommendedAction": "Wait for in-flight message operations to finish, then retry."
+    },
+    {
+      "scope": "engine",
+      "code": "MESSAGE_PAYLOAD_TOO_LARGE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The message payload exceeds the maximum size supported by the ControlService.",
+      "recommendedAction": "Reduce the payload to the documented message size limit before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "MESSAGE_TARGET_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested execution target does not exist in the selected scope.",
+      "recommendedAction": "Verify the execution and run identifiers and the requested scope."
+    },
+    {
+      "scope": "engine",
+      "code": "MESSAGE_TARGET_TERMINAL",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The execution target is terminal and cannot accept new signals or updates.",
+      "recommendedAction": "Choose an active execution or start a new execution before submitting the message."
+    },
+    {
+      "scope": "engine",
+      "code": "MESSAGE_UPDATE_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested update has no durable result receipt.",
+      "recommendedAction": "Verify the update id and execution, then submit the update if it was never accepted."
+    },
+    {
+      "scope": "engine",
+      "code": "MIGRATION_BLOCKED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The current execution state cannot be migrated using the registered target and transformation.",
+      "recommendedAction": "Resolve the blocker identified by MIGRATION_BLOCKED or choose a compatible target before requesting migration again."
+    },
+    {
+      "scope": "engine",
+      "code": "MIGRATION_NOT_AVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The execution, target version, or durable migration planning capability is not available.",
+      "recommendedAction": "Verify that the execution and validated target version are durable and belong to the requested scope before planning migration."
+    },
+    {
+      "scope": "engine",
+      "code": "MIGRATION_PLAN_STALE",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested migration transformation digest does not match the registered target version.",
+      "recommendedAction": "Read the registered transformation digest and request a new plan for the current target version."
+    },
+    {
+      "scope": "engine",
+      "code": "MISSING_TRANSITION_TIMESTAMP",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The durable state transition lacks the timestamp required to order its journal record.",
+      "recommendedAction": "Correct the Host missing transition timestamp input or policy identified by MISSING_TRANSITION_TIMESTAMP, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "NODE_FAILED",
+      "category": "internal",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow node returned a failure that the active execution policy did not recover.",
+      "recommendedAction": "Inspect correlated diagnostics for the Host node failure identified by NODE_FAILED before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "NODE_PANIC",
+      "category": "internal",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow node panicked during execution and the engine contained the failure.",
+      "recommendedAction": "Inspect correlated diagnostics for the Host node failure identified by NODE_PANIC before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "NODE_PAUSED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow node is paused, so the engine cannot advance its execution state.",
+      "recommendedAction": "Read the current Host node paused state identified by NODE_PAUSED and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "NODE_TIMEOUT",
+      "category": "timeout",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The node operation exceeded its allowed time or validity window.",
+      "recommendedAction": "Check the Host node timeout deadline identified by NODE_TIMEOUT and dependency health before deciding whether to retry."
+    },
+    {
+      "scope": "engine",
+      "code": "NO_COMPATIBLE_BUILD",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "No registered worker build satisfies the workflow compatibility requirements.",
+      "recommendedAction": "Register a compatible build or update the workflow version requirements before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "OPERATOR_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required operator is not available to the engine.",
+      "recommendedAction": "Restore or enable the Host operator dependency identified by OPERATOR_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "OUTPUT_NOT_RETAINED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The execution output has expired from the configured retention window and is no longer available.",
+      "recommendedAction": "Restore or enable the Host output dependency identified by OUTPUT_NOT_RETAINED, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "OUTPUT_SCHEMA_VIOLATION",
+      "category": "validation",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The node output does not satisfy the output schema declared by the workflow.",
+      "recommendedAction": "Correct the Host output schema violation input or policy identified by OUTPUT_SCHEMA_VIOLATION, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "PAYLOAD_TOO_DEEP",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The request payload nesting exceeds the maximum depth accepted by the engine.",
+      "recommendedAction": "Correct the Host payload input or policy identified by PAYLOAD_TOO_DEEP, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "PAYLOAD_TOO_LARGE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The request payload exceeds the maximum encoded size accepted by the engine.",
+      "recommendedAction": "Correct the Host payload input or policy identified by PAYLOAD_TOO_LARGE, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "PENDING_GATE_NOT_ADMISSIBLE",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The pending gate is not in a state that permits the requested admission or completion.",
+      "recommendedAction": "Read the current Host pending gate not admissible state identified by PENDING_GATE_NOT_ADMISSIBLE and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "PINNED_DEPENDENCY_MISMATCH",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": false,
+      "pausable": true,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The pinned plugin dependency differs from the dependency recorded for this execution.",
+      "recommendedAction": "Restore the exact pinned plugin artifact or explicitly resolve the paused execution before resuming it."
+    },
+    {
+      "scope": "engine",
+      "code": "PINNED_DEPENDENCY_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": false,
+      "pausable": true,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The plugin dependency pinned by this execution is unavailable.",
+      "recommendedAction": "Restore the exact pinned plugin artifact before resuming the paused execution."
+    },
+    {
+      "scope": "engine",
+      "code": "PLUGIN_PROTOCOL_ERROR",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The plugin response violates the versioned protocol expected by the engine.",
+      "recommendedAction": "Inspect correlated diagnostics for the Host plugin protocol error failure identified by PLUGIN_PROTOCOL_ERROR before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "PLUGIN_SIDECAR_UNTRUSTED_UNSUPPORTED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host cannot start this native sidecar because the platform cannot enforce its declared trust policy.",
+      "recommendedAction": "Use a verified native package or run on a platform that provides the required process and filesystem enforcement."
+    },
+    {
+      "scope": "engine",
+      "code": "POLICY_REJECTED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured engine policy denied the requested operation for this workflow or scope.",
+      "recommendedAction": "Correct the Host policy input or policy identified by POLICY_REJECTED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "POSITION_NOT_COMPARABLE",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The supplied journal position cannot be ordered against the selected execution checkpoint.",
+      "recommendedAction": "Read the current Host position not comparable state identified by POSITION_NOT_COMPARABLE and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "PREVIEW_EXPIRED",
+      "category": "timeout",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The preview operation exceeded its allowed time or validity window.",
+      "recommendedAction": "Check the Host preview deadline identified by PREVIEW_EXPIRED and dependency health before deciding whether to retry."
+    },
+    {
+      "scope": "engine",
+      "code": "PROFILE_VERSION_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": true,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required profile version is not available to the engine.",
+      "recommendedAction": "Restore or enable the Host profile version dependency identified by PROFILE_VERSION_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "PROMISE_ALREADY_SETTLED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested promise already settled conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host promise state identified by PROMISE_ALREADY_SETTLED and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "PROMISE_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested promise conflict conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host promise state identified by PROMISE_CONFLICT and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "PROMISE_DURABILITY_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "Durable promise settlement is unavailable because the Host has no configured durable authority.",
+      "recommendedAction": "Configure a durable promise authority on the Host and retry the callback with the same idempotency key."
+    },
+    {
+      "scope": "engine",
+      "code": "PROMISE_EXPIRED",
+      "category": "timeout",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The promise operation exceeded its allowed time or validity window.",
+      "recommendedAction": "Check the Host promise deadline identified by PROMISE_EXPIRED and dependency health before deciding whether to retry."
+    },
+    {
+      "scope": "engine",
+      "code": "PROMISE_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested promise does not exist in the selected scope.",
+      "recommendedAction": "Restore or enable the Host promise dependency identified by PROMISE_NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "PROMISE_NOT_SETTLEABLE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The promise cannot be settled with the supplied callback token in the selected scope.",
+      "recommendedAction": "Verify the callback token and scope, then reconcile the callback with the promise owner without exposing the token."
+    },
+    {
+      "scope": "engine",
+      "code": "PROMISE_RATE_LIMITED",
+      "category": "retry",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host promise callback request rate for this authenticated credential is temporarily exhausted.",
+      "recommendedAction": "Retry the promise callback with the same idempotency key after the Host rate window resets."
+    },
+    {
+      "scope": "engine",
+      "code": "PROMISE_UNAUTHORIZED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The caller is not authorized to settle the selected durable promise.",
+      "recommendedAction": "Correct the Host promise unauthorized input or policy identified by PROMISE_UNAUTHORIZED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "QUALITY_GATE_FAILED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow result did not satisfy a configured quality gate required for completion.",
+      "recommendedAction": "Correct the Host quality gate input or policy identified by QUALITY_GATE_FAILED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "QUEUE_FAILED",
+      "category": "internal",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured queue adapter failed while the engine was scheduling or claiming work.",
+      "recommendedAction": "Inspect correlated diagnostics for the Host queue failure identified by QUEUE_FAILED before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "REPEAT_LIMIT_EXHAUSTED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow node reached its configured repeat limit before producing a terminal result.",
+      "recommendedAction": "Correct the Host repeat limit exhausted input or policy identified by REPEAT_LIMIT_EXHAUSTED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "RESTART_IDENTITY_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested restart identity conflict conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host restart identity state identified by RESTART_IDENTITY_CONFLICT and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "RESTART_NOT_TERMINAL",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The execution is still active, so the engine cannot create a restart from its terminal state.",
+      "recommendedAction": "Read the current Host restart state identified by RESTART_NOT_TERMINAL and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "RETENTION_VIOLATION",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested retention policy would remove durable data that active executions still require.",
+      "recommendedAction": "Correct the Host retention violation input or policy identified by RETENTION_VIOLATION, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "RETRY_EXPIRED",
+      "category": "retry",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The retry operation exceeded its allowed time or validity window.",
+      "recommendedAction": "Inspect the retry policy and attempt budget; do not repeat unless the operation is idempotent.",
+      "detailsSchema": {
+        "type": "object",
+        "properties": {
+          "originalError": {
+            "type": "object",
+            "required": [
+              "scope",
+              "code"
+            ],
+            "properties": {
+              "scope": {
+                "const": "engine"
+              },
+              "code": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "scope": "engine",
+      "code": "RETRY_NON_RETRYABLE",
+      "category": "retry",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The recorded execution failure is classified as non-retryable by the active retry policy.",
+      "recommendedAction": "Inspect the retry policy and attempt budget; do not repeat unless the operation is idempotent."
+    },
+    {
+      "scope": "engine",
+      "code": "ROLLOUT_POLICY_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The rollout policy references invalid weights or build selections.",
+      "recommendedAction": "Correct the rollout weights and referenced builds before saving the policy."
+    },
+    {
+      "scope": "engine",
+      "code": "RUNTIME_PROFILE_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": true,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested runtime profile conflict conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host runtime profile state identified by RUNTIME_PROFILE_CONFLICT and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "RUNTIME_PROFILE_DISABLED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": true,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The selected runtime profile is disabled and cannot be used for new engine work.",
+      "recommendedAction": "Restore or enable the Host runtime profile disabled dependency identified by RUNTIME_PROFILE_DISABLED, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "RUNTIME_PROFILE_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": true,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested runtime profile does not exist in the selected scope.",
+      "recommendedAction": "Restore or enable the Host runtime profile dependency identified by RUNTIME_PROFILE_NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "RUNTIME_PROFILE_SCOPE_DENIED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": true,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The selected runtime profile is not available to the caller's requested scope.",
+      "recommendedAction": "Correct the Host runtime profile scope input or policy identified by RUNTIME_PROFILE_SCOPE_DENIED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "SCHEDULES_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "Durable schedule storage is not configured or is unavailable.",
+      "recommendedAction": "Configure or restore durable schedule storage, then retry the idempotent request with its original command ID."
+    },
+    {
+      "scope": "engine",
+      "code": "SCHEDULE_BACKFILL_BUSY",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured concurrent schedule backfill limit is currently in use.",
+      "recommendedAction": "Retry the same schedule backfill command with its original command ID after an active backfill completes."
+    },
+    {
+      "scope": "engine",
+      "code": "SCHEDULE_BACKFILL_TOO_LARGE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested schedule backfill exceeds the configured range or occurrence limit.",
+      "recommendedAction": "Reduce the requested schedule backfill range or occurrence count, then submit the bounded request with a new command ID."
+    },
+    {
+      "scope": "engine",
+      "code": "SCHEDULE_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested durable schedule does not exist in the selected scope.",
+      "recommendedAction": "Read the schedule list for the selected scope and use an existing schedule identifier."
+    },
+    {
+      "scope": "engine",
+      "code": "SCHEDULE_POLICY_UNSUPPORTED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested schedule policy is not supported by this Host version.",
+      "recommendedAction": "Use a schedule policy supported by the configured Host version."
+    },
+    {
+      "scope": "engine",
+      "code": "SCHEDULE_REVISION_CONFLICT",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The schedule revision changed after the caller read it.",
+      "recommendedAction": "Read the current schedule revision and retry the mutation with that revision and a new command ID."
+    },
+    {
+      "scope": "engine",
+      "code": "SCHEDULE_TRIGGER_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The trigger ID was already used for different schedule trigger content.",
+      "recommendedAction": "Use the original trigger request or choose a new trigger ID for the intended schedule trigger."
+    },
+    {
+      "scope": "engine",
+      "code": "SCHEMA_DRIFT_REJECTED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The stored schema version differs from the version accepted by the current workflow contract.",
+      "recommendedAction": "Correct the Host schema drift input or policy identified by SCHEMA_DRIFT_REJECTED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "SCOPE_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested execution scope is malformed or violates the engine's scope format.",
+      "recommendedAction": "Correct the Host scope input or policy identified by SCOPE_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "SCOPE_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested scope does not exist in the selected scope.",
+      "recommendedAction": "Restore or enable the Host scope dependency identified by SCOPE_NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "SECRET_PROVIDER_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required secret provider is not available to the engine.",
+      "recommendedAction": "Restore or enable the Host secret provider dependency identified by SECRET_PROVIDER_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "SECRET_REFERENCE_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": true,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested secret reference does not exist in the selected scope.",
+      "recommendedAction": "Restore or enable the Host secret reference dependency identified by SECRET_REFERENCE_NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "SECRET_RESOLUTION_LIMIT_EXCEEDED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The request exceeded the configured limit for resolving secrets during one operation.",
+      "recommendedAction": "Correct the Host secret resolution input or policy identified by SECRET_RESOLUTION_LIMIT_EXCEEDED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "SECRET_VERSION_REVOKED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": true,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested secret version has been revoked and cannot be supplied to the engine.",
+      "recommendedAction": "Correct the Host secret version revoked input or policy identified by SECRET_VERSION_REVOKED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "SHARD_UNASSIGNED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "No worker currently owns the shard required to schedule the selected execution.",
+      "recommendedAction": "Restore or enable the Host shard dependency identified by SHARD_UNASSIGNED, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "SOURCE_BINDING_DISABLED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The source binding is disabled or retired and does not accept new deliveries.",
+      "recommendedAction": "Use an active source binding or wait until an operator reactivates this binding before retrying the delivery."
+    },
+    {
+      "scope": "engine",
+      "code": "SOURCE_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required source is not available to the engine.",
+      "recommendedAction": "Restore or enable the Host source dependency identified by SOURCE_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "SOURCE_VERSION_CROSSED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The source revision changed across a transition that requires a stable version.",
+      "recommendedAction": "Read the current Host source version crossed state identified by SOURCE_VERSION_CROSSED and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "STAGING_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested staging does not exist in the selected scope.",
+      "recommendedAction": "Restore or enable the Host staging dependency identified by STAGING_NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "STATE_CONFLICT",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested state conflict conflicts with the current durable state or identity.",
+      "recommendedAction": "Read the current Host state state identified by STATE_CONFLICT and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "STATE_KEY_NOT_HYDRATED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested durable state key is not present in the hydrated execution snapshot.",
+      "recommendedAction": "Restore or enable the Host state key dependency identified by STATE_KEY_NOT_HYDRATED, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "STATE_REVISION_GONE",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested state revision is no longer retained for the selected entity.",
+      "recommendedAction": "Read the current Host state revision state identified by STATE_REVISION_GONE and reconcile its identity or revision before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "STORE_FAILED",
+      "category": "internal",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured persistence store failed while the engine was reading or committing durable state.",
+      "recommendedAction": "Inspect correlated diagnostics for the Host store failure identified by STORE_FAILED before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "SUBSCRIPTION_LOST",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The engine lost the event subscription before it could deliver the requested update.",
+      "recommendedAction": "Restore or enable the Host subscription dependency identified by SUBSCRIPTION_LOST, then retry when it is available."
+    },
+    {
+      "scope": "engine",
+      "code": "TENANT_QUOTA_EXCEEDED",
+      "category": "retry",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The organization exceeded a configured execution, start-rate, or activation quota.",
+      "recommendedAction": "Retry the operation after the quota window resets or after current organization usage falls below the configured limit."
+    },
+    {
+      "scope": "engine",
+      "code": "TERMINATE_REJECTED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The execution state or configured policy does not permit the requested termination.",
+      "recommendedAction": "Correct the Host terminate input or policy identified by TERMINATE_REJECTED, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "UNSUPPORTED_OPERATOR",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow uses an operator that is not registered in the engine's verified operator catalog.",
+      "recommendedAction": "Correct the Host unsupported operator input or policy identified by UNSUPPORTED_OPERATOR, then resubmit the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "WORKFLOW_CALL_DEPTH_EXCEEDED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow call would exceed the maximum nested WORKFLOW_CALL depth.",
+      "recommendedAction": "Reduce nested WORKFLOW_CALL depth to 64 or refactor the workflow composition."
+    },
+    {
+      "scope": "engine",
+      "code": "WORKFLOW_REGISTRATION_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow registration identity already exists with different artifact metadata.",
+      "recommendedAction": "Choose a new workflow version or reconcile the existing registration before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "WORKFLOW_VERSION_DISABLED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The selected workflow version is disabled for new executions.",
+      "recommendedAction": "Select an active workflow version or enable this version before starting a new execution."
+    },
+    {
+      "scope": "engine",
+      "code": "WORKFLOW_VERSION_TAG_IN_USE",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "A workflow version cannot be disabled while a tag selects it.",
+      "recommendedAction": "Move every tag to an active version before disabling this workflow version."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.CATALOG_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The kernel operation catalog is invalid or contains a descriptor that cannot be used by this profile.",
+      "recommendedAction": "Validate every application operation descriptor, including its kind, effect declaration, and input and output schemas, before compiling the definition."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.CLOCK_REQUIRED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "A time-dependent standalone expression cannot run without the timestamp supplied by its caller.",
+      "recommendedAction": "Pass a valid RFC 3339 timestamp in the expression environment and evaluate the same expression again."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.CALL_DUPLICATE",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The kernel received a second result for an operation call that had already been completed.",
+      "recommendedAction": "Track each pending call identifier and submit at most one result for each identifier in the same run."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.CALL_LATE",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The kernel received an operation result after its call or workflow run had been invalidated.",
+      "recommendedAction": "Discard results for cancelled or terminal runs and stop dispatching calls after the kernel reports a terminal state."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.CALL_UNKNOWN",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The supplied operation call identifier is not outstanding in this kernel run.",
+      "recommendedAction": "Read the current pending-call snapshot and complete only an identifier returned by that run."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.EXPRESSION_FAILED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The standalone expression could not be parsed, evaluated, or serialized within the selected profile.",
+      "recommendedAction": "Correct the expression and its environment, then retry with limits that are appropriate for the application."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.HANDLER_MISSING",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The application did not register a handler for every external operation required by the definition.",
+      "recommendedAction": "Register handlers for all operation kinds reported by the compiled definition before starting the run."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.HANDLE_DISPOSED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The application attempted to use a kernel definition or run handle after disposing it.",
+      "recommendedAction": "Create a new compiled definition or run handle and keep it alive until all operations using it have finished."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.INVALID_DEFINITION",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The supplied workflow document is malformed or violates structural validation for the kernel profile.",
+      "recommendedAction": "Validate the workflow document against kernel.v1 and correct the reported structural or catalog issue before compiling it."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.INVALID_EXECUTION_ID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The caller supplied an execution identifier that is not valid for the shared workflow planner.",
+      "recommendedAction": "Supply a non-empty execution identifier that follows the Flektor identifier constraints before starting the run."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.INVALID_INPUT",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow event or resolved operation input does not satisfy the kernel input contract.",
+      "recommendedAction": "Check the event and operation input schemas and provide JSON values that satisfy the compiled definition."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.INVALID_LIMIT",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "A kernel resource limit was configured with a zero value and cannot be enforced meaningfully.",
+      "recommendedAction": "Set every step, byte, and pending-call limit to a positive value before starting the workflow."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.INVALID_OUTPUT",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "An operation or workflow output is not valid JSON for its declared output schema.",
+      "recommendedAction": "Return a JSON object that satisfies the registered operation schema and the workflow output schema."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.INVALID_TIME",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "A caller-supplied kernel timestamp is not a valid RFC 3339 instant.",
+      "recommendedAction": "Pass timestamps with an RFC 3339 offset and keep completion times monotonic for the lifetime of the run."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.LIMIT_EXCEEDED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow exceeded a configured byte, depth, step, pending-call, or retained-state limit.",
+      "recommendedAction": "Reduce the definition or payload size, or select a reviewed limit that fits the application's resource budget."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.NODE_FAILED",
+      "category": "internal",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "A pure workflow operation failed without a stable classified error supplied by its owner.",
+      "recommendedAction": "Inspect the workflow structure and safe diagnostic code, then report an unexpected pure-operation failure to Flektor maintainers."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.REFERENCE_UNAVAILABLE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "A standalone expression attempted to read workflow state that is not present in its environment.",
+      "recommendedAction": "Use only event, context, variables, constants, and caller-supplied time in a standalone expression."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.RUN_TERMINAL",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The application attempted to advance logical time after the kernel run became terminal or cancelled.",
+      "recommendedAction": "Treat terminal and cancelled runs as immutable and create a new run for any subsequent work."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.TIME_NON_MONOTONIC",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The application supplied a completion or clock value earlier than the current kernel time.",
+      "recommendedAction": "Order operation completions and clock updates by their observed timestamps before applying them to the run."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.TRANSITION_FAILED",
+      "category": "internal",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The shared workflow planner rejected a completion that the kernel could not apply to its current state.",
+      "recommendedAction": "Preserve the pending call and ordered completion inputs, then report the planner transition failure with its safe code."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.UNSUPPORTED_FEATURE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow uses a feature that kernel.v1 intentionally does not interpret.",
+      "recommendedAction": "Remove the unsupported feature or run the definition in a Flektor Host that provides its required lifecycle capabilities."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.KERNEL.WORKFLOW_FAILED",
+      "category": "internal",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow reached a failed state without a more specific stable failure code from its operation.",
+      "recommendedAction": "Inspect the failed node status and operation result, then supply a stable application error code when handling external failures."
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.WORKFLOW.CIRCUIT_OPEN",
+      "category": "rejected",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The selected workflow version is temporarily or manually disabled by its shared circuit breaker.",
+      "recommendedAction": "Wait for the configured open duration or enable the workflow version through its circuit-breaker control handle.",
+      "detailsSchema": {
+        "type": "object",
+        "required": [
+          "key",
+          "state"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          },
+          "state": {
+            "const": "open"
+          },
+          "openUntilMs": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "scope": "engine",
+      "code": "FLEKTOR.WORKFLOW.CIRCUIT_STORE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The workflow circuit-breaker state store is unavailable for an operator control operation.",
+      "recommendedAction": "Restore the configured workflow circuit-breaker store and retry the control operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "ADAPTER_DUPLICATE_PORT",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK adapter duplicate port does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK adapter duplicate port input or policy identified by ADAPTER_DUPLICATE_PORT, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "ADAPTER_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK adapter invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK adapter input or policy identified by ADAPTER_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "BATCH_ACTION_UNSUPPORTED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested batch operation action is not supported by this protocol version.",
+      "recommendedAction": "Choose RerunFromFailedNode, RestartAsNew, Migrate, Cancel, or Terminate and request a new batch preview."
+    },
+    {
+      "scope": "sdk",
+      "code": "BATCH_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The batch operation receipt does not exist in the selected scope.",
+      "recommendedAction": "Check the batch ID or command ID and the caller's scope before requesting the receipt again."
+    },
+    {
+      "scope": "sdk",
+      "code": "BATCH_PREVIEW_EXPIRED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested batch preview has expired or is unavailable in the current scope.",
+      "recommendedAction": "Create a fresh batch preview in the same scope before applying an action."
+    },
+    {
+      "scope": "sdk",
+      "code": "BATCH_PREVIEW_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host cannot read or persist the short-lived batch preview at this time.",
+      "recommendedAction": "Restore the configured visibility and preview stores, then retry the preview request."
+    },
+    {
+      "scope": "sdk",
+      "code": "BATCH_TOO_LARGE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The selected execution set exceeds the configured batch preview limit.",
+      "recommendedAction": "Narrow the workflow, failure, or time window selector and request a new preview."
+    },
+    {
+      "scope": "sdk",
+      "code": "BATCH_STATE_INVALID",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested batch operation control is invalid for the batch's current state or revision.",
+      "recommendedAction": "Read the current batch receipt and retry an intended control with its current expected revision and command ID."
+    },
+    {
+      "scope": "sdk",
+      "code": "BATCH_TRIPPED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The batch operation failure breaker has stopped the batch after consecutive item failures.",
+      "recommendedAction": "Review the batch outcomes and explicitly resume it with a new command ID if the batch should continue."
+    },
+    {
+      "code": "AUDIT_CURSOR_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK audit cursor invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK audit cursor input or policy identified by AUDIT_CURSOR_INVALID, then resubmit the operation."
+    },
+    {
+      "code": "AUDIT_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK execution audit identity conflicts with an existing record.",
+      "recommendedAction": "Compare the SDK execution, run, phase, and canonical record content with the existing audit entry before retrying."
+    },
+    {
+      "code": "AUDIT_EVENT_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK audit event conflict conflicts with the current execution state or registered identity.",
+      "recommendedAction": "Read the current SDK audit event state identified by AUDIT_EVENT_CONFLICT and reconcile its identity or revision before retrying."
+    },
+    {
+      "code": "AUDIT_EVENT_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK audit event invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK audit event input or policy identified by AUDIT_EVENT_INVALID, then resubmit the operation."
+    },
+    {
+      "code": "AUDIT_QUERY_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK audit query invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK audit query input or policy identified by AUDIT_QUERY_INVALID, then resubmit the operation."
+    },
+    {
+      "code": "AUDIT_RECORD_FAILED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK received a workflow result whose execution audit completion was not accepted.",
+      "recommendedAction": "Use the execution identifiers to reconcile possible effects against the Host begin record before retrying."
+    },
+    {
+      "code": "AUDIT_STORAGE_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK cannot complete the audit storage unavailable operation because its required resource or capability is unavailable.",
+      "recommendedAction": "Restore or enable the SDK audit storage dependency identified by AUDIT_STORAGE_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "code": "AUDIT_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK could not start a workflow because its required execution audit adapter was unavailable.",
+      "recommendedAction": "Restore the Host execution audit adapter and retry the start with its original idempotency identity."
+    },
+    {
+      "scope": "sdk",
+      "code": "AUTH_TOKEN_MISSING",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK auth token missing does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK auth token input or policy identified by AUTH_TOKEN_MISSING, then resubmit the operation."
+    },
+    {
+      "code": "CANCELLED",
+      "category": "cancelled",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK cancelled the cancelled operation before it could complete.",
+      "recommendedAction": "Treat the operation as cancelled; start a new operation only if the caller intends to."
+    },
+    {
+      "code": "CAPABILITY_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK cannot complete the capability unavailable operation because its required resource or capability is unavailable.",
+      "recommendedAction": "Restore or enable the SDK capability dependency identified by CAPABILITY_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "CODE_ACTIVATION_ID_MISMATCH",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK code activation id mismatch conflicts with the current execution state or registered identity.",
+      "recommendedAction": "Reconcile the current state or identity before repeating the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "CODE_ENTRYPOINT_UNSUPPORTED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured transport or worker does not support code entrypoint.",
+      "recommendedAction": "Correct the SDK code entrypoint unsupported input or policy identified by CODE_ENTRYPOINT_UNSUPPORTED, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "CODE_INPUT_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK code input invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK code input input or policy identified by CODE_INPUT_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "CODE_INPUT_UNSUPPORTED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured transport or worker does not support code input.",
+      "recommendedAction": "Correct the SDK code input unsupported input or policy identified by CODE_INPUT_UNSUPPORTED, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "CODE_INVOCATION_CANCELLED",
+      "category": "cancelled",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK cancelled the code invocation cancelled operation before it could complete.",
+      "recommendedAction": "Treat the request as cancelled; start a new one only when the caller intends to."
+    },
+    {
+      "scope": "sdk",
+      "code": "CODE_MANIFEST_DIGEST_MISMATCH",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK code manifest digest mismatch conflicts with the current execution state or registered identity.",
+      "recommendedAction": "Reconcile the current state or identity before repeating the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "CODE_REGISTRATION_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK code registration conflict conflicts with the current execution state or registered identity.",
+      "recommendedAction": "Reconcile the current state or identity before repeating the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "CODE_TASK_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Code worker received a task that does not match the supported invocation contract.",
+      "recommendedAction": "Correct the SDK code task input or policy identified by CODE_TASK_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "CODE_WORKFLOW_NOT_REGISTERED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK cannot complete the code workflow not registered operation because its required resource or capability is unavailable.",
+      "recommendedAction": "Restore or enable the SDK code workflow not registered dependency identified by CODE_WORKFLOW_NOT_REGISTERED, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "CONTENT_TYPE_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK content type invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK content type input or policy identified by CONTENT_TYPE_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "CONTEXT_NIL",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK context nil does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK context nil input or policy identified by CONTEXT_NIL, then resubmit the operation."
+    },
+    {
+      "code": "CONTRACT_INCOMPATIBLE",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The engine rejected worker negotiation because the contract digest, error catalog version, or product minor version is incompatible.",
+      "recommendedAction": "Read the typed negotiation reason and align the received contract digest, error catalog version, or product minor version with the expected value before reconnecting."
+    },
+    {
+      "code": "DEADLINE_EXPIRED",
+      "category": "timeout",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK deadline expired operation exceeded its configured deadline before completion.",
+      "recommendedAction": "Review the deadline and operation duration; retry only when operation idempotency permits it."
+    },
+    {
+      "scope": "sdk",
+      "code": "DOCUMENT_JSON_ENCODE_FAILED",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK could not complete the document json encode failed operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Inspect correlated diagnostics for the SDK document json encode failure identified by DOCUMENT_JSON_ENCODE_FAILED before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "DOCUMENT_JSON_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK document json invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK document json input or policy identified by DOCUMENT_JSON_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "DOCUMENT_NOT_JSON",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK document not json does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK document not json input or policy identified by DOCUMENT_NOT_JSON, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "DOCUMENT_REQUIRED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK document required does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK document input or policy identified by DOCUMENT_REQUIRED, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "DOCUMENT_YAML_ENCODE_FAILED",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK could not complete the document yaml encode failed operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Inspect correlated diagnostics for the SDK document yaml encode failure identified by DOCUMENT_YAML_ENCODE_FAILED before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "DOCUMENT_YAML_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK document yaml invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK document yaml input or policy identified by DOCUMENT_YAML_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "DURABLE_CODE_COMMANDS_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required durable code commands is not currently available to the SDK.",
+      "recommendedAction": "Restore or enable the SDK durable code commands dependency identified by DURABLE_CODE_COMMANDS_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "code": "EMBEDDED_SHUTDOWN_TIMEOUT",
+      "category": "timeout",
+      "retryable": true,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK embedded shutdown timeout operation exceeded its configured deadline before completion.",
+      "recommendedAction": "Review the deadline and operation duration; retry only when operation idempotency permits it."
+    },
+    {
+      "code": "EMBEDDED_STARTUP_FAILED",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK cannot complete the embedded startup failed operation because its required resource or capability is unavailable.",
+      "recommendedAction": "Restore or enable the SDK embedded startup dependency identified by EMBEDDED_STARTUP_FAILED, then retry when it is available."
+    },
+    {
+      "code": "ENGINE_INVALID_RESPONSE",
+      "category": "internal",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK could not complete the engine invalid response operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Use the correlation identifier to inspect diagnostics and contact the runtime owner if needed."
+    },
+    {
+      "code": "EVENT_STREAM_FAILED",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK cannot complete the event stream failed operation because its required resource or capability is unavailable.",
+      "recommendedAction": "Restore or enable the SDK event stream dependency identified by EVENT_STREAM_FAILED, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "EXECUTION_CLOSED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK execution closed conflicts with the current execution state or registered identity.",
+      "recommendedAction": "Reconcile the current state or identity before repeating the operation."
+    },
+    {
+      "code": "EXECUTION_CONFLICT",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK execution conflict conflicts with the current execution state or registered identity.",
+      "recommendedAction": "Inspect current state and reconcile the conflicting operation before retrying."
+    },
+    {
+      "code": "EXECUTION_CONTROL_FAILED",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK execution control failed conflicts with the current execution state or registered identity.",
+      "recommendedAction": "Inspect current state and reconcile the conflicting operation before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "EXECUTION_FAILED",
+      "category": "internal",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK could not complete the execution failed operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Inspect correlated diagnostics for the SDK execution failure identified by EXECUTION_FAILED before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "EXECUTION_ID_MISSING",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK could not complete the execution id missing operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Inspect correlated diagnostics for the SDK execution id failure identified by EXECUTION_ID_MISSING before retrying."
+    },
+    {
+      "code": "EXECUTION_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK cannot complete the execution not found operation because its required resource or capability is unavailable.",
+      "recommendedAction": "Restore or enable the SDK execution dependency identified by EXECUTION_NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "EXECUTION_RESULT_CONSUMED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK execution result consumed conflicts with the current execution state or registered identity.",
+      "recommendedAction": "Reconcile the current state or identity before repeating the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "EXECUTION_RESULT_DECODE_FAILED",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK could not complete the execution result decode failed operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Inspect correlated diagnostics for the SDK execution result decode failure identified by EXECUTION_RESULT_DECODE_FAILED before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "EXECUTION_RESULT_MISSING",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK could not complete the execution result missing operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Inspect correlated diagnostics for the SDK execution result failure identified by EXECUTION_RESULT_MISSING before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "EXECUTION_RESULT_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required execution result is not currently available to the SDK.",
+      "recommendedAction": "Restore or enable the SDK execution result dependency identified by EXECUTION_RESULT_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "code": "EXECUTION_START_FAILED",
+      "category": "internal",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK could not complete the execution start failed operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Use the correlation identifier to inspect diagnostics and contact the runtime owner if needed."
+    },
+    {
+      "scope": "sdk",
+      "code": "EXPRESSION_REQUIRED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK expression required does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK expression input or policy identified by EXPRESSION_REQUIRED, then resubmit the operation."
+    },
+    {
+      "code": "EXTENSION_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK cannot complete the extension unavailable operation because its required resource or capability is unavailable.",
+      "recommendedAction": "Restore or enable the SDK extension dependency identified by EXTENSION_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "FASTAPI_EXTRA_MISSING",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK cannot complete the fastapi extra missing operation because its required resource or capability is unavailable.",
+      "recommendedAction": "Restore or enable the SDK fastapi extra dependency identified by FASTAPI_EXTRA_MISSING, then retry when it is available."
+    },
+    {
+      "code": "FEATURE_DECISION_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK feature decision conflict conflicts with the current execution state or registered identity.",
+      "recommendedAction": "Inspect current state and reconcile the conflicting operation before retrying."
+    },
+    {
+      "code": "FEATURE_DECISION_INCOMPATIBLE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK feature decision incompatible does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Review and correct the workflow or operation input using the structured details."
+    },
+    {
+      "code": "FEATURE_DECISION_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK feature decision invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Review and correct the workflow or operation input using the structured details."
+    },
+    {
+      "scope": "sdk",
+      "code": "FEATURE_DECISION_SNAPSHOT_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK feature decision snapshot invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK feature decision snapshot input or policy identified by FEATURE_DECISION_SNAPSHOT_INVALID, then resubmit the operation."
+    },
+    {
+      "code": "INTERNAL",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK could not complete the internal operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Use the correlation identifier to inspect diagnostics and contact the runtime owner if needed."
+    },
+    {
+      "code": "INVALID_OPERATOR",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK invalid operator does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Review and correct the workflow or operation input using the structured details."
+    },
+    {
+      "code": "INVALID_WORKFLOW",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK invalid workflow does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Review and correct the workflow or operation input using the structured details."
+    },
+    {
+      "scope": "sdk",
+      "code": "JOB_DELIVERY_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK job delivery invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK job delivery input or policy identified by JOB_DELIVERY_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "JOB_DELIVERY_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested job delivery does not exist in the selected scope.",
+      "recommendedAction": "Restore or enable the SDK job delivery dependency identified by JOB_DELIVERY_NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested not found does not exist in the selected scope.",
+      "recommendedAction": "Restore or enable the SDK not found dependency identified by NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "OPERATOR_NOT_CONFIGURED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required operator is not currently available to the SDK.",
+      "recommendedAction": "Restore or enable the SDK operator not configured dependency identified by OPERATOR_NOT_CONFIGURED, then retry when it is available."
+    },
+    {
+      "code": "OPERATOR_REGISTRATION_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK cannot complete the operator registration unavailable operation because its required resource or capability is unavailable.",
+      "recommendedAction": "Restore or enable the SDK operator registration dependency identified by OPERATOR_REGISTRATION_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "code": "OPERATOR_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK cannot complete the operator unavailable operation because its required resource or capability is unavailable.",
+      "recommendedAction": "Restore or enable the SDK operator dependency identified by OPERATOR_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "code": "PENDING_GATE_NOT_ADMISSIBLE",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK pending gate not admissible conflicts with the current execution state or registered identity.",
+      "recommendedAction": "Inspect current state and reconcile the conflicting operation before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "PORT_ADAPTER_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK port adapter invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK port adapter input or policy identified by PORT_ADAPTER_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "PORT_ARGUMENTS_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK port arguments invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK port arguments input or policy identified by PORT_ARGUMENTS_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "PORT_BRIDGE_INVALID_REPLY",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK could not complete the port bridge invalid reply operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Inspect correlated diagnostics for the SDK port bridge invalid reply failure identified by PORT_BRIDGE_INVALID_REPLY before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "PORT_BRIDGE_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required port bridge is not currently available to the SDK.",
+      "recommendedAction": "Restore or enable the SDK port bridge dependency identified by PORT_BRIDGE_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "PORT_NOT_CONFIGURED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required port is not currently available to the SDK.",
+      "recommendedAction": "Restore or enable the SDK port not configured dependency identified by PORT_NOT_CONFIGURED, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "PORT_OPERATION_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested port operation does not exist in the selected scope.",
+      "recommendedAction": "Restore or enable the SDK port operation dependency identified by PORT_OPERATION_NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "PORT_STREAM_INVALID",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK could not complete the port stream invalid operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Inspect correlated diagnostics for the SDK port stream failure identified by PORT_STREAM_INVALID before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "PORT_STREAM_NOT_SUPPORTED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK cannot complete the port stream not supported operation because its required resource or capability is unavailable.",
+      "recommendedAction": "Restore or enable the SDK port stream not supported dependency identified by PORT_STREAM_NOT_SUPPORTED, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "QUERY_RATE_LIMITED",
+      "category": "retry",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The execution visibility query exceeded a configured principal quota.",
+      "recommendedAction": "Retry the visibility query after its per-principal quota window refills."
+    },
+    {
+      "scope": "sdk",
+      "code": "REGISTRATION_UNSUPPORTED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured transport or worker does not support registration.",
+      "recommendedAction": "Correct the SDK registration unsupported input or policy identified by REGISTRATION_UNSUPPORTED, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "REMOTE_ENDPOINT_MISSING",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK remote endpoint missing does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK remote endpoint input or policy identified by REMOTE_ENDPOINT_MISSING, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "REQUEST_BUILD_FAILED",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK could not complete the request build failed operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Inspect correlated diagnostics for the SDK request build failure identified by REQUEST_BUILD_FAILED before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "REQUEST_ENCODE_FAILED",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK could not complete the request encode failed operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Inspect correlated diagnostics for the SDK request encode failure identified by REQUEST_ENCODE_FAILED before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "RESPONSE_DECODE_FAILED",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK could not complete the response decode failed operation because its request, result, or bridge reply could not be processed.",
+      "recommendedAction": "Inspect correlated diagnostics for the SDK response decode failure identified by RESPONSE_DECODE_FAILED before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "RESPONSE_TOO_LARGE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK response too large does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK response input or policy identified by RESPONSE_TOO_LARGE, then resubmit the operation."
+    },
+    {
+      "code": "RETRY_EXPIRED",
+      "category": "retry",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK cannot schedule the retry expired because the current failure or attempt budget forbids another retry.",
+      "recommendedAction": "Inspect the workflow retry policy and final attempt details before changing policy or input."
+    },
+    {
+      "code": "RETRY_NON_RETRYABLE",
+      "category": "retry",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK cannot schedule the retry non retryable because the current failure or attempt budget forbids another retry.",
+      "recommendedAction": "Inspect the workflow retry policy and final attempt details before changing policy or input."
+    },
+    {
+      "scope": "sdk",
+      "code": "RETRY_POLICY_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK retry policy contains an invalid attempt count or delay.",
+      "recommendedAction": "Correct the SDK retry policy input or policy identified by RETRY_POLICY_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "PERSISTED_STATE_CORRUPTED",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "Persisted workflow state failed its integrity check and cannot be resumed safely.",
+      "recommendedAction": "Stop automatic recovery and restore the execution from a verified source."
+    },
+    {
+      "scope": "sdk",
+      "code": "RESOURCE_LIMIT_EXCEEDED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK operation exceeded a configured resource limit.",
+      "recommendedAction": "Reduce the operation's resource use or adjust the supported limit before retrying."
+    },
+    {
+      "code": "RUNTIME_CLOSED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK cannot complete the runtime closed operation because its required resource or capability is unavailable.",
+      "recommendedAction": "Restore or enable the SDK runtime closed dependency identified by RUNTIME_CLOSED, then retry when it is available."
+    },
+    {
+      "code": "RUNTIME_NOT_READY",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK cannot complete the runtime not ready operation because its required resource or capability is unavailable.",
+      "recommendedAction": "Restore or enable the SDK runtime not ready dependency identified by RUNTIME_NOT_READY, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "SLEEP_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK sleep invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK sleep input or policy identified by SLEEP_INVALID, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "STATE_KEY_REQUIRED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK state key required does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK state key input or policy identified by STATE_KEY_REQUIRED, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "TARGET_REQUIRED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK target required does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK target input or policy identified by TARGET_REQUIRED, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "TOKEN_EMPTY",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK authentication token is empty and cannot authenticate the request.",
+      "recommendedAction": "Correct the SDK token empty input or policy identified by TOKEN_EMPTY, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "TRANSPORT_ERROR",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK received a transport response without a recognized semantic error envelope.",
+      "recommendedAction": "Restore or enable the SDK transport error dependency identified by TRANSPORT_ERROR, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "TRANSPORT_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK could not obtain a response from the remote service.",
+      "recommendedAction": "Restore or enable the SDK transport dependency identified by TRANSPORT_UNAVAILABLE, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "UNAUTHENTICATED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK unauthenticated does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK unauthenticated input or policy identified by UNAUTHENTICATED, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "VALIDATION_UNSUPPORTED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK received a validation value it does not support.",
+      "recommendedAction": "Correct the SDK validation unsupported input or policy identified by VALIDATION_UNSUPPORTED, then resubmit the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "WATCH_UNSUPPORTED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured transport or worker does not support watch.",
+      "recommendedAction": "Restore or enable the SDK watch unsupported dependency identified by WATCH_UNSUPPORTED, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "WORKFLOW_ID_MISMATCH",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The base and target authoring documents refer to different workflow IDs and cannot be compared.",
+      "recommendedAction": "Compare documents for the same workflow ID or correct the workflow identity before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "WORKFLOW_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested workflow does not exist in the selected scope.",
+      "recommendedAction": "Restore or enable the SDK workflow dependency identified by WORKFLOW_NOT_FOUND, then retry when it is available."
+    },
+    {
+      "scope": "sdk",
+      "code": "WORKFLOW_REF_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK workflow ref invalid does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK workflow ref input or policy identified by WORKFLOW_REF_INVALID, then resubmit the operation."
+    },
+    {
+      "code": "WORKFLOW_REGISTRATION_FAILED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK workflow registration failed does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Review and correct the workflow or operation input using the structured details."
+    },
+    {
+      "scope": "sdk",
+      "code": "WORKFLOW_REQUIRED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK workflow required does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Correct the SDK workflow input or policy identified by WORKFLOW_REQUIRED, then resubmit the operation."
+    },
+    {
+      "code": "WORKFLOW_VALIDATION_FAILED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "scope": "sdk",
+      "description": "The SDK workflow validation failed does not satisfy the value or structure required by the operation contract.",
+      "recommendedAction": "Review and correct the workflow or operation input using the structured details."
+    },
+    {
+      "scope": "engine",
+      "code": "MIGRATION_COMMAND_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The migration command ID is already bound to different migration input.",
+      "recommendedAction": "Use the original migration input or submit the changed migration with a new command ID."
+    },
+    {
+      "scope": "engine",
+      "code": "MIGRATION_FENCE_STALE",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The migration commit was rejected because its execution lease, fence, or engine membership is no longer current.",
+      "recommendedAction": "Read the current execution state and migration plan, then retry with a fresh plan and command ID."
+    },
+    {
+      "scope": "engine",
+      "code": "MIGRATION_UNSUPPORTED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The selected persistence adapter cannot atomically apply execution migrations.",
+      "recommendedAction": "Use an adapter that advertises atomic migration apply support."
+    },
+    {
+      "scope": "engine",
+      "code": "ARCHIVE_AUDIT_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required archive audit store is unavailable.",
+      "recommendedAction": "Restore the archive audit store and retry with the same command ID."
+    },
+    {
+      "scope": "engine",
+      "code": "ARCHIVE_COMMAND_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The archive command ID is already bound to a different request.",
+      "recommendedAction": "Use a new command ID for the changed archive request."
+    },
+    {
+      "scope": "engine",
+      "code": "ARCHIVE_CORRUPT",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The archive manifest or one of its objects failed integrity verification.",
+      "recommendedAction": "Restore the archived object from a verified copy before retrying the read or restore."
+    },
+    {
+      "scope": "engine",
+      "code": "ARCHIVE_CURSOR_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The archive query cursor is invalid or does not match its query scope.",
+      "recommendedAction": "Restart the archive query without a cursor and use the returned cursor for subsequent pages."
+    },
+    {
+      "scope": "engine",
+      "code": "ARCHIVE_INCOMPATIBLE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The archive manifest version or archived schema is incompatible with this engine.",
+      "recommendedAction": "Use a compatible engine version or an explicit migration path for this archive format."
+    },
+    {
+      "scope": "engine",
+      "code": "ARCHIVE_INVALID_REQUEST",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The archive query or command contains invalid fields or values.",
+      "recommendedAction": "Correct the archive request fields and retry with a command ID that matches the intended operation."
+    },
+    {
+      "scope": "engine",
+      "code": "ARCHIVE_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The requested archived execution does not exist in the selected scope.",
+      "recommendedAction": "Verify the archive identifier and scope before retrying."
+    },
+    {
+      "scope": "engine",
+      "code": "ARCHIVE_PERMISSION_DENIED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The principal is not authorized to access or change this archive.",
+      "recommendedAction": "Use a principal with the required archive permission for the selected scope."
+    },
+    {
+      "scope": "engine",
+      "code": "ARCHIVE_QUOTA_EXCEEDED",
+      "category": "retry",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The archive query or read exceeded its configured response limit.",
+      "recommendedAction": "Reduce the query page size or read a smaller archived history."
+    },
+    {
+      "scope": "engine",
+      "code": "ARCHIVE_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The archive provider or authorization dependency is unavailable.",
+      "recommendedAction": "Restore the required archive provider and retry the operation."
+    },
+    {
+      "scope": "engine",
+      "code": "PURGE_BLOCKED",
+      "category": "conflict",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The archived execution has one or more conditions that prevent safe purging.",
+      "recommendedAction": "Resolve the reported purge blockers and retry with the same command ID."
+    },
+    {
+      "scope": "sdk",
+      "code": "EXTERNAL_AUTH_FAILED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured external target rejected authorization.",
+      "recommendedAction": "Restore the authorized daemon, cluster, or host binding before retrying.",
+      "detailsSchema": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "recommendedAction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "reservationReleaseFailed": {
+            "const": true
+          }
+        },
+        "required": [
+          "cause",
+          "recommendedAction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "scope": "sdk",
+      "code": "EXTERNAL_CANCELLED",
+      "category": "cancelled",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The external operation was stopped after confirmed cancellation.",
+      "recommendedAction": "Start a new invocation only when the caller intends to run the external operation again.",
+      "detailsSchema": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "recommendedAction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "reservationReleaseFailed": {
+            "const": true
+          }
+        },
+        "required": [
+          "cause",
+          "recommendedAction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "scope": "sdk",
+      "code": "EXTERNAL_CAPABILITY_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The required Host capability is unavailable.",
+      "recommendedAction": "Restore or enable the required Host capability before retrying.",
+      "detailsSchema": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "recommendedAction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "reservationReleaseFailed": {
+            "const": true
+          }
+        },
+        "required": [
+          "cause",
+          "recommendedAction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "scope": "sdk",
+      "code": "EXTERNAL_HOST_KEY_MISMATCH",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The remote host key did not match the pinned identity.",
+      "recommendedAction": "Verify the configured host fingerprint through a trusted channel before retrying.",
+      "detailsSchema": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "recommendedAction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "reservationReleaseFailed": {
+            "const": true
+          }
+        },
+        "required": [
+          "cause",
+          "recommendedAction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "scope": "sdk",
+      "code": "EXTERNAL_LIMIT_EXCEEDED",
+      "category": "retry",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The external resource reservation limit was reached.",
+      "recommendedAction": "Retry with the same invocation identity after reserved capacity becomes available.",
+      "detailsSchema": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "recommendedAction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "reservationReleaseFailed": {
+            "const": true
+          }
+        },
+        "required": [
+          "cause",
+          "recommendedAction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "scope": "sdk",
+      "code": "EXTERNAL_OUTCOME_UNCERTAIN",
+      "category": "retry",
+      "retryable": true,
+      "terminal": false,
+      "pausable": true,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The external operation may still have an unresolved effect.",
+      "recommendedAction": "Reconcile the remote resource using the supplied identity before deciding whether to retry.",
+      "detailsSchema": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "recommendedAction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "reconciliationIdentity": {
+            "type": "string",
+            "pattern": "^flektor-[a-z2-7]{16}$",
+            "maxLength": 23
+          },
+          "reservationReleaseFailed": {
+            "const": true
+          }
+        },
+        "required": [
+          "cause",
+          "recommendedAction",
+          "reconciliationIdentity"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "scope": "sdk",
+      "code": "EXTERNAL_POLICY_DENIED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The target or egress policy rejected the external operation.",
+      "recommendedAction": "Review the allowed target, filesystem boundary, and egress policy before retrying.",
+      "detailsSchema": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "recommendedAction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "reservationReleaseFailed": {
+            "const": true
+          }
+        },
+        "required": [
+          "cause",
+          "recommendedAction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "scope": "sdk",
+      "code": "EXTERNAL_REMOTE_FAILED",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The remote operation returned a terminal failure.",
+      "recommendedAction": "Inspect the remote operation status and correct its execution configuration before retrying.",
+      "detailsSchema": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "recommendedAction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "reservationReleaseFailed": {
+            "const": true
+          }
+        },
+        "required": [
+          "cause",
+          "recommendedAction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "scope": "sdk",
+      "code": "EXTERNAL_RESERVATION_UNAVAILABLE",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host could not persist or release the external resource reservation.",
+      "recommendedAction": "Restore the configured flow-control store and retry with the same invocation identity.",
+      "detailsSchema": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "recommendedAction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "reservationReleaseFailed": {
+            "const": true
+          }
+        },
+        "required": [
+          "cause",
+          "recommendedAction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "scope": "sdk",
+      "code": "EXTERNAL_SPAWN_FAILED",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The external process or remote resource could not be started.",
+      "recommendedAction": "Inspect the configured executable or remote service availability before retrying with the same invocation identity.",
+      "detailsSchema": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "recommendedAction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "reservationReleaseFailed": {
+            "const": true
+          }
+        },
+        "required": [
+          "cause",
+          "recommendedAction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "scope": "sdk",
+      "code": "EXTERNAL_TIMEOUT",
+      "category": "timeout",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The external operation exceeded its configured deadline.",
+      "recommendedAction": "Review the configured deadline and reconcile the remote resource before retrying with the same invocation identity.",
+      "detailsSchema": {
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "recommendedAction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "reservationReleaseFailed": {
+            "const": true
+          }
+        },
+        "required": [
+          "cause",
+          "recommendedAction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "scope": "sdk",
+      "code": "DATA_TIMEOUT",
+      "category": "timeout",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The data provider exceeded the invocation deadline.",
+      "recommendedAction": "Review the configured deadline and retry only when the operation declaration permits it."
+    },
+    {
+      "scope": "sdk",
+      "code": "DATA_CANCELLED",
+      "category": "cancelled",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The data provider operation was cancelled before completion.",
+      "recommendedAction": "Treat the operation as cancelled; start a new invocation only when the caller intends to."
+    },
+    {
+      "scope": "sdk",
+      "code": "DATA_CONFLICT",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The data operation conflicts with an existing identity or state.",
+      "recommendedAction": "Read the current data state and reconcile its identity before repeating the operation."
+    },
+    {
+      "scope": "sdk",
+      "code": "DATA_LIMIT_EXCEEDED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The data operation exceeded a configured row, byte, cursor, buffer, or connection limit.",
+      "recommendedAction": "Reduce the requested data volume or raise the configured ceiling before retrying."
+    },
+    {
+      "scope": "sdk",
+      "code": "DATA_CREDENTIAL",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The data provider could not use the configured secret handle or credential.",
+      "recommendedAction": "Verify the Host secret handle and provider access policy without exposing credential values."
+    },
+    {
+      "scope": "sdk",
+      "code": "DATA_TRANSIENT",
+      "category": "retry",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The data provider is temporarily unavailable or returned a transient failure.",
+      "recommendedAction": "Retry only when the operation declaration permits it and preserve the invocation identity."
+    },
+    {
+      "scope": "sdk",
+      "code": "DATA_UNSUPPORTED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The data provider does not support the requested operation or required write identity.",
+      "recommendedAction": "Choose a declared provider operation and supply the required invocation identity."
+    },
+    {
+      "scope": "sdk",
+      "code": "DATA_INTERNAL",
+      "category": "internal",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The data provider failed while processing the operation.",
+      "recommendedAction": "Inspect correlated provider diagnostics without logging queries, credentials, or result data."
+    },
+    {
+      "scope": "sdk",
+      "code": "FLEKTOR.MESSAGING.CLAIM_CHECK_UPLOAD",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The S3-compatible object store could not complete the message payload upload.",
+      "recommendedAction": "Check object store availability and request limits, then retry with the same effect identity."
+    },
+    {
+      "scope": "sdk",
+      "code": "FLEKTOR.MESSAGING.CLAIM_CHECK_PUBLISH_AFTER_UPLOAD",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The object upload succeeded, but the messaging provider did not confirm publication.",
+      "recommendedAction": "Reconcile the message by its effect key before retrying; let bucket lifecycle policy remove unreferenced objects."
+    },
+    {
+      "scope": "sdk",
+      "code": "FLEKTOR.MESSAGING.CLAIM_CHECK_UNRESOLVED",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The message references a claim-check object that could not be retrieved.",
+      "recommendedAction": "Verify object retention and access, then allow the broker redelivery or dead-letter policy to proceed."
+    },
+    {
+      "scope": "sdk",
+      "code": "FLEKTOR.MESSAGING.CLAIM_CHECK_DIGEST",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The retrieved claim-check object differs from its declared SHA-256 digest or size.",
+      "recommendedAction": "Restore the referenced object from its authoritative source and publish a verified message reference."
+    },
+    {
+      "scope": "sdk",
+      "code": "FLEKTOR.MESSAGING.CLAIM_CHECK_TOO_LARGE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The retrieved claim-check object exceeds the configured resolution byte limit.",
+      "recommendedAction": "Raise the resolution byte limit within supported bounds or publish an object that fits the consumer binding."
+    },
+    {
+      "scope": "sdk",
+      "code": "MESSAGING_AUTH_FAILED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Kafka provider could not authenticate with the configured broker binding.",
+      "recommendedAction": "Check the configured secret handles and broker authentication policy without exposing credential values."
+    },
+    {
+      "scope": "sdk",
+      "code": "MESSAGING_AUTHORIZATION_DENIED",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Kafka broker denied the publish operation under its topic ACL.",
+      "recommendedAction": "Grant the configured principal publish and metadata access for the selected topic."
+    },
+    {
+      "scope": "sdk",
+      "code": "MESSAGING_BACKPRESSURE",
+      "category": "retry",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured Kafka producer capacity is exhausted.",
+      "recommendedAction": "Wait for in-flight publishes to complete, then retry with the same effect identity."
+    },
+    {
+      "scope": "sdk",
+      "code": "MESSAGING_CANCELLED",
+      "category": "cancelled",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Kafka publish was cancelled before the message was accepted for delivery.",
+      "recommendedAction": "Retry only if the workflow cancellation policy permits it and preserve the effect identity."
+    },
+    {
+      "scope": "sdk",
+      "code": "MESSAGING_CONFIG_INVALID",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Kafka provider binding or its configured limits are invalid.",
+      "recommendedAction": "Correct the Kafka binding fields and limits before admitting the workflow."
+    },
+    {
+      "scope": "sdk",
+      "code": "MESSAGING_DESTINATION_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The configured Kafka topic does not exist or is not visible to the provider.",
+      "recommendedAction": "Create the topic through the cluster administrative process and verify its name."
+    },
+    {
+      "scope": "sdk",
+      "code": "MESSAGING_INVALID_REQUEST",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Kafka publish request does not match the versioned capability contract.",
+      "recommendedAction": "Correct the request fields, topic, headers, effect key, or payload reference."
+    },
+    {
+      "scope": "sdk",
+      "code": "MESSAGING_OUTCOME_UNCERTAIN",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "Kafka may have accepted the message, but the provider did not observe its confirmation.",
+      "recommendedAction": "Reconcile downstream records by effect key before retrying because Kafka does not provide lookup by that key.",
+      "detailsSchema": {
+        "type": "object",
+        "required": [
+          "effectKey"
+        ],
+        "properties": {
+          "effectKey": {
+            "type": "string",
+            "pattern": "^fx:v1:[a-z2-7]{52}$"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "scope": "sdk",
+      "code": "MESSAGING_PAYLOAD_INTEGRITY",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The artifact payload did not match its declared size or SHA-256 digest.",
+      "recommendedAction": "Restore the artifact from its authoritative source and retry with a verified reference."
+    },
+    {
+      "scope": "sdk",
+      "code": "MESSAGING_PAYLOAD_TOO_LARGE",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Kafka publish payload exceeds the binding configured size limit.",
+      "recommendedAction": "Reduce the payload size or raise the binding limit within the supported maximum."
+    },
+    {
+      "scope": "sdk",
+      "code": "MESSAGING_TIMEOUT",
+      "category": "timeout",
+      "retryable": true,
+      "terminal": false,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "A Kafka operation exceeded its configured deadline before publish confirmation.",
+      "recommendedAction": "Check broker health and retry only with the same effect identity when the result is known not to have been accepted."
+    },
+    {
+      "scope": "sdk",
+      "code": "NATIVE_BRIDGE_UNSUPPORTED_PLATFORM",
+      "category": "validation",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK native runtime requires a newer Linux glibc or macOS version than the current system provides.",
+      "recommendedAction": "Use Linux with glibc 2.28 or newer or macOS 15.0 or newer before starting a local Host.",
+      "detailsSchema": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "glibc_version",
+              "macos_version"
+            ]
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    {
+      "scope": "sdk",
+      "code": "NATIVE_BRIDGE_LIBRARY_MISSING",
+      "category": "unavailable",
+      "retryable": true,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The SDK could not find, download, verify, or cache the native runtime required for a local Host.",
+      "recommendedAction": "Run `npx flektor runtime prepare` for the current target, or provide a verified asset directory before starting a local Host.",
+      "detailsSchema": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "network",
+              "timeout",
+              "archive_invalid",
+              "identity_mismatch",
+              "cache_unwritable",
+              "not_cached_offline",
+              "asset_missing"
+            ]
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  ]
+}

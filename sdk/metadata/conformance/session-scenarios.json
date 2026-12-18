@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": "1.0.0",
+  "scenarios": [
+    {
+      "id": "session.local-register-run",
+      "behavior": "A managed local session registers a workflow and returns its terminal result.",
+      "families": [
+        "workflows"
+      ]
+    },
+    {
+      "id": "session.remote-register-run",
+      "behavior": "The same register and run flow works through a connected remote Host.",
+      "families": [
+        "workflows"
+      ]
+    },
+    {
+      "id": "session.remote-close-keeps-host-running",
+      "behavior": "Closing a remote session closes its client without stopping the Host or its workflows.",
+      "families": []
+    },
+    {
+      "id": "session.failed-workflow-is-outcome",
+      "behavior": "A terminal workflow failure is returned in ExecutionResult instead of becoming a transport error.",
+      "families": [
+        "executions"
+      ]
+    },
+    {
+      "id": "session.cancel-wait-keeps-workflow",
+      "behavior": "Cancelling a run wait does not send workflow cancellation or termination.",
+      "families": [
+        "executions"
+      ]
+    },
+    {
+      "id": "session.retry-preserves-identifiers",
+      "behavior": "Retrying delivery of a start request preserves requestId and idempotencyKey.",
+      "families": [
+        "executions"
+      ]
+    },
+    {
+      "id": "session.reference-options-conflict",
+      "behavior": "Conflicting workflow reference and start options produce a typed error.",
+      "families": [
+        "workflows",
+        "executions"
+      ]
+    },
+    {
+      "id": "session.close-is-idempotent",
+      "behavior": "Repeated close calls release resources owned by the session only once.",
+      "families": []
+    },
+    {
+      "id": "session.code-registration-rolls-back",
+      "behavior": "Failed Code registration or startup releases resources acquired by that registration.",
+      "families": [
+        "workflows",
+        "activations"
+      ]
+    }
+  ]
+}

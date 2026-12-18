@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/sdk-abi.schema.json",
+  "type": "object",
+  "required": ["version", "envelope", "primitives"],
+  "properties": {
+    "version": {"const": "1.0.0"},
+    "source": {"type": "string", "minLength": 1},
+    "envelope": {
+      "type": "object",
+          "required": ["abiMajor", "abiMinor", "envelopeVersion", "maxFields", "kinds"],
+          "properties": {
+            "abiMajor": {"type": "integer", "minimum": 1},
+            "abiMinor": {"type": "integer", "minimum": 0},
+        "envelopeVersion": {"type": "integer", "minimum": 1},
+        "maxFields": {"type": "integer", "minimum": 1},
+        "kinds": {
+          "type": "object",
+          "required": ["unit", "bool", "i64", "f64", "utf8", "bytes", "json"],
+          "properties": {
+            "unit": {"type": "integer", "minimum": 0, "maximum": 255},
+            "bool": {"type": "integer", "minimum": 0, "maximum": 255},
+            "i64": {"type": "integer", "minimum": 0, "maximum": 255},
+            "f64": {"type": "integer", "minimum": 0, "maximum": 255},
+            "utf8": {"type": "integer", "minimum": 0, "maximum": 255},
+            "bytes": {"type": "integer", "minimum": 0, "maximum": 255},
+            "json": {"type": "integer", "minimum": 0, "maximum": 255}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "notifyFields": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "required": ["tag", "kind", "required", "name"],
+        "properties": {
+          "tag": {"type": "integer", "minimum": 1},
+          "kind": {"type": "string", "minLength": 1},
+          "required": {"type": "boolean"},
+          "name": {"type": "string", "minLength": 1}
+        },
+        "additionalProperties": false
+      }
+    },
+    "primitives": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "since", "fields"],
+        "properties": {
+          "id": {"type": "integer", "minimum": 1},
+          "name": {"type": "string", "minLength": 1},
+          "since": {
+            "type": "object",
+            "required": ["major", "minor"],
+            "properties": {
+              "major": {"type": "integer", "minimum": 1},
+              "minor": {"type": "integer", "minimum": 0}
+            },
+            "additionalProperties": false
+          },
+          "fields": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "object",
+              "required": ["tag", "kind", "required", "name"],
+              "properties": {
+                "tag": {"type": "integer", "minimum": 1},
+                "kind": {"type": "string", "minLength": 1},
+                "required": {"type": "boolean"},
+                "name": {"type": "string", "minLength": 1}
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

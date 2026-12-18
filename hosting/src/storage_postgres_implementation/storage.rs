@@ -1,0 +1,432 @@
+use std::time::Duration as TimeDuration;
+use std::{
+    str::FromStr,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+use async_trait::async_trait;
+use chrono::{DateTime, Duration as ChronoDuration, Utc};
+use flektor_contracts::domain::context::ExecutionRef;
+use flektor_contracts::domain::error::{CoreError, StorageFailureKind};
+use flektor_contracts::domain::state::ExecutionView;
+use flektor_contracts::domain::workflow::NodeStatus;
+use flektor_contracts::domain::workflow::WorkflowDocument;
+use flektor_contracts::ports::ResourceLifecycle;
+use flektor_plugin_sdk::SecretHandleResolver;
+use serde::{Serialize, de::DeserializeOwned};
+use serde_json::Value;
+use sqlx::{
+    PgConnection, PgPool, Row, ValueRef,
+    postgres::{PgConnectOptions, PgPoolOptions, PgRow, PgSslMode, PgValueFormat},
+    types::Json,
+};
+use zeroize::{Zeroize, Zeroizing};
+
+use crate::storage_postgres_implementation::MigrationReport;
+use crate::storage_postgres_implementation::MigrationStatus;
+use crate::storage_postgres_implementation::PostgresMigrator;
+use crate::storage_postgres_implementation::SchemaStatus;
+use crate::storage_postgres_implementation::definition_cache::{
+    PARSED_DEFINITION_CACHE_CAPACITY, ParsedDefinitionCache,
+};
+use crate::storage_postgres_implementation::{PostgresOptions, PostgresStorageError, TlsMode};
+
+pub(crate) const MAX_OUTBOX_BATCH: usize = 4096;
+pub(crate) const MAX_CONTROL_RECEIPTS_PER_SCOPE: i64 = 4096;
+
+/// PostgreSQL execution authority for durable storage adapters.
+#[derive(Clone)]
+pub struct PostgresStorage {
+    pub(crate) pool: PgPool,
+    options: PostgresOptions,
+    readiness_verified: Arc<AtomicBool>,
+    definitions: Arc<ParsedDefinitionCache>,
+}
+
+/// Host lifecycle resource that verifies PostgreSQL readiness and keeps its pool alive.
+#[derive(Clone)]
+pub struct PostgresStorageResource {
+    storage: PostgresStorage,
+}
+
+impl PostgresStorage {
+    /// Creates a PostgreSQL pool using a DSN resolved from the configured secret handle.
+    pub async fn connect(
+        options: PostgresOptions,
+        secrets: &dyn SecretHandleResolver,
+    ) -> Result<Self, PostgresStorageError> {
+        options.validate()?;
+        let secret = secrets
+            .resolve(&options.dsn_handle)
+            .map_err(|_| PostgresStorageError::SecretUnavailable)?;
+        let dsn = match String::from_utf8(secret) {
+            Ok(dsn) => Zeroizing::new(dsn),
+            Err(error) => {
+                let mut secret_bytes = error.into_bytes();
+                secret_bytes.zeroize();
+                return Err(PostgresStorageError::InvalidConnection);
+            }
+        };
+        let mut connect_options = PgConnectOptions::from_str(&dsn)
+            .map_err(|_| PostgresStorageError::InvalidConnection)?
+            .application_name("flektor-host")
+            .ssl_mode(Self::ssl_mode(options.tls.mode));
+        if let Some(root_certificate) = &options.tls.root_certificate {
+            connect_options = connect_options.ssl_root_cert(root_certificate);
+        }
+        if let Some(client_certificate) = &options.tls.client_certificate {
+            connect_options = connect_options.ssl_client_cert(client_certificate);
+        }
+        if let Some(client_key) = &options.tls.client_key {
+            connect_options = connect_options.ssl_client_key(client_key);
+        }
+        drop(dsn);
+
+        let statement_timeout_ms = options.statement_timeout_ms.to_string();
+        let lock_timeout_ms = options.lock_timeout_ms.to_string();
+        let synchronous_commit = options.synchronous_commit.as_postgres_value().to_owned();
+        let search_path = options
+            .schema
+            .as_ref()
+            .map(|schema| format!("\"{schema}\""));
+        let pool = PgPoolOptions::new()
+            .max_connections(options.max_connections)
+            .after_connect(move |connection, _metadata| {
+                let statement_timeout_ms = statement_timeout_ms.clone();
+                let lock_timeout_ms = lock_timeout_ms.clone();
+                let synchronous_commit = synchronous_commit.clone();
+                let search_path = search_path.clone();
+                Box::pin(async move {
+                    sqlx::query(
+                        "SELECT set_config('statement_timeout', $1, false),
+                                set_config('lock_timeout', $2, false),
+                                set_config('synchronous_commit', $3, false)",
+                    )
+                    .bind(statement_timeout_ms)
+                    .bind(lock_timeout_ms)
+                    .bind(synchronous_commit)
+                    .execute(&mut *connection)
+                    .await?;
+                    if let Some(search_path) = search_path {
+                        sqlx::query("SELECT set_config('search_path', $1, false)")
+                            .bind(search_path)
+                            .execute(&mut *connection)
+                            .await?;
+                    }
+                    Ok(())
+                })
+            })
+            .connect_with(connect_options)
+            .await
+            .map_err(PostgresStorageError::from_sqlx)?;
+        Ok(Self {
+            pool,
+            options,
+            readiness_verified: Arc::new(AtomicBool::new(false)),
+            definitions: Arc::new(ParsedDefinitionCache::new(PARSED_DEFINITION_CACHE_CAPACITY)),
+        })
+    }
+
+    fn ssl_mode(mode: TlsMode) -> PgSslMode {
+        match mode {
+            TlsMode::Disable => PgSslMode::Disable,
+            TlsMode::Require => PgSslMode::Require,
+            TlsMode::VerifyCa => PgSslMode::VerifyCa,
+            TlsMode::VerifyFull => PgSslMode::VerifyFull,
+        }
+    }
+
+    #[must_use]
+    pub fn pool(&self) -> &PgPool {
+        &self.pool
+    }
+
+    #[must_use]
+    pub fn options(&self) -> &PostgresOptions {
+        &self.options
+    }
+
+    #[must_use]
+    pub fn readiness_resource(&self) -> PostgresStorageResource {
+        PostgresStorageResource {
+            storage: self.clone(),
+        }
+    }
+
+    pub async fn verify_ready(&self) -> Result<SchemaStatus, PostgresStorageError> {
+        self.readiness_verified.store(false, Ordering::Release);
+        let status = PostgresMigrator::new(self.pool.clone()).verify().await?;
+        self.readiness_verified.store(true, Ordering::Release);
+        Ok(status)
+    }
+
+    pub async fn schema_status(&self) -> Result<MigrationStatus, PostgresStorageError> {
+        PostgresMigrator::new(self.pool.clone()).status().await
+    }
+
+    pub async fn migrate_schema(&self) -> Result<MigrationReport, PostgresStorageError> {
+        if let Some(schema) = &self.options.schema {
+            let statement = format!("CREATE SCHEMA IF NOT EXISTS \"{schema}\"");
+            sqlx::query(sqlx::AssertSqlSafe(statement))
+                .execute(&self.pool)
+                .await
+                .map_err(PostgresStorageError::from_sqlx)?;
+        }
+        PostgresMigrator::new(self.pool.clone()).migrate().await
+    }
+
+    pub(crate) async fn load_view_on(
+        &self,
+        connection: &mut PgConnection,
+        execution: &ExecutionRef,
+        for_update: bool,
+    ) -> Result<Option<ExecutionView>, CoreError> {
+        let row = if for_update {
+            sqlx::query(
+                "SELECT view_json, definition_json FROM flektor_executions
+                 WHERE execution_id = $1 AND run_id = $2 FOR UPDATE",
+            )
+            .bind(execution.execution_id.as_str())
+            .bind(execution.run_id.as_str())
+            .fetch_optional(connection)
+            .await
+        } else {
+            sqlx::query(
+                "SELECT view_json, definition_json FROM flektor_executions
+                 WHERE execution_id = $1 AND run_id = $2",
+            )
+            .bind(execution.execution_id.as_str())
+            .bind(execution.run_id.as_str())
+            .fetch_optional(connection)
+            .await
+        }
+        .map_err(Self::core_sqlx)?;
+        row.map(|row| self.restore_row(&row)).transpose()
+    }
+
+    pub(crate) async fn load_view(
+        &self,
+        execution: &ExecutionRef,
+    ) -> Result<Option<ExecutionView>, CoreError> {
+        let row = sqlx::query(
+            "SELECT view_json, definition_json FROM flektor_executions
+             WHERE execution_id = $1 AND run_id = $2",
+        )
+        .bind(execution.execution_id.as_str())
+        .bind(execution.run_id.as_str())
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(Self::core_sqlx)?;
+        row.map(|row| self.restore_row(&row)).transpose()
+    }
+
+    /// Restores a view from its `view_json` and `definition_json` columns. The definition is
+    /// shared through the parsed-definition cache when its stored bytes are unchanged.
+    pub(crate) fn restore_row(&self, row: &PgRow) -> Result<ExecutionView, CoreError> {
+        let view = row
+            .try_get::<Json<Value>, _>("view_json")
+            .map_err(Self::core_sqlx)?
+            .0;
+        validate_node_statuses(&view)?;
+        let mut view: ExecutionView = Self::decode(view)?;
+        view.definition = self.definitions.resolve(
+            &view.definition_hash,
+            Self::definition_bytes(row)?,
+            |bytes| {
+                Self::decode::<WorkflowDocument>(
+                    serde_json::from_slice(bytes)
+                        .map_err(|_| CoreError::StorageFailure(StorageFailureKind::Permanent))?,
+                )
+            },
+        )?;
+        Ok(view)
+    }
+
+    /// Returns the JSON text of `definition_json`, without the JSONB version byte of the binary
+    /// format; the checks match the JSONB decoding of `sqlx`.
+    fn definition_bytes(row: &PgRow) -> Result<&[u8], CoreError> {
+        let permanent = || CoreError::StorageFailure(StorageFailureKind::Permanent);
+        let value = row
+            .try_get_raw("definition_json")
+            .map_err(Self::core_sqlx)?;
+        if value.is_null() {
+            return Err(permanent());
+        }
+        let bytes = value.as_bytes().map_err(|_| permanent())?;
+        match value.format() {
+            PgValueFormat::Binary => match bytes.split_first() {
+                Some((1, text)) => Ok(text),
+                _ => Err(permanent()),
+            },
+            PgValueFormat::Text => Ok(bytes),
+        }
+    }
+
+    pub(crate) fn encode<T: Serialize>(value: &T) -> Result<Value, CoreError> {
+        serde_json::to_value(value).map_err(|_| CoreError::Store {
+            reason: "PostgreSQL serialization failed".into(),
+        })
+    }
+
+    pub(crate) fn decode<T: DeserializeOwned>(value: Value) -> Result<T, CoreError> {
+        serde_json::from_value(value)
+            .map_err(|_| CoreError::StorageFailure(StorageFailureKind::Permanent))
+    }
+
+    pub(crate) fn core_sqlx(error: sqlx::Error) -> CoreError {
+        match PostgresStorageError::from_sqlx(error) {
+            PostgresStorageError::RevisionConflict => CoreError::ExecutionConflict,
+            PostgresStorageError::StaleFence => CoreError::InvalidFencing,
+            PostgresStorageError::Timeout | PostgresStorageError::Connection => {
+                CoreError::StorageFailure(StorageFailureKind::Retryable)
+            }
+            PostgresStorageError::Serialization => {
+                CoreError::StorageFailure(StorageFailureKind::Permanent)
+            }
+            _ => CoreError::StorageFailure(StorageFailureKind::Permanent),
+        }
+    }
+
+    pub(crate) fn checked_epoch(value: Option<u64>) -> Result<Option<i64>, CoreError> {
+        value
+            .map(i64::try_from)
+            .transpose()
+            .map_err(|_| CoreError::InvalidFencing)
+    }
+
+    pub(crate) fn lease_expiry(
+        now: DateTime<Utc>,
+        lease: TimeDuration,
+    ) -> Result<DateTime<Utc>, CoreError> {
+        let lease = ChronoDuration::from_std(lease).map_err(|_| CoreError::InvalidCommand {
+            reason: "claim lease is invalid".into(),
+        })?;
+        now.checked_add_signed(lease)
+            .ok_or_else(|| CoreError::InvalidCommand {
+                reason: "claim lease is invalid".into(),
+            })
+    }
+}
+
+fn validate_node_statuses(view: &Value) -> Result<(), CoreError> {
+    let Some(nodes) = view.get("nodes").and_then(Value::as_object) else {
+        return Ok(());
+    };
+    if nodes.values().any(|node| {
+        node.get("status")
+            .is_some_and(|status| serde_json::from_value::<NodeStatus>(status.clone()).is_err())
+    }) {
+        return Err(CoreError::ExecutionStateInvalid);
+    }
+    Ok(())
+}
+
+#[async_trait]
+impl ResourceLifecycle for PostgresStorageResource {
+    fn start(&self) -> Result<(), CoreError> {
+        self.storage
+            .readiness_verified
+            .store(false, Ordering::Release);
+        Ok(())
+    }
+
+    fn name(&self) -> &str {
+        "postgres-storage"
+    }
+
+    fn quiesce(&self) {}
+
+    async fn health(&self) -> Result<(), CoreError> {
+        if !self.storage.readiness_verified.load(Ordering::Acquire) {
+            self.storage
+                .verify_ready()
+                .await
+                .map_err(|_| CoreError::Store {
+                    reason: "PostgreSQL schema readiness check failed".into(),
+                })?;
+        }
+        let connection = sqlx::query_scalar::<_, i32>("SELECT 1")
+            .fetch_one(&self.storage.pool)
+            .await;
+        if connection.is_err() {
+            self.storage
+                .readiness_verified
+                .store(false, Ordering::Release);
+            return Err(CoreError::Store {
+                reason: "PostgreSQL connection health check failed".into(),
+            });
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use flektor_contracts::ports::DurableActivationError;
+    use sqlx::postgres::PgSslMode;
+
+    use crate::storage_postgres_implementation::storage::validate_node_statuses;
+    use crate::storage_postgres_implementation::{PostgresStorage, TlsMode};
+    use flektor_contracts::domain::error::{CoreError, ErrorCode, StorageFailureKind};
+    use serde_json::json;
+
+    #[test]
+    fn tls_modes_map_to_their_sqlx_counterparts() {
+        // Arrange
+        let modes = [
+            (TlsMode::Disable, PgSslMode::Disable),
+            (TlsMode::Require, PgSslMode::Require),
+            (TlsMode::VerifyCa, PgSslMode::VerifyCa),
+            (TlsMode::VerifyFull, PgSslMode::VerifyFull),
+        ];
+
+        // Act
+        let mapped = modes.map(|(mode, _)| PostgresStorage::ssl_mode(mode));
+
+        // Assert
+        assert!(matches!(mapped[0], PgSslMode::Disable));
+        assert!(matches!(mapped[1], PgSslMode::Require));
+        assert!(matches!(mapped[2], PgSslMode::VerifyCa));
+        assert!(matches!(mapped[3], PgSslMode::VerifyFull));
+    }
+
+    #[test]
+    fn invalid_persisted_node_status_has_a_stable_error_code() {
+        let snapshot = json!({"nodes": {"node": {"status": "unknown"}}});
+
+        let error = validate_node_statuses(&snapshot).expect_err("invalid status is rejected");
+
+        assert_eq!(ErrorCode::from(&error), ErrorCode::ExecutionStateInvalid);
+    }
+
+    #[test]
+    fn errors_and_logs_contain_no_state_or_task_content() {
+        // Arrange
+        let state_payload = "private-state-payload-4c54";
+        let task_content = "private-human-task-content-b721";
+        let dsn = "postgres://flektor:secret@db.internal/flektor";
+
+        // Act
+        let database_error =
+            PostgresStorage::core_sqlx(sqlx::Error::Protocol(format!("{state_payload}; {dsn}")));
+        let timeout = PostgresStorage::core_sqlx(sqlx::Error::PoolTimedOut);
+        let task_error = DurableActivationError::Validation(task_content.into());
+        let rendered = format!("{database_error}; {task_error}");
+
+        // Assert
+        assert!(matches!(
+            database_error,
+            CoreError::StorageFailure(StorageFailureKind::Permanent)
+        ));
+        assert!(matches!(
+            timeout,
+            CoreError::StorageFailure(StorageFailureKind::Retryable)
+        ));
+        assert!(!rendered.contains(state_payload));
+        assert!(!rendered.contains(task_content));
+        assert!(!rendered.contains(dsn));
+    }
+}
