@@ -30,7 +30,7 @@ jobs:
           version: 0.50.0
           toolchain: 1.100.1
       - name: Install pinned Buf CLI
-        uses: bufbuild/buf-action@8c6a16e16f12ba20b6470afa9c2ba9b5ba8c97c3 # v1.5.0
+        uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
           version: 1.76.0
           setup_only: true

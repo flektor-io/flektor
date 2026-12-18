@@ -208,7 +208,7 @@ jobs:
             ${{ runner.os }}-sdk-bridge-rust-1.100.1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'rust-toolchain.toml') }}-
       - name: Build and stage the Linux bridge
         run: python3 scripts/release/package_native_hosts.py
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sdk-linux-native-bridge
           path: target/native-host-build/x86_64-unknown-linux-gnu
@@ -326,7 +326,7 @@ jobs:
             --require-attribution
           python3 scripts/internal/artifact_sizes.py --profile sdk-pr --check --output-dir target/size-report
           cat target/size-report/artifact-sizes.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sdk-size-report
           path: target/size-report/

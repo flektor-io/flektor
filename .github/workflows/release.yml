@@ -305,7 +305,7 @@ jobs:
           python3 scripts/release/check_glibc_floor.py --maximum 2.28 "${binaries[@]}"
       - name: Upload native bridge artifact
         if: inputs.confirm == 'VALIDATE'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-host-${{ matrix.target }}-universal
           path: target/native-host-build/${{ matrix.target }}/universal/${{ matrix.target }}/release/${{ matrix.library }}
@@ -313,7 +313,7 @@ jobs:
           retention-days: 14
       - name: Upload process Host executable
         if: inputs.confirm == 'VALIDATE'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-process-host-${{ matrix.target }}-universal
           path: target/native-host-build/${{ matrix.target }}/universal/${{ matrix.target }}/release/${{ matrix.processHost }}
@@ -368,7 +368,7 @@ jobs:
         env:
           SUFFIX: ${{ matrix.suffix }}
           TARGET: ${{ matrix.target }}
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
           name: cli-build-${{ matrix.target }}
@@ -539,7 +539,7 @@ jobs:
           python3 scripts/internal/build_api_reference.py \
             --version "$RELEASE_TAG" \
             --output-dir target/release-site
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
           name: release-api-reference-${{ env.RELEASE_TAG }}
@@ -559,7 +559,7 @@ jobs:
         run: python3 scripts/internal/audit_ecosystems.py --output target/security/audit-report.json
       - name: Upload release dependency audit report
         if: always() && inputs.confirm == 'VALIDATE'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dependency-security-audit
           path: target/security/audit-report.json
@@ -618,14 +618,14 @@ jobs:
             --json target/size-inputs/composition/kernel-wasm-crates.json \
             --markdown target/size-inputs/composition/kernel-wasm-crates.md \
             --require-attribution
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
           name: release-sbom-inputs
           path: target/release-artifacts/
           if-no-files-found: error
           retention-days: 14
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
           name: release-size-inputs
@@ -868,7 +868,7 @@ jobs:
           mkdir -p target/release-artifacts/reports
           cp target/size-report/artifact-sizes.* target/release-artifacts/reports/
           cat target/size-report/artifact-sizes.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
           name: release-size-report
@@ -911,21 +911,21 @@ jobs:
           cp target/supply-chain/sboms/*.json target/release-artifacts/sboms/
           cp target/supply-chain/license-report.json target/release-artifacts/license-report.json
           cp target/security/audit-report.json target/release-artifacts/audit-report.json
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
           name: release-sbom-subjects
           path: target/release-artifacts
           if-no-files-found: error
           retention-days: 14
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
           name: release-sboms
           path: target/supply-chain/sboms
           if-no-files-found: error
           retention-days: 14
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
           name: release-license-report
@@ -1018,7 +1018,7 @@ jobs:
             --output target/release-validation/artifact-digests.json \
             --release-tag "$RELEASE_TAG" \
             --source-revision "$GITHUB_SHA"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-validation-${{ env.RELEASE_TAG }}
           path: target/release-validation/
@@ -1091,7 +1091,7 @@ jobs:
           python3 scripts/internal/sign_release_artifacts.py verify \
             --root target/release-artifacts \
             --trust-roots hosting/trust-roots/first-party.json
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-signed-assets
           path: target/release-artifacts
@@ -1761,7 +1761,7 @@ jobs:
         run: python3 scripts/release/build_plugin_sidecars.py "$TARGET"
         env:
           TARGET: ${{ matrix.target }}
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
           name: plugin-build-${{ matrix.target }}
@@ -1872,7 +1872,7 @@ jobs:
           mkdir -p dist/plugin-publication/packages dist/plugin-publication/sboms
           cp dist/plugin-archives/*.tar.zst dist/plugin-publication/packages/
           cp dist/plugin-sboms/*.cdx.json dist/plugin-publication/sboms/
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: plugin-publication-${{ env.RELEASE_TAG }}
           path: dist/plugin-publication/
@@ -2185,7 +2185,7 @@ jobs:
             exit 1
           fi
       - name: Upload verified signed registry generation
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signed-plugin-registry-${{ env.RELEASE_TAG }}
           path: |
