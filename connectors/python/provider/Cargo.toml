@@ -16,7 +16,7 @@ serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 sha2 = "0.11"
 thiserror = "2"
-wasmtime = { version = "=48.0.11", default-features = false, features = ["component-model-async", "cranelift"] }
+wasmtime = { version = "=48.0.12", default-features = false, features = ["component-model-async", "cranelift"] }
 tokio = { workspace = true, default-features = false, features = ["macros", "rt", "sync", "time"] }
 
 [dev-dependencies]
