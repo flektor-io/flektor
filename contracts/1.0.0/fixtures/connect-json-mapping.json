@@ -1,0 +1,58 @@
+{
+  "accepted": [
+    {
+      "id": "timeline-canonical-fields",
+      "method": "/flektor.control.v1.ControlService/ListTimeline",
+      "request": {
+        "scope": { "organization": "acme-org", "project": "acme", "environment": "prod" },
+        "pageSize": 4294967295,
+        "nodeIds": ["node-a"],
+        "eventKinds": ["started"]
+      }
+    },
+    {
+      "id": "watch-canonical-int64-string",
+      "method": "/flektor.control.v1.ControlService/WatchExecution",
+      "request": {
+        "scope": { "organization": "acme-org", "project": "acme", "environment": "prod" },
+        "execution": { "executionId": "execution-1" },
+        "afterCursor": "9007199254740991"
+      }
+    }
+  ],
+  "rejected": [
+    {
+      "id": "timeline-alternate-casing",
+      "method": "/flektor.control.v1.ControlService/ListTimeline",
+      "request": {
+        "scope": { "organization": "acme-org", "project": "acme", "environment": "prod" },
+        "page_size": 2
+      },
+      "error": "request contains an unknown or non-canonical field"
+    },
+    {
+      "id": "timeline-unknown-field",
+      "method": "/flektor.control.v1.ControlService/ListTimeline",
+      "request": {
+        "scope": { "organization": "acme-org", "project": "acme", "environment": "prod" },
+        "unknownField": true
+      },
+      "error": "request contains an unknown or non-canonical field"
+    },
+    {
+      "id": "timeline-page-size-out-of-range",
+      "method": "/flektor.control.v1.ControlService/ListTimeline",
+      "request": {
+        "scope": { "organization": "acme-org", "project": "acme", "environment": "prod" },
+        "pageSize": 4294967296
+      },
+      "error": "request number is outside the protobuf field range"
+    },
+    {
+      "id": "timeline-scope-required",
+      "method": "/flektor.control.v1.ControlService/ListTimeline",
+      "request": { "pageSize": 2 },
+      "error": "request scope must be explicit and complete"
+    }
+  ]
+}

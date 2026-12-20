@@ -1,0 +1,500 @@
+#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
+
+use std::env::var as EnvVar;
+use std::{process::Command, sync::Arc};
+
+use chrono::{Duration, Utc};
+use flektor_contracts::domain::state::FEATURE_DECISION_CATALOG_DIGEST;
+use flektor_contracts::domain::{
+    context::{DefinitionHash, ExecutionContext, ExecutionRef, NodeContext, ProductScope},
+    error::CoreError,
+    node::{EventSubscription, NodeDefinition, Operation, SubscriptionKind, SubscriptionState},
+    state::{ExecutionView, FeatureDecisionSnapshot},
+    utils::Version,
+    workflow::{
+        DocumentHash, EventCatalog, EventSchema, SourceBinding, SourceBindingRecord,
+        SourceBindingStatus, SourceBindingTarget, Workflow, WorkflowDocument,
+    },
+};
+use flektor_contracts::ports::{
+    EventEnvelope, EventIngressRequest, EventIngressScope, EventWaitRequest, SourceIngressIdentity,
+    StartRequest,
+};
+use flektor_contracts::ports::{
+    ExecutionEventIngressStore, ExecutionJournalStore, ExecutionWorkflowRegistryStore,
+};
+use flektor_host::storage_postgres_implementation::{
+    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+};
+use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
+use serde_json::{Value, json};
+use testcontainers_modules::{
+    postgres::Postgres,
+    testcontainers::{ContainerAsync, runners::AsyncRunner},
+};
+
+struct TestSecretResolver(String);
+
+impl SecretHandleResolver for TestSecretResolver {
+    fn resolve(&self, handle: &str) -> Result<Vec<u8>, OperatorError> {
+        if handle != "postgres/test-dsn" {
+            return Err(OperatorError::new(
+                "secret.not_found",
+                "unknown test handle",
+            ));
+        }
+        Ok(self.0.as_bytes().to_vec())
+    }
+}
+
+async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
+    if EnvVar("FLEKTOR_TEST_SERVICES").as_deref() != Ok("1") {
+        eprintln!("SKIP PostgreSQL ingress tests: set FLEKTOR_TEST_SERVICES=1 to run services");
+        return None;
+    }
+    let docker_available = Command::new("docker")
+        .arg("info")
+        .output()
+        .is_ok_and(|output| output.status.success());
+    if !docker_available {
+        eprintln!("SKIP PostgreSQL ingress tests: Docker is unavailable");
+        return None;
+    }
+    let container = Postgres::default()
+        .start()
+        .await
+        .expect("start PostgreSQL test container");
+    let host = container.get_host().await.expect("container host");
+    let port = container
+        .get_host_port_ipv4(5432)
+        .await
+        .expect("mapped PostgreSQL port");
+    let resolver = TestSecretResolver(format!(
+        "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
+    ));
+    let options = PostgresOptions::new("postgres/test-dsn")
+        .with_tls(PostgresTls {
+            mode: TlsMode::Disable,
+            root_certificate: None,
+            client_certificate: None,
+            client_key: None,
+        })
+        .expect("test TLS configuration");
+    let storage = PostgresStorage::connect(options, &resolver)
+        .await
+        .expect("connect PostgreSQL test storage");
+    PostgresMigrator::new(storage.pool().clone())
+        .migrate()
+        .await
+        .expect("apply PostgreSQL schema");
+    Some((container, storage))
+}
+
+fn context(scope: &ProductScope, execution: &ExecutionRef) -> NodeContext {
+    let mut context = NodeContext::new();
+    let metadata = ExecutionContext {
+        scope: scope.clone(),
+        execution: execution.clone(),
+        ..ExecutionContext::default()
+    };
+    context.execution = metadata;
+    context
+}
+
+fn event_request(event_id: &str, payload: Value) -> EventIngressRequest {
+    EventIngressRequest {
+        scope: EventIngressScope {
+            namespace: "test-project".into(),
+            environment: "integration".into(),
+        },
+        event: EventEnvelope {
+            event_type: "order.created".into(),
+            event_id: event_id.into(),
+            correlation_key: "order-7".into(),
+            payload: serde_json::from_value(payload).expect("event object"),
+            ..Default::default()
+        },
+        target_execution: None,
+        target_node: None,
+        source_identity: Some(SourceIngressIdentity {
+            source_id: "source".into(),
+            partition_key: "partition-a".into(),
+            sequence: 1,
+        }),
+        event_catalog_digest: None,
+    }
+}
+
+fn execution_view(execution: ExecutionRef, scope: ProductScope) -> ExecutionView {
+    let snapshot = FeatureDecisionSnapshot::empty();
+    let mut view: ExecutionView = serde_json::from_value(json!({
+            "schema_version": 1,
+        "execution": execution,
+        "event": {},
+        "context": {},
+        "feature_decision_catalog_digest": FEATURE_DECISION_CATALOG_DIGEST,
+        "feature_decision_snapshot": snapshot,
+        "state": {},
+        "status": "running",
+        "revision": 1,
+        "pending_invocations": {"wait": "wait-invocation"},
+        "metadata": {
+            "namespace": "test-project",
+            "environment": "integration",
+            "workflowId": "postgres-ingress",
+            "featureDecisionCatalogDigest": FEATURE_DECISION_CATALOG_DIGEST,
+            "featureDecisionSnapshot": snapshot
+        }
+    }))
+    .expect("execution view");
+    view.definition = Arc::new(WorkflowDocument::new(
+        Version::new(1, 0, 0),
+        Workflow {
+            id: "postgres-ingress".into(),
+            ..Workflow::default()
+        },
+        vec![NodeDefinition {
+            id: "wait".into(),
+            operation: Operation::Mapping,
+            ..NodeDefinition::default()
+        }],
+    ));
+    view.definition_hash = DefinitionHash::new(
+        DocumentHash::definition_hash(&view.definition).expect("definition hash"),
+    )
+    .expect("definition hash identifier");
+    view.metadata.execution = view.execution.clone();
+    view.metadata.scope = scope;
+    view.metadata.now = Some(Utc::now());
+    view
+}
+
+#[tokio::test]
+async fn postgres_event_ingress_deduplicates_identical_ids_and_rejects_changed_digest() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+    let context = NodeContext::new();
+    let now = Utc::now();
+    let request = event_request("event-duplicate", json!({"order": 7}));
+
+    // Act
+    let first = storage
+        .persist_event_ingress(&context, request.clone(), now, now + Duration::hours(1))
+        .await
+        .expect("persist first delivery");
+    let duplicate = storage
+        .persist_event_ingress(&context, request.clone(), now, now + Duration::hours(1))
+        .await
+        .expect("deduplicate identical delivery");
+    let conflict = storage
+        .persist_event_ingress(
+            &context,
+            event_request("event-duplicate", json!({"order": 8})),
+            now,
+            now + Duration::hours(1),
+        )
+        .await;
+
+    // Assert
+    assert!(!first.duplicate);
+    assert!(duplicate.duplicate);
+    assert!(matches!(conflict, Err(CoreError::ExecutionConflict)));
+}
+
+#[tokio::test]
+async fn event_catalog_validation_matches_the_indexed_event_and_digest() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+    let scope = ProductScope::new("org-catalog", "test-project", "integration").expect("scope");
+    let execution = ExecutionRef::new("postgres-event-catalog", "run-0").expect("execution");
+    let context = context(&scope, &execution);
+    let mut view = execution_view(execution, scope);
+    let mut catalog = EventCatalog::new("1");
+    catalog
+        .insert(
+            "order.created",
+            EventSchema::new(json!({
+                "type": "object",
+                "required": ["order"],
+                "properties": {"order": {"type": "integer"}}
+            }))
+            .expect("event schema"),
+        )
+        .expect("event definition");
+    let snapshot = catalog.snapshot().expect("event catalog snapshot");
+    let catalog_digest = snapshot.digest.clone();
+    Arc::make_mut(&mut view.definition).event_catalog = Some(snapshot);
+    storage
+        .start(&context, StartRequest::new(view, Vec::new()))
+        .await
+        .expect("start catalog execution");
+    let mut valid_request = event_request("catalog-valid", json!({"order": 7}));
+    valid_request.event_catalog_digest = Some(catalog_digest.clone());
+    let mut invalid_request = event_request("catalog-invalid", json!({"order": "seven"}));
+    invalid_request.event_catalog_digest = Some(catalog_digest);
+
+    // Act
+    let valid = storage
+        .validate_event_ingress(&context, &valid_request)
+        .await;
+    let invalid = storage
+        .validate_event_ingress(&context, &invalid_request)
+        .await;
+
+    // Assert
+    assert!(valid.is_ok());
+    assert!(matches!(invalid, Err(CoreError::InvalidCommand { .. })));
+    storage.pool().close().await;
+}
+
+#[tokio::test]
+async fn postgres_source_bindings_replace_by_revision_and_lookup_exact_revisions() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+    let scope = ProductScope::new("org-ingress", "project-ingress", "integration").expect("scope");
+    let binding = SourceBinding {
+        scope: scope.clone(),
+        binding_id: "orders".into(),
+        source_kind: "kafka".into(),
+        topic: "orders".into(),
+        revision: 1,
+        target: SourceBindingTarget::WorkflowTrigger {
+            trigger_id: "new-order".into(),
+        },
+        enabled: true,
+    };
+
+    // Act
+    let first = storage
+        .register_source_binding(SourceBindingRecord::new(binding.clone()))
+        .await
+        .expect("register source binding");
+    let duplicate = storage
+        .register_source_binding(SourceBindingRecord::new(binding.clone()))
+        .await
+        .expect("retry identical binding registration");
+    let updated_binding = SourceBinding {
+        revision: 2,
+        enabled: false,
+        ..binding.clone()
+    };
+    storage
+        .register_source_binding(SourceBindingRecord::new(updated_binding.clone()))
+        .await
+        .expect("replace binding at a newer revision");
+    let old_revision = storage
+        .lookup_source_binding(&binding.reference())
+        .await
+        .expect("lookup old revision");
+    let current_revision = storage
+        .lookup_source_binding(&updated_binding.reference())
+        .await
+        .expect("lookup current revision");
+
+    // Assert
+    assert_eq!(first, duplicate);
+    assert!(old_revision.is_none());
+    assert_eq!(
+        current_revision.expect("current record").binding,
+        updated_binding
+    );
+}
+
+#[tokio::test]
+async fn postgres_source_binding_status_uses_revision_cas_and_retains_retirement() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+    let scope =
+        ProductScope::new("org-binding-status", "project-binding-status", "test").expect("scope");
+    let binding = SourceBinding {
+        scope,
+        binding_id: "orders".into(),
+        source_kind: "http".into(),
+        topic: "orders".into(),
+        revision: 1,
+        target: SourceBindingTarget::WorkflowTrigger {
+            trigger_id: "new-order".into(),
+        },
+        enabled: true,
+    };
+    storage
+        .register_source_binding(SourceBindingRecord::new(binding.clone()))
+        .await
+        .expect("register source binding");
+
+    // Act
+    let disabled = storage
+        .set_source_binding_status(&binding.reference(), SourceBindingStatus::Disabled)
+        .await
+        .expect("disable source binding");
+    let stale = storage
+        .set_source_binding_status(&binding.reference(), SourceBindingStatus::Retired)
+        .await;
+    let retired = storage
+        .set_source_binding_status(&disabled.binding.reference(), SourceBindingStatus::Retired)
+        .await
+        .expect("retire source binding");
+    let loaded = storage
+        .lookup_source_binding(&retired.binding.reference())
+        .await
+        .expect("lookup retired binding")
+        .expect("retired binding");
+
+    // Assert
+    assert_eq!(disabled.binding.revision, 2);
+    assert_eq!(disabled.status(), SourceBindingStatus::Disabled);
+    assert_eq!(stale, Err(CoreError::ExecutionConflict));
+    assert_eq!(retired.binding.revision, 3);
+    assert_eq!(loaded.status(), SourceBindingStatus::Retired);
+}
+
+#[tokio::test]
+async fn postgres_views_of_one_definition_share_the_parsed_document() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+    let scope = ProductScope::new("org-cache", "project-cache", "integration").expect("scope");
+    let first = ExecutionRef::new("postgres-definition-a", "run-0").expect("execution");
+    let second = ExecutionRef::new("postgres-definition-b", "run-0").expect("execution");
+    let legacy = ExecutionRef::new("postgres-definition-legacy", "run-0").expect("execution");
+    for execution in [&first, &second, &legacy] {
+        let mut view = execution_view(execution.clone(), scope.clone());
+        if execution == &legacy {
+            view.definition_hash = DefinitionHash::legacy_empty();
+        }
+        storage
+            .start(
+                &context(&scope, execution),
+                StartRequest::new(view, Vec::new()),
+            )
+            .await
+            .expect("start execution");
+    }
+    let expected = execution_view(first.clone(), scope.clone()).definition;
+
+    // Act
+    let mut loaded = Vec::new();
+    for execution in [&first, &second, &legacy, &legacy] {
+        loaded.push(
+            storage
+                .load(&context(&scope, execution), execution)
+                .await
+                .expect("load execution")
+                .expect("stored execution"),
+        );
+    }
+
+    // Assert
+    assert!(Arc::ptr_eq(&loaded[0].definition, &loaded[1].definition));
+    assert!(!Arc::ptr_eq(&loaded[2].definition, &loaded[3].definition));
+    for view in &loaded {
+        assert_eq!(
+            serde_json::to_value(&*view.definition).expect("loaded definition"),
+            serde_json::to_value(&*expected).expect("expected definition")
+        );
+    }
+}
+
+#[tokio::test]
+async fn postgres_event_wait_registration_wakes_from_a_buffered_event() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+    let scope = ProductScope::new("org-wait", "project-wait", "integration").expect("scope");
+    let execution = ExecutionRef::new("postgres-event-wait", "run-0").expect("execution");
+    let context = context(&scope, &execution);
+    let mut view = execution_view(execution.clone(), scope.clone());
+    view.state.insert(
+        "subscriptions".into(),
+        serde_json::to_value([EventSubscription {
+            node: "wait".into(),
+            invocation_id: "wait-invocation".into(),
+            kind: SubscriptionKind::event("order.created", "order-7"),
+            registered_at: Utc::now(),
+            expires_at: None,
+            state: SubscriptionState::Pending,
+            registration: json!({
+                "waitId": "wait-1",
+                "eventName": "order.created",
+                "correlationKey": "order-7"
+            }),
+            requested_wake: None,
+        }])
+        .expect("subscription json"),
+    );
+    storage
+        .start(&context, StartRequest::new(view, Vec::new()))
+        .await
+        .expect("start event-wait execution");
+    let now = Utc::now();
+    storage
+        .persist_event_ingress(
+            &context,
+            event_request("event-before-wait", json!({"order": 7})),
+            now,
+            now + Duration::hours(1),
+        )
+        .await
+        .expect("buffer event before registering the wait");
+    let wait = EventWaitRequest {
+        execution,
+        invocation_id: "wait-invocation".into(),
+        node_id: "wait".into(),
+        node: NodeDefinition {
+            id: "wait".into(),
+            operation: Operation::Mapping,
+            ..NodeDefinition::default()
+        },
+        event_name: "order.created".into(),
+        correlation_key: "order-7".into(),
+        timeout: Duration::minutes(5).to_std().expect("timeout"),
+        match_expression: None,
+        payload: Default::default(),
+    };
+
+    // Act
+    let wakes = storage
+        .register_event_ingress_wait(&context, wait, "wait-1", now)
+        .await
+        .expect("register event wait");
+
+    // Assert
+    assert_eq!(wakes.len(), 1);
+    assert_eq!(wakes[0].job.execution.execution_id, "postgres-event-wait");
+}
+
+#[tokio::test]
+async fn event_ingress_catalog_and_buffer_queries_have_scoped_indexes() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+
+    // Act
+    let indexes: Vec<String> = sqlx::query_scalar(
+        "SELECT indexname FROM pg_indexes
+         WHERE schemaname = current_schema()
+           AND indexname IN (
+             'flektor_executions_event_catalog_scope_idx',
+             'flektor_executions_event_catalog_events_gin_idx',
+             'flektor_event_ingress_buffer_match_idx'
+           )",
+    )
+    .fetch_all(storage.pool())
+    .await
+    .expect("read event ingress index catalog");
+
+    // Assert
+    assert_eq!(indexes.len(), 3);
+    storage.pool().close().await;
+}

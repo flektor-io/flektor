@@ -1,0 +1,12 @@
+[package]
+name = "flektor-external-session-consumer"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+
+[workspace]
+
+[dependencies]
+flektor-sdk = { path = "../..", default-features = false, features = ["code", "testing"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt", "sync"] }

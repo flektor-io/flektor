@@ -1,0 +1,303 @@
+[package]
+name = "flektor-host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Managed Flektor Host, authenticated transport, and PostgreSQL composition"
+[features]
+default = []
+egress = [
+    "flektor-contracts/http-egress",
+    "flektor-contracts/egress",
+    "flektor-contracts/remote-url",
+    "dep:reqwest",
+    "dep:url",
+]
+archive-s3 = [
+    "postgres",
+    "dep:bytes",
+    "dep:reqwest",
+    "dep:url",
+    "flektor-contracts/tls-provider",
+    "dep:async-trait",
+    "dep:chrono",
+    "dep:flektor-core",
+    "dep:flektor-contracts",
+    "dep:flektor-runtime",
+    "dep:futures",
+    "dep:tokio",
+]
+external-execution = [
+    "dep:async-trait",
+    "dep:flektor-contracts",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:tokio",
+]
+host-support = [
+    "egress",
+    "external-execution",
+    "dep:flektor-core",
+    "dep:flektor-runtime",
+    "dep:serde",
+    "dep:chrono",
+    "dep:hex",
+]
+secret-env = ["host"]
+secret-file = ["host", "dep:libc"]
+ingress-http = [
+    "dep:async-trait",
+    "dep:axum",
+    "dep:base64",
+    "dep:chrono",
+    "dep:flektor-contracts",
+    "dep:hex",
+    "dep:hmac",
+    "dep:metrics",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:subtle",
+    "dep:tokio",
+    "dep:tokio-util",
+    "dep:tower",
+    "dep:zeroize",
+]
+security-test-support = ["ingress-http"]
+postgres-promises = ["host", "postgres"]
+postgres = [
+    "dep:async-trait",
+    "dep:chrono",
+    "dep:flektor-contracts",
+    "dep:hashlink",
+    "dep:hex",
+    "dep:hmac",
+    "dep:metrics",
+    "dep:ring",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:sqlx-core",
+    "dep:sqlx-postgres",
+    "dep:tokio",
+    "dep:uuid",
+    "dep:zeroize",
+    "sqlx-core/_rt-tokio",
+    "sqlx-core/_tls-rustls-ring-webpki",
+    "sqlx-core/chrono",
+    "sqlx-core/json",
+    "sqlx-postgres/chrono",
+    "sqlx-postgres/json",
+    "sqlx-postgres/migrate",
+]
+testing = ["dep:hex", "dep:ring", "dep:sha2", "dep:tokio", "dep:url", "flektor-runtime/testing", "tokio/process"]
+memory-diagnostics = ["flektor-runtime/memory-diagnostics"]
+yaml = ["flektor-contracts?/yaml"]
+host = [
+    "external-execution",
+    "dep:async-trait",
+    "dep:hex",
+    "dep:sha2",
+    "dep:flektor-core",
+    "dep:flektor-contracts",
+    "dep:hmac",
+    "dep:ring",
+    "dep:flektor-runtime",
+    "dep:chrono",
+    "dep:futures",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:tokio",
+    "dep:tokio-util",
+    "dep:tracing",
+    "dep:uuid",
+    "flektor-contracts/metrics",
+]
+host-memory = ["host", "dep:sysinfo"]
+protocol = [
+    "host",
+    "dep:axum",
+    "dep:prost",
+    "dep:tokio-stream",
+    "dep:tonic",
+    "dep:base64",
+    "dep:http",
+    "dep:hyper",
+    "dep:hyper-util",
+    "dep:pin-project-lite",
+    "dep:prost-types",
+    "dep:semver",
+    "dep:tower",
+    "dep:tonic-prost",
+    "dep:reqwest",
+    "dep:url",
+    "flektor-contracts/protocol",
+    "flektor-contracts/tls-provider",
+    "flektor-runtime/protocol",
+    "tokio/process",
+]
+code = ["host"]
+plugin-manager = [
+    "flektor-plugin-sdk/plugin-manager",
+    "dep:base64",
+    "dep:chrono",
+    "dep:hex",
+    "dep:ring",
+    "dep:semver",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:tar",
+    "dep:tempfile",
+    "dep:url",
+    "dep:zstd",
+]
+plugin-runtime = ["dep:async-trait", "dep:serde_json"]
+plugin-host = [
+    "plugin-runtime",
+    "flektor-plugin-sdk/plugin-host",
+    "dep:async-trait",
+    "dep:chrono",
+    "dep:hex",
+    "dep:hyper-util",
+    "dep:prost",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:sysinfo",
+    "dep:tokio",
+    "dep:tokio-stream",
+    "dep:tower",
+    "dep:tonic",
+    "dep:tonic-prost",
+    "dep:url",
+    "dep:uuid",
+    "dep:zeroize",
+    "flektor-plugin-sdk/sandbox-linux",
+]
+plugin-wasm = ["plugin-host", "dep:wasmtime"]
+[lib]
+doctest = false
+[lints]
+workspace = true
+# Generated gRPC code in OUT_DIR uses tonic-prost; cargo-machete does not scan build outputs.
+[package.metadata.cargo-machete]
+ignored = ["tonic-prost"]
+
+[dependencies]
+async-trait = { workspace = true, optional = true }
+bytes = { workspace = true, optional = true }
+flektor-core = { workspace = true, optional = true, features = ["full"] }
+flektor-contracts = { package = "flektor-contracts", path = "../engine/host-api", version = "0.1.0", default-features = false, optional = true }
+flektor-plugin-sdk.workspace = true
+hmac = { workspace = true, optional = true }
+ring = { workspace = true, optional = true }
+flektor-runtime = { workspace = true, optional = true }
+axum = { workspace = true, optional = true }
+chrono = { workspace = true, optional = true }
+futures = { workspace = true, optional = true }
+hashlink = { workspace = true, optional = true }
+hex = { workspace = true, optional = true }
+metrics = { workspace = true, optional = true }
+prost = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+sysinfo = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+sqlx-core = { workspace = true, optional = true }
+sqlx-postgres = { workspace = true, optional = true }
+thiserror.workspace = true
+tokio = { workspace = true, optional = true, features = ["io-util", "macros", "rt", "sync", "time"] }
+tokio-stream = { workspace = true, optional = true, features = ["net", "sync"] }
+tokio-util = { workspace = true, optional = true }
+tonic = { workspace = true, optional = true, features = ["tls-ring", "tls-webpki-roots"] }
+tracing = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
+base64 = { workspace = true, optional = true }
+http = { workspace = true, optional = true }
+hyper = { workspace = true, optional = true }
+hyper-util = { workspace = true, optional = true }
+pin-project-lite = { workspace = true, optional = true }
+prost-types = { workspace = true, optional = true }
+subtle = { workspace = true, optional = true }
+semver = { workspace = true, optional = true }
+tar = { workspace = true, optional = true }
+tempfile = { workspace = true, optional = true }
+tower = { workspace = true, optional = true }
+tonic-prost = { workspace = true, optional = true }
+wasmtime = { workspace = true, optional = true }
+zstd = { workspace = true, optional = true }
+[build-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tonic-prost-build.workspace = true
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { workspace = true, optional = true, features = ["io-util", "net", "process", "rt-multi-thread"] }
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { workspace = true, optional = true }
+[dev-dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+proptest.workspace = true
+rustls.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync", "time", "test-util"] }
+url.workspace = true
+flektor-runtime = { workspace = true, features = ["testing"] }
+flektor-core.workspace = true
+flektor-contracts.workspace = true
+flektor-plugin-sdk.workspace = true
+flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+tokio-util.workspace = true
+tonic.workspace = true
+tempfile.workspace = true
+testcontainers-modules = { version = "0.15.0", features = ["postgres"] }
+futures.workspace = true
+sqlx = { workspace = true, features = ["postgres", "chrono", "json", "tls-rustls-ring-webpki"] }
+
+[[test]]
+name = "s3_artifact_store"
+path = "tests/s3_artifact_store.rs"
+required-features = ["testing", "archive-s3", "host-support"]
+
+[[test]]
+name = "s3_compatibility"
+path = "tests/s3_compatibility.rs"
+required-features = ["archive-s3"]
+
+[[test]]
+name = "managed_host_process"
+path = "tests/managed_host_process.rs"
+required-features = ["protocol"]
+
+
+[[test]]
+name = "tenant_admin"
+path = "tests/tenant_admin.rs"
+required-features = ["protocol", "host-support"]
+
+[[test]]
+name = "ingress_http_github"
+path = "tests/ingress_http_github.rs"
+required-features = ["ingress-http", "security-test-support"]
+
+[[test]]
+name = "ingress_http_api"
+path = "tests/ingress_http_api.rs"
+required-features = ["host", "ingress-http", "testing"]
+
+[[test]]
+name = "postgres"
+path = "tests/postgres.rs"
+required-features = ["postgres"]
+
+[[test]]
+name = "plugin_neutral_interop"
+path = "tests/plugin_neutral_interop.rs"
+required-features = ["plugin-host"]

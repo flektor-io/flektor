@@ -1,0 +1,139 @@
+from __future__ import annotations
+
+import subprocess
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class CheckSuiteTests(unittest.TestCase):
+    def test_public_api_checker_uses_owner_manifests_without_rewriting_the_lock(self) -> None:
+        check_api = (ROOT / "scripts/internal/check_api.sh").read_text(encoding="utf-8")
+
+        self.assertIn('flektor-contracts) printf \'%s\\n\' "$repository_root/engine/host-api/Cargo.toml" ;;', check_api)
+        self.assertIn('flektor-plugin-sdk) printf \'%s\\n\' "$repository_root/plugins/api/Cargo.toml" ;;', check_api)
+        self.assertIn('lock_hash_before=$(git hash-object "$repository_root/Cargo.lock")', check_api)
+        self.assertIn('lock_hash_after=$(git hash-object "$repository_root/Cargo.lock")', check_api)
+
+    def test_disk_inventory_is_registered_and_guards_expensive_suites(self) -> None:
+        source = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+        stable = source.split("run_stable() {", 1)[1].split("run_stable_static() {", 1)[0]
+        affected = source.split("run_affected_package_checks() {", 1)[1].split(
+            "run_all() {", 1
+        )[0]
+        all_suite = source.split("run_all() {", 1)[1].split("suite=${1:-stable}", 1)[0]
+
+        self.assertIn("disk [options]", source)
+        self.assertIn('  disk)\n', source)
+        self.assertIn('run_step "disk inventory"', source)
+        self.assertIn("evidence        Print the current source-tree evidence identity", source)
+        self.assertIn('  evidence)\n', source)
+        self.assertIn('run_step "source evidence identity"', source)
+        self.assertIn('run_step "disk guard"', stable)
+        self.assertIn('run_step "unused Cargo dependencies" cargo machete', source)
+        self.assertIn('run_step "disk guard"', affected)
+        self.assertIn("run_stable", all_suite)
+
+    def test_plan_suite_is_registered_and_only_prints_an_advisory_plan(self) -> None:
+        source = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+        plan_case = source.split("  plan)\n", 1)[1].split("  plugins)\n", 1)[0]
+
+        self.assertIn("plan [options]", source)
+        self.assertIn('run_step "advisory change plan" python3 "$internal/plan_change.py" "$@"', plan_case)
+
+    def test_affected_plugin_sdk_checks_sdk_reexport_api(self) -> None:
+        source = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+
+        affected_case = source.split("run_affected_package_checks() {", 1)[1].split(
+            "run_all() {", 1
+        )[0]
+
+        self.assertIn("flektor-plugin-sdk) check_embedded_sdk=1", affected_case)
+        self.assertIn("flektor-connector-*|flektor-plugin-sdk) check_embedded_sdk=1 ;;", affected_case)
+        self.assertIn('package_args="$package_args -p $package"', affected_case)
+        self.assertIn('sh "$internal/check_api.sh" --package flektor-sdk', affected_case)
+
+    def test_worker_suite_runs_rust_and_typescript_protocol_tests(self) -> None:
+        source = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+
+        worker_case = source.split("  workers)\n", 1)[1].split("  kill-points", 1)[0]
+
+        self.assertIn("cargo test -p flektor-contracts --lib --features testing", worker_case)
+        self.assertIn("ports::worker_stream::tests::", worker_case)
+        self.assertIn("cargo test -p flektor-host --features protocol worker_activation_", worker_case)
+        self.assertIn("protocol-worker.test.ts", worker_case)
+        self.assertIn("code-worker.test.ts", worker_case)
+        self.assertNotIn("check_ga_evidence.py", worker_case)
+
+    def test_stable_tests_give_host_api_its_measured_thread_setting(self) -> None:
+        source = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+        workspace_tests = source.split("run_workspace_tests() {", 1)[1].split(
+            "run_docs() {", 1
+        )[0]
+
+        self.assertIn("test_threads=${FLEKTOR_TEST_THREADS:-1}", workspace_tests)
+        self.assertIn("host_api_test_threads=$FLEKTOR_HOST_API_TEST_THREADS", workspace_tests)
+        self.assertIn("host_api_test_threads=4", workspace_tests)
+        self.assertIn("--exclude flektor-contracts", workspace_tests)
+        self.assertIn("cargo test -p flektor-contracts", workspace_tests)
+        self.assertIn("--all-targets --all-features --locked", workspace_tests)
+        self.assertIn(
+            'FLEKTOR_HOST_API_TEST_THREADS must be a positive integer.', workspace_tests
+        )
+
+    def test_evidence_manifest_name_describes_the_structural_check(self) -> None:
+        result = subprocess.run(
+            ["./scripts/check.sh", "--help"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+        self.assertIn("evidence-manifest", result.stdout)
+        self.assertNotRegex(result.stdout, r"(?m)^  ga\s")
+        self.assertRegex(result.stdout, r"(?m)^  workers\s+Rust and TypeScript")
+
+    def test_msrv_suite_checks_the_six_direct_owner_packages(self) -> None:
+        source = (ROOT / "scripts/internal/check_msrv.sh").read_text(encoding="utf-8")
+
+        self.assertIn("flektor-plugin-sdk flektor-contracts flektor-core flektor-runtime flektor-host flektor-sdk", source)
+        self.assertIn('cargo check -p "$package" --lib --all-features --locked', source)
+        self.assertNotIn("flektor-assemble", source)
+        self.assertIn("rustup run 1.95.0 cargo check", source)
+
+    def test_published_package_inventory_accepts_the_reviewed_worktree(self) -> None:
+        source = (ROOT / "scripts/internal/check_published_sdk.sh").read_text(encoding="utf-8")
+
+        self.assertIn('cargo package --list -p "$package" --locked --allow-dirty', source)
+        self.assertIn("-Z direct-minimal-versions", source)
+        self.assertNotIn("--lockfile-path", source)
+        self.assertIn('trap cleanup EXIT HUP INT TERM', source)
+        self.assertIn('cp -p "$original_lock_backup" "$repository_root/Cargo.lock"', source)
+
+    def test_contract_suite_materializes_every_wasm_profile_before_package_builds(self) -> None:
+        source = (ROOT / "scripts/internal/check_contracts.sh").read_text(encoding="utf-8")
+
+        self.assertIn(".generated/wasm/flektor_sdk_shared_core_wasm.js", source)
+        self.assertNotIn("wasm-decision-table", source)
+        self.assertNotIn("generate:wasm:decision-table", source)
+        self.assertIn(".generated/wasm-kernel/flektor_sdk.js", source)
+        self.assertIn("bun run generate:wasm-kernel", source)
+
+    def test_contract_suite_reuses_the_native_host_after_building_it_once(self) -> None:
+        source = (ROOT / "scripts/internal/check_contracts.sh").read_text(encoding="utf-8")
+
+        native_host_build = source.index(
+            'python3 "$repository_root/scripts/release/package_native_hosts.py"'
+        )
+        skip_rebuild = source.index("export FLEKTOR_SKIP_NATIVE_BUILD=1")
+        package_checks = source.index("bun run check")
+
+        self.assertLess(native_host_build, skip_rebuild)
+        self.assertLess(skip_rebuild, package_checks)
+
+
+if __name__ == "__main__":
+    unittest.main()

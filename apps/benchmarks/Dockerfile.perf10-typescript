@@ -1,0 +1,43 @@
+FROM rust:1.100.1-slim-bookworm AS native-build
+
+ARG FLEKTOR_SOURCE_COMMIT
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y make protobuf-compiler libprotobuf-dev python3 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /workspace
+COPY . .
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,target=/workspace/target,sharing=locked \
+    FLEKTOR_SOURCE_REVISION="$FLEKTOR_SOURCE_COMMIT" FLEKTOR_FORCE_NATIVE_BUILD=1 \
+      python3 scripts/release/package_native_hosts.py \
+    && mkdir -p /tmp/sdk-host-assets \
+    && cp -a /workspace/target/sdk-host-assets/. /tmp/sdk-host-assets/
+
+FROM oven/bun:1.4.5 AS typescript-build
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y protobuf-compiler libprotobuf-dev python3 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /workspace
+COPY --from=native-build /workspace /workspace
+COPY --from=native-build /tmp/sdk-host-assets /workspace/target/sdk-host-assets
+WORKDIR /workspace/sdk/typescript
+RUN bun install --frozen-lockfile
+RUN bun scripts/generate-schema.ts \
+    && bun scripts/generate-catalog.ts \
+    && bun scripts/generate-contracts.ts \
+    && bun x --no-install turbo run build \
+      --filter=@flektor-io/runtime... \
+      --filter=@flektor-io/client... \
+      --filter=@flektor-io/core... \
+      --filter=@flektor-io/types... \
+      --concurrency=1
+
+FROM oven/bun:1.4.5 AS benchmark
+WORKDIR /workspace
+COPY --from=typescript-build /workspace/sdk/typescript /workspace/sdk/typescript
+COPY --from=typescript-build /workspace/apps/benchmarks/typescript/decision-load.ts /workspace/apps/benchmarks/typescript/decision-load.ts
+COPY --from=typescript-build /workspace/target/sdk-host-assets /workspace/target/sdk-host-assets
+WORKDIR /workspace/sdk/typescript
+ENV FLEKTOR_NATIVE_RUNTIME_ASSET_DIR=/workspace/target/sdk-host-assets
+ENTRYPOINT ["bun", "--preload", "./scripts/test-engine-preload.ts", "../../apps/benchmarks/typescript/decision-load.ts"]

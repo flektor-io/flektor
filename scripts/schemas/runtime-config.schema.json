@@ -1,0 +1,478 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/runtime-config.schema.json",
+  "title": "Flektor Runtime Configuration Snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "revision", "values"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "revision": { "type": "string", "minLength": 1 },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "loadedAt": { "type": "string", "format": "date-time" },
+    "values": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "queue": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "capacity": { "type": "integer", "minimum": 1025, "maximum": 4194305, "x-flektor-mutability": "startupOnly" }
+          }
+        },
+        "worker": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "concurrency": { "type": "integer", "minimum": 1, "maximum": 4096, "x-flektor-mutability": "dynamic" },
+            "maxInFlightActivations": { "type": "integer", "minimum": 1, "maximum": 16384, "x-flektor-mutability": "dynamic" },
+            "ownerId": { "type": "string", "minLength": 1, "x-flektor-mutability": "startupOnly" },
+            "claimLeaseMs": { "type": "integer", "minimum": 1000, "maximum": 3600000, "x-flektor-mutability": "startupOnly" },
+            "deliveryRetryDelayMs": { "type": "integer", "minimum": 1, "maximum": 60000, "x-flektor-mutability": "startupOnly" },
+            "shutdownGraceMs": { "type": "integer", "minimum": 1, "maximum": 300000, "x-flektor-mutability": "startupOnly" },
+            "idleReceiveWaitMs": { "type": "integer", "minimum": 1, "maximum": 1000, "x-flektor-mutability": "startupOnly" },
+            "receiveBatchSize": { "type": "integer", "minimum": 1, "maximum": 256, "x-flektor-mutability": "startupOnly" },
+            "maxJobWaitMs": { "type": "integer", "minimum": 1, "maximum": 60000, "x-flektor-mutability": "startupOnly" },
+            "eventDispatchLimit": { "type": "integer", "minimum": 1, "maximum": 1024, "x-flektor-mutability": "startupOnly" },
+            "outboxSweepIntervalMs": { "type": "integer", "minimum": 10, "maximum": 60000, "x-flektor-mutability": "startupOnly" },
+            "labels": { "type": "object", "additionalProperties": { "type": "string" }, "x-flektor-mutability": "startupOnly" },
+            "capabilities": { "type": "array", "items": { "type": "string" }, "x-flektor-mutability": "startupOnly" },
+            "capacityClass": { "type": "string", "minLength": 1, "x-flektor-mutability": "startupOnly" },
+            "protocolRange": { "type": "object", "x-flektor-mutability": "startupOnly" },
+            "scopes": { "type": "array", "x-flektor-mutability": "startupOnly" }
+          }
+        },
+        "workflowCallPollIntervalMs": { "type": "integer", "minimum": 1, "maximum": 60000, "x-flektor-mutability": "startupOnly" },
+        "executions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxInFlight": { "type": "integer", "minimum": 1, "maximum": 1000000, "x-flektor-mutability": "startupOnly", "x-flektor-class": "B", "x-flektor-perf-type": "T1", "x-flektor-level": "startup" }
+          }
+        },
+        "placement": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enforcement": { "type": "string", "enum": ["off", "enforce"], "minLength": 1, "x-flektor-mutability": "startupOnly" },
+            "staleAfterMs": { "type": "integer", "minimum": 1, "maximum": 86400000, "x-flektor-mutability": "startupOnly" },
+            "maxWorkerSlots": { "type": "integer", "minimum": 1, "maximum": 4096, "x-flektor-mutability": "startupOnly" }
+          }
+        },
+        "dependencies": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z0-9._:-]{1,64}$" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "maxInFlight": { "type": "integer", "minimum": 1, "maximum": 256 },
+              "acquireTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 60000 }
+            }
+          },
+          "x-flektor-mutability": "dynamic"
+        },
+        "blobOffload": { "type": "object", "x-flektor-mutability": "startupOnly" },
+        "workflowCompilerCapacity": { "type": "integer", "minimum": 1, "maximum": 4096, "x-flektor-mutability": "dynamic" },
+        "validatedDocumentCapacity": { "type": "integer", "minimum": 1, "maximum": 4096, "x-flektor-mutability": "dynamic" },
+        "redactionPlanCapacity": { "type": "integer", "minimum": 1, "maximum": 4096, "x-flektor-mutability": "dynamic" },
+        "casRetryPolicy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxAttempts": { "type": "integer", "minimum": 1, "maximum": 64, "x-flektor-mutability": "dynamic" },
+            "baseDelayMs": { "type": "integer", "minimum": 1, "maximum": 60000, "x-flektor-mutability": "dynamic" },
+            "maxDelayMs": { "type": "integer", "minimum": 1, "maximum": 60000, "x-flektor-mutability": "dynamic" }
+          }
+        },
+        "allowNodeTerminate": { "type": "boolean", "x-flektor-mutability": "startupOnly" },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxTimerMs": { "type": "integer", "minimum": 1, "maximum": 31536000000, "x-flektor-mutability": "startupOnly" },
+            "retainedPayloadBytes": { "type": "integer", "minimum": 1, "maximum": 9007199254740991, "x-flektor-mutability": "startupOnly" }
+          },
+          "x-flektor-mutability": "startupOnly"
+        },
+        "retention": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "result": { "type": ["object", "null"], "x-flektor-mutability": "startupOnly" },
+            "journal": { "type": ["object", "null"], "x-flektor-mutability": "startupOnly" },
+            "snapshots": { "type": ["object", "null"], "x-flektor-mutability": "startupOnly" },
+            "idempotency": { "type": ["object", "null"], "x-flektor-mutability": "startupOnly" },
+            "metadata": { "type": ["object", "null"], "x-flektor-mutability": "startupOnly" },
+            "sharedState": { "type": ["object", "null"], "x-flektor-mutability": "startupOnly" },
+            "sharedStatePermanent": { "type": "boolean", "x-flektor-mutability": "startupOnly" },
+            "connectorIdempotencyS": { "type": "integer", "minimum": 3600, "maximum": 7776000, "x-flektor-mutability": "startupOnly" },
+            "publicationTerminalS": { "type": "integer", "minimum": 3600, "maximum": 2592000, "x-flektor-mutability": "startupOnly" },
+            "archive": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean", "x-flektor-mutability": "startupOnly" },
+                "archiveAfterS": { "type": "integer", "minimum": 0, "maximum": 31536000, "x-flektor-mutability": "startupOnly" },
+                "chunkBytes": { "type": "integer", "minimum": 1, "maximum": 67108864, "x-flektor-mutability": "startupOnly" },
+                "maxBytes": { "type": "integer", "minimum": 1, "maximum": 1073741824, "x-flektor-mutability": "startupOnly" },
+                "maxConcurrent": { "type": "integer", "minimum": 1, "maximum": 256, "x-flektor-mutability": "startupOnly" },
+                "maxConcurrentPerScope": { "type": "integer", "minimum": 1, "maximum": 64, "x-flektor-mutability": "startupOnly" },
+                "exportsPerScopePerMinute": { "type": "integer", "minimum": 1, "maximum": 10000, "x-flektor-mutability": "startupOnly" }
+              }
+            }
+          }
+        },
+        "decisionTrace": { "type": "object", "x-flektor-mutability": "startupOnly" },
+        "decisionBudget": { "type": "object", "x-flektor-mutability": "startupOnly" },
+        "audit": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "timeoutMs": { "type": "integer", "minimum": 10, "maximum": 60000, "x-flektor-mutability": "startupOnly" },
+            "maxAttempts": { "type": "integer", "minimum": 1, "maximum": 10, "x-flektor-mutability": "startupOnly" },
+            "maxInFlight": { "type": "integer", "minimum": 1, "maximum": 4096, "x-flektor-mutability": "startupOnly" },
+            "begin": { "type": "boolean", "x-flektor-mutability": "startupOnly" }
+          }
+        },
+        "telemetry": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "spans": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean", "x-flektor-mutability": "dynamic" },
+                "sampleRateBasisPoints": { "type": "integer", "minimum": 0, "maximum": 10000, "x-flektor-mutability": "dynamic" }
+              }
+            }
+          }
+        },
+        "observability": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "metrics": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workflow": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                      "x-flektor-mutability": "dynamic"
+                    },
+                    "maxMetricsPerWorkflow": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000000,
+                      "x-flektor-mutability": "dynamic"
+                    },
+                    "maxDimensionsPerMetric": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000000,
+                      "x-flektor-mutability": "dynamic"
+                    },
+                    "maxValuesPerDimension": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000000,
+                      "x-flektor-mutability": "dynamic"
+                    },
+                    "maxNodeLabelsPerWorkflow": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000000,
+                      "x-flektor-mutability": "dynamic"
+                    },
+                    "maxBucketBoundaries": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000000,
+                      "x-flektor-mutability": "dynamic"
+                    },
+                    "maxSeriesPerWorkflow": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000000,
+                      "x-flektor-mutability": "dynamic"
+                    },
+                    "openValues": {
+                      "type": "string",
+                      "enum": [
+                        "allowed",
+                        "denied"
+                      ],
+                      "minLength": 1,
+                      "x-flektor-mutability": "dynamic"
+                    },
+                    "onExceed": {
+                      "type": "string",
+                      "enum": [
+                        "reject",
+                        "disable"
+                      ],
+                      "minLength": 1,
+                      "x-flektor-mutability": "dynamic"
+                    },
+                    "customPrefix": {
+                      "type": "string",
+                      "minLength": 1,
+                      "x-flektor-mutability": "startupOnly"
+                    }
+                  }
+                },
+                "intervalMs": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 86400000
+                },
+                "maxSeries": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "bucketProfiles": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "items": {
+                      "type": "number"
+                    }
+                  }
+                },
+                "views": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "keepLabels": {
+                        "type": [
+                          "array",
+                          "null"
+                        ],
+                        "items": {
+                          "type": "string"
+                        },
+                        "uniqueItems": true
+                      },
+                      "buckets": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "maxWorkflowLabels": { "type": "integer", "minimum": 1, "maximum": 4096, "x-flektor-mutability": "startupOnly" },
+            "sinkTimeoutMs": { "type": "integer", "minimum": 10, "maximum": 60000, "x-flektor-mutability": "startupOnly" },
+            "minimumLogLevel": { "type": ["string", "null"], "enum": ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", null], "minLength": 1, "x-flektor-mutability": "startupOnly" },
+            "summaryEventsEnabled": { "type": "boolean", "x-flektor-mutability": "startupOnly" }
+          }
+        },
+        "server": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxEngineConnections": { "type": "integer", "minimum": 1, "maximum": 65536, "x-flektor-mutability": "startupOnly" },
+            "maxWorkerConnections": { "type": "integer", "minimum": 1, "maximum": 65536, "x-flektor-mutability": "startupOnly" },
+            "maxControlConnections": { "type": "integer", "minimum": 1, "maximum": 65536, "x-flektor-mutability": "startupOnly" },
+            "maxAdminConnections": { "type": "integer", "minimum": 1, "maximum": 65536, "x-flektor-mutability": "startupOnly" },
+            "maxConcurrentStreams": { "type": "integer", "minimum": 1, "maximum": 4096, "x-flektor-mutability": "startupOnly" },
+            "concurrencyPerConnection": { "type": "integer", "minimum": 1, "maximum": 4096, "x-flektor-mutability": "startupOnly" },
+            "http2MaxConcurrentStreams": { "type": "integer", "minimum": 1, "maximum": 4096, "x-flektor-mutability": "startupOnly" },
+            "maxStreamChunkBytes": { "type": "integer", "minimum": 1024, "maximum": 1048576, "x-flektor-mutability": "startupOnly" },
+            "http2KeepaliveS": { "type": "integer", "minimum": 1, "maximum": 3600, "x-flektor-mutability": "startupOnly" },
+            "http2KeepaliveTimeoutS": { "type": "integer", "minimum": 1, "maximum": 3600, "x-flektor-mutability": "startupOnly" },
+            "tcpKeepaliveS": { "type": "integer", "minimum": 1, "maximum": 3600, "x-flektor-mutability": "startupOnly" },
+            "headerReadTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 300000, "x-flektor-mutability": "startupOnly" },
+            "bodyReadTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 300000, "x-flektor-mutability": "startupOnly" },
+            "maxBatchRequests": { "type": "integer", "minimum": 1, "maximum": 10000, "x-flektor-mutability": "startupOnly" },
+            "maxRequestBytes": { "type": "integer", "minimum": 65536, "maximum": 67108864, "x-flektor-mutability": "startupOnly" },
+            "maxControlPageSize": { "type": "integer", "minimum": 1, "maximum": 1024, "x-flektor-mutability": "startupOnly" },
+            "maxInflightMessagesPerWorkflow": { "type": "integer", "minimum": 1, "maximum": 4096, "x-flektor-mutability": "startupOnly" },
+            "maxInflightMessagesPerScope": { "type": "integer", "minimum": 1, "maximum": 65536, "x-flektor-mutability": "startupOnly" }
+          }
+        },
+        "sessions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxResultSessions": { "type": "integer", "minimum": 16, "maximum": 1000000, "x-flektor-mutability": "startupOnly" },
+            "maxControlReceipts": { "type": "integer", "minimum": 16, "maximum": 1000000, "x-flektor-mutability": "startupOnly" },
+            "maxNodeTestSessions": { "type": "integer", "minimum": 16, "maximum": 1000000, "x-flektor-mutability": "startupOnly" },
+            "watchPollIntervalMs": { "type": "integer", "minimum": 10, "maximum": 5000, "x-flektor-mutability": "startupOnly" },
+            "terminalMonitor": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "maxFailures": { "type": "integer", "minimum": 1, "maximum": 100, "x-flektor-mutability": "startupOnly" },
+                "retryInitialMs": { "type": "integer", "minimum": 1, "maximum": 10000, "x-flektor-mutability": "startupOnly" },
+                "retryMaxMs": { "type": "integer", "minimum": 1, "maximum": 60000, "x-flektor-mutability": "startupOnly" }
+              }
+            }
+          }
+        },
+        "promises": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxTtlMs": { "type": "integer", "minimum": 1, "maximum": 31536000000, "x-flektor-mutability": "startupOnly" },
+            "maxPendingPerExecution": { "type": "integer", "minimum": 1, "maximum": 1000, "x-flektor-mutability": "startupOnly" },
+            "maxPendingPerScope": { "type": "integer", "minimum": 1, "maximum": 100000, "x-flektor-mutability": "startupOnly" },
+            "maxCallbackPayloadBytes": { "type": "integer", "minimum": 1, "maximum": 16777216, "x-flektor-mutability": "startupOnly" },
+            "maxCallbackRequestsPerMinute": { "type": "integer", "minimum": 1, "maximum": 100000, "x-flektor-mutability": "startupOnly" },
+            "maxCallbackDeadlineMs": { "type": "integer", "minimum": 1, "maximum": 300000, "x-flektor-mutability": "startupOnly" }
+          }
+        },
+        "schedules": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxBackfillRangeMs": { "type": "integer", "minimum": 1, "maximum": 2678400000, "x-flektor-mutability": "startupOnly" },
+            "maxBackfillOccurrences": { "type": "integer", "minimum": 1, "maximum": 100, "x-flektor-mutability": "startupOnly" },
+            "maxConcurrentBackfillsPerScope": { "type": "integer", "minimum": 1, "maximum": 32, "x-flektor-mutability": "startupOnly" }
+          }
+        },
+        "visibility": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "x-flektor-mutability": "startupOnly" },
+            "lagThresholdMs": { "type": "integer", "minimum": 1, "maximum": 3600000, "x-flektor-mutability": "startupOnly" },
+            "rebuildRatePerSecond": { "type": "integer", "minimum": 1, "maximum": 10000, "x-flektor-mutability": "startupOnly" },
+            "maxAttributes": { "type": "integer", "minimum": 1, "maximum": 16, "x-flektor-mutability": "startupOnly" },
+            "maxAttributeBytes": { "type": "integer", "minimum": 1, "maximum": 256, "x-flektor-mutability": "startupOnly" },
+            "maxCardinality": { "type": "integer", "minimum": 1, "maximum": 1000, "x-flektor-mutability": "startupOnly" },
+            "queryRatePerMinute": { "type": "integer", "minimum": 1, "maximum": 10000, "x-flektor-mutability": "startupOnly" },
+            "queryMaxPageSize": { "type": "integer", "minimum": 1, "maximum": 200, "x-flektor-mutability": "startupOnly" },
+            "queryMaxTerms": { "type": "integer", "minimum": 1, "maximum": 32, "x-flektor-mutability": "startupOnly" }
+          }
+        },
+        "recovery": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxBatchExecutions": { "type": "integer", "minimum": 1, "maximum": 1000000, "x-flektor-mutability": "startupOnly" },
+            "previewTtlSeconds": { "type": "integer", "minimum": 1, "maximum": 3600, "x-flektor-mutability": "startupOnly" },
+            "maxPreviewsPerScope": { "type": "integer", "minimum": 1, "maximum": 100, "x-flektor-mutability": "startupOnly" },
+            "maxInFlight": { "type": "integer", "minimum": 1, "maximum": 1024, "x-flektor-mutability": "startupOnly" },
+            "ratePerSecond": { "type": "integer", "minimum": 1, "maximum": 10000, "x-flektor-mutability": "startupOnly" },
+            "consecutiveFailureThreshold": { "type": "integer", "minimum": 1, "maximum": 10000, "x-flektor-mutability": "startupOnly" }
+          }
+        },
+        "connectors": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "flektor-docker": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "maxTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 300000, "x-flektor-mutability": "startupOnly" },
+                "maxOutputBytes": { "type": "integer", "minimum": 1024, "maximum": 67108864, "x-flektor-mutability": "startupOnly" }
+              }
+            },
+            "flektor-shell": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "maxTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 300000, "x-flektor-mutability": "startupOnly" },
+                "maxOutputBytes": { "type": "integer", "minimum": 1024, "maximum": 67108864, "x-flektor-mutability": "startupOnly" }
+              }
+            },
+            "flektor-kubernetes": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "maxTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 300000, "x-flektor-mutability": "startupOnly" },
+                "maxLogBytes": { "type": "integer", "minimum": 1024, "maximum": 8388608, "x-flektor-mutability": "startupOnly" }
+              }
+            },
+            "flektor-ssh": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "maxTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 300000, "x-flektor-mutability": "startupOnly" }
+              }
+            },
+            "flektor-s3": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "maxTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 300000, "x-flektor-mutability": "startupOnly" },
+                "maxBytes": { "type": "integer", "minimum": 1024, "maximum": 536870912, "x-flektor-mutability": "startupOnly" }
+              }
+            },
+            "flektor-http": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "maxTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 120000, "x-flektor-mutability": "startupOnly" },
+                "maxBytes": { "type": "integer", "minimum": 1024, "maximum": 536870912, "x-flektor-mutability": "startupOnly" }
+              }
+            },
+            "flektor-sql": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "maxTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 300000, "x-flektor-mutability": "dynamic" },
+                "maxRows": { "type": "integer", "minimum": 1, "maximum": 1000000, "x-flektor-mutability": "dynamic" },
+                "maxBytes": { "type": "integer", "minimum": 1024, "maximum": 536870912, "x-flektor-mutability": "dynamic" },
+                "maxConnections": { "type": "integer", "minimum": 1, "maximum": 1000, "x-flektor-mutability": "dynamic" }
+              }
+            },
+            "flektor-cache": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "maxTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 300000, "x-flektor-mutability": "dynamic" },
+                "maxRows": { "type": "integer", "minimum": 1, "maximum": 1000000, "x-flektor-mutability": "dynamic" },
+                "maxBytes": { "type": "integer", "minimum": 1024, "maximum": 536870912, "x-flektor-mutability": "dynamic" },
+                "maxConnections": { "type": "integer", "minimum": 1, "maximum": 1000, "x-flektor-mutability": "dynamic" }
+              }
+            },
+            "flektor-dataframe": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "maxTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 300000, "x-flektor-mutability": "dynamic" },
+                "maxRows": { "type": "integer", "minimum": 1, "maximum": 1000000, "x-flektor-mutability": "dynamic" },
+                "maxBytes": { "type": "integer", "minimum": 1024, "maximum": 536870912, "x-flektor-mutability": "dynamic" },
+                "maxConnections": { "type": "integer", "minimum": 1, "maximum": 1000, "x-flektor-mutability": "dynamic" },
+                "maxThreads": { "type": "integer", "minimum": 1, "maximum": 256, "x-flektor-mutability": "startupOnly" }
+              }
+            },
+            "flektor-data-plane": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "maxTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 300000, "x-flektor-mutability": "dynamic" },
+                "maxRows": { "type": "integer", "minimum": 1, "maximum": 1000000, "x-flektor-mutability": "dynamic" },
+                "maxBytes": { "type": "integer", "minimum": 1024, "maximum": 536870912, "x-flektor-mutability": "dynamic" },
+                "maxConnections": { "type": "integer", "minimum": 1, "maximum": 1000, "x-flektor-mutability": "dynamic" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

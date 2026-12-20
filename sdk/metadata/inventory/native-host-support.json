@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 6,
+  "sdkPackageManifestSchemaVersion": 7,
+  "sdkVersion": "0.1.0",
+  "contractVersion": "1.0.0",
+  "bridge": "flektor.core-bridge",
+  "repository": "flektor-io/flektor",
+  "abiVersion": 2,
+  "abiMinor": 4,
+  "profiles": ["runtime", "testing", "service"],
+  "profileCapabilities": {
+    "runtime": [
+      "graph",
+      "code",
+      "component-manager",
+      "postgres",
+      "workflow-circuit-breaker-control"
+    ],
+    "testing": [
+      "graph",
+      "code",
+      "component-manager",
+      "postgres",
+      "workflow-circuit-breaker-control",
+      "testing-session"
+    ],
+    "service": [
+      "graph",
+      "code",
+      "component-manager",
+      "postgres",
+      "workflow-circuit-breaker-control",
+      "http",
+      "cache-redis",
+      "data-validation",
+      "decision-table",
+      "decimal",
+      "telemetry-otlp"
+    ]
+  },
+  "artifact": {
+    "profile": "universal",
+    "featureSet": "universal",
+    "capabilities": [
+      "graph",
+      "code",
+      "component-manager",
+      "postgres",
+      "workflow-circuit-breaker-control",
+      "http",
+      "cache-redis",
+      "data-validation",
+      "decision-table",
+      "decimal",
+      "telemetry-otlp",
+      "testing-session"
+    ]
+  },
+  "artifactAllocators": {
+    "linux": "jemalloc",
+    "other": "system"
+  },
+  "library": {
+    "cargoPackage": "flektor-app-loopback",
+    "crateType": "cdylib",
+    "stem": "flektor_host_loopback"
+  },
+  "processHost": {
+    "cargoPackage": "flektor-app-process-launcher",
+    "cargoBin": "flektor-process-host",
+    "featureSet": "universal",
+    "profiles": ["runtime", "service"],
+    "protocol": "flektor.loopback-host.v1",
+    "version": "1"
+  },
+  "sdkPackages": {
+    "rust": {
+      "manager": "cargo",
+      "artifact": "flektor-sdk",
+      "packaging": "native Rust API; process mode uses the target flektor-engine-host release executable beside the consumer binary or at FLEKTOR_ENGINE_HOST_BIN"
+    },
+    "typescript": {
+      "manager": "npm",
+      "artifact": "@flektor-io/sdk",
+      "packaging": "the public @flektor-io/sdk tarball contains the profile manifest and exact-version optional dependencies on one public @flektor-io/runtime-* package per released target; each target package contains individually digest-verified native payload files mapped to the runtime, service, and testing logical profiles, and runtime resolution uses an explicitly configured local staging directory when selected or the matching installed runtime package otherwise, without network downloads; process mode starts the digest-verified flektor-process-host beside the library, while FLEKTOR_ENGINE_HOST_BIN may select the full flektor-engine-host"
+    }
+  },
+  "runtimeFloors": {
+    "glibc": "2.28",
+    "macOS": "15.0"
+  },
+  "targets": [
+    {
+      "triple": "x86_64-apple-darwin",
+      "os": "macOS",
+      "architecture": "x86_64",
+      "abi": "Darwin",
+      "runner": "macos-15-intel",
+      "library": "libflektor_host_loopback.dylib",
+      "processHost": "flektor-process-host",
+      "minimumTestedOs": "macOS 15 internal CI baseline; not published in the TypeScript SDK",
+      "release": false,
+      "shellRunner": "development-only"
+    },
+    {
+      "triple": "aarch64-apple-darwin",
+      "os": "macOS",
+      "architecture": "aarch64",
+      "abi": "Darwin",
+      "runner": "macos-15",
+      "library": "libflektor_host_loopback.dylib",
+      "processHost": "flektor-process-host",
+      "minimumTestedOs": "macOS 15.0",
+      "npmPackage": "@flektor-io/runtime-darwin-arm64",
+      "shellRunner": "development-only"
+    },
+    {
+      "triple": "x86_64-unknown-linux-gnu",
+      "os": "Linux",
+      "architecture": "x86_64",
+      "abi": "glibc",
+      "runner": "ubuntu-24.04",
+      "library": "libflektor_host_loopback.so",
+      "processHost": "flektor-process-host",
+      "minimumTestedOs": "glibc 2.28",
+      "npmPackage": "@flektor-io/runtime-linux-x64-gnu",
+      "shellRunner": "linux-cgroup-v2-required"
+    },
+    {
+      "triple": "aarch64-unknown-linux-gnu",
+      "os": "Linux",
+      "architecture": "aarch64",
+      "abi": "glibc",
+      "runner": "ubuntu-24.04-arm",
+      "library": "libflektor_host_loopback.so",
+      "processHost": "flektor-process-host",
+      "minimumTestedOs": "glibc 2.28",
+      "npmPackage": "@flektor-io/runtime-linux-arm64-gnu",
+      "shellRunner": "linux-cgroup-v2-required"
+    },
+    {
+      "triple": "x86_64-unknown-linux-musl",
+      "os": "Linux",
+      "architecture": "x86_64",
+      "abi": "musl",
+      "runner": "ubuntu-24.04",
+      "library": "libflektor_host_loopback.so",
+      "processHost": "flektor-process-host",
+      "minimumTestedOs": "node:22.17.0-alpine runner baseline; musl 1.x",
+      "npmPackage": "@flektor-io/runtime-linux-x64-musl",
+      "shellRunner": "linux-cgroup-v2-required"
+    },
+    {
+      "triple": "aarch64-unknown-linux-musl",
+      "os": "Linux",
+      "architecture": "aarch64",
+      "abi": "musl",
+      "runner": "ubuntu-24.04-arm",
+      "library": "libflektor_host_loopback.so",
+      "processHost": "flektor-process-host",
+      "minimumTestedOs": "node:22.17.0-alpine runner baseline; musl 1.x",
+      "npmPackage": "@flektor-io/runtime-linux-arm64-musl",
+      "shellRunner": "linux-cgroup-v2-required"
+    },
+    {
+      "triple": "x86_64-pc-windows-msvc",
+      "os": "Windows",
+      "architecture": "x86_64",
+      "abi": "MSVC",
+      "runner": "windows-2025",
+      "library": "flektor_host_loopback.dll",
+      "processHost": "flektor-process-host.exe",
+      "minimumTestedOs": "Windows Server 2025 runner baseline",
+      "npmPackage": "@flektor-io/runtime-win32-x64-msvc",
+      "shellRunner": "development-only"
+    },
+    {
+      "triple": "aarch64-pc-windows-msvc",
+      "os": "Windows",
+      "architecture": "aarch64",
+      "abi": "MSVC",
+      "runner": "windows-11-arm",
+      "library": "flektor_host_loopback.dll",
+      "processHost": "flektor-process-host.exe",
+      "minimumTestedOs": "Windows 11 ARM runner baseline",
+      "release": false,
+      "shellRunner": "development-only"
+    }
+  ]
+}

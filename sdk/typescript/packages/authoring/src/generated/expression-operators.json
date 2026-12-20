@@ -1,0 +1,2740 @@
+[
+  {
+    "argumentKinds": [
+      "number"
+    ],
+    "name": "$abs",
+    "result": "number",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns the absolute value of a number with checked overflow."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$add",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Adds two exact decimal numbers with checked overflow."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$addBusinessDays",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "holidays"
+      ],
+      "required": [
+        "value",
+        "days"
+      ]
+    },
+    "summary": "Adds business days, excluding weekends and an optional bounded holiday list."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$all",
+    "result": "boolean",
+    "shape": {
+      "kind": "variadicArray"
+    },
+    "summary": "Returns true when every value is truthy."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$any",
+    "result": "boolean",
+    "shape": {
+      "kind": "variadicArray"
+    },
+    "summary": "Returns true when at least one value is truthy."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$avg",
+    "result": "number",
+    "shape": {
+      "kind": "aggregate"
+    },
+    "summary": "Returns the arithmetic mean of selected numeric values."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$avgBy",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "where"
+      ],
+      "required": [
+        "from",
+        "select"
+      ]
+    },
+    "summary": "Returns the exact average of a projected numeric selection."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$base64Decode",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "variant",
+        "padding"
+      ],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Decodes standard or URL-safe base64 into a bounded byte array."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$base64Encode",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "variant",
+        "padding"
+      ],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Encodes UTF-8 text or a byte array as standard or URL-safe base64."
+  },
+  {
+    "argumentKinds": [
+      "any",
+      "any",
+      "any"
+    ],
+    "name": "$between",
+    "result": "boolean",
+    "shape": {
+      "arity": 3,
+      "kind": "fixedArray"
+    },
+    "summary": "Checks whether a value is between two typed-order bounds, inclusive."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$bitAnd",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Applies signed 64-bit AND to two integers."
+  },
+  {
+    "argumentKinds": [
+      "number"
+    ],
+    "name": "$bitNot",
+    "result": "number",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Applies signed 64-bit NOT to an integer."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$bitOr",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Applies signed 64-bit OR to two integers."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$bitXor",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Applies signed 64-bit XOR to two integers."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$blake3",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns the BLAKE3 digest of canonical JSON bytes."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$call",
+    "result": "any",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "fn",
+        "args"
+      ]
+    },
+    "summary": "Calls a declared, versioned application function with evaluated positional arguments."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$capitalize",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Uppercases the first Unicode scalar and lowercases the rest."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$ceil",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "scale"
+      ],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Rounds a number toward positive infinity at a decimal scale."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$chunk",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "size"
+      ]
+    },
+    "summary": "Splits an array into bounded chunks with a final partial chunk when needed."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number",
+      "number"
+    ],
+    "name": "$clamp",
+    "result": "number",
+    "shape": {
+      "arity": 3,
+      "kind": "fixedArray"
+    },
+    "summary": "Clamps a number to inclusive lower and upper bounds."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$coalesce",
+    "result": "any",
+    "shape": {
+      "kind": "variadicArray"
+    },
+    "summary": "Returns the first value that is neither null nor an empty string."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$concat",
+    "result": "text",
+    "shape": {
+      "kind": "variadicArray"
+    },
+    "summary": "Concatenates the display form of its arguments."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$concatArrays",
+    "result": "collection",
+    "shape": {
+      "kind": "variadicArray"
+    },
+    "summary": "Concatenates bounded arrays in argument order."
+  },
+  {
+    "argumentKinds": [
+      "text",
+      "text"
+    ],
+    "name": "$constantTimeEq",
+    "result": "boolean",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Compares two strings in constant time after checking their lengths."
+  },
+  {
+    "argumentKinds": [
+      "any",
+      "any"
+    ],
+    "name": "$contains",
+    "result": "boolean",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Checks whether the first display value contains the second."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$count",
+    "result": "number",
+    "shape": {
+      "kind": "aggregate"
+    },
+    "summary": "Counts source items that satisfy the optional predicate."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$countBy",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "by"
+      ]
+    },
+    "summary": "Counts items by a canonically encoded grouping key."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$crc32",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns lowercase CRC-32/ISO-HDLC hex for canonical JSON bytes."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$csvFormat",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "columns",
+        "rows"
+      ]
+    },
+    "summary": "Formats a bounded inline table as RFC 4180 CSV with CRLF line endings."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$csvParse",
+    "result": "collection",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Parses a bounded CSV table whose first row contains unique column names."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$dateAddDays",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value",
+        "days"
+      ]
+    },
+    "summary": "Adds calendar days to a tagged date or YYYY-MM-DD string and returns a tagged date."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$dateAddMonths",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value",
+        "months"
+      ]
+    },
+    "summary": "Adds calendar months and clamps to the final day of the target month."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$dateAddYears",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value",
+        "years"
+      ]
+    },
+    "summary": "Adds calendar years and clamps leap days to the final day of February."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$dateCompare",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "left",
+        "right"
+      ]
+    },
+    "summary": "Compares tagged dates or YYYY-MM-DD strings and returns -1, 0, or 1."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$dateDiff",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "unit"
+      ],
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "summary": "Returns the signed difference between calendar dates in days, months, or years."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$dateFormat",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value",
+        "format"
+      ]
+    },
+    "summary": "Formats a tagged date or YYYY-MM-DD string using a supported date pattern."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$dateParse",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value",
+        "format"
+      ]
+    },
+    "summary": "Parses a string into a tagged date."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$dayOfWeek",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Returns the ISO weekday number from 1 (Monday) through 7 (Sunday)."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$daysInMonth",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Returns the number of days in the calendar month."
+  },
+  {
+    "argumentKinds": [
+      "any",
+      "any"
+    ],
+    "name": "$default",
+    "result": "any",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns the fallback only when the first value is null."
+  },
+  {
+    "argumentKinds": [
+      "any",
+      "any"
+    ],
+    "name": "$diff",
+    "result": "collection",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns a bounded JSON Patch-shaped diff between two values."
+  },
+  {
+    "argumentKinds": [
+      "collection",
+      "collection"
+    ],
+    "name": "$difference",
+    "result": "collection",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Keeps first-side values that do not occur canonically on the second side."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$distinct",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from"
+      ]
+    },
+    "summary": "Keeps the first occurrence of each canonically equal item."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$div",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "precision",
+        "mode"
+      ],
+      "required": [
+        "left",
+        "right"
+      ]
+    },
+    "summary": "Divides exact decimal numbers using bounded precision and explicit rounding."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$drop",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "count"
+      ]
+    },
+    "summary": "Returns the source array after dropping a bounded number of leading items."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$endOfMonth",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Returns the final calendar day of the input month as YYYY-MM-DD."
+  },
+  {
+    "argumentKinds": [
+      "text",
+      "text"
+    ],
+    "name": "$endsWith",
+    "result": "boolean",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Checks whether a string ends with a suffix."
+  },
+  {
+    "argumentKinds": [
+      "object"
+    ],
+    "name": "$entries",
+    "result": "collection",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns object entries as key-value pairs in canonical key order."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$epochToTime",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "unit"
+      ],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Converts checked Unix seconds or milliseconds to a UTC RFC 3339 instant."
+  },
+  {
+    "argumentKinds": [
+      "any",
+      "any"
+    ],
+    "name": "$eq",
+    "result": "boolean",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Compares two values using canonical JSON equality."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$every",
+    "result": "boolean",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "where"
+      ]
+    },
+    "summary": "Returns true when every item matches, stopping at the first failure."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$filter",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "where"
+      ]
+    },
+    "summary": "Keeps source items whose predicate is truthy."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$find",
+    "result": "any",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "where"
+      ]
+    },
+    "summary": "Returns the first source item whose predicate is truthy."
+  },
+  {
+    "argumentKinds": [
+      "collection"
+    ],
+    "name": "$first",
+    "result": "any",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns the first array item, or null for an empty array."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$flatMap",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "summary": "Maps each source item and concatenates bounded result arrays."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$flatten",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "depth"
+      ],
+      "required": [
+        "from"
+      ]
+    },
+    "summary": "Flattens nested arrays to a bounded depth."
+  },
+  {
+    "argumentKinds": [
+      "object"
+    ],
+    "name": "$flattenObject",
+    "result": "object",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Flattens nested objects into escaped JSON Pointer paths."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$floor",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "scale"
+      ],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Rounds a number toward negative infinity at a decimal scale."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$formatNumber",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "decimals",
+        "decimalSeparator",
+        "groupSeparator",
+        "grouping",
+        "rounding"
+      ],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Formats an exact number with explicit separators and no locale lookup."
+  },
+  {
+    "argumentKinds": [
+      "collection"
+    ],
+    "name": "$fromEntries",
+    "result": "object",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Builds an object from bounded two-item key-value arrays."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$gcd",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns the greatest common divisor of two signed 64-bit integers."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$get",
+    "result": "any",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "default"
+      ],
+      "required": [
+        "from",
+        "path"
+      ]
+    },
+    "summary": "Reads a bounded path, returning a default value when it is missing."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$groupBy",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "by"
+      ]
+    },
+    "summary": "Groups items by canonical keys while preserving source order."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$gt",
+    "result": "boolean",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Checks whether the first number is greater than the second."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$gte",
+    "result": "boolean",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Checks whether the first number is greater than or equal to the second."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$has",
+    "result": "boolean",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "path"
+      ]
+    },
+    "summary": "Checks whether a bounded path exists in a value."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$hashBucket",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value",
+        "salt",
+        "buckets"
+      ]
+    },
+    "summary": "Assigns canonical input to a stable hash bucket using unbiased reduction."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$hexDecode",
+    "result": "collection",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Decodes hexadecimal text into a bounded byte array."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$hexEncode",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Encodes UTF-8 text or a byte array as lowercase hexadecimal."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$hmac",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "algorithm",
+        "key",
+        "value"
+      ]
+    },
+    "summary": "Signs canonical JSON bytes with a secret key using HMAC-SHA-256 or HMAC-SHA-512; the output is not redacted."
+  },
+  {
+    "argumentKinds": [
+      "any",
+      "any",
+      "any"
+    ],
+    "name": "$if",
+    "result": "any",
+    "shape": {
+      "arity": 3,
+      "kind": "fixedArray"
+    },
+    "summary": "Evaluates and returns the selected conditional branch."
+  },
+  {
+    "argumentKinds": [
+      "any",
+      "collection"
+    ],
+    "name": "$in",
+    "result": "boolean",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Checks canonical membership in an array."
+  },
+  {
+    "argumentKinds": [
+      "collection",
+      "any"
+    ],
+    "name": "$includes",
+    "result": "boolean",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Checks whether an array contains a canonically equal value."
+  },
+  {
+    "argumentKinds": [
+      "any",
+      "any"
+    ],
+    "name": "$indexOf",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns the first Unicode character or canonical array index, or -1."
+  },
+  {
+    "argumentKinds": [
+      "collection",
+      "collection"
+    ],
+    "name": "$intersect",
+    "result": "collection",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Keeps first-side values that occur canonically on the second side."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$isArray",
+    "result": "boolean",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Checks whether a value is a JSON array."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$isBool",
+    "result": "boolean",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Checks whether a value is a JSON boolean."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$isEmpty",
+    "result": "boolean",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Checks whether a string, array, or object has no entries."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$isLeapYear",
+    "result": "boolean",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Returns whether the input calendar year is a leap year."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$isNull",
+    "result": "boolean",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Checks whether a value is JSON null."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$isNumber",
+    "result": "boolean",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Checks whether a value is a JSON number."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$isObject",
+    "result": "boolean",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Checks whether a value is a JSON object."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$isoWeek",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Returns the ISO week-year and week number for a calendar date."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$isString",
+    "result": "boolean",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Checks whether a value is a JSON string."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$join",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "skipEmpty"
+      ],
+      "required": [
+        "items",
+        "separator"
+      ]
+    },
+    "summary": "Joins string items with a separator and optional empty-item filtering."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$jsonParse",
+    "result": "any",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Parses bounded JSON text into a JSON value."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$jsonStringify",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Serializes a value as bounded canonical JSON text."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$keyBy",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "by"
+      ]
+    },
+    "summary": "Indexes items by canonical keys, keeping the last value for duplicate keys."
+  },
+  {
+    "argumentKinds": [
+      "object"
+    ],
+    "name": "$keys",
+    "result": "collection",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns object keys in canonical order."
+  },
+  {
+    "argumentKinds": [
+      "collection"
+    ],
+    "name": "$last",
+    "result": "any",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns the last array item, or null for an empty array."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$lcm",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns the least common multiple of two signed 64-bit integers."
+  },
+  {
+    "argumentKinds": [
+      "text",
+      "number"
+    ],
+    "name": "$left",
+    "result": "text",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns the first count Unicode scalar values from a string."
+  },
+  {
+    "argumentKinds": [
+      "text",
+      "number"
+    ],
+    "name": "$leftBytes",
+    "result": "text",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns a UTF-8 string prefix by byte count at a character boundary."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$length",
+    "result": "number",
+    "shape": {
+      "kind": "aggregate"
+    },
+    "summary": "Returns the number of source items that satisfy the optional predicate."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$lengthBytes",
+    "result": "number",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns the UTF-8 byte length of a string."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$lengthGraphemes",
+    "result": "number",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns the Unicode grapheme-cluster count of a string."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$lower",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Converts a value's display form to lowercase."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$lt",
+    "result": "boolean",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Checks whether the first number is less than the second."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$lte",
+    "result": "boolean",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Checks whether the first number is less than or equal to the second."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$map",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "summary": "Transforms each source item using the expression in the item scope."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$mapKeys",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "summary": "Maps canonical object keys through a bounded expression."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$mapValues",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "summary": "Maps object values through a bounded expression."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$mask",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "character"
+      ],
+      "required": [
+        "value",
+        "visible"
+      ]
+    },
+    "summary": "Masks all but the requested trailing Unicode scalars."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$math",
+    "result": "number",
+    "shape": {
+      "kind": "formula"
+    },
+    "summary": "Evaluates a deterministic arithmetic formula."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$max",
+    "result": "number",
+    "shape": {
+      "kind": "aggregate"
+    },
+    "summary": "Returns the greatest selected numeric value."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$max2",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns the greater of two exact decimal numbers."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$maxBy",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "where"
+      ],
+      "required": [
+        "from",
+        "select"
+      ]
+    },
+    "summary": "Returns the maximum of a projected numeric selection."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$median",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from"
+      ]
+    },
+    "summary": "Returns the median of numeric values using exact decimal ordering."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$merge",
+    "result": "object",
+    "shape": {
+      "kind": "variadicArray"
+    },
+    "summary": "Merges object arguments from left to right."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$mergeDeep",
+    "result": "object",
+    "shape": {
+      "kind": "variadicArray"
+    },
+    "summary": "Recursively merges bounded objects, replacing arrays and scalar values."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$min",
+    "result": "number",
+    "shape": {
+      "kind": "aggregate"
+    },
+    "summary": "Returns the least selected numeric value."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$min2",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns the lesser of two exact decimal numbers."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$minBy",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "where"
+      ],
+      "required": [
+        "from",
+        "select"
+      ]
+    },
+    "summary": "Returns the minimum of a projected numeric selection."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$mod",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns the exact decimal remainder with checked overflow."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$mode",
+    "result": "any",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from"
+      ]
+    },
+    "summary": "Returns the most frequent value, breaking ties by typed JSON order."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$mul",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Multiplies exact decimal numbers with checked overflow."
+  },
+  {
+    "argumentKinds": [
+      "number"
+    ],
+    "name": "$neg",
+    "result": "number",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Negates an exact decimal number with checked overflow."
+  },
+  {
+    "argumentKinds": [
+      "any",
+      "any"
+    ],
+    "name": "$neq",
+    "result": "boolean",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Checks whether two values are not canonically equal."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$normalize",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "form"
+      ],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Normalizes text using NFC or NFKC with pinned Unicode tables."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$not",
+    "result": "boolean",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns the negation of a value's truthiness."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$now",
+    "result": "text",
+    "shape": {
+      "arity": 0,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns the durable transition timestamp."
+  },
+  {
+    "argumentKinds": [
+      "collection",
+      "number"
+    ],
+    "name": "$nth",
+    "result": "any",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns the item at a zero-based array index, or null when absent."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$omit",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "keys"
+      ]
+    },
+    "summary": "Returns an object without the listed top-level keys."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$padEnd",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "with"
+      ],
+      "required": [
+        "value",
+        "length"
+      ]
+    },
+    "summary": "Pads text at the end to a Unicode-scalar length."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$padStart",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "with"
+      ],
+      "required": [
+        "value",
+        "length"
+      ]
+    },
+    "summary": "Pads text at the start to a Unicode-scalar length."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$parseNumber",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "decimalSeparator",
+        "groupSeparator"
+      ],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Parses a decimal string using explicit separators without locale lookup."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$partition",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "where"
+      ]
+    },
+    "summary": "Splits source items into matched and unmatched arrays in source order."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$percent",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value",
+        "total"
+      ]
+    },
+    "summary": "Returns value divided by total as a percentage rounded to 18 places."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$percentile",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "method"
+      ],
+      "required": [
+        "from",
+        "percentile"
+      ]
+    },
+    "summary": "Selects a numeric percentile using nearest-rank or linear interpolation."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$pick",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "keys"
+      ]
+    },
+    "summary": "Selects named fields from an object."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$pow",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Raises an exact decimal number to a bounded integer exponent."
+  },
+  {
+    "argumentKinds": [
+      "object"
+    ],
+    "name": "$queryBuild",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Builds a URL query string with keys in canonical order."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$queryParse",
+    "result": "object",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Parses a query string and groups duplicate keys into arrays."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$range",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "step"
+      ],
+      "required": [
+        "start",
+        "end"
+      ]
+    },
+    "summary": "Builds a bounded half-open numeric range with a nonzero step."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$ratio",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value",
+        "total"
+      ]
+    },
+    "summary": "Returns value divided by total rounded to 18 places."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$reduce",
+    "result": "any",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "initial",
+        "with"
+      ]
+    },
+    "summary": "Folds a bounded array with @item and @accumulator references."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$regexMatch",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "pattern",
+        "value"
+      ]
+    },
+    "summary": "Returns the first bounded regex match, its index, and numbered and named captures."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$regexMatchAll",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "flags"
+      ],
+      "required": [
+        "value",
+        "pattern"
+      ]
+    },
+    "summary": "Returns bounded full regex matches using the deterministic regex engine."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$regexReplace",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "flags"
+      ],
+      "required": [
+        "value",
+        "pattern",
+        "replacement"
+      ]
+    },
+    "summary": "Replaces bounded regex matches with capture-group references."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$regexSplit",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "flags",
+        "limit"
+      ],
+      "required": [
+        "value",
+        "pattern"
+      ]
+    },
+    "summary": "Splits text by bounded regex matches with a bounded result count."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$regexTest",
+    "result": "boolean",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "pattern",
+        "value"
+      ]
+    },
+    "summary": "Tests bounded text against a linear-time regular expression."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$rename",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "oldKey",
+        "newKey"
+      ]
+    },
+    "summary": "Renames a top-level object key without mutating the input."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$repeat",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value",
+        "count"
+      ]
+    },
+    "summary": "Repeats text a bounded number of times."
+  },
+  {
+    "argumentKinds": [
+      "any",
+      "any",
+      "any"
+    ],
+    "name": "$replace",
+    "result": "text",
+    "shape": {
+      "arity": 3,
+      "kind": "fixedArray"
+    },
+    "summary": "Replaces each occurrence of a search string in a display value."
+  },
+  {
+    "argumentKinds": [
+      "collection"
+    ],
+    "name": "$reverse",
+    "result": "collection",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns an array with its items in reverse order."
+  },
+  {
+    "argumentKinds": [
+      "text",
+      "number"
+    ],
+    "name": "$right",
+    "result": "text",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns the last count Unicode scalar values from a string."
+  },
+  {
+    "argumentKinds": [
+      "text",
+      "number"
+    ],
+    "name": "$rightBytes",
+    "result": "text",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns a UTF-8 string suffix by byte count at a character boundary."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$round",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "scale",
+        "mode"
+      ],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Rounds an exact decimal number at the requested scale and mode."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$set",
+    "result": "object",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "path",
+        "value"
+      ]
+    },
+    "summary": "Returns an immutable object with one bounded path replaced or created."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$sha256",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns the SHA-256 digest of a canonical JSON value."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$sha3_256",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns the SHA3-256 digest of canonical JSON bytes."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$sha512",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns the SHA-512 digest of canonical JSON bytes."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$shiftLeft",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Shifts a signed 64-bit integer left by 0 through 63 bits."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$shiftRight",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Arithmetic-shifts a signed 64-bit integer right by 0 through 63 bits."
+  },
+  {
+    "argumentKinds": [
+      "number"
+    ],
+    "name": "$sign",
+    "result": "number",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns -1, 0, or 1 according to the sign of a number."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$slice",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "start",
+        "offset",
+        "count"
+      ],
+      "required": [
+        "from"
+      ]
+    },
+    "summary": "Returns a bounded slice of a collection."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$slugify",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Builds an ASCII slug using pinned NFKD normalization tables."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$some",
+    "result": "boolean",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "where"
+      ]
+    },
+    "summary": "Returns true when an item matches, stopping at the first match."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$sort",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "by",
+        "order"
+      ],
+      "required": [
+        "from"
+      ]
+    },
+    "summary": "Stably sorts a collection by typed JSON order or one or more paths."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$sortBy",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "by"
+      ]
+    },
+    "summary": "Stable-sorts items by typed multi-key paths, directions, and null placement."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$split",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "limit"
+      ],
+      "required": [
+        "value",
+        "separator"
+      ]
+    },
+    "summary": "Splits text on a literal separator into a bounded array."
+  },
+  {
+    "argumentKinds": [
+      "number"
+    ],
+    "name": "$sqrt",
+    "result": "number",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns a non-negative square root rounded to 18 decimal places."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$startOfMonth",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Returns the first calendar day of the input month as YYYY-MM-DD."
+  },
+  {
+    "argumentKinds": [
+      "text",
+      "text"
+    ],
+    "name": "$startsWith",
+    "result": "boolean",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Checks whether a string starts with a prefix."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$stddev",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from"
+      ]
+    },
+    "summary": "Returns population standard deviation rounded to 18 decimal places."
+  },
+  {
+    "argumentKinds": [
+      "number",
+      "number"
+    ],
+    "name": "$sub",
+    "result": "number",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Subtracts exact decimal numbers with checked overflow."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$substring",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "count"
+      ],
+      "required": [
+        "value",
+        "start"
+      ]
+    },
+    "summary": "Returns a bounded substring by Unicode scalar indices."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$substringBytes",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "count"
+      ],
+      "required": [
+        "value",
+        "start"
+      ]
+    },
+    "summary": "Returns a UTF-8 substring by byte indices at character boundaries."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$sum",
+    "result": "number",
+    "shape": {
+      "kind": "aggregate"
+    },
+    "summary": "Sums selected numeric values."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$sumBy",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "where"
+      ],
+      "required": [
+        "from",
+        "select"
+      ]
+    },
+    "summary": "Returns the exact sum of a projected numeric selection."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$switch",
+    "result": "any",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "default"
+      ],
+      "required": [
+        "value",
+        "cases"
+      ]
+    },
+    "summary": "Selects the first case whose value is canonically equal to the input."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$take",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "count"
+      ]
+    },
+    "summary": "Returns at most count leading items from an array."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$template",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "escape",
+        "defaults"
+      ],
+      "required": [
+        "template",
+        "values"
+      ]
+    },
+    "summary": "Substitutes bounded object paths into a pre-parsed template."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$timeAdd",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "zone"
+      ],
+      "required": [
+        "value",
+        "duration"
+      ]
+    },
+    "summary": "Adds an ISO 8601 duration using calendar units in a named zone and elapsed clock units; week durations stand alone."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$timeBetween",
+    "result": "boolean",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value",
+        "start",
+        "end"
+      ]
+    },
+    "summary": "Tests whether an RFC 3339 instant is within inclusive bounds."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$timeCompare",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "left",
+        "right"
+      ]
+    },
+    "summary": "Compares two RFC 3339 instants and returns -1, 0, or 1."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$timeDiff",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "unit"
+      ],
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "summary": "Returns a signed elapsed instant difference, truncated toward zero in the selected unit."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$timeFormat",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "zone"
+      ],
+      "required": [
+        "value",
+        "format"
+      ]
+    },
+    "summary": "Formats an RFC 3339 instant with one of the documented date-time patterns."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$timeParse",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "format",
+        "zone"
+      ],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Parses RFC 3339 or a documented date-time pattern and returns a UTC RFC 3339 instant."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$timeToEpoch",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "unit"
+      ],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Converts an RFC 3339 instant to checked Unix seconds or milliseconds, truncated toward zero."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$timeTruncate",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "zone"
+      ],
+      "required": [
+        "value",
+        "unit"
+      ]
+    },
+    "summary": "Truncates an RFC 3339 instant to a calendar boundary and returns UTC."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$toDecimal",
+    "result": "number",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns a value using the decimal numeric representation."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$toInt",
+    "result": "number",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Truncates a numeric value to a signed 64-bit integer."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$toNumber",
+    "result": "number",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Converts a supported value to a floating-point number."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$toString",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Converts a value to its display string."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$toZone",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value",
+        "zone"
+      ]
+    },
+    "summary": "Formats an RFC 3339 instant with the offset of a pinned IANA time zone."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$trim",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Removes Unicode whitespace from both ends of a string."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$trimEnd",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Removes Unicode whitespace from the end of a string."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$trimStart",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Removes Unicode whitespace from the start of a string."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$trunc",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "scale"
+      ],
+      "required": [
+        "value"
+      ]
+    },
+    "summary": "Truncates an exact decimal number toward zero at the requested scale."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$truncate",
+    "result": "text",
+    "shape": {
+      "kind": "object",
+      "optional": [
+        "suffix"
+      ],
+      "required": [
+        "value",
+        "length"
+      ]
+    },
+    "summary": "Truncates text to a Unicode-scalar length and appends a bounded suffix."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$typeOf",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns the JSON type name of a value."
+  },
+  {
+    "argumentKinds": [
+      "object"
+    ],
+    "name": "$unflatten",
+    "result": "object",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Builds nested objects from escaped JSON Pointer paths."
+  },
+  {
+    "argumentKinds": [
+      "collection",
+      "collection"
+    ],
+    "name": "$union",
+    "result": "collection",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Combines arrays while keeping first canonically unique occurrences."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$uniqueBy",
+    "result": "collection",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from",
+        "by"
+      ]
+    },
+    "summary": "Keeps the first item for each canonically unique projected key."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$upper",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Converts a value's display form to uppercase."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$uriParse",
+    "result": "object",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Parses an absolute URI into normalized fields without credentials."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$urlDecode",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Decodes RFC 3986 percent-encoded component text."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$urlDecodePath",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Decodes RFC 3986 path text while preserving slash separators."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$urlEncode",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Encodes text as an RFC 3986 URI component."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$urlEncodePath",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Encodes path text as RFC 3986 while preserving slash separators."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$uuid",
+    "result": "text",
+    "shape": {
+      "arity": 0,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns a stable UUID derived from execution, node, and activation identity."
+  },
+  {
+    "argumentKinds": [
+      "text",
+      "text"
+    ],
+    "name": "$uuidV5",
+    "result": "text",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns the UUID version 5 for a namespace UUID and name."
+  },
+  {
+    "argumentKinds": [
+      "object"
+    ],
+    "name": "$values",
+    "result": "collection",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns object values in canonical key order."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$variance",
+    "result": "number",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "from"
+      ]
+    },
+    "summary": "Returns population variance rounded to 18 decimal places."
+  },
+  {
+    "argumentKinds": [],
+    "name": "$weightedPick",
+    "result": "any",
+    "shape": {
+      "kind": "object",
+      "optional": [],
+      "required": [
+        "value",
+        "salt",
+        "choices"
+      ]
+    },
+    "summary": "Selects a value from bounded integer weights using a stable canonical key."
+  },
+  {
+    "argumentKinds": [
+      "text"
+    ],
+    "name": "$xmlParse",
+    "result": "object",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Parses a bounded XML element tree with DTDs and entity declarations disabled."
+  },
+  {
+    "argumentKinds": [
+      "any",
+      "any"
+    ],
+    "name": "$xor",
+    "result": "boolean",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Returns true when exactly one input is truthy."
+  },
+  {
+    "argumentKinds": [
+      "any"
+    ],
+    "name": "$xxhash",
+    "result": "text",
+    "shape": {
+      "kind": "unary"
+    },
+    "summary": "Returns lowercase xxHash64 hex for canonical JSON bytes with seed zero."
+  },
+  {
+    "argumentKinds": [
+      "collection",
+      "collection"
+    ],
+    "name": "$zip",
+    "result": "collection",
+    "shape": {
+      "arity": 2,
+      "kind": "fixedArray"
+    },
+    "summary": "Pairs two arrays and truncates to the shorter input."
+  }
+]

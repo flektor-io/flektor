@@ -1,0 +1,158 @@
+[
+  {
+    "keyword": "$defs",
+    "schema": {"$defs": {"text": {"type": "string"}}},
+    "tests": [{"data": 1, "valid": true}]
+  },
+  {
+    "keyword": "$ref",
+    "schema": {"$defs": {"text": {"type": "string"}}, "$ref": "#/$defs/text"},
+    "tests": [{"data": "ok", "valid": true}, {"data": 2, "valid": false}]
+  },
+  {
+    "keyword": "not",
+    "schema": {"not": {"type": "integer"}},
+    "tests": [{"data": "ok", "valid": true}, {"data": 2, "valid": false}]
+  },
+  {
+    "keyword": "uniqueItems",
+    "schema": {"uniqueItems": true},
+    "tests": [{"data": [1, 2], "valid": true}, {"data": [1, 1], "valid": false}]
+  },
+  {
+    "keyword": "multipleOf",
+    "schema": {"multipleOf": 0.1},
+    "tests": [{"data": 0.3, "valid": true}, {"data": 0.31, "valid": false}]
+  },
+  {
+    "keyword": "minProperties",
+    "schema": {"minProperties": 2},
+    "tests": [{"data": {"a": 1, "b": 2}, "valid": true}, {"data": {"a": 1}, "valid": false}]
+  },
+  {
+    "keyword": "maxProperties",
+    "schema": {"maxProperties": 1},
+    "tests": [{"data": {"a": 1}, "valid": true}, {"data": {"a": 1, "b": 2}, "valid": false}]
+  },
+  {
+    "keyword": "patternProperties",
+    "schema": {"patternProperties": {"^S_": {"type": "integer"}}},
+    "tests": [{"data": {"S_count": 1}, "valid": true}, {"data": {"S_count": "one"}, "valid": false}]
+  },
+  {
+    "keyword": "propertyNames",
+    "schema": {"propertyNames": {"pattern": "^[a-z]+$"}},
+    "tests": [{"data": {"name": 1}, "valid": true}, {"data": {"Bad": 1}, "valid": false}]
+  },
+  {
+    "keyword": "prefixItems",
+    "schema": {"prefixItems": [{"type": "string"}, {"type": "integer"}]},
+    "tests": [{"data": ["x", 1, true], "valid": true}, {"data": ["x", "one"], "valid": false}]
+  },
+  {
+    "keyword": "contains",
+    "schema": {"contains": {"type": "integer"}},
+    "tests": [{"data": ["x", 1], "valid": true}, {"data": ["x", false], "valid": false}]
+  },
+  {
+    "keyword": "minContains",
+    "schema": {"contains": {"type": "integer"}, "minContains": 2},
+    "tests": [{"data": [1, 2], "valid": true}, {"data": [1, "x"], "valid": false}]
+  },
+  {
+    "keyword": "maxContains",
+    "schema": {"contains": {"type": "integer"}, "maxContains": 1},
+    "tests": [{"data": [1, "x"], "valid": true}, {"data": [1, 2], "valid": false}]
+  },
+  {
+    "keyword": "if/then/else",
+    "schema": {"if": {"properties": {"kind": {"const": "number"}}, "required": ["kind"]}, "then": {"properties": {"value": {"type": "number"}}}, "else": {"properties": {"value": {"type": "string"}}}},
+    "tests": [{"data": {"kind": "number", "value": 1}, "valid": true}, {"data": {"kind": "number", "value": "one"}, "valid": false}, {"data": {"kind": "text", "value": "one"}, "valid": true}]
+  },
+  {
+    "keyword": "dependentRequired",
+    "schema": {"dependentRequired": {"credit_card": ["billing_address"]}},
+    "tests": [{"data": {"credit_card": 1, "billing_address": "street"}, "valid": true}, {"data": {"credit_card": 1}, "valid": false}]
+  },
+  {
+    "keyword": "format date-time",
+    "schema": {"format": "date-time"},
+    "tests": [{"data": "2024-02-29T10:15:00Z", "valid": true}, {"data": "2023-02-29T10:15:00Z", "valid": false}]
+  },
+  {
+    "keyword": "format uri",
+    "schema": {"format": "uri"},
+    "tests": [{"data": "https://example.test/path", "valid": true}, {"data": "relative/path", "valid": false}]
+  },
+  {
+    "keyword": "format date",
+    "schema": {"type": "string", "format": "date"},
+    "tests": [
+      {"data": "2024-02-29", "valid": true},
+      {"data": "0001-01-01", "valid": true},
+      {"data": "1900-02-29", "valid": false},
+      {"data": "2023-02-29", "valid": false},
+      {"data": "2024-04-31", "valid": false},
+      {"data": "0000-01-01", "valid": false},
+      {"data": "2024-2-01", "valid": false}
+    ]
+  },
+  {
+    "keyword": "format uuid",
+    "schema": {"type": "string", "format": "uuid"},
+    "tests": [
+      {"data": "550e8400-e29b-41d4-a716-446655440000", "valid": true},
+      {"data": "550E8400-E29B-41D4-A716-446655440000", "valid": true},
+      {"data": "00000000-0000-0000-0000-000000000000", "valid": true},
+      {"data": "550e8400e29b-41d4-a716-446655440000", "valid": false},
+      {"data": "{550e8400-e29b-41d4-a716-446655440000}", "valid": false},
+      {"data": "urn:uuid:550e8400-e29b-41d4-a716-446655440000", "valid": false},
+      {"data": "550e8400-e29b-41d4-a716-44665544000g", "valid": false}
+    ]
+  },
+  {
+    "keyword": "format email",
+    "schema": {"format": "email"},
+    "tests": [
+      {"data": "first.last+credit@example.test", "valid": true},
+      {"data": "a!#$%&'*+-/=?^_`{|}~@example.test", "valid": true},
+      {"data": 12, "valid": true},
+      {"data": ".first@example.test", "valid": false},
+      {"data": "first..last@example.test", "valid": false},
+      {"data": "first.@example.test", "valid": false},
+      {"data": "first@-example.test", "valid": false},
+      {"data": "first@example-.test", "valid": false},
+      {"data": "first@example.test.", "valid": false},
+      {"data": "first@exam_ple.test", "valid": false},
+      {"data": "first@éxample.test", "valid": false}
+    ]
+  },
+  {
+    "keyword": "format ipv4",
+    "schema": {"type": "string", "format": "ipv4"},
+    "tests": [
+      {"data": "0.0.0.0", "valid": true},
+      {"data": "255.255.255.255", "valid": true},
+      {"data": "192.0.2.1", "valid": true},
+      {"data": "256.0.2.1", "valid": false},
+      {"data": "192.168.01.1", "valid": false},
+      {"data": "192.168.1", "valid": false},
+      {"data": "192.168.1.1.", "valid": false}
+    ]
+  },
+  {
+    "keyword": "format ipv6",
+    "schema": {"type": "string", "format": "ipv6"},
+    "tests": [
+      {"data": "2001:0db8:0000:0000:0000:ff00:0042:8329", "valid": true},
+      {"data": "2001:db8::ff00:42:8329", "valid": true},
+      {"data": "::1", "valid": true},
+      {"data": "::", "valid": true},
+      {"data": "::ffff:192.0.2.128", "valid": true},
+      {"data": "1::2::3", "valid": false},
+      {"data": "1:2:3:4:5:6:7", "valid": false},
+      {"data": "fe80::1%eth0", "valid": false},
+      {"data": "::ffff:192.168.01.1", "valid": false}
+    ]
+  }
+]

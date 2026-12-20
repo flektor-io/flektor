@@ -1,0 +1,133 @@
+# Release checklist
+
+Use this checklist with the repository's [release guide](../../RELEASE.md) and
+[versioning policy](../reference/versioning-policy.md). The scope block below is checked against the
+first-release package allowlist, native SDK inventory, CLI manifest, and first-party connector
+catalog. Native Host packages include every released TypeScript target; plugin artifacts retain
+their separate signed target catalog.
+
+Use the [0.1.0 manual release runbook](0.1.0-manual-runbook.md) as the single procedure for the
+first release. It builds and publishes the six supported npm runtime targets and the connector
+catalog without GitHub Actions. Cargo publication is deferred. The detailed
+[connector signing procedure](manual-plugin-publication.md) is an appendix to that runbook; the
+workflow-based guides below are for a later release when GitHub Actions is available.
+
+<!-- BEGIN FIRST RELEASE SCOPE -->
+```json
+{
+  "sdkPackages": [
+    "@flektor-io/runtime-darwin-arm64",
+    "@flektor-io/runtime-linux-arm64-gnu",
+    "@flektor-io/runtime-linux-arm64-musl",
+    "@flektor-io/runtime-linux-x64-gnu",
+    "@flektor-io/runtime-linux-x64-musl",
+    "@flektor-io/runtime-win32-x64-msvc",
+    "@flektor-io/sdk"
+  ],
+  "runtimeTargets": [
+    "aarch64-apple-darwin",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-unknown-linux-musl",
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl"
+  ],
+  "cli": ["flektorctl"],
+  "connectors": [
+    "flektor-cache",
+    "flektor-data-plane",
+    "flektor-data-validation",
+    "flektor-dataframe",
+    "flektor-decision-table",
+    "flektor-docker",
+    "flektor-http",
+    "flektor-kubernetes",
+    "flektor-messaging",
+    "flektor-python",
+    "flektor-reconcile",
+    "flektor-s3",
+    "flektor-shell",
+    "flektor-sql",
+    "flektor-ssh"
+  ]
+}
+```
+<!-- END FIRST RELEASE SCOPE -->
+
+## Prepare and validate
+
+1. Confirm registry access and use the first-release [manual runbook](0.1.0-manual-runbook.md).
+2. Set package versions with `python3 scripts/internal/release_version.py --set X.Y.Z`.
+3. Generate release notes and the changelog with `scripts/internal/release_notes.py` and
+   `./scripts/check.sh changelog --release X.Y.Z`.
+4. Build the complete artifact set and verify it with
+   `python3 scripts/internal/artifact_sizes.py --profile release --check`.
+5. Run `./scripts/check.sh`, `./scripts/check.sh security-static`, and the API, contract,
+   generated-file, dependency, and MSRV checks.
+6. Build the native Rust profiles and test clean TypeScript consumers on the six first-release targets.
+
+The first release uses direct npm publication with owner 2FA and a locally signed connector index.
+It does not use GitHub Actions provenance. Keep the repository private during upload if desired;
+connector assets become anonymously downloadable only after the repository is made public.
+
+Include the current Core, Extended, and Incubating support statement in the release notes and verify
+that its labels match `contracts/1.0.0/sdk-capability-matrix.json` and
+`contracts/1.0.0/connector-status.json`. Remove the transitional unprefixed Rust aliases for
+Incubating features before the first registry publication; retain the deprecated `graph` alias only
+under its separate SDK-07 removal schedule. Do not describe an Incubating entry as a supported
+integration merely because its source is present in the workspace.
+
+## Publish
+
+The workflow-based release procedure is not used for version 0.1.0. For future releases after
+Actions is available, follow [1.0 manual runbook](1.0-manual-runbook.md).
+
+Review the npm package, checksums, provenance, SBOMs, signed connector metadata, release assets,
+and clean-consumer installation results. Never overwrite an immutable registry version. If
+publication partially succeeds, inspect each registry before retrying.
+
+## Failure handling
+
+Published registry versions are immutable. Do not attempt an in-place rollback or overwrite. For a
+partial publication, maintainers compare registry state with the validated artifacts and decide
+whether to complete publication or retire the release tag and announcement. A correction ships as a
+new patch version; retirement does not erase artifacts already present in a registry.
+
+### Patch and recovery procedure
+
+1. Stop publication after any digest mismatch or unexpected registry state. Record the successful
+   and failed destinations, artifact digests, validation run, and immutable subjects already
+   published. Do not retry with rebuilt bytes.
+2. Decide whether to complete the exact validated candidate or retire the release. Check each
+   registry and the public runtime assets directly before taking action; an interrupted workflow
+   does not prove that a destination is unchanged.
+3. If a published version is defective, warn consumers using the registry's non-destructive
+   controls: yank affected Rust crate versions with `cargo yank`, and deprecate affected npm
+   versions with `npm deprecate`. These controls do not delete or replace the published bytes.
+   Retire the matching release announcement where appropriate, but do not move or recreate its
+   tag and do not replace runtime files under the same version.
+4. Correct the source and prepare the next patch version. Regenerate release notes and changelog,
+   update the SDK version pins and quickstart examples, and build the six universal native Host
+   archives for the TypeScript targets in the new tag, mapping each to three logical profiles.
+   Validate checksums, signatures, provenance, SBOMs, clean consumers, the active owner-approved SDK
+   tarball ceiling, registry acceptance, and offline startup from the installed optional runtime
+   package before publication.
+5. Publish in the order in the runbook: make the validated runtime release assets public, publish
+   the exact runtime npm packages declared for that release, then publish `@flektor-io/sdk`. The host-free Kernel API ships
+   from the SDK's `/kernel` subpath; its separate
+   workspace implementation package remains private and is not a release subject. Cargo publication
+   remains deferred. Verify the npm checksum and the final signed inventory. If any immutable subject
+   differs, stop and use another patch version.
+
+For a package that was not yet published, do not yank or deprecate it; resume only when the
+validated artifact and current registry state match exactly. The release owner records the incident,
+consumer guidance, affected versions, and recovery decision in the release evidence.
+
+### Source and repository hygiene
+
+Keep repository guidance (`.agents/`), shared editor settings (`.vscode/`), and the skills lockfile
+as development inputs; package assembly uses explicit file lists and does not ship them. Python
+bytecode caches are generated output and must not be tracked. The baseline `.DS_Store` remains
+tracked for repository-history compatibility and is excluded from release packages. Ignore rules
+must name only paths that still exist in this workspace; removed Go, JVM, and Python SDK paths are
+not release inputs.

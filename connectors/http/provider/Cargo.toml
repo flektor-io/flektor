@@ -1,0 +1,38 @@
+[package]
+name = "flektor-connector-http-provider"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "First-party HTTP and GraphQL capability provider for Flektor hosts"
+publish = false
+[lints]
+workspace = true
+
+[dependencies]
+flektor-plugin-sdk.workspace = true
+flektor-contracts = { workspace = true, features = ["http-egress", "egress"] }
+async-trait.workspace = true
+base64.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+encoding_rs.workspace = true
+futures.workspace = true
+httpdate.workspace = true
+metrics.workspace = true
+flektor-http = { workspace = true, features = ["http"] }
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "time", "net", "io-util", "sync"] }
+url.workspace = true
+
+[dev-dependencies]
+flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flektor-host = { workspace = true, features = ["plugin-host"] }
+
+[[bin]]
+name = "flektor-http-sidecar"
+path = "src/bin/sidecar.rs"

@@ -1,0 +1,12 @@
+name: Allow unprivileged user namespaces
+description: Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor, which blocks the hermetic Shell launcher probe (unshare --user --map-root-user --net).
+
+runs:
+  using: composite
+  steps:
+    - name: Allow unprivileged user namespaces
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+        unshare --user --map-root-user --net -- true && echo "user namespaces available"

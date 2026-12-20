@@ -1,0 +1,83 @@
+name: Dependency security
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - "sdk/typescript/**/package.json"
+      - "sdk/typescript/bun.lock"
+      - "apps/console/web/package.json"
+      - "apps/console/web/bun.lock"
+      - "deny.toml"
+      - ".github/workflows/security.yml"
+      - ".github/workflows/release.yml"
+      - ".github/actions/cargo-tool/action.yml"
+      - "scripts/check.sh"
+      - "scripts/internal/check_dependencies.sh"
+      - "scripts/internal/audit_ecosystems.py"
+      - "scripts/tests/test_audit_ecosystems.py"
+      - "scripts/internal/lockfile_registry.py"
+      - "scripts/tests/test_lockfile_registry.py"
+      - "security/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependencies:
+    name: Dependency policy and advisories
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Install cargo-deny
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-deny
+          version: 0.20.2
+          toolchain: 1.100.1
+      - name: Install cargo-audit
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-audit
+          version: 0.22.2
+          toolchain: 1.100.1
+      - name: Run dependency checks
+        run: ./scripts/check.sh dependencies
+
+  ecosystems:
+    name: Cross-ecosystem vulnerability audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Go for the pinned audit tools
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.1"
+          cache: false
+      - name: Install pinned audit tools
+        run: |
+          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.6.0
+      - name: Test advisory normalization and blocking policy
+        working-directory: scripts/tests
+        run: env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=../internal python3 -m unittest test_audit_ecosystems test_lockfile_registry
+      - name: Audit locked dependencies
+        run: python3 scripts/internal/audit_ecosystems.py --output target/security/audit-report.json
+      - name: Upload cross-ecosystem audit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-security-audit
+          path: target/security/audit-report.json
+          if-no-files-found: warn

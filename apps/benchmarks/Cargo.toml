@@ -1,0 +1,222 @@
+[package]
+name = "flektor-app-benchmarks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Private Flektor benchmark binaries"
+publish = false
+autobins = false
+autobenches = false
+
+[features]
+default = ["graph"]
+components = ["flektor-sdk/plugins"]
+secret-env = ["flektor-host/secret-env"]
+secret-file = ["flektor-host/secret-file"]
+graph = [
+    "flektor-sdk/authoring",
+    "components",
+]
+graph-code = ["flektor-sdk/code", "components"]
+runtime = ["graph-code", "flektor-sdk/runtime", "flektor-sdk/plugins", "flektor-sdk/postgres", "secret-env", "secret-file"]
+conformance = ["graph-code", "components", "secret-env", "flektor-host/plugin-wasm", "dep:flektor-provider-python"]
+alloc-profile = ["dep:dhat"]
+alloc-count = []
+kernel-alloc = ["alloc-count", "flektor-core/kernel"]
+alloc-jemalloc = ["dep:tikv-jemallocator"]
+jemalloc-stats = ["alloc-jemalloc", "dep:tikv-jemalloc-sys", "tikv-jemallocator/stats", "tikv-jemalloc-sys/stats"]
+sql = ["dep:sqlx", "sqlx/postgres", "sqlx/runtime-tokio"]
+postgres-state = ["flektor-host/postgres"]
+cache-benchmark = ["dep:redis", "redis/aio", "redis/script", "redis/tokio-comp"]
+decimal = ["flektor-core/decimal"]
+decision-workflow = [
+    "graph",
+    "decimal",
+    "secret-env",
+    "dep:flektor-hosting-testkit",
+    "dep:flektor-data-validation",
+    "flektor-hosting-testkit/testing",
+]
+expressions = ["flektor-core/full"]
+stage-metrics = [
+    "graph",
+    "flektor-sdk/campaign-metrics",
+    "flektor-sdk/metrics",
+]
+campaign-metrics = ["stage-metrics", "flektor-sdk/testing"]
+memory-diagnostics = ["flektor-runtime/memory-diagnostics"]
+messaging = [
+    "dep:flektor-provider-messaging",
+    "dep:rdkafka",
+    "flektor-contracts/egress",
+    "flektor-provider-messaging/messaging-kafka",
+]
+
+[[bin]]
+name = "idempotency_benchmark"
+path = "benches/idempotency_benchmark.rs"
+
+[[bin]]
+name = "authoring_benchmark"
+path = "benches/authoring_benchmark.rs"
+
+[[bin]]
+name = "domain_benchmark"
+path = "benches/domain_benchmark.rs"
+
+[[bin]]
+name = "payload_ownership_benchmark"
+path = "benches/payload_ownership_benchmark.rs"
+
+[[bin]]
+name = "host_public_benchmark"
+path = "benches/host_public_benchmark.rs"
+
+[[bin]]
+name = "decision_workflow_benchmark"
+path = "benches/decision_workflow_benchmark.rs"
+required-features = ["decision-workflow"]
+
+[[bin]]
+name = "activation_cost_benchmark"
+path = "benches/activation_cost_benchmark.rs"
+required-features = ["campaign-metrics"]
+
+[[bin]]
+name = "telemetry_span_benchmark"
+path = "benches/telemetry_span_benchmark.rs"
+
+[[bin]]
+name = "runtime_benchmark"
+path = "benches/runtime_benchmark.rs"
+
+[[bin]]
+name = "tenant_flow_control_benchmark"
+path = "benches/tenant_flow_control_benchmark.rs"
+
+[[bin]]
+name = "queue_delayed_benchmark"
+path = "benches/queue_delayed_benchmark.rs"
+
+[[bin]]
+name = "replay_benchmark"
+path = "benches/replay_benchmark.rs"
+
+[[bin]]
+name = "streaming_benchmark"
+path = "benches/streaming_benchmark.rs"
+required-features = ["conformance"]
+
+[[bin]]
+name = "stream_runtime_benchmark"
+path = "benches/stream_runtime_benchmark.rs"
+
+[[bin]]
+name = "wasm_startup_benchmark"
+path = "benches/wasm_startup_benchmark.rs"
+required-features = ["conformance"]
+
+[[bin]]
+name = "ipc_benchmark"
+path = "benches/ipc_benchmark.rs"
+
+[[bin]]
+name = "decimal_benchmark"
+path = "benches/decimal_benchmark.rs"
+required-features = ["decimal"]
+
+[[bin]]
+name = "expression_benchmark"
+path = "benches/expression_benchmark.rs"
+required-features = ["expressions"]
+
+[[bin]]
+name = "sql_benchmark"
+path = "benches/sql_benchmark.rs"
+required-features = ["sql"]
+
+[[bin]]
+name = "http_benchmark"
+path = "benches/http_benchmark.rs"
+
+[[bin]]
+name = "cache_benchmark"
+path = "benches/cache_benchmark.rs"
+required-features = ["cache-benchmark"]
+
+[[bin]]
+name = "messaging_benchmark"
+path = "benches/messaging_benchmark.rs"
+required-features = ["messaging"]
+
+[lints]
+workspace = true
+
+[dependencies]
+flektor-host = { workspace = true, features = ["plugin-host", "plugin-manager"] }
+
+flektor-http.workspace = true
+flektor-provider-http.workspace = true
+flektor-core = { workspace = true, default-features = false }
+flektor-runtime = { workspace = true }
+flektor-data-validation = { workspace = true, optional = true }
+flektor-decision-table.workspace = true
+flektor-contracts = { workspace = true, optional = false }
+flektor-provider-python = { workspace = true, optional = true }
+
+flektor-sdk = { workspace = true, default-features = false, optional = true }
+flektor-hosting-testkit = { workspace = true, optional = true }
+flektor-plugin-sdk.workspace = true
+flektor-provider-messaging = { workspace = true, optional = true }
+async-trait.workspace = true
+axum.workspace = true
+base64.workspace = true
+chrono.workspace = true
+redis = { workspace = true, optional = true }
+rdkafka = { workspace = true, optional = true }
+dhat = { version = "=0.3.3", optional = true }
+futures.workspace = true
+hex.workspace = true
+metrics.workspace = true
+prost.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx = { workspace = true, optional = true }
+sysinfo.workspace = true
+tokio-stream.workspace = true
+tokio-util.workspace = true
+tonic.workspace = true
+url.workspace = true
+tokio = { workspace = true, features = [
+    "macros",
+    "rt",
+    "rt-multi-thread",
+    "sync",
+    "time",
+    "signal",
+    "io-util",
+    "io-std",
+    "net",
+    "process",
+] }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tikv-jemallocator = { version = "=0.7.0", optional = true, features = ["disable_initial_exec_tls"] }
+tikv-jemalloc-sys = { version = "0.7.0", optional = true, default-features = false }
+
+[[bin]]
+name = "inflight_curve_benchmark"
+path = "benches/inflight_curve_benchmark.rs"
+required-features = ["campaign-metrics"]
+
+[[bin]]
+name = "kernel_allocation_benchmark"
+path = "benches/kernel_allocation_benchmark.rs"
+required-features = ["kernel-alloc"]

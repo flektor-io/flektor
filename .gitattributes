@@ -1,0 +1,4 @@
+.gitattributes text eol=lf
+.devcontainer/Dockerfile text eol=lf
+*.rs text eol=lf
+sdk/typescript/** text eol=lf

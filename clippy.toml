@@ -1,0 +1,12 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+disallowed-methods = [
+    { path = "std::env::var", reason = "Read operator environment at an explicit composition root." },
+    { path = "std::env::var_os", reason = "Read operator environment at an explicit composition root." },
+    { path = "std::env::vars", reason = "Read operator environment at an explicit composition root." },
+]
+disallowed-types = [
+    { path = "std::thread::JoinHandle", reason = "Keep blocking thread handles out of the published SDK surface; expose async runtime-neutral operations instead." },
+]
+# The largest future in runtime, hosting, SDK, loopback, and CLI was 112,192 bytes before WP3.
+future-size-threshold = 100000

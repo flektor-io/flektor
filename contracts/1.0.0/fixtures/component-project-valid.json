@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "runtime": { "version": "1.0.0", "profile": "runtime" },
+  "packages": [
+    { "id": "flektor-http", "version": "1.0.0", "config": {}, "secretRefs": { "token": "env:FLEKTOR_HTTP_TOKEN" } },
+    { "id": "flektor-s3", "version": "^1.0.0", "config": {}, "secretRefs": {} }
+  ],
+  "executionPolicy": "trusted-native",
+  "permissions": { "network": ["https://z.example", "https://a.example"] },
+  "hostProfile": { "id": "durable-production", "version": 1 },
+  "adapters": [
+    {
+      "instance": "persistence",
+      "bindings": ["ExecutionAuthority", "InternalQueue"],
+      "package": { "id": "flektor-adapter-postgres", "version": "^1.0.0" },
+      "secretRefs": { "connection": "secret:flektor-postgres-dsn" }
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "operatorInput": {
+    "batch": {
+      "pipelineId": "orders",
+      "logicalPartition": "0",
+      "sourceSnapshot": {
+        "kind": "snapshot",
+        "id": "etag",
+        "takenAt": "2026-01-01T00:00:00Z"
+      },
+      "startPosition": {
+        "watermark": "1",
+        "tieBreaker": "1",
+        "sourceVersion": "v1"
+      },
+      "endPosition": {
+        "watermark": "2",
+        "tieBreaker": "2",
+        "sourceVersion": "v1"
+      },
+      "destinationProfile": "postgres.orders"
+    },
+    "artifact": {
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "destination": {
+      "profile": "postgres.orders",
+      "table": "public.orders"
+    }
+  },
+  "capabilityRequest": {
+    "batch": {
+      "pipelineId": "orders",
+      "logicalPartition": "0",
+      "sourceSnapshot": {
+        "kind": "snapshot",
+        "id": "etag",
+        "takenAt": "2026-01-01T00:00:00Z"
+      },
+      "startPosition": {
+        "watermark": "1",
+        "tieBreaker": "1",
+        "sourceVersion": "v1"
+      },
+      "endPosition": {
+        "watermark": "2",
+        "tieBreaker": "2",
+        "sourceVersion": "v1"
+      },
+      "destinationProfile": "postgres.orders"
+    },
+    "artifact": {
+      "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "destination": {
+      "profile": "postgres.orders",
+      "table": "public.orders"
+    }
+  },
+  "generatedFields": ["invocationId", "effectKey"]
+}

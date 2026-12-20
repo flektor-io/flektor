@@ -1,0 +1,16 @@
+{
+  "capabilityResponse": {
+    "rows": [
+      {
+        "id": 7
+      }
+    ]
+  },
+  "operatorOutput": {
+    "rows": [
+      {
+        "id": 7
+      }
+    ]
+  }
+}

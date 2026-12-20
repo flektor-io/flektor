@@ -1,0 +1,57 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/.generated",
+      "!**/.turbo",
+      "!**/node_modules",
+      "!**/generated",
+      "!packages/client/src/admin-catalog.generated.ts",
+      "!packages/core/src/expressions.generated.*",
+      "!packages/core/src/expressions.types.generated.ts",
+      "!packages/contracts/src/limits.ts",
+      "!packages/plugin-host/src/limits.ts",
+      "!packages/sdk/src/execution-status.generated.ts",
+      "!packages/sdk/src/limits.ts",
+      "!packages/sdk/src/host-options-types.generated.ts",
+      "!api"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineEnding": "lf"
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "complexity": {
+        "useMathMinMax": "off",
+        "noThisInStatic": "off",
+        "noStaticOnlyClass": "off",
+        "useRegexLiterals": "off"
+      },
+      "suspicious": {
+        "noConfusingVoidType": "off",
+        "noThenProperty": "off"
+      }
+    }
+  },
+  "assist": {
+    "enabled": false
+  },
+  "javascript": {
+    "parser": {
+      "unsafeParameterDecoratorsEnabled": true
+    },
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
+  }
+}

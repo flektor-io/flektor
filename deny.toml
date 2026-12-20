@@ -1,0 +1,181 @@
+[graph]
+all-features = true
+
+# `$math` results are part of durable replay. Keep fasteval pinned to the reviewed 0.2.4 release;
+# if it becomes unavailable or gains an applicable advisory, review a compatible patch or fork
+# first. Vendor the parser only as a last resort, gated by the bit-pattern corpus in
+# engine/core/src/expressions/math.rs and replay conformance before changing the implementation.
+
+[advisories]
+# Temporary, scoped exceptions for the Polars 0.55.2 graph used only by the opt-in DataFrame
+# provider. Remove them when a Polars release resolves object_store 0.14 and drops bincode.
+ignore = [
+  { id = "RUSTSEC-2026-0194", reason = "quick-xml 0.39 enters only through Polars object_store cloud support; the DataFrame provider reads inline or artifact bytes and never parses cloud XML responses. Remove after upgrading Polars past 0.55.2." },
+  { id = "RUSTSEC-2026-0195", reason = "quick-xml 0.39 enters only through Polars object_store cloud support; the DataFrame provider reads inline or artifact bytes and never parses cloud XML responses. Remove after upgrading Polars past 0.55.2." },
+  { id = "RUSTSEC-2026-0542", reason = "The existing optional DataFrame provider reaches humantime through Polars 0.55.2's object_store dependency; RustSec lists no patched version. Revisit when that upstream dependency graph is replaced." },
+  { id = "RUSTSEC-2026-0543", reason = "Workspace date/time serialization and scheduling still depend on chrono; RustSec lists no patched versions. Keep this informational advisory scoped until a coordinated migration can preserve wire formats and scheduling semantics." },
+  { id = "RUSTSEC-2026-0555", reason = "Workspace timezone scheduling uses chrono-tz; RustSec lists no patched versions. Keep this informational advisory scoped until a coordinated migration can preserve timezone semantics." },
+  { id = "RUSTSEC-2025-0052", reason = "async-std enters only as a dev-dependency of the vendored rdkafka test harness, which is never compiled into a shipped artifact; RustSec lists no safe upgrade. Remove when the vendored rdkafka drops async-std from its tests." },
+  { id = "RUSTSEC-2026-0441", reason = "pin-utils enters only through async-std in the vendored rdkafka test harness, never in a shipped artifact; RustSec lists no safe upgrade. Remove together with the async-std exception." },
+  { id = "RUSTSEC-2025-0134", reason = "The AMQP connector reaches rustls-pemfile through Lapin's maintained Rustls transport, which uses it to parse a bounded CA certificate secret; RustSec lists no patched version. Revisit when the upstream transport replaces the compatibility wrapper." },
+  { id = "RUSTSEC-2025-0141", reason = "bincode is unmaintained, not vulnerable; polars-utils 0.55.2 uses it only for a hashed, non-persisted object-store cache key. Remove when Polars drops the dependency." },
+  { id = "RUSTSEC-2026-0440", reason = "astral-tokio-tar is only reachable through testcontainers dev dependencies; it is not included in published runtime artifacts. The upstream testcontainers release still depends on it and RustSec reports no safe upgrade. Revisit when the testcontainers graph replaces it." },
+]
+
+[licenses]
+confidence-threshold = 0.8
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "MIT",
+  "MIT-0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "Unicode-3.0",
+  "Unlicense",
+  "CC0-1.0",
+  "CDLA-Permissive-2.0",
+]
+exceptions = [
+  { allow = ["BSL-1.0"], crate = "xxhash-rust@0.8.21" },
+]
+
+[bans]
+# Report new duplicate versions while keeping exact, reviewed transitive versions quiet.
+# Remove skips when upstream constraints converge; advisories, licenses, and sources stay enforced.
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+deny = []
+skip = [
+  { name = "aes", version = "0.8.4", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "aes", version = "0.9.4", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "async-channel", version = "1.9.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "async-channel", version = "2.5.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "base64", version = "0.21.7", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "base64", version = "0.22.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "base64", version = "0.23.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "block-buffer", version = "0.10.4", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "block-buffer", version = "0.12.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "block-padding", version = "0.3.3", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "block-padding", version = "0.4.2", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "cbc", version = "0.1.2", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "cbc", version = "0.2.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "cipher", version = "0.4.4", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "cipher", version = "0.5.2", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "const-oid", version = "0.10.3", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "const-oid", version = "0.9.6", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "cpufeatures", version = "0.2.17", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "cpufeatures", version = "0.3.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "crypto-common", version = "0.1.7", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "crypto-common", version = "0.2.2", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "der", version = "0.7.10", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "der", version = "0.8.3", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "digest", version = "0.10.7", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "digest", version = "0.11.3", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "event-listener", version = "2.5.3", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "event-listener", version = "5.4.2", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "executor-trait", version = "2.1.2", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "executor-trait", version = "3.1.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "foldhash", version = "0.1.5", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "foldhash", version = "0.2.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "getrandom", version = "0.2.17", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "getrandom", version = "0.3.4", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "getrandom", version = "0.4.3", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "gimli", version = "0.33.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "gimli", version = "0.34.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "hashbrown", version = "0.14.5", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "hashbrown", version = "0.15.5", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "hashbrown", version = "0.16.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "hashbrown", version = "0.17.2", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "hashlink", version = "0.11.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "hashlink", version = "0.12.2", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "hmac", version = "0.12.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "hmac", version = "0.13.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "inout", version = "0.1.4", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "inout", version = "0.2.6", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "itertools", version = "0.14.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "itertools", version = "0.15.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "nom", version = "7.1.3", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "nom", version = "8.0.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "num-bigint", version = "0.4.8", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "num-bigint", version = "0.5.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "object", version = "0.39.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "object", version = "0.40.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "pbkdf2", version = "0.12.2", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "pbkdf2", version = "0.13.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "pem-rfc7468", version = "0.7.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "pem-rfc7468", version = "1.0.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "pkcs5", version = "0.7.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "pkcs5", version = "0.8.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "prettyplease", version = "0.2.37", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "prettyplease", version = "0.3.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "quick-xml", version = "0.39.4", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "quick-xml", version = "0.41.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "r-efi", version = "5.3.0", reason = "Target-specific versions selected by current getrandom dependency constraints; revisit on dependency upgrades." },
+  { name = "r-efi", version = "6.0.0", reason = "Target-specific versions selected by current getrandom dependency constraints; revisit on dependency upgrades." },
+  { name = "rand", version = "0.10.4", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "rand", version = "0.9.5", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "rand_core", version = "0.10.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "rand_core", version = "0.9.5", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "reactor-trait", version = "2.8.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "reactor-trait", version = "3.1.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "reqwest", version = "0.12.28", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "reqwest", version = "0.13.5", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "rustc-hash", version = "1.1.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "rustc-hash", version = "2.1.4", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "salsa20", version = "0.10.2", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "salsa20", version = "0.11.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "scrypt", version = "0.11.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "scrypt", version = "0.12.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "sha1", version = "0.10.7", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "sha1", version = "0.11.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "sha2", version = "0.10.9", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "sha2", version = "0.11.3", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "signature", version = "2.2.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "signature", version = "3.0.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "spki", version = "0.7.3", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "spki", version = "0.8.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "syn", version = "1.0.109", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "syn", version = "2.0.119", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "syn", version = "3.0.10", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "synstructure", version = "0.13.2", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "synstructure", version = "0.14.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "sysinfo", version = "0.39.6", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "sysinfo", version = "0.40.5", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "tokio-executor-trait", version = "2.4.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "tokio-executor-trait", version = "3.1.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "untrusted", version = "0.7.1", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "untrusted", version = "0.9.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "wasm-streams", version = "0.4.2", reason = "WebAssembly target versions selected by current reqwest and web-sys dependency constraints; revisit on dependency upgrades." },
+  { name = "wasm-streams", version = "0.5.0", reason = "WebAssembly target versions selected by current reqwest and web-sys dependency constraints; revisit on dependency upgrades." },
+  { name = "windows-core", version = "0.62.2", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-core", version = "0.100.0", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-implement", version = "0.60.2", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-implement", version = "0.100.0", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-interface", version = "0.59.3", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-interface", version = "0.100.0", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-link", version = "0.2.1", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-link", version = "0.100.0", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-link", version = "0.101.0", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-result", version = "0.4.1", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-result", version = "0.100.0", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-strings", version = "0.5.1", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-strings", version = "0.100.0", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-sys", version = "0.52.0", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-sys", version = "0.61.2", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "windows-sys", version = "0.101.0", reason = "Windows-only transitive versions selected by current Windows bindings; revisit on dependency upgrades." },
+  { name = "zstd", version = "0.13.6", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "zstd", version = "0.14.5", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "zstd-safe", version = "7.4.2", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+  { name = "zstd-safe", version = "8.4.0", reason = "Required by current transitive dependency constraints; revisit on dependency upgrades." },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

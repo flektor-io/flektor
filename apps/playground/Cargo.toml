@@ -1,0 +1,190 @@
+[package]
+name = "flektor-app-playground"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Internal educational and conformance playground for Flektor"
+publish = false
+[features]
+connector-sidecars = ["dep:flektor-provider-aws-s3"]
+[lints.rust]
+unsafe_code = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("metrics", "math", "postgres", "mysql"))', 'cfg(docsrs)', 'cfg(flektor_embedded)', 'cfg(flektor_host_composition)', 'cfg(fuzzing)', 'cfg(loom)'] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+disallowed_methods = "allow"
+disallowed_types = "allow"
+unwrap_used = "warn"
+expect_used = "warn"
+large_futures = "warn"
+absolute_paths = "warn"
+undocumented_unsafe_blocks = "warn"
+
+[lints.cargo]
+# Cargo cannot verify development dependencies used by individual integration-test targets.
+unused_dependencies = "allow"
+
+[dependencies]
+flektor-plugin-sdk.workspace = true
+flektor-host = { workspace = true, features = ["archive-s3", "plugin-host", "plugin-manager", "postgres", "protocol"] }
+flektor-core = { workspace = true }
+flektor-runtime = { workspace = true }
+flektor-data-validation.workspace = true
+flektor-decision-table.workspace = true
+flektor-contracts = { workspace = true }
+flektor-connector-sql-provider.workspace = true
+flektor-provider-cache.workspace = true
+flektor-provider-dataframe = { workspace = true, features = ["dataframe"] }
+flektor-provider-python.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+flektor-provider-data-plane.workspace = true
+flektor-provider-http.workspace = true
+flektor-provider-aws-s3 = { workspace = true, optional = true }
+flektor-sdk = { workspace = true, features = [
+    "testing",
+    "plugins",
+    "plugin-manager",
+    "plugin-host",
+    "protocol",
+    "code",
+    "postgres",
+    "yaml",
+    "kernel",
+] }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "macros", "net", "io-util"] }
+tokio-util.workspace = true
+url.workspace = true
+[dev-dependencies]
+flektor-infrastructure-telemetry = { workspace = true, features = ["telemetry-otlp"] }
+axum.workspace = true
+flektor-identity-oidc.workspace = true
+clap.workspace = true
+flektor-host = { workspace = true, features = ["archive-s3", "ingress-http", "plugin-host", "plugin-manager", "postgres", "protocol", "testing"] }
+flektor-app-cli.workspace = true
+flektor-console.workspace = true
+flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+reqwest.workspace = true
+tonic.workspace = true
+tempfile.workspace = true
+flektor-queue-kafka = { workspace = true, features = ["kafka"] }
+flektor-control-redis = { workspace = true, features = ["redis"] }
+rdkafka = { workspace = true, features = ["tokio", "ssl-vendored", "sasl"] }
+testcontainers-modules = { version = "0.15.0", features = ["kafka", "postgres", "redis"] }
+sqlx = { workspace = true, features = ["postgres", "chrono", "json", "tls-rustls-ring-webpki"] }
+hex.workspace = true
+ring.workspace = true
+sha2.workspace = true
+tar.workspace = true
+zstd.workspace = true
+
+[[test]]
+name = "oidc_engine_authentication"
+path = "tests/oidc_engine_authentication.rs"
+
+
+[[test]]
+name = "postgres_readiness"
+path = "tests/postgres_readiness.rs"
+
+
+[[test]]
+name = "postgres_s3_blob_recovery"
+path = "tests/postgres_s3_blob_recovery.rs"
+
+
+[[test]]
+name = "kafka_delivery_authority"
+path = "tests/kafka_delivery_authority.rs"
+
+
+[[test]]
+name = "redis_postgres_release"
+path = "tests/redis_postgres_release.rs"
+
+
+[[test]]
+name = "host_worker_recovery"
+path = "tests/host_worker_recovery.rs"
+
+
+[[test]]
+name = "console_cli_parity"
+path = "tests/console_cli_parity.rs"
+
+
+[[test]]
+name = "batch_recovery"
+path = "tests/batch_recovery.rs"
+
+
+[[test]]
+name = "batch_recovery_startup"
+path = "tests/batch_recovery_startup.rs"
+
+
+[[bin]]
+name = "trusted_sidecar_fixture"
+path = "tests/fixtures/trusted_sidecar_fixture.rs"
+test = false
+bench = false
+
+
+[[bin]]
+name = "connector_sidecar_fixture"
+path = "tests/fixtures/connector_sidecar_fixture.rs"
+test = false
+bench = false
+
+
+[[bin]]
+name = "connector_http_sidecar"
+path = "tests/fixtures/connector_http_sidecar.rs"
+test = false
+bench = false
+required-features = ["connector-sidecars"]
+
+
+[[bin]]
+name = "connector_s3_sidecar"
+path = "tests/fixtures/connector_s3_sidecar.rs"
+test = false
+bench = false
+required-features = ["connector-sidecars"]
+
+
+[[test]]
+name = "trusted_sidecar"
+path = "tests/trusted_sidecar.rs"
+
+
+[[test]]
+name = "connector_activation"
+path = "tests/connector_activation.rs"
+required-features = ["connector-sidecars"]
+
+
+[[test]]
+name = "postgres_redelivery_recovery"
+path = "tests/postgres_redelivery_recovery.rs"
+
+[[test]]
+name = "postgres_inline_chain"
+path = "tests/postgres_inline_chain.rs"
+
+
+[[test]]
+name = "postgres_code_replay_restart"
+path = "tests/postgres_code_replay_restart.rs"
+
+
+[[test]]
+name = "telemetry_volume"
+path = "tests/telemetry_volume.rs"

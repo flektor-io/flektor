@@ -1,0 +1,92 @@
+{
+  "operators": {
+    "ASSERT": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:c6cc90424b924fd72c449cc781b5975893b30796a0ff360154a4e41ac3f9376b",
+      "schemaVersion": 2
+    },
+    "BATCH": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:5e0003ce0c62912771a14c99af0d4b4d6f21621cbb4b84d0ab11c213d921c6eb",
+      "schemaVersion": 2
+    },
+    "CONTINUE_AS_NEW": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:babfa4352f3447aa96e5547c0d8448865001b926e7075fa5baf9a111c53019ea",
+      "schemaVersion": 2
+    },
+    "DELAY": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:43f58cd6a46c434c26887b1ca8f9d29fafe19f3f8830e00fa6318fe1a725634f",
+      "schemaVersion": 3
+    },
+    "END": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:9b6eec2a1bdc54a71faee6dd21611a02d1997191aaca91a6fcf699bab7add2a6",
+      "schemaVersion": 2
+    },
+    "ENTITY_CALL": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:463e39afc16550ca8fcfd16a97209d7b08983600cd19bd3b4b9b96f298e4943c",
+      "schemaVersion": 2
+    },
+    "FOR_EACH": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:b5b0d6ddc535470d286d1c5ccbefdf500ee72177495c24329c54d726b621afa5",
+      "schemaVersion": 2
+    },
+    "HUMAN_TASK": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:482d93e969f753f033a3f7fb1cc27f75e4c86d647d02c5f9bd0c608581b523f5",
+      "schemaVersion": 3
+    },
+    "LOCK": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:5db02f49fb75516f27ea29966eeb7ecfae243f809eb2219d9d29a9d85e87411d",
+      "schemaVersion": 2
+    },
+    "MAPPING": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:54885e1553e2f6ea468d15d73270b1c79e63b4b5a95be97f4d23b0983eea089f",
+      "schemaVersion": 2
+    },
+    "MATCH": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:03fe7534d7502aaf02d16d3cd57eb501a6683595ea86ccedb55825ca39ca7027",
+      "schemaVersion": 2
+    },
+    "PATCH": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:524ddfc8d41c9dc4c8e63d62e3d4932b567ab32f3b3a20a4fb936d227ff47290",
+      "schemaVersion": 2
+    },
+    "PROMISE": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:d038f412a4fad661aa9eba82d5a8aeea87a4bf45e29e2327395fa442aea7e3a7",
+      "schemaVersion": 3
+    },
+    "PUBLISH_EVENT": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:c564c7a1ad66da10ea2dd572f0c365ade21ee5e94121fbd98f0016d6497e7b2e",
+      "schemaVersion": 2
+    },
+    "SET": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:fdcbf7947a0d044b65f47966ba337f0da9c114f549426668e67450ed43432882",
+      "schemaVersion": 2
+    },
+    "SIGNAL": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:57cfa23250997c7bd22e2c3eaed2bfa17903a9b977bccc7511259d7c0d921f65",
+      "schemaVersion": 2
+    },
+    "STATE": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:a65cfdca849a07a925d965c306070e20dbe04ec886cb7c86290f0bd9c86a7934",
+      "schemaVersion": 2
+    },
+    "TRY": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:72590186e225ac24ab0f045004d0836618bd412ca370aa07e4752ea1e5740f49",
+      "schemaVersion": 2
+    },
+    "WAIT_CALLBACK": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:31dd1d5fb89d0c06145bdff904cf2a1d683d54ec054d4b49afba42d9219c006e",
+      "schemaVersion": 3
+    },
+    "WAIT_EVENT": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:3c36182f6c994cc318fab4b3fbad88bc11d2337b118386a243570f9032121267",
+      "schemaVersion": 3
+    },
+    "WHILE": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:6439e7330ef3306291e3d4b16b859a19d848c1f5ebb989b5e42f6be956beb1b4",
+      "schemaVersion": 2
+    },
+    "WORKFLOW_CALL": {
+      "identityDigest": "sha256:flektor-operator-identity-v1:49ef0e26383aaf5764b9d684ba5aa5776e06bf93a8ca02fa6d824ffb4232c3f7",
+      "schemaVersion": 3
+    }
+  }
+}

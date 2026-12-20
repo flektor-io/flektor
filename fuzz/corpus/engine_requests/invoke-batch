@@ -1,0 +1,5 @@
+
+Ý
+	request-1SendÉ{"event":{"correlationKey":"order-42","eventId":"evt-42","eventType":"orders.created","occurredAt":"2026-01-02T03:04:05Z","payload":{"orderId":"order-42"},"schemaVersion":1},"eventCatalogDigest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","scope":{"environment":"production","namespace":"payments"}}
+ß
+	request-2LookupÉ{"event":{"correlationKey":"order-42","eventId":"evt-42","eventType":"orders.created","occurredAt":"2026-01-02T03:04:05Z","payload":{"orderId":"order-42"},"schemaVersion":1},"eventCatalogDigest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","scope":{"environment":"production","namespace":"payments"}}

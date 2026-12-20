@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/capability-descriptors.schema.json",
+  "type": "object",
+  "required": ["version", "capabilities"],
+  "properties": {
+    "version": {"const": "1.0.0"},
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "operation",
+          "descriptorVersion",
+          "label",
+          "description",
+          "owner",
+          "packageId",
+          "requestSchema",
+          "responseSchema",
+          "requestSchemaDigest",
+          "responseSchemaDigest",
+          "secrets",
+          "egress",
+          "retryable",
+          "cancellable",
+          "maxPayloadBytes",
+          "digest"
+          ,"persistence"
+        ],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "operation": {"type": "string", "minLength": 1},
+          "descriptorVersion": {"const": "1.0.0"},
+          "label": {"type": "string", "minLength": 1},
+          "description": {"type": "string", "minLength": 1},
+          "owner": {"type": "string", "minLength": 1},
+          "packageId": {"type": "string", "minLength": 1},
+          "requestSchema": {"type": "string", "minLength": 1},
+          "responseSchema": {"type": "string", "minLength": 1},
+          "requestSchemaDigest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "responseSchemaDigest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "secrets": {"enum": ["none", "handles"]},
+          "egress": {"type": "boolean"},
+          "awaitsExternal": {"type": "boolean"},
+          "retryable": {"type": "boolean"},
+          "cancellable": {"type": "boolean"},
+          "maxPayloadBytes": {"type": "integer", "minimum": 1},
+          "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "permissions": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1},
+            "uniqueItems": true
+          },
+          "idempotency": {"type": "string", "minLength": 1},
+          "redaction": {"type": "string", "minLength": 1}
+          ,"persistence": {"type": "string", "minLength": 1}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "connectors": [
+    {
+      "packageId": "flektor-http",
+      "cargoPackage": "flektor-connector-http-provider",
+      "features": [],
+      "testTarget": "promotion",
+      "testFile": "connectors/http/provider/tests/promotion.rs",
+      "setup": "local"
+    },
+    {
+      "packageId": "flektor-s3",
+      "cargoPackage": "flektor-connector-s3-provider",
+      "features": [],
+      "testTarget": "promotion",
+      "testFile": "connectors/s3/provider/tests/promotion.rs",
+      "setup": "local"
+    },
+    {
+      "packageId": "flektor-sql",
+      "cargoPackage": "flektor-connector-sql-provider",
+      "features": ["sql-postgres", "sql-mysql"],
+      "testTarget": "promotion",
+      "testFile": "connectors/sql/provider/tests/promotion.rs",
+      "setup": "testcontainers"
+    },
+    {
+      "packageId": "flektor-shell",
+      "cargoPackage": "flektor-connector-shell-provider",
+      "features": [],
+      "testTarget": "promotion",
+      "testFile": "connectors/shell/provider/tests/promotion.rs",
+      "setup": "local"
+    },
+    {
+      "packageId": "flektor-docker",
+      "cargoPackage": "flektor-connector-docker-provider",
+      "features": [],
+      "testTarget": "promotion",
+      "testFile": "connectors/docker/provider/tests/promotion.rs",
+      "setup": "docker"
+    },
+    {
+      "packageId": "flektor-kubernetes",
+      "cargoPackage": "flektor-connector-kubernetes-provider",
+      "features": ["kubernetes"],
+      "testTarget": "promotion",
+      "testFile": "connectors/kubernetes/provider/tests/promotion.rs",
+      "testFilter": "local_kind_cluster_executes_a_digest_pinned_job_and_confirms_cleanup",
+      "includeIgnored": true,
+      "setup": "kind"
+    },
+    {
+      "packageId": "flektor-ssh",
+      "cargoPackage": "flektor-connector-ssh-provider",
+      "features": ["ssh"],
+      "testTarget": "promotion",
+      "testFile": "connectors/ssh/provider/tests/promotion.rs",
+      "setup": "local"
+    },
+    {
+      "packageId": "flektor-python",
+      "cargoPackage": "flektor-connector-python-provider",
+      "features": [],
+      "testTarget": "promotion",
+      "testFile": "connectors/python/provider/tests/promotion.rs",
+      "setup": "local"
+    },
+    {
+      "packageId": "flektor-dataframe",
+      "cargoPackage": "flektor-connector-dataframe-provider",
+      "features": ["dataframe"],
+      "testTarget": "promotion",
+      "testFile": "connectors/dataframe/provider/tests/promotion.rs",
+      "setup": "local"
+    },
+    {
+      "packageId": "flektor-data-validation",
+      "cargoPackage": "flektor-connector-data-validation",
+      "features": [],
+      "testTarget": "promotion",
+      "testFile": "connectors/data-validation/tests/promotion.rs",
+      "setup": "local"
+    },
+    {
+      "packageId": "flektor-decision-table",
+      "cargoPackage": "flektor-connector-decision-table",
+      "features": [],
+      "testTarget": "promotion",
+      "testFile": "connectors/decision-table/tests/promotion.rs",
+      "setup": "local"
+    },
+    {
+      "packageId": "flektor-reconcile",
+      "cargoPackage": "flektor-connector-reconcile",
+      "features": [],
+      "testTarget": "promotion",
+      "testFile": "connectors/reconcile/tests/promotion.rs",
+      "setup": "local"
+    },
+    {
+      "packageId": "flektor-messaging",
+      "cargoPackage": "flektor-connector-messaging-provider",
+      "features": ["messaging-kafka", "messaging-amqp", "messaging-sqs"],
+      "testTarget": "kafka_conformance",
+      "testFile": "connectors/messaging/provider/tests/kafka_conformance.rs",
+      "setup": "testcontainers"
+    },
+    {
+      "packageId": "flektor-cache",
+      "cargoPackage": "flektor-connector-cache-provider",
+      "features": ["cache-redis"],
+      "testTarget": "promotion",
+      "testFile": "connectors/cache/provider/tests/promotion.rs",
+      "setup": "testcontainers"
+    },
+    {
+      "packageId": "flektor-data-plane",
+      "cargoPackage": "flektor-connector-data-plane-provider",
+      "features": ["data-plane-postgres"],
+      "testTarget": "promotion",
+      "testFile": "connectors/data-plane/provider/tests/promotion.rs",
+      "setup": "testcontainers"
+    }
+  ]
+}

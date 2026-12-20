@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/feature-decisions.schema.json",
+  "title": "Flektor feature-decision contract metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "capability",
+    "snapshotSchemaVersion",
+    "catalogSchemaVersion",
+    "catalog",
+    "limits"
+  ],
+  "properties": {
+    "version": { "const": "1.0.0" },
+    "capability": { "const": "deterministic-feature-decisions-v1" },
+    "snapshotSchemaVersion": { "const": 1 },
+    "catalogSchemaVersion": { "const": 1 },
+    "catalog": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "type", "owner", "required", "description", "capability"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$", "maxLength": 128 },
+          "type": { "enum": ["boolean", "string", "integer", "number", "object"] },
+          "owner": { "type": "string", "minLength": 1 },
+          "required": { "type": "boolean" },
+          "description": { "type": "string", "minLength": 1 },
+          "capability": { "const": "deterministic-feature-decisions-v1" }
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxDecisions",
+        "maxKeyBytes",
+        "maxVariantBytes",
+        "maxReasonBytes",
+        "maxProviderBytes",
+        "maxSourceRevisionBytes",
+        "maxObjectBytes",
+        "maxDepth",
+        "maxItems",
+        "maxSnapshotBytes",
+        "maxSafeInteger"
+      ],
+      "properties": {
+        "maxDecisions": { "const": 64 },
+        "maxKeyBytes": { "const": 128 },
+        "maxVariantBytes": { "const": 128 },
+        "maxReasonBytes": { "const": 256 },
+        "maxProviderBytes": { "const": 64 },
+        "maxSourceRevisionBytes": { "const": 128 },
+        "maxObjectBytes": { "const": 16384 },
+        "maxDepth": { "const": 8 },
+        "maxItems": { "const": 256 },
+        "maxSnapshotBytes": { "const": 65536 },
+        "maxSafeInteger": { "const": 9007199254740991 }
+      }
+    }
+  }
+}

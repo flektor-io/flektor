@@ -1,0 +1,682 @@
+{
+  "schemaVersion": 1,
+  "runtimePortsSource": "runtime/port_set/runtime_ports.rs",
+  "conformanceEvidence": [
+    "engine/host-api/src/ports/runtime/port_set/runtime_ports.rs#RuntimePorts"
+  ],
+  "providerCapabilitySource": "hosting/src/storage_postgres_implementation/capabilities.rs",
+  "providerConformance": [
+    {
+      "provider": "postgresql",
+      "trait": "ExecutionStore",
+      "evidence": [
+        "hosting/tests/postgres/postgres_conformance.rs::run_postgres_conformance"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "StateStorePort",
+      "evidence": [
+        "sdk/rust/tests/external-adapter-consumer/tests/postgres_state.rs::postgres_state_store_passes_shared_state_conformance"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "LockPort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_locks.rs::postgres_lock_fences_are_monotonic_and_stale_release_is_rejected",
+        "hosting/tests/postgres/postgres_locks.rs::postgres_release_owner_frees_every_execution_lock",
+        "hosting/tests/postgres/postgres_conformance.rs::lock_with_a_stale_fence_token_cannot_commit"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "TimerPort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_scheduling.rs::timer_survives_a_restart_after_commit"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "SchedulerAdapter",
+      "evidence": [
+        "hosting/tests/postgres/postgres_conformance.rs::run_postgres_conformance"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "SourceBindingRegistryPort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_ingress.rs::postgres_source_bindings_replace_by_revision_and_lookup_exact_revisions"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "EventIngressPort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_ingress.rs::postgres_event_ingress_deduplicates_identical_ids_and_rejects_changed_digest"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "EventPort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_ingress.rs::postgres_event_wait_registration_wakes_from_a_buffered_event"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "VQueuePort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_vqueue.rs::postgres_vqueue_pause_keeps_items_and_resume_delivers_them",
+        "hosting/tests/postgres/postgres_vqueue.rs::postgres_vqueue_enqueue_is_idempotent_and_rejects_changed_requests"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "EngineMembershipPort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_conformance.rs::commit_requires_a_current_membership_epoch"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "PlacementPort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_conformance.rs::commit_requires_a_current_membership_epoch"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "HumanTaskPort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_human_tasks.rs::human_task_decision_is_idempotent_and_scoped"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "EntityStorePort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_entities.rs::entity_inbox_and_outbox_deliver_at_least_once_with_idempotent_receipts"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "EntityInboxPort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_entities.rs::entity_inbox_and_outbox_deliver_at_least_once_with_idempotent_receipts"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "EntityCommandOutboxPort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_entities.rs::entity_inbox_and_outbox_deliver_at_least_once_with_idempotent_receipts"
+      ]
+    },
+    {
+      "provider": "postgresql",
+      "trait": "DurablePromisePort",
+      "evidence": [
+        "hosting/tests/postgres/postgres_promises.rs::promise_settlement_is_scoped_idempotent_and_creates_a_wake_obligation_atomically",
+        "hosting/tests/postgres/postgres_promises.rs::awakeable_tokens_are_recovered_from_authenticated_encrypted_escrow",
+        "hosting/tests/postgres/postgres_promises.rs::lost_callback_response_replays_receipt_and_rejects_key_reuse"
+      ]
+    }
+  ],
+  "profileAuthorities": [
+    {
+      "profile": "durable-production",
+      "family": "ExecutionAuthority",
+      "provider": "postgresql"
+    },
+    {
+      "profile": "durable-production",
+      "family": "InternalQueue",
+      "provider": "kafka"
+    },
+    {
+      "profile": "durable-production",
+      "family": "DistributedControl",
+      "provider": "redis"
+    },
+    {
+      "profile": "durable-production",
+      "family": "Objects",
+      "provider": "s3"
+    },
+    {
+      "profile": "durable-production",
+      "family": "Catalogs",
+      "provider": "postgresql-s3"
+    }
+  ],
+  "excludedTraits": [
+    "NodeFactory",
+    "GraphNodePort",
+    "Registry",
+    "OperatorRegistry"
+  ],
+  "runtimeFields": [
+    {
+      "field": "control",
+      "trait": "ExecutionCommandPort",
+      "family": "execution_authority",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "invocations",
+      "trait": "InvocationPort",
+      "family": "execution_authority",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "lock",
+      "trait": "LockPort",
+      "family": "durable_state",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "cache",
+      "trait": "CacheProvider",
+      "family": "distributed_control",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "field": "circuit_breaker",
+      "trait": "CircuitBreakerStore",
+      "family": "distributed_control",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "field": "workflow",
+      "trait": "WorkflowCallPort",
+      "family": "durable_state",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "workflow_circuit_breaker",
+      "trait": "WorkflowCircuitBreakerStore",
+      "family": "distributed_control",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "field": "timer",
+      "trait": "TimerPort",
+      "family": "durable_state",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "scheduler",
+      "trait": "SchedulerAdapter",
+      "family": "durable_state",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "state",
+      "trait": "StateStorePort",
+      "family": "durable_state",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "flow_control",
+      "trait": "FlowControlStorePort",
+      "family": "distributed_control",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "field": "tenant_operator_authorization",
+      "trait": "TenantOperatorAuthorizationPort",
+      "family": "identity",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "tenant_egress_policy",
+      "trait": "TenantEgressPolicyPort",
+      "family": "identity",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "events",
+      "trait": "EventPort",
+      "family": "durable_state",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "event_ingress",
+      "trait": "EventIngressPort",
+      "family": "durable_state",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "event_source",
+      "trait": "RuntimeEventSource",
+      "family": "internal_queue",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "batch_buffer",
+      "trait": "BatchBufferPort",
+      "family": "durable_state",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "source_bindings",
+      "trait": "SourceBindingRegistryPort",
+      "family": "durable_state",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "promises",
+      "trait": "DurablePromisePort",
+      "family": "durable_state",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "human_tasks",
+      "trait": "HumanTaskPort",
+      "family": "entities",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "secrets",
+      "trait": "SecretProvider",
+      "family": "secrets",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "secret_store",
+      "trait": "SecretStorePort",
+      "family": "secrets",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "runtime_profiles",
+      "trait": "RuntimeProfilePort",
+      "family": "catalogs",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "field": "blob_store",
+      "trait": "BlobStorePort",
+      "family": "objects",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "field": "tool_provisioning",
+      "trait": "ToolProvisioningPort",
+      "family": "objects",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "artifact_store",
+      "trait": "ArtifactStorePort",
+      "family": "objects",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "field": "stream_source",
+      "trait": "StreamSourcePort",
+      "family": "objects",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "stream_destination",
+      "trait": "StreamDestinationPort",
+      "family": "objects",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "event_sink",
+      "trait": "RuntimeEventSink",
+      "family": "telemetry",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "publication_sink",
+      "trait": "PublicationSink",
+      "family": "internal_queue",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "span_sink",
+      "trait": "TelemetrySpanSink",
+      "family": "telemetry",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "log_sink",
+      "trait": "LogSink",
+      "family": "telemetry",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "metrics",
+      "trait": "MetricsSink",
+      "family": "telemetry",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "node_metrics_observer",
+      "trait": "NodeMetricsObserver",
+      "family": "telemetry",
+      "requiredBy": [],
+      "optionalFor": [
+        "stateless",
+        "durable-production"
+      ]
+    },
+    {
+      "field": "queue_observation",
+      "trait": "QueueObservationPort",
+      "family": "internal_queue",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "clock",
+      "trait": "Clock",
+      "family": "local_host_services",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "decision_trace",
+      "trait": "DecisionTracePort",
+      "family": "telemetry",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "cache_control",
+      "trait": "CacheControlPort",
+      "family": "distributed_control",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "field": "config",
+      "trait": "ConfigProvider",
+      "family": "catalogs",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "field": "schema_registry",
+      "trait": "SchemaResolverPort",
+      "family": "catalogs",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "field": "asset_registry",
+      "trait": "AssetResolverPort",
+      "family": "catalogs",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "field": "entity_store",
+      "trait": "EntityStorePort",
+      "family": "entities",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "entity_inbox",
+      "trait": "EntityInboxPort",
+      "family": "entities",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "entity_invocation",
+      "trait": "EntityInvocationPort",
+      "family": "entities",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "entity_command_outbox",
+      "trait": "EntityCommandOutboxPort",
+      "family": "entities",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "connector_ports",
+      "trait": "ConnectorEntry",
+      "family": "connectors",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "field": "resources",
+      "trait": "ResourceLifecycle",
+      "family": "host_lifecycle",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    }
+  ],
+  "externalPorts": [
+    {
+      "trait": "ExecutionStore",
+      "family": "execution_authority",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "trait": "JobQueue",
+      "family": "internal_queue",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "trait": "JobConsumer",
+      "family": "internal_queue",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    },
+    {
+      "trait": "DurableActivationPort",
+      "family": "durable_state",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "trait": "SnapshotRepositoryPort",
+      "family": "objects",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "trait": "VQueuePort",
+      "family": "internal_queue",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "trait": "AuthorizationPort",
+      "family": "identity",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "trait": "PlacementPort",
+      "family": "distributed_control",
+      "requiredBy": [],
+      "optionalFor": [
+        "durable-production"
+      ]
+    },
+    {
+      "trait": "EngineMembershipPort",
+      "family": "distributed_control",
+      "requiredBy": [
+        "durable-production"
+      ],
+      "optionalFor": []
+    }
+  ],
+  "excludedRuntimeFields": {
+    "entity_handler": "consumer-owned business logic, excluded by contract-R6",
+    "tenant_quota_defaults": "Host tenant quota defaults, not a provider port",
+    "tenant_default_organization": "Host tenant scope configuration, not a provider port",
+    "node_cache_policy_disabled": "Host cache policy control, not a provider port",
+    "limits": "Host policy value, not a provider port",
+    "inline_chain_limit": "Host policy value, not a provider port",
+    "stream_limits": "Host stream ceilings, not a provider port",
+    "blob_offload": "Host configuration value, not a provider port",
+    "retention": "Host policy value, not a provider port",
+    "span_sampling_enabled": "Host policy value, not a provider port",
+    "span_sampling_rate_basis_points": "Host policy value, not a provider port",
+    "telemetry_sink_timeout": "Host policy value, not a provider port",
+    "minimum_log_level": "Host workflow log policy, not a provider port",
+    "summary_events_enabled": "Host event export policy, not a provider port",
+    "decision_trace_level": "Host policy value, not a provider port",
+    "decision_trace_limits": "Host policy value, not a provider port",
+    "decision_budget": "Host policy value, not a provider port",
+    "event_delivery": "Host policy value, not a provider port",
+    "available_extensions": "Runtime capability metadata, not a provider port",
+    "workflow_metrics": "Host workflow metric safety budgets, not a provider port"
+  }
+}

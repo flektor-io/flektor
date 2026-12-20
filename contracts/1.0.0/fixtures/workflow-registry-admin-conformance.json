@@ -1,0 +1,49 @@
+{
+  "version": "1.0.0",
+  "scope": {
+    "organizationId": "acme",
+    "namespace": "shop",
+    "environment": "prod",
+    "workflowId": "orders"
+  },
+  "commands": [
+    {
+      "operation": "tag",
+      "commandId": "release-1",
+      "expectedRevision": 4,
+      "reason": "promotion",
+      "tag": "production",
+      "targetVersion": "1.2.3"
+    },
+    {
+      "operation": "disable",
+      "commandId": "disable-1",
+      "expectedRevision": 5,
+      "reason": "incident",
+      "version": "1.2.3"
+    },
+    {
+      "operation": "enable",
+      "commandId": "enable-1",
+      "expectedRevision": 6,
+      "reason": "recovered",
+      "version": "1.2.3"
+    }
+  ],
+  "listing": {
+    "afterVersion": "1.0.0",
+    "limit": 10
+  },
+  "expected": {
+    "version": "1.2.3",
+    "status": "ACTIVE",
+    "tag": "production",
+    "activeExecutions": 2,
+    "nextAfter": "1.2.3",
+    "activeCountsApproximate": true,
+    "revision": 9,
+    "identicalRegistrationDuplicate": true,
+    "conflictingRegistrationErrorCode": "WORKFLOW_REGISTRATION_CONFLICT",
+    "disabledStartErrorCode": "WORKFLOW_VERSION_DISABLED"
+  }
+}

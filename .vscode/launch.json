@@ -1,0 +1,38 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug flektor-engine-host",
+      "type": "lldb",
+      "request": "launch",
+      "cargo": {
+        "args": [
+          "build",
+          "--package",
+          "flektor-protocol",
+          "--bin",
+          "flektor-engine-host"
+        ],
+        "filter": {
+          "name": "flektor-engine-host",
+          "kind": "bin"
+        }
+      },
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "FLEKTOR_ENGINE_AUTH_TOKEN": "dev-only-engine-token",
+        "FLEKTOR_ENGINE_BIND": "127.0.0.1:50053",
+        "FLEKTOR_EXECUTION_ENDPOINT": "http://127.0.0.1:50052",
+        "FLEKTOR_IDENTITY_ISSUER": "flektor-debug",
+        "FLEKTOR_IDENTITY_MODE": "required",
+        "FLEKTOR_IDENTITY_PRIMARY_KEY_ID": "debug",
+        "FLEKTOR_IDENTITY_PRIVATE_KEY_PATH": "${workspaceFolder}/../flektor-api/.flektor/debug/identity/private/debug.pem",
+        "FLEKTOR_PORT_BRIDGE_URL": "http://127.0.0.1:9091",
+        "FLEKTOR_WORKER_QUEUE": "default",
+        "RUST_BACKTRACE": "1"
+      },
+      "preLaunchTask": "Flektor: prepare API debug environment"
+    }
+  ],
+  "compounds": []
+}

@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "thresholdLines": 2500,
+  "files": {
+    "apps/benchmarks/benches/decision_workflow_benchmark.rs": {
+      "lines": 3461,
+      "reason": "Reviewed 2026-12-17; next review after 2027-06-17; keep shared deterministic workflow generation, Host fixtures, seeded load sampling, and lane accounting together because benchmark lanes reuse these fixtures and stable output shapes."
+    },
+    "apps/benchmarks/benches/ipc_benchmark.rs": {
+      "lines": 2860,
+      "reason": "Reviewed 2026-12-16; next review after 2027-06-11; keep the IPC workload matrix together because scenarios share transport setup and transfer fixtures."
+    },
+    "apps/cli/src/operations/mod.rs": {
+      "lines": 2978,
+      "reason": "Reviewed 2026-12-16; next review after 2027-06-11; keep CLI command definitions, option parsing, routing, and output mapping together while operation families share one user-facing command surface."
+    },
+    "connectors/cache/provider/src/redis_provider.rs": {
+      "lines": 3271,
+      "reason": "Review after 2027-06-11; keep topology selection, bounded retries, address pinning, and Redis command execution together while one provider owns connection safety."
+    },
+    "connectors/data-plane/provider/src/postgres.rs": {
+      "lines": 2746,
+      "reason": "Reviewed 2026-12-16; next review after 2027-06-11; keep PostgreSQL CDC transactions and cursor handling together to preserve one checkpoint owner."
+    },
+    "connectors/messaging/provider/src/kafka.rs": {
+      "lines": 2603,
+      "reason": "Reviewed 2026-12-16; next review after 2027-06-11; keep consumer offsets, delivery, and producer setup together because they share topic and configuration contracts."
+    },
+    "connectors/sql/provider/src/postgres.rs": {
+      "lines": 2836,
+      "reason": "Review after 2027-06-11; keep PostgreSQL connection policy, transactions, cancellation, streaming, ledger, and type conversion together because they share one provider lifecycle."
+    },
+    "engine/host-api/src/telemetry/metrics.rs": {
+      "lines": 3411,
+      "reason": "Reviewed 2026-12-17; next review after 2027-06-17; keep the CampaignMetricsSnapshot, registry counters, and shared accumulation semantics together because metric families contribute to one snapshot and are recorded through one registry."
+    },
+    "engine/runtime/src/engine/control/stream.rs": {
+      "lines": 3206,
+      "reason": "Reviewed 2026-12-16; next review after 2027-06-11; keep stream credits, acknowledgements, and window transitions in one state-machine owner."
+    },
+    "engine/runtime/src/engine/wiring.rs": {
+      "lines": 3517,
+      "reason": "Reviewed 2026-12-16; next review after 2027-06-11; keep runtime composition, lifecycle setup, pin planning, and payload materialization together while setup invariants cross engine components."
+    },
+    "hosting/src/plugin_host/supervisor.rs": {
+      "lines": 2719,
+      "reason": "Reviewed 2026-12-16; next review after 2027-06-11; keep plugin admission, lifecycle transitions, endpoint setup, restart policy, and shutdown together in the supervisor state machine; filesystem and authorization details already live in submodules."
+    },
+    "hosting/src/storage_postgres_implementation/execution.rs": {
+      "lines": 3384,
+      "reason": "Review after 2027-06-11; keep execution transactions, journal state, and row mapping together to preserve transactional ownership."
+    },
+    "hosting/src/transport_impl/engine_service/control.rs": {
+      "lines": 3236,
+      "reason": "Review after 2027-06-11; keep control dispatch and protocol conversion together until a method family owns independent transport dependencies."
+    },
+    "engine/host-api/src/telemetry/catalog.rs": {
+      "lines": 2513,
+      "reason": "Reviewed 2026-12-17; next review after 2027-06-17; keep reviewed metric descriptors and telemetry-attribute classification tables together so the stable names, dimensions, and privacy policy have one review surface."
+    }
+  }
+}

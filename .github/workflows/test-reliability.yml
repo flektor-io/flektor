@@ -1,0 +1,84 @@
+name: Test reliability
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-reliability-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flaky-tests:
+    name: Repeat workspace tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Start job timer
+        id: timer
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Run the workspace suite three times
+        run: ./scripts/check.sh flaky
+      - name: Upload flaky report and run logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flaky-report
+          path: target/flaky/
+          if-no-files-found: warn
+      - name: Publish job duration
+        if: always()
+        env:
+          STARTED_AT: ${{ steps.timer.outputs.started_at }}
+          RESULT: ${{ job.status }}
+        run: |
+          now="$(date +%s)"
+          started="${STARTED_AT:-$now}"
+          printf '| %s | %s | %s seconds |\n' "$GITHUB_JOB" "$RESULT" "$((now - started))" >> "$GITHUB_STEP_SUMMARY"
+
+  state-mutation:
+    name: Domain state mutation pilot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Start job timer
+        id: timer
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Install cargo-mutants
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-mutants
+          version: 27.1.0
+          toolchain: 1.100.1
+      - name: Run the domain state mutation pilot
+        run: ./scripts/check.sh mutants
+      - name: Upload mutation report and outcomes
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: state-mutation-report
+          path: target/mutants/mutants.out/
+          if-no-files-found: warn
+      - name: Publish job duration
+        if: always()
+        env:
+          STARTED_AT: ${{ steps.timer.outputs.started_at }}
+          RESULT: ${{ job.status }}
+        run: |
+          now="$(date +%s)"
+          started="${STARTED_AT:-$now}"
+          printf '| %s | %s | %s seconds |\n' "$GITHUB_JOB" "$RESULT" "$((now - started))" >> "$GITHUB_STEP_SUMMARY"

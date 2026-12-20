@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "scope": {
+    "organization": "test-org",
+    "project": "commerce",
+    "environment": "production"
+  },
+  "promise": {
+    "execution": {
+      "executionId": "execution-3",
+      "runId": "run-3"
+    },
+    "name": "payment-approved"
+  },
+  "callbacks": [
+    {
+      "id": "initial-settlement",
+      "token": "opaque-callback-token",
+      "idempotencyKey": "callback-key",
+      "value": {
+        "approved": true
+      },
+      "contentDigest": "sha256:aff8120f6aa58f7143d2cce4f3954ca739275a7d147c9d7132003a06a474c861",
+      "expectedDuplicate": false
+    },
+    {
+      "id": "identical-callback",
+      "token": "opaque-callback-token",
+      "idempotencyKey": "callback-key",
+      "value": {
+        "approved": true
+      },
+      "contentDigest": "sha256:aff8120f6aa58f7143d2cce4f3954ca739275a7d147c9d7132003a06a474c861",
+      "expectedDuplicate": true
+    },
+    {
+      "id": "conflicting-callback",
+      "token": "opaque-callback-token",
+      "idempotencyKey": "callback-key",
+      "value": {
+        "approved": false
+      },
+      "contentDigest": "sha256:73e16423053d0be1854c86cbfbfe329c401b3c78faee36c75a5e74c64c652719",
+      "expectedErrorCode": "PROMISE_CONFLICT"
+    },
+    {
+      "id": "lost-response-retry",
+      "token": "opaque-lost-response-token",
+      "idempotencyKey": "lost-response-key",
+      "value": {
+        "completed": true
+      },
+      "contentDigest": "sha256:ea09985488e554ca1faba2caf8557784798357f97bacac5e1cb875445b31b32c",
+      "loseFirstResponse": true,
+      "expectedDuplicate": true
+    }
+  ],
+  "expected": {
+    "conflictCode": "PROMISE_CONFLICT",
+    "logicalTransitions": 2,
+    "promiseState": "resolved",
+    "waiterCount": 1
+  }
+}

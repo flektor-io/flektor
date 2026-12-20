@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/operation-catalog.schema.json",
+  "title": "Flektor operation catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "schemaVersion", "version", "contractVersion", "digest", "examplesDigest", "operations", "patterns"],
+  "properties": {
+    "$schema": {"const": "./schemas/operation-catalog.schema.json"},
+    "schemaVersion": {"const": 1},
+    "version": {"const": "1.0.0"},
+    "contractVersion": {"const": "1.0.0"},
+    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "examplesDigest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/operation"}
+    },
+    "patterns": {
+      "type": "array",
+      "minItems": 12,
+      "items": {"$ref": "#/$defs/pattern"}
+    }
+  },
+  "$defs": {
+    "jsonSchema": {"type": "object"},
+    "effect": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "class": {"enum": ["pure", "idempotent", "idempotent_by_key", "at_least_once"]},
+            "effectFrom": {"type": "string", "minLength": 1},
+            "keyPlacement": {"type": "string", "minLength": 1},
+            "dedupWindowMs": {"type": "integer", "minimum": 1}
+          }
+        }
+      ]
+    },
+    "effectVariant": {
+      "type": "object",
+      "required": ["class"],
+      "additionalProperties": false,
+      "properties": {
+        "class": {"enum": ["pure", "idempotent", "idempotent_by_key", "at_least_once"]},
+        "keyPlacement": {"type": "string", "minLength": 1},
+        "dedupWindowMs": {"type": "integer", "minimum": 1}
+      }
+    },
+    "nodeExample": {
+      "type": "object",
+      "required": ["id", "operation", "input"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "operation": {"type": "string", "minLength": 1},
+        "input": {"type": "object"}
+      }
+    },
+    "decisionTableAssetExample": {
+      "type": "object",
+      "required": ["id", "version", "digest", "payload"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "version": {"type": "integer", "minimum": 1},
+        "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "payload": {"$ref": "#/$defs/decisionTableAsset"}
+      }
+    },
+    "decisionTableAsset": {
+      "type": "object",
+      "required": ["format", "hitPolicy", "inputs", "outputs", "rules"],
+      "additionalProperties": false,
+      "properties": {
+        "format": {"const": "flektor.decision-table/v1"},
+        "hitPolicy": {"enum": ["first", "unique", "collect"]},
+        "inputs": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {"$ref": "#/$defs/decisionTableInputColumn"}
+        },
+        "outputs": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {"$ref": "#/$defs/decisionTableOutputColumn"}
+        },
+        "rules": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {"$ref": "#/$defs/decisionTableRule"}
+        },
+        "default": {"type": "object"}
+      }
+    },
+    "decisionTableInputColumn": {
+      "type": "object",
+      "required": ["name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "type": {
+          "oneOf": [
+            {"enum": ["string", "number", "integer", "boolean"]},
+            {
+              "type": "object",
+              "required": ["type", "items"],
+              "additionalProperties": false,
+              "properties": {
+                "type": {"const": "array"},
+                "items": {"enum": ["string", "integer", "boolean"]}
+              }
+            }
+          ]
+        },
+        "optional": {"type": "boolean"}
+      }
+    },
+    "decisionTableOutputColumn": {
+      "type": "object",
+      "required": ["name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "type": {"enum": ["string", "number", "integer", "boolean"]}
+      }
+    },
+    "decisionTableRule": {
+      "type": "object",
+      "required": ["id", "then"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "when": {
+          "oneOf": [
+            {"$ref": "#/$defs/decisionTableConditionMap"},
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {"$ref": "#/$defs/decisionTableConditionMap"}
+            }
+          ]
+        },
+        "then": {"type": "object"}
+      }
+    },
+    "decisionTableConditionMap": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/decisionTableCondition"}
+    },
+    "decisionTableCondition": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 8,
+      "additionalProperties": false,
+      "properties": {
+        "eq": {},
+        "ne": {},
+        "lt": {},
+        "lte": {},
+        "gt": {},
+        "gte": {},
+        "in": {"type": "array", "minItems": 1, "maxItems": 64},
+        "between": {"type": "array", "minItems": 2, "maxItems": 2},
+        "exists": {"type": "boolean"},
+        "not": {
+          "allOf": [
+            {"$ref": "#/$defs/decisionTableCondition"},
+            {"not": {"type": "object", "required": ["not"]}},
+            {"not": {"type": "object", "required": ["exists"], "properties": {"exists": {"const": true}}}}
+          ]
+        },
+        "contains": {},
+        "containsAny": {"type": "array", "minItems": 1, "maxItems": 64},
+        "containsAll": {"type": "array", "minItems": 1, "maxItems": 64}
+      },
+      "not": {"required": ["eq"], "minProperties": 2}
+    },
+    "operation": {
+      "type": "object",
+      "required": ["name", "area", "summary", "description", "inputSchema", "outputSchema", "limits", "capabilities", "effect", "effectVariants", "errors", "examples", "since"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "area": {"type": "string", "minLength": 1},
+        "summary": {"type": "string", "minLength": 1},
+        "description": {"type": "string", "minLength": 1},
+        "inputSchema": {"$ref": "#/$defs/jsonSchema"},
+        "outputSchema": {"$ref": "#/$defs/jsonSchema"},
+        "limits": {
+          "type": "object",
+          "minProperties": 4,
+          "additionalProperties": {"type": "integer", "minimum": 0}
+        },
+        "capabilities": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "effect": {"$ref": "#/$defs/effect"},
+        "effectVariants": {"type": "object", "additionalProperties": {"$ref": "#/$defs/effectVariant"}},
+        "errors": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"}, "uniqueItems": true},
+        "examples": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "node"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "node": {"$ref": "#/$defs/nodeExample"},
+              "assets": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"$ref": "#/$defs/decisionTableAssetExample"}
+              }
+            }
+          }
+        },
+        "since": {"type": "string", "const": "1.0.0"}
+      }
+    },
+    "pattern": {
+      "type": "object",
+      "required": ["pattern", "description", "operations", "document"],
+      "additionalProperties": false,
+      "properties": {
+        "pattern": {"type": "string", "minLength": 1},
+        "description": {"type": "string", "minLength": 1},
+        "operations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "document": {"type": "object", "required": ["apiVersion", "workflow", "nodes"], "properties": {"apiVersion": {"const": "1.0.0"}, "workflow": {"type": "object"}, "nodes": {"type": "array", "minItems": 1}}, "additionalProperties": true}
+      }
+    }
+  }
+}

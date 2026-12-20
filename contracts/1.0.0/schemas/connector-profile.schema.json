@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/connector-profile.schema.json",
+  "title": "Flektor connector profile",
+  "description": "Opt-in package pins, exact host-owned capability provider bindings, and package-scoped provider settings. Omitted HostOptions profile retains legacy composition; an empty profile selects no connectors.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "contractVersion": { "enum": ["1.0.0", "1.1.0"], "default": "1.1.0" },
+    "packages": { "type": "array", "items": { "$ref": "#/$defs/package" }, "default": [] },
+    "bindings": { "type": "array", "items": { "$ref": "#/$defs/binding" }, "default": [] },
+    "permissions": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "\\S" }, "default": [] },
+    "allowEgress": { "type": "boolean", "default": false },
+    "providerSettings": {
+      "type": "object",
+      "description": "Versioned settings keyed by the pinned packageId. Requires connector profile contractVersion 1.1.0.",
+      "propertyNames": { "pattern": "\\S" },
+      "patternProperties": {
+        "^flektor-python$": { "$ref": "#/$defs/pythonProviderSettings" },
+        "^flektor-http$": { "$ref": "#/$defs/httpProviderSettings" }
+      },
+      "additionalProperties": { "type": "object" },
+      "default": {}
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "contractVersion": { "const": "1.0.0" } }, "required": ["contractVersion"] },
+      "then": { "properties": { "providerSettings": { "maxProperties": 0 } } }
+    }
+  ],
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "version": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" },
+    "httpProviderSettings": {
+      "type": "object",
+      "description": "Host settings for the HTTP provider. Omitted fields keep the provider defaults of 16 concurrent requests and 100 request starts per second per origin, and 1024 cached tokens.",
+      "additionalProperties": false,
+      "properties": {
+        "tokenCacheMaxEntries": { "type": "integer", "minimum": 1, "maximum": 65536, "description": "Maximum number of OAuth2 and token-exchange tokens retained in the process cache." },
+        "destination": {
+          "type": "object",
+          "description": "Per-origin limits applied to every request the HTTP provider sends to one scheme, host, and port.",
+          "additionalProperties": false,
+          "properties": {
+            "maxConcurrent": { "type": "integer", "minimum": 1, "maximum": 256 },
+            "requestsPerSecond": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "description": "Minimum spacing between request starts to one origin, as starts per second. 0 disables spacing."
+            }
+          }
+        }
+      }
+    },
+    "pythonFunctionLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxMemoryBytes": { "type": "integer", "minimum": 1, "maximum": 134217728 },
+        "fuelPerExecution": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+        "maxTableElements": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "maxInputBytes": { "type": "integer", "minimum": 1, "maximum": 2097152 },
+        "maxOutputBytes": { "type": "integer", "minimum": 1, "maximum": 2097152 },
+        "executionTimeoutMs": { "type": "integer", "minimum": 1, "maximum": 30000 },
+        "maxModuleBytes": { "type": "integer", "minimum": 1, "maximum": 33554432 },
+        "maxWasmStack": { "type": "integer", "minimum": 1, "maximum": 524288 }
+      }
+    },
+    "pythonFunctionRegistration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scopeKey", "functionId", "modulePath", "moduleDigest", "export"],
+      "properties": {
+        "scopeKey": { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "\\S" },
+        "functionId": { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "\\S" },
+        "modulePath": { "type": "string", "minLength": 1 },
+        "moduleDigest": { "$ref": "#/$defs/digest" },
+        "export": { "type": "string", "minLength": 1 },
+        "hostImports": { "type": "array", "maxItems": 0, "default": [] },
+        "deterministic": { "const": true, "default": true },
+        "limits": { "$ref": "#/$defs/pythonFunctionLimits" }
+      }
+    },
+    "pythonProviderSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contractVersion", "abiVersion", "moduleRoot", "functions"],
+      "properties": {
+        "contractVersion": { "const": "1.0.0" },
+        "abiVersion": { "const": "flektor.python.abi/v1" },
+        "moduleRoot": { "type": "string", "minLength": 1 },
+        "functions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/pythonFunctionRegistration" }
+        },
+        "maxCachedModules": { "type": "integer", "minimum": 1, "maximum": 64 }
+      }
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["packageId", "namespace", "version", "descriptorDigest", "kinds"],
+      "properties": {
+        "packageId": { "type": "string", "pattern": "\\S" },
+        "namespace": { "type": "string", "pattern": "\\S" },
+        "version": { "$ref": "#/$defs/version" },
+        "descriptorDigest": { "$ref": "#/$defs/digest" },
+        "kinds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z][A-Z0-9_]*)+:[A-Z][A-Z0-9_]*$" } }
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capability", "provider", "descriptorDigest", "requestSchemaDigest", "responseSchemaDigest"],
+      "properties": {
+        "capability": { "type": "string", "pattern": "\\S" },
+        "provider": {
+          "type": "object", "additionalProperties": false, "required": ["id", "version"],
+          "properties": { "id": { "type": "string", "pattern": "\\S" }, "version": { "$ref": "#/$defs/version" } }
+        },
+        "descriptorDigest": { "$ref": "#/$defs/digest" },
+        "requestSchemaDigest": { "$ref": "#/$defs/digest" },
+        "responseSchemaDigest": { "$ref": "#/$defs/digest" }
+      }
+    }
+  }
+}

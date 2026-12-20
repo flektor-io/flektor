@@ -1,0 +1,165 @@
+<a id="protocolos-y-comunicación"></a>
+# Protocols and communication
+
+<a id="resumen"></a>
+## Summary
+
+`flektor-transport` is private: it compiles versioned protobuf contracts and the private protocols
+in `transport/proto`, translates between wire and Core, and serves gRPC and Connect. The
+`flektor-engine-host` process is composed in `apps/loopback/src/bin`; in-process Host composition lives
+in `hosting`. None of these layers owns workflow semantics.
+
+<a id="contratos-y-flujo"></a>
+## Contracts and flow
+
+The `engine_service`, `engine_worker`, `execution_client`, `control`, and `port_bridge` modules
+cover service, activations, remote client, control, and ports. The HTTP resolver with egress lives
+in `hosting/src/remote_definition.rs`; the server process is composed in `apps/loopback/src/bin`.
+Protocols preserve package/service names, field numbers/semantics, versions, digests, limits,
+credits, ordering, trace/identity, and cancellation. Generated protobuf in `OUT_DIR` is not edited.
+
+`EngineService/Negotiate` announces `deterministic-feature-decisions-v1` with the digest and the
+semantic-decision catalog's key/type list. The initial catalog is empty, and its digest is generated
+from `contracts/1.0.0/feature-decisions.json`. `ControlService/StartExecution` requires the full
+canonical JSON snapshot in new field 11; existing 1.0 fields are not renumbered.
+
+Large blob transfers negotiate `blob.reference.v1` before moving bytes. When no shared reference is
+available, `blob.transfer.stream.v1` uses bidirectional `TransferBlob`, while
+`blob.transfer.unary.v1` supports Connect over HTTP/1.1. `blob.transfer.resume.v1` resumes from the
+last contiguous ACK; sessions are identified by verified principal, transfer ID, direction, and
+idempotency key, and identical duplicate chunks are idempotent. Public limits live in
+`BlobOffloadConfig.transfer`: 256 KiB chunks, 4 MiB in flight, 16 MiB maximum transfer, 64 MiB
+partial data, 64 sessions, a five-minute timeout, one-hour TTL, and three resumptions. Each limit
+has normative validation. The receiver must publish a `BlobRef` only after verifying size, hash,
+content type, and schema. Compression remains disabled.
+
+Non-loopback requires `EngineAuthenticator`; identity/bearer travel as metadata and become
+`VerifiedIdentity` only after verification. Port bridge and engine authentication are separate
+boundaries. The adapter's `flektor.service.v1` uses a codec/frame with byte, journal, future-depth,
+and fan-out limits.
+
+`HostAdminService` uses its own bearer and listener in `flektor-engine-host`. Its additive
+`SetAcceptedTokens.credential_scope` enum selects the independent `ADMIN` or `ENGINE` token window;
+an omitted or unspecified value remains `ADMIN` for older clients. `GetAdminStatus` returns each
+window's revision and overlap deadline without credential values. The current and next tokens
+overlap for at most 24 hours. Source contract: `contracts/1.0.0/proto/flektor_admin_v1.proto`;
+transport mapping and filter-before-verifier are in `hosting/src/transport_impl/engine_service/admin.rs`.
+
+Capability providers use `CapabilityGrpcService::for_listener` when binding a listener: non-loopback
+addresses require a token with at least 64 bytes, while loopback may omit it. The unauthenticated
+`new` constructor is documented for loopback-only use. Worker command payloads are
+not written to stderr, including when `FLEKTOR_GRAPH_NODE_DEBUG` is set; the engine protocol keeps
+its existing wire contract. Evidence: `hosting/src/transport_impl/capability_service.rs`,
+`hosting/src/transport_impl/engine_service.rs`, and `sdk/rust/tests/protocol/grpc.rs`.
+
+Principal fields sent by a client are unverified claims: without an authenticator, the service
+removes them before dispatching an operation. Streams validate sequence continuity, payload limits,
+and checksums before advancing the cursor. The capability bridge preserves the same context
+idempotency key during retries and cancels the provider future when the invocation is cancelled.
+This logic lives in `hosting/src/transport_impl/engine_service.rs`,
+`engine_worker.rs`, `port_bridge.rs`, and `hosting/src/support/host_support/capability_bridge.rs`.
+
+`ControlService/WatchExecution` delivers cursor-based events through the Connect stream and the
+HTTP gateway `GET /control/v1/watch/{execution_id}/{run_id}`. The HTTP route accepts `namespace`,
+`environment`, `node_ids`, and `event_kinds`; `Last-Event-ID` resumes reading after the confirmed
+cursor. The Host serializes `snapshot`, `timeline`, `command`, and `terminal` events as Server-Sent
+Events and converts semantic stream errors into `error` events. Closing the HTTP response cancels
+the consumer subscription.
+
+## Historical archive control
+
+The additive ControlService RPCs `QueryArchive`, `GetArchivedExecution`, and `RestoreArchive` are
+separate from live `QueryExecutions` and snapshot introspection. Their REST routes are
+`POST /control/v1/archive/query`, `POST /control/v1/archive/execution/get`, and
+`POST /control/v1/archive/restore`; Connect JSON maps the same RPC names. Each request names an
+organization, project, and environment scope. The Host requires a verified control identity, then
+the archive authorization port checks `WorkflowRead` for query/detail and `WorkflowControl` for
+restore. The response reports `source=archive`, archive age, and a restore receipt with its command
+ID and duplicate status. Historical event payloads are redacted and returned only after manifest,
+object digest, scope, and engine-semantics checks. Page size is capped at 100 and one detail read is
+capped at 16 MiB. Purge and hold remain explicit exporter operations; this RPC family does not
+publish destructive controls. Owners and focused transport tests are in
+`transport/proto/flektor_control_v1.proto`, `hosting/src/transport_impl/engine_service/control.rs`,
+`hosting/src/transport_impl/engine_service/control/rest.rs`, `hosting/src/transport_impl/connect_json/control_handlers.rs`,
+and `hosting/src/archive_control.rs`.
+
+## Protobuf and JSON scalar rules
+
+Protobuf package names and field numbers are frozen wire contracts. Connect JSON encodes `int64`
+and `uint64` values as decimal strings. A `google.protobuf.Struct` stores JSON numbers as IEEE 754
+double, so represent exact integers only in the ECMAScript safe-integer range; send larger exact
+integers as decimal strings. In a Struct object, an omitted key differs from a key whose value is
+`null`; each operation defines what those values mean. See the [contract bundle policy](../../contracts/1.0.0/README.md#protobuf-compatibility-policy).
+
+The Connect JSON gateway validates each request against the generated protobuf descriptors. It
+accepts canonical lowerCamelCase field names, standard Base64 for `bytes`, enum names, and 64-bit
+integers as decimal strings or safe JSON integers. It rejects unknown fields, alternate casing,
+implicit or incomplete scopes, malformed scalar values, and out-of-range numbers with
+`invalid_argument`. The gateway reuses its authenticated gRPC channel for requests. Host identity,
+authorization, and scope policy remain in the Host service. Sources and focused tests are
+`hosting/src/transport_impl/connect_json/proto_json.rs`, `hosting/src/transport_impl/connect_json.rs`, and
+`hosting/src/transport_impl/connect_json/control_handlers.rs`.
+
+`ControlService/ListTimeline` reads bounded event pages. Its page token binds the cursor to the
+execution, scope, and filters; `nextPageToken` advances through scanned event sequences without
+duplicates, and `availableFrom` reports the retained-history boundary. The configured control-page
+limit applies to each response. The Host and volatile-store tests cover filters and multi-page
+traversal, while the PostgreSQL conformance test reads a journal longer than one page. Sources are
+`hosting/src/embedded_host/control/mod.rs`, `hosting/src/host/product/replay.rs`, and the owning
+store implementations.
+
+## Rust SDK response limits
+
+The Rust SDK uses one private `BoundedBody` reader for unary results, execution snapshots, control
+responses, and error responses when opening an event stream. It counts decoded bytes delivered by
+`reqwest`, checks `Content-Length` early when present, and enforces the configured limit while
+reading chunks. Successful responses default to 8 MiB; non-success responses default to 64 KiB and
+carry a redacted `[truncated]` diagnostic when the body exceeds that budget. A truncated body is
+never parsed as a semantic error envelope. The public `ResponseLimits` type and `HostOptions`
+fields validate successful-response limits from 1–64 MiB and error-body limits from 4–256 KiB.
+
+The Rust SSE client applies the existing 1 MiB budget to each frame. A stream may exceed 1 MiB in
+total when its individual frames fit. Sources and tests: `sdk/rust/src/client/response_limits.rs`,
+`sdk/rust/src/client/mod.rs`, and `apps/loopback/src/config.rs`.
+
+## TypeScript PortBridge server
+
+The Connect PortBridge registrar is owned by `sdk/typescript/packages/client/src/port-bridge-server.ts`
+and exposes invoke, health, capabilities, stream, and blob-transfer RPCs through a structural handler
+interface. Requests pass through the handler authorization boundary; configured bearer verification
+and identity metadata remain in effect. Stream cancellation, credit handling, and wire limits stay
+on the existing protocol path. Blob transfers use `BlobTransferStore` from
+`sdk/typescript/packages/client/src/blob-transfer.ts`, with a 16 MiB transfer ceiling, 64 KiB to
+1 MiB chunk bounds, and a 256 KiB default. The runtime reexports shared wire types and bridge limits
+from contracts. NestJS adapts to this service and keeps its compatibility registrar export; the
+generic SDK Host imports the registrar from client and does not reach NestJS. Evidence: the client
+and NestJS PortBridge tests, `scripts/check-sdk-bundle-graph.ts`, and the peerless ESM package
+consumer in `scripts/check-sdk-tarball.ts`.
+
+## Server transport limits
+
+`ServerTransportLimits` defines the server defaults. The Tonic engine, control, and optional Code
+services cap decoded and encoded messages at `min(max_message_bytes, LimitSet.transport_bytes)`;
+the default is 16 MiB. Each gRPC connection admits at most 128 concurrent requests, HTTP/2 allows
+64 concurrent streams, HTTP/2 keepalive runs every 30 seconds with a 10-second acknowledgement
+timeout, and TCP keepalive is 60 seconds. A blocked socket write or flush closes the connection
+after 30 seconds without progress; each successful write resets that deadline. The deadline is
+attached to socket I/O, so an idle worker stream remains open. `serve_with_options`, the SDK
+`HostServer`, the local SDK Host, and `flektor-engine-host` apply these settings. Tonic reports a
+message that exceeds its configured codec limit as `OUT_OF_RANGE`.
+
+Connect JSON keeps a 16 MiB body limit and applies a total 30-second body-read timeout. Its HTTP/1
+header-read timeout is 10 seconds; HTTP/2 uses the 64-stream and 30/10-second keepalive settings.
+`ConnectJsonOptions::into_router_with_transport_limits` configures body reads, and
+`ConnectJsonServer` applies listener-level settings and the same 30-second stalled-write deadline.
+The SDK `HostServer`, local SDK Host, and `flektor-sdk-gateway` use that server. Graceful Connect
+shutdown drains for at most five seconds by default, then aborts remaining connections and reports
+the timeout. The body timeout is limited to request-body reading; neither it nor the response-write
+deadline imposes a total deadline on a unary handler or long-lived worker stream.
+
+<a id="limitaciones-y-fuentes"></a>
+## Limitations and sources
+
+The protocol is a private operational contract, not an external client SDK within this scope.
+Sources: `transport/{README.md,src,proto/}`, `contracts/1.0.0/proto/`, `hosting/src/`, and
+`engine/core/src/engine_api/service/protocol.rs`.

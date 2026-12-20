@@ -1,0 +1,40 @@
+api_version: "1.0.0"
+workflow:
+  id: builder-parity
+  entry: [start]
+nodes:
+  - id: start
+    operation: core.mapping
+    input: {value: "@event.value"}
+  - id: fork
+    operation: core.mapping
+    input: {}
+  - id: left
+    operation: core.mapping
+    input: {}
+  - id: right
+    operation: core.mapping
+    input: {}
+  - id: join
+    operation: core.mapping
+    input: {}
+  - id: wait
+    operation: core.wait_event
+    input: {eventName: orders.ready, correlationKey: "@event.orderId", timeoutMs: 5000}
+  - id: call
+    operation: core.workflow_call
+    input: {workflowId: child, version: "1.0.0"}
+edges:
+  - from: {node: start, "on": succeeded}
+    to: fork
+  - from: {node: fork, "on": succeeded}
+    to: {all: [left, right]}
+  - from:
+      all:
+        - {node: left, "on": succeeded}
+        - {node: right, "on": succeeded}
+    to: join
+  - from: {node: join, "on": succeeded}
+    to: wait
+  - from: {node: wait, "on": succeeded}
+    to: call

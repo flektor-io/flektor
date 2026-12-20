@@ -1,0 +1,35 @@
+{
+  "replay": {
+    "header": {
+      "schemaVersion": 1,
+      "engineSemantics": "1.0.0",
+      "execution": {
+        "executionId": "execution-1",
+        "runId": "run-0"
+      },
+      "generation": 0,
+      "featureDecisionCatalogDigest": "sha256:ad689c6b4befef9f813477235c622932bb2455720dad9542d311a66dded98055",
+      "featureDecisionSnapshot": {
+        "schemaVersion": 1,
+        "contextFingerprint": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "resolvedAt": "1970-01-01T00:00:00Z",
+        "decisions": [],
+        "fingerprint": "sha256:524b084ddd237c33b2b5a303e240bc7bba3ec87edda842d3010935c7be5cd94a"
+      },
+      "definitionHash": "sha256:definition",
+      "source": "fixture"
+    },
+    "initial": null,
+    "snapshot": {
+      "status": "RUNNING",
+      "variables": {},
+      "state": {},
+      "nodes": {},
+      "metadata": {}
+    },
+    "checkpoints": [],
+    "events": []
+  },
+  "historyComplete": true,
+  "exportedAt": "2026-01-02T03:04:05Z"
+}

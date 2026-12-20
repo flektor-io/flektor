@@ -1,0 +1,84 @@
+name: SDK deployment example
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-deployment-example-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  service-unit-tests:
+    name: Service lifecycle tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.13.0
+      - name: Test HTTP readiness and shutdown behavior
+        run: node --test examples/deployment/typescript-service/test/service.test.mjs
+
+  container-smoke:
+    name: Offline container smoke / ${{ matrix.target }}
+    needs: service-unit-tests
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            platform: linux/amd64
+            runner: ubuntu-24.04
+          - target: aarch64-unknown-linux-gnu
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    env:
+      CARGO_BUILD_JOBS: "1"
+      CARGO_INCREMENTAL: "0"
+      RAYON_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain and Wasm target
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.100.1
+      - uses: ./.github/actions/cargo-tool
+        with:
+          tool: wasm-bindgen-cli
+          version: 0.2.130
+          toolchain: 1.100.1
+      - name: Install Binaryen 133
+        run: |
+          ./scripts/toolchain/install_binaryen.sh "$RUNNER_TEMP/binaryen-133"
+          echo "$RUNNER_TEMP/binaryen-133/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.13.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - name: Build the current SDK package and service runtime asset
+        env:
+          FLEKTOR_FORCE_NATIVE_BUILD: "1"
+          FLEKTOR_SOURCE_REVISION: ${{ github.sha }}
+        run: >-
+          python3 examples/deployment/typescript-service/scripts/prepare-image-artifacts.py
+          --target ${{ matrix.target }}
+      - name: Build the native architecture image
+        run: |
+          docker buildx build \
+            --platform "${{ matrix.platform }}" \
+            --build-arg FLEKTOR_TARGET_TRIPLE="${{ matrix.target }}" \
+            --load \
+            --tag flektor-typescript-service:ci \
+            examples/deployment/typescript-service
+      - name: Run the offline start and SIGTERM drain smoke
+        run: bash examples/deployment/typescript-service/scripts/smoke-container.sh flektor-typescript-service:ci

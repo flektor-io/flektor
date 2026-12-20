@@ -1,0 +1,40 @@
+{
+  "operatorInput": {
+    "connectionProfile": "database:orders",
+    "driverProfile": "postgres",
+    "operation": "query",
+    "statement": "select 7",
+    "statementTimeoutMs": null,
+    "statements": [],
+    "result": {
+      "mode": "inline",
+      "row_format": "jsonl",
+      "max_rows": 100,
+      "max_bytes": 4096
+    }
+  },
+  "capabilityRequest": {
+    "connectionProfile": "database:orders",
+    "driverProfile": "postgres",
+    "operation": "query",
+    "statement": "select 7",
+    "statementTimeoutMs": null,
+    "statements": [],
+    "placeholderStyle": "",
+    "params": [],
+    "parameterSets": [],
+    "result": {
+      "mode": "inline",
+      "row_format": "jsonl",
+      "max_rows": 100,
+      "max_bytes": 4096
+    },
+    "transaction": {
+      "mode": "none",
+      "isolation": null,
+      "readOnly": false
+    },
+    "idempotencyMode": "unsafe"
+  },
+  "generatedFields": ["invocation_id", "effect_key"]
+}

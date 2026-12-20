@@ -1,0 +1,52 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "esnext.disposable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["bun", "node"],
+    "paths": {
+      "@flektor-io/core": ["./packages/core/src/index.ts"],
+      "@flektor-io/core/testing": ["./packages/core/src/testing.ts"],
+      "@flektor-io/code": ["./packages/code/src/index.ts"],
+      "@flektor-io/wasm": ["./packages/wasm/src/index.ts"],
+      "@flektor-io/client": ["./packages/client/src/index.ts"],
+      "@flektor-io/client/code": ["./packages/client/src/code.ts"],
+      "@flektor-io/plugins": ["./packages/plugin-api/src/index.ts"],
+      "@flektor-io/plugin-host": ["./packages/plugin-host/src/index.ts"],
+      "@flektor-io/contracts": ["./packages/contracts/src/index.ts"],
+      "@flektor-io/kernel": ["./packages/kernel/src/index.ts"],
+      "@flektor-io/runtime": ["./packages/runtime/src/index.ts"],
+      "@flektor-io/runtime/adapter-composition": [
+        "./packages/runtime/src/adapter-composition.ts"
+      ],
+      "@flektor-io/runtime/bridge": ["./packages/runtime/src/bridge.ts"],
+      "@flektor-io/runtime/dispatcher": [
+        "./packages/runtime/src/dispatcher.ts"
+      ],
+      "@flektor-io/runtime/execution-backend": [
+        "./packages/runtime/src/execution-backend.ts"
+      ],
+      "@flektor-io/runtime/lifecycle": ["./packages/runtime/src/lifecycle.ts"],
+      "@flektor-io/runtime/rust-port-adapters": [
+        "./packages/runtime/src/rust-port-adapters.ts"
+      ],
+      "@flektor-io/runtime/workflow-registry": [
+        "./packages/runtime/src/workflow-registry.ts"
+      ],
+      "@flektor-io/runtime/testing": ["./packages/runtime/src/testing.ts"],
+      "@flektor-io/nestjs": ["./packages/nestjs/src/index.ts"],
+      "@flektor-io/types": ["./packages/types/src/index.ts"]
+    },
+    "strict": true,
+    "declaration": true,
+    "sourceMap": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "resolveJsonModule": true,
+    "noEmit": true
+  }
+}

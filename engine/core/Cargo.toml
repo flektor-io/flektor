@@ -1,0 +1,118 @@
+[package]
+name = "flektor-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Workflow expressions, validation, planning, and extension contracts for Flektor"
+[lib]
+crate-type = ["rlib", "cdylib"]
+doctest = false
+
+[features]
+default = ["full"]
+full = [
+    "lite-composite",
+    "dep:base64",
+    "dep:chrono-tz",
+    "dep:fasteval",
+    "dep:hashlink",
+    "dep:hmac",
+    "dep:regex",
+    "dep:serde_json",
+    "dep:sha2",
+    "dep:sha3",
+    "dep:blake3",
+    "dep:crc32fast",
+    "dep:percent-encoding",
+    "dep:quick-xml",
+    "dep:subtle",
+    "dep:unicode-normalization",
+    "dep:unicode-segmentation",
+    "dep:url",
+    "dep:uuid",
+    "dep:xxhash-rust",
+    "dep:flektor-contracts",
+    "dep:async-trait",
+    "dep:futures",
+    "dep:chrono",
+    "dep:hex",
+    "dep:smallvec",
+    "dep:thiserror",
+    "dep:tokio",
+]
+decimal = ["full", "dep:ethnum"]
+kernel = ["full"]
+kernel-bindings = ["kernel", "dep:js-sys", "dep:wasm-bindgen"]
+lite = []
+lite-composite = ["lite"]
+metrics = ["full", "dep:metrics"]
+protocol = ["full", "flektor-contracts/protocol"]
+remote-url = ["full", "flektor-contracts/remote-url"]
+yaml = ["full", "flektor-contracts/yaml"]
+
+[dependencies]
+async-trait = { workspace = true, optional = true }
+base64 = { workspace = true, optional = true }
+blake3 = { workspace = true, optional = true }
+chrono = { workspace = true, optional = true }
+chrono-tz = { workspace = true, optional = true }
+crc32fast = { workspace = true, optional = true }
+ethnum = { workspace = true, optional = true }
+fasteval = { workspace = true, optional = true }
+flektor-contracts = { workspace = true, optional = true }
+futures = { workspace = true, optional = true }
+hashlink = { workspace = true, optional = true }
+hex = { workspace = true, optional = true }
+hmac = { workspace = true, optional = true }
+metrics = { workspace = true, optional = true }
+percent-encoding = { workspace = true, optional = true }
+quick-xml = { workspace = true, optional = true }
+regex = { workspace = true, optional = true }
+serde.workspace = true
+serde_json = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+sha3 = { workspace = true, optional = true }
+smallvec = { workspace = true, optional = true }
+subtle = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"], optional = true }
+unicode-normalization = { workspace = true, optional = true }
+unicode-segmentation = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
+js-sys = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+xxhash-rust = { workspace = true, optional = true }
+
+[dev-dependencies]
+chrono.workspace = true
+proptest.workspace = true
+serde_json.workspace = true
+flektor-contracts = { workspace = true, features = ["testing"] }
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { workspace = true, features = ["wasm_js"] }
+getrandom_02 = { workspace = true, features = ["js"] }
+web-time.workspace = true
+uuid = { workspace = true, features = ["js"] }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "kernel_v1"
+path = "tests/kernel_v1.rs"
+required-features = ["kernel"]
+
+[[example]]
+name = "kernel_two_handlers"
+path = "examples/kernel_two_handlers.rs"
+required-features = ["kernel"]
+
+[[example]]
+name = "kernel_benchmark"
+path = "examples/kernel_benchmark.rs"
+required-features = ["kernel"]

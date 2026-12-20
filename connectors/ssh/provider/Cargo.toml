@@ -1,0 +1,56 @@
+[package]
+name = "flektor-connector-ssh-provider"
+version.workspace = true
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/flektor-io/flektor"
+description = "Host-owned SSH and SFTP provider for Flektor"
+publish = false
+[features]
+default = []
+ssh = [
+    "dep:flektor-host",
+    "dep:flektor-host",
+    "dep:flektor-contracts",
+    "dep:flektor-ssh",
+    "dep:russh",
+    "dep:russh-sftp",
+    "dep:sha2",
+    "dep:url",
+    "dep:zeroize",
+]
+[dependencies]
+flektor-plugin-sdk.workspace = true
+async-trait = "0.1"
+flektor-ssh = { workspace = true, features = ["ssh"], optional = true }
+serde.workspace = true
+serde_json = { workspace = true }
+tokio = { workspace = true }
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flektor-host = { workspace = true, optional = true, features = ["external-execution", "plugin-host"] }
+flektor-contracts = { workspace = true, features = ["egress"], optional = true }
+russh = { version = "0.66.1", default-features = false, features = ["ring"], optional = true }
+russh-sftp = { version = "4.0.0", optional = true }
+sha2 = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["time", "net", "io-util", "fs"] }
+url = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
+[dev-dependencies]
+flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "sync", "fs", "process"] }
+rand.workspace = true
+[lints]
+workspace = true
+
+[[bin]]
+name = "flektor-ssh-sidecar"
+path = "src/bin/sidecar.rs"
+required-features = ["ssh"]
+
+
+[[test]]
+name = "promotion"
+path = "tests/promotion.rs"
+required-features = ["ssh"]

@@ -1,0 +1,12 @@
+{
+  "name": "flektor-messages-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/main.ts --target=bun --outdir=dist",
+    "start": "bun dist/main.js"
+  },
+  "dependencies": {
+    "@flektor-io/sdk": "^0.1.0"
+  }
+}

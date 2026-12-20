@@ -1,0 +1,37 @@
+{
+  "id": "eligibility-rules",
+  "version": 1,
+  "values": {
+    "age": 32,
+    "segments": ["employee", "premium"],
+    "status": "active"
+  },
+  "payload": {
+    "format": "flektor.decision-table/v1",
+    "hitPolicy": "unique",
+    "inputs": [
+      {"name": "age", "type": "integer"},
+      {"name": "segments", "type": {"type": "array", "items": "string"}},
+      {"name": "status", "type": "string", "optional": true}
+    ],
+    "outputs": [{"name": "eligible", "type": "boolean"}],
+    "rules": [
+      {
+        "id": "working-age-customer",
+        "when": [
+          {
+            "age": {"gte": 18, "lt": 65},
+            "segments": {"containsAny": ["employee", "premium"]},
+            "status": {"not": {"eq": "suspended"}}
+          },
+          {
+            "age": {"between": [18, 24]},
+            "segments": {"contains": "student"}
+          }
+        ],
+        "then": {"eligible": true}
+      }
+    ],
+    "default": {"eligible": false}
+  }
+}

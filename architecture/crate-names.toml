@@ -1,0 +1,217 @@
+# Workspace package paths and their canonical Cargo names.
+
+[packages."apps/benchmarks/Cargo.toml"]
+path = "apps/benchmarks"
+name = "flektor-app-benchmarks"
+
+[packages."apps/cli/Cargo.toml"]
+path = "apps/cli"
+name = "flektor-app-cli"
+
+[packages."apps/component-runner/Cargo.toml"]
+path = "apps/component-runner"
+name = "flektor-app-component-runner"
+
+[packages."apps/console/Cargo.toml"]
+path = "apps/console"
+name = "flektor-console"
+
+[packages."apps/loopback/Cargo.toml"]
+path = "apps/loopback"
+name = "flektor-app-loopback"
+
+[packages."apps/process-launcher/Cargo.toml"]
+path = "apps/process-launcher"
+name = "flektor-app-process-launcher"
+
+[packages."apps/playground/Cargo.toml"]
+path = "apps/playground"
+name = "flektor-app-playground"
+
+[packages."apps/tests/cluster-tests/Cargo.toml"]
+path = "apps/tests/cluster-tests"
+name = "flektor-app-benchmarks-cluster-tests"
+
+[packages."apps/tests/runtime-loom-tests/Cargo.toml"]
+path = "apps/tests/runtime-loom-tests"
+name = "flektor-app-benchmarks-runtime-loom-tests"
+
+[packages."connectors/cache/Cargo.toml"]
+path = "connectors/cache"
+name = "flektor-connector-cache"
+
+[packages."connectors/cache/provider/Cargo.toml"]
+path = "connectors/cache/provider"
+name = "flektor-connector-cache-provider"
+
+[packages."connectors/data-plane/Cargo.toml"]
+path = "connectors/data-plane"
+name = "flektor-connector-data-plane"
+
+[packages."connectors/data-plane/provider/Cargo.toml"]
+path = "connectors/data-plane/provider"
+name = "flektor-connector-data-plane-provider"
+
+[packages."connectors/data-validation/Cargo.toml"]
+path = "connectors/data-validation"
+name = "flektor-connector-data-validation"
+
+[packages."connectors/data-validation/provider/Cargo.toml"]
+path = "connectors/data-validation/provider"
+name = "flektor-connector-data-validation-provider"
+
+[packages."connectors/dataframe/Cargo.toml"]
+path = "connectors/dataframe"
+name = "flektor-connector-dataframe"
+
+[packages."connectors/dataframe/provider/Cargo.toml"]
+path = "connectors/dataframe/provider"
+name = "flektor-connector-dataframe-provider"
+
+[packages."connectors/decision-table/Cargo.toml"]
+path = "connectors/decision-table"
+name = "flektor-connector-decision-table"
+
+[packages."connectors/decision-table/provider/Cargo.toml"]
+path = "connectors/decision-table/provider"
+name = "flektor-connector-decision-table-provider"
+
+[packages."connectors/docker/Cargo.toml"]
+path = "connectors/docker"
+name = "flektor-connector-docker"
+
+[packages."connectors/docker/provider/Cargo.toml"]
+path = "connectors/docker/provider"
+name = "flektor-connector-docker-provider"
+
+[packages."connectors/http/Cargo.toml"]
+path = "connectors/http"
+name = "flektor-connector-http"
+
+[packages."connectors/http/provider/Cargo.toml"]
+path = "connectors/http/provider"
+name = "flektor-connector-http-provider"
+
+[packages."connectors/kubernetes/Cargo.toml"]
+path = "connectors/kubernetes"
+name = "flektor-connector-kubernetes"
+
+[packages."connectors/kubernetes/provider/Cargo.toml"]
+path = "connectors/kubernetes/provider"
+name = "flektor-connector-kubernetes-provider"
+
+[packages."connectors/messaging/Cargo.toml"]
+path = "connectors/messaging"
+name = "flektor-connector-messaging"
+
+[packages."connectors/messaging/provider/Cargo.toml"]
+path = "connectors/messaging/provider"
+name = "flektor-connector-messaging-provider"
+
+[packages."connectors/python/Cargo.toml"]
+path = "connectors/python"
+name = "flektor-connector-python"
+
+[packages."connectors/python/provider/Cargo.toml"]
+path = "connectors/python/provider"
+name = "flektor-connector-python-provider"
+
+[packages."connectors/reconcile/Cargo.toml"]
+path = "connectors/reconcile"
+name = "flektor-connector-reconcile"
+
+[packages."connectors/reconcile/provider/Cargo.toml"]
+path = "connectors/reconcile/provider"
+name = "flektor-connector-reconcile-provider"
+
+[packages."connectors/s3/Cargo.toml"]
+path = "connectors/s3"
+name = "flektor-connector-s3"
+
+[packages."connectors/s3/provider/Cargo.toml"]
+path = "connectors/s3/provider"
+name = "flektor-connector-s3-provider"
+
+[packages."connectors/shell/Cargo.toml"]
+path = "connectors/shell"
+name = "flektor-connector-shell"
+
+[packages."connectors/shell/provider/Cargo.toml"]
+path = "connectors/shell/provider"
+name = "flektor-connector-shell-provider"
+
+[packages."connectors/sql/Cargo.toml"]
+path = "connectors/sql"
+name = "flektor-connector-sql"
+
+[packages."connectors/sql/provider/Cargo.toml"]
+path = "connectors/sql/provider"
+name = "flektor-connector-sql-provider"
+
+[packages."connectors/ssh/Cargo.toml"]
+path = "connectors/ssh"
+name = "flektor-connector-ssh"
+
+[packages."connectors/ssh/provider/Cargo.toml"]
+path = "connectors/ssh/provider"
+name = "flektor-connector-ssh-provider"
+
+[packages."engine/core/Cargo.toml"]
+path = "engine/core"
+name = "flektor-core"
+
+[packages."engine/host-api/Cargo.toml"]
+path = "engine/host-api"
+name = "flektor-contracts"
+
+[packages."engine/runtime/Cargo.toml"]
+path = "engine/runtime"
+name = "flektor-runtime"
+
+[packages."hosting/Cargo.toml"]
+path = "hosting"
+name = "flektor-host"
+
+[packages."hosting/testkit/Cargo.toml"]
+path = "hosting/testkit"
+name = "flektor-hosting-testkit"
+
+[packages."infrastructure/audit/Cargo.toml"]
+path = "infrastructure/audit"
+name = "flektor-infrastructure-audit"
+
+[packages."infrastructure/control/redis/Cargo.toml"]
+path = "infrastructure/control/redis"
+name = "flektor-infrastructure-control-redis"
+
+[packages."infrastructure/identity/oidc/Cargo.toml"]
+path = "infrastructure/identity/oidc"
+name = "flektor-infrastructure-identity-oidc"
+
+[packages."infrastructure/queue/kafka/Cargo.toml"]
+path = "infrastructure/queue/kafka"
+name = "flektor-infrastructure-queue-kafka"
+
+[packages."infrastructure/secrets/vault/Cargo.toml"]
+path = "infrastructure/secrets/vault"
+name = "flektor-infrastructure-secrets-vault"
+
+[packages."infrastructure/telemetry/Cargo.toml"]
+path = "infrastructure/telemetry"
+name = "flektor-infrastructure-telemetry"
+
+[packages."plugins/api/Cargo.toml"]
+path = "plugins/api"
+name = "flektor-plugin-sdk"
+
+[packages."scripts/operation-catalog/Cargo.toml"]
+path = "scripts/operation-catalog"
+name = "flektor-operation-catalog-exporter"
+
+[packages."sdk/rust/Cargo.toml"]
+path = "sdk/rust"
+name = "flektor-sdk"
+
+[packages."sdk/wasm-authoring/Cargo.toml"]
+path = "sdk/wasm-authoring"
+name = "flektor-sdk-wasm-authoring"

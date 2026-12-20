@@ -1,0 +1,13 @@
+[env]
+RUST_MIN_STACK = { value = "8388608", force = false }
+
+[alias]
+fmt-check = "fmt --all -- --check"
+check-all = "check --workspace --all-targets --all-features --locked"
+clippy-all = "clippy --workspace --all-targets --all-features --locked -- -D warnings"
+test-all = "test --workspace --all-targets --all-features --locked"
+doc-all = "doc --workspace --all-features --no-deps --locked"
+wasm-check = "check -p flektor-sdk-shared-core-wasm --target wasm32-unknown-unknown --release --locked"
+
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=-zstack-size=2097152"]

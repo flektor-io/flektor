@@ -1,0 +1,185 @@
+name: Contracts and generated SDKs
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - ".github/workflows/contracts.yml"
+      - ".github/workflows/compatibility-gates.yml"
+      - "contracts/**"
+      - "engine/host-api/**"
+      - "engine/core/src/application/**"
+      - "extensions/code/**"
+      - "hosting/proto/**"
+      - "plugins/api/**"
+      - "sdk/rust/**"
+      - "sdk/typescript/**"
+      - "sdk/wasm-authoring/**"
+      - "transport/**"
+      - "api/**"
+      - "scripts/sync_generated.sh"
+      - "scripts/internal/check_contracts.sh"
+      - "scripts/internal/check_generated_manifest.py"
+      - "scripts/internal/compatibility_baseline.py"
+      - "scripts/tests/test_compatibility_baseline.py"
+      - "rust-toolchain.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contracts-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    if: github.actor != 'dependabot[bot]'
+    name: Regeneration and SDK checks (${{ matrix.phase }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [checks, typescript]
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/free-disk-space
+      - uses: ./.github/actions/runner-memory
+      - name: Install SASL development headers
+        run: sudo apt-get update && sudo apt-get install --yes libsasl2-dev
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Buf CLI
+        uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
+        with:
+          version: 1.76.0
+          setup_only: true
+          lint: false
+          format: false
+          breaking: false
+          push: false
+          archive: false
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
+      - name: Install verified wasm-bindgen CLI 0.2.130
+        run: |
+          ./scripts/toolchain/install_wasm_bindgen.sh "$RUNNER_TEMP/wasm-bindgen-cli"
+          echo "$RUNNER_TEMP/wasm-bindgen-cli" >> "$GITHUB_PATH"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - name: Install Binaryen wasm-opt 133
+        run: |
+          ./scripts/toolchain/install_binaryen.sh "$RUNNER_TEMP/binaryen-133"
+          echo "$RUNNER_TEMP/binaryen-133/bin" >> "$GITHUB_PATH"
+      - name: Check Protobuf compatibility
+        if: matrix.phase == 'checks'
+        run: ./scripts/check.sh proto-breaking
+      - name: Check cross-version compatibility matrix
+        if: matrix.phase == 'checks'
+        run: cargo test -p flektor-sdk --features protocol,postgres,code,bindings,testing --test compat_matrix --locked
+      - name: Release Cargo build artifacts before regeneration
+        if: matrix.phase == 'checks'
+        run: cargo clean
+      - name: Check sync_generated argument parsing
+        if: matrix.phase == 'checks'
+        run: ./scripts/tests/test_sync_generated.sh
+      - name: Check generated contracts and Wasm artifacts
+        env:
+          FLEKTOR_CONTRACTS_PHASE: ${{ matrix.phase }}
+        run: ./scripts/check.sh contracts --wasm
+      - name: Show memory monitor log
+        if: always()
+        run: tail -n 80 "$MEMORY_MONITOR_LOG" || true
+
+  conformance:
+    name: Node-Rust conformance matrix (${{ matrix.group }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: rust
+            lanes: >-
+              --lane rust-fixtures --lane rust-runtime-config-admin --lane protocol-embedded-host
+              --lane rust-code-workflow-call-fixture --lane rust-worker-protocol-fixture
+              --lane capability-provider-http --lane active-active-ownership --lane facade-rust
+              --lane facade-corpus-coverage
+          - group: playground
+            lanes: >-
+              --lane sdk-rust-playground --lane playground-scenarios
+          - group: typescript
+            lanes: >-
+              --lane typescript-fixtures --lane sdk-typescript-playground --lane wasm-runtime
+              --lane typescript-code-worker-e2e --lane ga-evidence
+              --lane first-party-catalog --lane sdk-capability-matrix --lane facade-corpus-schema
+              --lane facade-typescript
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      RUST_MIN_STACK: "16777216"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/free-disk-space
+      - uses: ./.github/actions/runner-memory
+      - uses: ./.github/actions/allow-user-namespaces
+      - uses: ./.github/actions/delegate-cgroups
+      - name: Install SASL development headers
+        run: sudo apt-get update && sudo apt-get install --yes libsasl2-dev
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
+      - name: Install verified wasm-bindgen CLI 0.2.130
+        run: |
+          ./scripts/toolchain/install_wasm_bindgen.sh "$RUNNER_TEMP/wasm-bindgen-cli"
+          echo "$RUNNER_TEMP/wasm-bindgen-cli" >> "$GITHUB_PATH"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - name: Install Binaryen wasm-opt 133
+        run: |
+          ./scripts/toolchain/install_binaryen.sh "$RUNNER_TEMP/binaryen-133"
+          echo "$RUNNER_TEMP/binaryen-133/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
+      - name: Install verified uv 0.13.8
+        run: |
+          ./scripts/toolchain/install_uv.sh "$RUNNER_TEMP/uv"
+          echo "$RUNNER_TEMP/uv" >> "$GITHUB_PATH"
+      - name: Install PyYAML for the Python script tests
+        run: python3 -m pip install 'PyYAML==6.0.4'
+      - name: Install TypeScript workspace dependencies
+        working-directory: sdk/typescript
+        run: bun install --frozen-lockfile
+      - name: Fetch Cargo dependencies for offline lanes
+        run: cargo fetch --locked
+      - name: Generate Wasm artifacts for the TypeScript lanes
+        if: matrix.group == 'typescript'
+        run: bun run --cwd sdk/typescript generate:wasm
+      - name: Run conformance matrix
+        env:
+          CONFORMANCE_LANES: ${{ matrix.lanes }}
+        shell: bash
+        run: |
+          read -r -a conformance_args <<< "$CONFORMANCE_LANES"
+          ./scripts/check.sh conformance --json "${conformance_args[@]}"
+      - name: Upload conformance results
+        if: failure() && hashFiles('target/conformance/**') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-results-${{ matrix.group }}
+          path: target/conformance/
+          if-no-files-found: error
+      - name: Show memory monitor log
+        if: always()
+        run: tail -n 80 "$MEMORY_MONITOR_LOG" || true

@@ -1,0 +1,132 @@
+name: Fuzzing
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_total_time:
+        description: Seconds of fuzzing per target
+        default: "300"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.event.schedule || github.run_id }}
+  cancel-in-progress: false
+
+env:
+  WEEKLY_CRON: "47 4 * * 0"
+  NIGHTLY_SECONDS: "300"
+  WEEKLY_SECONDS: "1800"
+
+jobs:
+  fuzz:
+    name: Fuzz ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - workflow_json
+          - workflow_yaml
+          - engine_worker_command
+          - engine_requests
+          - connect_json_body
+          - port_bridge_json
+          - plugin_package
+          - decimal_formula
+          - pgoutput_decoder
+          - tier1_regex_json
+          - datetime_pattern
+          - extended_template
+          - extended_csv
+          - extended_xml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install the nightly toolchain used only by the fuzz job
+        run: rustup toolchain install nightly --profile minimal
+      - name: Install cargo-fuzz
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-fuzz
+          version: 0.13.2
+          toolchain: 1.100.1
+      - name: Restore the grown corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/work/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: |
+            fuzz-corpus-${{ matrix.target }}-
+      - name: Select the time budget
+        id: budget
+        run: |
+          if [ "$EVENT_SCHEDULE" = "$WEEKLY_CRON" ]; then
+            seconds="$WEEKLY_SECONDS"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            seconds="${INPUT_SECONDS:-$NIGHTLY_SECONDS}"
+          else
+            seconds="$NIGHTLY_SECONDS"
+          fi
+          echo "seconds=$seconds" >> "$GITHUB_OUTPUT"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          INPUT_SECONDS: ${{ github.event.inputs.max_total_time }}
+      - name: Run the target
+        working-directory: fuzz
+        run: |
+          mkdir -p "work/$TARGET"
+          MAX_LEN=65536
+          if [ "$TARGET" = "decimal_formula" ]; then MAX_LEN=4096; fi
+          if [ "$TARGET" = "pgoutput_decoder" ] || [ "$TARGET" = "tier1_regex_json" ] \
+            || [ "$TARGET" = "decimal_formula" ] \
+            || [ "$TARGET" = "datetime_pattern" ] \
+            || [ "$TARGET" = "extended_template" ] || [ "$TARGET" = "extended_csv" ] \
+            || [ "$TARGET" = "extended_xml" ]; then
+            cargo +nightly fuzz run --no-cfg-fuzzing "$TARGET" "work/$TARGET" "corpus/$TARGET" -- \
+              -max_total_time="$SECONDS_BUDGET" -timeout=10 -rss_limit_mb=2048 -max_len="$MAX_LEN"
+          else
+            cargo +nightly fuzz run "$TARGET" "work/$TARGET" "corpus/$TARGET" -- \
+              -max_total_time="$SECONDS_BUDGET" -timeout=10 -rss_limit_mb=2048 -max_len="$MAX_LEN"
+          fi
+        env:
+          TARGET: ${{ matrix.target }}
+          SECONDS_BUDGET: ${{ steps.budget.outputs.seconds }}
+      - name: Upload crash artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-crashes-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}
+          if-no-files-found: ignore
+      - name: Upload the grown corpus
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-corpus-${{ matrix.target }}
+          path: fuzz/work/${{ matrix.target }}
+          if-no-files-found: ignore
+          retention-days: 14
+
+  alert:
+    name: Open an issue for a fuzzing failure
+    needs: fuzz
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Open the failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Fuzzing found a failure ($(date -u +%F))" \
+            --body "A fuzz target crashed, hung, or exhausted memory: $RUN_URL. Minimize the artifact with cargo fuzz tmin and add it to fuzz/regressions/<target>/."

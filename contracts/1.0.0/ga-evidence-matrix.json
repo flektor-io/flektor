@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": "1.0.0",
+  "errorContractVersion": "1.0.0",
+  "pluginProtocol": "flektor.plugin.v1",
+  "sdkVersions": {
+    "rust": "1.0.0",
+    "typescript": "1.0.0"
+  },
+  "unsupportedCombinations": [
+    {
+      "id": "previous-sdk-current-engine",
+      "status": "unsupported",
+      "reason": "Version 1 has no dual readers or previous SDK and engine pairs."
+    },
+    {
+      "id": "isolated-native-sidecars-outside-linux",
+      "status": "unsupported",
+      "reason": "Production isolated native sidecars require Linux cgroups v2 and Landlock ABI 10."
+    },
+    {
+      "id": "durable-execution-without-postgresql",
+      "status": "unsupported",
+      "reason": "PostgreSQL is the only durable execution backend in Flektor 1.0."
+    }
+  ],
+  "gates": [
+    {
+      "id": 1,
+      "name": "contract-foundation",
+      "evidence": [
+        "contracts/1.0.0/fixtures/authoring-parity.json",
+        "contracts/1.0.0/fixtures/sdk-playground.json"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "extension-foundation",
+      "evidence": [
+        "contracts/1.0.0/first-party-connector-catalog.json",
+        "contracts/1.0.0/fixtures/plugin-protocol.json",
+        "connectors/http/provider/src/lib.rs",
+        "connectors/s3/provider/src/lib.rs"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "distribution-and-security",
+      "evidence": [
+        "contracts/1.0.0/deployment-profiles.json",
+        "hosting/src/support/host_support/deployment.rs"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "sdk-parity",
+      "evidence": [
+        "contracts/1.0.0/sdk-capability-matrix.json",
+        "contracts/1.0.0/fixtures/worker-protocol.json"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "ga-review",
+      "evidence": [
+        "contracts/1.0.0/ga-evidence-matrix.json",
+        "contracts/1.0.0/conformance-matrix.json",
+        "RELEASE.md",
+        "docs/features/28-limitations-and-absent-capabilities.md"
+      ]
+    }
+  ]
+}

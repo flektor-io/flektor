@@ -1,0 +1,33 @@
+[
+  {
+    "position": 0,
+    "key": "exec-1",
+    "schema_version": 1,
+    "value": {
+      "execution_id": "exec-1",
+      "status": "RUNNING"
+    },
+    "stored_digest": "sha256:6fd45e4c08f5da0f88a828afc9c4f879b08a3944426e3804a820bab617a5e396"
+  },
+  {
+    "position": 1,
+    "key": "exec-2",
+    "schema_version": 1,
+    "value": {
+      "execution_id": "exec-2",
+      "status": "FAILED",
+      "secret": "top-secret"
+    },
+    "stored_digest": "sha256:deadbeef"
+  },
+  {
+    "position": 2,
+    "key": "exec-3",
+    "schema_version": 2,
+    "value": {
+      "execution_id": "exec-3",
+      "status": "COMPLETED"
+    },
+    "stored_digest": "sha256:886dcfe5e214dcc5b2090b7f9ab5b4dfb1842851267cc2a1f3a59a7b179afc13"
+  }
+]

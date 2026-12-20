@@ -1,0 +1,31 @@
+{
+  "method": "/flektor.control.v1.ControlService/TakeExecutionResult",
+  "request": {
+    "execution": {
+      "executionId": "compat-execution",
+      "runId": "run-0"
+    },
+    "scope": {
+      "environment": "default",
+      "organization": "local",
+      "project": "default"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "errorEnvelope": null,
+      "errorEnvelopeJson": "",
+      "errorMessage": "",
+      "result": {
+        "compat": true
+      },
+      "resultJson": "eyJjb21wYXQiOnRydWV9",
+      "status": "succeeded",
+      "traceJson": "{\"execution\":{\"executionId\":\"compat-execution\",\"runId\":\"run-0\"},\"workflowId\":\"compat-baseline\",\"workflowVersion\":\"1.0.0\",\"status\":\"succeeded\",\"startedAt\":\"2026-12-08T22:53:42.211534Z\",\"finishedAt\":\"2026-12-08T22:53:42.213222Z\",\"totalDurationMs\":1.688,\"pausedDurationMs\":0.0,\"nodes\":[{\"nodeId\":\"finish\",\"status\":\"succeeded\",\"startedAt\":\"2026-12-08T22:53:42.211534Z\",\"finishedAt\":\"2026-12-08T22:53:42.213222Z\",\"elapsedDurationMs\":1.688,\"queueDurationMs\":1.688,\"executionDurationMs\":0.20925,\"retryDelayMs\":0.0,\"blockedDurationMs\":0.0,\"attempts\":[{\"attempt\":1,\"status\":\"succeeded\",\"startedAt\":\"2026-12-08T22:53:42.213222Z\",\"finishedAt\":\"2026-12-08T22:53:42.213222Z\",\"queueDurationMs\":1.688,\"executionDurationMs\":0.20925,\"retryDelayMs\":null,\"blockedDurationMs\":null}]}],\"edges\":[]}"
+    }
+  },
+  "normalize": [
+    "/response/body/traceJson"
+  ]
+}

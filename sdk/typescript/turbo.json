@@ -1,0 +1,45 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalDependencies": [
+    "packages/client/.generated/contracts/manifest.json",
+    ".generated/wasm/**",
+    ".generated/wasm-kernel/**"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".generated/**"]
+    },
+    "@flektor-io/sdk#build": {
+      "dependsOn": ["^build", "@flektor-io/kernel#build"],
+      "cache": false,
+      "passThroughEnv": [
+        "FLEKTOR_BRIDGE_LIBRARIES",
+        "FLEKTOR_PROCESS_HOSTS",
+        "FLEKTOR_SKIP_NATIVE_BUILD",
+        "FLEKTOR_SOURCE_REVISION"
+      ]
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": [],
+      "env": [
+        "FLEKTOR_CONFORMANCE_ENDPOINT",
+        "FLEKTOR_CONFORMANCE_FIXTURE",
+        "FLEKTOR_CONFORMANCE_TOKEN",
+        "FLEKTOR_REQUIRE_ALL_NATIVE_BRIDGES",
+        "FLEKTOR_REQUIRE_REMOTE_CONFORMANCE",
+        "FLEKTOR_SDK_TARBALL_OFFLINE",
+        "FLEKTOR_SMOKE_PROFILE"
+      ],
+      "passThroughEnv": [
+        "FLEKTOR_NATIVE_RUNTIME_ASSET_DIR",
+        "FLEKTOR_CACHE_DIR"
+      ]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    }
+  }
+}

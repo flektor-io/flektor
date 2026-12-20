@@ -1,0 +1,29 @@
+[package]
+name = "flektor-operation-catalog-exporter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+flektor-core = { workspace = true, features = ["full"] }
+flektor-cache.workspace = true
+flektor-data-plane.workspace = true
+flektor-data-validation.workspace = true
+flektor-dataframe.workspace = true
+flektor-decision-table.workspace = true
+flektor-docker.workspace = true
+flektor-http = { workspace = true, features = ["http"] }
+flektor-kubernetes = { workspace = true, features = ["kubernetes"] }
+flektor-messaging.workspace = true
+flektor-python.workspace = true
+flektor-reconcile.workspace = true
+flektor-s3 = { workspace = true, features = ["s3"] }
+flektor-shell.workspace = true
+flektor-sql.workspace = true
+flektor-ssh = { workspace = true, features = ["ssh"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

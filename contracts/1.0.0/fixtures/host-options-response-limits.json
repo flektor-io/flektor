@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "options": {
+    "responseMaxBytes": {
+      "default": 8388608,
+      "minimum": 1048576,
+      "maximum": 67108864,
+      "valid": [1048576, 8388608, 67108864],
+      "invalid": [0, 1048575, 67108865]
+    },
+    "errorResponseMaxBytes": {
+      "default": 65536,
+      "minimum": 4096,
+      "maximum": 262144,
+      "valid": [4096, 65536, 262144],
+      "invalid": [0, 3072, 262145]
+    }
+  },
+  "invalidFields": [
+    "responseMaxBytes",
+    "errorResponseMaxBytes"
+  ]
+}

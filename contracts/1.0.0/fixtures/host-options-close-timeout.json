@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "option": "closeTimeoutMs",
+  "defaultMs": 30000,
+  "minimumMs": 1,
+  "maximumMs": 300000,
+  "valid": [
+    1,
+    30000,
+    300000
+  ],
+  "invalid": [
+    0,
+    300001
+  ]
+}

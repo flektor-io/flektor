@@ -1,0 +1,105 @@
+[package]
+name = "flektor-connector-messaging-provider"
+version.workspace = true
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/flektor-io/flektor"
+description = "Host-owned messaging provider for Flektor"
+publish = false
+[features]
+default = []
+messaging-kafka = [
+    "dep:base64",
+    "dep:chrono",
+    "dep:flektor-contracts",
+    "flektor-contracts/egress",
+    "dep:futures",
+    "dep:hex",
+    "dep:metrics",
+    "dep:rdkafka",
+    "dep:reqwest",
+    "dep:sasl2-sys",
+    "dep:sha2",
+    "dep:url",
+    "dep:uuid",
+    "dep:zeroize",
+    "flektor-contracts/metrics",
+    "rdkafka/cmake-build",
+    "rdkafka/sasl",
+    "rdkafka/ssl-vendored",
+    "rdkafka/tokio",
+]
+messaging-amqp = [
+    "dep:base64",
+    "dep:chrono",
+    "dep:flektor-contracts",
+    "dep:futures",
+    "dep:hex",
+    "dep:lapin",
+    "dep:sha2",
+    "dep:reqwest",
+    "dep:url",
+    "dep:uuid",
+    "dep:zeroize",
+    "flektor-contracts/egress",
+]
+messaging-sqs = [
+    "dep:base64",
+    "dep:chrono",
+    "dep:flektor-contracts",
+    "dep:futures",
+    "dep:hex",
+    "dep:quick-xml",
+    "dep:reqwest",
+    "dep:sha2",
+    "dep:url",
+    "dep:uuid",
+    "dep:zeroize",
+    "flektor-contracts/egress",
+]
+[dependencies]
+flektor-plugin-sdk.workspace = true
+async-trait = "0.1"
+base64 = { workspace = true, optional = true }
+chrono = { workspace = true, optional = true }
+flektor-messaging = { workspace = true }
+flektor-contracts = { workspace = true, optional = true }
+futures = { workspace = true, optional = true }
+hex = { workspace = true, optional = true }
+lapin = { version = "4.13.0", default-features = false, features = ["rustls", "rustls-webpki-roots-certs", "tokio"], optional = true }
+metrics = { workspace = true, optional = true }
+quick-xml = { workspace = true, features = ["serialize"], optional = true }
+rdkafka = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive"] }
+sha2 = { workspace = true, optional = true }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
+url = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
+[target.'cfg(windows)'.dependencies]
+sasl2-sys = { workspace = true, optional = true }
+[dev-dependencies]
+flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+testcontainers-modules = { version = "0.15.0", features = ["elasticmq", "kafka", "localstack", "rabbitmq"] }
+rustls.workspace = true
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flektor-host = { workspace = true, features = ["plugin-host"] }
+[lints]
+workspace = true
+
+[[test]]
+name = "kafka_conformance"
+required-features = ["messaging-kafka"]
+
+
+[[test]]
+name = "promotion"
+required-features = ["messaging-kafka"]
+
+
+[[bin]]
+name = "flektor-messaging-sidecar"
+path = "src/bin/sidecar.rs"

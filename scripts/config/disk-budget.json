@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "projectBudgetGiB": null,
+  "minFreeGiB": null,
+  "alerts": [
+    0.7,
+    0.85,
+    1.0
+  ],
+  "scratchFinishedRetentionDays": 7,
+  "scratchReportRetentionDays": 30
+}

@@ -1,0 +1,465 @@
+name: Rust quality
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - ".cargo/**"
+      - ".github/actions/**"
+      - ".github/workflows/rust-quality.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "**/Cargo.toml"
+      - "**/*.rs"
+      - "**/*.proto"
+      - "**/*.wit"
+      - "docs/**"
+      - "README.md"
+      - "SECURITY.md"
+      - "scripts/check.sh"
+      - "scripts/config/**"
+      - "scripts/internal/ci_affected.py"
+      - "scripts/internal/compatibility_baseline.py"
+      - "scripts/tests/test_compatibility_baseline.py"
+      - "rust-toolchain.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Cargo change selection
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      full_suite: ${{ steps.selection.outputs.full_suite }}
+      cargo_packages: ${{ steps.selection.outputs.cargo_packages }}
+      docs: ${{ steps.selection.outputs.docs }}
+      docs_only: ${{ steps.selection.outputs.docs_only }}
+      published_sdk: ${{ steps.selection.outputs.published_sdk }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Resolve affected Cargo packages
+        id: selection
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          FULL_SUITE_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-suite') }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$BASE" ]]; then
+            BASE="$(git rev-parse HEAD^)"
+          fi
+          selection_args=(--base "$BASE" --head "$HEAD")
+          if [[ "$EVENT_NAME" != "pull_request" || "$FULL_SUITE_LABEL" == "true" ]]; then
+            selection_args+=(--force-full)
+          fi
+          result="$(python3 scripts/internal/ci_affected.py "${selection_args[@]}")"
+          {
+            echo "full_suite=$(jq -r '.full_suite' <<< "$result")"
+            echo "cargo_packages=$(jq -c '.packages' <<< "$result")"
+            echo "docs=$(jq -r '.docs' <<< "$result")"
+            echo "docs_only=$(jq -r '.docs_only' <<< "$result")"
+            echo "published_sdk=$(jq -r 'if .full_suite then true else (.packages | index("flektor-sdk") != null) end' <<< "$result")"
+          } >> "$GITHUB_OUTPUT"
+          echo "Full suite: $(jq -r '.full_suite' <<< "$result")" >> "$GITHUB_STEP_SUMMARY"
+          echo "Affected Cargo packages: $(jq -r '.packages | join(", ")' <<< "$result")" >> "$GITHUB_STEP_SUMMARY"
+
+  sandbox-enforcement:
+    name: Linux sandbox enforcement
+    needs: changes
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      needs.changes.outputs.full_suite == 'true' ||
+      contains(needs.changes.outputs.cargo_packages, 'flektor-plugin-sdk') ||
+      contains(needs.changes.outputs.cargo_packages, 'flektor-sdk') ||
+      contains(needs.changes.outputs.cargo_packages, 'flektor-host')
+    runs-on: ${{ vars.FLEKTOR_SECURITY_RUNNER_LABEL || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/free-disk-space
+      - uses: ./.github/actions/runner-memory
+      - uses: ./.github/actions/allow-user-namespaces
+      - uses: ./.github/actions/delegate-cgroups
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Probe Linux kernel capabilities
+        run: |
+          set -euo pipefail
+          cargo test -p flektor-plugin-sdk --locked --features security-test-support --test sandbox_linux_kernel_capabilities -- --nocapture | tee "$RUNNER_TEMP/security-kernel-capabilities.txt"
+          cat "$RUNNER_TEMP/security-kernel-capabilities.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: List ignored sandbox enforcement tests
+        run: cargo test -p flektor-plugin-sdk --locked --features sandbox-linux --lib -- --ignored --list | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run ignored sandbox enforcement tests
+        run: cargo test -p flektor-plugin-sdk --locked --features sandbox-linux --lib -- --ignored
+      - name: List multiuser security tests
+        run: cargo test -p flektor-sdk --features plugin-host --locked --test multiuser_fixture -- --list | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run opted-in multiuser security tests
+        env:
+          FLEKTOR_SECURITY_MULTIUSER: "1"
+        run: cargo test -p flektor-sdk --features plugin-host --locked --test multiuser_fixture -- --nocapture
+      - name: Test private sidecar lifecycle as multiple users
+        env:
+          FLEKTOR_SECURITY_MULTIUSER: "1"
+          RUST_TEST_THREADS: "1"
+        run: cargo test -p flektor-sdk --features plugin-host --locked --test sidecar_private_lifecycle -- --nocapture
+      - name: Test GitHub replay fixtures
+        run: cargo test -p flektor-host --features ingress-http,security-test-support --locked --test ingress_http_github
+      - name: Remove leaked security fixture users
+        if: always()
+        run: |
+          set -u
+          while IFS=: read -r account _; do
+            if [[ "$account" == flektor-sec-attacker-* ]]; then
+              sudo pkill -KILL -u "$account" || true
+              sudo userdel --force "$account" || true
+            fi
+          done < <(getent passwd)
+
+  stable:
+    name: Stable validation (${{ matrix.part }})
+    needs: changes
+    if: needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.cargo_packages != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.changes.outputs.full_suite == 'true' && '["static","tests","package"]' || '["static"]') }}
+    env:
+      FLEKTOR_STABLE_PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/free-disk-space
+      - uses: ./.github/actions/runner-memory
+      - uses: ./.github/actions/allow-user-namespaces
+      - uses: ./.github/actions/delegate-cgroups
+      - name: Install SASL development headers
+        run: sudo apt-get update && sudo apt-get install --yes libsasl2-dev
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
+      - name: Install cargo-machete
+        if: needs.changes.outputs.full_suite == 'true' && matrix.part == 'static'
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-machete
+          version: 0.10.1
+          toolchain: 1.100.1
+      - name: Install cargo-hack
+        if: needs.changes.outputs.full_suite == 'true' && matrix.part == 'static'
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-hack
+          version: 0.6.46
+          toolchain: 1.100.1
+      - name: Cache Cargo dependencies and build artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: >-
+            ${{ runner.os }}-rust-1.100.1-${{ matrix.part }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', 'rust-toolchain.toml') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-rust-1.100.1-${{ matrix.part }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', 'rust-toolchain.toml') }}-
+      - name: Run repository validation
+        if: needs.changes.outputs.full_suite == 'true'
+        run: ./scripts/check.sh
+      - name: Run affected package validation
+        if: needs.changes.outputs.full_suite != 'true' && needs.changes.outputs.cargo_packages != '[]'
+        env:
+          CARGO_PACKAGES: ${{ needs.changes.outputs.cargo_packages }}
+          DOCS_CHANGED: ${{ needs.changes.outputs.docs }}
+        run: |
+          set -euo pipefail
+          mapfile -t packages < <(jq -r '.[]' <<< "$CARGO_PACKAGES")
+          args=(affected)
+          if [[ "$DOCS_CHANGED" == "true" ]]; then
+            args+=(--docs)
+          fi
+          args+=("${packages[@]}")
+          ./scripts/check.sh "${args[@]}"
+      - name: Run hostile Wasm isolation suite
+        if: needs.changes.outputs.full_suite == 'true' && matrix.part == 'static'
+        run: sh scripts/tests/test_wasm_guest_fixture.sh
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: needs.changes.outputs.full_suite == 'true' && matrix.part == 'static'
+        with:
+          bun-version: 1.4.5
+      - name: Generate TypeScript contract bindings for the session inventory
+        if: needs.changes.outputs.full_suite == 'true' && matrix.part == 'static'
+        working-directory: sdk/typescript
+        run: |
+          bun install --frozen-lockfile
+          bun run generate
+      - name: Check SDK feature matrix
+        if: needs.changes.outputs.full_suite == 'true' && matrix.part == 'static'
+        run: ./scripts/check.sh sdk-features --skip-no-default
+      - name: Show memory monitor log
+        if: always()
+        run: tail -n 80 "$MEMORY_MONITOR_LOG" || true
+
+  ffi-miri:
+    name: Loopback FFI under Miri
+    needs: changes
+    if: >
+      needs.changes.outputs.full_suite == 'true' ||
+      contains(needs.changes.outputs.cargo_packages, 'flektor-app-loopback')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/free-disk-space
+      - uses: ./.github/actions/runner-memory
+      - name: Install nightly Miri toolchain
+        run: rustup toolchain install nightly --profile minimal --component miri --component rust-src
+      - name: Build the Miri sysroot
+        run: cargo +nightly miri setup
+      - name: Run FFI pointer, buffer, and handle tests under Miri
+        env:
+          CARGO_BUILD_JOBS: "1"
+          CARGO_INCREMENTAL: "0"
+        run: cargo +nightly miri test --locked -p flektor-app-loopback --lib ffi
+      - name: Show memory monitor log
+        if: always()
+        run: tail -n 80 "$MEMORY_MONITOR_LOG" || true
+
+  documentation-only:
+    name: Documentation validation
+    needs: changes
+    if: needs.changes.outputs.full_suite != 'true' && needs.changes.outputs.cargo_packages == '[]' && needs.changes.outputs.docs_only == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check documentation language and links
+        run: ./scripts/check.sh docs
+
+  plugin-isolation-gate:
+    name: Plugin isolation gate
+    needs: changes
+    if: needs.changes.outputs.full_suite == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+      - name: Detect Wasmtime version changes
+        id: wasmtime
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import subprocess
+          import tomllib
+          from pathlib import Path
+
+          base = os.environ.get("BASE_SHA", "")
+          head = os.environ["HEAD_SHA"]
+          changed = False
+          try:
+              if not base or base.startswith("0"):
+                  changed = True
+              else:
+                  changed_paths = subprocess.check_output(
+                      ["git", "diff", "--name-only", base, head, "--", "Cargo.toml", "Cargo.lock"],
+                      text=True,
+                  ).splitlines()
+                  if changed_paths:
+                      previous_manifest = tomllib.loads(
+                          subprocess.check_output(["git", "show", f"{base}:Cargo.toml"], text=True)
+                      )
+                      previous_lock = tomllib.loads(
+                          subprocess.check_output(["git", "show", f"{base}:Cargo.lock"], text=True)
+                      )
+                      current_manifest = tomllib.loads(Path("Cargo.toml").read_text())
+                      current_lock = tomllib.loads(Path("Cargo.lock").read_text())
+                      previous_version = previous_manifest["workspace"]["dependencies"]["wasmtime"]["version"]
+                      current_version = current_manifest["workspace"]["dependencies"]["wasmtime"]["version"]
+                      previous_locked = sorted(
+                          package["version"] for package in previous_lock["package"]
+                          if package["name"] == "wasmtime"
+                      )
+                      current_locked = sorted(
+                          package["version"] for package in current_lock["package"]
+                          if package["name"] == "wasmtime"
+                      )
+                      changed = previous_version != current_version or previous_locked != current_locked
+          except (KeyError, OSError, subprocess.CalledProcessError, tomllib.TOMLDecodeError):
+              changed = True
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"changed={str(changed).lower()}\n")
+          print(f"Wasmtime version changed: {changed}")
+          PY
+      - name: Run hostile Wasm suite
+        if: steps.wasmtime.outputs.changed == 'true'
+        run: sh scripts/tests/test_wasm_guest_fixture.sh
+
+  msrv:
+    name: MSRV (Rust 1.95.0)
+    needs: changes
+    if: needs.changes.outputs.full_suite == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/free-disk-space
+      - uses: ./.github/actions/runner-memory
+      - uses: ./.github/actions/allow-user-namespaces
+      - uses: ./.github/actions/delegate-cgroups
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install SASL development headers
+        run: sudo apt-get update && sudo apt-get install --yes libsasl2-dev
+      - name: Install MSRV toolchain
+        run: rustup toolchain install 1.95.0 --profile minimal --component rustfmt
+      - name: Check and test at the MSRV
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: ./scripts/check.sh msrv
+      - name: Show memory monitor log
+        if: always()
+        run: tail -n 80 "$MEMORY_MONITOR_LOG" || true
+
+  api:
+    name: Public API snapshots
+    needs: changes
+    if: needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.published_sdk == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/free-disk-space
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      # cargo-public-api uses the `nightly` rustdoc JSON renderer, whose output changes between
+      # nightlies (for example `Self` and the `Arc` module path). These snapshots match rustc
+      # 1.99.0-nightly (504869653, 2026-08-03); keep this toolchain aligned with them.
+      - name: Install pinned nightly toolchain for rustdoc JSON
+        run: |
+          rustup toolchain install nightly-2026-08-04 --profile minimal
+          ln -sfn "$HOME/.rustup/toolchains/nightly-2026-08-04-x86_64-unknown-linux-gnu" "$HOME/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu"
+          rustc +nightly --version
+      - name: Install cargo-public-api
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-public-api
+          version: 0.52.0
+          toolchain: 1.100.1
+      - name: Compare public API baselines
+        run: ./scripts/check.sh api
+
+  semver:
+    name: SemVer compatibility
+    needs: changes
+    if: needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.published_sdk == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/free-disk-space
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Install cargo-semver-checks
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-semver-checks
+          version: 0.50.0
+          toolchain: 1.100.1
+      - name: Compare published SDK surface with the compatibility baseline
+        env:
+          FLEKTOR_SEMVER_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: ./scripts/check.sh semver
+
+  published-sdk-manifests:
+    name: Published SDK manifests and clean consumers
+    needs: changes
+    if: needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.published_sdk == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/free-disk-space
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain and Clippy
+        run: rustup toolchain install 1.100.1 --profile minimal --component clippy
+      - name: Install pinned nightly for minimal versions
+        run: rustup toolchain install nightly-2026-10-03 --profile minimal
+      - name: Check published SDK profiles and packaged consumers
+        run: ./scripts/check.sh published-sdk
+
+  coverage:
+    name: Core blocking and workspace informational coverage
+    needs: changes
+    if: needs.changes.outputs.full_suite == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/free-disk-space
+      - uses: ./.github/actions/runner-memory
+      - uses: ./.github/actions/allow-user-namespaces
+      - uses: ./.github/actions/delegate-cgroups
+      - name: Install SASL development headers
+        run: sudo apt-get update && sudo apt-get install --yes libsasl2-dev
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal --component clippy --component llvm-tools-preview
+      - name: Install cargo-llvm-cov
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-llvm-cov
+          version: 0.9.0
+          toolchain: 1.100.1
+      - name: Generate workspace coverage report
+        continue-on-error: true
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: ./scripts/check.sh coverage
+      - name: Enforce core ring coverage
+        if: always()
+        run: >-
+          python3 scripts/internal/check_coverage_threshold.py
+          --report target/coverage/coverage.json
+          --targets scripts/config/coverage-core-targets.json
+      - name: Upload coverage reports
+        if: always() && hashFiles('target/coverage/**') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-coverage
+          path: target/coverage/
+          if-no-files-found: error
+      - name: Show memory monitor log
+        if: always()
+        run: tail -n 80 "$MEMORY_MONITOR_LOG" || true

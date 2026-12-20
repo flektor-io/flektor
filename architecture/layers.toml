@@ -1,0 +1,364 @@
+# Canonical source and Cargo package owners. Package edges follow the declared Cargo graph.
+
+[layers.apps]
+source_paths = ["apps/benchmarks/benches", "apps/cli/src", "apps/cli/tests", "apps/component-runner/src", "apps/loopback/benches", "apps/loopback/src", "apps/loopback/tests", "apps/playground/src", "apps/playground/tests", "apps/tests/cluster-tests/src", "apps/tests/cluster-tests/tests", "apps/tests/runtime-loom-tests/src"]
+package_paths = ["apps/benchmarks", "apps/cli", "apps/component-runner", "apps/loopback", "apps/playground", "apps/tests/cluster-tests", "apps/tests/runtime-loom-tests"]
+may_depend_on = ["connector_cache_provider", "connector_data_plane_provider", "connector_data_validation", "connector_dataframe_provider", "connector_decision_table", "connector_http", "connector_http_provider", "connector_messaging_provider", "connector_python", "connector_python_provider", "connector_s3_provider", "connector_sql", "connector_sql_provider", "engine_contracts", "engine_core", "engine_runtime", "hosting", "hosting_testkit", "infrastructure_control_redis", "infrastructure_identity_oidc", "infrastructure_queue_kafka", "infrastructure_telemetry", "plugins_api", "sdk_rust", "vendor_rdkafka"]
+
+[layers.apps_console]
+source_paths = ["apps/console/src"]
+package_paths = ["apps/console"]
+may_depend_on = ["engine_contracts", "hosting"]
+
+[layers.connector_cache]
+source_paths = ["connectors/cache/src"]
+package_paths = ["connectors/cache"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_cache_provider]
+source_paths = ["connectors/cache/provider/src"]
+package_paths = ["connectors/cache/provider"]
+may_depend_on = ["connector_cache", "engine_contracts", "hosting", "hosting_testkit", "plugins_api"]
+
+[layers.connector_data_plane]
+source_paths = ["connectors/data-plane/src"]
+package_paths = ["connectors/data-plane"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_data_plane_provider]
+source_paths = ["connectors/data-plane/provider/src"]
+package_paths = ["connectors/data-plane/provider"]
+may_depend_on = ["connector_data_plane", "engine_contracts", "hosting", "hosting_testkit", "plugins_api"]
+
+[layers.connector_data_validation]
+source_paths = ["connectors/data-validation/src"]
+package_paths = ["connectors/data-validation"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_data_validation_provider]
+source_paths = ["connectors/data-validation/provider/src"]
+package_paths = ["connectors/data-validation/provider"]
+may_depend_on = ["connector_data_validation", "hosting"]
+
+[layers.connector_dataframe]
+source_paths = ["connectors/dataframe/src"]
+package_paths = ["connectors/dataframe"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_dataframe_provider]
+source_paths = ["connectors/dataframe/provider/src"]
+package_paths = ["connectors/dataframe/provider"]
+may_depend_on = ["connector_dataframe", "hosting", "hosting_testkit", "plugins_api"]
+
+[layers.connector_decision_table]
+source_paths = ["connectors/decision-table/src"]
+package_paths = ["connectors/decision-table"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_decision_table_provider]
+source_paths = ["connectors/decision-table/provider/src"]
+package_paths = ["connectors/decision-table/provider"]
+may_depend_on = ["connector_decision_table", "hosting"]
+
+[layers.connector_docker]
+source_paths = ["connectors/docker/src"]
+package_paths = ["connectors/docker"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_docker_provider]
+source_paths = ["connectors/docker/provider/src"]
+package_paths = ["connectors/docker/provider"]
+may_depend_on = ["connector_docker", "hosting", "hosting_testkit", "plugins_api"]
+
+[layers.connector_http]
+source_paths = ["connectors/http/src"]
+package_paths = ["connectors/http"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_http_provider]
+source_paths = ["connectors/http/provider/src"]
+package_paths = ["connectors/http/provider"]
+may_depend_on = ["connector_http", "engine_contracts", "hosting", "hosting_testkit", "plugins_api"]
+
+[layers.connector_kubernetes]
+source_paths = ["connectors/kubernetes/src"]
+package_paths = ["connectors/kubernetes"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_kubernetes_provider]
+source_paths = ["connectors/kubernetes/provider/src"]
+package_paths = ["connectors/kubernetes/provider"]
+may_depend_on = ["connector_kubernetes", "engine_contracts", "hosting", "hosting_testkit", "plugins_api"]
+
+[layers.connector_messaging]
+source_paths = ["connectors/messaging/src"]
+package_paths = ["connectors/messaging"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_messaging_provider]
+source_paths = ["connectors/messaging/provider/src"]
+package_paths = ["connectors/messaging/provider"]
+may_depend_on = ["connector_messaging", "engine_contracts", "hosting", "hosting_testkit", "plugins_api", "vendor_rdkafka"]
+
+[layers.connector_python]
+source_paths = ["connectors/python/src"]
+package_paths = ["connectors/python"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_python_provider]
+source_paths = ["connectors/python/provider/src"]
+package_paths = ["connectors/python/provider"]
+may_depend_on = ["connector_python", "hosting", "hosting_testkit", "plugins_api"]
+
+[layers.connector_reconcile]
+source_paths = ["connectors/reconcile/src"]
+package_paths = ["connectors/reconcile"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_reconcile_provider]
+source_paths = ["connectors/reconcile/provider/src"]
+package_paths = ["connectors/reconcile/provider"]
+may_depend_on = ["connector_reconcile", "hosting"]
+
+[layers.connector_s3]
+source_paths = ["connectors/s3/src"]
+package_paths = ["connectors/s3"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_s3_provider]
+source_paths = ["connectors/s3/provider/src"]
+package_paths = ["connectors/s3/provider"]
+may_depend_on = ["connector_s3", "engine_contracts", "hosting", "hosting_testkit", "plugins_api"]
+
+[layers.connector_shell]
+source_paths = ["connectors/shell/src"]
+package_paths = ["connectors/shell"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_shell_provider]
+source_paths = ["connectors/shell/provider/src"]
+package_paths = ["connectors/shell/provider"]
+may_depend_on = ["connector_shell", "hosting", "hosting_testkit", "plugins_api"]
+
+[layers.connector_sql]
+source_paths = ["connectors/sql/src"]
+package_paths = ["connectors/sql"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_sql_provider]
+source_paths = ["connectors/sql/provider/src"]
+package_paths = ["connectors/sql/provider"]
+may_depend_on = ["connector_sql", "engine_contracts", "hosting", "hosting_testkit", "plugins_api"]
+
+[layers.connector_ssh]
+source_paths = ["connectors/ssh/src"]
+package_paths = ["connectors/ssh"]
+may_depend_on = ["plugins_api"]
+
+[layers.connector_ssh_provider]
+source_paths = ["connectors/ssh/provider/src"]
+package_paths = ["connectors/ssh/provider"]
+may_depend_on = ["connector_ssh", "engine_contracts", "hosting", "hosting_testkit", "plugins_api"]
+
+[layers.engine_contracts]
+source_paths = ["engine/host-api/src"]
+package_paths = ["engine/host-api"]
+may_depend_on = ["plugins_api"]
+
+[layers.engine_core]
+source_paths = ["engine/core/src"]
+package_paths = ["engine/core"]
+may_depend_on = ["engine_contracts"]
+
+[layers.engine_runtime]
+source_paths = ["engine/runtime/src"]
+package_paths = ["engine/runtime"]
+may_depend_on = ["engine_contracts", "engine_core", "plugins_api"]
+
+[layers.hosting]
+source_paths = ["hosting/src"]
+package_paths = ["hosting"]
+may_depend_on = ["engine_contracts", "engine_core", "engine_runtime", "plugins_api"]
+
+[layers.hosting_testkit]
+source_paths = ["hosting/testkit/src"]
+package_paths = ["hosting/testkit"]
+may_depend_on = ["plugins_api"]
+
+[layers.infrastructure_audit]
+source_paths = ["infrastructure/audit/src"]
+package_paths = ["infrastructure/audit"]
+may_depend_on = ["engine_contracts", "engine_runtime", "hosting", "plugins_api"]
+
+[layers.infrastructure_control_redis]
+source_paths = ["infrastructure/control/redis/src"]
+package_paths = ["infrastructure/control/redis"]
+may_depend_on = ["engine_contracts", "plugins_api"]
+
+[layers.infrastructure_identity_oidc]
+source_paths = ["infrastructure/identity/oidc/src"]
+package_paths = ["infrastructure/identity/oidc"]
+may_depend_on = ["engine_contracts"]
+
+[layers.infrastructure_queue_kafka]
+source_paths = ["infrastructure/queue/kafka/src"]
+package_paths = ["infrastructure/queue/kafka"]
+may_depend_on = ["engine_contracts", "hosting", "plugins_api", "vendor_rdkafka"]
+
+[layers.infrastructure_secrets_vault]
+source_paths = ["infrastructure/secrets/vault/src"]
+package_paths = ["infrastructure/secrets/vault"]
+may_depend_on = ["engine_contracts"]
+
+[layers.infrastructure_telemetry]
+source_paths = ["infrastructure/telemetry/src"]
+package_paths = ["infrastructure/telemetry"]
+may_depend_on = ["engine_contracts"]
+
+[layers.plugins_api]
+source_paths = ["plugins/api/src"]
+package_paths = ["plugins/api"]
+may_depend_on = []
+
+[layers.process_launcher]
+source_paths = ["apps/process-launcher/src"]
+package_paths = ["apps/process-launcher"]
+may_depend_on = []
+
+[layers.repository_tools]
+source_paths = ["scripts/operation-catalog/src"]
+package_paths = ["scripts/operation-catalog"]
+may_depend_on = ["connector_cache", "connector_data_plane", "connector_data_validation", "connector_dataframe", "connector_decision_table", "connector_docker", "connector_http", "connector_kubernetes", "connector_messaging", "connector_python", "connector_reconcile", "connector_s3", "connector_shell", "connector_sql", "connector_ssh", "engine_core"]
+
+[layers.sdk_rust]
+source_paths = ["sdk/rust/src"]
+package_paths = ["sdk/rust"]
+may_depend_on = ["engine_contracts", "engine_core", "engine_runtime", "hosting", "plugins_api"]
+
+[layers.sdk_wasm_authoring]
+source_paths = ["sdk/wasm-authoring/src"]
+package_paths = ["sdk/wasm-authoring"]
+# The private bindings use the shared schema validator and catalog contracts directly.
+may_depend_on = ["connector_decision_table", "engine_contracts", "engine_core", "sdk_rust"]
+
+[layers.vendor_rdkafka]
+source_paths = ["connectors/messaging/provider/vendor/rdkafka/src"]
+package_paths = ["connectors/messaging/provider/vendor/rdkafka"]
+may_depend_on = []
+
+[groups]
+connectors = ["connector_cache", "connector_data_plane", "connector_data_validation", "connector_dataframe", "connector_decision_table", "connector_docker", "connector_http", "connector_kubernetes", "connector_messaging", "connector_python", "connector_reconcile", "connector_s3", "connector_shell", "connector_sql", "connector_ssh"]
+providers = ["connector_cache_provider", "connector_data_plane_provider", "connector_data_validation_provider", "connector_dataframe_provider", "connector_decision_table_provider", "connector_docker_provider", "connector_http_provider", "connector_kubernetes_provider", "connector_messaging_provider", "connector_python_provider", "connector_reconcile_provider", "connector_s3_provider", "connector_shell_provider", "connector_sql_provider", "connector_ssh_provider"]
+infrastructure = ["infrastructure_audit", "infrastructure_control_redis", "infrastructure_identity_oidc", "infrastructure_queue_kafka", "infrastructure_secrets_vault", "infrastructure_telemetry"]
+
+[module_roots]
+adapters = "engine_runtime"
+application = "engine_core"
+audit = "infrastructure_audit"
+authoring = "sdk_rust"
+authoring_semantic = "sdk_rust"
+bindings = "sdk_rust"
+cabi = "sdk_rust"
+cache = "connector_cache"
+client = ["sdk_rust", "vendor_rdkafka"]
+code = "hosting"
+code_contracts = "hosting"
+code_host = "hosting"
+code_manifest = "hosting"
+code_runtime = "hosting"
+conformance = "sdk_rust"
+contracts = "engine_contracts"
+control_redis = "infrastructure_control_redis"
+core_runtime = "engine_runtime"
+data_plane = "connector_data_plane"
+data_validation = "connector_data_validation"
+dataframe = "connector_dataframe"
+decision_table = "connector_decision_table"
+docker = "connector_docker"
+domain = "engine_contracts"
+domain_owner = "engine_contracts"
+engine_api = "engine_core"
+engine_core = "engine_core"
+explain = "sdk_rust"
+expressions = "engine_core"
+flektor_contracts = "engine_contracts"
+flektor_core = "engine_core"
+flektor_extension_api = "engine_core"
+flektor_plugin_api = "plugins_api"
+flektor_runtime = "engine_runtime"
+fuzzing = "sdk_rust"
+host = "hosting"
+host_support = "hosting"
+hosting = "hosting"
+hosting_support = "hosting"
+http = "connector_http"
+identity_oidc = "infrastructure_identity_oidc"
+json_schema = "plugins_api"
+kubernetes = "connector_kubernetes"
+messaging = "connector_messaging"
+plugin_api = "plugins_api"
+plugin_host = "hosting"
+plugin_manager = "hosting"
+plugin_runtime = "hosting"
+plugin_sandbox_linux = "plugins_api"
+plugins = ["hosting", "plugins_api", "sdk_rust"]
+ports = "engine_contracts"
+ports_owner = "engine_contracts"
+prelude = "sdk_rust"
+protocol_impl = "hosting"
+provider_aws_s3 = "connector_s3_provider"
+provider_cache = "connector_cache_provider"
+provider_data_plane = "connector_data_plane_provider"
+provider_data_validation = "connector_data_validation_provider"
+provider_dataframe = "connector_dataframe_provider"
+provider_decision_table = "connector_decision_table_provider"
+provider_docker = "connector_docker_provider"
+provider_fault_kit = "hosting_testkit"
+provider_http = "connector_http_provider"
+provider_kubernetes = "connector_kubernetes_provider"
+provider_messaging = "connector_messaging_provider"
+provider_python = "connector_python_provider"
+provider_reconcile = "connector_reconcile_provider"
+provider_shell = "connector_shell_provider"
+provider_sql = "connector_sql_provider"
+provider_ssh = "connector_ssh_provider"
+python = "sdk_rust"
+python_connector = "connector_python"
+reconcile = "connector_reconcile"
+runtime = "sdk_rust"
+s3 = "connector_s3"
+secret_env = "hosting"
+secret_file = "hosting"
+secret_vault = "infrastructure_secrets_vault"
+shared_core = "hosting"
+shell = "connector_shell"
+sql = "connector_sql"
+ssh = "connector_ssh"
+telemetry_export = "infrastructure_telemetry"
+testing = "sdk_rust"
+testing_adapters = "sdk_rust"
+testkit = "sdk_rust"
+transport = "hosting"
+vault_client = "infrastructure_secrets_vault"
+wasm_binding = "sdk_rust"
+workflow_ref = "engine_contracts"
+
+[exceptions.playground_console_console-cli-parity_test]
+from = "apps"
+to = "apps_console"
+source_prefix = "apps/playground"
+reason = "The Playground's Console parity integration is an explicit cross-product edge."
+
+[exceptions.hosting_provider_fault_fixtures_test]
+from = "hosting"
+to = "hosting_testkit"
+source_prefix = "hosting"
+dependency_kind = "dev"
+reason = "Host integration tests use the shared provider fault fixtures; production Host code does not."
+
+[exceptions.process_launcher_loopback_integration_test]
+from = "process_launcher"
+to = "apps"
+source_prefix = "apps/process-launcher"
+dependency_kind = "dev"
+reason = "The launcher integration test starts the real loopback Host; the production launcher only loads its adjacent shared library."

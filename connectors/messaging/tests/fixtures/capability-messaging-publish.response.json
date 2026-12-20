@@ -1,0 +1,16 @@
+{
+  "capabilityResponse": {
+    "topic": "orders.created",
+    "partition": 0,
+    "offset": 7,
+    "timestampMs": 1700000000000,
+    "effectKey": "fx:v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "operatorOutput": {
+    "topic": "orders.created",
+    "partition": 0,
+    "offset": 7,
+    "timestampMs": 1700000000000,
+    "effectKey": "fx:v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

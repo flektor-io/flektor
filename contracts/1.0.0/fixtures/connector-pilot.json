@@ -1,0 +1,20 @@
+{
+  "apiVersion": "1.0.0",
+  "workflow": {
+    "id": "connector-pilot",
+    "entry": ["validate"]
+  },
+  "nodes": [
+    {
+      "id": "validate",
+      "operation": "FLEKTOR.DATA:VALIDATE",
+      "input": {
+        "value": { "orderId": "order-123" },
+        "schema": {
+          "type": "object",
+          "required": ["orderId"]
+        }
+      }
+    }
+  ]
+}

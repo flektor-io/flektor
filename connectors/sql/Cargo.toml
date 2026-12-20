@@ -1,0 +1,20 @@
+[package]
+name = "flektor-connector-sql"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Provider-neutral SQL connector for Flektor"
+publish = false
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+flektor-plugin-sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true

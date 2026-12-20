@@ -1,0 +1,888 @@
+{
+  "schemaVersion": 1,
+  "toleranceRatio": 0.02,
+  "baselineRevision": "f4246627814961b804b125583aba2eec001d1635",
+  "baselineStatus": "active-mixed-measured-and-hard-ceilings",
+  "artifacts": {
+    "bridge/aarch64-apple-darwin/universal": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "strippedBytes": 54525952,
+        "gzipBytes": 25165824,
+        "assetBytes": 56623104,
+        "assetGzipBytes": 25165824
+      }
+    },
+    "bridge/x86_64-unknown-linux-gnu/universal": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "strippedBytes": 134217728,
+        "gzipBytes": 67108864,
+        "assetBytes": 134217728,
+        "assetGzipBytes": 67108864
+      }
+    },
+    "bridge/aarch64-unknown-linux-gnu/universal": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "strippedBytes": 134217728,
+        "gzipBytes": 67108864,
+        "assetBytes": 134217728,
+        "assetGzipBytes": 67108864
+      }
+    },
+    "bridge/x86_64-unknown-linux-musl/universal": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "strippedBytes": 134217728,
+        "gzipBytes": 67108864,
+        "assetBytes": 134217728,
+        "assetGzipBytes": 67108864
+      }
+    },
+    "bridge/aarch64-unknown-linux-musl/universal": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "strippedBytes": 134217728,
+        "gzipBytes": 67108864,
+        "assetBytes": 134217728,
+        "assetGzipBytes": 67108864
+      }
+    },
+    "bridge/x86_64-pc-windows-msvc/universal": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "strippedBytes": 134217728,
+        "gzipBytes": 67108864,
+        "assetBytes": 134217728,
+        "assetGzipBytes": 67108864
+      }
+    },
+    "wasm/sdk": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "bytes": 5242880,
+        "gzipBytes": 1835008,
+        "brotliBytes": 1310720
+      }
+    },
+    "wasm/kernel": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "bytes": 5767168,
+        "gzipBytes": 1835008,
+        "brotliBytes": 1310720
+      }
+    },
+    "rust/flektor-contracts": {
+      "mode": "measured",
+      "limitsBytes": {
+        "tarballBytes": null
+      }
+    },
+    "rust/flektor-core": {
+      "mode": "measured",
+      "limitsBytes": {
+        "tarballBytes": null
+      }
+    },
+    "rust/flektor-runtime": {
+      "mode": "measured",
+      "limitsBytes": {
+        "tarballBytes": null
+      }
+    },
+    "rust/flektor-host": {
+      "mode": "measured",
+      "limitsBytes": {
+        "tarballBytes": null
+      }
+    },
+    "rust/flektor-sdk": {
+      "mode": "measured",
+      "limitsBytes": {
+        "tarballBytes": 3349193
+      }
+    },
+    "rust/flektor-plugin-sdk": {
+      "mode": "measured",
+      "limitsBytes": {
+        "tarballBytes": 96476
+      }
+    },
+    "npm/@flektor-io/sdk": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "tarballBytes": 6291456
+      }
+    },
+    "npm/@flektor-io/runtime-darwin-arm64": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "tarballBytes": 20971520
+      }
+    },
+    "npm/@flektor-io/runtime-linux-x64-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "tarballBytes": 20971520
+      }
+    },
+    "npm/@flektor-io/runtime-linux-arm64-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "tarballBytes": 20971520
+      }
+    },
+    "npm/@flektor-io/runtime-linux-x64-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "tarballBytes": 20971520
+      }
+    },
+    "npm/@flektor-io/runtime-linux-arm64-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "tarballBytes": 20971520
+      }
+    },
+    "npm/@flektor-io/runtime-win32-x64-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "tarballBytes": 20971520
+      }
+    },
+    "cli/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 268435456
+      }
+    },
+    "cli/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 268435456
+      }
+    },
+    "cli/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 268435456
+      }
+    },
+    "cli/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 268435456
+      }
+    },
+    "cli/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 268435456
+      }
+    },
+    "cli/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 268435456
+      }
+    },
+    "plugin/flektor-http/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-http/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-http/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-http/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-http/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-http/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-s3/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-s3/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-s3/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-s3/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-s3/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-s3/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-sql/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-sql/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-sql/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-sql/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-sql/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-sql/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-shell/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-shell/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-docker/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-docker/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-docker/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-docker/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-kubernetes/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-kubernetes/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-kubernetes/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-kubernetes/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-kubernetes/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-kubernetes/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-ssh/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-ssh/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-ssh/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-ssh/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-ssh/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-ssh/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-python/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-python/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-python/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-python/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-python/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-python/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-dataframe/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-dataframe/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-dataframe/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-dataframe/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-dataframe/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-dataframe/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-validation/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-validation/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-validation/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-validation/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-validation/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-validation/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-decision-table/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-decision-table/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-decision-table/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-decision-table/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-decision-table/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-decision-table/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-reconcile/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-reconcile/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-reconcile/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-reconcile/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-reconcile/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-reconcile/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-messaging/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-messaging/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-messaging/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-messaging/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-messaging/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-messaging/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-cache/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-cache/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-cache/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-cache/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-cache/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-cache/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-plane/x86_64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-plane/aarch64-apple-darwin": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-plane/x86_64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-plane/aarch64-unknown-linux-gnu": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-plane/x86_64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-plane/aarch64-pc-windows-msvc": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "cli/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 268435456
+      }
+    },
+    "cli/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 268435456
+      }
+    },
+    "plugin/flektor-http/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-http/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-s3/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-s3/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-sql/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-sql/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-shell/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-shell/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-docker/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-docker/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-kubernetes/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-kubernetes/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-ssh/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-ssh/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-python/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-python/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-dataframe/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-dataframe/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-validation/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-validation/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-decision-table/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-decision-table/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-reconcile/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-reconcile/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-messaging/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-messaging/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-cache/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-cache/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-plane/x86_64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    },
+    "plugin/flektor-data-plane/aarch64-unknown-linux-musl": {
+      "mode": "hard-ceiling",
+      "limitsBytes": {
+        "archiveBytes": 67108864
+      }
+    }
+  }
+}

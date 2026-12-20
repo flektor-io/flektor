@@ -1,0 +1,24 @@
+{
+  "operatorInput": {
+    "command": "printf",
+    "args": [
+      "hello"
+    ],
+    "timeoutMs": 1000,
+    "maxOutputBytes": 32,
+    "workingDirectory": null,
+    "environment": {},
+    "secretEnvironment": {}
+  },
+  "capabilityRequest": {
+    "command": "printf",
+    "args": [
+      "hello"
+    ],
+    "timeoutMs": 1000,
+    "maxOutputBytes": 32,
+    "environment": {},
+    "secretEnvironment": {}
+  },
+  "generatedFields": []
+}

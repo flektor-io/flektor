@@ -1,0 +1,326 @@
+{
+  "formatVersion": 1,
+  "rules": [
+    {
+      "class": "docs",
+      "prefixes": [
+        "docs/",
+        "*.md"
+      ],
+      "commands": {
+        "tier2": [
+          "./scripts/check.sh docs"
+        ]
+      }
+    },
+    {
+      "class": "scripts",
+      "prefixes": [
+        "scripts/",
+        ".github/"
+      ],
+      "fullSuite": true,
+      "sensitive": [
+        "repository-validation-policy"
+      ]
+    },
+    {
+      "class": "global-manifest",
+      "prefixes": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "rust-toolchain.toml",
+        ".cargo/",
+        "deny.toml"
+      ],
+      "fullSuite": true,
+      "sensitive": [
+        "workspace-dependencies",
+        "toolchain-policy"
+      ]
+    },
+    {
+      "class": "contract",
+      "prefixes": [
+        "contracts/",
+        "transport/proto/",
+        "plugins/host/proto/"
+      ],
+      "fullSuite": true,
+      "sensitive": [
+        "wire-compatibility",
+        "canonical-digests"
+      ]
+    },
+    {
+      "class": "generated",
+      "prefixes": [
+        "sdk/metadata/generated/",
+        "api/public-api/"
+      ],
+      "commands": {
+        "tier2": [
+          "./scripts/sync_generated.sh --check"
+        ],
+        "tier3": [
+          "./scripts/check.sh generated"
+        ]
+      },
+      "sensitive": [
+        "generated-contract-artifacts"
+      ]
+    },
+    {
+      "class": "persisted-state",
+      "prefixes": [
+        "engine/host-api/src/domain/state/",
+        "engine/host-api/src/ports/execution/",
+        "hosting/src/migrations/",
+        "hosting/src/storage_postgres_implementation/migrations.rs"
+      ],
+      "commands": {
+        "tier2": [
+          "cargo test -p {test_owner} --lib --locked <filter>"
+        ],
+        "tier3": [
+          "./scripts/check.sh api",
+          "./scripts/check.sh conformance"
+        ]
+      },
+      "sensitive": [
+        "persisted-state",
+        "journal-replay",
+        "canonical-hashing"
+      ],
+      "conditionalCommands": [
+        {
+          "tier": "tier2",
+          "whenPackages": [
+            "flektor-host"
+          ],
+          "command": "cargo test -p flektor-host --features postgres --test postgres --locked <filter>",
+          "requirement": "Docker is required for PostgreSQL-backed tests."
+        }
+      ]
+    },
+    {
+      "class": "public-contract-package",
+      "prefixes": [
+        "engine/host-api/"
+      ],
+      "commands": {
+        "tier1": [
+          "./scripts/check.sh fast flektor-contracts"
+        ],
+        "tier2": [
+          "cargo test -p flektor-contracts --lib --locked <filter>"
+        ],
+        "tier3": [
+          "./scripts/check.sh api",
+          "./scripts/check.sh contracts",
+          "./scripts/check.sh semver"
+        ]
+      },
+      "sensitive": [
+        "published-api",
+        "wire-compatibility",
+        "canonical-digests"
+      ],
+      "shadowedBy": [
+        {
+          "class": "persisted-state",
+          "prefix": "engine/host-api/src/domain/state/",
+          "reason": "Durable state keeps its replay and canonical-hash validation lanes."
+        },
+        {
+          "class": "persisted-state",
+          "prefix": "engine/host-api/src/ports/execution/",
+          "reason": "Execution ports keep the persisted-state and replay validation lanes."
+        }
+      ]
+    },
+    {
+      "class": "replay-scheduling",
+      "prefixes": [
+        "engine/runtime/",
+        "engine/runtime/src/adapters/replay/",
+        "engine/core/src/application/plan/"
+      ],
+      "commands": {
+        "tier2": [
+          "cargo test -p {test_owner} --features testing --locked <filter>"
+        ],
+        "tier3": [
+          "./scripts/check.sh conformance"
+        ]
+      },
+      "sensitive": [
+        "deterministic-replay",
+        "fencing",
+        "cancellation"
+      ],
+      "conditionalCommands": [
+        {
+          "tier": "tier3",
+          "pathNames": [
+            "sync.rs",
+            "sharded_map.rs"
+          ],
+          "command": "cargo test -p flektor-app-benchmarks-runtime-loom-tests --lib loom_ --release --locked"
+        }
+      ]
+    },
+    {
+      "class": "security-ffi",
+      "prefixes": [
+        "apps/loopback/src/ffi.rs",
+        "apps/process-launcher/src/",
+        "plugins/api/src/sandbox_linux.rs",
+        "plugins/manager/",
+        "plugins/host/"
+      ],
+      "commands": {
+        "tier3": [
+          "./scripts/check.sh contracts",
+          "CI: hostile Wasm isolation suite"
+        ]
+      },
+      "sensitive": [
+        "unsafe-ownership",
+        "plugin-verification",
+        "secrets-redaction"
+      ],
+      "shadowedBy": [
+        {
+          "class": "contract",
+          "prefix": "plugins/host/proto/",
+          "reason": "Plugin host protocol files keep the contract class and full-suite behavior."
+        }
+      ]
+    },
+    {
+      "class": "sdk-owner-packages",
+      "prefixes": [
+        "sdk/rust/",
+        "plugins/api/",
+        "engine/core/",
+        "engine/runtime/",
+        "engine/host-api/",
+        "hosting/"
+      ],
+      "commands": {
+        "tier2": [
+          "./scripts/check.sh published-sdk"
+        ],
+        "tier3": [
+          "./scripts/check.sh api",
+          "./scripts/check.sh semver",
+          "./scripts/check.sh sdk-features",
+          "./scripts/check.sh msrv"
+        ]
+      },
+      "sensitive": [
+        "published-api",
+        "feature-defaults",
+        "package-graph"
+      ],
+      "shadowedBy": [
+        {
+          "class": "persisted-state",
+          "prefix": "engine/host-api/src/domain/state/",
+          "reason": "Contract sources for durable state keep their replay and canonical-hash validation lanes."
+        },
+        {
+          "class": "persisted-state",
+          "prefix": "engine/host-api/src/ports/execution/",
+          "reason": "Execution port contracts keep the persisted-state and replay validation lanes."
+        },
+        {
+          "class": "persisted-state",
+          "prefix": "hosting/src/migrations/",
+          "reason": "PostgreSQL migrations keep their persisted-state validation lanes."
+        },
+        {
+          "class": "persisted-state",
+          "prefix": "hosting/src/storage_postgres_implementation/migrations.rs",
+          "reason": "PostgreSQL migration coordination keeps its persisted-state validation lanes."
+        },
+        {
+          "class": "public-contract-package",
+          "prefix": "engine/host-api/",
+          "reason": "The contracts package remains SDK-owned while retaining public-contract validation."
+        },
+        {
+          "class": "replay-scheduling",
+          "prefix": "engine/runtime/",
+          "reason": "Runtime sources remain SDK-owned while retaining replay and scheduling validation."
+        },
+        {
+          "class": "replay-scheduling",
+          "prefix": "engine/runtime/src/adapters/replay/",
+          "reason": "Replay adapter sources keep their focused replay validation lanes."
+        },
+        {
+          "class": "replay-scheduling",
+          "prefix": "engine/core/src/application/plan/",
+          "reason": "Planner sources keep their determinism and replay validation lanes."
+        },
+        {
+          "class": "security-ffi",
+          "prefix": "plugins/api/src/sandbox_linux.rs",
+          "reason": "The sandbox remains owned by the plugin SDK while keeping its security validation lane."
+        }
+      ]
+    },
+    {
+      "class": "typescript",
+      "prefixes": [
+        "sdk/typescript/"
+      ],
+      "commands": {
+        "tier2": [
+          "cd {typescript_package} && bun run typecheck",
+          "cd {typescript_package} && bun run test"
+        ],
+        "tier3": [
+          "./scripts/check.sh contracts",
+          "cross-language contract fixtures"
+        ]
+      },
+      "sensitive": [
+        "typescript-contract-artifacts",
+        "sdk-feature-defaults"
+      ]
+    },
+    {
+      "class": "connector",
+      "prefixes": [
+        "connectors/"
+      ],
+      "commands": {
+        "tier1": [
+          "./scripts/check.sh fast {connector}",
+          "./scripts/check.sh fast {provider}"
+        ],
+        "tier2": [
+          "cargo test -p {connector} -p {provider} --lib --locked <filter>"
+        ],
+        "tier3": [
+          "./scripts/check.sh api",
+          "CI: connector inventory and provider promotion tests"
+        ]
+      },
+      "sensitive": [
+        "connector-contract",
+        "provider-external-io",
+        "published-sdk-api"
+      ]
+    },
+    {
+      "class": "implementation",
+      "prefixes": [
+        ""
+      ]
+    }
+  ]
+}

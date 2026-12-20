@@ -1,0 +1,183 @@
+{
+  "minimumLinePercent": 85.0,
+  "minimumGlobalLinePercent": 85.0,
+  "components": [
+    {
+      "name": "optional Console proxy",
+      "include": [
+        "apps/console/src/lib.rs"
+      ]
+    },
+    {
+      "name": "Python Wasm provider",
+      "include": [
+        "connectors/python/provider/src/**/*.rs"
+      ]
+    },
+    {
+      "name": "Shell provider",
+      "include": [
+        "connectors/shell/provider/src/**/*.rs"
+      ]
+    },
+    {
+      "name": "Docker provider",
+      "include": [
+        "connectors/docker/provider/src/**/*.rs"
+      ],
+      "exclude": [
+        "connectors/docker/provider/src/bin/sidecar.rs"
+      ]
+    },
+    {
+      "name": "Kubernetes provider",
+      "include": [
+        "connectors/kubernetes/provider/src/**/*.rs"
+      ],
+      "exclude": [
+        "connectors/kubernetes/provider/src/bin/sidecar.rs"
+      ]
+    },
+    {
+      "name": "SSH provider",
+      "include": [
+        "connectors/ssh/provider/src/**/*.rs"
+      ],
+      "exclude": [
+        "connectors/ssh/provider/src/bin/sidecar.rs"
+      ]
+    },
+    {
+      "name": "Messaging Kafka provider",
+      "include": [
+        "connectors/messaging/provider/src/**/*.rs"
+      ]
+    },
+    {
+      "name": "DataFrame Polars provider",
+      "include": [
+        "connectors/dataframe/provider/src/**/*.rs"
+      ],
+      "exclude": [
+        "connectors/dataframe/provider/src/bin/sidecar.rs"
+      ]
+    },
+    {
+      "name": "Data Plane provider",
+      "include": [
+        "connectors/data-plane/provider/src/**/*.rs"
+      ],
+      "exclude": [
+        "connectors/data-plane/provider/src/bin/sidecar.rs"
+      ]
+    },
+    {
+      "name": "connector profile graph admission",
+      "include": [
+        "hosting/src/embedded_host/graph_admission.rs"
+      ]
+    },
+    {
+      "name": "connector profile neutral contract",
+      "include": [
+        "plugins/api/src/api/neutral/profile.rs"
+      ]
+    },
+    {
+      "name": "connector profile host binding and readiness",
+      "include": [
+        "sdk/rust/src/host/connector_profile.rs"
+      ]
+    },
+    {
+      "name": "connector profile package selection",
+      "include": [
+        "sdk/rust/src/host/connector_packages.rs"
+      ]
+    },
+    {
+      "name": "connector profile secret handles",
+      "include": [
+        "infrastructure/secrets/env/src/handles.rs"
+      ]
+    },
+    {
+      "name": "PostgreSQL storage adapter",
+      "include": [
+        "hosting/src/storage_postgres_implementation/**/*.rs"
+      ]
+    },
+    {
+      "name": "business audit adapter",
+      "include": [
+        "infrastructure/audit/src/**/*.rs"
+      ]
+    },
+    {
+      "name": "telemetry exporters",
+      "include": [
+        "infrastructure/telemetry/src/**/*.rs"
+      ]
+    },
+    {
+      "name": "shared hosting egress and provider test kit",
+      "include": [
+        "hosting/src/**/*.rs",
+        "engine/host-api/src/egress.rs"
+      ]
+    },
+    {
+      "name": "code-host (builder and registry)",
+      "include": [
+        "hosting/src/code/code_host.rs"
+      ]
+    },
+    {
+      "name": "plugin-api (absorbed contract)",
+      "exclude": [
+        "**/*_tests.rs"
+      ],
+      "include": [
+        "plugins/api/src/**/*.rs"
+      ]
+    },
+    {
+      "name": "plugin runtime",
+      "include": [
+        "hosting/src/plugin_runtime/**/*.rs"
+      ]
+    },
+    {
+      "name": "engine adapters",
+      "include": [
+        "engine/runtime/src/adapters/**/*.rs"
+      ]
+    },
+    {
+      "name": "engine composition",
+      "include": [
+        "engine/runtime/src/composition/**/*.rs"
+      ]
+    },
+    {
+      "name": "cache connector contract",
+      "include": [
+        "connectors/cache/src/**/*.rs"
+      ]
+    },
+    {
+      "name": "reconcile connector",
+      "include": [
+        "connectors/reconcile/src/**/*.rs"
+      ]
+    },
+    {
+      "name": "core bridge (FFI boundary)",
+      "include": [
+        "apps/loopback/src/ffi.rs",
+        "apps/loopback/src/lib.rs",
+        "apps/loopback/src/config.rs"
+      ]
+    }
+  ]
+}

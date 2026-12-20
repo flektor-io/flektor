@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.dev/contracts/1.0.0/schemas/source-binding.schema.json",
+  "title": "Flektor source binding record",
+  "type": "object",
+  "required": ["schemaVersion", "binding", "status"],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "binding": {
+      "$ref": "#/$defs/binding"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["active", "disabled", "retired"]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "component": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "scope": {
+      "type": "object",
+      "required": ["organizationId", "projectId", "environment"],
+      "properties": {
+        "organizationId": { "$ref": "#/$defs/component" },
+        "projectId": { "$ref": "#/$defs/component" },
+        "environment": { "$ref": "#/$defs/component" }
+      },
+      "additionalProperties": false
+    },
+    "binding": {
+      "type": "object",
+      "required": [
+        "scope",
+        "bindingId",
+        "sourceKind",
+        "topic",
+        "revision",
+        "target",
+        "enabled"
+      ],
+      "properties": {
+        "scope": { "$ref": "#/$defs/scope" },
+        "bindingId": { "$ref": "#/$defs/component" },
+        "sourceKind": { "$ref": "#/$defs/component" },
+        "topic": { "$ref": "#/$defs/component" },
+        "revision": { "type": "integer", "minimum": 1 },
+        "target": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["kind", "eventName", "correlationKey", "catalogDigest"],
+              "properties": {
+                "kind": { "const": "event_wait" },
+                "eventName": { "$ref": "#/$defs/component" },
+                "correlationKey": { "$ref": "#/$defs/component" },
+                "catalogDigest": {
+                  "type": "string",
+                  "pattern": "^sha256:[0-9a-f]{64}$"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": ["kind", "triggerId"],
+              "properties": {
+                "kind": { "const": "workflow_trigger" },
+                "triggerId": { "$ref": "#/$defs/component" }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": [
+                "kind",
+                "organizationId",
+                "projectId",
+                "namespace",
+                "environment",
+                "service",
+                "handler",
+                "key"
+              ],
+              "properties": {
+                "kind": { "const": "entity_command" },
+                "organizationId": { "$ref": "#/$defs/component" },
+                "projectId": { "$ref": "#/$defs/component" },
+                "namespace": { "$ref": "#/$defs/component" },
+                "environment": { "$ref": "#/$defs/component" },
+                "service": { "$ref": "#/$defs/component" },
+                "handler": { "$ref": "#/$defs/component" },
+                "key": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": ["expression", "value"],
+                      "properties": {
+                        "expression": { "const": "literal" },
+                        "value": {}
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": ["expression", "value"],
+                      "properties": {
+                        "expression": { "const": "path" },
+                        "value": { "type": "string", "minLength": 1 }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "enabled": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+target="${1:?target triple is required}"
+case "$target" in
+  x86_64-unknown-linux-musl) docker_platform=linux/amd64 ;;
+  aarch64-unknown-linux-musl) docker_platform=linux/arm64 ;;
+  *)
+    echo "unsupported Alpine plugin target: $target" >&2
+    exit 2
+    ;;
+esac
+
+image="rust:1.100.1-alpine"
+repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cache_root="${FLEKTOR_LINUX_BUILDER_CACHE:-${HOME}/.cache/flektor-linux-builder-alpine}"
+builder_cargo_jobs="${FLEKTOR_CARGO_BUILD_JOBS:-3}"
+if [[ ! "$builder_cargo_jobs" =~ ^[1-9][0-9]*$ ]]; then
+  echo "FLEKTOR_CARGO_BUILD_JOBS must be a positive integer" >&2
+  exit 2
+fi
+mkdir -p "$cache_root/registry" "$cache_root/git"
+docker pull "$image"
+image_reference="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image" | awk 'NF { print; exit }')"
+if [[ -z "$image_reference" ]]; then
+  echo "Docker image has no immutable repository digest: $image" >&2
+  exit 1
+fi
+printf 'Using %s\n' "$image_reference"
+
+docker run --rm --platform "$docker_platform" \
+  --volume "$repository_root:/workspace" \
+  --volume "$cache_root/registry:/usr/local/cargo/registry" \
+  --volume "$cache_root/git:/usr/local/cargo/git" \
+  --workdir /workspace \
+  --env TARGET="$target" \
+  --env CARGO_TARGET_DIR=/workspace/target \
+  --env "CARGO_BUILD_JOBS=$builder_cargo_jobs" \
+  "$image_reference" sh -euc '
+    apk add --no-cache build-base cmake cyrus-sasl-dev krb5-dev linux-headers \
+      openssl-dev perl pkgconf protobuf-dev python3 zlib-dev
+    host="$(rustc -vV | sed -n "s/^host: //p")"
+    if [ "$host" != "$TARGET" ]; then
+      echo "Alpine Rust host $host does not match requested target $TARGET" >&2
+      exit 2
+    fi
+    protoc --version
+    python3 scripts/release/build_plugin_sidecars.py "$TARGET"
+  '

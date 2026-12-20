@@ -1,0 +1,29 @@
+{
+  "operatorInput": {
+    "source": {
+      "kind": "inline",
+      "rows": [
+        {
+          "id": 1
+        }
+      ]
+    },
+    "schema": {
+      "type": "object"
+    }
+  },
+  "capabilityRequest": {
+    "source": {
+      "kind": "inline",
+      "rows": [
+        {
+          "id": 1
+        }
+      ]
+    },
+    "schema": {
+      "type": "object"
+    }
+  },
+  "generatedFields": []
+}
