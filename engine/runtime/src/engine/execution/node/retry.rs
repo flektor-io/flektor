@@ -40,7 +40,9 @@ impl Engine {
                             value: None::<Value>,
                         });
                     };
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let transition_now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
                             node: job.node.id.to_string(),
@@ -186,7 +188,9 @@ impl Engine {
                             value: None::<Value>,
                         });
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let transition_now = context.now();
                     let statuses = StateKeys::status_map(&current.nodes);
                     if statuses.get(job.node.id.as_ref()) != Some(&NodeStatus::Waiting) {

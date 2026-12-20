@@ -1427,15 +1427,22 @@ impl Engine {
         WorkflowCompiler::global().get_or_compile(&validated)
     }
 
-    pub(crate) async fn materialize_view_outputs(
+    /// Hydrates referenced blob outputs into an owned view, returning the view itself when no
+    /// output needs hydration so the caller never pays for a full copy on the common path.
+    pub(crate) async fn materialize_owned_view_outputs(
         &self,
         context: &NodeContext,
-        view: &ExecutionView,
+        view: ExecutionView,
     ) -> Result<ExecutionView, CoreError> {
-        let referenced_nodes = referenced_blob_nodes(view);
-        self.materialize_view_outputs_for_references(context, view, &referenced_nodes)
-            .await
-            .map(Cow::into_owned)
+        let referenced_nodes = referenced_blob_nodes(&view);
+        let hydrated = match self
+            .materialize_view_outputs_for_references(context, &view, &referenced_nodes)
+            .await?
+        {
+            Cow::Borrowed(_) => None,
+            Cow::Owned(hydrated) => Some(hydrated),
+        };
+        Ok(hydrated.unwrap_or(view))
     }
 
     pub(crate) async fn materialize_view_outputs_for_node(

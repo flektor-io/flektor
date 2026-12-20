@@ -368,7 +368,9 @@ impl Engine {
                             ),
                         });
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let current_statuses = StateKeys::status_map(&current.nodes);
                     let mut current_planner = self.new_planner_for_view(&current)?;
                     current_planner.restore_with_variables(
@@ -554,7 +556,9 @@ impl Engine {
                             ),
                         });
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let statuses = StateKeys::status_map(&current.nodes);
                     if statuses.get(job.node.id.as_ref()) != Some(&NodeStatus::Running) {
                         return Ok(TxnOutcome::Noop {
@@ -715,7 +719,9 @@ impl Engine {
                             value: false,
                         });
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let definition = redaction_plan_for(&current);
                     let history = redact_debug_history(attempt.history.clone(), &definition);
                     let error = history

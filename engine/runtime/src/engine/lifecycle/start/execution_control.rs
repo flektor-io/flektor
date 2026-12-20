@@ -54,7 +54,9 @@ impl Engine {
                             value: (Vec::<Value>::new(), Vec::<String>::new()),
                         });
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let mut planner = self.new_planner_for_view(&current)?;
                     planner.restore_with_variables(
                         &StateKeys::status_map(&current.nodes),
@@ -458,7 +460,9 @@ impl Engine {
                         reason: "debug breakpoints require resume_from_breakpoint".into(),
                     });
                 }
-                let current = self.materialize_view_outputs(context, &current).await?;
+                let current = self
+                    .materialize_owned_view_outputs(context, current)
+                    .await?;
                 let mut planner = self.new_planner_for_view(&current)?;
                 planner.restore_with_variables(
                     &StateKeys::status_map(&current.nodes),

@@ -23,7 +23,7 @@ use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{AttemptStatus, WorkflowDocument};
 use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus};
 use crate::engine::chain::{ChainState, DeferredCompletion};
-use crate::engine::claims::HookJobScope;
+use crate::engine::claims::{HookJobBase, HookJobScope};
 use crate::engine::core::{
     RuntimeJobExt, append_node_starts, apply_node_statuses, hook_node_id, hook_pending_key,
     next_batch_index,
@@ -243,6 +243,42 @@ struct HookPlanCtx<'a> {
 
 type HookPlanResult = Result<(Vec<Job>, BTreeMap<String, String>, WorkflowStatus), CoreError>;
 
+/// Values a completion reads from its base view after moving that view into the next snapshot.
+///
+/// Capturing them first lets the completion apply its delta to the owned base view instead of
+/// cloning the whole view only to keep these few fields readable.
+struct CompletionBase {
+    revision: i64,
+    terminal_cancelled: bool,
+    try_run_cancel_pending: bool,
+    history_warning: bool,
+    hook: HookJobBase,
+}
+
+impl CompletionBase {
+    fn of(view: &ExecutionView) -> Self {
+        Self {
+            revision: view.revision,
+            terminal_cancelled: view
+                .state
+                .get(STATE_LIFECYCLE_TERMINAL_STATUS)
+                .and_then(Value::as_str)
+                == Some(WorkflowStatus::Cancelled.as_str()),
+            try_run_cancel_pending: view
+                .control
+                .try_runs
+                .values()
+                .any(|run| run.cancel_requested && !run.finished),
+            history_warning: view
+                .state
+                .get(STATE_HISTORY_LIMIT_WARNING)
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            hook: HookJobBase::of(view),
+        }
+    }
+}
+
 fn redact_completion_payload(
     plan: &RedactionPlan,
     output: JsonMap,
@@ -442,17 +478,8 @@ impl Engine {
         fallback: WorkflowStatus,
     ) -> Result<(), CoreError> {
         if let Some(exit) = ctx.current.definition.hooks.exit.as_deref() {
-            let (job, invocation_id) = self.hook_job_for(
-                HookJobScope {
-                    execution: &ctx.current.execution,
-                    generation: ctx.current.generation,
-                    definition_hash: &ctx.current.definition_hash,
-                    namespace: &ctx.current.metadata.namespace,
-                    environment: &ctx.current.metadata.environment,
-                },
-                HookMoment::Exit,
-                exit,
-            )?;
+            let (job, invocation_id) =
+                self.hook_job_for(HookJobScope::of(ctx.current), HookMoment::Exit, exit)?;
             jobs.push(job);
             pending.insert(hook_pending_key(HookMoment::Exit), invocation_id);
         } else {
@@ -534,7 +561,9 @@ impl Engine {
                             ),
                         });
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
                             node: job.node.id.to_string(),
@@ -813,7 +842,7 @@ impl Engine {
 
     fn finalize_terminal_state(
         &self,
-        current: &ExecutionView,
+        scope: HookJobScope<'_>,
         final_snapshot: &mut ExecutionView,
         mut status: WorkflowStatus,
         run_err: Option<String>,
@@ -848,17 +877,7 @@ impl Engine {
             if let Some((moment, node)) =
                 select_terminal_hook(&final_snapshot.definition, status, outcome_status)
             {
-                let (hook_job, invocation_id) = self.hook_job_for(
-                    HookJobScope {
-                        execution: &current.execution,
-                        generation: current.generation,
-                        definition_hash: &current.definition_hash,
-                        namespace: &current.metadata.namespace,
-                        environment: &current.metadata.environment,
-                    },
-                    moment,
-                    node,
-                )?;
+                let (hook_job, invocation_id) = self.hook_job_for(scope, moment, node)?;
                 final_snapshot
                     .pending_invocations
                     .insert(hook_pending_key(moment), invocation_id);
@@ -1147,7 +1166,9 @@ impl Engine {
                                 ),
                             });
                         }
-                        let current = self.materialize_view_outputs(context, &current).await?;
+                        let current = self
+                            .materialize_owned_view_outputs(context, current)
+                            .await?;
                         let resolver = Arc::clone(resolver_slot.get_or_init(|| {
                             Arc::new(FunctionMemoResolver::new(
                                 Arc::clone(&resolver_base),
@@ -1165,7 +1186,7 @@ impl Engine {
                         let mut planner_options = self.planner.clone();
                         planner_options.function_resolver = resolver.clone();
                         let reducer_state =
-                            RuntimeExecutionState::new(current.clone(), compiled, planner_options)
+                            RuntimeExecutionState::new(current, compiled, planner_options)
                                 .with_limits(self.ports.limits.clone());
                         let reduced = match reduce_with_pure(
                             &reducer_state,
@@ -1207,7 +1228,7 @@ impl Engine {
                                 let calls = resolver.pending_calls();
                                 if !calls.is_empty() {
                                     return Ok(TxnOutcome::Noop {
-                                        snapshot: Box::new(current),
+                                        snapshot: Box::new(reducer_state.view),
                                         value: (
                                             Vec::<(String, String)>::new(),
                                             NodeStatus::default(),
@@ -1221,6 +1242,7 @@ impl Engine {
                                 return Err(error);
                             }
                         };
+                        let current = reducer_state.view;
                         if reduced.history_limit_rejected {
                             extension_state = ExtensionStatePatches::default();
                             state_mutation = None;
@@ -1268,25 +1290,15 @@ impl Engine {
                         for (name, invocation_id) in &ready_pending {
                             pending.insert(name.clone(), invocation_id.clone());
                         }
-                        let mut final_snapshot = reduced.delta.materialize(&current)?;
+                        let base = CompletionBase::of(&current);
+                        let mut final_snapshot = reduced.delta.materialize_owned(current)?;
                         StateKeys::apply_extension_state_patches(
                             &mut final_snapshot,
                             &extension_state,
                         )?;
                         evaluate_terminal_state(&final_snapshot, &mut status);
-                        if status == WorkflowStatus::Compensated
-                            && current
-                                .state
-                                .get(STATE_LIFECYCLE_TERMINAL_STATUS)
-                                .and_then(Value::as_str)
-                                == Some(WorkflowStatus::Cancelled.as_str())
-                        {
-                            status = if current
-                                .control
-                                .try_runs
-                                .values()
-                                .any(|run| run.cancel_requested && !run.finished)
-                            {
+                        if status == WorkflowStatus::Compensated && base.terminal_cancelled {
+                            status = if base.try_run_cancel_pending {
                                 WorkflowStatus::Compensating
                             } else {
                                 WorkflowStatus::Cancelled
@@ -1298,14 +1310,10 @@ impl Engine {
                             .get(STATE_HISTORY_LIMIT_WARNING)
                             .and_then(Value::as_bool)
                             .unwrap_or(false)
-                            && !current
-                                .state
-                                .get(STATE_HISTORY_LIMIT_WARNING)
-                                .and_then(Value::as_bool)
-                                .unwrap_or(false);
+                            && !base.history_warning;
 
                         let (status, terminal_jobs) = self.finalize_terminal_state(
-                            &current,
+                            base.hook.scope(),
                             &mut final_snapshot,
                             status,
                             run_err.clone(),
@@ -1313,7 +1321,7 @@ impl Engine {
                         )?;
                         new_jobs.extend(terminal_jobs);
                         Ok(TxnOutcome::commit(TxnMutation {
-                            expected_revision: current.revision,
+                            expected_revision: base.revision,
                             snapshot: final_snapshot,
                             jobs: new_jobs,
                             write: WriteMode::SaveAndEnqueue,
@@ -1529,7 +1537,9 @@ impl Engine {
                     });
                 }
 
-                let current = self.materialize_view_outputs(context, &current).await?;
+                let current = self
+                    .materialize_owned_view_outputs(context, current)
+                    .await?;
                 let current_statuses = StateKeys::status_map(&current.nodes);
                 let mut planner = self.new_planner_for_view(&current)?;
                 planner.restore_with_variables(

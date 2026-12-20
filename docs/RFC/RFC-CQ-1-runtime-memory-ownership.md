@@ -1,6 +1,7 @@
 # RFC CQ-1: Runtime memory ownership
 
-**Status:** proposed. No work package is implemented.
+**Status:** in progress. WP0 is recorded and WP1 is implemented (completion path); WP1b and WP2
+to WP6 are open. See [Measurements](#measurements).
 
 **Owners:** `engine/host-api` (`ExecutionView`, identifier newtypes, error types), `engine/runtime`
 (commit loop, transition closures, control and stream commands), `hosting` (storage adapters that
@@ -30,15 +31,17 @@ must be short, and no heavy build may run during a measurement.
 ## Summary
 
 The engine copies more than its ownership requires on its hottest path. Each state transition
-makes two deep copies of the execution snapshot. Identifiers are owned `String` values that are
+makes at least two deep copies of the execution snapshot, and WP0 found four on the node
+completion path. Identifiers are owned `String` values that are
 cloned into every closure and record. Some signatures allocate for values they only read. This RFC
-reduces those copies in six work packages, without changing any serialized byte, digest, protobuf
+reduces those copies in seven work packages, without changing any serialized byte, digest, protobuf
 field, or stable error code:
 
 | WP | Change | Expected effect | Compatibility risk |
 | --- | --- | --- | --- |
 | WP0 | Baseline measurements | evidence only | none |
-| WP1 | Mutate the owned snapshot in transition closures instead of cloning it | one deep copy fewer per transition | none (internal) |
+| WP1 | Stop copying the owned view on the completion path (done) | −9 % to −12 % allocated blocks and −8 % to −9 % bytes on B39 (measured) | none (internal) |
+| WP1b | Mutate the owned snapshot in other transition closures instead of cloning it | one deep copy fewer per affected transition | none (internal) |
 | WP2 | Copy-on-write subtrees in `ExecutionView` | the remaining copy becomes reference-count increments plus copies of written subtrees | medium: serialized type, replay |
 | WP3 | `Arc<str>`-backed identifier newtypes | identifier clones stop allocating | medium: canonical forms, public API |
 | WP4 | Deserialize from `&Value` instead of a cloned `Value` | removes one tree copy per call site | none |
@@ -101,7 +104,34 @@ Record, on the owner's machine and with a dedicated `CARGO_TARGET_DIR`:
 
 Store the numbers in this RFC under "Measurements". These are the reference for every later WP.
 
-### WP1: mutate the owned snapshot
+### WP1: stop copying the owned view on the completion path
+
+WP0 located the copies that the B39 decision workload actually pays. Every node completion runs
+the closure of `persist_complete_plain` (`engine/runtime/src/engine/completion/policy.rs`), which
+made four deep copies of the execution view per node:
+
+1. `transition_base = current.clone()` in `commit_with_lane` (kept; WP2 makes it cheap);
+2. `materialize_view_outputs(…)` ended in `Cow::into_owned`, a full copy even when no blob output
+   needed hydration;
+3. `RuntimeExecutionState::new(current.clone(), …)` for the reducer;
+4. `reduced.delta.materialize(&current)`, which is `materialize_owned(current.clone())`.
+
+WP1 removes copies 2 to 4 without changing any type in `engine/host-api`:
+
+- `Engine::materialize_owned_view_outputs` takes the owned view and returns it unchanged when
+  nothing needs hydration. It replaces the copying `materialize_view_outputs` at every call site
+  that already owned its view (completion, hooks, saga compensation, decisions, retries, reruns,
+  execution control, and wakes), and the copying method is removed.
+- The reducer receives the owned view, and the closure takes it back from `ExecutionState::view`.
+- The delta is applied with `materialize_owned`. The few base values read afterwards are captured
+  first in `CompletionBase` (revision, cancellation and history-warning flags) and `HookJobBase`
+  (the identifiers a terminal hook job needs). `finalize_terminal_state` now takes a
+  `HookJobScope`, and `HookJobScope::of` replaces two hand-written constructions.
+
+A fifth copy remains inside the kernel: `persist_snapshot_and_timeline` builds an `after` view
+that `TransitionDelta::from_transition` compares against the base. It is out of WP1 scope.
+
+### WP1b: mutate the owned snapshot in other transition closures
 
 Each closure that starts with `let mut next = current.clone()` is rewritten to:
 
@@ -266,4 +296,35 @@ For each WP:
 
 ## Measurements
 
-To be filled by WP0.
+### Method
+
+All numbers come from the B39 `decision_stages` lane of `decision_workflow_benchmark`, built with
+`--release --features decision-workflow,stage-metrics,alloc-count`, with the same environment as
+`./scripts/check.sh perf-gates` (10,240 response bytes, 50 samples, 5 warmup executions, one
+round), on the owner's M5 MacBook. Workload digests are identical between runs.
+
+`./scripts/check.sh perf-gates` passed at the baseline commit in 1,321 s, but it rebuilds
+`flektor-host`, `flektor-sdk`, and the benchmark crate for every node count (about 5 minutes each),
+and it prints only pass or fail. The figures below were therefore produced by building the binary
+once with `cargo build --release --locked -p flektor-app-benchmarks --features
+decision-workflow,stage-metrics,alloc-count --bin decision_workflow_benchmark` and running it
+directly with the gate's environment for each node count. The four cells run in about 75 s.
+
+### WP0 baseline and WP1 result
+
+Baseline: commit `a832d7e40` (clean). WP1: the same commit with the WP1 change applied.
+
+| Nodes | Blocks per execution | Bytes per execution | Peak live bytes | p50 end to end |
+| ---: | --- | --- | --- | --- |
+| 40 | 820,237 → 719,095 (−12.3 %) | 148.1 MB → 134.1 MB (−9.4 %) | −0.7 % | 79.5 ms → 79.4 ms |
+| 80 | 2,348,591 → 2,075,619 (−11.6 %) | 389.2 MB → 353.3 MB (−9.2 %) | −0.6 % | 158.0 ms → 158.6 ms |
+| 160 | 7,111,407 → 6,315,734 (−11.2 %) | 1,117.3 MB → 1,013.8 MB (−9.3 %) | −0.4 % | 323.0 ms → 322.5 ms |
+| 320 | 22,548,192 → 20,424,088 (−9.4 %) | 3,481.5 MB → 3,191.0 MB (−8.3 %) | +0.3 % | 781.7 ms → 748.2 ms |
+
+Growth exponent from 40 to 320 nodes: blocks 1.594 → 1.609, bytes 1.518 → 1.524. WP1 removes a
+constant share of each transition's copies, so the exponent stays near 1.5. At 320 nodes the
+`viewCloneTimelineEntries` stage counter reports 116,159 timeline entries copied per execution by
+`transition_base` alone (an average of 363 entries per transition), which confirms that the
+remaining per-transition copies grow with the execution. WP2 targets that growth.
+
+End-to-end time is dominated by the simulated 1 ms HTTP latency per node, so it changes little.

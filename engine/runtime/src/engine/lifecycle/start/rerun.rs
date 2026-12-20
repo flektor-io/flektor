@@ -35,7 +35,9 @@ impl Engine {
             .load(context, execution)
             .await?
             .ok_or(CoreError::ExecutionNotFound)?;
-        let current = self.materialize_view_outputs(context, &current).await?;
+        let current = self
+            .materialize_owned_view_outputs(context, current)
+            .await?;
         self.prepare_rerun(&current, from_node).map(|_| ())
     }
 
@@ -83,7 +85,9 @@ impl Engine {
                     if breakpoint_mode.is_some() {
                         Self::validate_debug_breakpoint(&current, &from_node)?;
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let (planner, ready) = match breakpoint_mode {
                         Some(BreakpointResumeMode::Prefix) => {
                             let mut planner = self.new_planner_for_view(&current)?;
@@ -272,7 +276,9 @@ impl Engine {
                             value: invocation_id,
                         });
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
                             node: "execution".into(),

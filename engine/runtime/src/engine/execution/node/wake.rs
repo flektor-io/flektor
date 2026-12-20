@@ -398,7 +398,7 @@ impl Engine {
             });
         }
         let current = self
-            .materialize_view_outputs(materialize_context, &current)
+            .materialize_owned_view_outputs(materialize_context, current)
             .await?;
         let finished_at =
             current

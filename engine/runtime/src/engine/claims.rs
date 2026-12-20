@@ -37,6 +37,53 @@ pub(super) struct HookJobScope<'a> {
     pub environment: &'a str,
 }
 
+impl<'a> HookJobScope<'a> {
+    /// Borrows the hook job identity of an execution view.
+    pub(super) fn of(view: &'a ExecutionView) -> Self {
+        Self {
+            execution: &view.execution,
+            generation: view.generation,
+            definition_hash: &view.definition_hash,
+            namespace: &view.metadata.namespace,
+            environment: &view.metadata.environment,
+        }
+    }
+}
+
+/// Owned hook job identity, kept when the view it came from is consumed by a transition.
+///
+/// It copies only the identifiers a hook job needs, so a transition can move its base view into
+/// the next snapshot instead of cloning the whole view to keep these fields readable.
+pub(super) struct HookJobBase {
+    execution: ExecutionRef,
+    generation: i64,
+    definition_hash: DefinitionHash,
+    namespace: String,
+    environment: String,
+}
+
+impl HookJobBase {
+    pub(super) fn of(view: &ExecutionView) -> Self {
+        Self {
+            execution: view.execution.clone(),
+            generation: view.generation,
+            definition_hash: view.definition_hash.clone(),
+            namespace: view.metadata.namespace.clone(),
+            environment: view.metadata.environment.clone(),
+        }
+    }
+
+    pub(super) fn scope(&self) -> HookJobScope<'_> {
+        HookJobScope {
+            execution: &self.execution,
+            generation: self.generation,
+            definition_hash: &self.definition_hash,
+            namespace: &self.namespace,
+            environment: &self.environment,
+        }
+    }
+}
+
 impl Engine {
     pub(super) fn hook_job_for(
         &self,
