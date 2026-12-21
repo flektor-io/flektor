@@ -1,7 +1,5 @@
 // Reference resolver copied from c76ccb205c49fdd56b41ddc8d603dbca69f18f1b for differential tests only.
 
-#![allow(dead_code)] // The complete baseline is retained only for differential comparisons.
-
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use semver::{Version, VersionReq};
 use std::collections::{BTreeMap, BTreeSet};

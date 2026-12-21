@@ -1,6 +1,7 @@
 # RFC CQ-3: Rust duplication and dead code
 
-**Status:** proposed. No work package is implemented.
+**Status:** in progress. WP5 keeps both test-only reference models as active differential oracles;
+the resolver's blanket dead-code suppression has been removed. WP1 to WP4 and WP6 remain open.
 
 **Owners:** `connectors/sql/provider`, `connectors/messaging/provider`, `hosting` (product facade,
 transport, PostgreSQL storage, plugin manager), `engine/runtime` (entity stores, control commands),
@@ -34,7 +35,7 @@ the SDK and Host facades hide whatever is unused behind them.
 | WP2 | Route table for Connect-JSON, REST, and admin handlers | ~1,500 lines |
 | WP3 | Shared delegation in the Host product facade | ~600 lines |
 | WP4 | Remove facade suppressions and crate alias layers | unknown until compiled; unused items become visible |
-| WP5 | Decide the fate of test-only frozen copies | up to ~1,270 test lines |
+| WP5 | Decide the fate of test-only frozen copies | active differential coverage retained; no blanket dead-code suppression |
 | WP6 | Smaller clusters: PostgreSQL storage, entity validation, messaging brokers, CLI output, metrics | ~1,000 lines |
 
 The reductions are estimates from repeated-window counts; each WP records the real diff size.
@@ -109,6 +110,14 @@ differential tests only", `#![allow(dead_code)]`) and `engine/runtime/src/entity
 - **Retire:** if the behavior is now covered by property or conformance tests, delete the copy and
   its differential test.
 
+Decision D1 (2026-12-21): keep both references while their generated differential cases remain
+active. The Host resolver compares 50 generated multi-target projects, and the Runtime reference
+drives a stateful entity inbox/outbox scenario. Replacing these with fixed fixtures would drop those
+generated comparisons. Removed the resolver reference's blanket `dead_code` allowance and changed
+its consent-request comparison from formatted debug strings to field-level assertions, including a
+serialized comparison of permissions. The focused resolver differential test passed; the runtime
+library suite passed 1,220 tests with one ignored, including its entity differential tests.
+
 ### WP6: smaller clusters
 
 - `hosting/src/storage_postgres_implementation/{execution,schedule_control,archive,visibility}.rs`:
@@ -144,5 +153,5 @@ differential tests only", `#![allow(dead_code)]`) and `engine/runtime/src/entity
 
 | ID | Decision | Recommendation |
 | --- | --- | --- |
-| D1 | Keep, replace, or retire each frozen reference copy | Replace with recorded fixtures |
+| D1 | Keep, replace, or retire each frozen reference copy | Keep both while the generated differential tests remain active; remove unused code and blanket suppressions |
 | D2 | Accept removal of `pub(crate)` alias modules in `sdk/rust` even if internal tooling paths change | Accept |
