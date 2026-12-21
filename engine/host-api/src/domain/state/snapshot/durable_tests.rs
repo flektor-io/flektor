@@ -1116,15 +1116,15 @@ fn a_running_or_paused_execution_blocks_compaction() {
 fn a_pending_outbox_a_claim_or_a_subscription_blocks_compaction() {
     // Arrange
     let outbox_flag = ExecutionView {
-        state: JsonMap::from_iter([("pending_outbox".to_string(), serde_json::json!(true))]),
+        state: JsonMap::from_iter([("pending_outbox".to_string(), serde_json::json!(true))]).into(),
         ..view()
     };
     let outbox_map = ExecutionView {
-        state: JsonMap::from_iter([("outbox".to_string(), serde_json::json!({"job": 1}))]),
+        state: JsonMap::from_iter([("outbox".to_string(), serde_json::json!({"job": 1}))]).into(),
         ..view()
     };
     let claims = ExecutionView {
-        state: JsonMap::from_iter([("claims".to_string(), serde_json::json!({"a": 1}))]),
+        state: JsonMap::from_iter([("claims".to_string(), serde_json::json!({"a": 1}))]).into(),
         ..view()
     };
 

@@ -1375,7 +1375,7 @@ impl Engine {
         let _setup_stage = PlannerSetupStage(setup_started);
         let compiled = self.compiled_workflow_for_view(view)?;
         let mut options = self.planner.clone();
-        options.variables = view.variables.clone();
+        options.variables = (*view.variables).clone();
         options.extensions_state = view.extensions_state.clone();
         options.config = view.config.as_ref().clone();
         options.execution = view.metadata.clone();

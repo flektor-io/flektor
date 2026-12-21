@@ -50,7 +50,7 @@ impl Engine {
         planner.restore_with_variables(
             &StateKeys::status_map(&current.nodes),
             current.node_outputs(),
-            current.variables.clone(),
+            (*current.variables).clone(),
         );
         let ready = planner.rerun_from_node(from_node)?;
         Ok((planner, ready))
@@ -94,7 +94,7 @@ impl Engine {
                             planner.restore_with_variables(
                                 &StateKeys::status_map(&current.nodes),
                                 current.node_outputs(),
-                                current.variables.clone(),
+                                (*current.variables).clone(),
                             );
                             let ready = planner.rerun_from_prefix(
                                 &from_node,
@@ -128,7 +128,7 @@ impl Engine {
                         .cloned()
                         .collect();
                     let mut next = current.clone();
-                    next.state = StateKeys::state_map_preserving(&current.state, &statuses);
+                    next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
                     apply_node_statuses(&mut next, &statuses);
                     for (node_id, status) in &statuses {
                         let is_restarted =
@@ -289,7 +289,7 @@ impl Engine {
                     planner.restore_with_variables(
                         &StateKeys::status_map(&current.nodes),
                         current.node_outputs(),
-                        current.variables.clone(),
+                        (*current.variables).clone(),
                     );
                     let spec = planner
                         .nodes()

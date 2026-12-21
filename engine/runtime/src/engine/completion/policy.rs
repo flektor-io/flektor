@@ -414,7 +414,7 @@ impl Engine {
         planner.restore_with_variables(
             &StateKeys::status_map(&ctx.current.nodes),
             ctx.current.node_outputs(),
-            ctx.next.variables.clone(),
+            (*ctx.next.variables).clone(),
         );
         let initial = planner.plan_initial_after_hook();
         let initial_skips = planner.take_skipped_events();
@@ -432,7 +432,7 @@ impl Engine {
             &ctx.current.metadata.environment,
         )?;
         let (statuses, _) = planner.snapshot();
-        ctx.next.state = StateKeys::state_map_preserving(&ctx.next.state, &statuses);
+        ctx.next.state = StateKeys::state_map_preserving(&ctx.next.state, &statuses).into();
         apply_node_statuses(ctx.next, &statuses);
         for skipped in initial_skips {
             ctx.next.nodes.insert(
@@ -1545,7 +1545,7 @@ impl Engine {
                 planner.restore_with_variables(
                     &current_statuses,
                     current.node_outputs(),
-                    current.variables.clone(),
+                    (*current.variables).clone(),
                 );
 
                 let Some(step) = saga.next_pending().map(|step| step.node.clone()) else {
@@ -1593,7 +1593,7 @@ impl Engine {
                 let at = saga_now;
                 let mut next = current.clone();
                 let (statuses, _) = planner.snapshot();
-                next.state = StateKeys::state_map_preserving(&current.state, &statuses);
+                next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
                 apply_node_statuses(&mut next, &statuses);
                 next.state.insert(
                     STATE_SAGA.into(),

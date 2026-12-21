@@ -5,7 +5,7 @@ use crate::domain::extension::WorkflowExtensionJournalPatch;
 use crate::domain::node::HookResult;
 use crate::domain::runtime::PinnedProtocol;
 use crate::domain::state::{
-    ExecutionControl, ExecutionPins, ExecutionView, FeatureDecisionCatalogDigest,
+    CopyOnWrite, ExecutionControl, ExecutionPins, ExecutionView, FeatureDecisionCatalogDigest,
     FeatureDecisionSnapshot, FencingToken, Incident, Job, NodeState, RetentionMarks, StateEntry,
     StateKey, StateMutation, TimelineBoundary,
 };
@@ -57,7 +57,7 @@ pub struct TransitionProjection {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub workflow_extension_changes: BTreeMap<String, WorkflowExtensionJournalPatch>,
     pub extension_versions: BTreeMap<String, Version>,
-    pub variables: JsonMap,
+    pub variables: CopyOnWrite<JsonMap>,
     pub state: JsonMapDelta,
     pub kv_state: BTreeMap<StateKey, StateEntry>,
     pub status: WorkflowStatus,

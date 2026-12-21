@@ -558,7 +558,7 @@ impl WorkflowCallPort for TestWorkflowCallPort {
             version: registration.version.to_string(),
             workflow_status: receipt.view.status.as_str().into(),
             output,
-            variables: receipt.view.variables,
+            variables: receipt.view.variables.into_inner(),
             receipt_outcome,
             started: true,
             reason: None,

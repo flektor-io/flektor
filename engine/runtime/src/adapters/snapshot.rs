@@ -175,7 +175,7 @@ impl SnapshotRepository {
         } else {
             view.definition_hash.to_string()
         };
-        let mut state = view.state.clone();
+        let mut state = (*view.state).clone();
         state.remove(STATE_CLAIMS);
         let nodes = view
             .nodes
@@ -207,7 +207,7 @@ impl SnapshotRepository {
         }
         let state = self.redaction.redact_state(&ReplayState {
             status: view.status.to_string(),
-            variables: view.variables.clone(),
+            variables: (*view.variables).clone(),
             state,
             nodes,
             metadata,

@@ -58,7 +58,7 @@ pub fn view_with(status: WorkflowStatus, nodes: BTreeMap<String, NodeState>) -> 
         timeline: Default::default(),
         timeline_boundary: None,
         incidents: Vec::new(),
-        nodes,
+        nodes: nodes.into(),
         hook_results: Vec::new(),
         control: Default::default(),
         pins: Default::default(),

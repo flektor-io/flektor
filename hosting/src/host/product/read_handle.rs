@@ -451,7 +451,7 @@ impl FlektorRuntimeReadHandle {
             )
             .map_err(|report| CoreError::Validation(Box::new(report)))?;
         let options = PlannerOptions {
-            variables: view.variables.clone(),
+            variables: (*view.variables).clone(),
             extensions_state: view.extensions_state.clone(),
             config: view.config.as_ref().clone(),
             execution: view.metadata.clone(),
@@ -469,7 +469,7 @@ impl FlektorRuntimeReadHandle {
             .iter()
             .map(|(name, state)| (name.clone(), state.status))
             .collect::<HashMap<_, _>>();
-        planner.restore_with_variables(&statuses, view.node_outputs(), view.variables.clone());
+        planner.restore_with_variables(&statuses, view.node_outputs(), (*view.variables).clone());
         planner.restore_skip_reasons(view.nodes.iter().filter_map(|(name, state)| {
             (state.status == NodeStatus::Skipped)
                 .then(|| {

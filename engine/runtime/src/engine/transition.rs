@@ -99,7 +99,7 @@ pub(crate) fn apply_pure_transition(
     compiled: &PlannedWorkflow,
     mut planner_options: planner::Options,
 ) -> Result<PureTransition, CoreError> {
-    planner_options.variables = current.variables.clone();
+    planner_options.variables = (*current.variables).clone();
     planner_options.config = current.config.as_ref().clone();
     planner_options.execution = current.metadata.clone();
     planner_options.failure_route_choices =
@@ -117,7 +117,7 @@ pub(crate) fn apply_pure_transition(
     current_planner.restore_from_nodes(
         &current.nodes,
         current.node_outputs(),
-        current.variables.clone(),
+        (*current.variables).clone(),
     );
     Metrics::restore_observed(restore_started.elapsed());
     current_planner.restore_skip_reasons(current.nodes.iter().filter_map(|(name, node)| {
@@ -258,7 +258,7 @@ pub(crate) fn persist_snapshot_and_timeline(input: PersistSnapshotInput<'_>) -> 
     } = input;
     let mut snapshot = (*current).clone();
     snapshot.extensions_state = current.extensions_state.clone();
-    snapshot.variables = kernel.planner().variables();
+    snapshot.variables = kernel.planner().variables().into();
     append_node_starts(
         &mut snapshot.timeline,
         ready,

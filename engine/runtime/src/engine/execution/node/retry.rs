@@ -60,7 +60,8 @@ impl Engine {
                     next_statuses.insert(job.node.id.to_string(), NodeStatus::Running);
                     let mut next = current.clone();
                     next.metadata.now = Some(transition_now);
-                    next.state = StateKeys::state_map_preserving(&current.state, &next_statuses);
+                    next.state =
+                        StateKeys::state_map_preserving(&current.state, &next_statuses).into();
                     apply_node_statuses(&mut next, &next_statuses);
                     next.state.insert(
                         STATE_CLAIMS.into(),
@@ -203,7 +204,8 @@ impl Engine {
                     next_statuses.insert(job.node.id.to_string(), NodeStatus::Running);
                     let mut next = current.clone();
                     next.metadata.now = Some(transition_now);
-                    next.state = StateKeys::state_map_preserving(&current.state, &next_statuses);
+                    next.state =
+                        StateKeys::state_map_preserving(&current.state, &next_statuses).into();
                     apply_node_statuses(&mut next, &next_statuses);
                     next.state.insert(
                         STATE_CLAIMS.into(),

@@ -756,7 +756,7 @@ impl MigrationPlan {
             || view.definition.workflow.event_mapping != target_document.workflow.event_mapping;
         let mut required_values = if let Some(migration_map) = migration_map {
             migration_map
-                .required_values(&Value::Object(view.variables.clone()))
+                .required_values(&Value::Object((*view.variables).clone()))
                 .map_err(|_| MigrationPlanningError::InvalidMap)?
         } else {
             Vec::new()
@@ -1105,12 +1105,13 @@ impl MigrationPlan {
             && (!migration_map.data.is_empty() || !migration_map.defaults.is_empty())
         {
             let transformed = migration_map
-                .transform_data(&Value::Object(source.variables.clone()))
+                .transform_data(&Value::Object((*source.variables).clone()))
                 .map_err(|_| MigrationPlanningError::InvalidMap)?;
             migrated.variables = transformed
                 .as_object()
                 .cloned()
-                .ok_or(MigrationPlanningError::InvalidMap)?;
+                .ok_or(MigrationPlanningError::InvalidMap)?
+                .into();
         }
 
         let mut migrated_nodes = BTreeMap::new();
@@ -1124,7 +1125,7 @@ impl MigrationPlan {
             node.name.clone_from(&step.node);
             migrated_nodes.insert(step.node.clone(), node);
         }
-        migrated.nodes = migrated_nodes;
+        migrated.nodes = migrated_nodes.into();
         Ok(migrated)
     }
 }
@@ -1274,7 +1275,8 @@ mod tests {
                     status: NodeStatus::Succeeded,
                     ..Default::default()
                 },
-            )]),
+            )])
+            .into(),
             hook_results: Vec::new(),
             control: Default::default(),
             pins: Default::default(),

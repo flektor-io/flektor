@@ -61,7 +61,7 @@ impl Engine {
                     planner.restore_with_variables(
                         &StateKeys::status_map(&current.nodes),
                         current.node_outputs(),
-                        current.variables.clone(),
+                        (*current.variables).clone(),
                     );
                     planner.force_terminate();
                     let now = current.metadata.now.ok_or_else(|| {
@@ -153,7 +153,8 @@ impl Engine {
                             next.pending_invocations.insert(name, invocation_id);
                         }
                         let (statuses, _) = planner.snapshot();
-                        next.state = StateKeys::state_map_preserving(&current.state, &statuses);
+                        next.state =
+                            StateKeys::state_map_preserving(&current.state, &statuses).into();
                         apply_node_statuses(&mut next, &statuses);
                         next.state.insert(
                             STATE_SAGA.into(),
@@ -180,7 +181,8 @@ impl Engine {
                     }
                     if !compensation_started && !try_cleanup_started {
                         let (statuses, _) = planner.snapshot();
-                        next.state = StateKeys::state_map_preserving(&current.state, &statuses);
+                        next.state =
+                            StateKeys::state_map_preserving(&current.state, &statuses).into();
                         apply_node_statuses(&mut next, &statuses);
                         next.state.insert(
                             STATE_SAGA.into(),
@@ -190,7 +192,8 @@ impl Engine {
                             self.apply_control_terminal(&current, &mut next, status, &reason, now)?;
                     } else if try_cleanup_started && !compensation_started {
                         let (statuses, _) = planner.snapshot();
-                        next.state = StateKeys::state_map_preserving(&current.state, &statuses);
+                        next.state =
+                            StateKeys::state_map_preserving(&current.state, &statuses).into();
                         apply_node_statuses(&mut next, &statuses);
                         put_control_lifecycle_keys(&mut next.state, status, &reason);
                         next.status = WorkflowStatus::Compensating;
@@ -467,7 +470,7 @@ impl Engine {
                 planner.restore_with_variables(
                     &StateKeys::status_map(&current.nodes),
                     current.node_outputs(),
-                    current.variables.clone(),
+                    (*current.variables).clone(),
                 );
                 let ready = planner.plan_pending();
                 let (mut jobs, ready_pending) = self.jobs_for(
@@ -547,7 +550,7 @@ impl Engine {
                     now,
                     next_batch_index(&current.timeline),
                 );
-                next.state = StateKeys::state_map_preserving(&current.state, &statuses);
+                next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
                 apply_node_statuses(&mut next, &statuses);
                 put_subscriptions(&mut next.state, &subs);
                 next.control.pause_requested = false;

@@ -380,7 +380,7 @@ fn project_timeline_entries(
 
 fn command_planner_options(state: &ExecutionState, command: &CompletionCommand) -> plan::Options {
     let mut options = state.planner_options.clone();
-    options.variables = state.view.variables.clone();
+    options.variables = (*state.view.variables).clone();
     options.config = state.view.config.as_ref().clone();
     options.execution = state.view.metadata.clone();
     options.weighted_choices = plan::weighted_choices_from_timeline(&state.view.timeline);
@@ -435,8 +435,8 @@ mod tests {
             workflow_extension_state: BTreeMap::new(),
             workflow_extension_journal_changes: BTreeMap::new(),
             extension_versions: BTreeMap::new(),
-            variables: JsonMap::new(),
-            state: JsonMap::new(),
+            variables: JsonMap::new().into(),
+            state: JsonMap::new().into(),
             kv_state: BTreeMap::new(),
             status: WorkflowStatus::Running,
             revision: 0,
@@ -458,7 +458,7 @@ mod tests {
             timeline: Default::default(),
             timeline_boundary: None,
             incidents: Vec::new(),
-            nodes: BTreeMap::new(),
+            nodes: BTreeMap::new().into(),
             hook_results: Vec::new(),
             control: ExecutionControl::default(),
             pins: Default::default(),

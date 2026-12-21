@@ -68,7 +68,7 @@ pub use promise::{
 pub use saga::{CompensationStep, SagaOp, SagaStack, StepState};
 pub use snapshot::{
     ArchiveRetentionConfig, AttemptRecord, CapabilityPin, CompactionBlocker, ControlFailure,
-    ControlStepPhase, ControlWake, DEFAULT_ARCHIVE_CHUNK_BYTES,
+    ControlStepPhase, ControlWake, CopyOnWrite, DEFAULT_ARCHIVE_CHUNK_BYTES,
     DEFAULT_ARCHIVE_EXPORTS_PER_SCOPE_PER_MINUTE, DEFAULT_ARCHIVE_MAX_BYTES,
     DEFAULT_ARCHIVE_MAX_CONCURRENT, DEFAULT_ARCHIVE_MAX_CONCURRENT_PER_SCOPE,
     DEFAULT_CONNECTOR_IDEMPOTENCY_RETENTION_S, DEFAULT_PUBLICATION_TERMINAL_RETENTION_S,

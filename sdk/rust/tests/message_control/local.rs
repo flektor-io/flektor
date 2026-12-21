@@ -570,7 +570,8 @@ async fn graph_update_commits_result_and_mutated_snapshot_through_host() {
     view.variables = json!({"status": "pending"})
         .as_object()
         .cloned()
-        .expect("variables");
+        .expect("variables")
+        .into();
     let mut definition = (*view.definition).clone();
     definition.handlers.push(MessageHandlerDefinition::Query {
         name: "status".into(),
@@ -674,7 +675,8 @@ async fn code_query_and_update_use_mounted_handlers_and_durable_execution_store(
     view.variables = json!({"status": "pending"})
         .as_object()
         .cloned()
-        .expect("variables");
+        .expect("variables")
+        .into();
     let context = NodeContext::new();
     storage
         .start(&context, StartRequest::new(view, Vec::new()))

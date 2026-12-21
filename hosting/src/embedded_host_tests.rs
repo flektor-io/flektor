@@ -288,7 +288,7 @@ fn view(version: &str, status: WorkflowStatus) -> ExecutionView {
         timeline: Timeline::default(),
         timeline_boundary: None,
         incidents: Vec::new(),
-        nodes: BTreeMap::new(),
+        nodes: BTreeMap::new().into(),
         hook_results: Vec::new(),
         control: Default::default(),
         pins: Default::default(),

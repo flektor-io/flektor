@@ -1200,7 +1200,7 @@ impl WorkflowCallPort for LocalWorkflowCallPort {
             version: registration.version.to_string(),
             workflow_status,
             output,
-            variables: receipt.view.variables,
+            variables: receipt.view.variables.into_inner(),
             receipt_outcome,
             started: true,
             reason: None,

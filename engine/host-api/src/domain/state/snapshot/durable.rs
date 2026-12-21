@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Deref as OpsDeref;
 use std::sync::Arc;
 
+use super::copy_on_write::CopyOnWrite;
 use super::stream::StreamRunState;
 
 use crate::domain::context::{
@@ -749,8 +750,8 @@ pub struct ExecutionView {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extension_versions: BTreeMap<String, Version>,
     #[serde(default)]
-    pub variables: JsonMap,
-    pub state: JsonMap,
+    pub variables: CopyOnWrite<JsonMap>,
+    pub state: CopyOnWrite<JsonMap>,
     #[serde(
         default,
         with = "crate::domain::state::kv::state_entries_serde",
@@ -776,7 +777,7 @@ pub struct ExecutionView {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub incidents: Vec<Incident>,
     #[serde(default)]
-    pub nodes: BTreeMap<String, NodeState>,
+    pub nodes: CopyOnWrite<BTreeMap<String, NodeState>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hook_results: Vec<HookResult>,
     #[serde(default)]

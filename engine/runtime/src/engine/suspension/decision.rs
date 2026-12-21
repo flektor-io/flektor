@@ -104,8 +104,8 @@ fn redact_debug_snapshot(snapshot: &mut ExecutionView, definition: &JsonMap) {
         redact_debug_map(MemTake(Arc::make_mut(&mut snapshot.context)), definition).into();
     snapshot.config =
         redact_debug_map(MemTake(Arc::make_mut(&mut snapshot.config)), definition).into();
-    snapshot.variables = redact_debug_map(MemTake(&mut snapshot.variables), definition);
-    snapshot.state = redact_debug_map(MemTake(&mut snapshot.state), definition);
+    snapshot.variables = redact_debug_map(MemTake(&mut snapshot.variables), definition).into();
+    snapshot.state = redact_debug_map(MemTake(&mut snapshot.state), definition).into();
     snapshot.termination_error = snapshot
         .termination_error
         .take()
@@ -376,19 +376,19 @@ impl Engine {
                     current_planner.restore_with_variables(
                         &current_statuses,
                         current.node_outputs(),
-                        current.variables.clone(),
+                        (*current.variables).clone(),
                     );
                     current_planner.apply_variables(&variables);
                     current_planner.mark_waiting(&job.node.id)?;
                     let (new_statuses, _) = current_planner.snapshot();
                     let mut final_snapshot = current.clone();
-                    final_snapshot.variables = current_planner.variables();
+                    final_snapshot.variables = current_planner.variables().into();
                     StateKeys::apply_extension_state_patches(
                         &mut final_snapshot,
                         &extension_state,
                     )?;
                     final_snapshot.state =
-                        StateKeys::state_map_preserving(&current.state, &new_statuses);
+                        StateKeys::state_map_preserving(&current.state, &new_statuses).into();
                     apply_node_statuses(&mut final_snapshot, &new_statuses);
                     StateKeys::put_extensions_state(
                         &mut final_snapshot.state,
@@ -570,7 +570,7 @@ impl Engine {
                     planner.restore_with_variables(
                         &statuses,
                         current.node_outputs(),
-                        current.variables.clone(),
+                        (*current.variables).clone(),
                     );
                     planner.mark_waiting(&job.node.id)?;
                     let (next_statuses, _) = planner.snapshot();
@@ -581,8 +581,9 @@ impl Engine {
                         }
                     })?;
                     let mut next = current.clone();
-                    next.variables = planner.variables();
-                    next.state = StateKeys::state_map_preserving(&current.state, &next_statuses);
+                    next.variables = planner.variables().into();
+                    next.state =
+                        StateKeys::state_map_preserving(&current.state, &next_statuses).into();
                     apply_node_statuses(&mut next, &next_statuses);
                     cancel_budget_on_suspension(&mut next, now);
                     let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
@@ -735,7 +736,7 @@ impl Engine {
                     planner.restore_with_variables(
                         &statuses,
                         current.node_outputs(),
-                        current.variables.clone(),
+                        (*current.variables).clone(),
                     );
                     planner.mark_waiting(&job.node.id)?;
                     let (next_statuses, _) = planner.snapshot();
@@ -748,7 +749,8 @@ impl Engine {
                     let metadata = debug_metadata(&job, &attempt);
                     let cause = suspension_cause(&metadata);
                     let mut next = current.clone();
-                    next.state = StateKeys::state_map_preserving(&current.state, &next_statuses);
+                    next.state =
+                        StateKeys::state_map_preserving(&current.state, &next_statuses).into();
                     apply_node_statuses(&mut next, &next_statuses);
                     cancel_budget_on_suspension(&mut next, now);
                     next.state.insert(

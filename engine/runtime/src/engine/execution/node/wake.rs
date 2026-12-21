@@ -451,7 +451,7 @@ impl Engine {
         current_planner.restore_with_variables(
             &current_statuses,
             current.node_outputs(),
-            current.variables.clone(),
+            (*current.variables).clone(),
         );
         if let Some(PostGateRejection::Skip { step }) = &rejection {
             current_planner.skip_succeeded(step, SkipReason::PostApprovalRejected)?;
@@ -616,7 +616,7 @@ impl Engine {
             finished_at,
             next_batch_index(&current.timeline),
         );
-        final_snapshot.state = StateKeys::state_map_preserving(&current.state, &statuses);
+        final_snapshot.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
         apply_node_statuses(&mut final_snapshot, &statuses);
         final_snapshot.state.insert(
             "saga".into(),
@@ -761,7 +761,8 @@ impl Engine {
                     let mut next_statuses = statuses;
                     next_statuses.insert(job.node.id.to_string(), NodeStatus::Running);
                     let mut next = current.clone();
-                    next.state = StateKeys::state_map_preserving(&current.state, &next_statuses);
+                    next.state =
+                        StateKeys::state_map_preserving(&current.state, &next_statuses).into();
                     apply_node_statuses(&mut next, &next_statuses);
                     next.state.insert(
                         STATE_CLAIMS.into(),

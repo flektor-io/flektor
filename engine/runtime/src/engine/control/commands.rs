@@ -149,7 +149,7 @@ impl Engine {
                     let mut next = current.clone();
                     let mut statuses = StateKeys::status_map(&current.nodes);
                     statuses.insert(parent_node.clone(), NodeStatus::Waiting);
-                    next.state = StateKeys::state_map_preserving(&current.state, &statuses);
+                    next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
                     apply_node_statuses(&mut next, &statuses);
                     next.state.insert(
                         STATE_CLAIMS.into(),

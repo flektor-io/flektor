@@ -1,7 +1,7 @@
 # RFC CQ-1: Runtime memory ownership
 
-**Status:** in progress. WP0 is recorded and WP1 is implemented (completion path); WP1b and WP2
-to WP6 are open. See [Measurements](#measurements).
+**Status:** in progress. WP0 is recorded, and WP1 (completion path) and WP2 (`nodes`, `state`,
+and `variables`) are implemented; WP1b and WP3 to WP6 are open. See [Measurements](#measurements).
 
 **Owners:** `engine/host-api` (`ExecutionView`, identifier newtypes, error types), `engine/runtime`
 (commit loop, transition closures, control and stream commands), `hosting` (storage adapters that
@@ -42,7 +42,7 @@ field, or stable error code:
 | WP0 | Baseline measurements | evidence only | none |
 | WP1 | Stop copying the owned view on the completion path (done) | −9 % to −12 % allocated blocks and −8 % to −9 % bytes on B39 (measured) | none (internal) |
 | WP1b | Mutate the owned snapshot in other transition closures instead of cloning it | one deep copy fewer per affected transition | none (internal) |
-| WP2 | Copy-on-write subtrees in `ExecutionView` | the remaining copy becomes reference-count increments plus copies of written subtrees | medium: serialized type, replay |
+| WP2 | Copy-on-write `nodes`, `state`, and `variables` in `ExecutionView` (done) | store loads −57 % and end to end −13 % at 320 nodes; allocated bytes −2 % to −6 % (measured) | public type change (D1 accepted); serialization unchanged |
 | WP3 | `Arc<str>`-backed identifier newtypes | identifier clones stop allocating | medium: canonical forms, public API |
 | WP4 | Deserialize from `&Value` instead of a cloned `Value` | removes one tree copy per call site | none |
 | WP5 | Borrowing signatures and static error text in internal types | fewer allocations on read-only paths | low (internal only) |
@@ -186,6 +186,27 @@ decision D1.
 Determinism: `Arc` does not change iteration order (`BTreeMap` stays ordered) or values. Replay
 fixtures and canonical digests must stay byte-identical.
 
+Implementation: the owner accepted D1. WP0 showed that the in-memory execution store returns an
+owned copy of the whole view on every load, and that each node completion loads the view about
+three times (claim, claim reload, commit) besides the `transition_base` clone. At 320 nodes the
+loads cost more than the transition itself. Because `Timeline` and node outputs were already
+`Arc`, the copied weight was the node map and the JSON state maps.
+
+- `flektor-contracts` adds `CopyOnWrite<T>`, a shared handle with `Deref`, and a `DerefMut` that
+  calls `Arc::make_mut`. Cloning is a reference-count increment, an unshared write keeps the
+  allocation, and a shared write copies the value once. Serialization, equality, and hashing are
+  those of `T`, so serialized bytes, digests, and fixtures do not change.
+- `ExecutionView::nodes`, `ExecutionView::state`, `ExecutionView::variables`, and
+  `TransitionProjection::variables` use it. Call sites that read or mutate through method calls
+  compile unchanged. Constructions add `.into()`, and the planner, which owns its variables, keeps
+  its existing copy through `(*view.variables).clone()`.
+- `kv_state` stays owned: it uses a dedicated serde module, and it is empty in B39.
+
+The measured effect is below the estimate for allocated bytes (see [Measurements](#measurements)):
+the copies that WP2 removes were not the main allocation source. The remaining source, about 9 MB
+per node at 320 nodes, is not identified yet; the transition stage barely changed, which points at
+the reducer or the kernel building large structures of their own.
+
 ### WP3: shared identifier newtypes
 
 Introduce identifier newtypes backed by `Arc<str>` in `engine/host-api`, next to their owning
@@ -328,3 +349,18 @@ constant share of each transition's copies, so the exponent stays near 1.5. At 3
 remaining per-transition copies grow with the execution. WP2 targets that growth.
 
 End-to-end time is dominated by the simulated 1 ms HTTP latency per node, so it changes little.
+
+### WP2 result
+
+Baseline: WP1 (`315414f7c`). Same method and machine; workload digests identical.
+
+| Nodes | Blocks per execution | Bytes per execution | p50 end to end | Store load per execution |
+| ---: | --- | --- | --- | --- |
+| 40 | 719,095 → 701,894 (−2.4 %) | 134.1 MB → 131.0 MB (−2.3 %) | 79.4 ms → 78.6 ms (−0.9 %) | 46 ms → 26 ms |
+| 80 | 2,075,619 → 1,976,666 (−4.8 %) | 353.3 MB → 339.8 MB (−3.8 %) | 158.6 ms → 150.6 ms (−5.1 %) | 136 ms → 65 ms |
+| 160 | 6,315,734 → 6,010,461 (−4.8 %) | 1,013.8 MB → 966.2 MB (−4.7 %) | 322.5 ms → 307.7 ms (−4.6 %) | 269 ms → 126 ms |
+| 320 | 20,424,088 → 19,278,246 (−5.6 %) | 3,191.0 MB → 3,014.4 MB (−5.5 %) | 748.2 ms → 653.5 ms (−12.7 %) | 544 ms → 232 ms |
+
+The transition stage went from 459 ms to 445 ms at 320 nodes. DHAT profiling of this lane did not
+finish within 15 minutes, even at 80 nodes, so the next step uses stage-scoped allocation counters
+instead.

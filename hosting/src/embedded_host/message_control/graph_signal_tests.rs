@@ -294,7 +294,8 @@ async fn graph_query_returns_a_committed_snapshot_without_mutating_execution_or_
     view.variables = json!({"count": 17})
         .as_object()
         .cloned()
-        .expect("variables");
+        .expect("variables")
+        .into();
     view.definition = Arc::new({
         let mut definition = (*view.definition).clone();
         definition.handlers.push(MessageHandlerDefinition::Query {

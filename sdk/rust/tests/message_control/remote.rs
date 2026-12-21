@@ -233,7 +233,8 @@ async fn graph_message_semantics_survive_remote_grpc_transport() {
     view.variables = serde_json::json!({"status": "pending"})
         .as_object()
         .cloned()
-        .expect("variables");
+        .expect("variables")
+        .into();
     let mut document = (*view.definition).clone();
     document.handlers.extend([
         MessageHandlerDefinition::Query {
@@ -385,7 +386,8 @@ async fn code_message_semantics_survive_remote_grpc_transport() {
     view.variables = serde_json::json!({"status": "pending"})
         .as_object()
         .cloned()
-        .expect("variables");
+        .expect("variables")
+        .into();
     storage
         .start(&NodeContext::new(), StartRequest::new(view, Vec::new()))
         .await

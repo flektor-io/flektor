@@ -67,7 +67,8 @@ fn view(status: WorkflowStatus, node_status: NodeStatus) -> ExecutionView {
                 status: node_status,
                 ..Default::default()
             },
-        )]),
+        )])
+        .into(),
         hook_results: Vec::new(),
         control: Default::default(),
         pins: Default::default(),

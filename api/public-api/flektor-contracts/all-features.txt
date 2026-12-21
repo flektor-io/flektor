@@ -9038,6 +9038,63 @@ impl core::marker::Unpin for flektor_contracts::domain::state::ControlWake
 impl core::marker::UnsafeUnpin for flektor_contracts::domain::state::ControlWake
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::domain::state::ControlWake
 impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::domain::state::ControlWake
+pub struct flektor_contracts::domain::state::CopyOnWrite<T>(_)
+impl<T: core::clone::Clone> flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::into_inner(self) -> T
+impl<T> flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::new(T) -> Self
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::ptr_eq(&Self, &Self) -> bool
+impl<'a, T: core::clone::Clone> core::iter::traits::collect::IntoIterator for &'a mut flektor_contracts::domain::state::CopyOnWrite<T> where &'a mut T: core::iter::traits::collect::IntoIterator
+pub type &'a mut flektor_contracts::domain::state::CopyOnWrite<T>::IntoIter = <&'a mut T as core::iter::traits::collect::IntoIterator>::IntoIter
+pub type &'a mut flektor_contracts::domain::state::CopyOnWrite<T>::Item = <&'a mut T as core::iter::traits::collect::IntoIterator>::Item
+pub fn &'a mut flektor_contracts::domain::state::CopyOnWrite<T>::into_iter(self) -> Self::IntoIter
+impl<'a, T> core::iter::traits::collect::IntoIterator for &'a flektor_contracts::domain::state::CopyOnWrite<T> where &'a T: core::iter::traits::collect::IntoIterator
+pub type &'a flektor_contracts::domain::state::CopyOnWrite<T>::IntoIter = <&'a T as core::iter::traits::collect::IntoIterator>::IntoIter
+pub type &'a flektor_contracts::domain::state::CopyOnWrite<T>::Item = <&'a T as core::iter::traits::collect::IntoIterator>::Item
+pub fn &'a flektor_contracts::domain::state::CopyOnWrite<T>::into_iter(self) -> Self::IntoIter
+impl<'de, T: serde_core::de::Deserialize<'de>> serde_core::de::Deserialize<'de> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+impl<A, T: core::clone::Clone + core::iter::traits::collect::Extend<A>> core::iter::traits::collect::Extend<A> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::extend<I: core::iter::traits::collect::IntoIterator<Item = A>>(&mut self, I)
+impl<A, T: core::iter::traits::collect::FromIterator<A>> core::iter::traits::collect::FromIterator<A> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::from_iter<I: core::iter::traits::collect::IntoIterator<Item = A>>(I) -> Self
+impl<T: core::clone::Clone + core::iter::traits::collect::IntoIterator> core::iter::traits::collect::IntoIterator for flektor_contracts::domain::state::CopyOnWrite<T>
+pub type flektor_contracts::domain::state::CopyOnWrite<T>::IntoIter = <T as core::iter::traits::collect::IntoIterator>::IntoIter
+pub type flektor_contracts::domain::state::CopyOnWrite<T>::Item = <T as core::iter::traits::collect::IntoIterator>::Item
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::into_iter(self) -> Self::IntoIter
+impl<T: core::clone::Clone> core::ops::deref::DerefMut for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::deref_mut(&mut self) -> &mut T
+impl<T: core::cmp::Eq> core::cmp::Eq for flektor_contracts::domain::state::CopyOnWrite<T>
+impl<T: core::cmp::PartialEq> core::cmp::PartialEq for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::eq(&self, &Self) -> bool
+impl<T: core::cmp::PartialEq> core::cmp::PartialEq<T> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::eq(&self, &T) -> bool
+impl<T: core::default::Default> core::default::Default for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::default() -> Self
+impl<T: core::fmt::Debug> core::fmt::Debug for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<T: core::hash::Hash> core::hash::Hash for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::hash<H: core::hash::Hasher>(&self, &mut H)
+impl<T: serde_core::ser::Serialize> serde_core::ser::Serialize for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl<T> core::borrow::Borrow<T> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::borrow(&self) -> &T
+impl<T> core::clone::Clone for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::clone(&self) -> Self
+impl<T> core::convert::AsRef<T> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::as_ref(&self) -> &T
+impl<T> core::convert::From<T> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::from(T) -> Self
+impl<T> core::ops::deref::Deref for flektor_contracts::domain::state::CopyOnWrite<T>
+pub type flektor_contracts::domain::state::CopyOnWrite<T>::Target = T
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::deref(&self) -> &T
+impl<T> core::marker::Freeze for flektor_contracts::domain::state::CopyOnWrite<T>
+impl<T> core::marker::Send for flektor_contracts::domain::state::CopyOnWrite<T> where T: core::marker::Sync + core::marker::Send
+impl<T> core::marker::Sync for flektor_contracts::domain::state::CopyOnWrite<T> where T: core::marker::Sync + core::marker::Send
+impl<T> core::marker::Unpin for flektor_contracts::domain::state::CopyOnWrite<T>
+impl<T> core::marker::UnsafeUnpin for flektor_contracts::domain::state::CopyOnWrite<T>
+impl<T> core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::domain::state::CopyOnWrite<T> where T: core::panic::unwind_safe::RefUnwindSafe
+impl<T> core::panic::unwind_safe::UnwindSafe for flektor_contracts::domain::state::CopyOnWrite<T> where T: core::panic::unwind_safe::RefUnwindSafe
 pub struct flektor_contracts::domain::state::DurablePromise
 pub flektor_contracts::domain::state::DurablePromise::created_at: chrono::datetime::DateTime<chrono::offset::utc::Utc>
 pub flektor_contracts::domain::state::DurablePromise::expires_at: core::option::Option<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
@@ -9361,7 +9418,7 @@ pub flektor_contracts::domain::state::ExecutionView::hook_results: alloc::vec::V
 pub flektor_contracts::domain::state::ExecutionView::incidents: alloc::vec::Vec<flektor_contracts::domain::state::Incident>
 pub flektor_contracts::domain::state::ExecutionView::kv_state: alloc::collections::btree::map::BTreeMap<flektor_contracts::domain::state::StateKey, flektor_contracts::domain::state::StateEntry>
 pub flektor_contracts::domain::state::ExecutionView::metadata: flektor_contracts::domain::context::ExecutionContext
-pub flektor_contracts::domain::state::ExecutionView::nodes: alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::NodeState>
+pub flektor_contracts::domain::state::ExecutionView::nodes: flektor_contracts::domain::state::CopyOnWrite<alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::NodeState>>
 pub flektor_contracts::domain::state::ExecutionView::pending_invocations: alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
 pub flektor_contracts::domain::state::ExecutionView::pinned_protocol: core::option::Option<flektor_contracts::domain::runtime::PinnedProtocol>
 pub flektor_contracts::domain::state::ExecutionView::pins: flektor_contracts::domain::state::ExecutionPins
@@ -9373,13 +9430,13 @@ pub flektor_contracts::domain::state::ExecutionView::runtime_config_fingerprint:
 pub flektor_contracts::domain::state::ExecutionView::runtime_config_revision: core::option::Option<alloc::string::String>
 pub flektor_contracts::domain::state::ExecutionView::schema_version: i32
 pub flektor_contracts::domain::state::ExecutionView::started_at: core::option::Option<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
-pub flektor_contracts::domain::state::ExecutionView::state: flektor_contracts::domain::utils::JsonMap
+pub flektor_contracts::domain::state::ExecutionView::state: flektor_contracts::domain::state::CopyOnWrite<flektor_contracts::domain::utils::JsonMap>
 pub flektor_contracts::domain::state::ExecutionView::status: flektor_contracts::domain::workflow::WorkflowStatus
 pub flektor_contracts::domain::state::ExecutionView::target: flektor_contracts::domain::context::InvocationTarget
 pub flektor_contracts::domain::state::ExecutionView::termination_error: core::option::Option<alloc::string::String>
 pub flektor_contracts::domain::state::ExecutionView::timeline: flektor_contracts::domain::state::Timeline
 pub flektor_contracts::domain::state::ExecutionView::timeline_boundary: core::option::Option<flektor_contracts::domain::state::TimelineBoundary>
-pub flektor_contracts::domain::state::ExecutionView::variables: flektor_contracts::domain::utils::JsonMap
+pub flektor_contracts::domain::state::ExecutionView::variables: flektor_contracts::domain::state::CopyOnWrite<flektor_contracts::domain::utils::JsonMap>
 pub flektor_contracts::domain::state::ExecutionView::workflow_circuit_admission: core::option::Option<flektor_contracts::domain::workflow::WorkflowCircuitAdmissionRecord>
 pub flektor_contracts::domain::state::ExecutionView::workflow_extension_state: alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::extension::WorkflowExtensionJournal>
 impl flektor_contracts::domain::state::ExecutionView
@@ -31314,7 +31371,7 @@ pub flektor_contracts::ports::TransitionProjection::status: flektor_contracts::d
 pub flektor_contracts::ports::TransitionProjection::target: flektor_contracts::domain::context::InvocationTarget
 pub flektor_contracts::ports::TransitionProjection::termination_error: core::option::Option<alloc::string::String>
 pub flektor_contracts::ports::TransitionProjection::timeline_boundary: core::option::Option<flektor_contracts::domain::state::TimelineBoundary>
-pub flektor_contracts::ports::TransitionProjection::variables: flektor_contracts::domain::utils::JsonMap
+pub flektor_contracts::ports::TransitionProjection::variables: flektor_contracts::domain::state::CopyOnWrite<flektor_contracts::domain::utils::JsonMap>
 pub flektor_contracts::ports::TransitionProjection::workflow_extension_changes: alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::extension::WorkflowExtensionJournalPatch>
 impl core::clone::Clone for flektor_contracts::ports::TransitionProjection
 pub fn flektor_contracts::ports::TransitionProjection::clone(&self) -> flektor_contracts::ports::TransitionProjection
