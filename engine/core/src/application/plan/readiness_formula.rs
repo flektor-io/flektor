@@ -1105,7 +1105,8 @@ mod tests {
             matched_trigger: JsonMap::from_iter([(
                 "leaves".into(),
                 json!([{"weightedChoice": choice.clone()}]),
-            )]),
+            )])
+            .into(),
             ..Default::default()
         }]);
 

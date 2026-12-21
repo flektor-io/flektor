@@ -194,7 +194,7 @@ pub(crate) fn completion_batch_index(
             .map(|item| item.matched_trigger_rule_index)
             .unwrap_or_default(),
         entry
-            .map(|item| item.matched_trigger.clone())
+            .map(|item| (*item.matched_trigger).clone())
             .unwrap_or_default(),
     )
 }
@@ -815,7 +815,7 @@ mod tests {
             node_id: "mapping".into(),
             scheduling_batch_index: 3,
             matched_trigger_rule_index: 2,
-            matched_trigger: JsonMap::from_iter([(String::from("route"), json!("yes"))]),
+            matched_trigger: JsonMap::from_iter([(String::from("route"), json!("yes"))]).into(),
             ..TimelineEntry::default()
         });
         snapshot.timeline.push(TimelineEntry {

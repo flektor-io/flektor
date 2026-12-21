@@ -42,7 +42,7 @@ field, or stable error code:
 | WP0 | Baseline measurements | evidence only | none |
 | WP1 | Stop copying the owned view on the completion path (done) | −9 % to −12 % allocated blocks and −8 % to −9 % bytes on B39 (measured) | none (internal) |
 | WP1b | Mutate the owned snapshot in other transition closures instead of cloning it | one deep copy fewer per affected transition | none (internal) |
-| WP2 | Copy-on-write `nodes`, `state`, and `variables` in `ExecutionView` (done) | store loads −57 % and end to end −13 % at 320 nodes; allocated bytes −2 % to −6 % (measured) | public type change (D1 accepted); serialization unchanged |
+| WP2 | Copy-on-write `nodes`, `state`, `variables`, and `TimelineEntry::matched_trigger` (done) | at 320 nodes versus WP1: allocated bytes −28 %, blocks −34 %, end to end −21 % (measured) | public type change (D1 accepted); serialization unchanged |
 | WP3 | `Arc<str>`-backed identifier newtypes | identifier clones stop allocating | medium: canonical forms, public API |
 | WP4 | Deserialize from `&Value` instead of a cloned `Value` | removes one tree copy per call site | none |
 | WP5 | Borrowing signatures and static error text in internal types | fewer allocations on read-only paths | low (internal only) |
@@ -202,10 +202,16 @@ loads cost more than the transition itself. Because `Timeline` and node outputs 
   its existing copy through `(*view.variables).clone()`.
 - `kv_state` stays owned: it uses a dedicated serde module, and it is empty in B39.
 
-The measured effect is below the estimate for allocated bytes (see [Measurements](#measurements)):
-the copies that WP2 removes were not the main allocation source. The remaining source, about 9 MB
-per node at 320 nodes, is not identified yet; the transition stage barely changed, which points at
-the reducer or the kernel building large structures of their own.
+The measured effect of these fields was below the estimate for allocated bytes (see
+[Measurements](#measurements)): they were not the main allocation source.
+
+Timeline follow-up: an allocation probe on a real 319-node B39 view located the main source.
+`Timeline::push` calls `Arc::make_mut` on the whole entry vector, so a push on a timeline that the
+store or the transition base still shares copies every entry: 4.3 MB and 26,041 blocks for 638
+entries. Each entry's `matched_trigger` map accounted for 87 % of those bytes and 96 % of those
+blocks. `TimelineEntry::matched_trigger` now uses `CopyOnWrite<JsonMap>`, which reduces a full
+timeline copy to about 0.44 MB and 956 blocks. The remaining entry fields and the whole-vector copy
+on push are a candidate for a later change (for example, shared entries).
 
 ### WP3: shared identifier newtypes
 
@@ -362,5 +368,20 @@ Baseline: WP1 (`315414f7c`). Same method and machine; workload digests identical
 | 320 | 20,424,088 → 19,278,246 (−5.6 %) | 3,191.0 MB → 3,014.4 MB (−5.5 %) | 748.2 ms → 653.5 ms (−12.7 %) | 544 ms → 232 ms |
 
 The transition stage went from 459 ms to 445 ms at 320 nodes. DHAT profiling of this lane did not
-finish within 15 minutes, even at 80 nodes, so the next step uses stage-scoped allocation counters
-instead.
+finish within 15 minutes, even at 80 nodes, so the timeline follow-up used a counting allocator on
+a captured view instead.
+
+### WP2 timeline follow-up result
+
+Baseline: WP2 fields (`25cd39f77`). Same method and machine; workload digests identical. The last
+column compares with the WP0 baseline.
+
+| Nodes | Blocks per execution | Bytes per execution | p50 end to end | Bytes versus WP0 |
+| ---: | --- | --- | --- | --- |
+| 40 | 701,894 → 615,160 (−12.4 %) | 131.0 MB → 120.4 MB (−8.1 %) | 78.6 ms → 76.2 ms | −18.7 % |
+| 80 | 1,976,666 → 1,555,873 (−21.3 %) | 339.8 MB → 288.9 MB (−15.0 %) | 150.6 ms → 146.7 ms | −25.8 % |
+| 160 | 6,010,461 → 4,370,134 (−27.3 %) | 966.2 MB → 767.7 MB (−20.5 %) | 307.7 ms → 301.5 ms | −31.3 % |
+| 320 | 19,278,246 → 13,428,039 (−30.3 %) | 3,014.4 MB → 2,296.6 MB (−23.8 %) | 653.5 ms → 594.0 ms | −34.0 % |
+
+At 320 nodes the transition stage went from 445 ms to 347 ms, and p50 end to end is 24 % below
+the WP0 baseline (781.7 ms).

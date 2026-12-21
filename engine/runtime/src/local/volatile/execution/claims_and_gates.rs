@@ -250,7 +250,8 @@ impl ExecutionClaimsAndGatesStore for VolatileExecutionStore {
                             matched_trigger: Map::from_iter([
                                 ("gateId".into(), Value::String(gate.gate_id.clone())),
                                 ("reason".into(), Value::String(gate.reason.clone())),
-                            ]),
+                            ])
+                            .into(),
                             ..TimelineEntry::default()
                         });
                         view.timeline_boundary =
@@ -354,7 +355,8 @@ impl ExecutionClaimsAndGatesStore for VolatileExecutionStore {
                     matched_trigger: Map::from_iter([(
                         "gateId".into(),
                         Value::String(gate.gate_id.clone()),
-                    )]),
+                    )])
+                    .into(),
                     ..TimelineEntry::default()
                 });
                 view.timeline_boundary = Some(TimelineBoundary::from_timeline(&view.timeline));

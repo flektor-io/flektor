@@ -11370,7 +11370,7 @@ pub flektor_contracts::domain::state::TimelineEntry::event_schema_version: i32
 pub flektor_contracts::domain::state::TimelineEntry::expression_function_results: alloc::vec::Vec<flektor_contracts::domain::state::ExpressionFunctionMemoEntry>
 pub flektor_contracts::domain::state::TimelineEntry::failure: core::option::Option<flektor_contracts::domain::error::NodeFailure>
 pub flektor_contracts::domain::state::TimelineEntry::kind: flektor_contracts::domain::workflow::EventKind
-pub flektor_contracts::domain::state::TimelineEntry::matched_trigger: flektor_contracts::domain::utils::JsonMap
+pub flektor_contracts::domain::state::TimelineEntry::matched_trigger: flektor_contracts::domain::state::CopyOnWrite<flektor_contracts::domain::utils::JsonMap>
 pub flektor_contracts::domain::state::TimelineEntry::matched_trigger_rule_index: i32
 pub flektor_contracts::domain::state::TimelineEntry::node_id: alloc::string::String
 pub flektor_contracts::domain::state::TimelineEntry::pin_digests: alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::PinDigestChange>

@@ -312,7 +312,8 @@ impl Engine {
                                 "status".into(),
                                 Value::String(receipt.status.as_str().into()),
                             ),
-                        ]),
+                        ])
+                        .into(),
                         ..TimelineEntry::default()
                     });
                     Ok(TxnOutcome::commit(TxnMutation {

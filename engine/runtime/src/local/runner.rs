@@ -939,7 +939,7 @@ impl Runner {
                     at: transition_now,
                     scheduling_batch_index: batch,
                     matched_trigger_rule_index: item.matched_trigger_rule_index,
-                    matched_trigger: item.matched_trigger.clone(),
+                    matched_trigger: item.matched_trigger.clone().into(),
                     ..TimelineEntry::default()
                 });
             }

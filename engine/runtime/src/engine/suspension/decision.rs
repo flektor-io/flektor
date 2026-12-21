@@ -124,7 +124,8 @@ fn redact_debug_snapshot(snapshot: &mut ExecutionView, definition: &JsonMap) {
         .cloned()
         .map(|mut entry| {
             entry.error_message = redact_debug_string(&entry.error_message, definition);
-            entry.matched_trigger = redact_debug_map(entry.matched_trigger, definition);
+            entry.matched_trigger =
+                redact_debug_map(entry.matched_trigger.into_inner(), definition).into();
             entry.failure = entry
                 .failure
                 .map(|failure| redact_debug_failure(failure, definition));
