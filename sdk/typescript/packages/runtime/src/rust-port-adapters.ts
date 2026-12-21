@@ -10,8 +10,11 @@ import type {
   PortCallContext,
 } from '@flektor-io/contracts';
 
-export class RustPortAdapters {
-  static executionStore(store: ExecutionStore, queue: JobQueue | undefined) {
+export namespace RustPortAdapters {
+  export function executionStore(
+    store: ExecutionStore,
+    queue: JobQueue | undefined,
+  ) {
     return {
       registerWorkflow: async (context: PortCallContext, record: unknown) => {
         const register = store.registerWorkflow;
@@ -143,7 +146,7 @@ export class RustPortAdapters {
           ? null
           : {
               data: {
-                __flektorRustView: RustPortAdapters.viewFromLocal(view),
+                __flektorRustView: viewFromLocal(view),
               },
             };
       },
@@ -203,7 +206,7 @@ export class RustPortAdapters {
         );
         return (views ?? []).map((view) => ({
           data: {
-            __flektorRustView: RustPortAdapters.viewFromLocal(view),
+            __flektorRustView: viewFromLocal(view),
           },
         }));
       },
@@ -230,7 +233,7 @@ export class RustPortAdapters {
         };
         const jobs = Array.isArray(request.jobs)
           ? request.jobs.map((value) =>
-              RustPortAdapters.unwrapJob(value as Record<string, unknown>),
+              unwrapJob(value as Record<string, unknown>),
             )
           : [];
         const atomicStart = (
@@ -260,7 +263,7 @@ export class RustPortAdapters {
         context: PortCallContext,
         request: Record<string, unknown>,
       ) => {
-        const events = RustPortAdapters.events(request.events);
+        const events = eventsFromValue(request.events);
         const transition = {
           ...(request as unknown as Parameters<ExecutionStore['commit']>[1]),
           view: request.view as ExecutionView,
@@ -279,7 +282,7 @@ export class RustPortAdapters {
         if (typeof atomicCommit === 'function') {
           const jobs = Array.isArray(request.jobs)
             ? request.jobs.map((value) =>
-                RustPortAdapters.unwrapJob(value as Record<string, unknown>),
+                unwrapJob(value as Record<string, unknown>),
               )
             : [];
           return atomicCommit.call(store, context, transition, jobs);
@@ -302,7 +305,7 @@ export class RustPortAdapters {
           )
             throw new TypeError('ExecutionStore batch transition is invalid');
           const request = value as Record<string, unknown>;
-          const events = RustPortAdapters.events(request.events);
+          const events = eventsFromValue(request.events);
           return {
             ...(request as unknown as Parameters<
               NonNullable<ExecutionStore['commitBatch']>
@@ -399,7 +402,7 @@ export class RustPortAdapters {
     };
   }
 
-  private static viewFromLocal(view: ExecutionView): Record<string, unknown> {
+  function viewFromLocal(view: ExecutionView): Record<string, unknown> {
     const raw = view as unknown as Record<string, unknown>;
     if (raw.pins && raw.metadata && raw.event && raw.context) return raw;
     const stored = view.data.__flektorRustView;
@@ -434,7 +437,7 @@ export class RustPortAdapters {
     };
   }
 
-  private static events(
+  function eventsFromValue(
     value: unknown,
   ): NonNullable<Parameters<ExecutionStore['commit']>[1]['events']> {
     if (!Array.isArray(value)) return [];
@@ -449,20 +452,22 @@ export class RustPortAdapters {
     });
   }
 
-  static jobQueue(queue: JobQueue) {
+  export function jobQueue(queue: JobQueue) {
     return {
       enqueue: (context: PortCallContext, value: Record<string, unknown>) =>
-        queue.enqueue(context, RustPortAdapters.unwrapJob(value)),
+        queue.enqueue(context, unwrapJob(value)),
       enqueueAfter: (
         context: PortCallContext,
         value: Record<string, unknown>,
         delayMs: number,
-      ) =>
-        queue.enqueueAfter(context, RustPortAdapters.unwrapJob(value), delayMs),
+      ) => queue.enqueueAfter(context, unwrapJob(value), delayMs),
     };
   }
 
-  static jobConsumer(queue: JobConsumer, deliveries: Map<string, JobDelivery>) {
+  export function jobConsumer(
+    queue: JobConsumer,
+    deliveries: Map<string, JobDelivery>,
+  ) {
     return {
       receiveBatch: async (context: PortCallContext, limit: number) => {
         const items = await queue.receiveBatch(context, limit);
@@ -475,7 +480,7 @@ export class RustPortAdapters {
     };
   }
 
-  static jobControl(deliveries: Map<string, JobDelivery>) {
+  export function jobControl(deliveries: Map<string, JobDelivery>) {
     return {
       ack: async (
         _context: PortCallContext,
@@ -510,7 +515,7 @@ export class RustPortAdapters {
     };
   }
 
-  private static unwrapJob(value: Record<string, unknown>): Job {
+  function unwrapJob(value: Record<string, unknown>): Job {
     const payload = value.payload;
     if (payload && typeof payload === 'object' && !Array.isArray(payload))
       return {

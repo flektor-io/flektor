@@ -56,4 +56,3 @@ export function endpointFromCondition(condition: Condition): EdgeEndpoint {
     return { all: condition.all.map(endpointFromCondition) };
   return { any: condition.any.map(endpointFromCondition) };
 }
-

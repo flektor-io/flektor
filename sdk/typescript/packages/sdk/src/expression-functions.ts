@@ -14,7 +14,7 @@ export type ApplicationExpressionFunction = {
   readonly fn: (...args: JsonValue[]) => JsonValue | Promise<JsonValue>;
 };
 
-export type ExpressionFunctionInvocation = {
+type ExpressionFunctionInvocation = {
   readonly callKey: string;
   readonly name: string;
   readonly version: string;

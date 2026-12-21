@@ -1,9 +1,4 @@
-import type {
-  AuthoringDocument,
-  Diagnostic,
-  JsonObject,
-  JsonValue,
-} from '@flektor-io/sdk';
+import type { AuthoringDocument, JsonObject, JsonValue } from '@flektor-io/sdk';
 import type {
   AuthoringHostProfile,
   AuthoringProfileArea,
@@ -21,7 +16,7 @@ export type {
 } from './profile-types.js';
 
 export type ValidationLevel = 'V1' | 'V2' | 'V3' | 'V4';
-export type DiagnosticSeverity = 'error' | 'warning' | 'info';
+type DiagnosticSeverity = 'error' | 'warning' | 'info';
 
 export type SafeDiagnostic = {
   readonly code: string;
@@ -136,7 +131,7 @@ export type StructuralDifference = {
   readonly reason?: 'invalid_document' | 'limit_exceeded';
 };
 
-export type CorpusCheck = {
+type CorpusCheck = {
   readonly expectedOutcome: 'document' | 'refusal';
   readonly requiredOperations?: readonly string[];
   readonly requiredFeatures?: readonly (
@@ -160,7 +155,7 @@ export type EvaluationTask = {
   readonly checks: CorpusCheck;
 };
 
-export type ModelToolCall = {
+type ModelToolCall = {
   readonly name: AuthoringToolName;
   readonly arguments: Readonly<Record<string, unknown>>;
 };
@@ -264,5 +259,3 @@ export type EvaluationMetrics = {
   readonly totalLatencyMs: number;
   readonly records: readonly EvaluationRecord[];
 };
-
-export type HostValidationOutput = readonly Diagnostic[];

@@ -25,11 +25,6 @@
     "typecheck": "bunx --no-install --bun tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@flektor-io/contracts": "workspace:*",
     "@flektor-io/types": "workspace:*"
-  },
-  "devDependencies": {
-    "ajv": "^8.20.0",
-    "yaml": "^2.9.1"
   }
 }

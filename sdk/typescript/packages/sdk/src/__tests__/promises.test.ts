@@ -152,8 +152,6 @@ describe('session promise callbacks', () => {
       corpus.scope,
       undefined,
     );
-    const _requests = transport.calls;
-
     // Act
     const callback = (index: number) => {
       const value = corpus.callbacks[index];

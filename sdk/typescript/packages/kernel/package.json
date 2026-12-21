@@ -32,7 +32,6 @@
     "check:wasm": "bun ../../scripts/check-kernel-wasm.ts"
   },
   "devDependencies": {
-    "@flektor-io/core": "workspace:*",
-    "@flektor-io/types": "workspace:*"
+    "@flektor-io/core": "workspace:*"
   }
 }

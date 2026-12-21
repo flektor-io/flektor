@@ -3,6 +3,7 @@ import { CLIENT_CONTRACT_DIGEST } from './negotiation.js';
 import { ConnectRpcTransport } from './connect.js';
 import { FlektorEngineClient } from './clients.js';
 import { CallbackBearerAuthProvider } from './auth.js';
+import { WorkerFrameQueue } from './worker-frame-queue.js';
 import {
   ProtocolWorker,
   type ProtocolWorkerSession,
@@ -152,7 +153,7 @@ export class GraphNodeWorker {
   private async createSession(
     signal: AbortSignal,
   ): Promise<ProtocolWorkerSession> {
-    const input = new FrameQueue<WorkerActivationFrame>();
+    const input = new WorkerFrameQueue<WorkerActivationFrame>();
     const output = this.engine.workerActivation(input, {
       signal,
       timeoutMs: 0,
@@ -243,38 +244,6 @@ export class GraphNodeWorker {
         },
       } satisfies GraphNodeResult);
     }
-  }
-}
-
-class FrameQueue<T> implements AsyncIterable<T>, AsyncIterator<T> {
-  private readonly values: T[] = [];
-  private readonly waiters: Array<(result: IteratorResult<T>) => void> = [];
-  private closed = false;
-
-  push(value: T): boolean {
-    if (this.closed) return false;
-    const waiter = this.waiters.shift();
-    if (waiter) waiter({ done: false, value });
-    else this.values.push(value);
-    return true;
-  }
-
-  close(): void {
-    if (this.closed) return;
-    this.closed = true;
-    for (const waiter of this.waiters.splice(0))
-      waiter({ done: true, value: undefined });
-  }
-
-  next(): Promise<IteratorResult<T>> {
-    const value = this.values.shift();
-    if (value !== undefined) return Promise.resolve({ done: false, value });
-    if (this.closed) return Promise.resolve({ done: true, value: undefined });
-    return new Promise((resolve) => this.waiters.push(resolve));
-  }
-
-  [Symbol.asyncIterator](): AsyncIterator<T> {
-    return this;
   }
 }
 

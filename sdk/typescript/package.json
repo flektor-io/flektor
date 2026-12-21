@@ -28,6 +28,7 @@
     "check:packages": "bun scripts/check-package-visibility.ts",
     "check:native-packages": "bun scripts/check-native-runtime-packages.ts",
     "check:architecture": "bun scripts/check-architecture.ts",
+    "check:unused": "bunx --no-install knip --no-progress --treat-config-hints-as-errors",
     "check:bundle-graph": "bun scripts/check-sdk-bundle-graph.ts",
     "check:sdk": "bun scripts/check-sdk-package.ts",
     "check:tarball": "bun scripts/check-sdk-tarball.ts",
@@ -44,7 +45,7 @@
     "test:conformance": "bun test ./scripts/test-conformance.ts",
     "test:conformance:code-worker": "bun --preload ./scripts/test-engine-preload.ts ./scripts/test-code-worker-e2e.ts",
     "doctor": "bun scripts/doctor.ts",
-    "check": "bun run check:contracts && bun run check:manifest && bun run check:contract-fixtures && bun run check:packages && bun run check:native-packages && bun run check:architecture && bun run check:no-comments && bun run check:file-size && bun run build && bun run typecheck && bun run test && bun run test:conformance && bun run check:bundle-graph && bun run check:sdk && bun run check:tarball && bun run check:dts && bun run check:sdk-facades && bun run test:wasm:package && bun run check:wasm:kernel:package"
+    "check": "bun run check:contracts && bun run check:manifest && bun run check:contract-fixtures && bun run check:packages && bun run check:native-packages && bun run check:architecture && bun run check:unused && bun run check:no-comments && bun run check:file-size && bun run build && bun run typecheck && bun run test && bun run test:conformance && bun run check:bundle-graph && bun run check:sdk && bun run check:tarball && bun run check:dts && bun run check:sdk-facades && bun run test:wasm:package && bun run check:wasm:kernel:package"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
@@ -53,11 +54,14 @@
     "@types/bun": "^1.4.5",
     "@types/node": "^26.6.12",
     "@typescript/native": "npm:typescript@^7.0.2",
+    "ajv": "^8.20.0",
+    "fast-uri": "^3.1.9",
     "json-schema-to-typescript": "^16.0.0",
+    "knip": "^6.57.0",
     "tsdown": "^0.23.10",
-    "typedoc": "0.28.20",
     "turbo": "^2.11.14",
-    "typescript": "npm:@typescript/typescript6@^6.0.2"
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "yaml": "^2.9.1"
   },
   "trustedDependencies": [
     "koffi"

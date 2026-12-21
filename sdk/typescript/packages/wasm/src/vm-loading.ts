@@ -6,7 +6,6 @@ import type {
   WasmError,
   WasmModule,
 } from './types.js';
-import { WasmVmSession } from './vm-session.js';
 
 function wrap(error: unknown): WasmVmError {
   if (error instanceof WasmVmError) return error;
@@ -76,5 +75,3 @@ export async function loadGeneratedWasm(
   }
   throw wrap(lastError ?? new Error('Generated WASM module is unavailable'));
 }
-
-export { WasmVmSession };

@@ -55,9 +55,7 @@
     "typecheck": "bunx --no-install --bun tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@flektor-io/code": "workspace:*",
     "@flektor-io/contracts": "workspace:*",
-    "@flektor-io/core": "workspace:*",
     "@flektor-io/types": "workspace:*"
   }
 }

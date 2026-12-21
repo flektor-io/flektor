@@ -1,4 +1,5 @@
 import type { CodePortCallContext } from '@flektor-io/code';
+import { isJsonValue } from '@flektor-io/types';
 import type { JsonValue } from '@flektor-io/types';
 import type { WasmVmSession } from './vm.js';
 import { WasmCodePortStreamRouter } from './code-port-streams.js';

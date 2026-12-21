@@ -1,14 +1,19 @@
 # RFC CQ-4: TypeScript SDK quality
 
-**Status:** in progress. WP2 now checks the curated SDK re-export lists against their source
-barrels. WP3 has one generated `limits.ts` owner. WP1 is blocked on a safe typed boundary between
-protobuf message initialization and the transport's JSON request type. Full TypeScript package
-validation remains blocked because local build dependencies are missing and Bun cannot create its
-temporary Node alias during SDK builds. WP4 now shares Wasm port-call parsing/encoding, stateless
-state-store helpers, plugin-host HTTP lifecycle helpers, and core workflow builder helpers. The
-broader public workflow helper cluster remains open. WP5 re-enables Biome's `noStaticOnlyClass`;
-the remaining utility classes were replaced with module functions while NestJS keeps its decorated
-module constructor.
+**Status:** in progress. WP1 remains blocked on a safe typed boundary between protobuf message
+initialization and the transport's JSON request type. WP2 checks the curated SDK re-export lists
+against their source barrels; WP3 has one generated `limits.ts` owner. WP4 shares Wasm port-call,
+state-store, plugin-host lifecycle, and workflow builder helpers. WP5 re-enables Biome's
+`noStaticOnlyClass`; utility classes use module functions while NestJS keeps its decorated module
+constructor. WP6 enables unused-code checks and removes unused source and package dependencies.
+The Windows Wasm toolchain and package gates now pass: generated SDK and kernel modules contain no
+builder paths, the direct SDK package typecheck passes, and the packaged Wasm checks pass. The
+Windows native Host package was built and its recorded artifacts pass package verification.
+Reusing `WorkerFrameQueue` also brings `packages/client/src/graph-worker.ts` under the file-size
+limit. `check:unused`, `check:architecture`, `check:packages`, `check:no-comments`, and
+`format:check` pass. The full workspace typecheck invocation reached native ZIP staging but could
+not write through the `target` junction to D: without elevation; the direct SDK typecheck and
+elevated native packaging check pass.
 
 **Owners:** `sdk/typescript/packages/*`, `sdk/typescript/scripts/`, `sdk/typescript/tsconfig.base.json`,
 `sdk/typescript/biome.json`, and `scripts/internal/generate_contract_bundle.py` (the `limits.ts`
@@ -223,6 +228,15 @@ link checks, and `git diff --check` passed. Package type checking is blocked bec
 binary and Bun/Node type packages are missing; Biome formatting is blocked because its binary is
 missing.
 
+### WP4 — worker frame queue reuse
+
+`GraphNodeWorker` now uses the existing `WorkerFrameQueue` instead of its duplicate private queue.
+The worker keeps its FIFO send behavior and closes the queue through the same session lifecycle;
+removing the duplicate also brings `graph-worker.ts` under the 300-line source limit.
+
+Validation: `bun run check:file-size` and the client typecheck passed. The client and protocol worker
+focused suites passed 26 tests with 119 assertions.
+
 ### WP5 — static-only helper classes
 
 Descriptor digest operations and the private Connect port bridge adapter now use module functions.
@@ -238,3 +252,36 @@ bridge tests could not load because `@bufbuild/protobuf` and `@connectrpc/connec
 remaining plugin API tests require initialized Rust Wasm utilities, unavailable without the normal
 workspace preload. Full TypeScript type checking and Biome formatting remain blocked because the
 local `tsc` and Biome binaries are missing.
+
+### WP6 — unused-code detection
+
+The TypeScript workspace now enables `noUnusedLocals` and `noUnusedParameters`, and the local check
+chain runs Knip through `check:unused`. The Knip configuration covers workspace entry points and
+generated files; each retained finding has a reason, including generator binaries resolved by
+string path and source workspaces bundled by the public SDK facade. Removed unused source files and
+package dependencies, narrowed internal exports, and retained the sidecar manifest type still used
+by the plugin host.
+
+Validation at the initial WP6 review: `bun run check:unused`, `bun run check:architecture`,
+`bun run check:packages`, `bun run check:no-comments`, and `bun run format:check` passed. Typechecks
+passed for runtime, client, plugin-host, plugin-api, code, and Wasm. The runtime helper test uses
+explicit expected entries under `noUncheckedIndexedAccess`; its focused suite passed 4 tests with 6
+assertions. Focused client, runtime, SDK, plugin-host, and contract-format suites passed. The SDK
+typecheck and Wasm package gates were still blocked by missing local outputs and tools at that
+point; the Windows validation follow-up below records their results. WP4 above resolves the
+`graph-worker.ts` size violation noted in the initial review.
+
+### Windows Wasm and package validation
+
+The Windows builder's Wasm artifacts retained `.cargo` and `.rustup` source paths because the
+generator passed remap arguments through `RUSTFLAGS`, whose quoted Windows paths were not treated as
+individual Rust flags. Both Wasm generators now pass Windows flags through `CARGO_ENCODED_RUSTFLAGS`
+and include case and separator variants of each remap prefix. The generated package scan confirms
+there are no `C:/Users/dylan` or `C:\Users\dylan` strings in either Wasm module.
+
+With verified Windows Binaryen 133 and `wasm-bindgen-cli 0.2.130`, both Wasm artifacts build and
+package successfully. The authoring and kernel package checks pass 3 decision-table fixtures, 13
+definition-diff fixtures, 73 shared kernel cases, 2 schema/profile gates, and an external-handler
+run. The root SDK bundle and declarations build; direct SDK typecheck passes. The Windows native
+Host package was compiled, its build record was verified, and packaging produced 3 logical profile
+entries for the Windows target. `format:check` passes with 4 existing warnings.

@@ -7,23 +7,19 @@ export const FLEKTOR_OPERATOR_CONTEXT_FACTORY = Symbol(
   '@flektor-io:operator-context-factory',
 );
 
-export const FLEKTOR_EXECUTION_STORE = Symbol('@flektor-io:execution-store');
-export const FLEKTOR_STATE_STORE = Symbol('@flektor-io:state-store');
-export const FLEKTOR_JOB_QUEUE = Symbol('@flektor-io:job-queue');
-export const FLEKTOR_JOB_CONSUMER = Symbol('@flektor-io:job-consumer');
-export const FLEKTOR_JOB_CONTROL = Symbol('@flektor-io:job-control');
-export const FLEKTOR_EVENT_PORT = Symbol('@flektor-io:event-port');
+const FLEKTOR_EXECUTION_STORE = Symbol('@flektor-io:execution-store');
+const FLEKTOR_STATE_STORE = Symbol('@flektor-io:state-store');
+const FLEKTOR_JOB_QUEUE = Symbol('@flektor-io:job-queue');
+const FLEKTOR_JOB_CONSUMER = Symbol('@flektor-io:job-consumer');
+const FLEKTOR_JOB_CONTROL = Symbol('@flektor-io:job-control');
+const FLEKTOR_EVENT_PORT = Symbol('@flektor-io:event-port');
 export const FLEKTOR_LOG_SINK = Symbol('@flektor-io:log-sink');
 export const FLEKTOR_LOG_SINKS = Symbol('@flektor-io:log-sinks');
 export const FLEKTOR_LOG_POLICY = Symbol('@flektor-io:log-policy');
-export const FLEKTOR_METRICS_SINK = Symbol('@flektor-io:metrics-sink');
-export const FLEKTOR_RUNTIME_EVENT_SINK = Symbol(
-  '@flektor-io:runtime-event-sink',
-);
-export const FLEKTOR_QUEUE_OBSERVATION = Symbol(
-  '@flektor-io:queue-observation',
-);
-export const FLEKTOR_SECRET_PROVIDER = Symbol('@flektor-io:secret-provider');
+const FLEKTOR_METRICS_SINK = Symbol('@flektor-io:metrics-sink');
+const FLEKTOR_RUNTIME_EVENT_SINK = Symbol('@flektor-io:runtime-event-sink');
+const FLEKTOR_QUEUE_OBSERVATION = Symbol('@flektor-io:queue-observation');
+const FLEKTOR_SECRET_PROVIDER = Symbol('@flektor-io:secret-provider');
 export const FLEKTOR_CLOCK = Symbol('@flektor-io:clock');
 
 export const FLEKTOR_PORT_TOKENS = {

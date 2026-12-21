@@ -21,10 +21,8 @@ export type RustEventWaitRequest = {
 };
 
 export const CANCEL_ON_MARKER = '__flektor_cancel_on';
-export const CANCEL_ON_MATCH_MARKER = '__flektor_cancel_on_match';
-export const CANCEL_ON_NODE_MARKER = '__flektor_cancel_on_node';
 
-export type RustView = {
+type RustView = {
   readonly metadata?: {
     readonly namespace?: string;
     readonly environment?: string;
@@ -161,7 +159,7 @@ export function wakeJob(
   };
 }
 
-export function rustView(view: ExecutionView): RustView {
+function rustView(view: ExecutionView): RustView {
   const candidate = view.data.__flektorRustView;
   return candidate && typeof candidate === 'object' && !Array.isArray(candidate)
     ? (candidate as RustView)
@@ -204,6 +202,6 @@ export function deliveryIdFor(
   return `event-wake-${createHash('sha256').update(value).digest('hex')}`;
 }
 
-export function correlationDigest(value: string): string {
+function correlationDigest(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }

@@ -96,16 +96,11 @@ function register(
               value: toProtoError(requestError),
             },
           });
-        const reply = await callHandler(() =>
-          handler.invoke(wireRequest),
-        );
+        const reply = await callHandler(() => handler.invoke(wireRequest));
         return create(
           PortReplySchema,
           toProtoReply(
-            validateReplyPayload(
-              reply,
-              wireRequest.context.correlationId,
-            ),
+            validateReplyPayload(reply, wireRequest.context.correlationId),
           ),
         );
       } catch (error) {
@@ -123,13 +118,7 @@ function register(
     transferBlob: (
       commands: AsyncIterable<BlobTransferCommand>,
       context: HandlerContext,
-    ) =>
-      blobStream(
-        handler,
-        commands,
-        context.signal,
-        requestToken(context),
-      ),
+    ) => blobStream(handler, commands, context.signal, requestToken(context)),
     beginBlobTransfer: async (
       request: BlobTransferStart,
       context: HandlerContext,
@@ -138,11 +127,7 @@ function register(
         await authorizeRpcHandler(
           handler,
           requestToken(context),
-          blobContext(
-            request.context,
-            context.signal,
-            request.transferId,
-          ),
+          blobContext(request.context, context.signal, request.transferId),
         );
         return requireBlobTransferHandler(handler).begin(request);
       });
@@ -155,10 +140,7 @@ function register(
         await authorizeRpcHandler(
           handler,
           requestToken(context),
-          securityContext(
-            `blob-upload:${request.transferId}`,
-            context.signal,
-          ),
+          securityContext(`blob-upload:${request.transferId}`, context.signal),
         );
         return requireBlobTransferHandler(handler).upload(request);
       });
@@ -203,10 +185,7 @@ function register(
         await authorizeRpcHandler(
           handler,
           requestToken(context),
-          securityContext(
-            `blob-abort:${request.transferId}`,
-            context.signal,
-          ),
+          securityContext(`blob-abort:${request.transferId}`, context.signal),
         );
         requireBlobTransferHandler(handler).abort(request);
         return create(EmptySchema, {});
@@ -254,13 +233,7 @@ function register(
     openStream: (
       commands: AsyncIterable<PortStreamCommand>,
       context: HandlerContext,
-    ) =>
-      stream(
-        handler,
-        commands,
-        context.signal,
-        requestToken(context),
-      ),
+    ) => stream(handler, commands, context.signal, requestToken(context)),
   });
 }
 
@@ -277,9 +250,7 @@ function requireBlobTransferHandler(
   return handler.blobTransfer;
 }
 
-async function callHandler<T>(
-  operation: () => T | Promise<T>,
-): Promise<T> {
+async function callHandler<T>(operation: () => T | Promise<T>): Promise<T> {
   try {
     return await operation();
   } catch (error) {
@@ -332,10 +303,7 @@ async function* blobStream(
       ),
     );
     const transfer = await callHandler(() =>
-      requireBlobTransferHandler(handler).transfer(
-        commands,
-        controller.signal,
-      ),
+      requireBlobTransferHandler(handler).transfer(commands, controller.signal),
     );
     for await (const event of transfer) yield event;
   } catch (error) {
@@ -390,15 +358,9 @@ async function* stream(
     }
     let request: PortWireRequest;
     try {
-      request = toWireRequest(
-        firstCommand.value.request,
-        controller.signal,
-      );
+      request = toWireRequest(firstCommand.value.request, controller.signal);
     } catch (error) {
-      yield streamError(
-        'PORT_ARGS_INVALID',
-        normalizePortError(error).message,
-      );
+      yield streamError('PORT_ARGS_INVALID', normalizePortError(error).message);
       return;
     }
     try {
@@ -431,12 +393,8 @@ async function* stream(
     let emittedSequence = -1;
     let acknowledgedSequence = -1;
     let sourceSequence = -1;
-    let pendingSource:
-      | Promise<IteratorResult<PortWireStreamEvent>>
-      | undefined;
-    let pendingCommand:
-      | Promise<IteratorResult<PortStreamCommand>>
-      | undefined;
+    let pendingSource: Promise<IteratorResult<PortWireStreamEvent>> | undefined;
+    let pendingCommand: Promise<IteratorResult<PortStreamCommand>> | undefined;
     let pendingEvent: IteratorResult<PortWireStreamEvent> | undefined;
 
     while (!controller.signal.aborted) {
@@ -693,9 +651,7 @@ async function authorizeRpcHandler(
   context: PortCallContext,
 ): Promise<void> {
   try {
-    await callHandler(() =>
-      authorizeHandler(handler, token, context),
-    );
+    await callHandler(() => authorizeHandler(handler, token, context));
   } catch (error) {
     if (error instanceof ConnectError) throw error;
     const normalized = normalizePortError(error, context.correlationId);
@@ -733,15 +689,11 @@ function blobContext(
     requestId: context?.requestId || fallbackRequestId,
     attempt: context?.attempt || 1,
     signal,
-    ...(context?.correlationId
-      ? { correlationId: context.correlationId }
-      : {}),
+    ...(context?.correlationId ? { correlationId: context.correlationId } : {}),
     ...(context?.idempotencyKey
       ? { idempotencyKey: context.idempotencyKey }
       : {}),
-    ...(context?.deadlineAt
-      ? { deadlineAt: Number(context.deadlineAt) }
-      : {}),
+    ...(context?.deadlineAt ? { deadlineAt: Number(context.deadlineAt) } : {}),
     ...(context?.metadataJson?.length
       ? { metadata: decodeJsonObject(context.metadataJson) }
       : {}),
@@ -761,14 +713,11 @@ function decodeJsonArray(bytes: Uint8Array): readonly JsonValue[] {
       cause: error,
     });
   }
-  if (!Array.isArray(value))
-    throw new Error('Port args must be a JSON array');
+  if (!Array.isArray(value)) throw new Error('Port args must be a JSON array');
   return value as readonly JsonValue[];
 }
 
-function decodeJsonObject(
-  bytes: Uint8Array,
-): Record<string, JsonValue> {
+function decodeJsonObject(bytes: Uint8Array): Record<string, JsonValue> {
   let value: unknown;
   try {
     value = JSON.parse(new TextDecoder().decode(bytes));
@@ -813,9 +762,7 @@ function toProtoReply(
         outcome: {
           case: 'payloadJson',
           value: new TextEncoder().encode(
-            JSON.stringify(
-              reply.payload === undefined ? null : reply.payload,
-            ),
+            JSON.stringify(reply.payload === undefined ? null : reply.payload),
           ),
         },
       };
@@ -839,8 +786,7 @@ function validateArguments(
     const bytes = new TextEncoder().encode(
       JSON.stringify(request.args),
     ).byteLength;
-    if (bytes <= DEFAULT_PORT_BRIDGE_LIMITS.maxArgumentsBytes)
-      return undefined;
+    if (bytes <= DEFAULT_PORT_BRIDGE_LIMITS.maxArgumentsBytes) return undefined;
     return toWireError(
       new FlektorPortError({
         code: 'PORT_PAYLOAD_TOO_LARGE',
@@ -928,9 +874,7 @@ function toProtoError(error: {
     ...(error.details === undefined
       ? {}
       : {
-          detailsJson: new TextEncoder().encode(
-            JSON.stringify(error.details),
-          ),
+          detailsJson: new TextEncoder().encode(JSON.stringify(error.details)),
         }),
     ...(error.correlationId === undefined
       ? {}
@@ -970,9 +914,7 @@ function toProtoStreamEvent(event: PortWireStreamEvent): {
         case: 'item',
         value: create(StreamItemSchema, {
           sequence: BigInt(event.sequence),
-          payloadJson: new TextEncoder().encode(
-            JSON.stringify(event.payload),
-          ),
+          payloadJson: new TextEncoder().encode(JSON.stringify(event.payload)),
         }),
       },
     };

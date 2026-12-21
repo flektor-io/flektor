@@ -10,27 +10,32 @@ const checks = [
     specifier: '@flektor-io/nestjs',
     source: 'packages/nestjs/src/index.ts',
     sourceCount: 155,
-    sourceDigest: '78bb5decff48ec261b20e3b4fc04a410a072b46019e53f2a9cffd87823e22ee9',
+    sourceDigest:
+      '78bb5decff48ec261b20e3b4fc04a410a072b46019e53f2a9cffd87823e22ee9',
   },
   {
     facade: 'packages/sdk/src/plugins.ts',
     specifier: '@flektor-io/plugins',
     source: 'packages/plugin-api/src/index.ts',
     sourceCount: 34,
-    sourceDigest: 'b09d3cc78f4eac4c8322c0ad30e3c885e50305eaa8b37e408fe7252fc0733d09',
+    sourceDigest:
+      'b09d3cc78f4eac4c8322c0ad30e3c885e50305eaa8b37e408fe7252fc0733d09',
   },
   {
     facade: 'packages/sdk/src/runtime.ts',
     specifier: '@flektor-io/contracts',
     source: 'packages/contracts/src/index.ts',
     sourceCount: 209,
-    sourceDigest: '672a4986db16b70e3bf09d2c29b082c51d5b452abefa03b36d5f46a6c3c6f83c',
+    sourceDigest:
+      '672a4986db16b70e3bf09d2c29b082c51d5b452abefa03b36d5f46a6c3c6f83c',
   },
 ];
 
 function namedReExports(text, label, rejectExportStar = false) {
   if (rejectExportStar && /^\s*export\s+\*/m.test(text)) {
-    throw new Error(`${label} uses export-star syntax; review the facade subset check`);
+    throw new Error(
+      `${label} uses export-star syntax; review the facade subset check`,
+    );
   }
 
   const exports = [];
@@ -60,7 +65,9 @@ function namedReExports(text, label, rejectExportStar = false) {
 }
 
 function inventoryDigest(exports) {
-  const inventory = exports.map(({ exportedName, kind }) => `${kind}:${exportedName}`);
+  const inventory = exports.map(
+    ({ exportedName, kind }) => `${kind}:${exportedName}`,
+  );
   return createHash('sha256').update(inventory.sort().join('\n')).digest('hex');
 }
 
@@ -69,19 +76,27 @@ for (const check of checks) {
   const sourceText = await readFile(resolve(root, check.source), 'utf8');
   const sourceExports = namedReExports(sourceText, check.source, true);
   const sourceDigest = inventoryDigest(sourceExports);
-  if (sourceExports.length !== check.sourceCount || sourceDigest !== check.sourceDigest) {
+  if (
+    sourceExports.length !== check.sourceCount ||
+    sourceDigest !== check.sourceDigest
+  ) {
     throw new Error(
       `${check.source} exports changed; review the SDK facade subset before updating its inventory`,
     );
   }
 
-  const sourceNames = new Set(sourceExports.map(({ exportedName }) => exportedName));
+  const sourceNames = new Set(
+    sourceExports.map(({ exportedName }) => exportedName),
+  );
   if (
-    new RegExp(`^\\s*export\\s+\\*\\s+from\\s*['"]${check.specifier}['"]`, 'm').test(
-      facadeText,
-    )
+    new RegExp(
+      `^\\s*export\\s+\\*\\s+from\\s*['"]${check.specifier}['"]`,
+      'm',
+    ).test(facadeText)
   ) {
-    throw new Error(`${check.facade} uses export-star syntax for ${check.specifier}`);
+    throw new Error(
+      `${check.facade} uses export-star syntax for ${check.specifier}`,
+    );
   }
 
   const facadeExports = namedReExports(facadeText, check.facade).filter(

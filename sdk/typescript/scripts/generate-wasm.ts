@@ -147,7 +147,17 @@ function addWasmPathRemaps(environment: NodeJS.ProcessEnv): void {
     [resolve(environment.CARGO_HOME ?? resolve(home, '.cargo')), '/cargo'],
     [resolve(environment.RUSTUP_HOME ?? resolve(home, '.rustup')), '/rustup'],
   ] as const;
-  const flags = mappings.flatMap(([source, destination]) => [
+  const pathMappings = mappings.flatMap(([source, destination]) => {
+    const forwardSlash = source.replaceAll('\\', '/');
+    const prefixes = new Set([
+      source,
+      forwardSlash,
+      source.toLowerCase(),
+      forwardSlash.toLowerCase(),
+    ]);
+    return [...prefixes].map((prefix) => [prefix, destination] as const);
+  });
+  const flags = pathMappings.flatMap(([source, destination]) => [
     '--remap-path-prefix',
     `${source}=${destination}`,
   ]);
@@ -160,7 +170,17 @@ function addWasmPathRemaps(environment: NodeJS.ProcessEnv): void {
     );
     return;
   }
-  const additions = mappings.map(
+  if (process.platform === 'win32') {
+    const existing =
+      environment.RUSTFLAGS?.split(/\s+/u).filter((flag) => flag.length > 0) ??
+      [];
+    environment.CARGO_ENCODED_RUSTFLAGS = [...existing, ...flags].join(
+      '\u001f',
+    );
+    delete environment.RUSTFLAGS;
+    return;
+  }
+  const additions = pathMappings.map(
     ([source, destination]) =>
       `--remap-path-prefix '${`${source}=${destination}`.replaceAll("'", "'\\''")}'`,
   );

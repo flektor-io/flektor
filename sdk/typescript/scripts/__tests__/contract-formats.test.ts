@@ -12,10 +12,10 @@ import {
   Rfc3986Uri,
 } from '../contract-formats';
 
-class ContractFixtureSuite {
-  private static readonly root = resolve(import.meta.dirname, '../../../..');
+namespace ContractFixtureSuite {
+  const root = resolve(import.meta.dirname, '../../../..');
 
-  static createAjv(): Ajv2020 {
+  export function createAjv(): Ajv2020 {
     const ajv = new Ajv2020({
       allErrors: true,
       allowUnionTypes: true,
@@ -25,10 +25,7 @@ class ContractFixtureSuite {
     });
     ContractFormats.register(ajv);
 
-    const schemaDirectory = resolve(
-      ContractFixtureSuite.root,
-      'contracts/1.0.0/schemas',
-    );
+    const schemaDirectory = resolve(root, 'contracts/1.0.0/schemas');
     const schemas = new Map<string, AnySchema>();
     for (const file of readdirSync(schemaDirectory).filter((entry) =>
       entry.endsWith('.json'),
@@ -36,33 +33,27 @@ class ContractFixtureSuite {
       const source = JSON.parse(
         readFileSync(resolve(schemaDirectory, file), 'utf8'),
       ) as Record<string, unknown>;
-      schemas.set(
-        file,
-        ContractFixtureSuite.normalizeRefs(source) as AnySchema,
-      );
+      schemas.set(file, normalizeRefs(source) as AnySchema);
     }
     ContractFormats.assertKnown(schemas.values());
     for (const schema of schemas.values()) ajv.addSchema(schema);
     return ajv;
   }
 
-  static readFixture(file: string): Record<string, unknown> {
+  export function readFixture(file: string): Record<string, unknown> {
     return JSON.parse(
-      readFileSync(
-        resolve(ContractFixtureSuite.root, 'contracts/1.0.0/fixtures', file),
-        'utf8',
-      ),
+      readFileSync(resolve(root, 'contracts/1.0.0/fixtures', file), 'utf8'),
     ) as Record<string, unknown>;
   }
 
-  static validator(ajv: Ajv2020, schemaId: string): ValidateFunction {
+  export function validator(ajv: Ajv2020, schemaId: string): ValidateFunction {
     const validator = ajv.getSchema(schemaId);
     if (!validator) throw new Error(`Schema validator is missing: ${schemaId}`);
     return validator;
   }
 
-  static hostOptionsInput(): Record<string, unknown> {
-    const corpus = ContractFixtureSuite.readFixture('host-options-corpus.json');
+  export function hostOptionsInput(): Record<string, unknown> {
+    const corpus = readFixture('host-options-corpus.json');
     const cases = corpus.cases as Array<Record<string, unknown>>;
     const endpointCase = cases.find(
       (entry) => entry.id === 'explicit-bridge-is-the-sdk-aggregation-endpoint',
@@ -74,11 +65,9 @@ class ContractFixtureSuite {
     return { ...(endpointCase.inputs as Record<string, unknown>) };
   }
 
-  private static normalizeRefs(value: unknown, base?: string): unknown {
+  function normalizeRefs(value: unknown, base?: string): unknown {
     if (Array.isArray(value))
-      return value.map((entry) =>
-        ContractFixtureSuite.normalizeRefs(entry, base),
-      );
+      return value.map((entry) => normalizeRefs(entry, base));
     if (typeof value !== 'object' || value === null) return value;
     const object = value as Record<string, unknown>;
     const currentBase = typeof object.$id === 'string' ? object.$id : base;
@@ -90,7 +79,7 @@ class ContractFixtureSuite {
           !entry.startsWith('#')
         )
           return [key, new URL(entry, currentBase).href];
-        return [key, ContractFixtureSuite.normalizeRefs(entry, currentBase)];
+        return [key, normalizeRefs(entry, currentBase)];
       }),
     );
   }

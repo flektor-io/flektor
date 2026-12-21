@@ -9,7 +9,7 @@ import type {
 } from './diagnostics.js';
 import { FlektorError } from './errors.js';
 import { explain } from './explain.js';
-import { type Condition, condition } from './expressions.js';
+import { type Condition } from './expressions.js';
 import { type NodeRef, nodeId } from './handles.js';
 import { defaultResourceLimits, type ResourceLimits } from './limits.js';
 import { NodeBuilder } from './node-builder.js';
@@ -139,7 +139,9 @@ export class Workflow {
   }
 
   workflowCall(id: string, options: WorkflowCallOptions): NodeBuilder {
-    return this.node(id, 'core.workflow_call').input(workflowCallInput(options));
+    return this.node(id, 'core.workflow_call').input(
+      workflowCallInput(options),
+    );
   }
 
   entry(...nodeIds: NodeRef[]): this {
@@ -383,5 +385,3 @@ export class Workflow {
     return `${lines.join('\n')}\n}`;
   }
 }
-
-export { condition };

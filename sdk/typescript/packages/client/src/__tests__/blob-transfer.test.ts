@@ -74,8 +74,8 @@ describe('TypeScript blob transfer store', () => {
   });
 });
 
-class BlobTransferTestData {
-  static contentHash(bytes: Uint8Array): string {
+namespace BlobTransferTestData {
+  export function contentHash(bytes: Uint8Array): string {
     return `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
   }
 }

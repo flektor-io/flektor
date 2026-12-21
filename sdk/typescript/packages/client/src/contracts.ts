@@ -647,7 +647,7 @@ export type EffectiveConfigEntry = {
   readonly pendingRestart?: boolean;
   readonly desiredValueJson?: string;
 } & JsonObject;
-export type RuntimeConfigRejection = {
+type RuntimeConfigRejection = {
   readonly code: string;
   readonly keys: readonly string[];
 };
@@ -667,7 +667,6 @@ export type GetHostStatusRequest = { readonly scope: Scope } & JsonObject;
 export type HostLifecycle =
   'built' | 'started' | 'draining' | 'shutdown' | 'unknown';
 export type HostAdmission = 'open' | 'paused' | 'unknown';
-export type HostPanicStrategy = 'unwind' | 'abort' | 'unknown';
 export type WorkerLifecycle =
   'starting' | 'running' | 'draining' | 'stopped' | 'failed' | 'not_started';
 export type MembershipState =

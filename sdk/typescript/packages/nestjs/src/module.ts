@@ -210,7 +210,9 @@ export namespace FlektorModule {
     });
   }
 
-  export function forRootAsync(options: FlektorModuleAsyncOptions): DynamicModule {
+  export function forRootAsync(
+    options: FlektorModuleAsyncOptions,
+  ): DynamicModule {
     return FlektorModule.forNodeAsync({
       ...options,
       role: 'control',

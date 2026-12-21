@@ -200,21 +200,19 @@ export type {
  * Deadline for cancelled result waits and the local Host to stop. Absent values use the
  * thirty-second default; values outside 1 ms to the `limits.json` stop ceiling are rejected.
  */
-class CloseTimeout {
-  static resolve(closeTimeoutMs: number | undefined): number {
-    if (closeTimeoutMs === undefined) return LOOPBACK_DEFAULT_STOP_DEADLINE_MS;
-    if (
-      !Number.isInteger(closeTimeoutMs) ||
-      closeTimeoutMs < 1 ||
-      closeTimeoutMs > LOOPBACK_MAX_STOP_DEADLINE_MS
-    )
-      throw new FlektorError(
-        'HOST_CLOSE_TIMEOUT_INVALID',
-        `close timeout must be between 1 ms and ${LOOPBACK_MAX_STOP_DEADLINE_MS} ms`,
-        undefined,
-      );
-    return closeTimeoutMs;
-  }
+function resolveCloseTimeout(closeTimeoutMs: number | undefined): number {
+  if (closeTimeoutMs === undefined) return LOOPBACK_DEFAULT_STOP_DEADLINE_MS;
+  if (
+    !Number.isInteger(closeTimeoutMs) ||
+    closeTimeoutMs < 1 ||
+    closeTimeoutMs > LOOPBACK_MAX_STOP_DEADLINE_MS
+  )
+    throw new FlektorError(
+      'HOST_CLOSE_TIMEOUT_INVALID',
+      `close timeout must be between 1 ms and ${LOOPBACK_MAX_STOP_DEADLINE_MS} ms`,
+      undefined,
+    );
+  return closeTimeoutMs;
 }
 
 const LOCAL_RUNTIME_ADAPTER_PORTS = new Set([
@@ -356,8 +354,8 @@ export type HostOptions = {
 /** Selects whether a managed local Host shares the SDK process or uses a child process. */
 export type HostIsolation = 'in_process' | 'process';
 
-export const RESULT_RESERVATION_MIN_MS = 1_000;
-export const RESULT_RESERVATION_MAX_MS = 60_000;
+const RESULT_RESERVATION_MIN_MS = 1_000;
+const RESULT_RESERVATION_MAX_MS = 60_000;
 
 export type WorkflowRegistration = {
   readonly workflowId: string;
@@ -791,8 +789,8 @@ export class ManagedHost {
   }
 }
 
-export class HostOptionsProjection {
-  static nodeCachePolicy(
+export namespace HostOptionsProjection {
+  export function nodeCachePolicy(
     options: Pick<HostOptions, 'nodeCachePolicy'>,
   ): Pick<LoopbackHostOptions, 'nodeCachePolicy'> {
     return options.nodeCachePolicy === undefined
@@ -800,7 +798,7 @@ export class HostOptionsProjection {
       : { nodeCachePolicy: options.nodeCachePolicy };
   }
 
-  static validateSections(options: HostOptions): void {
+  export function validateSections(options: HostOptions): void {
     if (options.hostOperators !== undefined)
       validateHostOperators(options.hostOperators);
     const ranges = new Map(
@@ -828,11 +826,11 @@ export class HostOptionsProjection {
       ['capacity', options.capacity],
     ];
     for (const [section, value] of sections) {
-      if (value !== undefined) this.validateValue(value, section, ranges);
+      if (value !== undefined) validateValue(value, section, ranges);
     }
   }
 
-  static hostConfig(
+  export function hostConfig(
     options: HostOptions,
     adapterConfig: Readonly<Record<string, unknown>>,
     operatorConfig: Readonly<Record<string, unknown>> | undefined,
@@ -889,7 +887,7 @@ export class HostOptionsProjection {
       : (hostConfig as unknown as JsonObject);
   }
 
-  private static validateValue(
+  function validateValue(
     value: unknown,
     path: string,
     ranges: ReadonlyMap<
@@ -899,13 +897,13 @@ export class HostOptionsProjection {
   ): void {
     if (Array.isArray(value)) {
       value.forEach((item, index) => {
-        this.validateValue(item, `${path}[${index}]`, ranges);
+        validateValue(item, `${path}[${index}]`, ranges);
       });
       return;
     }
     if (typeof value === 'object' && value !== null) {
       for (const [key, child] of Object.entries(value))
-        this.validateValue(child, `${path}.${key}`, ranges);
+        validateValue(child, `${path}.${key}`, ranges);
       return;
     }
     const constraint =
@@ -943,8 +941,10 @@ export class HostOptionsProjection {
   }
 }
 
-export class SessionRuntimeFactory {
-  static async connectRemote(connection: FlektorConnection): Promise<Worker> {
+export namespace SessionRuntimeFactory {
+  export async function connectRemote(
+    connection: FlektorConnection,
+  ): Promise<Worker> {
     validateScope(connection.scope);
     if (!connection.endpoint.trim())
       throw new FlektorError(
@@ -961,10 +961,10 @@ export class SessionRuntimeFactory {
         'A remote engine endpoint must be non-empty when provided',
         undefined,
       );
-    return SessionRuntimeFactory.createRemote(connection);
+    return createRemote(connection);
   }
 
-  static async createManaged(
+  export async function createManaged(
     options: HostOptions,
     scope: Scope,
     signal?: AbortSignal,
@@ -1025,7 +1025,7 @@ export class SessionRuntimeFactory {
         `result reservation must be between ${RESULT_RESERVATION_MIN_MS} ms and ${RESULT_RESERVATION_MAX_MS} ms`,
         undefined,
       );
-    const closeTimeoutMs = CloseTimeout.resolve(options.closeTimeoutMs);
+    const closeTimeoutMs = resolveCloseTimeout(options.closeTimeoutMs);
     const startupDeadline = globalThis.performance.now() + startupTimeoutMs;
     const remainingStartupTimeoutMs = (): number => {
       if (signal?.aborted) throw managedStartupCancelled(signal.reason);
@@ -1077,39 +1077,35 @@ export class SessionRuntimeFactory {
         [...configuredAdapters].filter(
           ([name, value]) =>
             !LOCAL_RUNTIME_ADAPTER_PORTS.has(name) &&
-            SessionRuntimeFactory.localAdapter(value) !== undefined,
+            localAdapter(value) !== undefined,
         ),
       );
       const localAdapterOptions: LocalAdapterOptions = {
-        ...(SessionRuntimeFactory.localAdapter(adapterPorts.executionStore) ===
-        undefined
+        ...(localAdapter(adapterPorts.executionStore) === undefined
           ? {}
           : {
-              executionStore: SessionRuntimeFactory.localAdapter(
+              executionStore: localAdapter(
                 adapterPorts.executionStore,
               ) as NonNullable<LocalAdapterOptions['executionStore']>,
             }),
-        ...(SessionRuntimeFactory.localAdapter(adapterPorts.stateStore) ===
-        undefined
+        ...(localAdapter(adapterPorts.stateStore) === undefined
           ? {}
           : {
-              stateStore: SessionRuntimeFactory.localAdapter(
-                adapterPorts.stateStore,
-              ) as NonNullable<LocalAdapterOptions['stateStore']>,
+              stateStore: localAdapter(adapterPorts.stateStore) as NonNullable<
+                LocalAdapterOptions['stateStore']
+              >,
             }),
-        ...(SessionRuntimeFactory.localAdapter(adapterPorts.jobQueue) ===
-        undefined
+        ...(localAdapter(adapterPorts.jobQueue) === undefined
           ? {}
           : {
-              queue: SessionRuntimeFactory.localAdapter(
-                adapterPorts.jobQueue,
-              ) as NonNullable<LocalAdapterOptions['queue']>,
+              queue: localAdapter(adapterPorts.jobQueue) as NonNullable<
+                LocalAdapterOptions['queue']
+              >,
             }),
-        ...(SessionRuntimeFactory.localAdapter(adapterPorts.jobConsumer) ===
-        undefined
+        ...(localAdapter(adapterPorts.jobConsumer) === undefined
           ? {}
           : {
-              jobConsumer: SessionRuntimeFactory.localAdapter(
+              jobConsumer: localAdapter(
                 adapterPorts.jobConsumer,
               ) as NonNullable<LocalAdapterOptions['jobConsumer']>,
             }),
@@ -1251,7 +1247,7 @@ export class SessionRuntimeFactory {
       );
       const token = hostToken;
       runtime = await waitForManagedStartup(
-        SessionRuntimeFactory.createRemote(
+        createRemote(
           {
             endpoint: host.endpoint,
             engineEndpoint,
@@ -1298,13 +1294,13 @@ export class SessionRuntimeFactory {
     }
   }
 
-  private static localAdapter(value: unknown): unknown {
+  function localAdapter(value: unknown): unknown {
     if (typeof value === 'object' && value !== null && 'remote' in value)
       return undefined;
     return value;
   }
 
-  private static async createRemote(
+  async function createRemote(
     options: FlektorConnection,
     signal?: AbortSignal,
     responseLimits: ResponseLimits = new ResponseLimits(),
@@ -1602,7 +1598,7 @@ class RemoteRuntime implements Worker {
     this.engine = engine;
     this.resultClient = resultClient;
     this.timeoutMs = options.timeoutMs;
-    this.closeTimeoutMs = CloseTimeout.resolve(options.closeTimeoutMs);
+    this.closeTimeoutMs = resolveCloseTimeout(options.closeTimeoutMs);
     this.scope = options.scope;
     this.shared = shared ?? {
       resultWaits: new ResultWaitRegistry(),

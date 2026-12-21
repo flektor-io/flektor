@@ -113,7 +113,9 @@ export class PublicWorkflow {
   }
 
   workflowCall(id: string, options: WorkflowCallOptions): NodeBuilder {
-    return this.node(id, 'core.workflow_call').input(workflowCallInput(options));
+    return this.node(id, 'core.workflow_call').input(
+      workflowCallInput(options),
+    );
   }
 
   entry(...nodeIds: NodeRef[]): this {

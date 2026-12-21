@@ -4,11 +4,14 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
-import { PORT_BRIDGE_MAX_BODY_BYTES } from '@flektor-io/contracts';
 import { PluginHost, type PluginHostOptions } from './host.js';
-import { closeServer, listenServer, serverAddress } from './http-server-utils.js';
+import {
+  closeServer,
+  listenServer,
+  serverAddress,
+} from './http-server-utils.js';
 
-const MAX_BODY_BYTES = PORT_BRIDGE_MAX_BODY_BYTES;
+const MAX_BODY_BYTES = 16 * 1024 * 1024;
 
 export type PluginHostJsonServerOptions = PluginHostOptions & {
   host?: string;

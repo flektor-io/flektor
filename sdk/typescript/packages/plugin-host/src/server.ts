@@ -20,7 +20,11 @@ import {
   PluginService,
 } from '../.generated/proto/plugins/host/proto/flektor_plugin_v1_pb.js';
 import { PluginHost, type PluginHostOptions } from './host.js';
-import { closeServer, listenServer, serverAddress } from './http-server-utils.js';
+import {
+  closeServer,
+  listenServer,
+  serverAddress,
+} from './http-server-utils.js';
 import {
   artifactReference,
   capabilityInvocation,

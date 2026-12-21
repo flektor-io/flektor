@@ -20,8 +20,8 @@ export const NATIVE_BRIDGE_SUPPORTED_TARGETS = [
   'aarch64-unknown-linux-musl',
   'x86_64-pc-windows-msvc',
 ] as const;
-export const NATIVE_BRIDGE_PROFILE = 'runtime' as const;
-export const NATIVE_SERVICE_PROFILE = 'service' as const;
+const NATIVE_BRIDGE_PROFILE = 'runtime' as const;
+const NATIVE_SERVICE_PROFILE = 'service' as const;
 export type ManagedNativeProfile =
   typeof NATIVE_BRIDGE_PROFILE | typeof NATIVE_SERVICE_PROFILE;
 

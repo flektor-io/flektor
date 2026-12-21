@@ -31,7 +31,10 @@ test('getManyStates keeps order and skips missing values', async () => {
       async (key) => values.get(key),
       ['third', 'missing', 'first'],
     ),
-  ).resolves.toEqual([values.get('third'), values.get('first')]);
+  ).resolves.toEqual([
+    { key: 'third', value: 3, revision: 1 },
+    { key: 'first', value: 1, revision: 1 },
+  ]);
 });
 
 test('pageStateKeys filters the cursor and reports full pages', () => {
