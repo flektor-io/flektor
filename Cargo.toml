@@ -157,7 +157,7 @@ regex = "1.10.4"
 regex-lite = "0.1.9"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "stream", "gzip", "http2", "multipart", "rustls-no-provider"] }
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
-russh = { version = "0.66.1", default-features = false, features = ["ring"] }
+russh = { version = "0.66.1", default-features = false, features = ["ring", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-mlkem", "key-ecdsa"] }
 russh-sftp = "4.0.0"
 sasl2-sys = { version = "0.1.22", default-features = false, features = ["plain", "scram"] }
 rdkafka = { version = "0.40.0", path = "connectors/messaging/provider/vendor/rdkafka", default-features = false }
