@@ -16,7 +16,7 @@ use flektor_contracts::ports::{
     CacheProvider, EventDeliveryPolicy, EventEnvelope, EventIngressPort, EventIngressRequest,
     EventIngressScope, EventPort, ExecutionEvent, JobConsumer, StateStorePort,
 };
-use flektor_host::host::{HostBuilder, PersistenceBundle, QueueBundle};
+use flektor_host::host::{Host, HostBuilder, PersistenceBundle, QueueBundle};
 use flektor_plugin_sdk::{CapabilityInvoker, ConnectorErrorKind, OperatorError};
 use flektor_runtime::event_ingress::DurableEventBroker;
 use flektor_runtime::execution::StartOptions;
@@ -132,10 +132,6 @@ fn failed_fulfillment_compensates() -> Future {
     order_flow(true).boxed()
 }
 
-#[expect(
-    clippy::expect_used,
-    reason = "This shipped scenario uses fixed in-repository inputs; failure indicates an invalid example definition."
-)]
 async fn order_flow(fail_fulfillment: bool) -> Result<CaseExecution, ScenarioError> {
     let input = json!({
         "workflowId": "orders",
@@ -159,6 +155,40 @@ async fn order_flow(fail_fulfillment: bool) -> Result<CaseExecution, ScenarioErr
     let execution =
         ExecutionRef::new("order-42", "run-0").map_err(|error| ScenarioError(error.to_string()))?;
 
+    let preparation = prepare_order(&harness, &execution, &input, &mut trace).await?;
+    let approval = run_approval_phase(&harness, &execution, &mut trace).await?;
+    let capabilities = run_payment_and_cache(&harness, &mut trace).await?;
+    complete_order(OrderFlowScenario {
+        fail_fulfillment,
+        input,
+        trace,
+        harness,
+        execution,
+        host: preparation.host,
+        definition_hash: preparation.definition_hash,
+        host_started: preparation.host_started,
+        initial_snapshot: preparation.initial_snapshot,
+        initial_state: preparation.initial_state,
+        approval,
+        capabilities,
+    })
+    .await
+}
+
+struct OrderPreparation {
+    host: Host,
+    definition_hash: String,
+    host_started: bool,
+    initial_snapshot: Value,
+    initial_state: Value,
+}
+
+async fn prepare_order(
+    harness: &RuntimeHarness,
+    execution: &ExecutionRef,
+    input: &Value,
+    trace: &mut TraceRecorder,
+) -> Result<OrderPreparation, ScenarioError> {
     let sdk_document = Workflow::parse(ORDER_DOCUMENT.as_bytes())
         .map_err(|_report| ScenarioError(format!("workflow authoring: {:?}", "<redacted>")))?;
     let sdk_validation = sdk_document.validate();
@@ -229,8 +259,8 @@ async fn order_flow(fail_fulfillment: bool) -> Result<CaseExecution, ScenarioErr
             started.execution_id()
         )));
     }
-    let initial_snapshot = snapshot_projection(&harness, &execution).await?;
-    let initial_state = write_order_state(&harness, "pending").await?;
+    let initial_snapshot = snapshot_projection(harness, execution).await?;
+    let initial_state = write_order_state(harness, "pending").await?;
     trace
         .step(
             "prepare",
@@ -248,10 +278,30 @@ async fn order_flow(fail_fulfillment: bool) -> Result<CaseExecution, ScenarioErr
         }))
         .push();
 
+    Ok(OrderPreparation {
+        host,
+        definition_hash,
+        host_started,
+        initial_snapshot,
+        initial_state,
+    })
+}
+
+struct ApprovalObservation {
+    waiting: Value,
+    event_snapshot: Value,
+    wake_observation: WakeObservation,
+}
+
+async fn run_approval_phase(
+    harness: &RuntimeHarness,
+    execution: &ExecutionRef,
+    trace: &mut TraceRecorder,
+) -> Result<ApprovalObservation, ScenarioError> {
     let initial_runs = harness.drain().await.map_err(ScenarioError)?.len()
         + harness.drain().await.map_err(ScenarioError)?.len();
-    let waiting_snapshot = snapshot_projection(&harness, &execution).await?;
-    let waiting_state = read_order_state(&harness).await?;
+    let waiting_snapshot = snapshot_projection(harness, execution).await?;
+    let waiting_state = read_order_state(harness).await?;
     trace
         .step(
             "execute",
@@ -263,7 +313,7 @@ async fn order_flow(fail_fulfillment: bool) -> Result<CaseExecution, ScenarioErr
         .output(json!({"snapshot": waiting_snapshot, "state": waiting_state}))
         .push();
 
-    let waiting = snapshot_projection(&harness, &execution).await?;
+    let waiting = snapshot_projection(harness, execution).await?;
     if waiting["nodes"]["approval"]["status"] != json!("waiting") {
         return Err(ScenarioError(format!(
             "approval did not suspend execution: {} ({waiting})",
@@ -323,13 +373,13 @@ async fn order_flow(fail_fulfillment: bool) -> Result<CaseExecution, ScenarioErr
         .await
         .map_err(|error| ScenarioError(error.to_string()))?;
     let deduplicated = ingress_duplicate.duplicate;
-    let wake_observation = resume_event_wake(&harness).await?;
+    let wake_observation = resume_event_wake(harness).await?;
     let event_runs =
         wake_observation.event_wakes + harness.drain().await.map_err(ScenarioError)?.len();
-    let event_snapshot = snapshot_projection(&harness, &execution).await?;
-    let approved_state = write_order_state(&harness, "approved").await?;
+    let event_snapshot = snapshot_projection(harness, execution).await?;
+    let approved_state = write_order_state(harness, "approved").await?;
     let event_values = Value::Array(journal_projection(
-        harness.events(&execution).await.map_err(ScenarioError)?,
+        harness.events(execution).await.map_err(ScenarioError)?,
     ));
     trace
         .step(
@@ -356,6 +406,21 @@ async fn order_flow(fail_fulfillment: bool) -> Result<CaseExecution, ScenarioErr
         .event(event_values.clone())
         .push();
 
+    Ok(ApprovalObservation {
+        waiting,
+        event_snapshot,
+        wake_observation,
+    })
+}
+
+#[expect(
+    clippy::expect_used,
+    reason = "This shipped scenario uses fixed in-repository inputs; failure indicates an invalid example definition."
+)]
+async fn run_payment_and_cache(
+    harness: &RuntimeHarness,
+    trace: &mut TraceRecorder,
+) -> Result<MockCapabilityInvoker, ScenarioError> {
     let retry_policy = RetryPolicy {
         max_attempts: 3,
         backoff_ms: 100,
@@ -486,6 +551,44 @@ async fn order_flow(fail_fulfillment: bool) -> Result<CaseExecution, ScenarioErr
         }))
         .push();
 
+    Ok(capabilities)
+}
+
+struct OrderFlowScenario {
+    fail_fulfillment: bool,
+    input: Value,
+    trace: TraceRecorder,
+    harness: RuntimeHarness,
+    execution: ExecutionRef,
+    host: Host,
+    definition_hash: String,
+    host_started: bool,
+    initial_snapshot: Value,
+    initial_state: Value,
+    approval: ApprovalObservation,
+    capabilities: MockCapabilityInvoker,
+}
+
+async fn complete_order(scenario: OrderFlowScenario) -> Result<CaseExecution, ScenarioError> {
+    let OrderFlowScenario {
+        fail_fulfillment,
+        input,
+        mut trace,
+        harness,
+        execution,
+        mut host,
+        definition_hash,
+        host_started,
+        initial_snapshot,
+        initial_state,
+        approval,
+        capabilities,
+    } = scenario;
+    let ApprovalObservation {
+        waiting,
+        event_snapshot,
+        wake_observation,
+    } = approval;
     let fulfillment_result = if fail_fulfillment {
         let fulfillment_error = OperatorError::new(
             "FLEKTOR.FULFILLMENT.UNAVAILABLE",
@@ -656,7 +759,6 @@ async fn order_flow(fail_fulfillment: bool) -> Result<CaseExecution, ScenarioErr
     execution_result.terminal_result = Some(terminal_result);
     Ok(trace.finish(execution_result))
 }
-
 struct WakeObservation {
     event_wakes: usize,
     timeout_wakes: usize,

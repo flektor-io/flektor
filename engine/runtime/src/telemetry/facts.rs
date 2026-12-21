@@ -89,6 +89,10 @@ pub struct ExecutionFactV1 {
     pub observations: Vec<Observation>,
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "Serde skip_serializing_if callbacks require a reference"
+)]
 fn is_zero(value: &i64) -> bool {
     *value == 0
 }

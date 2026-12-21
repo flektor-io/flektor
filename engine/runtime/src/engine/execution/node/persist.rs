@@ -237,6 +237,10 @@ impl Engine {
         persist.await
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keep the borrowed RunJob context together in the returned async future"
+    )]
     pub(super) fn persist_ordinary_completion<'a>(
         &'a self,
         run_job: RunJob<'a>,

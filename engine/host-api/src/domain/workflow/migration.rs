@@ -571,6 +571,382 @@ impl MigrationMap {
     }
 }
 
+struct MigrationPlanBuildInput<'ctx> {
+    view: &'ctx ExecutionView,
+    target: &'ctx WorkflowRegistration,
+    source_binding: &'ctx ExecutionBinding,
+    target_document: &'ctx WorkflowDocument,
+    migration_map: Option<&'ctx MigrationMap>,
+    claims: &'ctx [NodeClaim],
+    now: DateTime<Utc>,
+    expires_at: DateTime<Utc>,
+    transform_digest: Option<String>,
+}
+
+struct MigrationPlanBuildContext<'ctx> {
+    input: MigrationPlanBuildInput<'ctx>,
+    steps: Vec<MigrationPlanStep>,
+    blockers: Vec<MigrationBlocker>,
+    mapped_destinations: BTreeSet<String>,
+    waits: Vec<MigrationWaitSummary>,
+    timers: Vec<MigrationWaitSummary>,
+    activations: Vec<MigrationActivationSummary>,
+    required_values: Vec<String>,
+    has_data_transform: bool,
+}
+
+impl<'ctx> MigrationPlanBuildContext<'ctx> {
+    fn new(input: MigrationPlanBuildInput<'ctx>) -> Self {
+        let steps = Vec::with_capacity(
+            input.view.definition.nodes.len() + input.target_document.nodes.len(),
+        );
+        let activations = Vec::with_capacity(input.view.pending_invocations.len());
+        Self {
+            input,
+            steps,
+            blockers: Vec::new(),
+            mapped_destinations: BTreeSet::new(),
+            waits: Vec::new(),
+            timers: Vec::new(),
+            activations,
+            required_values: Vec::new(),
+            has_data_transform: false,
+        }
+    }
+
+    fn collect_node_steps(&mut self) {
+        let MigrationPlanBuildContext {
+            input,
+            steps,
+            blockers,
+            mapped_destinations,
+            ..
+        } = self;
+        let MigrationPlanBuildInput {
+            view,
+            target_document,
+            migration_map,
+            ..
+        } = input;
+        for source_node in &view.definition.nodes {
+            let status = view
+                .nodes
+                .get(&source_node.id)
+                .map_or(NodeStatus::Pending, |node| node.status);
+            let explicit_target = migration_map
+                .and_then(|migration_map| {
+                    migration_map
+                        .nodes
+                        .iter()
+                        .find(|mapping| mapping.from == source_node.id)
+                })
+                .map(|mapping| mapping.to.as_str());
+            let target_id = explicit_target.or_else(|| {
+                target_document
+                    .node(&source_node.id)
+                    .map(|node| node.id.as_str())
+            });
+            let target_node = target_id.and_then(|node_id| target_document.node(node_id));
+            let same_identity_and_semantics =
+                target_node.is_some_and(|node| node.id == source_node.id && node == source_node);
+            let terminal = status.is_terminal();
+            let (class, code, explanation) = if same_identity_and_semantics {
+                (
+                    MigrationPlanClass::Compatible,
+                    "node_unchanged",
+                    "Node identity and definition match the registered destination.",
+                )
+            } else if terminal && explicit_target.is_some() {
+                (
+                    MigrationPlanClass::RequiresTransform,
+                    "node_mapping_requires_transform",
+                    "A registered node mapping changes the destination identity or definition.",
+                )
+            } else if terminal {
+                (
+                    MigrationPlanClass::NotMigratable,
+                    "completed_node_changed",
+                    "A completed node changed and has no explicit destination mapping.",
+                )
+            } else {
+                (
+                    MigrationPlanClass::Compatible,
+                    "node_will_run_on_target",
+                    "The unfinished node will be scheduled by the destination definition.",
+                )
+            };
+            if let Some(target_id) = target_id {
+                mapped_destinations.insert(target_id.to_owned());
+            }
+            if class == MigrationPlanClass::NotMigratable {
+                blockers.push(MigrationBlocker {
+                    code: code.into(),
+                    node: Some(source_node.id.clone()),
+                    unblocks_at: None,
+                    explanation: explanation.into(),
+                });
+            }
+            steps.push(MigrationPlanStep {
+                node: target_id.unwrap_or(&source_node.id).to_owned(),
+                source_node: Some(source_node.id.clone()),
+                status,
+                class,
+                code: code.into(),
+                explanation: explanation.into(),
+            });
+        }
+
+        for target_node in &target_document.nodes {
+            if !mapped_destinations.contains(&target_node.id) {
+                steps.push(MigrationPlanStep {
+                    node: target_node.id.clone(),
+                    source_node: None,
+                    status: NodeStatus::Pending,
+                    class: MigrationPlanClass::Compatible,
+                    code: "new_node_pending".into(),
+                    explanation:
+                        "A destination-only node remains pending and receives no invented output."
+                            .into(),
+                });
+            }
+        }
+    }
+
+    fn collect_data_requirements(&mut self) -> Result<(), MigrationPlanningError> {
+        let MigrationPlanBuildContext {
+            input,
+            blockers,
+            required_values,
+            has_data_transform,
+            ..
+        } = self;
+        let MigrationPlanBuildInput {
+            view,
+            target_document,
+            migration_map,
+            ..
+        } = input;
+        let schema_changed = view.definition.workflow.input_schema
+            != target_document.workflow.input_schema
+            || view.definition.workflow.output_schema != target_document.workflow.output_schema
+            || view.definition.workflow.event_schema != target_document.workflow.event_schema
+            || view.definition.workflow.event_mapping != target_document.workflow.event_mapping;
+        *required_values = if let Some(migration_map) = migration_map {
+            migration_map
+                .required_values(&Value::Object((*view.variables).clone()))
+                .map_err(|_| MigrationPlanningError::InvalidMap)?
+        } else {
+            Vec::new()
+        };
+        required_values.sort();
+        required_values.dedup();
+        if !required_values.is_empty() {
+            for value in required_values.iter() {
+                blockers.push(MigrationBlocker {
+                    code: "required_value".into(),
+                    node: None,
+                    unblocks_at: None,
+                    explanation: format!("Required source value {value} is not present."),
+                });
+            }
+        }
+        *has_data_transform = migration_map.is_some_and(|migration_map| {
+            !migration_map.data.is_empty() || !migration_map.defaults.is_empty()
+        });
+        if schema_changed && !*has_data_transform {
+            blockers.push(MigrationBlocker {
+                code: "data_schema_changed".into(),
+                node: None,
+                unblocks_at: None,
+                explanation: "Workflow data schemas changed without a declarative data mapping."
+                    .into(),
+            });
+        }
+        Ok(())
+    }
+
+    fn collect_waits(&mut self) {
+        let MigrationPlanBuildContext {
+            input,
+            blockers,
+            waits,
+            timers,
+            ..
+        } = self;
+        let MigrationPlanBuildInput {
+            view,
+            target_document,
+            migration_map,
+            ..
+        } = input;
+        let subscriptions = StateKeys::subscriptions(view.state.get(STATE_SUBSCRIPTIONS));
+        for subscription in subscriptions
+            .entries()
+            .iter()
+            .filter(|subscription| subscription.state.is_active())
+        {
+            let unchanged = view
+                .definition
+                .node(&subscription.node)
+                .zip(target_document.node(&subscription.node))
+                .is_some_and(|(source, target)| source == target)
+                && MigrationMap::explicit_target_for(*migration_map, &subscription.node)
+                    .is_none_or(|target| target == subscription.node);
+            let (kind, is_timer) = match &subscription.kind {
+                SubscriptionKind::Timer => ("timer", true),
+                SubscriptionKind::Event { .. } => ("event", false),
+                _ => ("unsupported", false),
+            };
+            let preserved = unchanged && kind != "unsupported";
+            let summary = MigrationWaitSummary {
+                node: subscription.node.clone(),
+                kind: kind.into(),
+                deadline: subscription.expires_at,
+                preserved,
+                code: if preserved {
+                    "wait_preserved"
+                } else {
+                    "wait_not_preserved"
+                }
+                .into(),
+            };
+            if !preserved {
+                blockers.push(MigrationBlocker {
+                    code: "wait_not_preserved".into(),
+                    node: Some(subscription.node.clone()),
+                    unblocks_at: None,
+                    explanation: "The destination cannot preserve this wait identity and deadline."
+                        .into(),
+                });
+            }
+            if is_timer {
+                timers.push(summary);
+            } else {
+                waits.push(summary);
+            }
+        }
+    }
+
+    fn collect_activations(&mut self) {
+        let MigrationPlanBuildContext {
+            input,
+            blockers,
+            activations,
+            ..
+        } = self;
+        let MigrationPlanBuildInput {
+            view, claims, now, ..
+        } = input;
+        let mut lease_expirations = BTreeMap::new();
+        for claim in *claims {
+            if claim.execution == view.execution
+                && claim.expires_at > *now
+                && lease_expirations
+                    .get(&(claim.node.as_str(), claim.invocation_id.as_str()))
+                    .is_none_or(|expires_at| expires_at < &claim.expires_at)
+            {
+                lease_expirations.insert(
+                    (claim.node.as_str(), claim.invocation_id.as_str()),
+                    claim.expires_at,
+                );
+            }
+        }
+        for (node, invocation_id) in &view.pending_invocations {
+            let lease_expires_at = lease_expirations
+                .get(&(node.as_str(), invocation_id.as_str()))
+                .copied();
+            activations.push(MigrationActivationSummary {
+                node: node.clone(),
+                lease_expires_at,
+            });
+            if let Some(lease_expires_at) = lease_expires_at {
+                blockers.push(MigrationBlocker {
+                    code: "active_lease".into(),
+                    node: Some(node.clone()),
+                    unblocks_at: Some(lease_expires_at),
+                    explanation:
+                        "An active worker lease blocks migration until it completes or expires."
+                            .into(),
+                });
+            }
+        }
+    }
+
+    fn finish(self) -> Result<MigrationPlan, MigrationPlanningError> {
+        let MigrationPlanBuildContext {
+            input,
+            mut steps,
+            mut blockers,
+            mut waits,
+            mut timers,
+            mut activations,
+            required_values,
+            has_data_transform,
+            ..
+        } = self;
+        let MigrationPlanBuildInput {
+            view,
+            target,
+            source_binding,
+            expires_at,
+            transform_digest,
+            ..
+        } = input;
+        let class = if !blockers.is_empty() {
+            MigrationPlanStatus::Blocked
+        } else if steps
+            .iter()
+            .any(|step| step.class == MigrationPlanClass::RequiresTransform)
+            || has_data_transform
+        {
+            MigrationPlanStatus::RequiresTransform
+        } else {
+            MigrationPlanStatus::Compatible
+        };
+        steps.sort_by(|left, right| left.node.cmp(&right.node));
+        waits.sort_by(|left, right| left.node.cmp(&right.node));
+        timers.sort_by(|left, right| left.node.cmp(&right.node));
+        activations.sort_by(|left, right| left.node.cmp(&right.node));
+        blockers.sort_by(|left, right| {
+            left.code
+                .cmp(&right.code)
+                .then_with(|| left.node.cmp(&right.node))
+        });
+        let mut plan = MigrationPlan {
+            revision: view.revision,
+            source: MigrationVersionDigest {
+                workflow_id: source_binding.definition_id.clone(),
+                version: source_binding.version.to_string(),
+                digest: source_binding.digest.to_string(),
+            },
+            target: MigrationVersionDigest {
+                workflow_id: target.definition_id.clone(),
+                version: target.version.to_string(),
+                digest: target.artifact.digest.to_string(),
+            },
+            transform_digest,
+            class,
+            steps,
+            waits,
+            timers,
+            activations,
+            required_values,
+            blockers,
+            target_pins: None,
+            pin_digest_before: Some(migration_pins_digest(&view.pins)?),
+            pin_digest_after: None,
+            expires_at,
+            plan_digest: String::new(),
+        };
+        let encoded = serde_json::to_vec(&plan).map_err(|_| MigrationPlanningError::TooLarge)?;
+        if encoded.len() > MAX_MIGRATION_PLAN_BYTES {
+            return Err(MigrationPlanningError::TooLarge);
+        }
+        plan.plan_digest = plan.digest()?;
+        Ok(plan)
+    }
+}
+
 impl MigrationPlan {
     fn validate_input_size(view: &ExecutionView) -> Result<(), MigrationPlanningError> {
         let mut counter = MigrationInputSizeCounter::new(MAX_MIGRATION_INPUT_BYTES);
@@ -662,266 +1038,22 @@ impl MigrationPlan {
                 .map_err(|_| MigrationPlanningError::InvalidMap)?;
         }
 
-        let mut steps =
-            Vec::with_capacity(view.definition.nodes.len() + target_document.nodes.len());
-        let mut blockers = Vec::new();
-        let mut mapped_destinations = BTreeSet::new();
-        for source_node in &view.definition.nodes {
-            let status = view
-                .nodes
-                .get(&source_node.id)
-                .map_or(NodeStatus::Pending, |node| node.status);
-            let explicit_target = migration_map
-                .and_then(|migration_map| {
-                    migration_map
-                        .nodes
-                        .iter()
-                        .find(|mapping| mapping.from == source_node.id)
-                })
-                .map(|mapping| mapping.to.as_str());
-            let target_id = explicit_target.or_else(|| {
-                target_document
-                    .node(&source_node.id)
-                    .map(|node| node.id.as_str())
-            });
-            let target_node = target_id.and_then(|node_id| target_document.node(node_id));
-            let same_identity_and_semantics =
-                target_node.is_some_and(|node| node.id == source_node.id && node == source_node);
-            let terminal = status.is_terminal();
-            let (class, code, explanation) = if same_identity_and_semantics {
-                (
-                    MigrationPlanClass::Compatible,
-                    "node_unchanged",
-                    "Node identity and definition match the registered destination.",
-                )
-            } else if terminal && explicit_target.is_some() {
-                (
-                    MigrationPlanClass::RequiresTransform,
-                    "node_mapping_requires_transform",
-                    "A registered node mapping changes the destination identity or definition.",
-                )
-            } else if terminal {
-                (
-                    MigrationPlanClass::NotMigratable,
-                    "completed_node_changed",
-                    "A completed node changed and has no explicit destination mapping.",
-                )
-            } else {
-                (
-                    MigrationPlanClass::Compatible,
-                    "node_will_run_on_target",
-                    "The unfinished node will be scheduled by the destination definition.",
-                )
-            };
-            if let Some(target_id) = target_id {
-                mapped_destinations.insert(target_id.to_owned());
-            }
-            if class == MigrationPlanClass::NotMigratable {
-                blockers.push(MigrationBlocker {
-                    code: code.into(),
-                    node: Some(source_node.id.clone()),
-                    unblocks_at: None,
-                    explanation: explanation.into(),
-                });
-            }
-            steps.push(MigrationPlanStep {
-                node: target_id.unwrap_or(&source_node.id).to_owned(),
-                source_node: Some(source_node.id.clone()),
-                status,
-                class,
-                code: code.into(),
-                explanation: explanation.into(),
-            });
-        }
-
-        for target_node in &target_document.nodes {
-            if !mapped_destinations.contains(&target_node.id) {
-                steps.push(MigrationPlanStep {
-                    node: target_node.id.clone(),
-                    source_node: None,
-                    status: NodeStatus::Pending,
-                    class: MigrationPlanClass::Compatible,
-                    code: "new_node_pending".into(),
-                    explanation:
-                        "A destination-only node remains pending and receives no invented output."
-                            .into(),
-                });
-            }
-        }
-
-        let schema_changed = view.definition.workflow.input_schema
-            != target_document.workflow.input_schema
-            || view.definition.workflow.output_schema != target_document.workflow.output_schema
-            || view.definition.workflow.event_schema != target_document.workflow.event_schema
-            || view.definition.workflow.event_mapping != target_document.workflow.event_mapping;
-        let mut required_values = if let Some(migration_map) = migration_map {
-            migration_map
-                .required_values(&Value::Object((*view.variables).clone()))
-                .map_err(|_| MigrationPlanningError::InvalidMap)?
-        } else {
-            Vec::new()
-        };
-        required_values.sort();
-        required_values.dedup();
-        if !required_values.is_empty() {
-            for value in &required_values {
-                blockers.push(MigrationBlocker {
-                    code: "required_value".into(),
-                    node: None,
-                    unblocks_at: None,
-                    explanation: format!("Required source value {value} is not present."),
-                });
-            }
-        }
-        let has_data_transform = migration_map.is_some_and(|migration_map| {
-            !migration_map.data.is_empty() || !migration_map.defaults.is_empty()
-        });
-        if schema_changed && !has_data_transform {
-            blockers.push(MigrationBlocker {
-                code: "data_schema_changed".into(),
-                node: None,
-                unblocks_at: None,
-                explanation: "Workflow data schemas changed without a declarative data mapping."
-                    .into(),
-            });
-        }
-
-        let subscriptions = StateKeys::subscriptions(view.state.get(STATE_SUBSCRIPTIONS));
-        let mut waits = Vec::new();
-        let mut timers = Vec::new();
-        for subscription in subscriptions
-            .entries()
-            .iter()
-            .filter(|subscription| subscription.state.is_active())
-        {
-            let unchanged = view
-                .definition
-                .node(&subscription.node)
-                .zip(target_document.node(&subscription.node))
-                .is_some_and(|(source, target)| source == target)
-                && MigrationMap::explicit_target_for(migration_map, &subscription.node)
-                    .is_none_or(|target| target == subscription.node);
-            let (kind, is_timer) = match &subscription.kind {
-                SubscriptionKind::Timer => ("timer", true),
-                SubscriptionKind::Event { .. } => ("event", false),
-                _ => ("unsupported", false),
-            };
-            let preserved = unchanged && kind != "unsupported";
-            let summary = MigrationWaitSummary {
-                node: subscription.node.clone(),
-                kind: kind.into(),
-                deadline: subscription.expires_at,
-                preserved,
-                code: if preserved {
-                    "wait_preserved"
-                } else {
-                    "wait_not_preserved"
-                }
-                .into(),
-            };
-            if !preserved {
-                blockers.push(MigrationBlocker {
-                    code: "wait_not_preserved".into(),
-                    node: Some(subscription.node.clone()),
-                    unblocks_at: None,
-                    explanation: "The destination cannot preserve this wait identity and deadline."
-                        .into(),
-                });
-            }
-            if is_timer {
-                timers.push(summary);
-            } else {
-                waits.push(summary);
-            }
-        }
-
-        let mut lease_expirations = BTreeMap::new();
-        for claim in claims {
-            if claim.execution == view.execution
-                && claim.expires_at > now
-                && lease_expirations
-                    .get(&(claim.node.as_str(), claim.invocation_id.as_str()))
-                    .is_none_or(|expires_at| expires_at < &claim.expires_at)
-            {
-                lease_expirations.insert(
-                    (claim.node.as_str(), claim.invocation_id.as_str()),
-                    claim.expires_at,
-                );
-            }
-        }
-        let mut activations = Vec::with_capacity(view.pending_invocations.len());
-        for (node, invocation_id) in &view.pending_invocations {
-            let lease_expires_at = lease_expirations
-                .get(&(node.as_str(), invocation_id.as_str()))
-                .copied();
-            activations.push(MigrationActivationSummary {
-                node: node.clone(),
-                lease_expires_at,
-            });
-            if let Some(lease_expires_at) = lease_expires_at {
-                blockers.push(MigrationBlocker {
-                    code: "active_lease".into(),
-                    node: Some(node.clone()),
-                    unblocks_at: Some(lease_expires_at),
-                    explanation:
-                        "An active worker lease blocks migration until it completes or expires."
-                            .into(),
-                });
-            }
-        }
-
-        let class = if !blockers.is_empty() {
-            MigrationPlanStatus::Blocked
-        } else if steps
-            .iter()
-            .any(|step| step.class == MigrationPlanClass::RequiresTransform)
-            || has_data_transform
-        {
-            MigrationPlanStatus::RequiresTransform
-        } else {
-            MigrationPlanStatus::Compatible
-        };
-        steps.sort_by(|left, right| left.node.cmp(&right.node));
-        waits.sort_by(|left, right| left.node.cmp(&right.node));
-        timers.sort_by(|left, right| left.node.cmp(&right.node));
-        activations.sort_by(|left, right| left.node.cmp(&right.node));
-        blockers.sort_by(|left, right| {
-            left.code
-                .cmp(&right.code)
-                .then_with(|| left.node.cmp(&right.node))
-        });
-        let mut plan = Self {
-            revision: view.revision,
-            source: MigrationVersionDigest {
-                workflow_id: source_binding.definition_id.clone(),
-                version: source_binding.version.to_string(),
-                digest: source_binding.digest.to_string(),
-            },
-            target: MigrationVersionDigest {
-                workflow_id: target.definition_id.clone(),
-                version: target.version.to_string(),
-                digest: target.artifact.digest.to_string(),
-            },
-            transform_digest,
-            class,
-            steps,
-            waits,
-            timers,
-            activations,
-            required_values,
-            blockers,
-            target_pins: None,
-            pin_digest_before: Some(migration_pins_digest(&view.pins)?),
-            pin_digest_after: None,
+        let mut build = MigrationPlanBuildContext::new(MigrationPlanBuildInput {
+            view,
+            target,
+            source_binding,
+            target_document,
+            migration_map,
+            claims,
+            now,
             expires_at,
-            plan_digest: String::new(),
-        };
-        let encoded = serde_json::to_vec(&plan).map_err(|_| MigrationPlanningError::TooLarge)?;
-        if encoded.len() > MAX_MIGRATION_PLAN_BYTES {
-            return Err(MigrationPlanningError::TooLarge);
-        }
-        plan.plan_digest = plan.digest()?;
-        Ok(plan)
+            transform_digest,
+        });
+        build.collect_node_steps();
+        build.collect_data_requirements()?;
+        build.collect_waits();
+        build.collect_activations();
+        build.finish()
     }
 
     fn not_migratable_format(

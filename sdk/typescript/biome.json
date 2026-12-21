@@ -30,7 +30,6 @@
       "complexity": {
         "useMathMinMax": "off",
         "noThisInStatic": "off",
-        "noStaticOnlyClass": "off",
         "useRegexLiterals": "off"
       },
       "suspicious": {

@@ -1673,7 +1673,7 @@ pub struct TimelineEntry {
     pub terminal_status: String,
     pub error_message: String,
     pub matched_trigger_rule_index: i32,
-    pub matched_trigger: JsonMap,
+    pub matched_trigger: CopyOnWrite<JsonMap>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pin_digests: BTreeMap<String, PinDigestChange>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1712,7 +1712,7 @@ impl Default for TimelineEntry {
             terminal_status: String::new(),
             error_message: String::new(),
             matched_trigger_rule_index: 0,
-            matched_trigger: JsonMap::new(),
+            matched_trigger: CopyOnWrite::default(),
             pin_digests: BTreeMap::new(),
             failure: None,
             cause: None,

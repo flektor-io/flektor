@@ -1,12 +1,12 @@
 use super::*;
 #[cfg(feature = "protocol")]
 use super::{publish_event_request, with_method_scope};
-#[cfg(feature = "protocol")]
-use crate::contracts::tls;
 #[cfg(feature = "runtime")]
 use crate::host::internal::{IN_MEMORY_ENDPOINT, InMemoryHost};
 #[cfg(feature = "protocol")]
-use crate::protocol_impl::{CLIENT_CAPABILITIES, CONTRACT_DIGEST, CONTRACT_VERSION};
+use flektor_contracts::tls;
+#[cfg(feature = "protocol")]
+use flektor_host::protocol_impl::{CLIENT_CAPABILITIES, CONTRACT_DIGEST, CONTRACT_VERSION};
 
 #[cfg(feature = "protocol")]
 impl Worker {

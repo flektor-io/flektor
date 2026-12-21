@@ -26,10 +26,10 @@ impl Orchestrator {
         )
         .await?;
         self.engine.preview_keyless_start_execution_id(
-            document,
+            &document,
             input,
-            workflow_context,
-            engine_start_options(options),
+            &workflow_context,
+            &engine_start_options(options),
         )
     }
 
@@ -47,11 +47,12 @@ impl Orchestrator {
             &registration.definition_id,
         )
         .await?;
+        let mut engine_options = engine_start_options(options);
         self.engine.preview_registered_keyless_start_execution_id(
-            registration,
+            &registration,
             input,
-            workflow_context,
-            engine_start_options(options),
+            &workflow_context,
+            &mut engine_options,
         )
     }
 

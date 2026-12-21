@@ -11,13 +11,13 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::contracts::domain::state::{
+use crate::plugins::api::OperatorError;
+use flektor_contracts::domain::state::{
     DEFAULT_CONNECTOR_IDEMPOTENCY_RETENTION_S, DEFAULT_PUBLICATION_TERMINAL_RETENTION_S,
     RetentionPolicy,
 };
-use crate::core_runtime::internal::DEFAULT_DATAFRAME_MAX_THREADS;
-use crate::core_runtime::internal::RuntimeConfigManager;
-use crate::plugins::api::OperatorError;
+use flektor_runtime::internal::DEFAULT_DATAFRAME_MAX_THREADS;
+use flektor_runtime::internal::RuntimeConfigManager;
 
 /// Operator configuration fields bounded by a ceiling, paired with their registry key suffix.
 const BOUNDED_FIELDS: [(&str, &str); 13] = [
@@ -133,9 +133,9 @@ mod tests {
     use serde_json::json;
 
     use super::ConnectorLimitPolicy;
-    use crate::contracts::configuration::RuntimeConfigSnapshot;
-    use crate::core_runtime::internal::EngineRuntimeConfig;
-    use crate::core_runtime::internal::RuntimeConfigManager;
+    use flektor_contracts::configuration::RuntimeConfigSnapshot;
+    use flektor_runtime::internal::EngineRuntimeConfig;
+    use flektor_runtime::internal::RuntimeConfigManager;
 
     fn policy(config: EngineRuntimeConfig) -> (ConnectorLimitPolicy, Arc<RuntimeConfigManager>) {
         let manager = RuntimeConfigManager::from_config(config).expect("manager");

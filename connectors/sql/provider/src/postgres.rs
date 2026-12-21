@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, from_str, from_value, json, to_string, to_vec};
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::{
-    PgArguments, PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, Postgres,
+    PgArguments, PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, PgValueRef, Postgres,
     types::PgInterval,
 };
 use sqlx::types::Json as SqlJson;
@@ -2023,6 +2023,209 @@ impl PostgresSqlProvider {
     }
 
     fn row_json(row: &PgRow, capture_bindings: bool) -> Result<SqlResultRow, OperatorError> {
+        let mut object = Map::with_capacity(row.columns().len());
+        let mut bindings = BTreeMap::new();
+        for (index, column) in row.columns().iter().enumerate() {
+            let name = column.name();
+            if object.contains_key(name) {
+                return Err(DataErrorClass::Unsupported.into_operator_error());
+            }
+            let raw = row
+                .try_get_raw(index)
+                .map_err(|_| DataErrorClass::Transient.into_operator_error())?;
+            let (value, binding) = Self::row_column_json(
+                row,
+                index,
+                &raw,
+                column.type_info().name(),
+                capture_bindings,
+            )?;
+            object.insert(name.to_owned(), value);
+            if let Some(binding) = binding {
+                bindings.insert(name.to_owned(), binding);
+            }
+        }
+        Ok(SqlResultRow {
+            json: Value::Object(object),
+            bindings,
+        })
+    }
+
+    fn row_column_json(
+        row: &PgRow,
+        index: usize,
+        raw: &PgValueRef<'_>,
+        type_name: &str,
+        capture_bindings: bool,
+    ) -> Result<(Value, Option<BoundValue>), OperatorError> {
+        if raw.is_null() {
+            return Ok((Value::Null, capture_bindings.then_some(BoundValue::Null)));
+        }
+        if type_name.ends_with("[]") {
+            Self::row_array_json(row, index, raw, type_name, capture_bindings)
+        } else {
+            Self::row_scalar_json(row, index, raw, type_name, capture_bindings)
+        }
+    }
+
+    fn row_scalar_json(
+        row: &PgRow,
+        index: usize,
+        raw: &PgValueRef<'_>,
+        type_name: &str,
+        capture_bindings: bool,
+    ) -> Result<(Value, Option<BoundValue>), OperatorError> {
+        Ok(match type_name {
+            "BOOL" => {
+                let value = row
+                    .try_get::<bool, _>(index)
+                    .map_err(|_| Self::row_decode_error())?;
+                (
+                    json!(value),
+                    capture_bindings.then_some(BoundValue::Boolean(value)),
+                )
+            }
+            "INT2" => {
+                let value = row
+                    .try_get::<i16, _>(index)
+                    .map_err(|_| Self::row_decode_error())?;
+                (
+                    json!(value),
+                    capture_bindings.then_some(BoundValue::Integer(i64::from(value))),
+                )
+            }
+            "INT4" => {
+                let value = row
+                    .try_get::<i32, _>(index)
+                    .map_err(|_| Self::row_decode_error())?;
+                (
+                    json!(value),
+                    capture_bindings.then_some(BoundValue::Integer(i64::from(value))),
+                )
+            }
+            "INT8" => {
+                let value = row
+                    .try_get::<i64, _>(index)
+                    .map_err(|_| Self::row_decode_error())?;
+                (
+                    Value::String(value.to_string()),
+                    capture_bindings.then_some(BoundValue::Integer(value)),
+                )
+            }
+            "FLOAT4" => {
+                let value = row
+                    .try_get::<f32, _>(index)
+                    .map_err(|_| Self::row_decode_error())?;
+                let json = serde_json::Number::from_f64(f64::from(value))
+                    .map(Value::Number)
+                    .unwrap_or_else(|| Value::String(value.to_string()));
+                (
+                    json,
+                    capture_bindings.then(|| BoundValue::Float(value.to_string())),
+                )
+            }
+            "FLOAT8" => {
+                let value = row
+                    .try_get::<f64, _>(index)
+                    .map_err(|_| Self::row_decode_error())?;
+                let json = serde_json::Number::from_f64(value)
+                    .map(Value::Number)
+                    .unwrap_or_else(|| Value::String(value.to_string()));
+                (
+                    json,
+                    capture_bindings.then(|| BoundValue::Float(value.to_string())),
+                )
+            }
+            "NUMERIC" => {
+                let value =
+                    Self::format_numeric(raw.as_bytes().map_err(|_| Self::row_decode_error())?)?;
+                Self::result_string(value, capture_bindings, BoundValue::Decimal)
+            }
+            "TEXT" | "VARCHAR" | "BPCHAR" | "NAME" | "CHAR" => {
+                let value = row
+                    .try_get::<String, _>(index)
+                    .map_err(|_| Self::row_decode_error())?;
+                Self::result_string(value, capture_bindings, BoundValue::Text)
+            }
+            "BYTEA" => {
+                let value = row
+                    .try_get::<Vec<u8>, _>(index)
+                    .map_err(|_| Self::row_decode_error())?;
+                let json = Value::String(BASE64_STANDARD.encode(&value));
+                (json, capture_bindings.then_some(BoundValue::Bytes(value)))
+            }
+            "DATE" => {
+                let value = row
+                    .try_get::<NaiveDate, _>(index)
+                    .map_err(|_| Self::row_decode_error())?
+                    .to_string();
+                Self::result_string(value, capture_bindings, BoundValue::Date)
+            }
+            "TIME" => {
+                let value = row
+                    .try_get::<NaiveTime, _>(index)
+                    .map_err(|_| Self::row_decode_error())?
+                    .to_string();
+                Self::result_string(value, capture_bindings, BoundValue::Time)
+            }
+            "TIMESTAMP" => {
+                let value = row
+                    .try_get::<NaiveDateTime, _>(index)
+                    .map_err(|_| Self::row_decode_error())?
+                    .to_string();
+                Self::result_string(value, capture_bindings, BoundValue::Timestamp)
+            }
+            "TIMESTAMPTZ" => {
+                let value = row
+                    .try_get::<DateTime<Utc>, _>(index)
+                    .map_err(|_| Self::row_decode_error())?
+                    .to_rfc3339();
+                Self::result_string(value, capture_bindings, BoundValue::TimestampTz)
+            }
+            "UUID" => {
+                let bytes = raw.as_bytes().map_err(|_| Self::row_decode_error())?;
+                if bytes.len() != 16 {
+                    return Err(Self::row_decode_error());
+                }
+                let mut compact = String::with_capacity(32);
+                for byte in bytes {
+                    write!(compact, "{byte:02x}").map_err(|_| Self::row_decode_error())?;
+                }
+                let value = normalize_uuid(&compact)?;
+                Self::result_string(value, capture_bindings, BoundValue::Uuid)
+            }
+            "INTERVAL" => {
+                let value = row
+                    .try_get::<PgInterval, _>(index)
+                    .map_err(|_| Self::row_decode_error())?;
+                let value = format!(
+                    "{} mons {} days {} microseconds",
+                    value.months, value.days, value.microseconds
+                );
+                Self::result_string(value, capture_bindings, BoundValue::Interval)
+            }
+            "JSON" | "JSONB" => {
+                let value = row
+                    .try_get::<SqlJson<Value>, _>(index)
+                    .map_err(|_| Self::row_decode_error())?
+                    .0;
+                if capture_bindings {
+                    (value.clone(), Some(BoundValue::Json(value)))
+                } else {
+                    (value, None)
+                }
+            }
+            type_name => return Err(Self::unmapped_column_error(type_name)),
+        })
+    }
+
+    fn row_array_json(
+        row: &PgRow,
+        index: usize,
+        raw: &PgValueRef<'_>,
+        type_name: &str,
+        capture_bindings: bool,
+    ) -> Result<(Value, Option<BoundValue>), OperatorError> {
         macro_rules! text_array {
             ($column_index:expr, $rust_type:ty, $element_type:literal, $json_value:expr, $text_value:expr) => {{
                 let decoded = row
@@ -2047,381 +2250,210 @@ impl PostgresSqlProvider {
                 )
             }};
         }
-        let mut object = Map::with_capacity(row.columns().len());
-        let mut bindings = BTreeMap::new();
-        for (index, column) in row.columns().iter().enumerate() {
-            let name = column.name();
-            if object.contains_key(name) {
-                return Err(DataErrorClass::Unsupported.into_operator_error());
-            }
-            let raw = row
-                .try_get_raw(index)
-                .map_err(|_| DataErrorClass::Transient.into_operator_error())?;
-            let (value, binding) = if raw.is_null() {
-                (Value::Null, capture_bindings.then_some(BoundValue::Null))
-            } else {
-                match column.type_info().name() {
-                    "BOOL" => {
-                        let value = row
-                            .try_get::<bool, _>(index)
-                            .map_err(|_| Self::row_decode_error())?;
-                        (
-                            json!(value),
-                            capture_bindings.then_some(BoundValue::Boolean(value)),
-                        )
-                    }
-                    "INT2" => {
-                        let value = row
-                            .try_get::<i16, _>(index)
-                            .map_err(|_| Self::row_decode_error())?;
-                        (
-                            json!(value),
-                            capture_bindings.then_some(BoundValue::Integer(i64::from(value))),
-                        )
-                    }
-                    "INT4" => {
-                        let value = row
-                            .try_get::<i32, _>(index)
-                            .map_err(|_| Self::row_decode_error())?;
-                        (
-                            json!(value),
-                            capture_bindings.then_some(BoundValue::Integer(i64::from(value))),
-                        )
-                    }
-                    "INT8" => {
-                        let value = row
-                            .try_get::<i64, _>(index)
-                            .map_err(|_| Self::row_decode_error())?;
-                        (
-                            Value::String(value.to_string()),
-                            capture_bindings.then_some(BoundValue::Integer(value)),
-                        )
-                    }
-                    "FLOAT4" => {
-                        let value = row
-                            .try_get::<f32, _>(index)
-                            .map_err(|_| Self::row_decode_error())?;
-                        let json = serde_json::Number::from_f64(f64::from(value))
-                            .map(Value::Number)
-                            .unwrap_or_else(|| Value::String(value.to_string()));
-                        (
-                            json,
-                            capture_bindings.then(|| BoundValue::Float(value.to_string())),
-                        )
-                    }
-                    "FLOAT8" => {
-                        let value = row
-                            .try_get::<f64, _>(index)
-                            .map_err(|_| Self::row_decode_error())?;
-                        let json = serde_json::Number::from_f64(value)
-                            .map(Value::Number)
-                            .unwrap_or_else(|| Value::String(value.to_string()));
-                        (
-                            json,
-                            capture_bindings.then(|| BoundValue::Float(value.to_string())),
-                        )
-                    }
-                    "NUMERIC" => {
-                        let value = Self::format_numeric(
-                            raw.as_bytes().map_err(|_| Self::row_decode_error())?,
-                        )?;
-                        Self::result_string(value, capture_bindings, BoundValue::Decimal)
-                    }
-                    "TEXT" | "VARCHAR" | "BPCHAR" | "NAME" | "CHAR" => {
-                        let value = row
-                            .try_get::<String, _>(index)
-                            .map_err(|_| Self::row_decode_error())?;
-                        Self::result_string(value, capture_bindings, BoundValue::Text)
-                    }
-                    "BYTEA" => {
-                        let value = row
-                            .try_get::<Vec<u8>, _>(index)
-                            .map_err(|_| Self::row_decode_error())?;
-                        let json = Value::String(BASE64_STANDARD.encode(&value));
-                        (json, capture_bindings.then_some(BoundValue::Bytes(value)))
-                    }
-                    "DATE" => {
-                        let value = row
-                            .try_get::<NaiveDate, _>(index)
-                            .map_err(|_| Self::row_decode_error())?
-                            .to_string();
-                        Self::result_string(value, capture_bindings, BoundValue::Date)
-                    }
-                    "TIME" => {
-                        let value = row
-                            .try_get::<NaiveTime, _>(index)
-                            .map_err(|_| Self::row_decode_error())?
-                            .to_string();
-                        Self::result_string(value, capture_bindings, BoundValue::Time)
-                    }
-                    "TIMESTAMP" => {
-                        let value = row
-                            .try_get::<NaiveDateTime, _>(index)
-                            .map_err(|_| Self::row_decode_error())?
-                            .to_string();
-                        Self::result_string(value, capture_bindings, BoundValue::Timestamp)
-                    }
-                    "TIMESTAMPTZ" => {
-                        let value = row
-                            .try_get::<DateTime<Utc>, _>(index)
-                            .map_err(|_| Self::row_decode_error())?
-                            .to_rfc3339();
-                        Self::result_string(value, capture_bindings, BoundValue::TimestampTz)
-                    }
-                    "UUID" => {
-                        let bytes = raw.as_bytes().map_err(|_| Self::row_decode_error())?;
-                        if bytes.len() != 16 {
-                            return Err(Self::row_decode_error());
-                        }
-                        let mut compact = String::with_capacity(32);
-                        for byte in bytes {
-                            write!(compact, "{byte:02x}").map_err(|_| Self::row_decode_error())?;
-                        }
-                        let value = normalize_uuid(&compact)?;
-                        Self::result_string(value, capture_bindings, BoundValue::Uuid)
-                    }
-                    "INTERVAL" => {
-                        let value = row
-                            .try_get::<PgInterval, _>(index)
-                            .map_err(|_| Self::row_decode_error())?;
-                        let value = format!(
-                            "{} mons {} days {} microseconds",
-                            value.months, value.days, value.microseconds
-                        );
-                        Self::result_string(value, capture_bindings, BoundValue::Interval)
-                    }
-                    "JSON" | "JSONB" => {
-                        let value = row
-                            .try_get::<SqlJson<Value>, _>(index)
-                            .map_err(|_| Self::row_decode_error())?
-                            .0;
-                        if capture_bindings {
-                            (value.clone(), Some(BoundValue::Json(value)))
-                        } else {
-                            (value, None)
-                        }
-                    }
-                    "BOOL[]" => text_array!(
-                        index,
-                        bool,
-                        "boolean",
-                        |value: &bool| json!(value),
-                        |value: &bool| value.to_string()
-                    ),
-                    "INT2[]" => text_array!(
-                        index,
-                        i16,
-                        "integer",
-                        |value: &i16| json!(value),
-                        |value: &i16| value.to_string()
-                    ),
-                    "INT4[]" => text_array!(
-                        index,
-                        i32,
-                        "integer",
-                        |value: &i32| json!(value),
-                        |value: &i32| value.to_string()
-                    ),
-                    "INT8[]" => text_array!(
-                        index,
-                        i64,
-                        "integer",
-                        |value: &i64| Value::String(value.to_string()),
-                        |value: &i64| value.to_string()
-                    ),
-                    "FLOAT4[]" => text_array!(
-                        index,
-                        f32,
-                        "float",
-                        |value: &f32| serde_json::Number::from_f64(f64::from(*value))
-                            .map(Value::Number)
-                            .unwrap_or_else(|| Value::String(value.to_string())),
-                        |value: &f32| value.to_string()
-                    ),
-                    "FLOAT8[]" => text_array!(
-                        index,
-                        f64,
-                        "float",
-                        |value: &f64| serde_json::Number::from_f64(*value)
-                            .map(Value::Number)
-                            .unwrap_or_else(|| Value::String(value.to_string())),
-                        |value: &f64| value.to_string()
-                    ),
-                    "TEXT[]" | "VARCHAR[]" | "BPCHAR[]" | "NAME[]" | "CHAR[]" => text_array!(
-                        index,
-                        String,
-                        "text",
-                        |value: &String| Value::String(value.clone()),
-                        |value: &String| value.clone()
-                    ),
-                    "DATE[]" => text_array!(
-                        index,
-                        NaiveDate,
-                        "date",
-                        |value: &NaiveDate| Value::String(value.to_string()),
-                        |value: &NaiveDate| value.to_string()
-                    ),
-                    "TIME[]" => text_array!(
-                        index,
-                        NaiveTime,
-                        "time",
-                        |value: &NaiveTime| Value::String(value.to_string()),
-                        |value: &NaiveTime| value.to_string()
-                    ),
-                    "TIMESTAMP[]" => text_array!(
-                        index,
-                        NaiveDateTime,
-                        "timestamp",
-                        |value: &NaiveDateTime| Value::String(value.to_string()),
-                        |value: &NaiveDateTime| value.to_string()
-                    ),
-                    "TIMESTAMPTZ[]" => text_array!(
-                        index,
-                        DateTime<Utc>,
-                        "timestamp_tz",
-                        |value: &DateTime<Utc>| Value::String(value.to_rfc3339()),
-                        |value: &DateTime<Utc>| value.to_rfc3339()
-                    ),
-                    "INTERVAL[]" => text_array!(
-                        index,
-                        PgInterval,
-                        "interval",
-                        |value: &PgInterval| Value::String(format_interval(value)),
-                        |value: &PgInterval| format_interval(value)
-                    ),
-                    "NUMERIC[]" => {
-                        let raw_bytes = raw.as_bytes().map_err(|_| Self::row_decode_error())?;
-                        let items = Self::pg_array_items(raw_bytes, 1700)?;
-                        let values = items
-                            .into_iter()
-                            .map(|item| item.map(Self::format_numeric).transpose())
-                            .collect::<Result<Vec<_>, _>>()?;
-                        if capture_bindings {
-                            let json_values = values
-                                .iter()
-                                .map(|value| {
-                                    value.clone().map(Value::String).unwrap_or(Value::Null)
-                                })
-                                .collect();
-                            (
-                                Value::Array(json_values),
-                                Some(BoundValue::Array {
-                                    element_type: "decimal".into(),
-                                    values,
-                                }),
-                            )
-                        } else {
-                            let json_values = values
-                                .into_iter()
-                                .map(|value| value.map(Value::String).unwrap_or(Value::Null))
-                                .collect();
-                            (Value::Array(json_values), None)
-                        }
-                    }
-                    "UUID[]" => {
-                        let raw_bytes = raw.as_bytes().map_err(|_| Self::row_decode_error())?;
-                        let items = Self::pg_array_items(raw_bytes, 2950)?;
-                        let values = items
-                            .into_iter()
-                            .map(|item| item.map(uuid_bytes).transpose())
-                            .collect::<Result<Vec<_>, _>>()?;
-                        if capture_bindings {
-                            let json_values = values
-                                .iter()
-                                .map(|value| {
-                                    value.clone().map(Value::String).unwrap_or(Value::Null)
-                                })
-                                .collect();
-                            (
-                                Value::Array(json_values),
-                                Some(BoundValue::Array {
-                                    element_type: "uuid".into(),
-                                    values,
-                                }),
-                            )
-                        } else {
-                            let json_values = values
-                                .into_iter()
-                                .map(|value| value.map(Value::String).unwrap_or(Value::Null))
-                                .collect();
-                            (Value::Array(json_values), None)
-                        }
-                    }
-                    "BYTEA[]" => {
-                        let raw_bytes = raw.as_bytes().map_err(|_| Self::row_decode_error())?;
-                        let items = Self::pg_array_items(raw_bytes, 17)?;
-                        let mut values = capture_bindings.then(|| Vec::with_capacity(items.len()));
-                        let mut json_values = Vec::with_capacity(items.len());
-                        for item in items {
-                            if let Some(bytes) = item {
-                                if let Some(values) = values.as_mut() {
-                                    values.push(Some(bytea_text(bytes)));
-                                }
-                                json_values.push(Value::String(BASE64_STANDARD.encode(bytes)));
-                            } else {
-                                if let Some(values) = values.as_mut() {
-                                    values.push(None);
-                                }
-                                json_values.push(Value::Null);
-                            }
-                        }
-                        (
-                            Value::Array(json_values),
-                            values.map(|values| BoundValue::Array {
-                                element_type: "bytes".into(),
-                                values,
-                            }),
-                        )
-                    }
-                    "JSON[]" | "JSONB[]" => {
-                        let raw_bytes = raw.as_bytes().map_err(|_| Self::row_decode_error())?;
-                        let oid = if column.type_info().name() == "JSON[]" {
-                            114
-                        } else {
-                            3802
-                        };
-                        let items = Self::pg_array_items(raw_bytes, oid)?;
-                        let mut json_values = Vec::with_capacity(items.len());
-                        let mut bound_values = Vec::with_capacity(items.len());
-                        for item in items {
-                            let Some(item) = item else {
-                                json_values.push(Value::Null);
-                                bound_values.push(None);
-                                continue;
-                            };
-                            let item = if oid == 3802 {
-                                item.strip_prefix(&[1]).ok_or_else(Self::row_decode_error)?
-                            } else {
-                                item
-                            };
-                            let value = serde_json::from_slice::<Value>(item)
-                                .map_err(|_| Self::row_decode_error())?;
-                            if capture_bindings {
-                                bound_values.push(Some(
-                                    to_string(&value).map_err(|_| Self::row_decode_error())?,
-                                ));
-                            }
-                            json_values.push(value);
-                        }
-                        (
-                            Value::Array(json_values),
-                            capture_bindings.then_some(BoundValue::Array {
-                                element_type: "json".into(),
-                                values: bound_values,
-                            }),
-                        )
-                    }
-                    type_name => return Err(Self::unmapped_column_error(type_name)),
+        Ok(match type_name {
+            "BOOL[]" => text_array!(
+                index,
+                bool,
+                "boolean",
+                |value: &bool| json!(value),
+                |value: &bool| value.to_string()
+            ),
+            "INT2[]" => text_array!(
+                index,
+                i16,
+                "integer",
+                |value: &i16| json!(value),
+                |value: &i16| value.to_string()
+            ),
+            "INT4[]" => text_array!(
+                index,
+                i32,
+                "integer",
+                |value: &i32| json!(value),
+                |value: &i32| value.to_string()
+            ),
+            "INT8[]" => text_array!(
+                index,
+                i64,
+                "integer",
+                |value: &i64| Value::String(value.to_string()),
+                |value: &i64| value.to_string()
+            ),
+            "FLOAT4[]" => text_array!(
+                index,
+                f32,
+                "float",
+                |value: &f32| serde_json::Number::from_f64(f64::from(*value))
+                    .map(Value::Number)
+                    .unwrap_or_else(|| Value::String(value.to_string())),
+                |value: &f32| value.to_string()
+            ),
+            "FLOAT8[]" => text_array!(
+                index,
+                f64,
+                "float",
+                |value: &f64| serde_json::Number::from_f64(*value)
+                    .map(Value::Number)
+                    .unwrap_or_else(|| Value::String(value.to_string())),
+                |value: &f64| value.to_string()
+            ),
+            "TEXT[]" | "VARCHAR[]" | "BPCHAR[]" | "NAME[]" | "CHAR[]" => text_array!(
+                index,
+                String,
+                "text",
+                |value: &String| Value::String(value.clone()),
+                |value: &String| value.clone()
+            ),
+            "DATE[]" => text_array!(
+                index,
+                NaiveDate,
+                "date",
+                |value: &NaiveDate| Value::String(value.to_string()),
+                |value: &NaiveDate| value.to_string()
+            ),
+            "TIME[]" => text_array!(
+                index,
+                NaiveTime,
+                "time",
+                |value: &NaiveTime| Value::String(value.to_string()),
+                |value: &NaiveTime| value.to_string()
+            ),
+            "TIMESTAMP[]" => text_array!(
+                index,
+                NaiveDateTime,
+                "timestamp",
+                |value: &NaiveDateTime| Value::String(value.to_string()),
+                |value: &NaiveDateTime| value.to_string()
+            ),
+            "TIMESTAMPTZ[]" => text_array!(
+                index,
+                DateTime<Utc>,
+                "timestamp_tz",
+                |value: &DateTime<Utc>| Value::String(value.to_rfc3339()),
+                |value: &DateTime<Utc>| value.to_rfc3339()
+            ),
+            "INTERVAL[]" => text_array!(
+                index,
+                PgInterval,
+                "interval",
+                |value: &PgInterval| Value::String(format_interval(value)),
+                |value: &PgInterval| format_interval(value)
+            ),
+            "NUMERIC[]" => {
+                let raw_bytes = raw.as_bytes().map_err(|_| Self::row_decode_error())?;
+                let items = Self::pg_array_items(raw_bytes, 1700)?;
+                let values = items
+                    .into_iter()
+                    .map(|item| item.map(Self::format_numeric).transpose())
+                    .collect::<Result<Vec<_>, _>>()?;
+                if capture_bindings {
+                    let json_values = values
+                        .iter()
+                        .map(|value| value.clone().map(Value::String).unwrap_or(Value::Null))
+                        .collect();
+                    (
+                        Value::Array(json_values),
+                        Some(BoundValue::Array {
+                            element_type: "decimal".into(),
+                            values,
+                        }),
+                    )
+                } else {
+                    let json_values = values
+                        .into_iter()
+                        .map(|value| value.map(Value::String).unwrap_or(Value::Null))
+                        .collect();
+                    (Value::Array(json_values), None)
                 }
-            };
-            object.insert(name.to_owned(), value);
-            if let Some(binding) = binding {
-                bindings.insert(name.to_owned(), binding);
             }
-        }
-        Ok(SqlResultRow {
-            json: Value::Object(object),
-            bindings,
+            "UUID[]" => {
+                let raw_bytes = raw.as_bytes().map_err(|_| Self::row_decode_error())?;
+                let items = Self::pg_array_items(raw_bytes, 2950)?;
+                let values = items
+                    .into_iter()
+                    .map(|item| item.map(uuid_bytes).transpose())
+                    .collect::<Result<Vec<_>, _>>()?;
+                if capture_bindings {
+                    let json_values = values
+                        .iter()
+                        .map(|value| value.clone().map(Value::String).unwrap_or(Value::Null))
+                        .collect();
+                    (
+                        Value::Array(json_values),
+                        Some(BoundValue::Array {
+                            element_type: "uuid".into(),
+                            values,
+                        }),
+                    )
+                } else {
+                    let json_values = values
+                        .into_iter()
+                        .map(|value| value.map(Value::String).unwrap_or(Value::Null))
+                        .collect();
+                    (Value::Array(json_values), None)
+                }
+            }
+            "BYTEA[]" => {
+                let raw_bytes = raw.as_bytes().map_err(|_| Self::row_decode_error())?;
+                let items = Self::pg_array_items(raw_bytes, 17)?;
+                let mut values = capture_bindings.then(|| Vec::with_capacity(items.len()));
+                let mut json_values = Vec::with_capacity(items.len());
+                for item in items {
+                    if let Some(bytes) = item {
+                        if let Some(values) = values.as_mut() {
+                            values.push(Some(bytea_text(bytes)));
+                        }
+                        json_values.push(Value::String(BASE64_STANDARD.encode(bytes)));
+                    } else {
+                        if let Some(values) = values.as_mut() {
+                            values.push(None);
+                        }
+                        json_values.push(Value::Null);
+                    }
+                }
+                (
+                    Value::Array(json_values),
+                    values.map(|values| BoundValue::Array {
+                        element_type: "bytes".into(),
+                        values,
+                    }),
+                )
+            }
+            "JSON[]" | "JSONB[]" => {
+                let raw_bytes = raw.as_bytes().map_err(|_| Self::row_decode_error())?;
+                let oid = if type_name == "JSON[]" { 114 } else { 3802 };
+                let items = Self::pg_array_items(raw_bytes, oid)?;
+                let mut json_values = Vec::with_capacity(items.len());
+                let mut bound_values = Vec::with_capacity(items.len());
+                for item in items {
+                    let Some(item) = item else {
+                        json_values.push(Value::Null);
+                        bound_values.push(None);
+                        continue;
+                    };
+                    let item = if oid == 3802 {
+                        item.strip_prefix(&[1]).ok_or_else(Self::row_decode_error)?
+                    } else {
+                        item
+                    };
+                    let value = serde_json::from_slice::<Value>(item)
+                        .map_err(|_| Self::row_decode_error())?;
+                    if capture_bindings {
+                        bound_values.push(Some(
+                            to_string(&value).map_err(|_| Self::row_decode_error())?,
+                        ));
+                    }
+                    json_values.push(value);
+                }
+                (
+                    Value::Array(json_values),
+                    capture_bindings.then_some(BoundValue::Array {
+                        element_type: "json".into(),
+                        values: bound_values,
+                    }),
+                )
+            }
+            type_name => return Err(Self::unmapped_column_error(type_name)),
         })
     }
 

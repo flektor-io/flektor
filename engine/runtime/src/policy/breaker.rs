@@ -44,6 +44,10 @@ pub struct Breaker {
 }
 
 impl Breaker {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Published breaker API signature is deferred to CQ-1 WP5"
+    )]
     pub fn before_call(&mut self, now: DateTime<Utc>, policy: Policy) -> Decision {
         match self.state {
             State::Closed => Decision::Allow,
@@ -77,6 +81,10 @@ impl Breaker {
         self.probe_in_flight = false;
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Published breaker API signature is deferred to CQ-1 WP5"
+    )]
     pub fn record_failure(&mut self, now: DateTime<Utc>, policy: Policy) {
         self.probe_in_flight = false;
         self.consecutive_failures = self.consecutive_failures.saturating_add(1);

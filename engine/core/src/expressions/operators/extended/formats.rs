@@ -20,6 +20,12 @@ const MAX_TABLE_BYTES: usize = 1024 * 1024;
 const MAX_CSV_ROWS: usize = 1_000;
 const MAX_CSV_COLUMNS: usize = 100;
 
+struct FormatInput<'a> {
+    id: OperatorId,
+    value: &'a Value,
+    budget: &'a EvaluationBudget,
+}
+
 pub(super) fn evaluate(
     id: OperatorId,
     raw: &Value,
@@ -33,7 +39,11 @@ pub(super) fn evaluate(
         | OperatorId::UriParse
         | OperatorId::Crc32
         | OperatorId::Xxhash => evaluate_unary(id, unary_value(raw)?, budget),
-        OperatorId::CsvFormat => csv_format(raw, budget),
+        OperatorId::CsvFormat => csv_format(&FormatInput {
+            id,
+            value: raw,
+            budget,
+        }),
         OperatorId::UuidV5 | OperatorId::ConstantTimeEq => {
             let (left, right) = pair(raw)?;
             evaluate_pair(id, left, right, budget)
@@ -49,14 +59,14 @@ pub(super) fn evaluate_unary(
     value: &Value,
     budget: &EvaluationBudget,
 ) -> Result<Value, ExprError> {
+    let input = FormatInput { id, value, budget };
     match id {
-        OperatorId::CsvParse => csv_parse(value, budget),
-        OperatorId::XmlParse => xml_parse(value, budget),
-        OperatorId::QueryParse => query_parse(value, budget),
-        OperatorId::QueryBuild => query_build(value, budget),
-        OperatorId::UriParse => uri_parse(value, budget),
-        OperatorId::Crc32 => hash(value, id, budget),
-        OperatorId::Xxhash => hash(value, id, budget),
+        OperatorId::CsvParse => csv_parse(&input),
+        OperatorId::XmlParse => xml_parse(&input),
+        OperatorId::QueryParse => query_parse(&input),
+        OperatorId::QueryBuild => query_build(&input),
+        OperatorId::UriParse => uri_parse(&input),
+        OperatorId::Crc32 | OperatorId::Xxhash => hash(&input),
         _ => Err(ExprError::UnknownOperator {
             operator: id.name().to_string(),
         }),
@@ -105,7 +115,9 @@ pub(super) fn evaluate_pair(
     }
 }
 
-fn csv_parse(value: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
+fn csv_parse(args: &FormatInput<'_>) -> Result<Value, ExprError> {
+    let value = args.value;
+    let budget = args.budget;
     let input = value
         .as_str()
         .ok_or_else(|| ExprError::msg("$csvParse requires text"))?;
@@ -235,7 +247,9 @@ fn push_csv_row(rows: &mut Vec<Vec<String>>, row: &mut Vec<String>) -> Result<()
     Ok(())
 }
 
-fn csv_format(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
+fn csv_format(args: &FormatInput<'_>) -> Result<Value, ExprError> {
+    let raw = args.value;
+    let budget = args.budget;
     let object = raw
         .as_object()
         .ok_or_else(|| ExprError::msg("$csvFormat requires an object"))?;
@@ -331,7 +345,9 @@ fn value_text(value: &Value) -> Result<String, ExprError> {
     }
 }
 
-fn xml_parse(value: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
+fn xml_parse(args: &FormatInput<'_>) -> Result<Value, ExprError> {
+    let value = args.value;
+    let budget = args.budget;
     let input = value
         .as_str()
         .ok_or_else(|| ExprError::msg("$xmlParse requires text"))?;
@@ -544,7 +560,9 @@ fn attach_xml_node(
     Ok(())
 }
 
-fn query_parse(value: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
+fn query_parse(args: &FormatInput<'_>) -> Result<Value, ExprError> {
+    let value = args.value;
+    let budget = args.budget;
     let input = value
         .as_str()
         .ok_or_else(|| ExprError::msg("$queryParse requires text"))?;
@@ -589,7 +607,9 @@ fn query_parse(value: &Value, budget: &EvaluationBudget) -> Result<Value, ExprEr
     Ok(result)
 }
 
-fn query_build(value: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
+fn query_build(args: &FormatInput<'_>) -> Result<Value, ExprError> {
+    let value = args.value;
+    let budget = args.budget;
     let object = value
         .as_object()
         .ok_or_else(|| ExprError::msg("$queryBuild requires an object"))?;
@@ -634,7 +654,9 @@ fn query_build(value: &Value, budget: &EvaluationBudget) -> Result<Value, ExprEr
     Ok(Value::String(query))
 }
 
-fn uri_parse(value: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
+fn uri_parse(args: &FormatInput<'_>) -> Result<Value, ExprError> {
+    let value = args.value;
+    let budget = args.budget;
     let input = value
         .as_str()
         .ok_or_else(|| ExprError::msg("$uriParse requires text"))?;
@@ -670,7 +692,10 @@ fn uri_parse(value: &Value, budget: &EvaluationBudget) -> Result<Value, ExprErro
     Ok(result)
 }
 
-fn hash(value: &Value, id: OperatorId, budget: &EvaluationBudget) -> Result<Value, ExprError> {
+fn hash(args: &FormatInput<'_>) -> Result<Value, ExprError> {
+    let value = args.value;
+    let id = args.id;
+    let budget = args.budget;
     check_format_json_bounds(value, id, 0)?;
     if EvaluationBudget::serialized_size(value)? > MAX_TABLE_BYTES {
         return Err(ExprError::msg("hash input exceeds one MiB"));
@@ -841,32 +866,51 @@ fn pair(raw: &Value) -> Result<(&Value, &Value), ExprError> {
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
-    use super::{csv_format, csv_parse, query_build, query_parse, xml_parse};
-    use crate::{EvaluationBudget, EvaluationLimits};
+    use super::{FormatInput, csv_format, csv_parse, query_build, query_parse, xml_parse};
+    use crate::{EvaluationBudget, EvaluationLimits, OperatorId};
 
     fn budget() -> EvaluationBudget {
         EvaluationBudget::new(EvaluationLimits::default()).expect("budget")
     }
 
+    fn input<'a>(
+        id: OperatorId,
+        value: &'a Value,
+        budget: &'a EvaluationBudget,
+    ) -> FormatInput<'a> {
+        FormatInput { id, value, budget }
+    }
+
     #[test]
     fn csv_and_query_round_trip_bounded_values() {
         assert_eq!(
-            csv_parse(&json!("name,note\r\nAda,\"hello, world\""), &budget()).expect("csv"),
+            csv_parse(&input(
+                OperatorId::CsvParse,
+                &json!("name,note\r\nAda,\"hello, world\""),
+                &budget(),
+            ),)
+            .expect("csv"),
             json!([{"name":"Ada","note":"hello, world"}])
         );
-        let query = query_build(&json!({"q":"a b","tag":["one","two"]}), &budget()).expect("build");
+        let query = query_build(&input(
+            OperatorId::QueryBuild,
+            &json!({"q":"a b","tag":["one","two"]}),
+            &budget(),
+        ))
+        .expect("build");
         assert_eq!(
-            query_parse(&query, &budget()).expect("parse"),
+            query_parse(&input(OperatorId::QueryParse, &query, &budget())).expect("parse"),
             json!({"q":"a b","tag":["one","two"]})
         );
-        assert!(query_parse(&json!("a=%G1"), &budget()).is_err());
+        assert!(query_parse(&input(OperatorId::QueryParse, &json!("a=%G1"), &budget())).is_err());
         assert_eq!(
-            csv_format(
+            csv_format(&input(
+                OperatorId::CsvFormat,
                 &json!({"columns":["name","note"],"rows":[{"name":"Ada","note":"a,b"}]}),
                 &budget(),
-            )
+            ),)
             .expect("format CSV"),
             json!("name,note\r\nAda,\"a,b\"\r\n")
         );
@@ -875,22 +919,29 @@ mod tests {
     #[test]
     fn xml_uses_attributes_text_and_repeated_child_arrays() {
         assert_eq!(
-            xml_parse(
+            xml_parse(&input(
+                OperatorId::XmlParse,
                 &json!("<root id=\"1\"><item>a</item><item>b</item></root>"),
-                &budget()
-            )
+                &budget(),
+            ))
             .expect("xml"),
             json!({"root":{"@id":"1","item":[{"#text":"a"},{"#text":"b"}]}})
         );
         assert_eq!(
-            xml_parse(&json!("<root>a&amp;b&#65;</root>"), &budget()).expect("XML entities"),
+            xml_parse(&input(
+                OperatorId::XmlParse,
+                &json!("<root>a&amp;b&#65;</root>"),
+                &budget(),
+            ))
+            .expect("XML entities"),
             json!({"root":{"#text":"a&bA"}})
         );
         assert!(
-            xml_parse(
+            xml_parse(&input(
+                OperatorId::XmlParse,
                 &json!("<!DOCTYPE x [<!ENTITY e SYSTEM 'file:///etc/passwd'>]><x/>"),
-                &budget()
-            )
+                &budget(),
+            ))
             .is_err()
         );
     }
@@ -909,8 +960,10 @@ mod tests {
                 .map(|cell| json!({"value": cell}))
                 .collect::<Vec<_>>();
             let raw = json!({"columns": ["value"], "rows": rows});
-            let formatted = csv_format(&raw, &budget()).expect("CSV formats");
-            let parsed = csv_parse(&formatted, &budget()).expect("formatted CSV parses");
+            let formatted = csv_format(&input(OperatorId::CsvFormat, &raw, &budget()))
+                .expect("CSV formats");
+            let parsed = csv_parse(&input(OperatorId::CsvParse, &formatted, &budget()))
+                .expect("formatted CSV parses");
             prop_assert_eq!(parsed, json!(rows));
         }
     }

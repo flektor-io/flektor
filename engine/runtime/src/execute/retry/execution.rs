@@ -537,7 +537,7 @@ async fn record_failure<E: RetryFailure>(
         let persisted_failure = expired_resolution.persisted_failure();
         if let Some(record) = result.history.last_mut() {
             record.status = AttemptStatus::Failed;
-            record.error = expired_resolution.failure.message.clone();
+            record.error.clone_from(&expired_resolution.failure.message);
             record.failure = Some(persisted_failure);
         }
         result.failure = Some(expired_resolution);

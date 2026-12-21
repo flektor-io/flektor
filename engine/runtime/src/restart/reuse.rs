@@ -213,6 +213,10 @@ pub struct ReuseInputs<'a> {
     pub human_tasks_pending: &'a BTreeSet<String>,
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Published restart API signature is deferred to CQ-1 WP5"
+)]
 pub fn build_plan(inputs: ReuseInputs<'_>) -> Result<ReusePlan, serde_json::Error> {
     let source_by_name = by_name(&inputs.source.nodes);
     let target_by_name = by_name(&inputs.target.nodes);

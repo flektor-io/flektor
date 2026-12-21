@@ -380,8 +380,8 @@ fn project_timeline_entries(
 
 fn command_planner_options(state: &ExecutionState, command: &CompletionCommand) -> plan::Options {
     let mut options = state.planner_options.clone();
-    options.variables = (*state.view.variables).clone();
-    options.config = state.view.config.as_ref().clone();
+    options.variables.clone_from(&(*state.view.variables));
+    options.config.clone_from(state.view.config.as_ref());
     options.execution = state.view.metadata.clone();
     options.weighted_choices = plan::weighted_choices_from_timeline(&state.view.timeline);
     options.failure_route_choices = plan::failure_route_choices_from_timeline(&state.view.timeline);

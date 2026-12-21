@@ -917,7 +917,7 @@ mod tests {
         let context = NodeContext {
             execution: ExecutionContext {
                 execution: ExecutionRef::new("execution-1", "run-1").expect("execution"),
-                scope: scope.clone(),
+                scope,
                 ..Default::default()
             },
             ..Default::default()

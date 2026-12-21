@@ -3755,7 +3755,7 @@ fn volatile_touched_revision_matches_the_entries_under_concurrent_writers() {
         .unwrap_or(0);
     let commit = store
         .apply_mutation(StateMutation {
-            scope: scope.clone(),
+            scope,
             operations: Vec::new(),
             fencing_token: None,
         })

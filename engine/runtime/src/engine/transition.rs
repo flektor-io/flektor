@@ -99,8 +99,8 @@ pub(crate) fn apply_pure_transition(
     compiled: &PlannedWorkflow,
     mut planner_options: planner::Options,
 ) -> Result<PureTransition, CoreError> {
-    planner_options.variables = (*current.variables).clone();
-    planner_options.config = current.config.as_ref().clone();
+    planner_options.variables.clone_from(&(*current.variables));
+    planner_options.config.clone_from(current.config.as_ref());
     planner_options.execution = current.metadata.clone();
     planner_options.failure_route_choices =
         planner::failure_route_choices_from_timeline(&current.timeline);
@@ -194,7 +194,7 @@ pub(crate) fn completion_batch_index(
             .map(|item| item.matched_trigger_rule_index)
             .unwrap_or_default(),
         entry
-            .map(|item| item.matched_trigger.clone())
+            .map(|item| (*item.matched_trigger).clone())
             .unwrap_or_default(),
     )
 }
@@ -294,7 +294,7 @@ pub(crate) fn persist_snapshot_and_timeline(input: PersistSnapshotInput<'_>) -> 
         && let FailureBehavior::Pause { reason } = &failure.behavior
     {
         snapshot.control.pause_requested = true;
-        snapshot.control.pause_reason = reason.clone();
+        snapshot.control.pause_reason.clone_from(reason);
     }
     snapshot.pending_invocations = pending;
     snapshot.revision = current.revision + 1;
@@ -364,7 +364,7 @@ pub(crate) fn persist_snapshot_and_timeline(input: PersistSnapshotInput<'_>) -> 
         &mut snapshot,
         transition,
         failure,
-        TimelineTailContext {
+        &TimelineTailContext {
             attempts,
             node_id: &job.node.id,
             compensating,
@@ -611,7 +611,7 @@ fn apply_timeline_tail(
     snapshot: &mut ExecutionView,
     transition: &KernelTransition,
     failure: Option<NodeFailure>,
-    context: TimelineTailContext<'_>,
+    context: &TimelineTailContext<'_>,
 ) {
     if let Some(failure) = failure {
         let error = ErrorEvent::from_failure(&failure, context.attempts);
@@ -815,7 +815,7 @@ mod tests {
             node_id: "mapping".into(),
             scheduling_batch_index: 3,
             matched_trigger_rule_index: 2,
-            matched_trigger: JsonMap::from_iter([(String::from("route"), json!("yes"))]),
+            matched_trigger: JsonMap::from_iter([(String::from("route"), json!("yes"))]).into(),
             ..TimelineEntry::default()
         });
         snapshot.timeline.push(TimelineEntry {
@@ -852,7 +852,7 @@ mod tests {
             &mut snapshot,
             &transition,
             Some(failure),
-            TimelineTailContext {
+            &TimelineTailContext {
                 attempts: 2,
                 node_id: "mapping",
                 compensating: Some("mapping"),
@@ -943,7 +943,7 @@ mod tests {
             }],
         );
         let registry = BuiltinOperators::with_builtins().unwrap();
-        let validated = document.clone().into_validated(&registry).unwrap();
+        let validated = document.into_validated(&registry).unwrap();
         let compiled = planner::WorkflowCompiler::global()
             .get_or_compile(&validated)
             .unwrap();
@@ -1024,7 +1024,7 @@ mod tests {
             "z_declared".into(),
             NodeState {
                 attempt_history: vec![AttemptRecord {
-                    input: Some(declared_input.clone()),
+                    input: Some(declared_input),
                     input_capture_status: Some("projected".into()),
                     status: AttemptStatus::Succeeded,
                     ..AttemptRecord::default()

@@ -549,7 +549,7 @@ impl PlacementPort for RemotePlacementPort {
             json!([selector_wire(selector)]),
         )
         .await
-        .and_then(decode_worker_descriptors)
+        .and_then(|value| decode_worker_descriptors(&value))
     }
 
     async fn descriptor(
@@ -568,7 +568,7 @@ impl PlacementPort for RemotePlacementPort {
         if value.is_null() {
             return Ok(None);
         }
-        worker_descriptor_from_wire(value).map(Some)
+        worker_descriptor_from_wire(&value).map(Some)
     }
 
     async fn workers(&self, context: &NodeContext) -> Result<Vec<WorkerDescriptor>, CoreError> {
@@ -580,7 +580,7 @@ impl PlacementPort for RemotePlacementPort {
             json!([]),
         )
         .await
-        .and_then(decode_worker_descriptors)
+        .and_then(|value| decode_worker_descriptors(&value))
     }
 
     async fn scan_stale(
@@ -600,7 +600,7 @@ impl PlacementPort for RemotePlacementPort {
         if value.is_number() {
             return Ok(Vec::new());
         }
-        decode_worker_descriptors(value)
+        decode_worker_descriptors(&value)
     }
 
     async fn recover_stale(
@@ -618,7 +618,7 @@ impl PlacementPort for RemotePlacementPort {
             json!([worker_id, expected_generation, at.timestamp_millis()]),
         )
         .await
-        .and_then(worker_descriptor_from_wire)
+        .and_then(|value| worker_descriptor_from_wire(&value))
     }
 
     async fn notify_on_compatible(

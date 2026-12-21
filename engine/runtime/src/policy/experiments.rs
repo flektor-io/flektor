@@ -174,7 +174,9 @@ pub fn assign_experiment(
             let bucket = sticky_bucket(&sticky, 100);
             if (bucket as f64) < percent {
                 assignment.arm = ARM_CANDIDATE.into();
-                assignment.selected_version = experiment.candidate_version.clone();
+                assignment
+                    .selected_version
+                    .clone_from(&experiment.candidate_version);
             }
         }
         _ => {}
@@ -366,7 +368,10 @@ mod tests {
     use serde_json::json;
 
     fn map(value: Value) -> Map<String, Value> {
-        value.as_object().cloned().unwrap_or_default()
+        match value {
+            Value::Object(value) => value,
+            _ => Map::new(),
+        }
     }
 
     fn route_experiment(percent: f64) -> SegmentExperiment {

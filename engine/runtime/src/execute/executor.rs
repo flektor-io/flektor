@@ -144,6 +144,26 @@ pub struct OutputValidation {
     pub schema_mode: SchemaMode,
 }
 
+pub(crate) struct ResilienceContext<'a> {
+    context: &'a NodeContext,
+    node: &'a NodeDefinition,
+    runtime: &'a NodeRuntime,
+}
+
+impl<'a> ResilienceContext<'a> {
+    pub(crate) fn new(
+        context: &'a NodeContext,
+        node: &'a NodeDefinition,
+        runtime: &'a NodeRuntime,
+    ) -> Self {
+        Self {
+            context,
+            node,
+            runtime,
+        }
+    }
+}
+
 impl SecretDelivery {
     pub fn from_ports(ports: &RuntimePorts, pins: &ExecutionPins) -> Self {
         Self {
@@ -227,7 +247,10 @@ pub async fn resolve_input_for_attempt_with(
     .await
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "This exported Runtime function keeps its established call signature; its private resolution pipeline uses a borrowed context."
+)]
 pub async fn resolve_input_for_attempt_with_expression_functions(
     planner: &Planner,
     node: &Arc<NodeDefinition>,
@@ -250,15 +273,16 @@ pub async fn resolve_input_for_attempt_with_expression_functions(
     } else {
         node.as_ref().clone()
     };
-    let input = resolve_input_with_expression_functions(
+    let input = ExpressionInputResolutionContext {
         planner,
-        &input_node,
-        snapshot,
-        generation,
+        node: &input_node,
+        snapshot: &snapshot,
+        cache_generation: generation,
         context,
-        function_port,
+        port: &function_port,
         recorded_results,
-    )
+    }
+    .resolve()
     .await?;
     Metrics::expression_observed(expression_started.elapsed());
     let mut input = prepare_input(input, Arc::clone(node));
@@ -267,58 +291,64 @@ pub async fn resolve_input_for_attempt_with_expression_functions(
     Ok(input)
 }
 
-async fn resolve_input_with_expression_functions(
-    planner: &Planner,
-    node: &NodeDefinition,
-    snapshot: Arc<ExecutionSnapshot>,
+struct ExpressionInputResolutionContext<'a> {
+    planner: &'a Planner,
+    node: &'a NodeDefinition,
+    snapshot: &'a Arc<ExecutionSnapshot>,
     cache_generation: i64,
-    context: &NodeContext,
-    port: Option<Arc<dyn ExpressionFunctionPort>>,
-    recorded_results: &[ExpressionFunctionMemoEntry],
-) -> Result<ResolvedInput, CoreError> {
-    let resolver = FunctionMemoResolver::new(
-        planner.function_resolver_arc(),
-        planner.function_declarations().to_vec(),
-        port.clone(),
-        recorded_results,
-        !recorded_results.is_empty(),
-    );
-    for round in 0..=DEFAULT_MAX_FUNCTION_ROUNDS {
-        match planner.resolve_input_with_function_resolver(
-            node,
-            Arc::clone(&snapshot),
-            &resolver,
-            cache_generation,
-        ) {
-            Ok(mut input) => {
-                input.expression_function_results = resolver.recorded_results();
-                return Ok(input);
-            }
-            Err(PlannerResolutionError::Core(error)) => return Err(error),
-            Err(PlannerResolutionError::Expression(error)) => {
-                return Err(PlannerResolutionError::Expression(error).into_core_error());
-            }
-            Err(PlannerResolutionError::FunctionsPending(calls)) => {
-                if round == DEFAULT_MAX_FUNCTION_ROUNDS {
-                    return Err(CoreError::Message {
-                        message: "FLEKTOR.EXPR.FUNCTION_ROUNDS_EXCEEDED".into(),
-                    });
+    context: &'a NodeContext,
+    port: &'a Option<Arc<dyn ExpressionFunctionPort>>,
+    recorded_results: &'a [ExpressionFunctionMemoEntry],
+}
+
+impl ExpressionInputResolutionContext<'_> {
+    async fn resolve(self) -> Result<ResolvedInput, CoreError> {
+        let resolver = FunctionMemoResolver::new(
+            self.planner.function_resolver_arc(),
+            self.planner.function_declarations().to_vec(),
+            self.port.as_ref().cloned(),
+            self.recorded_results,
+            !self.recorded_results.is_empty(),
+        );
+        for round in 0..=DEFAULT_MAX_FUNCTION_ROUNDS {
+            match self.planner.resolve_input_with_function_resolver(
+                self.node,
+                Arc::clone(self.snapshot),
+                &resolver,
+                self.cache_generation,
+            ) {
+                Ok(mut input) => {
+                    input.expression_function_results = resolver.recorded_results();
+                    return Ok(input);
                 }
-                if port.is_none() {
-                    return Err(PlannerResolutionError::FunctionsPending(calls).into_core_error());
+                Err(PlannerResolutionError::Core(error)) => return Err(error),
+                Err(PlannerResolutionError::Expression(error)) => {
+                    return Err(PlannerResolutionError::Expression(error).into_core_error());
                 }
-                if resolver.is_replay() {
-                    return Err(CoreError::Message {
-                        message: "FLEKTOR.EXPR.FUNCTION_REPLAY_DIVERGED".into(),
-                    });
+                Err(PlannerResolutionError::FunctionsPending(calls)) => {
+                    if round == DEFAULT_MAX_FUNCTION_ROUNDS {
+                        return Err(CoreError::Message {
+                            message: "FLEKTOR.EXPR.FUNCTION_ROUNDS_EXCEEDED".into(),
+                        });
+                    }
+                    if self.port.is_none() {
+                        return Err(
+                            PlannerResolutionError::FunctionsPending(calls).into_core_error()
+                        );
+                    }
+                    if resolver.is_replay() {
+                        return Err(CoreError::Message {
+                            message: "FLEKTOR.EXPR.FUNCTION_REPLAY_DIVERGED".into(),
+                        });
+                    }
+                    resolver.resolve_pending(self.context, &calls).await?;
                 }
-                resolver.resolve_pending(context, &calls).await?;
             }
         }
+        Err(CoreError::Message {
+            message: "FLEKTOR.EXPR.FUNCTION_ROUNDS_EXCEEDED".into(),
+        })
     }
-    Err(CoreError::Message {
-        message: "FLEKTOR.EXPR.FUNCTION_ROUNDS_EXCEEDED".into(),
-    })
 }
 
 type MemoizedFunctionResult = (Option<FunctionCall>, Result<Value, FunctionFailure>);
@@ -940,11 +970,10 @@ where
     R: FnMut() -> RFut,
     RFut: Future<Output = Result<ResolvedInput, CoreError>>,
 {
+    let operation = ResilienceContext::new(context, node, runtime);
     execute_with_resilience_resolving_with_inputs(
-        context,
+        &operation,
         factory,
-        node,
-        runtime,
         OutputValidation {
             output_validator,
             schema_mode,
@@ -956,10 +985,8 @@ where
 }
 
 pub(crate) async fn execute_with_resilience_resolving_with_inputs<R, RFut>(
-    context: &NodeContext,
+    operation: &ResilienceContext<'_>,
     factory: NodeFactory,
-    node: &NodeDefinition,
-    runtime: &NodeRuntime,
     validation: OutputValidation,
     retry_inputs: RetryInputs,
     resolve_input: R,
@@ -969,10 +996,8 @@ where
     RFut: Future<Output = Result<ResolvedInput, CoreError>>,
 {
     let (outcome, attempt, error, _) = execute_with_resilience_resolving_with_functions(
-        context,
+        operation,
         factory,
-        node,
-        runtime,
         validation,
         retry_inputs,
         None,
@@ -982,12 +1007,9 @@ where
     (outcome, attempt, error)
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(crate) async fn execute_with_resilience_resolving_with_functions<R, RFut>(
-    context: &NodeContext,
+    operation: &ResilienceContext<'_>,
     factory: NodeFactory,
-    node: &NodeDefinition,
-    runtime: &NodeRuntime,
     validation: OutputValidation,
     retry_inputs: RetryInputs,
     function_resolver: Option<Arc<dyn FunctionResolver>>,
@@ -1002,6 +1024,9 @@ where
     R: FnMut(i32) -> RFut,
     RFut: Future<Output = Result<ResolvedInput, CoreError>>,
 {
+    let context = operation.context;
+    let node = operation.node;
+    let runtime = operation.runtime;
     let OutputValidation {
         output_validator,
         schema_mode,
@@ -1228,7 +1253,7 @@ fn redact_attempt_result(
     };
     match result {
         Ok(RunOutcome::ContinueAsNew(request)) => Ok(RunOutcome::ContinueAsNew(
-            redact_serializable(request, scope)?,
+            redact_serializable(&request, scope)?,
         )),
         Ok(RunOutcome::Complete(mut output)) => {
             redact_output(&mut output, scope);
@@ -1239,7 +1264,7 @@ fn redact_attempt_result(
             state_mutation,
         }) => {
             redact_output(&mut output, scope);
-            let state_mutation = redact_serializable(state_mutation, scope)?;
+            let state_mutation = redact_serializable(&state_mutation, scope)?;
             Ok(RunOutcome::CompleteWithState {
                 output,
                 state_mutation,
@@ -1261,7 +1286,7 @@ fn redact_attempt_result(
             })
         }
         Ok(RunOutcome::Control(request)) => {
-            Ok(RunOutcome::Control(redact_serializable(request, scope)?))
+            Ok(RunOutcome::Control(redact_serializable(&request, scope)?))
         }
         Err(error) => Err(redact_executor_error(error, scope)),
     }
@@ -1373,11 +1398,11 @@ fn redact_json_map(value: &JsonMap, scope: &SecretScope) -> JsonMap {
     }
 }
 
-fn redact_serializable<T>(value: T, scope: &SecretScope) -> Result<T, ExecutorError>
+fn redact_serializable<T>(value: &T, scope: &SecretScope) -> Result<T, ExecutorError>
 where
     T: serde::Serialize + DeDeserializeOwned,
 {
-    let encoded = serde_json::to_value(&value).map_err(|_| {
+    let encoded = serde_json::to_value(value).map_err(|_| {
         ExecutorError::Failed("sensitive result could not be serialized safely".into())
     })?;
     serde_json::from_value(scope.redact_value(&encoded))
@@ -1388,7 +1413,7 @@ fn redact_executor_error(error: ExecutorError, scope: &SecretScope) -> ExecutorE
     match error {
         ExecutorError::Failed(message) => ExecutorError::Failed(scope.redact_text(&message)),
         ExecutorError::Panic(message) => ExecutorError::Panic(scope.redact_text(&message)),
-        ExecutorError::Classified(failure) => match redact_serializable(*failure, scope) {
+        ExecutorError::Classified(failure) => match redact_serializable(&*failure, scope) {
             Ok(failure) => ExecutorError::Classified(Box::new(failure)),
             Err(_) => ExecutorError::Failed(
                 "sensitive classified failure could not be serialized safely".into(),

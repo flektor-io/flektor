@@ -212,6 +212,10 @@ pub fn failed_case(
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Published simulation API signature is deferred to CQ-1 WP5"
+)]
 pub fn suite_json(api_version: Option<&Value>, cases: Vec<CaseResult>) -> Value {
     json!({
         "apiVersion": api_version.cloned().unwrap_or_else(|| json!(SUITE_API_VERSION)),

@@ -63,7 +63,7 @@ use crate::domain::workflow::{
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Duration as ChronoDuration, TimeZone, Utc};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 const MAX_CONTROL_RECEIPT_RECORDS: usize = 4096;
 use serde_json::{Map, Value};

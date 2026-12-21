@@ -26,6 +26,7 @@ pub(crate) use extended::{
 pub(crate) use plan_state::{
     OperatorPlanState, compile_plan_state, evaluate_in_literal, evaluate_regex_with_state,
 };
+use tier1::RawOperatorInput;
 
 /// Evaluates the built-in workflow expression operators.
 pub struct OperatorEvaluator;
@@ -244,21 +245,23 @@ impl OperatorEvaluator {
         let value = match id {
             OperatorId::Join => OperatorEvaluator::evaluate_join_resolved(raw, budget)?,
             OperatorId::Split | OperatorId::Substring | OperatorId::SubstringBytes => {
-                tier1::evaluate_text_object(id, raw, budget)?
+                tier1::evaluate_text_object(RawOperatorInput::new(id, raw, budget))?
             }
             OperatorId::Take | OperatorId::Drop | OperatorId::Flatten => {
-                tier1::evaluate_collection_object(id, raw, budget)?
+                tier1::evaluate_collection_object(RawOperatorInput::new(id, raw, budget))?
             }
-            OperatorId::Get | OperatorId::Has => tier1::evaluate_path_object(id, raw, budget)?,
+            OperatorId::Get | OperatorId::Has => {
+                tier1::evaluate_path_object(RawOperatorInput::new(id, raw, budget))?
+            }
             OperatorId::ConcatArrays => tier1::evaluate_concat_arrays(raw, budget)?,
             OperatorId::Base64Decode | OperatorId::Base64Encode => {
-                tier1::evaluate_encoding_object(id, raw, budget)?
+                tier1::evaluate_encoding_object(RawOperatorInput::new(id, raw, budget))?
             }
             OperatorId::Hmac | OperatorId::HashBucket | OperatorId::WeightedPick => {
-                tier1::evaluate_hash_object(id, raw, budget)?
+                tier1::evaluate_hash_object(RawOperatorInput::new(id, raw, budget))?
             }
             OperatorId::RegexMatch | OperatorId::RegexTest => {
-                tier1::evaluate_regex(id, raw, budget)?
+                tier1::evaluate_regex(RawOperatorInput::new(id, raw, budget))?
             }
             OperatorId::Uuid => OperatorEvaluator::evaluate_uuid(environment, budget)?,
             OperatorId::Count

@@ -71,7 +71,13 @@ impl NodeOperator for ControlNode {
         let mut resolved = self.spec.clone();
         resolved.input = input.values.clone();
         let plan = ControlPlanCompiler::compile(&resolved).map_err(control_error)?;
-        match execute_plan(context, runtime, plan, &self.spec, &input).await? {
+        let operation = ControlOperationContext {
+            context,
+            runtime,
+            node: &self.spec,
+            input: &input,
+        };
+        match execute_plan(&operation, plan).await? {
             ControlExecution::Complete(values) => Ok(Output {
                 values,
                 ..Output::default()
@@ -98,46 +104,47 @@ enum ControlExecution {
     Control(ControlRequest),
 }
 
+struct ControlOperationContext<'a> {
+    context: &'a NodeContext,
+    runtime: &'a NodeRuntime,
+    node: &'a NodeDefinition,
+    input: &'a ResolvedInput,
+}
+
 async fn execute_plan(
-    context: &NodeContext,
-    runtime: &NodeRuntime,
+    operation: &ControlOperationContext<'_>,
     plan: ControlPlan,
-    node: &NodeDefinition,
-    input: &ResolvedInput,
 ) -> Result<ControlExecution, Error> {
     match plan {
-        ControlPlan::Lock(plan) => execute_lock(context, runtime, plan, node).await,
-        ControlPlan::Signal(plan) => execute_signal(context, runtime, plan)
+        ControlPlan::Lock(plan) => execute_lock(operation, plan).await,
+        ControlPlan::Signal(plan) => execute_signal(operation, plan)
             .await
             .map(ControlExecution::Complete),
-        ControlPlan::Promise(plan) => execute_promise(context, runtime, plan).await,
-        ControlPlan::ForEach(plan) => execute_for_each(context, runtime, plan)
+        ControlPlan::Promise(plan) => execute_promise(operation, plan).await,
+        ControlPlan::ForEach(plan) => execute_for_each(operation, plan)
             .await
             .map(ControlExecution::Complete),
-        ControlPlan::While(plan) => execute_while(context, runtime, plan, input).await,
-        ControlPlan::Try(plan) => execute_try(context, runtime, plan).await,
-        ControlPlan::ContinueAsNew(plan) => execute_continue_as_new(context, runtime, plan)
+        ControlPlan::While(plan) => execute_while(operation, plan).await,
+        ControlPlan::Try(plan) => execute_try(operation, plan).await,
+        ControlPlan::ContinueAsNew(plan) => execute_continue_as_new(operation, plan)
             .await
             .map(ControlExecution::ContinueAsNew),
-        ControlPlan::HumanTask(plan) => {
-            execute_human_task(context, runtime, plan, node, input).await
-        }
-        ControlPlan::Match(plan) => execute_match(plan, input),
-        ControlPlan::Batch(plan) => execute_batch(context, runtime, plan).await,
-        ControlPlan::WaitCallback(plan) => {
-            execute_wait_callback(context, runtime, plan, node).await
-        }
-        ControlPlan::PublishEvent(plan) => execute_publish_event(context, plan),
-        ControlPlan::Stream(plan) => execute_stream(context, plan),
+        ControlPlan::HumanTask(plan) => execute_human_task(operation, plan).await,
+        ControlPlan::Match(plan) => execute_match(plan, operation.input),
+        ControlPlan::Batch(plan) => execute_batch(operation, plan).await,
+        ControlPlan::WaitCallback(plan) => execute_wait_callback(operation, plan).await,
+        ControlPlan::PublishEvent(plan) => execute_publish_event(operation.context, plan),
+        ControlPlan::Stream(plan) => execute_stream(operation.context, &plan),
     }
 }
 
 async fn execute_while(
-    context: &NodeContext,
-    runtime: &NodeRuntime,
+    operation: &ControlOperationContext<'_>,
     plan: WhilePlan,
-    input: &ResolvedInput,
 ) -> Result<ControlExecution, Error> {
+    let context = operation.context;
+    let runtime = operation.runtime;
+    let input = operation.input;
     let durable = runtime.durable_ports().map_err(core_error)?;
     let state = durable
         .state()
@@ -349,10 +356,11 @@ fn execute_match(plan: MatchPlan, input: &ResolvedInput) -> Result<ControlExecut
 }
 
 async fn execute_batch(
-    context: &NodeContext,
-    runtime: &NodeRuntime,
+    operation: &ControlOperationContext<'_>,
     plan: BatchPlan,
 ) -> Result<ControlExecution, Error> {
+    let context = operation.context;
+    let runtime = operation.runtime;
     let items = plan
         .items
         .as_array()
@@ -485,11 +493,12 @@ async fn execute_batch(
 }
 
 async fn execute_wait_callback(
-    context: &NodeContext,
-    runtime: &NodeRuntime,
+    operation: &ControlOperationContext<'_>,
     plan: WaitCallbackPlan,
-    node: &NodeDefinition,
 ) -> Result<ControlExecution, Error> {
+    let context = operation.context;
+    let runtime = operation.runtime;
+    let node = operation.node;
     if plan.timeout_ms > runtime.ports.limits.max_timer_ms {
         return Err(Error::Failed(
             "FLEKTOR.WAIT_CALLBACK.TIMER_LIMIT: timeoutMs exceeds the Host maxTimerMs limit".into(),
@@ -595,12 +604,13 @@ fn execute_publish_event(
 }
 
 async fn execute_human_task(
-    context: &NodeContext,
-    runtime: &NodeRuntime,
+    operation: &ControlOperationContext<'_>,
     plan: HumanTaskPlan,
-    node: &NodeDefinition,
-    input: &ResolvedInput,
 ) -> Result<ControlExecution, Error> {
+    let context = operation.context;
+    let runtime = operation.runtime;
+    let node = operation.node;
+    let input = operation.input;
     if plan
         .spec
         .deadline
@@ -683,11 +693,12 @@ pub(crate) fn human_task_output(task: &HumanTaskRef) -> JsonMap {
 }
 
 async fn execute_lock(
-    context: &NodeContext,
-    runtime: &NodeRuntime,
+    operation: &ControlOperationContext<'_>,
     plan: LockPlan,
-    node: &NodeDefinition,
 ) -> Result<ControlExecution, Error> {
+    let context = operation.context;
+    let runtime = operation.runtime;
+    let node = operation.node;
     let locks = runtime
         .ports
         .lock
@@ -771,10 +782,11 @@ fn lock_owner_token(context: &NodeContext, key: &str) -> String {
 }
 
 async fn execute_signal(
-    context: &NodeContext,
-    runtime: &NodeRuntime,
+    operation: &ControlOperationContext<'_>,
     plan: SignalPlan,
 ) -> Result<JsonMap, Error> {
+    let context = operation.context;
+    let runtime = operation.runtime;
     let durable = runtime.durable_ports().map_err(core_error)?;
     let control = durable.control().ok_or_else(|| {
         Error::Failed("ExecutionCommandPort is required for kernel SIGNAL".into())
@@ -806,10 +818,11 @@ async fn execute_signal(
 }
 
 async fn execute_promise(
-    context: &NodeContext,
-    runtime: &NodeRuntime,
+    operation: &ControlOperationContext<'_>,
     plan: PromisePlan,
 ) -> Result<ControlExecution, Error> {
+    let context = operation.context;
+    let runtime = operation.runtime;
     if plan.mode == PromiseMode::Await
         && plan
             .timeout_ms
@@ -919,10 +932,11 @@ async fn execute_promise(
 }
 
 async fn execute_for_each(
-    context: &NodeContext,
-    runtime: &NodeRuntime,
+    operation: &ControlOperationContext<'_>,
     plan: ForEachPlan,
 ) -> Result<JsonMap, Error> {
+    let context = operation.context;
+    let runtime = operation.runtime;
     let items = plan
         .items
         .as_array()
@@ -1176,10 +1190,10 @@ async fn progress_value(
 }
 
 async fn execute_try(
-    context: &NodeContext,
-    _runtime: &NodeRuntime,
+    operation: &ControlOperationContext<'_>,
     plan: TryPlan,
 ) -> Result<ControlExecution, Error> {
+    let context = operation.context;
     let descriptor =
         json!({"body": plan.body, "compensate": plan.compensate, "finally": plan.finally});
     let control_id = stable_request_id(context, "try-control", &descriptor);
@@ -1210,7 +1224,7 @@ async fn execute_try(
     }))
 }
 
-fn execute_stream(context: &NodeContext, plan: StreamPlan) -> Result<ControlExecution, Error> {
+fn execute_stream(context: &NodeContext, plan: &StreamPlan) -> Result<ControlExecution, Error> {
     let configuration = serde_json::json!({
         "schemaVersion": 1,
         "mode": plan.mode,
@@ -1235,10 +1249,11 @@ fn execute_stream(context: &NodeContext, plan: StreamPlan) -> Result<ControlExec
 }
 
 async fn execute_continue_as_new(
-    context: &NodeContext,
-    runtime: &NodeRuntime,
+    operation: &ControlOperationContext<'_>,
     plan: ContinueAsNewPlan,
 ) -> Result<ContinueAsNew, Error> {
+    let context = operation.context;
+    let runtime = operation.runtime;
     let next_run_id = stable_request_id(context, "continue_as_new", &plan.event);
     let durable = runtime.durable_ports().map_err(core_error)?;
     let state = durable.state().ok_or_else(|| {
@@ -1336,6 +1351,10 @@ fn stable_request_id(context: &NodeContext, operation: &str, payload: &Value) ->
     format!("control:sha256:{}", hex::encode(hasher.finalize()))
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Consume the typed error while converting it to the control boundary error"
+)]
 fn core_error(error: CoreError) -> Error {
     Error::Failed(error.to_string())
 }

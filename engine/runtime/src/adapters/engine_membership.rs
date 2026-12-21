@@ -320,6 +320,10 @@ impl EngineMembershipPort for InMemoryEngineMembership {
             .collect())
     }
 
+    #[expect(
+        clippy::needless_collect,
+        reason = "Capture expired leases before expire_members mutates the membership state"
+    )]
     async fn recover_stale(
         &self,
         _context: &NodeContext,

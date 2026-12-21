@@ -44,29 +44,6 @@ use crate::WorkflowRef;
 #[cfg(feature = "protocol")]
 use crate::authoring::Workflow;
 #[cfg(feature = "protocol")]
-use crate::contracts::ports::{
-    TenantQuotaLimits, VisibilityCount, VisibilityFilter, VisibilityQuery, VisibilityQueryPage,
-};
-#[cfg(test)]
-#[cfg(feature = "protocol")]
-use crate::contracts::tls;
-#[cfg(feature = "protocol")]
-use crate::core_runtime::internal::CloseTimeout;
-#[cfg(feature = "protocol")]
-use crate::core_runtime::operational_limits::{ServerLimitsConfig, SessionLimitsConfig};
-#[cfg(feature = "protocol")]
-use crate::domain::error;
-#[cfg(feature = "protocol")]
-use crate::domain::error::{
-    ERROR_CONTRACT_VERSION, ErrorOrigin, ErrorPhase, FlektorError as ErrorEnvelope,
-};
-#[cfg(feature = "protocol")]
-use crate::domain::runtime::RuntimeConfigRejection;
-#[cfg(feature = "protocol")]
-use crate::domain::state::FeatureDecisionSnapshot;
-#[cfg(feature = "protocol")]
-use crate::domain::utils::Version;
-#[cfg(feature = "protocol")]
 use crate::host::{
     AdapterDeclaration, AdapterRef, CacheCapacityOptions, CapacityProfile, CasRetryOptions,
     ConnectorBindingConfig, HostAuditOptions, HostCompositionError, HostConfigError,
@@ -79,6 +56,18 @@ use crate::host::{
 use crate::plugins::api::ConnectorProfile;
 #[cfg(feature = "protocol")]
 use crate::runtime::{RegistryEviction, RuntimeConfig, WorkflowRegistryLimits};
+#[cfg(feature = "protocol")]
+use flektor_contracts::domain::error;
+#[cfg(feature = "protocol")]
+use flektor_contracts::domain::error::{
+    ERROR_CONTRACT_VERSION, ErrorOrigin, ErrorPhase, FlektorError as ErrorEnvelope,
+};
+#[cfg(feature = "protocol")]
+use flektor_contracts::domain::runtime::RuntimeConfigRejection;
+#[cfg(feature = "protocol")]
+use flektor_contracts::domain::state::FeatureDecisionSnapshot;
+#[cfg(feature = "protocol")]
+use flektor_contracts::domain::utils::Version;
 #[cfg(all(feature = "protocol", feature = "egress"))]
 #[cfg_attr(docsrs, doc(cfg(all(feature = "protocol", feature = "egress"))))]
 pub use flektor_contracts::ports::TenantEgressPolicySnapshot;
@@ -88,6 +77,17 @@ pub use flektor_contracts::ports::{TenantOperatorAllowSet, TenantOperatorGrant};
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use flektor_contracts::ports::{TenantQuotaConsumption, TenantQuotaUsage, TenantUsageWindow};
+#[cfg(feature = "protocol")]
+use flektor_contracts::ports::{
+    TenantQuotaLimits, VisibilityCount, VisibilityFilter, VisibilityQuery, VisibilityQueryPage,
+};
+#[cfg(test)]
+#[cfg(feature = "protocol")]
+use flektor_contracts::tls;
+#[cfg(feature = "protocol")]
+use flektor_runtime::internal::CloseTimeout;
+#[cfg(feature = "protocol")]
+use flektor_runtime::operational_limits::{ServerLimitsConfig, SessionLimitsConfig};
 #[cfg(feature = "protocol")]
 use waits::{ResultKind, TerminalResultTask, WaitRegistry};
 

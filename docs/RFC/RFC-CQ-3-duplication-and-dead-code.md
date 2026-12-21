@@ -1,7 +1,25 @@
 # RFC CQ-3: Rust duplication and dead code
 
-**Status:** in progress. WP5 keeps both test-only reference models as active differential oracles;
-the resolver's blanket dead-code suppression has been removed. WP1 to WP4 and WP6 remain open.
+**Status:** in progress. WP3 now shares Host product read queries and control dispatch across the
+writable and read-only facades. WP4 removed SDK and Host facade suppressions and alias layers; its
+SDK suite passes 323 tests, and the Host suite passes 254 tests with the product feature set. The
+public API snapshot gate remains blocked on this Windows worktree because the installed targets
+cannot reproduce the committed snapshots. WP5 keeps both test-only reference models as active
+differential oracles; the resolver's blanket dead-code suppression has been removed. WP6 now has
+one CLI output slice: operation tests use the production renderer, which handles nested execution
+IDs. The entity validation cluster was already satisfied by `EntityRef::validate`, which both
+stores call. The metrics descriptor proposal is not applicable: metric names are already constants
+and instrumentation uses inline macros, with no registration loop. Runtime suspension paths now
+share one deadline conversion helper, and try-control phases share one step-job constructor. The
+schedule create and update paths now share serialization and next-occurrence calculation.
+The suspension decision module now shares its stale-registration outcome across three commit paths.
+The in-memory operator registry also shares descriptor contract and schema-version validation
+across its registration entry points. Stream control commits now share the no-op outcome wrapper
+across their stale, missing, and unchanged-state branches; the Runtime control command paths use
+the same helper. The PostgreSQL schedule store shares transaction startup and SQLx error conversion,
+and the visibility indexer shares its scope validation across write and lease paths. Host Admin
+handlers also share the required protobuf scope parser while preserving route-specific dispatch.
+PostgreSQL, messaging, and remaining runtime helper clusters remain open, along with WP1 and WP2.
 
 **Owners:** `connectors/sql/provider`, `connectors/messaging/provider`, `hosting` (product facade,
 transport, PostgreSQL storage, plugin manager), `engine/runtime` (entity stores, control commands),
@@ -155,3 +173,175 @@ library suite passed 1,220 tests with one ignored, including its entity differen
 | --- | --- | --- |
 | D1 | Keep, replace, or retire each frozen reference copy | Keep both while the generated differential tests remain active; remove unused code and blanket suppressions |
 | D2 | Accept removal of `pub(crate)` alias modules in `sdk/rust` even if internal tooling paths change | Accept |
+
+## Implementation record
+
+### WP3 — shared Host product services
+
+Moved duplicated execution loading, listing, and pending-status queries into a borrowing
+`RuntimeProductRead`, then moved both facades' duplicated operational control dispatch into a
+borrowing `RuntimeProductControl`. The writable facade still checks the request's expected revision
+before dispatch and preserves its special repin behavior. The read-only facade still carries an
+optional protocol receipt and dispatches action-level repin revisions. Public method signatures did
+not change.
+
+Validation: `cargo fmt --all -- --check` and `git diff --check` passed. The Host unit suite
+(`cargo test --locked -p flektor-host --features "host plugin-manager" --lib -- --test-threads=1`)
+passed 254 tests. The default parallel run passed 253 tests but the unrelated
+`synchronous_local_workflow_call_wakes_within_five_milliseconds` test exceeded its 5 ms threshold;
+it passed on an isolated retry and in the serial suite.
+
+The wrapper `./scripts/check.sh api` could not run because the available Bash entry point rejected
+the repository's CRLF script and WSL denied the compatibility-mode launch. Direct
+`cargo-public-api 0.52.0` output on Windows Rust 1.100.1 differs from the committed snapshots in
+target-generated `Arc` and auto-trait entries. Only Windows and Wasm Rust targets are installed, so
+the snapshot gate remains unverified locally; the source diff contains no public signature changes.
+
+### WP4 — facade suppressions and alias layers
+
+Removed the ten unused-import suppressions from `hosting/src/lib.rs`. The SQLx `self as sqlx`
+bridge remains for query macro resolution, while its root re-export now lists only the types and
+macros used by Host code. Removed the SDK's internal `contracts`, `application`, `hosting`,
+`core_runtime`, `engine_api`, `domain_model`, plugin, protocol, Code, and expression aliases; 43 SDK
+Rust files now import directly from their owner crates. Removed the unused private SDK
+memory-diagnostics forwarding path.
+Regenerated the hidden-bridge inventory through `scripts/internal/hidden_bridges.py`.
+
+Validation passed: `cargo fmt --all -- --check`; `cargo check --locked -p flektor-host
+--all-features`; `cargo check --locked -p flektor-sdk --all-features`; Host product unit tests with
+`host plugin-manager` (254 tests); SDK all-feature library tests (323 tests); `python
+scripts/internal/check_architecture.py` (55 workspace packages); `python
+scripts/internal/hidden_bridges.py --check`; and `git diff --check`. The all-feature Host library test
+run was interrupted after several minutes without a summary; it did not produce test coverage.
+
+The full `./scripts/check.sh api` and `generated` wrappers could not run because the available Bash
+entry point rejected the repository's CRLF script and WSL denied the compatibility-mode launch.
+The focused hidden-bridge generated check passed. Direct `cargo-public-api` output has the same
+Windows target-generated snapshot differences described under WP3; no public signatures changed.
+
+### WP6 — CLI output renderer
+
+Removed the test-only `render_output`, `render_name`, and field/status helpers from
+`apps/cli/src/operations/mod.rs`. The operation tests now call `output::render` directly. The
+production renderer also recognizes the nested execution reference in ephemeral run results, so
+the existing terminal-status behavior is covered at its owning implementation.
+
+Validation: the CLI library suite passed 84 tests. `cargo test --locked -p flektor-app-cli
+--quiet` also passed its 16-test target and 36 of 38 operation integration tests; the two local
+process tests failed with stack overflows in spawned Windows processes. Clippy completed with 18
+pre-existing warnings outside the changed files. Formatting and the final diff check passed.
+
+### WP6 — entity validation
+
+No change was needed: `EntityRef::new` and `EntityRef::validate` in
+`engine/host-api/src/domain/context/entity.rs` already own the scope and key invariants. The
+in-memory and PostgreSQL entity stores call `validate` at their request boundaries, so they share
+the same canonical checks.
+
+### WP6 — metric descriptors
+
+No change was needed: `telemetry::metrics::names` already centralizes metric names as constants,
+and instrumentation emits them through direct counter and histogram macros. The module has no
+metric registration loop to replace with a descriptor table; introducing one would add another
+representation without removing duplicated registration code.
+
+### WP6 — suspension deadlines
+
+The timer, event, promise, lock, and human-task suspension paths now use one
+`suspension_deadline` helper to convert standard durations into UTC deadlines. The conversion and
+overflow fallback are unchanged.
+
+Validation: `cargo test --locked -p flektor-runtime --lib --quiet` passed 1,220 tests with one
+ignored. `cargo clippy --locked --no-deps -p flektor-runtime --all-targets --message-format=short`,
+`cargo fmt --all -- --check`, and `git diff --check` passed.
+
+### WP6 — stale suspension outcomes
+
+The hook, node, and debug suspension commit paths now share the same stale-job outcome helper.
+Each path still compares the active registration with its scheduled metadata and preserves the
+same `Noop` snapshot and cancellation result.
+
+Validation: `cargo test --locked -p flektor-runtime --lib --quiet` passed 1,220 tests with one
+ignored; `cargo clippy --locked --no-deps -p flektor-runtime --all-targets --message-format=short`,
+`cargo fmt --all -- --check`, `git diff --check`, and the documentation language and link checks
+passed.
+
+### WP6 — operator descriptor registration validation
+
+`BuiltinRegistry` now applies the same descriptor contract and schema-version checks through one
+private validator from executable, package-owned, and catalog registration paths. Existing kind
+normalization, namespace rules, duplicate handling, and error text remain at their request paths.
+
+Validation: `cargo test --locked -p flektor-contracts --lib --quiet` passed 1,591 tests;
+`cargo clippy --locked --no-deps -p flektor-contracts --all-targets --message-format=short`,
+`cargo fmt --all -- --check`, `git diff --check`, and the documentation language and link checks
+passed. Clippy reported existing warnings elsewhere in the package.
+
+### WP6 — control no-op outcomes
+
+Stream and control commit paths now construct their unchanged outcome through `no_op_transition`,
+which preserves the current snapshot and unit result. The repeated branches keep their existing
+early-return and validation order.
+
+Validation: `cargo test --locked -p flektor-runtime --lib --quiet` passed 1,220 tests with one
+ignored; `cargo clippy --locked --no-deps -p flektor-runtime --all-targets --message-format=short`,
+`cargo fmt --all -- --check`, `git diff --check`, and the documentation language and link checks
+passed.
+
+### WP6 — schedule write fields
+
+Schedule creation and update now share the private conversion that serializes a validated
+`ScheduleSpec` and computes its next occurrence from the same timestamp. Validation and error
+mapping remain at the existing request boundary.
+
+Validation: the focused schedule helper test passed 1 test. The Host library suite with
+`protocol plugin-manager` ran 617 tests: 616 passed and one unrelated remote-content projection
+test failed; its isolated rerun reproduced the same failure in untouched
+`embedded_host_tests.rs`. Host Clippy and formatting passed; Clippy reported 51 existing warnings,
+including one on an unrelated schedule helper. `git diff --check` passed.
+
+### WP6 — schedule transaction startup
+
+The PostgreSQL schedule control store now opens its transactions through one private helper, which
+also centralizes the existing SQLx-to-Core error conversion. Query bodies, transaction boundaries,
+and commit order remain unchanged.
+
+Validation: `cargo check --locked -p flektor-host --features "protocol plugin-manager postgres"
+--lib` and Clippy for the same package and features with `--all-targets` passed. The Host library
+suite ran 654 tests: 653 passed and one pre-existing embedded remote-content projection test failed
+in `embedded_host_tests.rs` with `remote content is invalid`. The Postgres service integration suite
+could not run because the Docker daemon was unavailable. Formatting, `git diff --check`, and the
+documentation language and link checks passed.
+
+### WP6 — visibility scope validation
+
+The PostgreSQL visibility indexer now applies one scope validator before scope mutations, lease
+claims, and rebuilds. The same `InvalidOption` classification and error name remain in place.
+
+Validation: `cargo test --locked -p flektor-host --features "protocol plugin-manager postgres"
+--lib visibility_ --quiet` passed 15 tests (639 filtered); `cargo clippy --locked --no-deps
+-p flektor-host --features "protocol plugin-manager postgres" --all-targets --message-format=short`,
+`cargo fmt --all -- --check`, `git diff --check`, and the documentation language and link checks
+passed. Clippy reported existing warnings outside the visibility indexer.
+
+### WP6 — try-control step jobs
+
+Body, Compensation, and Finally now share the `step_job` method, which supplies the common
+execution, invocation, transition timestamp, and node context to the existing job builder. The
+phase remains explicit at each call site.
+
+Validation: `cargo test --locked -p flektor-runtime --lib --quiet` passed 1,220 tests with one
+ignored. `cargo clippy --locked --no-deps -p flektor-runtime --all-targets --message-format=short`,
+`cargo fmt --all -- --check`, and `git diff --check` passed.
+
+### WP2 — Host Admin required scopes
+
+Host Admin routes and the workflow-tag command builder now share a private parser for required
+protobuf scopes and the existing `InvalidArgument` mapping. Authorization, selector restrictions,
+and command dispatch remain in the owning methods.
+
+Validation: `cargo test --locked -p flektor-host --features "protocol plugin-manager postgres"
+--lib transport_impl::engine_service::admin::tests --quiet` passed 9 tests;
+`python scripts/internal/check_control_authorization.py`, Host Clippy with all targets,
+`cargo fmt --all -- --check`, `git diff --check`, and the documentation language and link checks
+passed. Clippy reported pre-existing warnings in other Host modules.

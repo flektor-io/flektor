@@ -13,6 +13,10 @@ pub struct RemotePortCatalog {
 }
 
 impl RemotePortCatalog {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Each installed port adapter needs its own shared transport handle"
+    )]
     pub fn new(transport: Arc<dyn PortBridgeTransport>) -> Self {
         let ports = REMOTE_PORT_NAMES
             .iter()

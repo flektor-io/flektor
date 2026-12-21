@@ -12,63 +12,110 @@ use crate::transport_impl::connect_json::proto_json::{
     decode_request, decode_request_with_defaults, decode_request_with_empty_message_fields,
 };
 use crate::transport_impl::connect_json::{
-    ConnectJsonState, EMPTY_FEATURE_DECISION_SNAPSHOT, FEATURE_DECISION_CATALOG_DIGEST,
-    call_control,
+    ClippyTonicResponse, ConnectJsonState, EMPTY_FEATURE_DECISION_SNAPSHOT,
+    FEATURE_DECISION_CATALOG_DIGEST, GatewayChannel, GrpcRequest, Status, call_control,
 };
 use axum::http::StatusCode;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use prost::Message;
+use serde::Serialize;
 use serde_json::{Value, json};
+use std::future::Future;
+use std::marker::PhantomData;
 
-pub(super) async fn get_info(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request::<control::ControlInfoRequest>(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_info(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
+type ControlClient = control::control_service_client::ControlServiceClient<GatewayChannel>;
+type ControlDecoder<Request> = fn(&Value) -> Result<Request, (StatusCode, String)>;
+
+struct ControlRoute<Request, Response> {
+    decode: ControlDecoder<Request>,
+    response: PhantomData<fn() -> Response>,
 }
 
-pub(super) async fn get_effective_config(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request::<control::GetEffectiveConfigRequest>(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_effective_config(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
+impl<Request, Response> ControlRoute<Request, Response> {
+    const fn new(decode: ControlDecoder<Request>) -> Self {
+        Self {
+            decode,
+            response: PhantomData,
+        }
+    }
+
+    async fn handle<Call, CallFuture>(
+        &self,
+        state: &ConnectJsonState,
+        authorization: Option<&str>,
+        value: Value,
+        call: Call,
+    ) -> Result<Value, (StatusCode, String)>
+    where
+        Request: Message + Default + Send + 'static,
+        Response: Serialize + Send + 'static,
+        Call: FnOnce(ControlClient, GrpcRequest<Request>) -> CallFuture,
+        CallFuture: Future<Output = Result<ClippyTonicResponse<Response>, Status>>,
+    {
+        let request = (self.decode)(&value)?;
+        let response = call_control(state, authorization, call, request)
+            .await?
+            .into_inner();
+        to_camel_json(response)
+    }
 }
 
-pub(super) async fn get_host_status(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request::<control::GetHostStatusRequest>(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_host_status(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
+macro_rules! define_control_routes {
+    ($( $name:ident => ($request:ty, $response:ty, $decode:expr, $rpc:ident); )*) => {
+        $(
+            pub(super) async fn $name(
+                state: &ConnectJsonState,
+                authorization: Option<&str>,
+                value: Value,
+            ) -> Result<Value, (StatusCode, String)> {
+                ControlRoute::<$request, $response>::new($decode)
+                    .handle(state, authorization, value, |mut client, request| async move {
+                        client.$rpc(request).await
+                    })
+                    .await
+            }
+        )*
+    };
+}
+
+define_control_routes! {
+    get_info => (control::ControlInfoRequest, control::ControlInfoResponse, decode_request::<control::ControlInfoRequest>, get_info);
+    get_effective_config => (control::GetEffectiveConfigRequest, control::GetEffectiveConfigResponse, decode_request::<control::GetEffectiveConfigRequest>, get_effective_config);
+    get_host_status => (control::GetHostStatusRequest, control::GetHostStatusResponse, decode_request::<control::GetHostStatusRequest>, get_host_status);
+    unregister_workflow => (control::UnregisterWorkflowRequest, control::UnregisterWorkflowResponse, decode_request::<control::UnregisterWorkflowRequest>, unregister_workflow);
+    plan_migration => (control::PlanMigrationRequest, control::MigrationPlan, |value| decode_request_with_empty_message_fields::<control::PlanMigrationRequest>(value, &["execution"]), plan_migration);
+    apply_migration => (control::ApplyMigrationRequest, control::MigrationReceiptResponse, |value| decode_request_with_empty_message_fields::<control::ApplyMigrationRequest>(value, &["execution"]), apply_migration);
+    get_migration_receipt => (control::GetMigrationReceiptRequest, control::MigrationReceiptResponse, decode_request::<control::GetMigrationReceiptRequest>, get_migration_receipt);
+    list_executions => (control::ListExecutionsRequest, control::ListExecutionsResponse, decode_request::<control::ListExecutionsRequest>, list_executions);
+    apply_batch => (control::ApplyBatchRequest, control::BatchCommandReceipt, decode_request::<control::ApplyBatchRequest>, apply_batch);
+    get_batch => (control::GetBatchRequest, control::GetBatchResponse, decode_request::<control::GetBatchRequest>, get_batch);
+    pending_status => (control::GetPendingExecutionStatusRequest, control::PendingExecutionStatus, |value| decode_request_with_empty_message_fields::<control::GetPendingExecutionStatusRequest>(value, &["execution"]), get_pending_execution_status);
+    hold_pending_gate => (control::HoldPendingGateRequest, control::PendingGateReceipt, |value| decode_request_with_empty_message_fields::<control::HoldPendingGateRequest>(value, &["execution"]), hold_pending_gate);
+    release_pending_gate => (control::ReleasePendingGateRequest, control::PendingGateReceipt, |value| decode_request_with_empty_message_fields::<control::ReleasePendingGateRequest>(value, &["execution"]), release_pending_gate);
+    list_timeline => (control::ListTimelineRequest, control::ListTimelineResponse, |value| decode_request_with_empty_message_fields::<control::ListTimelineRequest>(value, &["execution"]), list_timeline);
+    get_execution_trace => (control::GetExecutionTraceRequest, control::GetExecutionTraceResponse, |value| decode_request_with_empty_message_fields::<control::GetExecutionTraceRequest>(value, &["execution"]), get_execution_trace);
+    set_capture => (control::SetCaptureRequest, control::SetCaptureResponse, |value| decode_request_with_defaults::<control::SetCaptureRequest>(value, &["execution"], &[("commandId", "sdk-set-capture")]), set_capture);
+    start_node_test => (control::StartNodeTestRequest, control::StartNodeTestResponse, |value| decode_request_with_defaults::<control::StartNodeTestRequest>(value, &[], &[("requestId", "sdk-gateway-node-test")]), start_node_test);
+    get_control_receipt => (control::GetControlReceiptRequest, control::CommandReceipt, |value| decode_request_with_empty_message_fields::<control::GetControlReceiptRequest>(value, &["execution"]), get_control_receipt);
+    repin_execution => (control::RepinExecutionRequest, control::CommandReceipt, |value| decode_request_with_empty_message_fields::<control::RepinExecutionRequest>(value, &["execution"]), repin_execution);
+    list_schedules => (control::ListSchedulesRequest, control::ListSchedulesResponse, decode_request::<control::ListSchedulesRequest>, list_schedules);
+    create_schedule => (control::CreateScheduleRequest, control::ScheduleWriteReceipt, decode_request::<control::CreateScheduleRequest>, create_schedule);
+    update_schedule => (control::UpdateScheduleRequest, control::ScheduleWriteReceipt, decode_request::<control::UpdateScheduleRequest>, update_schedule);
+    get_schedule => (control::GetScheduleRequest, control::ScheduleRecord, decode_request::<control::GetScheduleRequest>, get_schedule);
+    get_schedule_receipt => (control::GetScheduleReceiptRequest, control::GetScheduleReceiptResponse, decode_request::<control::GetScheduleReceiptRequest>, get_schedule_receipt);
+    backfill_schedule => (control::BackfillScheduleRequest, control::ScheduleOccurrencesReceipt, decode_request::<control::BackfillScheduleRequest>, backfill_schedule);
+    publish_event => (control::PublishEventRequest, control::PublishEventResponse, decode_request::<control::PublishEventRequest>, publish_event);
+    send_signal => (control::SendSignalRequest, control::SignalReceipt, |value| decode_request_with_defaults::<control::SendSignalRequest>(value, &["execution"], &[("contentType", "application/json")]), send_signal);
+    get_promise => (control::GetPromiseRequest, control::GetPromiseResponse, |value| decode_request_with_empty_message_fields::<control::GetPromiseRequest>(value, &["execution"]), get_promise);
+    query_execution => (control::QueryExecutionRequest, control::QueryResponse, |value| decode_request_with_defaults::<control::QueryExecutionRequest>(value, &["execution"], &[("contentType", "application/json")]), query_execution);
+    submit_update => (control::SubmitUpdateRequest, control::UpdateReceipt, |value| decode_request_with_defaults::<control::SubmitUpdateRequest>(value, &["execution"], &[("contentType", "application/json")]), submit_update);
+    get_update_result => (control::GetUpdateResultRequest, control::UpdateResultResponse, |value| decode_request_with_empty_message_fields::<control::GetUpdateResultRequest>(value, &["execution"]), get_update_result);
+    export_replay => (control::ExportReplayRequest, control::ExportReplayResponse, |value| decode_request_with_empty_message_fields::<control::ExportReplayRequest>(value, &["execution"]), export_replay);
+    preview_restart => (control::PreviewRestartRequest, control::PreviewRestartResponse, |value| decode_request_with_empty_message_fields::<control::PreviewRestartRequest>(value, &["execution"]), preview_restart);
+    restart_as_new => (control::RestartAsNewRequest, control::RestartReceipt, |value| decode_request_with_defaults::<control::RestartAsNewRequest>(value, &["execution"], &[("commandId", "sdk-gateway-restart")]), restart_as_new);
+    preview_reset => (control::PreviewResetRequest, control::PreviewResetResponse, |value| decode_request_with_empty_message_fields::<control::PreviewResetRequest>(value, &["execution"]), preview_reset);
+    reset_to_point => (control::ResetToPointRequest, control::RestartReceipt, |value| decode_request_with_defaults::<control::ResetToPointRequest>(value, &["execution"], &[("commandId", "sdk-gateway-reset")]), reset_to_point);
 }
 
 pub(super) async fn register_graph(
@@ -106,80 +153,6 @@ pub(super) async fn register_graph(
         state,
         authorization,
         |mut client, request| async move { client.register_graph_workflow(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn unregister_workflow(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request::<control::UnregisterWorkflowRequest>(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.unregister_workflow(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn plan_migration(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::PlanMigrationRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.plan_migration(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn apply_migration(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::ApplyMigrationRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.apply_migration(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn get_migration_receipt(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request::<control::GetMigrationReceiptRequest>(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_migration_receipt(request).await },
         request,
     )
     .await?
@@ -361,23 +334,6 @@ pub(super) async fn get_execution(
     }))
 }
 
-pub(super) async fn list_executions(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request::<control::ListExecutionsRequest>(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.list_executions(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
 pub(super) async fn query_executions(
     state: &ConnectJsonState,
     authorization: Option<&str>,
@@ -426,40 +382,6 @@ pub(super) async fn preview_batch(
         state,
         authorization,
         |mut client, request| async move { client.preview_batch(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn apply_batch(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request::<control::ApplyBatchRequest>(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.apply_batch(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn get_batch(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request::<control::GetBatchRequest>(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_batch(request).await },
         request,
     )
     .await?
@@ -710,126 +632,6 @@ fn visibility_attribute(value: &Value) -> Result<control::AttributeTerm, (Status
     })
 }
 
-pub(super) async fn pending_status(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<
-        control::GetPendingExecutionStatusRequest,
-    >(&value, &["execution"])?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_pending_execution_status(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn hold_pending_gate(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::HoldPendingGateRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.hold_pending_gate(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn release_pending_gate(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::ReleasePendingGateRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.release_pending_gate(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn list_timeline(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::ListTimelineRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.list_timeline(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn get_execution_trace(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::GetExecutionTraceRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_execution_trace(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn set_capture(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_defaults::<control::SetCaptureRequest>(
-        &value,
-        &["execution"],
-        &[("commandId", "sdk-set-capture")],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.set_capture(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
 pub(super) async fn explain_readiness(
     state: &ConnectJsonState,
     authorization: Option<&str>,
@@ -852,27 +654,6 @@ pub(super) async fn explain_readiness(
         .parse::<Value>()
         .map_err(|_| (StatusCode::BAD_GATEWAY, "invalid readiness response".into()))?;
     Ok(readiness)
-}
-
-pub(super) async fn start_node_test(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_defaults::<control::StartNodeTestRequest>(
-        &value,
-        &[],
-        &[("requestId", "sdk-gateway-node-test")],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.start_node_test(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
 }
 
 pub(super) async fn submit_control(
@@ -902,126 +683,6 @@ fn submit_control_request(
     )
 }
 
-pub(super) async fn get_control_receipt(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::GetControlReceiptRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_control_receipt(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn repin_execution(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::RepinExecutionRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.repin_execution(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn list_schedules(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.list_schedules(request).await },
-        decode_request::<control::ListSchedulesRequest>(&value)?,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn create_schedule(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.create_schedule(request).await },
-        decode_request::<control::CreateScheduleRequest>(&value)?,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn update_schedule(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.update_schedule(request).await },
-        decode_request::<control::UpdateScheduleRequest>(&value)?,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn get_schedule(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_schedule(request).await },
-        decode_request::<control::GetScheduleRequest>(&value)?,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn get_schedule_receipt(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_schedule_receipt(request).await },
-        decode_request::<control::GetScheduleReceiptRequest>(&value)?,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
 pub(super) async fn change_schedule_state(
     state: &ConnectJsonState,
     authorization: Option<&str>,
@@ -1047,22 +708,6 @@ pub(super) async fn change_schedule_state(
     to_camel_json(response)
 }
 
-pub(super) async fn backfill_schedule(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.backfill_schedule(request).await },
-        decode_request::<control::BackfillScheduleRequest>(&value)?,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
 pub(super) async fn trigger_schedule(
     state: &ConnectJsonState,
     authorization: Option<&str>,
@@ -1074,44 +719,6 @@ pub(super) async fn trigger_schedule(
         state,
         authorization,
         |mut client, request| async move { client.trigger_schedule(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn publish_event(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request::<control::PublishEventRequest>(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.publish_event(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn send_signal(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_defaults::<control::SendSignalRequest>(
-        &value,
-        &["execution"],
-        &[("contentType", "application/json")],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.send_signal(request).await },
         request,
     )
     .await?
@@ -1150,190 +757,6 @@ fn settle_promise_request(
         object.insert("valueJson".into(), Value::String(String::new()));
     }
     decode_request::<control::SettlePromiseRequest>(&normalized)
-}
-
-pub(super) async fn get_promise(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::GetPromiseRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_promise(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn query_execution(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_defaults::<control::QueryExecutionRequest>(
-        &value,
-        &["execution"],
-        &[("contentType", "application/json")],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.query_execution(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn submit_update(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_defaults::<control::SubmitUpdateRequest>(
-        &value,
-        &["execution"],
-        &[("contentType", "application/json")],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.submit_update(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn get_update_result(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::GetUpdateResultRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_update_result(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn export_replay(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::ExportReplayRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.export_replay(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn preview_restart(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::PreviewRestartRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.preview_restart(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn restart_as_new(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_defaults::<control::RestartAsNewRequest>(
-        &value,
-        &["execution"],
-        &[("commandId", "sdk-gateway-restart")],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.restart_as_new(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn preview_reset(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::PreviewResetRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.preview_reset(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn reset_to_point(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_defaults::<control::ResetToPointRequest>(
-        &value,
-        &["execution"],
-        &[("commandId", "sdk-gateway-reset")],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.reset_to_point(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
 }
 
 pub(super) async fn evaluate_policy_batch(

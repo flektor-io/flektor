@@ -22,30 +22,32 @@ use thiserror::Error;
 use url::Url;
 
 use crate::client::{HostLimitsOptions, HostOptions};
-use crate::contracts::domain::{
-    state::RetentionPolicy,
-    workflow::{DEFAULT_MAX_TIMER_MS, LimitSet, MAX_TIMER_MS},
-};
-use crate::contracts::ports::{EgressPolicy, OriginRule, ScopeGrant, SecretRef, TenantQuotaLimits};
-use crate::core_runtime::internal::DEFAULT_MANAGED_RETAINED_PAYLOAD_BYTES;
-use crate::core_runtime::internal::{EngineRuntimeConfig, RuntimeConfigRegistry};
-use crate::core_runtime::operational_limits::{ServerLimitsConfig, SessionLimitsConfig};
-use crate::domain::error::CoreError;
 use crate::host::capacity::{
     CapacityCheckOptions, CapacityEnforcement, CapacityFinding, CapacityInvariantChecker,
     CapacityProfile,
 };
 use crate::host::internal::HostServerOptions;
 use crate::host::{CapacityFindingSeverity, HostProfileSelection};
-use crate::hosting::embedded_host::ResultReservationWindow;
 use crate::plugins::api::ConnectorProfile;
-use crate::protocol_impl::ServerTransportLimits;
 use crate::runtime::{RuntimeConfig, WorkflowRegistryLimits};
+use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::domain::{
+    state::RetentionPolicy,
+    workflow::{DEFAULT_MAX_TIMER_MS, LimitSet, MAX_TIMER_MS},
+};
 pub use flektor_contracts::ports::AdminRole;
+use flektor_contracts::ports::{
+    EgressPolicy, OriginRule, ScopeGrant, SecretRef, TenantQuotaLimits,
+};
 use flektor_contracts::telemetry::MetricViews;
+use flektor_host::embedded_host::ResultReservationWindow;
 use flektor_host::host::config::{
     AdapterRef, ConnectorBindingConfig, OperationBindingConfig, WorkerBindingConfig,
 };
+use flektor_host::protocol_impl::ServerTransportLimits;
+use flektor_runtime::internal::DEFAULT_MANAGED_RETAINED_PAYLOAD_BYTES;
+use flektor_runtime::internal::{EngineRuntimeConfig, RuntimeConfigRegistry};
+use flektor_runtime::operational_limits::{ServerLimitsConfig, SessionLimitsConfig};
 
 const RETAINED_PAYLOAD_MEMORY_FRACTION_DENOMINATOR: u64 = 4;
 

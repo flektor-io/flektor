@@ -5,12 +5,12 @@ use std::ffi::OsString;
 
 use thiserror::Error;
 
-#[cfg(feature = "postgres")]
-use crate::contracts::ports::SecretRef;
 use crate::host::HostDurabilityOptions;
 #[cfg(feature = "postgres")]
 use crate::host::secret_resolution::{DefaultHostSecretResolver, HostSecretResolutionError};
 use crate::plugins::api::SecretHandleResolver;
+#[cfg(feature = "postgres")]
+use flektor_contracts::ports::SecretRef;
 #[cfg(feature = "postgres")]
 use flektor_host::storage_postgres_implementation::{
     PostgresOptions, PostgresStorage, PostgresStorageError,

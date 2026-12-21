@@ -1,7 +1,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::contracts::ports::{
+use flektor_contracts::ports::{
     VisibilityCount, VisibilityFilter, VisibilityQuery, VisibilityQueryPage,
 };
 

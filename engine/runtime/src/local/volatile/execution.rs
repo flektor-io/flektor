@@ -236,7 +236,7 @@ impl VolatileExecutionStore {
 
     pub fn restore_view(&self, view: ExecutionView) -> Result<(), CoreError> {
         let bytes = execution_payload_bytes(&view);
-        let previous = self.views.insert(view.execution.clone(), view, bytes);
+        let previous = self.views.insert(view, bytes);
         self.retained_payloads.replace(previous, bytes);
         Ok(())
     }
@@ -760,7 +760,7 @@ struct IngressWakeInput<'a> {
     cancel_on: bool,
 }
 
-fn ingress_wake(input: IngressWakeInput<'_>) -> Result<EventIngressWake, CoreError> {
+fn ingress_wake(input: &IngressWakeInput<'_>) -> Result<EventIngressWake, CoreError> {
     let IngressWakeInput {
         request,
         event_id,
@@ -774,25 +774,25 @@ fn ingress_wake(input: IngressWakeInput<'_>) -> Result<EventIngressWake, CoreErr
         expires_at,
         cancel_on,
     } = input;
-    let delivery_id = ingress_delivery_id(request, event_id, execution, wait_id, expires_at);
+    let delivery_id = ingress_delivery_id(request, event_id, execution, wait_id, *expires_at);
     Ok(EventIngressWake {
         delivery_id: delivery_id.clone(),
         job: Job {
             schema_version: NORMALIZED_SCHEMA_VERSION,
-            execution: execution.clone(),
+            execution: (**execution).clone(),
             invocation_id: InvocationId::new(invocation_id)?,
             namespace: request.scope.namespace.clone(),
             environment: request.scope.environment.clone(),
-            enqueued_at: Some(now),
-            generation,
+            enqueued_at: Some(*now),
+            generation: *generation,
             definition_hash: if definition_hash.is_empty() {
                 DefinitionHash::legacy_empty()
             } else {
                 DefinitionHash::new(definition_hash)?
             },
             transition_id: TransitionId::new(delivery_id)?,
-            node: JobNodeRef::try_from(node)?,
-            kind: if cancel_on {
+            node: JobNodeRef::try_from(*node)?,
+            kind: if *cancel_on {
                 JobKind::CancelOn {
                     payload: WakePayload {
                         event_name: Some(request.event.event_type.clone()),

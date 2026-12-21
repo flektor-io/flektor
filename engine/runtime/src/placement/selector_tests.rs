@@ -337,7 +337,7 @@ fn named_queue_validation_and_acceptance_cover_optional_selector_fields() {
         arrange.3.stale_after(),
         PlacementConfig {
             stale_after_ms: 0,
-            ..arrange.3.clone()
+            ..arrange.3
         }
         .validate(),
     );

@@ -139,7 +139,7 @@ impl FairScheduler {
         self.allocate_reserved(&eligible, &mut plan);
         self.allocate_deficit(&eligible, &mut plan);
         self.allocate_proportional(&eligible, &credits, &mut plan);
-        let decisions = self.build_decisions(eligible, plan);
+        let decisions = self.build_decisions(eligible, &plan);
         for decision in &decisions {
             Metrics::scheduler_selection(match decision.reason {
                 SelectionReason::Deficit => "deficit",
@@ -311,7 +311,7 @@ impl FairScheduler {
     fn build_decisions(
         &mut self,
         eligible: Vec<&VQueueSnapshot>,
-        plan: AllocationPlan,
+        plan: &AllocationPlan,
     ) -> Vec<SchedulingDecision> {
         let mut decisions = Vec::new();
         for snapshot in eligible {
@@ -541,7 +541,7 @@ mod tests {
         let second = scheduler.plan(&[fast.clone(), slow.clone()], 1, now);
 
         // Act
-        let truncated = scheduler.plan(&[fast.clone(), slow.clone()], 2, now);
+        let truncated = scheduler.plan(&[fast, slow], 2, now);
         let ineligible = scheduler.plan(
             &[VQueueSnapshot {
                 depth: 1,

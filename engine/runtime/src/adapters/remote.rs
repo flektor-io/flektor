@@ -1712,7 +1712,7 @@ mod tests {
         let descriptor_value = worker_descriptor_wire(&descriptor);
         let hello_value =
             worker_hello_wire_for_engine(&hello, &Default::default(), "engine-1/boot-1", 7);
-        let parsed = worker_descriptor_from_wire(json!({
+        let parsed = worker_descriptor_from_wire(&json!({
             "worker_id": "worker",
             "protocol_range": {"min": {"major": 1}, "max": {"major": 2}},
             "capabilities": ["blob.reference.v1"],
@@ -1726,27 +1726,27 @@ mod tests {
         }))
         .expect("descriptor");
         let _ = selector_wire(&Default::default());
-        let _ = decode_worker_descriptors(Value::Null).expect_err("array required");
-        let _ = decode_resolved_secrets(json!([{
+        let _ = decode_worker_descriptors(&Value::Null).expect_err("array required");
+        let _ = decode_resolved_secrets(&json!([{
             "targetName": "api",
             "value": "secret"
         }]))
         .expect("secrets");
-        let _ = decode_resolved_secrets(Value::Null).expect_err("array required");
+        let _ = decode_resolved_secrets(&Value::Null).expect_err("array required");
         let _ = decode_execution_view(Value::Null).expect_err("view required");
-        let _ = decode_execution_events(Value::Array(Vec::new())).expect("empty events");
-        let _ = decode_execution_event_page(json!({})).expect("empty page");
+        let _ = decode_execution_events(&Value::Array(Vec::new())).expect("empty events");
+        let _ = decode_execution_event_page(&json!({})).expect("empty page");
         let _ = decode_execution_event(&json!({})).expect_err("event required");
         let _ = idempotency_string(&Idempotency::None);
         let key = IdempotencyKey::new("request").expect("key");
         let _ = idempotency_string(&Idempotency::Key(key));
-        let _ = decode_claim(json!({
+        let _ = decode_claim(&json!({
             "execution": serde_json::to_value(&execution).expect("execution"),
             "expiresAt": 0
         }))
         .expect("claim");
         let _ = scope_wire(&StateScope::Execution(execution.clone()));
-        let _ = scope_wire(&StateScope::RootExecution(execution.clone()));
+        let _ = scope_wire(&StateScope::RootExecution(execution));
         let _ = scope_wire(&StateScope::Workflow(WorkflowStateScope {
             namespace: "namespace".into(),
             environment: "environment".into(),
@@ -1761,19 +1761,19 @@ mod tests {
         let _ = hydration_wire(StateHydration::Bounded { bytes: 1 });
         let _ = hydration_wire(StateHydration::KeysOnly);
         let _ = decode_state_entries(
-            json!([{"key": "user:key", "value": 1, "revision": 2}]),
+            &json!([{"key": "user:key", "value": 1, "revision": 2}]),
             &context,
         )
         .expect("state entries");
-        let _ = decode_state_lookup(json!({"value": 1, "revision": 2}), &context)
+        let _ = decode_state_lookup(&json!({"value": 1, "revision": 2}), &context)
             .expect("state lookup");
-        let _ = decode_state_lookup(Value::Null, &context).expect("missing state");
+        let _ = decode_state_lookup(&Value::Null, &context).expect("missing state");
         let _ = parse_state_key("user:key").expect("user key");
         let _ = parse_state_key("engine:key").expect("engine key");
         let _ = parse_state_key("extension:one/key").expect("extension key");
         let _ = parse_state_key("key").expect("default key");
         let _ = parse_state_key("extension:invalid").expect_err("invalid extension key");
-        let _ = job_control_wire("delivery".into());
+        let _ = job_control_wire("delivery");
         let _ = event_wait_wire(&event_request);
         let _ = metric_wire(&MetricRecord::default());
         let _ = millis_date(0).expect("timestamp");

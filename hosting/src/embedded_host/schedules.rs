@@ -75,15 +75,11 @@ impl EmbeddedControlHost {
         self.ensure_schedule_workflow(&scope, &request.workflow_id, &target)
             .await?;
         let now = Utc::now();
-        let next_run_at = Self::next_schedule_occurrence(&spec, now)?;
+        let (spec, next_run_at) = Self::schedule_write_fields(&spec, now)?;
         let mutation = ScheduleMutation::Create {
             workflow_id: request.workflow_id,
             target,
-            spec: serde_json::to_value(spec).map_err(|_| {
-                Self::schedule_error(CoreError::InvalidCommand {
-                    reason: "schedule definition is invalid".into(),
-                })
-            })?,
+            spec,
             next_run_at,
         };
         self.apply_authorized_schedule_mutation(AuthorizedScheduleMutation {
@@ -234,15 +230,11 @@ impl EmbeddedControlHost {
         self.ensure_schedule_workflow(&scope, &request.workflow_id, &target)
             .await?;
         let now = Utc::now();
-        let next_run_at = Self::next_schedule_occurrence(&spec, now)?;
+        let (spec, next_run_at) = Self::schedule_write_fields(&spec, now)?;
         let mutation = ScheduleMutation::Update {
             workflow_id: request.workflow_id,
             target,
-            spec: serde_json::to_value(spec).map_err(|_| {
-                Self::schedule_error(CoreError::InvalidCommand {
-                    reason: "schedule definition is invalid".into(),
-                })
-            })?,
+            spec,
             next_run_at,
         };
         self.apply_authorized_schedule_mutation(AuthorizedScheduleMutation {
@@ -1179,6 +1171,19 @@ impl EmbeddedControlHost {
             })
     }
 
+    fn schedule_write_fields(
+        spec: &ScheduleSpec,
+        now: chrono::DateTime<Utc>,
+    ) -> Result<(Value, chrono::DateTime<Utc>), ControlError> {
+        let next_run_at = Self::next_schedule_occurrence(spec, now)?;
+        let spec = serde_json::to_value(spec).map_err(|_| {
+            Self::schedule_error(CoreError::InvalidCommand {
+                reason: "schedule definition is invalid".into(),
+            })
+        })?;
+        Ok((spec, next_run_at))
+    }
+
     fn schedule_fingerprint(
         scope: &ProductScope,
         schedule_id: &str,
@@ -1513,6 +1518,26 @@ mod tests {
         assert_eq!(missing.envelope.code, ErrorCode::InvalidInput);
         assert_eq!(zero.envelope.code, ErrorCode::InvalidInput);
         assert_eq!(valid.expect("positive revision"), 1);
+    }
+
+    #[test]
+    fn schedule_write_fields_encode_spec_and_calculate_next_occurrence() {
+        let spec = EmbeddedControlHost::parse_schedule_spec(
+            br#"{"expression":{"kind":"interval","everyMs":60000},"timezone":"UTC"}"#,
+        )
+        .expect("valid schedule spec");
+        let now = Utc
+            .with_ymd_and_hms(2026, 10, 20, 8, 0, 0)
+            .single()
+            .expect("valid schedule time");
+        let expected_spec = serde_json::to_value(&spec).expect("serializable spec");
+        let expected_next = now + ChronoDuration::minutes(1);
+
+        let fields =
+            EmbeddedControlHost::schedule_write_fields(&spec, now).expect("schedule write fields");
+
+        assert_eq!(fields.0, expected_spec);
+        assert_eq!(fields.1, expected_next);
     }
 
     #[tokio::test]

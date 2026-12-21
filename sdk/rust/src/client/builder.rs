@@ -25,12 +25,6 @@ use tokio::time::timeout_at as TimeTimeoutAt;
 
 #[cfg(all(feature = "plugin-manager", not(target_arch = "wasm32")))]
 use crate::adapters::remote::{PortBridgeAdapterService, PortBridgeRouter};
-use crate::contracts::port_bridge::PortBridgeTransport;
-use crate::contracts::ports::{AdminRole, EgressAuthorizer, RequestIdentityVerifier, ScopeGrant};
-#[cfg(not(feature = "egress"))]
-use crate::contracts::ports::{EgressError, EgressResolver};
-use crate::core_runtime::internal::CloseTimeout;
-use crate::domain::error::{CoreError, ErrorPhase, FlektorError as ErrorEnvelope};
 #[cfg(all(feature = "plugin-manager", not(target_arch = "wasm32")))]
 use crate::host::HostProfile;
 #[cfg(feature = "plugin-manager")]
@@ -50,6 +44,11 @@ use crate::{
     Flektor, FlektorError, HostOptions, NodeCachePolicyMode, ResponseLimits, Scope,
     SwappableEgressAuthorizer,
 };
+use flektor_contracts::domain::error::{CoreError, ErrorPhase, FlektorError as ErrorEnvelope};
+use flektor_contracts::port_bridge::PortBridgeTransport;
+use flektor_contracts::ports::{AdminRole, EgressAuthorizer, RequestIdentityVerifier, ScopeGrant};
+#[cfg(not(feature = "egress"))]
+use flektor_contracts::ports::{EgressError, EgressResolver};
 use flektor_host::embedded_host::{
     EmbeddedControlOptions, ResultReservationWindow, ScopedControlCredential,
 };
@@ -59,19 +58,10 @@ use flektor_host::protocol_impl::engine_service::port_bridge::{
 };
 #[cfg(feature = "egress")]
 use flektor_host::remote_definition::SystemEgressResolver;
+use flektor_runtime::internal::CloseTimeout;
 
 use super::Worker;
 use super::random_host_token;
-#[cfg(feature = "plugin-manager")]
-use crate::plugin_manager::ComponentBootstrapOptions;
-#[cfg(all(
-    feature = "plugin-host",
-    feature = "plugin-manager",
-    not(target_arch = "wasm32")
-))]
-use crate::plugin_manager::PreparedComponent;
-#[cfg(all(feature = "plugin-manager", not(target_arch = "wasm32")))]
-use crate::plugin_manager::{ComponentHostProfileId, ComponentProject};
 #[cfg(all(
     feature = "plugin-host",
     feature = "plugin-manager",
@@ -81,6 +71,16 @@ use flektor_host::plugin_host::{
     ActivatedPluginSet, PluginActivation, PluginActivationSpec, PluginProcessSupervisor,
     PluginSecurityMode,
 };
+#[cfg(feature = "plugin-manager")]
+use flektor_host::plugin_manager::ComponentBootstrapOptions;
+#[cfg(all(
+    feature = "plugin-host",
+    feature = "plugin-manager",
+    not(target_arch = "wasm32")
+))]
+use flektor_host::plugin_manager::PreparedComponent;
+#[cfg(all(feature = "plugin-manager", not(target_arch = "wasm32")))]
+use flektor_host::plugin_manager::{ComponentHostProfileId, ComponentProject};
 
 #[cfg(not(feature = "egress"))]
 struct DisabledEgressResolver;
@@ -1100,7 +1100,7 @@ impl FlektorBuilder {
 mod tests {
     use super::FlektorBuilder;
     use crate::client::Scope;
-    use crate::plugin_manager::ComponentBootstrapOptions;
+    use flektor_host::plugin_manager::ComponentBootstrapOptions;
     use std::path::PathBuf;
 
     #[test]
@@ -1125,14 +1125,14 @@ mod tests {
     mod remote_adapters {
         use super::FlektorBuilder;
         use crate::adapters::remote::RemotePortBridgeLifecycle;
-        use crate::contracts::port_bridge::{
-            PortBridgeHealth, PortBridgeRequest, PortBridgeTransport,
-        };
-        use crate::contracts::ports::ResourceLifecycle;
-        use crate::domain::error::CoreError;
-        use crate::plugin_manager::ComponentProject;
         use crate::plugins::api::{OperatorError, SecretHandleResolver};
         use async_trait::async_trait;
+        use flektor_contracts::domain::error::CoreError;
+        use flektor_contracts::port_bridge::{
+            PortBridgeHealth, PortBridgeRequest, PortBridgeTransport,
+        };
+        use flektor_contracts::ports::ResourceLifecycle;
+        use flektor_host::plugin_manager::ComponentProject;
         use serde_json::Value;
         use std::sync::{Arc, Mutex};
 

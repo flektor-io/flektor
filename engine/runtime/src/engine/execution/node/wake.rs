@@ -632,7 +632,7 @@ impl Engine {
             NodeState {
                 name: job.node.id.to_string(),
                 status: node_status,
-                output: output.clone().into(),
+                output: output.into(),
                 held_output: None,
                 error: run_err.clone().unwrap_or_default(),
                 attempts: current

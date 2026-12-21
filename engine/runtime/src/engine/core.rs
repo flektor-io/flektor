@@ -404,7 +404,7 @@ pub(crate) fn append_node_starts(
             at,
             scheduling_batch_index,
             matched_trigger_rule_index: item.matched_trigger_rule_index,
-            matched_trigger: item.matched_trigger.clone(),
+            matched_trigger: item.matched_trigger.clone().into(),
             ..TimelineEntry::default()
         });
     }
@@ -439,7 +439,7 @@ pub(crate) fn node_trigger_rule_index(snapshot: &ExecutionView, node_id: &str) -
 
 pub(crate) fn node_trigger(snapshot: &ExecutionView, node_id: &str) -> JsonMap {
     node_start_entry(snapshot, node_id)
-        .map(|entry| entry.matched_trigger.clone())
+        .map(|entry| (*entry.matched_trigger).clone())
         .unwrap_or_default()
 }
 
@@ -562,8 +562,8 @@ mod tests {
             ..NodeDefinition::default()
         };
         let mut definition = (*snapshot.definition).clone();
-        definition.nodes.push(node.clone());
-        definition.hooks.init = Some(Box::new(hook.clone()));
+        definition.nodes.push(node);
+        definition.hooks.init = Some(Box::new(hook));
         snapshot.definition = Arc::new(definition);
 
         let mut compensate = job(JobKind::Compensate {
@@ -627,10 +627,7 @@ mod tests {
             }],
             ..TryRunState::default()
         };
-        snapshot
-            .control
-            .try_runs
-            .insert("try".into(), try_run.clone());
+        snapshot.control.try_runs.insert("try".into(), try_run);
         let control = job(JobKind::ControlStep {
             control_id: "try".into(),
             parent_node: "node".into(),
@@ -714,7 +711,7 @@ mod tests {
             at: now,
             scheduling_batch_index: 4,
             matched_trigger_rule_index: 3,
-            matched_trigger: JsonMap::from_iter([("x".into(), json!(1))]),
+            matched_trigger: JsonMap::from_iter([("x".into(), json!(1))]).into(),
             ..TimelineEntry::default()
         });
         assert_eq!(node_started_at(&snapshot, "node"), Some(now));

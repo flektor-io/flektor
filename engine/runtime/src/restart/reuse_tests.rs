@@ -15,14 +15,14 @@ use crate::restart::{
 };
 
 fn workflow(fetch_input: Value, title: &str) -> WorkflowDocument {
-    WorkflowDocument::from_json_str(&json!({
+    let mut document = json!({
         "api_version": "1.0.0",
         "workflow": {"id": "orders", "name": title, "event_schema": {"type": "object"}, "entry": ["Fetch"]},
         "nodes": [
             {
                 "id": "Fetch",
                 "operation": "mapping",
-                "input": fetch_input
+                "input": null
             },
             {
                 "id": "Report",
@@ -31,7 +31,9 @@ fn workflow(fetch_input: Value, title: &str) -> WorkflowDocument {
             }
         ],
         "edges": [{"from": "Fetch", "to": "Report"}]
-    }).to_string()).expect("workflow document")
+    });
+    document["nodes"][0]["input"] = fetch_input;
+    WorkflowDocument::from_json_str(&document.to_string()).expect("workflow document")
 }
 
 fn journal() -> Vec<ExecutionEvent> {

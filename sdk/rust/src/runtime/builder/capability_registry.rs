@@ -11,13 +11,13 @@ use serde_json::{Value, json};
 use tokio::sync::Notify;
 use tokio::time::{Instant, timeout_at};
 
-use crate::contracts::telemetry::metrics::Metrics;
-use crate::core_runtime::internal::{
+use flektor_contracts::telemetry::metrics::Metrics;
+use flektor_host::{CapabilityBinding, CapabilityBindingInternal};
+use flektor_runtime::composition::internal::CoreError;
+use flektor_runtime::internal::{
     DEFAULT_DEPENDENCY_ACQUIRE_TIMEOUT_MS, MAX_DEPENDENCY_ACQUIRE_TIMEOUT_MS,
     MAX_DEPENDENCY_MAX_IN_FLIGHT, RuntimeConfigManager,
 };
-use flektor_host::{CapabilityBinding, CapabilityBindingInternal};
-use flektor_runtime::composition::internal::CoreError;
 
 const DEPENDENCY_SATURATED: &str = "DEPENDENCY_SATURATED";
 

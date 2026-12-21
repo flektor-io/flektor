@@ -305,7 +305,7 @@ impl FlowControlStorePort for StateBackedFlowControlStore {
                         .leases
                         .insert(lease_id.clone(), request.execution.clone());
                     Ok(Self::grant_with_lease_id(
-                        lease_id.clone(),
+                        lease_id,
                         &scope_key,
                         &request.execution,
                         true,

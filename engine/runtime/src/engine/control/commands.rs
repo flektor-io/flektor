@@ -1,3 +1,4 @@
+use super::no_op_transition;
 use serde::Deserialize;
 
 use crate::contracts::ports::{QueueControlReceipt, QueueControlRequest};
@@ -137,10 +138,7 @@ impl Engine {
                 let parent_invocation = parent_invocation.clone();
                 async move {
                     if !job.is_current_in(&current) {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
@@ -387,16 +385,10 @@ impl Engine {
                 let phase = phase.clone();
                 async move {
                     let Some(state) = current.control.try_runs.get(&control_id).cloned() else {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     };
                     if state.finished {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     let step_status = match phase {
                         ControlStepPhase::Body => state.body.get(index).map(|step| step.status),
@@ -411,10 +403,7 @@ impl Engine {
                     if !step_status.is_some_and(|status| {
                         matches!(status, TryStepStatus::Pending | TryStepStatus::Running)
                     }) {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     let ctx = ControlStepCtx {
                         current: &current,
@@ -470,8 +459,8 @@ impl Engine {
             });
         };
         step.attempts = ctx.attempts;
-        step.output = ctx.output.clone();
-        step.error = ctx.error.clone();
+        step.output.clone_from(ctx.output);
+        step.error.clone_from(ctx.error);
         step.status = if successful {
             TryStepStatus::Completed
         } else {
@@ -508,7 +497,7 @@ impl Engine {
                         reason: "missing TRY body step".into(),
                     })?;
                 let node = parse_control_node(next_raw)?;
-                jobs.push(self.body_step_job(ctx, next_index, node)?);
+                jobs.push(self.step_job(ctx, next_index, node, ControlStepPhase::Body)?);
             }
             if jobs.is_empty() {
                 jobs.extend(self.finally_or_resume_jobs(ctx, &mut state)?);
@@ -520,7 +509,7 @@ impl Engine {
                     serde_json::from_str(&first.node).map_err(|error| CoreError::Message {
                         message: error.to_string(),
                     })?;
-                jobs.push(self.compensation_step_job(ctx, 0, node)?);
+                jobs.push(self.step_job(ctx, 0, node, ControlStepPhase::Compensation)?);
             } else {
                 jobs.extend(self.finally_or_resume_jobs(ctx, &mut state)?);
             }
@@ -529,7 +518,7 @@ impl Engine {
     }
 
     fn collect_compensations(&self, ctx: &ControlStepCtx<'_>, state: &mut TryRunState) {
-        state.original_error = ctx.error.clone();
+        state.original_error.clone_from(ctx.error);
         state.original_error_index = Some(ctx.index);
         let mut compensation = Vec::new();
         for completed in state.completion_order.iter().rev() {
@@ -569,14 +558,14 @@ impl Engine {
             });
         };
         compensation.attempts = ctx.attempts;
-        compensation.error = ctx.error.clone();
+        compensation.error.clone_from(ctx.error);
         compensation.status = if successful {
             TryStepStatus::Completed
         } else {
             TryStepStatus::Failed
         };
         if !successful {
-            state.compensation_error = ctx.error.clone();
+            state.compensation_error.clone_from(ctx.error);
             state.compensation_error_index = Some(ctx.index);
         }
         let next_index = ctx.index + 1;
@@ -588,7 +577,7 @@ impl Engine {
                 serde_json::from_str(&next.node).map_err(|error| CoreError::Message {
                     message: error.to_string(),
                 })?;
-            jobs.push(self.compensation_step_job(ctx, next_index, node)?);
+            jobs.push(self.step_job(ctx, next_index, node, ControlStepPhase::Compensation)?);
         }
         Ok((jobs, state))
     }
@@ -605,15 +594,15 @@ impl Engine {
             });
         };
         step.attempts = ctx.attempts;
-        step.output = ctx.output.clone();
-        step.error = ctx.error.clone();
+        step.output.clone_from(ctx.output);
+        step.error.clone_from(ctx.error);
         step.status = if successful {
             TryStepStatus::Completed
         } else {
             TryStepStatus::Failed
         };
         if !successful {
-            state.finally_error = ctx.error.clone();
+            state.finally_error.clone_from(ctx.error);
             state.finally_error_index = Some(ctx.index);
         }
         let mut jobs = Vec::new();
@@ -631,7 +620,7 @@ impl Engine {
                 })
         {
             let node = parse_control_node(next_raw)?;
-            jobs.push(self.finally_step_job(ctx, next_index, node)?);
+            jobs.push(self.step_job(ctx, next_index, node, ControlStepPhase::Finally)?);
         } else {
             state.finished = true;
             jobs.push(self.resume_step_job(ctx, &state)?);
@@ -768,7 +757,12 @@ impl Engine {
     ) -> Result<Vec<Job>, CoreError> {
         if let Some(first_raw) = state.finally_descriptors.first() {
             let node = parse_control_node(first_raw)?;
-            return Ok(vec![self.finally_step_job(ctx, 0, node)?]);
+            return Ok(vec![self.step_job(
+                ctx,
+                0,
+                node,
+                ControlStepPhase::Finally,
+            )?]);
         }
         state.finished = true;
         Ok(vec![self.resume_step_job(ctx, state)?])
@@ -778,70 +772,19 @@ impl Engine {
         clippy::expect_used,
         reason = "The function's established invariants are: transition timestamp set by commit_with_lane."
     )]
-    fn body_step_job(
+    fn step_job(
         &self,
         ctx: &ControlStepCtx<'_>,
         index: usize,
         node: NodeDefinition,
+        phase: ControlStepPhase,
     ) -> Result<Job, CoreError> {
         control_step_job(ControlStepJobInput {
             current: ctx.current,
             control_id: ctx.control_id,
             parent_node: ctx.parent_node,
             parent_invocation: &ctx.job.invocation_id,
-            phase: ControlStepPhase::Body,
-            index,
-            node,
-            now: ctx
-                .current
-                .metadata
-                .now
-                .expect("transition timestamp set by commit_with_lane"),
-        })
-    }
-
-    #[expect(
-        clippy::expect_used,
-        reason = "The function's established invariants are: transition timestamp set by commit_with_lane."
-    )]
-    fn compensation_step_job(
-        &self,
-        ctx: &ControlStepCtx<'_>,
-        index: usize,
-        node: NodeDefinition,
-    ) -> Result<Job, CoreError> {
-        control_step_job(ControlStepJobInput {
-            current: ctx.current,
-            control_id: ctx.control_id,
-            parent_node: ctx.parent_node,
-            parent_invocation: &ctx.job.invocation_id,
-            phase: ControlStepPhase::Compensation,
-            index,
-            node,
-            now: ctx
-                .current
-                .metadata
-                .now
-                .expect("transition timestamp set by commit_with_lane"),
-        })
-    }
-
-    #[expect(
-        clippy::expect_used,
-        reason = "The function's established invariants are: transition timestamp set by commit_with_lane."
-    )]
-    fn finally_step_job(
-        &self,
-        ctx: &ControlStepCtx<'_>,
-        index: usize,
-        node: NodeDefinition,
-    ) -> Result<Job, CoreError> {
-        control_step_job(ControlStepJobInput {
-            current: ctx.current,
-            control_id: ctx.control_id,
-            parent_node: ctx.parent_node,
-            parent_invocation: &ctx.job.invocation_id,
-            phase: ControlStepPhase::Finally,
+            phase,
             index,
             node,
             now: ctx
@@ -943,10 +886,7 @@ impl Engine {
                 let job = job.clone();
                 async move {
                     let Some(state) = current.control.try_runs.get(&control_id) else {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     };
                     if current
                         .control
@@ -954,19 +894,13 @@ impl Engine {
                         .values()
                         .any(|run| run.cancel_requested && !run.finished)
                     {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     let saga = StateKeys::saga_stack(current.state.get("saga"));
                     if saga.steps().iter().any(|step| {
                         matches!(step.state, StepState::Pending | StepState::Compensating)
                     }) {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
@@ -1062,16 +996,10 @@ impl Engine {
                 async move {
                     let Some(mut state) = current.control.try_runs.get(&wake.control_id).cloned()
                     else {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     };
                     if state.finished {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     match wake.phase {
                         ControlStepPhase::Body => {

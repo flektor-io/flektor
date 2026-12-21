@@ -5,17 +5,17 @@ use std::ffi::OsString;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use std::sync::Arc;
 
-#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-use crate::contracts::ports::{
-    DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, SchedulerAdapter, TimerPort,
-};
-#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-use crate::contracts::ports::{EngineMembershipConfig, EngineMembershipPort};
-use crate::domain::error::CoreError;
 use crate::host::HostDurabilityOptions;
 #[cfg(feature = "postgres")]
 use crate::host::secret_resolution::{DefaultHostSecretResolver, HostSecretResolutionError};
 use crate::plugins::api::SecretHandleResolver;
+use flektor_contracts::domain::error::CoreError;
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+use flektor_contracts::ports::{
+    DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, SchedulerAdapter, TimerPort,
+};
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+use flektor_contracts::ports::{EngineMembershipConfig, EngineMembershipPort};
 use flektor_host::host::AdapterBundle;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::host::{PersistenceBundle, QueueBundle};

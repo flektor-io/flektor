@@ -16,8 +16,8 @@ use authorization::{
     HostResolver, authorize_secret_request, capability_uses_egress, is_schema_digest,
 };
 use files::{
-    WorkingDirectoryLease, cleanup_working_directory, looks_sensitive, prepare_plugin_files,
-    schedule_directory_cleanup, valid_environment_name, valid_plugin_id,
+    PreparedPluginFiles, WorkingDirectoryLease, cleanup_working_directory, looks_sensitive,
+    prepare_plugin_files, schedule_directory_cleanup, valid_environment_name, valid_plugin_id,
 };
 use pid_registry::PluginPidRegistry;
 use private_root::PrivateRoot;
@@ -1535,37 +1535,14 @@ impl PluginProcessSupervisor {
         }
         let launch_token = Uuid::new_v4().to_string();
         let instance_id = Uuid::new_v4().to_string();
-        let allowlist = Arc::clone(&self.allowlist);
-        let plugin_id = plugin.id.clone();
-        let executable_path = plugin.executable.clone();
-        let expected_sha256 = plugin.sha256.clone();
-        let working_directory_root = plugin.working_directory.clone();
-        let private_root = PrivateRoot::open(working_directory_root.as_deref())?;
-        let preparation_instance_id = instance_id.clone();
-        let preparation_root = private_root.clone();
+        let private_root = PrivateRoot::open(plugin.working_directory.as_deref())?;
         #[cfg(target_os = "linux")]
         let max_memory_mb = plugin.limits.max_memory_mb;
         #[cfg(target_os = "linux")]
         let max_cpu_percent = plugin.limits.max_cpu_percent;
-        let security_mode = self.security_mode;
-        let prepared_files = TaskSpawnBlocking(move || {
-            prepare_plugin_files(
-                &plugin_id,
-                &executable_path,
-                expected_sha256.as_deref(),
-                &preparation_root,
-                &preparation_instance_id,
-                &allowlist,
-                security_mode,
-            )
-        })
-        .await
-        .map_err(|_| {
-            SupervisorError::InvalidConfig(format!(
-                "plugin preparation task failed: {error}",
-                error = "<redacted>"
-            ))
-        })??;
+        let prepared_files = self
+            .prepare_launch_files(&plugin, &private_root, &instance_id)
+            .await?;
         let working_directory = prepared_files.working_directory;
         let mut working_directory_lease = WorkingDirectoryLease::new(working_directory.clone());
         let owns_working_directory = true;
@@ -1835,6 +1812,39 @@ impl PluginProcessSupervisor {
         working_directory_lease.release();
         lifecycle_failure.disarm();
         Ok(())
+    }
+
+    async fn prepare_launch_files(
+        &self,
+        plugin: &PluginConfig,
+        private_root: &PrivateRoot,
+        instance_id: &str,
+    ) -> Result<PreparedPluginFiles, SupervisorError> {
+        let allowlist = Arc::clone(&self.allowlist);
+        let plugin_id = plugin.id.clone();
+        let executable_path = plugin.executable.clone();
+        let expected_sha256 = plugin.sha256.clone();
+        let preparation_instance_id = instance_id.to_owned();
+        let preparation_root = private_root.clone();
+        let security_mode = self.security_mode;
+        TaskSpawnBlocking(move || {
+            prepare_plugin_files(
+                &plugin_id,
+                &executable_path,
+                expected_sha256.as_deref(),
+                &preparation_root,
+                &preparation_instance_id,
+                &allowlist,
+                security_mode,
+            )
+        })
+        .await
+        .map_err(|_| {
+            SupervisorError::InvalidConfig(format!(
+                "plugin preparation task failed: {error}",
+                error = "<redacted>"
+            ))
+        })?
     }
 
     pub async fn launch_token(&self, id: &str) -> Option<String> {

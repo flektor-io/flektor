@@ -608,7 +608,7 @@ async fn workflow_start_authorization_uses_the_workflow_id_before_execution_exis
     let orchestrator = Orchestrator::new(orchestrator_options).expect("orchestrator");
     let mut context = protected_context();
     context.invocation_id.clear();
-    context.execution.execution_id = ExecutionContext::default().execution.execution_id.clone();
+    context.execution.execution_id = ExecutionContext::default().execution.execution_id;
 
     // Act
     let result = orchestrator

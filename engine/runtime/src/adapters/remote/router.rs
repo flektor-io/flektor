@@ -335,7 +335,7 @@ impl PortBridgeAdapterService {
                 expected_identity,
                 contract_version,
                 schema_version,
-                expected_authorities,
+                &expected_authorities,
                 &capabilities,
             )
         };
@@ -350,7 +350,7 @@ impl PortBridgeAdapterService {
         expected_identity: String,
         contract_version: u32,
         schema_version: u32,
-        expected_authorities: BTreeSet<String>,
+        expected_authorities: &BTreeSet<String>,
         capabilities: &[String],
     ) -> Result<PortBridgeAdapterDescriptor, PortBridgeRouterError> {
         if capabilities.len() > MAX_REPORTED_CAPABILITIES
@@ -379,7 +379,7 @@ impl PortBridgeAdapterService {
         if provider_id != expected_identity
             || advertised_contract != contract_version
             || advertised_schema != schema_version
-            || authorities != expected_authorities
+            || &authorities != expected_authorities
         {
             return Err(PortBridgeRouterError::IncompatibleService);
         }

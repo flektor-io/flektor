@@ -42,6 +42,22 @@ impl BuiltinRegistry {
         OperatorDescriptor::normalize_kind(kind).into_owned()
     }
 
+    fn validate_descriptor_schema(
+        descriptor: &OperatorDescriptor,
+        kind: &str,
+    ) -> Result<(), CoreError> {
+        OperatorDescriptor::validate_descriptor_contract(descriptor)?;
+        if descriptor.schema_version <= 0 {
+            return Err(CoreError::Message {
+                message: format!(
+                    "operator \"{kind}\" declares schema_version {}; it must be >= 1",
+                    descriptor.schema_version
+                ),
+            });
+        }
+        Ok(())
+    }
+
     fn invalidate_catalog_fingerprint(&self) {
         if let Ok(mut fingerprint) = self.catalog_fingerprint.write() {
             *fingerprint = None;
@@ -80,15 +96,7 @@ impl BuiltinRegistry {
                     message: format!("custom task kind \"{kind}\" must use a vendor namespace"),
                 });
             }
-            OperatorDescriptor::validate_descriptor_contract(&registration.descriptor)?;
-            if registration.descriptor.schema_version <= 0 {
-                return Err(CoreError::Message {
-                    message: format!(
-                        "operator \"{kind}\" declares schema_version {}; it must be >= 1",
-                        registration.descriptor.schema_version
-                    ),
-                });
-            }
+            Self::validate_descriptor_schema(&registration.descriptor, &kind)?;
             if !kinds.insert(kind.clone()) {
                 return Err(CoreError::Message {
                     message: format!("task kind \"{kind}\" appears more than once in the batch"),
@@ -150,15 +158,7 @@ impl BuiltinRegistry {
                     message: format!("installed package operator \"{kind}\" must use a namespace"),
                 });
             }
-            OperatorDescriptor::validate_descriptor_contract(&registration.descriptor)?;
-            if registration.descriptor.schema_version <= 0 {
-                return Err(CoreError::Message {
-                    message: format!(
-                        "operator \"{kind}\" declares schema_version {}; it must be >= 1",
-                        registration.descriptor.schema_version
-                    ),
-                });
-            }
+            Self::validate_descriptor_schema(&registration.descriptor, &kind)?;
             if !kinds.insert(kind.clone()) {
                 return Err(CoreError::Message {
                     message: format!("task kind \"{kind}\" appears more than once in the package"),
@@ -248,15 +248,7 @@ impl BuiltinRegistry {
                     message: format!("installed package operator \"{kind}\" must use a namespace"),
                 });
             }
-            OperatorDescriptor::validate_descriptor_contract(&registration.descriptor)?;
-            if registration.descriptor.schema_version <= 0 {
-                return Err(CoreError::Message {
-                    message: format!(
-                        "operator \"{kind}\" declares schema_version {}; it must be >= 1",
-                        registration.descriptor.schema_version
-                    ),
-                });
-            }
+            Self::validate_descriptor_schema(&registration.descriptor, &kind)?;
             if !kinds.insert(kind.clone()) {
                 return Err(CoreError::Message {
                     message: format!("task kind \"{kind}\" appears more than once in the package"),
@@ -274,15 +266,7 @@ impl BuiltinRegistry {
                     message: format!("installed package operator \"{kind}\" must use a namespace"),
                 });
             }
-            OperatorDescriptor::validate_descriptor_contract(&entry.descriptor)?;
-            if entry.descriptor.schema_version <= 0 {
-                return Err(CoreError::Message {
-                    message: format!(
-                        "operator \"{kind}\" declares schema_version {}; it must be >= 1",
-                        entry.descriptor.schema_version
-                    ),
-                });
-            }
+            Self::validate_descriptor_schema(&entry.descriptor, &kind)?;
             if !kinds.insert(kind.clone()) {
                 return Err(CoreError::Message {
                     message: format!("task kind \"{kind}\" appears more than once in the package"),
@@ -410,15 +394,7 @@ impl BuiltinRegistry {
                 message: format!("custom task kind \"{kind}\" must use a vendor namespace"),
             });
         }
-        OperatorDescriptor::validate_descriptor_contract(&registration.descriptor)?;
-        if registration.descriptor.schema_version <= 0 {
-            return Err(CoreError::Message {
-                message: format!(
-                    "operator \"{kind}\" declares schema_version {}; it must be >= 1",
-                    registration.descriptor.schema_version
-                ),
-            });
-        }
+        Self::validate_descriptor_schema(&registration.descriptor, &kind)?;
 
         let mut by_kind = self.by_kind.write().map_err(|_| CoreError::Message {
             message: "registry lock poisoned".into(),
@@ -480,15 +456,7 @@ impl BuiltinRegistry {
                     message: format!("installed package operator \"{kind}\" must use a namespace"),
                 });
             }
-            OperatorDescriptor::validate_descriptor_contract(&entry.descriptor)?;
-            if entry.descriptor.schema_version <= 0 {
-                return Err(CoreError::Message {
-                    message: format!(
-                        "operator \"{kind}\" declares schema_version {}; it must be >= 1",
-                        entry.descriptor.schema_version
-                    ),
-                });
-            }
+            Self::validate_descriptor_schema(&entry.descriptor, &kind)?;
             if !kinds.insert(kind.clone()) {
                 return Err(CoreError::Message {
                     message: format!("task kind \"{kind}\" appears more than once in the package"),
@@ -549,15 +517,7 @@ impl BuiltinRegistry {
                 message: format!("custom task kind \"{kind}\" must use a vendor namespace"),
             });
         }
-        OperatorDescriptor::validate_descriptor_contract(&entry.descriptor)?;
-        if entry.descriptor.schema_version <= 0 {
-            return Err(CoreError::Message {
-                message: format!(
-                    "operator \"{kind}\" declares schema_version {}; it must be >= 1",
-                    entry.descriptor.schema_version
-                ),
-            });
-        }
+        Self::validate_descriptor_schema(&entry.descriptor, &kind)?;
 
         let mut by_kind = self.by_kind.write().map_err(|_| CoreError::Message {
             message: "registry lock poisoned".into(),
@@ -608,15 +568,7 @@ impl BuiltinRegistry {
                 message: format!("custom task kind \"{kind}\" must use a vendor namespace"),
             });
         }
-        OperatorDescriptor::validate_descriptor_contract(&registration.descriptor)?;
-        if registration.descriptor.schema_version <= 0 {
-            return Err(CoreError::Message {
-                message: format!(
-                    "operator \"{kind}\" declares schema_version {}; it must be >= 1",
-                    registration.descriptor.schema_version
-                ),
-            });
-        }
+        Self::validate_descriptor_schema(&registration.descriptor, &kind)?;
         let mut by_kind = self.by_kind.write().map_err(|_| CoreError::Message {
             message: "registry lock poisoned".into(),
         })?;

@@ -208,7 +208,7 @@ impl TransitionKernel {
             terminal_status: node_status.to_string(),
             error_message: completion.error.unwrap_or_default(),
             matched_trigger_rule_index: completion.matched_trigger_rule_index,
-            matched_trigger: completion.matched_trigger,
+            matched_trigger: completion.matched_trigger.into(),
             failure: None,
             cause: None,
             error: None,

@@ -31,6 +31,8 @@ use flektor_contracts::ports::DEFAULT_VISIBILITY_QUERY_PAGE_SIZE;
 use futures::{Stream, StreamExt};
 use serde::Deserialize;
 use std::convert::Infallible;
+use std::future::Future;
+use std::marker::PhantomData;
 use std::sync::Arc;
 use tonic::Status;
 
@@ -80,54 +82,145 @@ pub fn control_router(host: Arc<dyn ControlHost>, discovery: ControlDiscovery) -
         .with_state(state)
 }
 
+struct RestControlRoute<Request, Response> {
+    types: PhantomData<fn(Request) -> Response>,
+}
+
+impl<Request, Response> RestControlRoute<Request, Response> {
+    const fn new() -> Self {
+        Self { types: PhantomData }
+    }
+
+    async fn handle<Call, CallFuture>(
+        &self,
+        state: ControlHttpState,
+        headers: HeaderMap,
+        request: Request,
+        call: Call,
+    ) -> Result<Json<Response>, RestError>
+    where
+        Request: Send + 'static,
+        Response: serde::Serialize + Send + 'static,
+        Call: FnOnce(Arc<dyn ControlHost>, ControlRequestContext, Request) -> CallFuture,
+        CallFuture: Future<Output = Result<Response, RestError>> + Send,
+    {
+        let response = call(state.host, rest_context(&headers), request).await?;
+        Ok(Json(response))
+    }
+}
+
+macro_rules! define_rest_control_routes {
+    ($( $handler:ident => ($request:ty, $response:ty, $call:expr); )*) => {
+        $(
+            async fn $handler(
+                State(state): State<ControlHttpState>,
+                headers: HeaderMap,
+                Json(request): Json<$request>,
+            ) -> Result<Json<$response>, RestError> {
+                RestControlRoute::<$request, $response>::new()
+                    .handle(state, headers, request, $call)
+                    .await
+            }
+        )*
+    };
+}
+
+define_rest_control_routes! {
+    rest_info => (pb::ControlInfoRequest, pb::ControlInfoResponse, |host, context, request| async move {
+        let scope = scope_from(request.scope).map_err(RestError::from)?;
+        host.info(context, scope).await.map_err(RestError::from)
+    });
+    rest_list_executions => (pb::ListExecutionsRequest, pb::ListExecutionsResponse, |host, context, request| async move {
+        let request = validate_list_request(request, host.max_control_page_size()).map_err(RestError::from)?;
+        host.list_executions(context, request).await.map_err(RestError::from)
+    });
+    rest_query_executions => (pb::QueryExecutionsRequest, pb::QueryExecutionsResponse, |host, context, mut request| async move {
+        normalize_visibility_query_request(&mut request)?;
+        host.query_executions(context, request).await.map_err(RestError::from)
+    });
+    rest_count_executions => (pb::CountExecutionsRequest, pb::CountExecutionsResponse, |host, context, request| async move {
+        host.count_executions(context, request).await.map_err(RestError::from)
+    });
+    rest_query_archive => (pb::QueryArchiveRequest, pb::QueryArchiveResponse, |host, context, request| async move {
+        let request = validate_archive_query_request(request).map_err(RestError::from)?;
+        host.query_archive(context, request).await.map_err(RestError::from)
+    });
+    rest_get_archived_execution => (pb::GetArchivedExecutionRequest, pb::GetArchivedExecutionResponse, |host, context, request| async move {
+        let request = validate_archived_execution_request(request).map_err(RestError::from)?;
+        host.get_archived_execution(context, request).await.map_err(RestError::from)
+    });
+    rest_restore_archive => (pb::RestoreArchiveRequest, pb::RestoreArchiveResponse, |host, context, request| async move {
+        let request = validate_restore_archive_request(request).map_err(RestError::from)?;
+        host.restore_archive(context, request).await.map_err(RestError::from)
+    });
+    rest_get_execution => (pb::GetExecutionRequest, pb::ExecutionDetail, |host, context, request| async move {
+        let scope = scope_from(request.scope).map_err(RestError::from)?;
+        let execution = execution_from(request.execution).map_err(RestError::from)?;
+        host.get_execution(context, scope, execution).await.map_err(RestError::from)
+    });
+    rest_list_timeline => (pb::ListTimelineRequest, pb::ListTimelineResponse, |host, context, request| async move {
+        let request = validate_timeline_request(request, host.max_control_page_size()).map_err(RestError::from)?;
+        host.list_timeline(context, request).await.map_err(RestError::from)
+    });
+    rest_start_execution => (pb::StartExecutionRequest, pb::StartExecutionResponse, |host, context, request| async move {
+        let request = validate_start_execution_request(request, host.max_request_bytes()).map_err(RestError::from)?;
+        host.start_execution(context, request).await.map_err(RestError::from)
+    });
+    rest_start_node_test => (pb::StartNodeTestRequest, pb::StartNodeTestResponse, |host, context, request| async move {
+        let request = validate_start_node_test_request(request, host.max_request_bytes()).map_err(RestError::from)?;
+        host.start_node_test(context, request).await.map_err(RestError::from)
+    });
+    rest_publish_event => (pb::PublishEventRequest, pb::PublishEventResponse, |host, context, request| async move {
+        let request = validate_publish_event_request(request).map_err(RestError::from)?;
+        host.publish_event(context, request).await.map_err(RestError::from)
+    });
+    rest_submit_control => (pb::SubmitControlRequest, pb::CommandReceipt, |host, context, request| async move {
+        let request = control_request_from(request).map_err(RestError::from)?;
+        host.submit_control(context, request).await.map_err(RestError::from)
+    });
+    rest_get_receipt => (pb::GetControlReceiptRequest, pb::CommandReceipt, |host, context, request| async move {
+        let scope = scope_from(request.scope).map_err(RestError::from)?;
+        let execution = execution_from(request.execution).map_err(RestError::from)?;
+        if request.command_id.trim().is_empty() {
+            return Err(RestError::invalid("command_id is required"));
+        }
+        host.get_control_receipt(context, scope, execution, request.command_id).await.map_err(RestError::from)
+    });
+    rest_export_replay => (pb::ExportReplayRequest, pb::ExportReplayResponse, |host, context, request| async move {
+        let scope = scope_from(request.scope).map_err(RestError::from)?;
+        let execution = execution_from(request.execution).map_err(RestError::from)?;
+        host.export_replay(context, scope, execution).await.map_err(RestError::from)
+    });
+    rest_preview_restart => (pb::PreviewRestartRequest, pb::PreviewRestartResponse, |host, context, request| async move {
+        scope_from(request.scope.clone()).map_err(RestError::from)?;
+        execution_from(request.execution.clone()).map_err(RestError::from)?;
+        host.preview_restart(context, request).await.map_err(RestError::from)
+    });
+    rest_send_signal => (pb::SendSignalRequest, pb::SignalReceipt, |host, context, request| async move {
+        host.send_signal(context, request).await.map_err(RestError::from)
+    });
+    rest_settle_promise => (pb::SettlePromiseRequest, pb::SettlePromiseResponse, |host, context, request| async move {
+        host.settle_promise(context, request).await.map_err(RestError::from)
+    });
+    rest_get_promise => (pb::GetPromiseRequest, pb::GetPromiseResponse, |host, context, request| async move {
+        host.get_promise(context, request).await.map_err(RestError::from)
+    });
+    rest_query_execution => (pb::QueryExecutionRequest, pb::QueryResponse, |host, context, request| async move {
+        host.query_execution(context, request).await.map_err(RestError::from)
+    });
+    rest_submit_update => (pb::SubmitUpdateRequest, pb::UpdateReceipt, |host, context, request| async move {
+        host.submit_update(context, request).await.map_err(RestError::from)
+    });
+    rest_get_update_result => (pb::GetUpdateResultRequest, pb::UpdateResultResponse, |host, context, request| async move {
+        host.get_update_result(context, request).await.map_err(RestError::from)
+    });
+    rest_repin_execution => (pb::RepinExecutionRequest, pb::CommandReceipt, |host, context, request| async move {
+        host.repin_execution(context, request).await.map_err(RestError::from)
+    });
+}
+
 async fn rest_discovery(State(state): State<ControlHttpState>) -> Json<ControlDiscovery> {
     Json(state.discovery)
-}
-
-async fn rest_info(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::ControlInfoRequest>,
-) -> Result<Json<pb::ControlInfoResponse>, RestError> {
-    let scope = scope_from(request.scope).map_err(RestError::from)?;
-    Ok(Json(
-        state
-            .host
-            .info(rest_context(&headers), scope)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_list_executions(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::ListExecutionsRequest>,
-) -> Result<Json<pb::ListExecutionsResponse>, RestError> {
-    let request = validate_list_request(request, state.host.max_control_page_size())
-        .map_err(RestError::from)?;
-    Ok(Json(
-        state
-            .host
-            .list_executions(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_query_executions(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(mut request): Json<pb::QueryExecutionsRequest>,
-) -> Result<Json<pb::QueryExecutionsResponse>, RestError> {
-    normalize_visibility_query_request(&mut request)?;
-    Ok(Json(
-        state
-            .host
-            .query_executions(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
 }
 
 fn normalize_visibility_query_request(
@@ -142,308 +235,6 @@ fn normalize_visibility_query_request(
         )));
     }
     Ok(())
-}
-
-async fn rest_count_executions(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::CountExecutionsRequest>,
-) -> Result<Json<pb::CountExecutionsResponse>, RestError> {
-    Ok(Json(
-        state
-            .host
-            .count_executions(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_query_archive(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::QueryArchiveRequest>,
-) -> Result<Json<pb::QueryArchiveResponse>, RestError> {
-    let request = validate_archive_query_request(request).map_err(RestError::from)?;
-    Ok(Json(
-        state
-            .host
-            .query_archive(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_get_archived_execution(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::GetArchivedExecutionRequest>,
-) -> Result<Json<pb::GetArchivedExecutionResponse>, RestError> {
-    let request = validate_archived_execution_request(request).map_err(RestError::from)?;
-    Ok(Json(
-        state
-            .host
-            .get_archived_execution(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_restore_archive(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::RestoreArchiveRequest>,
-) -> Result<Json<pb::RestoreArchiveResponse>, RestError> {
-    let request = validate_restore_archive_request(request).map_err(RestError::from)?;
-    Ok(Json(
-        state
-            .host
-            .restore_archive(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_get_execution(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::GetExecutionRequest>,
-) -> Result<Json<pb::ExecutionDetail>, RestError> {
-    let scope = scope_from(request.scope).map_err(RestError::from)?;
-    let execution = execution_from(request.execution).map_err(RestError::from)?;
-    Ok(Json(
-        state
-            .host
-            .get_execution(rest_context(&headers), scope, execution)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_list_timeline(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::ListTimelineRequest>,
-) -> Result<Json<pb::ListTimelineResponse>, RestError> {
-    let request = validate_timeline_request(request, state.host.max_control_page_size())
-        .map_err(RestError::from)?;
-    Ok(Json(
-        state
-            .host
-            .list_timeline(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_start_execution(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::StartExecutionRequest>,
-) -> Result<Json<pb::StartExecutionResponse>, RestError> {
-    let request = validate_start_execution_request(request, state.host.max_request_bytes())
-        .map_err(RestError::from)?;
-    Ok(Json(
-        state
-            .host
-            .start_execution(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_start_node_test(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::StartNodeTestRequest>,
-) -> Result<Json<pb::StartNodeTestResponse>, RestError> {
-    let request = validate_start_node_test_request(request, state.host.max_request_bytes())
-        .map_err(RestError::from)?;
-    Ok(Json(
-        state
-            .host
-            .start_node_test(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_publish_event(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::PublishEventRequest>,
-) -> Result<Json<pb::PublishEventResponse>, RestError> {
-    let request = validate_publish_event_request(request).map_err(RestError::from)?;
-    Ok(Json(
-        state
-            .host
-            .publish_event(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_send_signal(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::SendSignalRequest>,
-) -> Result<Json<pb::SignalReceipt>, RestError> {
-    Ok(Json(
-        state
-            .host
-            .send_signal(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_settle_promise(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::SettlePromiseRequest>,
-) -> Result<Json<pb::SettlePromiseResponse>, RestError> {
-    Ok(Json(
-        state
-            .host
-            .settle_promise(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_get_promise(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::GetPromiseRequest>,
-) -> Result<Json<pb::GetPromiseResponse>, RestError> {
-    Ok(Json(
-        state
-            .host
-            .get_promise(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_query_execution(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::QueryExecutionRequest>,
-) -> Result<Json<pb::QueryResponse>, RestError> {
-    Ok(Json(
-        state
-            .host
-            .query_execution(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_submit_update(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::SubmitUpdateRequest>,
-) -> Result<Json<pb::UpdateReceipt>, RestError> {
-    Ok(Json(
-        state
-            .host
-            .submit_update(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_get_update_result(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::GetUpdateResultRequest>,
-) -> Result<Json<pb::UpdateResultResponse>, RestError> {
-    Ok(Json(
-        state
-            .host
-            .get_update_result(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_submit_control(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::SubmitControlRequest>,
-) -> Result<Json<pb::CommandReceipt>, RestError> {
-    let request = control_request_from(request).map_err(RestError::from)?;
-    Ok(Json(
-        state
-            .host
-            .submit_control(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_get_receipt(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::GetControlReceiptRequest>,
-) -> Result<Json<pb::CommandReceipt>, RestError> {
-    let scope = scope_from(request.scope).map_err(RestError::from)?;
-    let execution = execution_from(request.execution).map_err(RestError::from)?;
-    if request.command_id.trim().is_empty() {
-        return Err(RestError::invalid("command_id is required"));
-    }
-    Ok(Json(
-        state
-            .host
-            .get_control_receipt(rest_context(&headers), scope, execution, request.command_id)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_repin_execution(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::RepinExecutionRequest>,
-) -> Result<Json<pb::CommandReceipt>, RestError> {
-    Ok(Json(
-        state
-            .host
-            .repin_execution(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_export_replay(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::ExportReplayRequest>,
-) -> Result<Json<pb::ExportReplayResponse>, RestError> {
-    let scope = scope_from(request.scope).map_err(RestError::from)?;
-    let execution = execution_from(request.execution).map_err(RestError::from)?;
-    Ok(Json(
-        state
-            .host
-            .export_replay(rest_context(&headers), scope, execution)
-            .await
-            .map_err(RestError::from)?,
-    ))
-}
-
-async fn rest_preview_restart(
-    State(state): State<ControlHttpState>,
-    headers: HeaderMap,
-    Json(request): Json<pb::PreviewRestartRequest>,
-) -> Result<Json<pb::PreviewRestartResponse>, RestError> {
-    scope_from(request.scope.clone()).map_err(RestError::from)?;
-    execution_from(request.execution.clone()).map_err(RestError::from)?;
-    Ok(Json(
-        state
-            .host
-            .preview_restart(rest_context(&headers), request)
-            .await
-            .map_err(RestError::from)?,
-    ))
 }
 
 #[derive(Deserialize)]

@@ -5,23 +5,30 @@ use serde_json::{Map, Value};
 use crate::{Env, EvaluationBudget, ExprError, ExpressionResolver, JsonValue, OperatorId};
 use flektor_contracts::domain::utils::{MAX_ARRAY_ITEMS, MAX_DEPTH};
 
+struct ObjectInput<'a> {
+    id: OperatorId,
+    raw: &'a Value,
+    budget: &'a EvaluationBudget,
+}
+
 pub(super) fn evaluate(
     id: OperatorId,
     raw: &Value,
     budget: &mut EvaluationBudget,
 ) -> Result<Value, ExprError> {
+    let input = ObjectInput { id, raw, budget };
     match id {
-        OperatorId::Omit => omit(raw, budget),
-        OperatorId::Set => set(raw, budget),
-        OperatorId::MergeDeep => merge_deep(raw, budget),
-        OperatorId::Rename => rename(raw, budget),
+        OperatorId::Omit => omit(&input),
+        OperatorId::Set => set(&input),
+        OperatorId::MergeDeep => merge_deep(&input),
+        OperatorId::Rename => rename(&input),
         OperatorId::FlattenObject => evaluate_unary(id, unary_value(raw)?, budget),
         OperatorId::Unflatten => evaluate_unary(id, unary_value(raw)?, budget),
         OperatorId::Diff | OperatorId::Default | OperatorId::Xor => {
             let (left, right) = pair(raw)?;
             evaluate_pair(id, left, right, budget)
         }
-        OperatorId::Switch => switch(raw, budget),
+        OperatorId::Switch => switch(&input),
         _ => Err(ExprError::UnknownOperator {
             operator: id.name().to_string(),
         }),
@@ -211,7 +218,9 @@ pub(crate) fn mapping_values(
     Ok(Value::Object(output))
 }
 
-fn omit(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
+fn omit(args: &ObjectInput<'_>) -> Result<Value, ExprError> {
+    let raw = args.raw;
+    let budget = args.budget;
     let object = raw
         .as_object()
         .ok_or_else(|| ExprError::msg("$omit requires an object"))?;
@@ -219,7 +228,7 @@ fn omit(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
         .get("from")
         .and_then(Value::as_object)
         .ok_or_else(|| ExprError::msg("$omit from must be an object"))?;
-    check_object_bounds(source, OperatorId::Omit, 0)?;
+    check_object_bounds(source, args.id, 0)?;
     let keys = string_set(object.get("keys"))?;
     let output: Map<String, Value> = source
         .iter()
@@ -227,12 +236,14 @@ fn omit(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
         .map(|(key, value)| (key.clone(), value.clone()))
         .collect();
     let result = Value::Object(output);
-    check_json_bounds(&result, OperatorId::Omit, 0)?;
+    check_json_bounds(&result, args.id, 0)?;
     budget.ensure_output_size(&result)?;
     Ok(result)
 }
 
-fn set(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
+fn set(args: &ObjectInput<'_>) -> Result<Value, ExprError> {
+    let raw = args.raw;
+    let budget = args.budget;
     let object = raw
         .as_object()
         .ok_or_else(|| ExprError::msg("$set requires an object"))?;
@@ -240,7 +251,7 @@ fn set(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
         .get("from")
         .and_then(Value::as_object)
         .ok_or_else(|| ExprError::msg("$set from must be an object"))?;
-    check_object_bounds(source, OperatorId::Set, 0)?;
+    check_object_bounds(source, args.id, 0)?;
     let path = object
         .get("path")
         .and_then(Value::as_str)
@@ -252,11 +263,11 @@ fn set(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
     let value = object
         .get("value")
         .ok_or_else(|| ExprError::msg("$set requires value"))?;
-    check_json_bounds(value, OperatorId::Set, 0)?;
+    check_json_bounds(value, args.id, 0)?;
     let mut output = source.clone();
     set_nested(&mut output, &segments, value.clone())?;
     let result = Value::Object(output);
-    check_json_bounds(&result, OperatorId::Set, 0)?;
+    check_json_bounds(&result, args.id, 0)?;
     budget.ensure_output_size(&result)?;
     Ok(result)
 }
@@ -282,7 +293,9 @@ fn set_nested(
     set_nested(child, rest, value)
 }
 
-fn merge_deep(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
+fn merge_deep(args: &ObjectInput<'_>) -> Result<Value, ExprError> {
+    let raw = args.raw;
+    let budget = args.budget;
     let values = raw
         .as_array()
         .ok_or_else(|| ExprError::msg("$mergeDeep requires an array"))?;
@@ -293,7 +306,7 @@ fn merge_deep(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError
     }
     let mut output = Map::new();
     for value in values {
-        check_json_bounds(value, OperatorId::MergeDeep, 0)?;
+        check_json_bounds(value, args.id, 0)?;
         let value = value
             .as_object()
             .ok_or_else(|| ExprError::msg("$mergeDeep inputs must be objects"))?;
@@ -307,7 +320,7 @@ fn merge_deep(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError
         }
     }
     let result = Value::Object(output);
-    check_json_bounds(&result, OperatorId::MergeDeep, 0)?;
+    check_json_bounds(&result, args.id, 0)?;
     budget.ensure_output_size(&result)?;
     Ok(result)
 }
@@ -335,7 +348,9 @@ fn merge_objects(
     Ok(())
 }
 
-fn rename(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
+fn rename(args: &ObjectInput<'_>) -> Result<Value, ExprError> {
+    let raw = args.raw;
+    let budget = args.budget;
     let object = raw
         .as_object()
         .ok_or_else(|| ExprError::msg("$rename requires an object"))?;
@@ -343,7 +358,7 @@ fn rename(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
         .get("from")
         .and_then(Value::as_object)
         .ok_or_else(|| ExprError::msg("$rename from must be an object"))?;
-    check_object_bounds(source, OperatorId::Rename, 0)?;
+    check_object_bounds(source, args.id, 0)?;
     let old = object
         .get("oldKey")
         .and_then(Value::as_str)
@@ -360,29 +375,31 @@ fn rename(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
         output.insert(new.to_string(), value);
     }
     let result = Value::Object(output);
-    check_json_bounds(&result, OperatorId::Rename, 0)?;
+    check_json_bounds(&result, args.id, 0)?;
     budget.ensure_output_size(&result)?;
     Ok(result)
 }
 
-fn switch(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
+fn switch(args: &ObjectInput<'_>) -> Result<Value, ExprError> {
+    let raw = args.raw;
+    let budget = args.budget;
     let object = raw
         .as_object()
         .ok_or_else(|| ExprError::msg("$switch requires an object"))?;
     let value = object
         .get("value")
         .ok_or_else(|| ExprError::msg("$switch requires value"))?;
-    check_json_bounds(value, OperatorId::Switch, 0)?;
+    check_json_bounds(value, args.id, 0)?;
     let cases = object
         .get("cases")
         .and_then(Value::as_array)
         .ok_or_else(|| ExprError::msg("$switch cases must be an array"))?;
     for case in cases {
-        check_json_bounds(case, OperatorId::Switch, 0)?;
+        check_json_bounds(case, args.id, 0)?;
     }
     if cases.len() > MAX_ARRAY_ITEMS {
         return Err(ExprError::CollectionTooLarge {
-            operator: "$switch".into(),
+            operator: args.id.name().into(),
             items: cases.len(),
             limit: MAX_ARRAY_ITEMS,
         });
@@ -398,13 +415,13 @@ fn switch(raw: &Value, budget: &EvaluationBudget) -> Result<Value, ExprError> {
             let result = case
                 .get("then")
                 .ok_or_else(|| ExprError::msg("$switch case requires then"))?;
-            check_json_bounds(result, OperatorId::Switch, 0)?;
+            check_json_bounds(result, args.id, 0)?;
             budget.ensure_output_size(result)?;
             return Ok(result.clone());
         }
     }
     let result = object.get("default").cloned().unwrap_or(Value::Null);
-    check_json_bounds(&result, OperatorId::Switch, 0)?;
+    check_json_bounds(&result, args.id, 0)?;
     budget.ensure_output_size(&result)?;
     Ok(result)
 }
@@ -655,7 +672,7 @@ fn pair(raw: &Value) -> Result<(&Value, &Value), ExprError> {
 mod tests {
     use serde_json::json;
 
-    use super::{diff, evaluate_unary};
+    use super::{diff, evaluate, evaluate_unary};
     use crate::{EvaluationBudget, EvaluationLimits, OperatorId};
 
     #[test]
@@ -678,6 +695,56 @@ mod tests {
                 {"op":"replace","path":"/a","value":2},
                 {"op":"add","path":"/b","value":3}
             ])
+        );
+    }
+
+    #[test]
+    fn raw_object_operations_keep_their_operator_specific_results() {
+        let mut budget = EvaluationBudget::new(EvaluationLimits::default()).expect("budget");
+        assert_eq!(
+            evaluate(
+                OperatorId::Omit,
+                &json!({"from":{"a":1,"b":2},"keys":["a"]}),
+                &mut budget,
+            )
+            .expect("omit"),
+            json!({"b":2})
+        );
+        assert_eq!(
+            evaluate(
+                OperatorId::Set,
+                &json!({"from":{"a":{"x":1}},"path":"a.y","value":2}),
+                &mut budget,
+            )
+            .expect("set"),
+            json!({"a":{"x":1,"y":2}})
+        );
+        assert_eq!(
+            evaluate(
+                OperatorId::MergeDeep,
+                &json!([{"a":{"left":1}},{"a":{"right":2}}]),
+                &mut budget,
+            )
+            .expect("merge deep"),
+            json!({"a":{"left":1,"right":2}})
+        );
+        assert_eq!(
+            evaluate(
+                OperatorId::Rename,
+                &json!({"from":{"old":1},"oldKey":"old","newKey":"new"}),
+                &mut budget,
+            )
+            .expect("rename"),
+            json!({"new":1})
+        );
+        assert_eq!(
+            evaluate(
+                OperatorId::Switch,
+                &json!({"value":"yes","cases":[{"when":"yes","then":1}],"default":0}),
+                &mut budget,
+            )
+            .expect("switch"),
+            json!(1)
         );
     }
 }

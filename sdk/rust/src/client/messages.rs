@@ -11,7 +11,7 @@ use super::{
     BatchOperations, ExecutionHandle, ExecutionRef, Executions, FlektorError, MigrationBlocker,
     Scope, Worker, from_value,
 };
-use crate::domain::utils::CanonicalJson;
+use flektor_contracts::domain::utils::CanonicalJson;
 
 const SIGNAL_METHOD: &str = "/flektor.control.v1.ControlService/SendSignal";
 const QUERY_METHOD: &str = "/flektor.control.v1.ControlService/QueryExecution";

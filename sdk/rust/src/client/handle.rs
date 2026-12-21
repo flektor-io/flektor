@@ -1,8 +1,8 @@
 use super::*;
 #[cfg(feature = "protocol")]
-use crate::domain::error;
+use flektor_contracts::domain::error;
 #[cfg(feature = "protocol")]
-use crate::domain::error::ErrorPhase;
+use flektor_contracts::domain::error::ErrorPhase;
 use tokio::time::sleep as TimeSleep;
 
 #[cfg(feature = "protocol")]

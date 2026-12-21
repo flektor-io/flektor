@@ -2,7 +2,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::WorkflowRef;
-use crate::domain::state::FeatureDecisionSnapshot;
+use flektor_contracts::domain::state::FeatureDecisionSnapshot;
 
 use super::{FlektorError, RuntimeProfileSelector, Scope, StartRequest, WorkflowRegistration};
 

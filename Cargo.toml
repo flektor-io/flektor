@@ -218,6 +218,16 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("metrics",
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+redundant_clone = "warn"
+needless_pass_by_value = "warn"
+implicit_clone = "warn"
+assigning_clones = "warn"
+unnecessary_to_owned = "warn"
+inefficient_to_string = "warn"
+large_types_passed_by_value = "warn"
+trivially_copy_pass_by_ref = "warn"
+needless_collect = "warn"
+redundant_allocation = "warn"
 disallowed_methods = "allow"
 disallowed_types = "allow"
 unwrap_used = "warn"

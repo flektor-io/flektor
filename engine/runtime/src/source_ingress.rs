@@ -289,7 +289,7 @@ impl ReferenceEventSource {
         )
     }
 
-    fn ingress_error(error: CoreError) -> IngressError {
+    fn ingress_error(error: &CoreError) -> IngressError {
         match error {
             CoreError::ExecutionConflict
             | CoreError::IdempotencyConflict { .. }
@@ -343,7 +343,7 @@ impl RuntimeEventSource for ReferenceEventSource {
                     .ingress
                     .publish(context, Self::ingress_request(&binding, &envelope, event)?)
                     .await
-                    .map_err(Self::ingress_error)?;
+                    .map_err(|error| Self::ingress_error(&error))?;
                 Ok(IngestReceipt {
                     delivery_id,
                     duplicate: receipt.duplicate,
@@ -370,7 +370,7 @@ impl RuntimeEventSource for ReferenceEventSource {
                 trigger
                     .start(context, &binding, &envelope)
                     .await
-                    .map_err(Self::ingress_error)?;
+                    .map_err(|error| Self::ingress_error(&error))?;
                 if let Some(key) = completed {
                     self.completed
                         .lock()
@@ -381,7 +381,7 @@ impl RuntimeEventSource for ReferenceEventSource {
                     .ingress
                     .publish(context, Self::trigger_marker_request(&binding, &envelope)?)
                     .await
-                    .map_err(Self::ingress_error)?;
+                    .map_err(|error| Self::ingress_error(&error))?;
                 Ok(IngestReceipt {
                     delivery_id,
                     duplicate: marker.duplicate,
@@ -437,7 +437,7 @@ impl RuntimeEventSource for ReferenceEventSource {
                         format!("source-command:{delivery_id}"),
                     )
                     .await
-                    .map_err(Self::ingress_error)?;
+                    .map_err(|error| Self::ingress_error(&error))?;
                 if let Some(key) = completed {
                     self.completed
                         .lock()
@@ -448,7 +448,7 @@ impl RuntimeEventSource for ReferenceEventSource {
                     self.ingress
                         .publish(context, Self::trigger_marker_request(&binding, &envelope)?)
                         .await
-                        .map_err(Self::ingress_error)?
+                        .map_err(|error| Self::ingress_error(&error))?
                         .duplicate
                 } else {
                     false
@@ -544,7 +544,7 @@ mod tests {
         let error = CoreError::ExecutionConflict;
 
         // Act
-        let classified = ReferenceEventSource::ingress_error(error);
+        let classified = ReferenceEventSource::ingress_error(&error);
 
         // Assert
         assert_eq!(classified, IngressError::DigestConflict);
@@ -560,7 +560,7 @@ mod tests {
         };
 
         // Act
-        let classified = ReferenceEventSource::ingress_error(error);
+        let classified = ReferenceEventSource::ingress_error(&error);
 
         // Assert
         assert_eq!(classified, IngressError::DigestConflict);
@@ -572,7 +572,7 @@ mod tests {
         let error = CoreError::MessageIdempotencyConflict;
 
         // Act
-        let classified = ReferenceEventSource::ingress_error(error);
+        let classified = ReferenceEventSource::ingress_error(&error);
 
         // Assert
         assert_eq!(classified, IngressError::DigestConflict);
@@ -586,7 +586,7 @@ mod tests {
         };
 
         // Act
-        let classified = ReferenceEventSource::ingress_error(error);
+        let classified = ReferenceEventSource::ingress_error(&error);
 
         // Assert
         assert_eq!(classified, IngressError::Invalid);

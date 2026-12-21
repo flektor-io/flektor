@@ -14,8 +14,8 @@ use crate::engine::execution::node::{
 use crate::engine::{Engine, schema_mode};
 use crate::execute::retry::AttemptResult;
 use crate::execute::{
-    OutputValidation, SecretDelivery, execute_with_resilience_resolving_with_inputs,
-    lookup_factory, resolve_input_for_attempt,
+    OutputValidation, ResilienceContext, SecretDelivery,
+    execute_with_resilience_resolving_with_inputs, lookup_factory, resolve_input_for_attempt,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -157,11 +157,10 @@ impl Engine {
         let mut persisted_job = job.clone();
         persisted_job.node = JobNodeRef::try_from(node.clone())?;
         drop(prepare_stage);
+        let resilience_context = ResilienceContext::new(&node_context, &node, &runtime);
         let (outcome, attempt, run_err) = execute_with_resilience_resolving_with_inputs(
-            &node_context,
+            &resilience_context,
             factory,
-            &node,
-            &runtime,
             OutputValidation {
                 output_validator,
                 schema_mode: schema_mode(&claimed.metadata),

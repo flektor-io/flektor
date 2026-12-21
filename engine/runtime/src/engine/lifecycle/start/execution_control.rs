@@ -97,7 +97,7 @@ impl Engine {
                     put_subscriptions(&mut next.state, &subs);
                     next.pending_invocations.clear();
                     next.control.cancellation_requested = status == WorkflowStatus::Cancelled;
-                    next.control.cancellation_reason = reason.clone();
+                    next.control.cancellation_reason.clone_from(&reason);
                     next.revision = current.revision + 1;
                     let mut jobs = Vec::new();
                     let mut try_cleanup_started = false;
@@ -329,7 +329,7 @@ impl Engine {
                     }
                     let mut next = current.clone();
                     next.control.pause_requested = true;
-                    next.control.pause_reason = reason.clone();
+                    next.control.pause_reason.clone_from(&reason);
                     for stream_run in next.control.stream_runs.values_mut() {
                         if matches!(
                             stream_run.phase,
@@ -534,7 +534,7 @@ impl Engine {
                             payload: WakePayload {
                                 event_name: None,
                                 correlation_digest: None,
-                                event: wake.payload.clone(),
+                                event: wake.payload,
                                 promise_value: None,
                                 promise_error: None,
                                 ..WakePayload::default()

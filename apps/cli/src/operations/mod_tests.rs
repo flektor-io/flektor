@@ -4,12 +4,11 @@ use crate::operations::{
     HostOffboardingRunningPolicy, HostOrganizationCommand, HostTokenCommand, HostTokenScope,
     OperationError, ResolvedContext, StorageBackendCommand, StorageCommand, StoragePostgresArgs,
     TargetKind, color_enabled, digest_json, parse_json_path, register_changed_workflow,
-    render_name, render_output, require_operational_remote, require_remote_auth,
-    scan_workflow_files,
+    require_operational_remote, require_remote_auth, scan_workflow_files,
 };
 use std::env::temp_dir as EnvTempDir;
 
-use crate::output::{JsonPathToken, OutputFormat};
+use crate::output::{JsonPathToken, OutputFormat, OutputPayload, render};
 
 use clap::Parser;
 use serde_json::json;
@@ -295,7 +294,7 @@ fn extracts_jsonpath_values_deterministically() {
         JsonPathToken::Field("status".into()),
     ]);
 
-    let rendered = render_output(&value, &format, false).expect("jsonpath");
+    let rendered = render(OutputPayload::Value(value), &format, false).expect("jsonpath");
 
     assert_eq!(rendered, "\"running\"");
 }
@@ -304,8 +303,14 @@ fn extracts_jsonpath_values_deterministically() {
 fn name_output_obeys_color_policy() {
     let value = json!({"execution": {"executionId": "execution-1"}, "status": "completed"});
 
-    let plain = render_name(&value, false);
-    let colored = render_name(&value, true);
+    let plain = render(
+        OutputPayload::Value(value.clone()),
+        &OutputFormat::Name,
+        false,
+    )
+    .expect("plain name output");
+    let colored = render(OutputPayload::Value(value), &OutputFormat::Name, true)
+        .expect("colored name output");
 
     assert!(!plain.contains('\u{1b}'));
     assert!(colored.contains("\u{1b}[32mcompleted\u{1b}[0m"));
@@ -389,7 +394,7 @@ fn ephemeral_run_result_renders_terminal_status() {
     });
 
     assert_eq!(
-        render_name(&value, false),
+        render(OutputPayload::Value(value), &OutputFormat::Name, false).expect("name output"),
         "EXECUTION_ID\tSTATUS\nexecution-1\tsucceeded"
     );
 }

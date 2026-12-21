@@ -203,7 +203,7 @@ fn control_step_outcomes_expose_errors_and_outputs_by_variant() {
     };
 
     // Act
-    let complete = control_step_output(RunOutcome::Complete(output.clone()));
+    let complete = control_step_output(RunOutcome::Complete(output));
     let suspended = control_step_output(RunOutcome::Suspend(SuspendRequest::Timer {
         duration: Duration::from_secs(1),
     }));
@@ -809,7 +809,7 @@ fn control_node_resolution_covers_body_compensation_and_resume_phases() {
         &state,
         &ControlWake {
             index: 9,
-            ..body_wake.clone()
+            ..body_wake
         },
     );
     let missing_compensation = control_node_for(

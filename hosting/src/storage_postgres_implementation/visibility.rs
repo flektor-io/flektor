@@ -407,6 +407,14 @@ impl PostgresVisibilityIndexer {
         Ok(Self { storage, options })
     }
 
+    fn validate_scope(scope: &ProductScope) -> Result<(), PostgresStorageError> {
+        scope
+            .validate()
+            .map_err(|_| PostgresStorageError::InvalidOption {
+                name: "visibility scope",
+            })
+    }
+
     /// Wraps this indexer in a Host-managed background resource.
     pub fn resource(
         &self,
@@ -530,11 +538,7 @@ impl PostgresVisibilityIndexer {
         enabled: bool,
         now: DateTime<Utc>,
     ) -> Result<(), PostgresStorageError> {
-        scope
-            .validate()
-            .map_err(|_| PostgresStorageError::InvalidOption {
-                name: "visibility scope",
-            })?;
+        Self::validate_scope(scope)?;
         let lag_threshold_ms =
             i64::try_from(self.options.lag_threshold.as_millis()).map_err(|_| {
                 PostgresStorageError::InvalidOption {
@@ -586,11 +590,7 @@ impl PostgresVisibilityIndexer {
         schema: &VisibilitySchema,
         now: DateTime<Utc>,
     ) -> Result<(), PostgresStorageError> {
-        scope
-            .validate()
-            .map_err(|_| PostgresStorageError::InvalidOption {
-                name: "visibility scope",
-            })?;
+        Self::validate_scope(scope)?;
         schema.validate_with_options(&self.options)?;
         if workflow_id.trim().is_empty() || workflow_id.trim() != workflow_id {
             return Err(PostgresStorageError::InvalidOption {
@@ -829,11 +829,7 @@ impl PostgresVisibilityIndexer {
         now: DateTime<Utc>,
         lease: Option<Duration>,
     ) -> Result<Option<VisibilityUpdateLease>, PostgresStorageError> {
-        scope
-            .validate()
-            .map_err(|_| PostgresStorageError::InvalidOption {
-                name: "visibility scope",
-            })?;
+        Self::validate_scope(scope)?;
         if owner.trim().is_empty() || owner.trim() != owner || owner.len() > 128 {
             return Err(PostgresStorageError::InvalidOption {
                 name: "visibility lease owner",
@@ -1129,11 +1125,7 @@ impl PostgresVisibilityIndexer {
                 name: "visibility rebuild batch",
             });
         }
-        scope
-            .validate()
-            .map_err(|_| PostgresStorageError::InvalidOption {
-                name: "visibility scope",
-            })?;
+        Self::validate_scope(scope)?;
         let candidate_limit = limit.min(MAX_VISIBILITY_BATCH);
         let rows = sqlx::query(
             "SELECT executions.execution_id, executions.run_id,

@@ -1,9 +1,12 @@
 # RFC CQ-1: Runtime memory ownership
 
 **Status:** in progress. WP0 and WP1 are recorded, WP1b is closed as not adopted, WP2
-(`nodes`, `state`, and `variables`) is implemented, and WP4's cloned-`Value` removals pass the
-runtime unit suite; its required B39 after measurement is pending. WP3 phases 1, 3, and 4 and WP5
-to WP6 remain open. See [Measurements](#measurements).
+(`nodes`, `state`, and `variables`) and WP4 (borrowed `Value` deserialization) are implemented.
+WP4's same-machine B39 before/after measurement is recorded; it showed no material allocation
+change. WP3 phases 2 and 4 already exist in the baseline; phases 1 and 3 remain open. WP5's Runtime
+ownership audit found no safe internal candidates after the lints passed. WP6's dynamic-dispatch
+audit found two public trait candidates whose API snapshot gate is blocked on this Windows
+worktree. See [Measurements](#measurements).
 
 **Owners:** `engine/host-api` (`ExecutionView`, identifier newtypes, error types), `engine/runtime`
 (commit loop, transition closures, control and stream commands), `hosting` (storage adapters that
@@ -44,10 +47,10 @@ field, or stable error code:
 | WP0 | Baseline measurements | evidence only | none |
 | WP1 | Stop copying the owned view on the completion path (done) | −9 % to −12 % allocated blocks and −8 % to −9 % bytes on B39 (measured) | none (internal) |
 | WP1b | Mutate the owned snapshot in other transition closures instead of cloning it (closed; not adopted) | no allocation reduction in the B39 gate workload | none (internal) |
-| WP2 | Copy-on-write `nodes`, `state`, and `variables` in `ExecutionView` (done) | store loads −57 % and end to end −13 % at 320 nodes; allocated bytes −2 % to −6 % (measured) | public type change (D1 accepted); serialization unchanged |
-| WP3 | `Arc<str>`-backed identifier newtypes | identifier clones stop allocating | medium: canonical forms, public API |
-| WP4 | Deserialize from `&Value` instead of a cloned `Value` | runtime implementation passes; B39 after measurement pending | none |
-| WP5 | Borrowing signatures and static error text in internal types | fewer allocations on read-only paths | low (internal only) |
+| WP2 | Copy-on-write `nodes`, `state`, `variables`, and `TimelineEntry::matched_trigger` (done) | at 320 nodes versus WP1: store loads −57 %, allocated bytes −28 %, blocks −34 %, and end to end −21 % (measured) | public type change (D1 accepted); serialization unchanged |
+| WP3 | `Arc<str>`-backed identifier newtypes | phases 2 and 4 already in baseline; phases 1 and 3 remain | medium: canonical forms, public API |
+| WP4 | Deserialize from `&Value` instead of a cloned `Value` | implementation complete; B39 showed no material allocation change | none |
+| WP5 | Borrowing signatures and static error text in internal types | closed; no eligible internal candidates after audit | low (internal only) |
 | WP6 | Native `async fn` in traits that are never used as `dyn` | removes one boxed future per call | low |
 
 ## Motivation
@@ -204,10 +207,16 @@ loads cost more than the transition itself. Because `Timeline` and node outputs 
   its existing copy through `(*view.variables).clone()`.
 - `kv_state` stays owned: it uses a dedicated serde module, and it is empty in B39.
 
-The measured effect is below the estimate for allocated bytes (see [Measurements](#measurements)):
-the copies that WP2 removes were not the main allocation source. The remaining source, about 9 MB
-per node at 320 nodes, is not identified yet; the transition stage barely changed, which points at
-the reducer or the kernel building large structures of their own.
+The measured effect of these fields was below the estimate for allocated bytes (see
+[Measurements](#measurements)): they were not the main allocation source.
+
+Timeline follow-up: an allocation probe on a real 319-node B39 view located the main source.
+`Timeline::push` calls `Arc::make_mut` on the whole entry vector, so a push on a timeline that the
+store or the transition base still shares copies every entry: 4.3 MB and 26,041 blocks for 638
+entries. Each entry's `matched_trigger` map accounted for 87 % of those bytes and 96 % of those
+blocks. `TimelineEntry::matched_trigger` now uses `CopyOnWrite<JsonMap>`, which reduces a full
+timeline copy to about 0.44 MB and 956 blocks. The remaining entry fields and the whole-vector copy
+on push are a candidate for a later change (for example, shared entries).
 
 ### WP3: shared identifier newtypes
 
@@ -244,6 +253,11 @@ Phasing, one commit per identifier:
 The existing `String`-backed newtypes (`EntityKey`, `IdempotencyKey`, `DefinitionDigest`, and
 others) move to `Arc<str>` only where WP0 shows that they are cloned on a hot path.
 
+Source audit: `InvocationId` and the public `ExecutionId`, `RunId`, `NodeId`, `DefinitionHash`, and
+`TransitionId` already use `Arc<str>` in the baseline. Their constructors validate input and expose
+`TryFrom` plus `AsRef<str>`; an infallible `From<String>` would bypass that validation. Phases 2 and
+4 need no source change. Phase 3's runtime maps still use `String` keys.
+
 Protobuf mapping: generated protobuf types keep `String`. Conversion happens at the transport
 boundary, as AGENTS.md requires.
 
@@ -255,7 +269,8 @@ fixture. Its measured loop calls only `stream_credits` and `validate_window_sequ
 exercise the runtime control or stream closures that the phase would change. Adding internal
 wrappers without a measured path would not establish the expected allocation reduction. Resume this
 phase when a benchmark covers those closures and records a same-machine before/after comparison.
-Continue with `InvocationId`, which is exercised by the B39 decision workload.
+Phase 2 (`InvocationId`) is already Arc-backed in the baseline, so it needs no source change; B39
+continues to provide evidence that the identifier is exercised on the decision path.
 
 ### WP4: deserialize from a borrowed `Value`
 
@@ -267,8 +282,8 @@ Implementation: runtime production call sites now deserialize borrowed flow-cont
 stream configuration and windows, control wake records, node definitions, asset pins, pending-gate
 records, simulation suites, and tenant operator allow-sets. The remaining `from_value(...clone())`
 matches under `engine/runtime/src` are test code. `cargo test --locked -p flektor-runtime --lib`
-passed 1,220 tests with one ignored. B39's after measurement is pending: the release benchmark
-build was stopped with about 20 GiB free, and no after measurement was collected.
+passed 1,220 tests with one ignored. The B39 before/after comparison is recorded under
+[Measurements](#measurements): it did not show a material allocation change or regression.
 
 ### WP5: borrowing signatures and static error text
 
@@ -331,14 +346,15 @@ For each WP:
 | ID | Decision | Recommendation |
 | --- | --- | --- |
 | D1 | Accept a source-breaking change to `ExecutionView` field types if it is exposed publicly | Accept before 1.0 if the public API baseline exposes it; otherwise not needed |
-| D2 | Expose `Arc<str>` identifier newtypes in the public SDK API | Accept, with `From<String>`, `From<&str>`, and `AsRef<str>` impls for migration |
+| D2 | Expose `Arc<str>` identifier newtypes in the public SDK API | Already satisfied by the baseline; retain fallible `TryFrom` to preserve constructor validation |
 | D3 | Change public error message fields to `Cow<'static, str>` | Defer; internal types first |
 
 ## Measurements
 
 ### Method
 
-All numbers come from the B39 `decision_stages` lane of `decision_workflow_benchmark`, built with
+The WP0, WP1, and WP2 numbers below come from the B39 `decision_stages` lane of
+`decision_workflow_benchmark`, built with
 `--release --features decision-workflow,stage-metrics,alloc-count`, with the same environment as
 `./scripts/check.sh perf-gates` (10,240 response bytes, 50 samples, 5 warmup executions, one
 round), on the owner's M5 MacBook. Workload digests are identical between runs.
@@ -381,8 +397,66 @@ Baseline: WP1 (`315414f7c`). Same method and machine; workload digests identical
 | 320 | 20,424,088 → 19,278,246 (−5.6 %) | 3,191.0 MB → 3,014.4 MB (−5.5 %) | 748.2 ms → 653.5 ms (−12.7 %) | 544 ms → 232 ms |
 
 The transition stage went from 459 ms to 445 ms at 320 nodes. DHAT profiling of this lane did not
-finish within 15 minutes, even at 80 nodes, so the next step uses stage-scoped allocation counters
-instead.
+finish within 15 minutes, even at 80 nodes, so the timeline follow-up used a counting allocator on
+a captured view instead.
+
+### WP2 timeline follow-up result
+
+Baseline: WP2 fields (`25cd39f77`). Same method and machine; workload digests identical. The last
+column compares with the WP0 baseline.
+
+| Nodes | Blocks per execution | Bytes per execution | p50 end to end | Bytes versus WP0 |
+| ---: | --- | --- | --- | --- |
+| 40 | 701,894 → 615,160 (−12.4 %) | 131.0 MB → 120.4 MB (−8.1 %) | 78.6 ms → 76.2 ms | −18.7 % |
+| 80 | 1,976,666 → 1,555,873 (−21.3 %) | 339.8 MB → 288.9 MB (−15.0 %) | 150.6 ms → 146.7 ms | −25.8 % |
+| 160 | 6,010,461 → 4,370,134 (−27.3 %) | 966.2 MB → 767.7 MB (−20.5 %) | 307.7 ms → 301.5 ms | −31.3 % |
+| 320 | 19,278,246 → 13,428,039 (−30.3 %) | 3,014.4 MB → 2,296.6 MB (−23.8 %) | 653.5 ms → 594.0 ms | −34.0 % |
+
+At 320 nodes the transition stage went from 445 ms to 347 ms, and p50 end to end is 24 % below
+the WP0 baseline (781.7 ms).
+
+### WP4 result
+
+The before capture used clean commit `eba8ab1` and the after capture used clean commit `a7568b7`,
+on the same Windows 11 Pro x86_64 machine with Rust 1.100.1. Both used 10,240 response bytes, 50
+samples, 5 warmup executions, rate 25, and 1 ms simulated HTTP latency, and the same workload
+digest for each node count. The release binary was built once per commit and run directly for all
+four cells. Raw reports are kept under the ignored
+`target/profiling/cq1-wp4-{before,after}-*.json` paths.
+
+| Nodes | Blocks per execution | Bytes per execution | p50 end to end |
+| ---: | ---: | ---: | ---: |
+| 40 | 703,493 → 703,153 (−0.05 %) | 131.3 MB → 131.3 MB (−0.03 %) | 111.3 ms → 110.1 ms |
+| 80 | 1,957,785 → 1,967,344 (+0.49 %) | 338.2 MB → 339.0 MB (+0.26 %) | 218.1 ms → 219.4 ms |
+| 160 | 5,891,604 → 5,918,011 (+0.45 %) | 957.3 MB → 959.7 MB (+0.25 %) | 394.4 ms → 392.9 ms |
+| 320 | 18,749,978 → 18,767,500 (+0.09 %) | 2,981.2 MB → 2,981.8 MB (+0.02 %) | 1,098.9 ms → 1,081.2 ms |
+
+The block and byte changes range from −0.05 % to +0.49 % and −0.03 % to +0.26 % respectively;
+the gate did not show a material allocation effect. The before and after workload digests match in
+all four cells, and both reports identify their commit as clean.
+
+### WP5 result
+
+The Runtime all-target Clippy audit passes with `needless_pass_by_value` denied, so no internal
+read-only `String` or `Vec<T>` parameters remain for this work package. The remaining owned reason
+fields are public command values, serialized restart and backlog results, or data moved into durable
+transitions. Changing those fields to `Cow` would alter public or persisted Rust types. WP5 is closed
+without a source change; reopen it only if a new internal allocation site is identified.
+
+### WP6 — dynamic-dispatch audit; public API gate blocked
+
+The runtime's `SourceTriggerPort`, `SnapshotSource`, `SnapshotArtifactStore`, and
+`ToolArtifactSource` are used through trait objects, so their `#[async_trait]` adapters remain.
+`InvocationPort` and `ExecutionCommandPort` under `durable::store` have no in-tree dynamic use, but
+the public Runtime facade re-exports that module. Replacing their boxed futures with native async
+trait futures changes published trait signatures, so no source change was made without the required
+API snapshot comparison.
+
+The API wrapper could not run because the available Bash entry point rejects the repository's CRLF
+script and WSL denies its compatibility-mode launch. Direct `cargo-public-api 0.52.0` output on
+Windows Rust 1.100.1 differs from the committed snapshots in target-generated `Arc` and auto-trait
+entries, and only Windows and Wasm Rust targets are installed. The WP6 API gate remains unverified
+locally.
 
 ### WP1b decision: not adopted
 

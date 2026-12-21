@@ -222,7 +222,10 @@ fn spec(kind: Operation, input: Value) -> NodeDefinition {
     NodeDefinition {
         id: "control".into(),
         operation: kind,
-        input: input.as_object().cloned().unwrap_or_default(),
+        input: match input {
+            Value::Object(input) => input,
+            _ => Default::default(),
+        },
         ..Default::default()
     }
 }

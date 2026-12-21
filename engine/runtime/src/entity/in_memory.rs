@@ -274,7 +274,7 @@ impl EntityStorePort for InMemoryEntityStore {
         if state.revision != mutation.expected_revision {
             return Err(CoreError::EntityConflict);
         }
-        state.state = mutation.state.clone();
+        state.state.clone_from(&mutation.state);
         state.revision = state.revision.saturating_add(1);
         state.updated_at = now;
         Ok(EntityCommit {
@@ -565,7 +565,7 @@ impl EntityInboxPort for InMemoryEntityInbox {
                 identifier: completion.command_id,
             });
         }
-        state.state = completion.mutation.state.clone();
+        state.state.clone_from(&completion.mutation.state);
         state.revision = state.revision.saturating_add(1);
         state.updated_at = now;
         let revision = state.revision;

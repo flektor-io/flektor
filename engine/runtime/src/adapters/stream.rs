@@ -556,7 +556,7 @@ mod tests {
                 byte_size: content.len() as u64,
                 content_type: "application/vnd.flektor.snapshot+json".into(),
                 format: "snapshot_json".into(),
-                schema_fingerprint: fingerprint.clone(),
+                schema_fingerprint: fingerprint,
                 partitions: ArtifactPartitions {
                     count: 1,
                     manifest_digest: ArtifactScope::content_hash(b"manifest"),
@@ -699,6 +699,10 @@ mod tests {
             Ok(Box::pin(stream::iter([Ok(bytes)])))
         }
 
+        #[expect(
+            clippy::needless_collect,
+            reason = "The returned stream must own chunks after the local byte buffer is dropped"
+        )]
         async fn open_read_bounded(
             &self,
             _context: &NodeContext,
@@ -719,6 +723,10 @@ mod tests {
             )))
         }
 
+        #[expect(
+            clippy::needless_collect,
+            reason = "The returned stream must own chunks after the local byte buffer is dropped"
+        )]
         async fn open_read_range(
             &self,
             _context: &NodeContext,

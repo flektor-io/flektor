@@ -225,10 +225,7 @@ struct FlakySink {
 #[async_trait::async_trait]
 impl RuntimeEventSink for FlakySink {
     async fn emit(&self, _context: &NodeContext, event: RuntimeEvent) -> Result<(), CoreError> {
-        self.seen
-            .lock()
-            .expect("sink lock")
-            .push(event.event_id.clone());
+        self.seen.lock().expect("sink lock").push(event.event_id);
         if self
             .failures
             .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {

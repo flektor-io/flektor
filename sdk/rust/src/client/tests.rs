@@ -27,27 +27,27 @@ mod tests {
     #[cfg(feature = "protocol")]
     use crate::client::{FlektorError, FlektorTransportError, MAX_EVENT_FRAME_BYTES};
     #[cfg(feature = "runtime")]
-    use crate::contracts::ports::{
-        EngineMembershipConfig, EngineMembershipPort, PersistenceCapabilities,
-    };
-    #[cfg(feature = "runtime")]
-    use crate::core_runtime::execution::SystemClock;
-    #[cfg(feature = "runtime")]
-    use crate::core_runtime::local::volatile::{
-        VolatileExecutionStore, VolatileJobQueue, VolatileStateStore,
-    };
-    #[cfg(feature = "protocol")]
-    use crate::domain::error::{ErrorPhase, FlektorError as DomainError};
-    #[cfg(feature = "protocol")]
-    use crate::domain::state::FeatureDecisionSnapshot;
-    #[cfg(feature = "runtime")]
     use crate::host::HostComposition;
     #[cfg(feature = "protocol")]
     use crate::runtime::{RegistryEviction, WorkflowRegistryLimits};
     #[cfg(feature = "protocol")]
     use base64::{Engine as _, engine::general_purpose::STANDARD};
+    #[cfg(feature = "protocol")]
+    use flektor_contracts::domain::error::{ErrorPhase, FlektorError as DomainError};
+    #[cfg(feature = "protocol")]
+    use flektor_contracts::domain::state::FeatureDecisionSnapshot;
+    #[cfg(feature = "runtime")]
+    use flektor_contracts::ports::{
+        EngineMembershipConfig, EngineMembershipPort, PersistenceCapabilities,
+    };
     #[cfg(feature = "runtime")]
     use flektor_host::host::{AdapterBundle, PersistenceBundle, QueueBundle};
+    #[cfg(feature = "runtime")]
+    use flektor_runtime::execution::SystemClock;
+    #[cfg(feature = "runtime")]
+    use flektor_runtime::local::volatile::{
+        VolatileExecutionStore, VolatileJobQueue, VolatileStateStore,
+    };
     #[cfg(feature = "protocol")]
     use futures::{StreamExt, pin_mut};
     #[cfg(feature = "protocol")]

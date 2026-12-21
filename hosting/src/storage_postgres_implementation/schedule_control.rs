@@ -14,7 +14,7 @@ use flektor_contracts::ports::{
 };
 use serde_json::Value;
 use sqlx::postgres::PgRow as PostgresPgRow;
-use sqlx::{Row, types::Json};
+use sqlx::{Postgres, Row, Transaction, types::Json};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -35,6 +35,14 @@ impl PostgresScheduleControlStore {
     #[must_use]
     pub fn new(storage: PostgresStorage) -> Self {
         Self { storage }
+    }
+
+    async fn begin_transaction(&self) -> Result<Transaction<'_, Postgres>, CoreError> {
+        self.storage
+            .pool()
+            .begin()
+            .await
+            .map_err(PostgresStorage::core_sqlx)
     }
 
     fn validate_schedule_id(schedule_id: &str) -> Result<(), CoreError> {
@@ -375,12 +383,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
         now: DateTime<Utc>,
     ) -> Result<ScheduleWriteReceipt, CoreError> {
         Self::validate_request(&request)?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         for identity in [
             Self::lock_identity(&request.scope, "command", &request.command_id)?,
             Self::lock_identity(&request.scope, "schedule", &request.schedule_id)?,
@@ -532,12 +535,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
             ScheduleOccurrenceCommandKind::Trigger { trigger_id } => Some(trigger_id.as_str()),
             ScheduleOccurrenceCommandKind::Backfill => None,
         };
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         if is_backfill {
             let capacity_identity = Self::lock_identity(&request.scope, "backfill-capacity", "")?;
             sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
@@ -1052,12 +1050,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
         organization_id: &str,
     ) -> Result<usize, CoreError> {
         Component::validate(organization_id, "organization_id")?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         sqlx::query(
             "SELECT schedule_id FROM flektor_workflow_schedules
              WHERE organization_id = $1 ORDER BY project_id, environment, schedule_id
@@ -1149,12 +1142,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                 .ok_or_else(|| CoreError::InvalidCommand {
                     reason: "schedule lease is invalid".into(),
                 })?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         let schedule_row = sqlx::query(
             "SELECT organization_id, project_id, environment, schedule_id, workflow_id,
                     target_kind, target_value, spec_json, revision, status, next_run_at,
@@ -1389,12 +1377,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                 .ok_or_else(|| CoreError::InvalidCommand {
                     reason: "schedule lease is invalid".into(),
                 })?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         let mut leases = Vec::with_capacity(limit.min(16));
         while leases.len() < limit {
             let row = sqlx::query(
@@ -1755,12 +1738,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
             ScheduleOccurrenceDisposition::Buffered => ("buffered", None, None, None),
         };
         let token = i64::try_from(lease.fencing_token).map_err(|_| CoreError::InvalidFencing)?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         let updated = sqlx::query(
             "UPDATE flektor_workflow_schedule_occurrences
              SET status = $7, skip_reason = $8, execution_id = $9, run_id = $10,
@@ -1843,12 +1821,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
         lease.schedule.scope.validate()?;
         Self::validate_schedule_id(&lease.schedule.schedule_id)?;
         let token = i64::try_from(lease.fencing_token).map_err(|_| CoreError::InvalidFencing)?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         let admission_deferred = sqlx::query_scalar::<_, bool>(
             "SELECT admission_deferred
              FROM flektor_workflow_schedule_occurrences
@@ -1924,12 +1897,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
         lease.schedule.scope.validate()?;
         Self::validate_schedule_id(&lease.schedule.schedule_id)?;
         let token = i64::try_from(lease.fencing_token).map_err(|_| CoreError::InvalidFencing)?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         let released = sqlx::query(
             "UPDATE flektor_workflow_schedule_occurrences
              SET claim_owner = NULL, lease_expires_at = NULL, updated_at = clock_timestamp()

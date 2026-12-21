@@ -5,12 +5,12 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
-use crate::contracts::ports::{PersistenceCapabilities, RuntimePort, RuntimePortSet};
-use crate::domain::error::CoreError;
 use crate::host::ResourceLifecycle;
-#[cfg(feature = "plugin-manager")]
-use crate::plugin_manager::{ComponentHostProfileId, ComponentHostProfileSelection};
+use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::ports::{PersistenceCapabilities, RuntimePort, RuntimePortSet};
 use flektor_host::host::AdapterBundle;
+#[cfg(feature = "plugin-manager")]
+use flektor_host::plugin_manager::{ComponentHostProfileId, ComponentHostProfileSelection};
 
 /// Versioned Host profile supported by the Rust composition API.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -696,18 +696,18 @@ mod tests {
     use async_trait::async_trait;
 
     use crate::adapters::engine_membership::InMemoryEngineMembership;
-    use crate::contracts::ports::PersistenceCapabilities;
-    use crate::contracts::ports::{
+    use crate::host::{HostComposition, HostCompositionError, HostPort, ResourceLifecycle};
+    use flektor_contracts::domain::error::CoreError;
+    use flektor_contracts::ports::PersistenceCapabilities;
+    use flektor_contracts::ports::{
         EngineMembershipConfig, EngineMembershipPort, ExecutionStore, JobConsumer, JobQueue,
         RuntimePort, RuntimePortSet, RuntimePorts,
     };
-    use crate::core_runtime::execution::SystemClock;
-    use crate::core_runtime::local::volatile::{VolatileExecutionStore, VolatileJobQueue};
-    use crate::domain::error::CoreError;
-    use crate::host::{HostComposition, HostCompositionError, HostPort, ResourceLifecycle};
-    #[cfg(feature = "plugin-manager")]
-    use crate::plugin_manager::{ComponentHostProfileId, ComponentHostProfileSelection};
     use flektor_host::host::{AdapterBundle, PersistenceBundle, QueueBundle};
+    #[cfg(feature = "plugin-manager")]
+    use flektor_host::plugin_manager::{ComponentHostProfileId, ComponentHostProfileSelection};
+    use flektor_runtime::execution::SystemClock;
+    use flektor_runtime::local::volatile::{VolatileExecutionStore, VolatileJobQueue};
 
     use super::{
         AdapterConformanceEvidence, AdapterConformanceScenario, HostProfile, HostProfileSelection,

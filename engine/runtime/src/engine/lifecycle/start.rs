@@ -394,7 +394,7 @@ impl Engine {
                 .or_else(|| current.definition.hooks.get(HookMoment::Exit));
             if let Some(hook) = hook {
                 let (job, invocation_id) = self.hook_job_for(
-                    HookJobScope {
+                    &HookJobScope {
                         execution: &current.execution,
                         generation: current.generation,
                         definition_hash: &current.definition_hash,

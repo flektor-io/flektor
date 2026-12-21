@@ -5,15 +5,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use thiserror::Error;
 
 use crate::client::FlektorError;
-use crate::contracts::ports::EgressAuthorizer;
-use crate::engine_api::WorkflowExtension;
 use crate::host::HostProfileSelection;
 #[cfg(feature = "metrics")]
 use crate::host::ObservabilityBundle;
 use crate::host::host_profile::{HostProfile, ProfileAdapters, ProfileError, ProfileProvider};
 use crate::plugins::api::{CapabilityProvider, ConnectorPackage, OperatorError};
+use flektor_contracts::ports::EgressAuthorizer;
 #[cfg(feature = "metrics")]
 use flektor_contracts::telemetry::{DropReason, SinkKind, TelemetryDrops};
+use flektor_core::engine_api::WorkflowExtension;
 use flektor_host::CapabilityBinding;
 use flektor_host::host::AdapterBundle;
 use serde_json::Value;
@@ -434,21 +434,21 @@ mod tests {
     use url::Url;
 
     use crate::client::FlektorError;
-    use crate::contracts::domain::workflow::WorkflowRegistration;
-    use crate::contracts::ports::{
-        AuthorizedUrl, EgressAuthorizer, EgressError, EgressRequest, ExecutionStore, JobConsumer,
-        JobQueue, WorkerActivationPort,
-    };
-    use crate::core_runtime::local::volatile::{VolatileExecutionStore, VolatileJobQueue};
-    use crate::engine_api::{
-        WorkflowArtifactRef, WorkflowCommandBatch, WorkflowExecutionContext, WorkflowExecutor,
-        WorkflowExtension, WorkflowOwnerKey, WorkflowRegistrer,
-    };
     use crate::host::host_profile::{
         HostProfile, HostProfileSelection, ProfileAdapters, ProfileError,
     };
     use flektor_contracts::domain::error::CoreError;
+    use flektor_contracts::domain::workflow::WorkflowRegistration;
+    use flektor_contracts::ports::{
+        AuthorizedUrl, EgressAuthorizer, EgressError, EgressRequest, ExecutionStore, JobConsumer,
+        JobQueue, WorkerActivationPort,
+    };
+    use flektor_core::engine_api::{
+        WorkflowArtifactRef, WorkflowCommandBatch, WorkflowExecutionContext, WorkflowExecutor,
+        WorkflowExtension, WorkflowOwnerKey, WorkflowRegistrer,
+    };
     use flektor_host::host::{AdapterBundle, PersistenceBundle, QueueBundle};
+    use flektor_runtime::local::volatile::{VolatileExecutionStore, VolatileJobQueue};
 
     use super::{ConnectorProviderContext, HostComposition, HostCompositionError, StorageMode};
 

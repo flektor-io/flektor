@@ -124,12 +124,8 @@ impl ShardedExecutionViews {
 
     /// Stores `view` charged at `payload_bytes` and returns the bytes charged for the view it
     /// replaced, or zero when the entry was empty.
-    pub(super) fn insert(
-        &self,
-        execution: ExecutionRef,
-        view: ExecutionView,
-        payload_bytes: usize,
-    ) -> usize {
+    pub(super) fn insert(&self, view: ExecutionView, payload_bytes: usize) -> usize {
+        let execution = view.execution.clone();
         self.with_accounted_entry(&execution, true, |stored, mut accounted| {
             let previous = if stored.replace(view).is_some() {
                 accounted.bytes()

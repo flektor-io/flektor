@@ -157,7 +157,7 @@ impl JobControl for RemoteDeliveryControl {
             context,
             "jobControl",
             "ack",
-            json!([job_control_wire(self.delivery_id.clone())]),
+            json!([job_control_wire(&self.delivery_id)]),
         )
         .await
     }
@@ -174,7 +174,7 @@ impl JobControl for RemoteDeliveryControl {
             "jobControl",
             "retry",
             json!([
-                job_control_wire(self.delivery_id.clone()),
+                job_control_wire(&self.delivery_id),
                 error.to_string(),
                 delay.as_millis()
             ]),
@@ -191,7 +191,7 @@ impl JobControl for RemoteJobPort {
             context,
             "jobControl",
             "ack",
-            json!([job_control_wire(self.delivery_id(context))]),
+            json!([job_control_wire(&self.delivery_id(context))]),
         )
         .await
     }
@@ -208,7 +208,7 @@ impl JobControl for RemoteJobPort {
             "jobControl",
             "retry",
             json!([
-                job_control_wire(self.delivery_id(context)),
+                job_control_wire(&self.delivery_id(context)),
                 error.to_string(),
                 delay.as_millis()
             ]),

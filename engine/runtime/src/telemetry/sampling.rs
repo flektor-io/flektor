@@ -184,7 +184,7 @@ impl SamplingState {
         let trace_id = context.execution.trace_context().traceparent.trace_id();
         let key = SamplingCacheKey {
             execution: context.execution.execution.clone(),
-            trace_id: trace_id.to_owned(),
+            trace_id: trace_id.clone(),
             rate_basis_points,
             config_generation,
         };

@@ -51,12 +51,13 @@ use crate::engine::wiring::{
     ExecutionPins, ExecutionRef, ExecutionView, HookMoment, HydrationSession, Idempotency,
     IdempotencyKey, InvocationTarget, Job, JobKind, NORMALIZED_SCHEMA_VERSION, NodeContext,
     REDACTION_PLAN_CACHE_CAPACITY, Registry, RuntimePorts, RuntimeProfileBinding, SchemaMode,
-    SubscriptionKind, TestIdGen, Utc, WorkflowDocument, WorkflowStatus, artifact_refs_in_snapshot,
-    attach_artifact_provenance, blob_ref_from_map, build_start_timeline, collect_artifact_refs,
-    collect_artifact_refs_in_map, derive_keyless_execution_id, derive_start_identity,
-    invalid_input_error, json_depth, materialize_output_value, materialize_output_value_cached,
-    offload_output_value, redaction_plan_for, referenced_blob_nodes, schema_mode,
-    subscription_from, validate_hydration_policy, validate_keys_only_hydration, view_has_blob_refs,
+    StartMetadataContext, SubscriptionKind, TestIdGen, Utc, WorkflowDocument, WorkflowStatus,
+    artifact_refs_in_snapshot, attach_artifact_provenance, blob_ref_from_map, build_start_timeline,
+    collect_artifact_refs, collect_artifact_refs_in_map, derive_keyless_execution_id,
+    derive_start_identity, invalid_input_error, json_depth, materialize_output_value,
+    materialize_output_value_cached, offload_output_value, redaction_plan_for,
+    referenced_blob_nodes, schema_mode, subscription_from, validate_hydration_policy,
+    validate_keys_only_hydration, view_has_blob_refs,
 };
 use flektor_contracts::domain::deployment::{
     DeploymentBuild, DeploymentId, RolloutDecision, RolloutPolicyRecord, SetRolloutPolicyRequest,
@@ -836,7 +837,7 @@ fn invalid_input_error_preserves_pointer_rule_and_detail() {
     };
 
     // Act
-    let error = invalid_input_error(violation);
+    let error = invalid_input_error(&violation);
 
     // Assert
     let details = match error {
@@ -3689,31 +3690,31 @@ fn start_identity_and_metadata_cover_idempotent_explicit_and_budgeted_starts() {
         &None,
     )
     .expect("idempotent identity");
-    let (metadata, metadata_execution) = Engine::finalize_start_metadata(
-        &StartOptions::default(),
-        "generated",
-        &definition,
-        None,
-        &NodeContext::new(),
-        &DecisionBudgetConfig::default(),
-        MAX_TIMER_MS,
-        Utc::now(),
-    )
+    let (metadata, metadata_execution) = Engine::finalize_start_metadata(&StartMetadataContext {
+        options: &StartOptions::default(),
+        id: "generated",
+        definition: &definition,
+        profile_binding: None,
+        context: &NodeContext::new(),
+        budget: &DecisionBudgetConfig::default(),
+        max_timer_ms: MAX_TIMER_MS,
+        start_at: &Utc::now(),
+    })
     .expect("metadata");
-    let (idempotent_metadata, _) = Engine::finalize_start_metadata(
-        &StartOptions {
+    let (idempotent_metadata, _) = Engine::finalize_start_metadata(&StartMetadataContext {
+        options: &StartOptions {
             execution: Some(explicit.clone()),
             idempotency: Idempotency::Key(IdempotencyKey::new("request-1").expect("key")),
             ..StartOptions::default()
         },
-        &idempotent,
-        &definition,
-        None,
-        &NodeContext::new(),
-        &DecisionBudgetConfig::default(),
-        MAX_TIMER_MS,
-        Utc::now(),
-    )
+        id: &idempotent,
+        definition: &definition,
+        profile_binding: None,
+        context: &NodeContext::new(),
+        budget: &DecisionBudgetConfig::default(),
+        max_timer_ms: MAX_TIMER_MS,
+        start_at: &Utc::now(),
+    })
     .expect("idempotent metadata");
 
     // Assert
@@ -3750,16 +3751,16 @@ fn start_timeout_can_only_shorten_the_declared_workflow_timeout() {
         ..StartOptions::default()
     };
 
-    let (metadata, _) = Engine::finalize_start_metadata(
-        &shortened,
-        "execution",
-        &definition,
-        None,
-        &NodeContext::new(),
-        &DecisionBudgetConfig::default(),
-        MAX_TIMER_MS,
-        start_at,
-    )
+    let (metadata, _) = Engine::finalize_start_metadata(&StartMetadataContext {
+        options: &shortened,
+        id: "execution",
+        definition: &definition,
+        profile_binding: None,
+        context: &NodeContext::new(),
+        budget: &DecisionBudgetConfig::default(),
+        max_timer_ms: MAX_TIMER_MS,
+        start_at: &start_at,
+    })
     .expect("shortened workflow timeout");
     assert_eq!(
         metadata.workflow_timeout_at,
@@ -3771,30 +3772,30 @@ fn start_timeout_can_only_shorten_the_declared_workflow_timeout() {
         ..StartOptions::default()
     };
     assert!(matches!(
-        Engine::finalize_start_metadata(
-            &extended,
-            "execution",
-            &definition,
-            None,
-            &NodeContext::new(),
-            &DecisionBudgetConfig::default(),
-            MAX_TIMER_MS,
-            start_at,
-        ),
+        Engine::finalize_start_metadata(&StartMetadataContext {
+            options: &extended,
+            id: "execution",
+            definition: &definition,
+            profile_binding: None,
+            context: &NodeContext::new(),
+            budget: &DecisionBudgetConfig::default(),
+            max_timer_ms: MAX_TIMER_MS,
+            start_at: &start_at,
+        }),
         Err(CoreError::InvalidCommand { .. })
     ));
 
     assert!(matches!(
-        Engine::finalize_start_metadata(
-            &StartOptions::default(),
-            "execution",
-            &definition,
-            None,
-            &NodeContext::new(),
-            &DecisionBudgetConfig::default(),
-            30_000,
-            start_at,
-        ),
+        Engine::finalize_start_metadata(&StartMetadataContext {
+            options: &StartOptions::default(),
+            id: "execution",
+            definition: &definition,
+            profile_binding: None,
+            context: &NodeContext::new(),
+            budget: &DecisionBudgetConfig::default(),
+            max_timer_ms: 30_000,
+            start_at: &start_at,
+        }),
         Err(CoreError::InvalidCommand { .. })
     ));
 }
@@ -4157,10 +4158,10 @@ async fn keyless_engine_starts_reuse_the_deterministic_execution_and_queue_once(
     let input = JsonMap::from_iter([(String::from("value"), json!(42))]);
     let preview = engine
         .preview_keyless_start_execution_id(
-            document.clone(),
+            &document,
             input.clone(),
-            JsonMap::new(),
-            Default::default(),
+            &JsonMap::new(),
+            &Default::default(),
         )
         .expect("preview keyless identity");
     // Act
@@ -5092,7 +5093,7 @@ fn engine_membership_uses_each_composed_identity_options() {
                 planner: Default::default(),
             },
             WorkflowExtensionRegistry::default(),
-            identity,
+            &identity,
         )
         .unwrap()
     };

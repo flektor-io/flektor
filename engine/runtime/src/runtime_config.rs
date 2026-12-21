@@ -572,7 +572,7 @@ impl ResolvedSnapshot {
             .map_err(|error| ConfigResolutionError::contract(Self::contract_error(error)))?;
         let requested =
             Self::decode(&Value::Object(source.values)).map_err(ConfigResolutionError::schema)?;
-        Self::validate(&requested).map_err(ConfigResolutionError::validation)?;
+        Self::validate(&requested).map_err(|error| ConfigResolutionError::validation(&error))?;
         let mut values = Self::encode(&requested)?;
         let requested_values = values.clone();
         let pending_restart = active.map_or_else(Vec::new, |active| {
@@ -583,7 +583,8 @@ impl ResolvedSnapshot {
         } else {
             let effective = Self::decode(&Value::Object(values.clone()))
                 .map_err(ConfigResolutionError::schema)?;
-            Self::validate(&effective).map_err(ConfigResolutionError::validation)?;
+            Self::validate(&effective)
+                .map_err(|error| ConfigResolutionError::validation(&error))?;
             effective
         };
         Ok(Self {
@@ -748,7 +749,7 @@ struct ConfigResolutionError {
 }
 
 impl ConfigResolutionError {
-    fn validation(error: RuntimeConfigError) -> Self {
+    fn validation(error: &RuntimeConfigError) -> Self {
         let code = if matches!(&error, RuntimeConfigError::OutOfRange { .. }) {
             "OUT_OF_RANGE"
         } else {

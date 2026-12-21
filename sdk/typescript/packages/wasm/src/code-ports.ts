@@ -1,8 +1,14 @@
 import type { CodePortCallContext } from '@flektor-io/code';
-import { isJsonValue, type JsonValue } from '@flektor-io/types';
+import type { JsonValue } from '@flektor-io/types';
 import type { WasmVmSession } from './vm.js';
 import { WasmCodePortStreamRouter } from './code-port-streams.js';
 import type { WasmPortCallback, WasmPortStreamCommand } from './types.js';
+import {
+  encodePortValue,
+  isRecord,
+  parsePortCall,
+  type PortCall,
+} from './code-port-utils.js';
 
 export type WasmCodePortActivationContext = Omit<
   CodePortCallContext,
@@ -24,12 +30,6 @@ export type WasmCodePortBridge = {
     request: WasmCodePortRequest,
     signal: AbortSignal,
   ): AsyncIterable<JsonValue>;
-};
-
-type PortCall = {
-  readonly port: string;
-  readonly operation: string;
-  readonly args: readonly JsonValue[];
 };
 
 export class WasmCodePortRouter {
@@ -154,26 +154,6 @@ export class WasmCodePortRouter {
   }
 
   private encode(value: unknown): Uint8Array {
-    return this.encoder.encode(JSON.stringify(value));
+    return encodePortValue(this.encoder, value);
   }
-}
-
-function parsePortCall(value: unknown): PortCall | undefined {
-  if (
-    !isRecord(value) ||
-    typeof value.port !== 'string' ||
-    typeof value.operation !== 'string' ||
-    !Array.isArray(value.args) ||
-    !value.args.every(isJsonValue)
-  )
-    return undefined;
-  return {
-    port: value.port,
-    operation: value.operation,
-    args: value.args,
-  };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

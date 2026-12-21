@@ -6,6 +6,18 @@
 //! implementations.
 
 #![deny(clippy::disallowed_methods)]
+#![deny(
+    clippy::redundant_clone,
+    clippy::needless_pass_by_value,
+    clippy::implicit_clone,
+    clippy::assigning_clones,
+    clippy::unnecessary_to_owned,
+    clippy::inefficient_to_string,
+    clippy::large_types_passed_by_value,
+    clippy::trivially_copy_pass_by_ref,
+    clippy::needless_collect,
+    clippy::redundant_allocation
+)]
 
 pub(crate) use flektor_contracts as contracts;
 pub(crate) use flektor_core::application;

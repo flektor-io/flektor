@@ -389,7 +389,7 @@ fn append_wake_failure(
     let updated = snapshot.timeline.update_last(
         |entry| entry.kind == EventKind::NodeFinished && entry.node_id == job.node.id.as_ref(),
         |entry| {
-            entry.error_message = error_message.to_owned();
+            error_message.clone_into(&mut entry.error_message);
             entry.failure = Some(failure.clone());
             entry.error = Some(ErrorEvent::from_failure(&failure, 1));
             entry.attribution = Some(attribution.clone());

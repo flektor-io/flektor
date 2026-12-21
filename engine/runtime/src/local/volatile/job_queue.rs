@@ -709,9 +709,9 @@ impl VolatileStartQueueReservation {
         mut self,
         context: &NodeContext,
         jobs: Vec<Job>,
-        payload_bytes: JobPayloadBytes,
+        payload_bytes: &JobPayloadBytes,
     ) {
-        self.commit_with_budget(context, jobs, &payload_bytes);
+        self.commit_with_budget(context, jobs, payload_bytes);
     }
 
     fn commit_with_budget(

@@ -109,6 +109,6 @@ impl RuntimeProfilePort for RemoteRuntimeProfilePort {
             json!([binding]),
         )
         .await?;
-        decode_resolved_secrets(value)
+        decode_resolved_secrets(&value)
     }
 }

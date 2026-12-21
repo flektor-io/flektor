@@ -5,7 +5,6 @@ use std::mem::take as MemTake;
 
 use super::{NodeTracePolicy, WorkflowCircuitBreakerPolicy, WorkflowTracePolicy};
 use crate::authoring::{AuthoringValidationOptions, DeferBuildError};
-use crate::json_schema::{SchemaLimits, SchemaValidator};
 #[cfg(feature = "testing")]
 use crate::testing::TestSession;
 use crate::{
@@ -13,6 +12,7 @@ use crate::{
     DeferSpec, DeferTarget, EdgeErrorFilter, HostOptions, MetricsPolicy, NodeHandle, Span,
     ValidationLevel, Workflow, WorkflowBuilder, all, any,
 };
+use flektor_plugin_sdk::json_schema::{SchemaLimits, SchemaValidator};
 use flektor_runtime::composition::internal::{
     AuthoringFlowControl, BreakpointMode, CachePolicy, Capability, CircuitBreakerPolicy,
     CompletionPolicy, ConcurrencyControl, ConcurrencyScope, OnBudgetExhausted, OnFailure,
@@ -25,8 +25,8 @@ use serde_json::{Value, from_str, from_value, json};
 use crate::authoring::DiagnosticSeverity;
 use crate::authoring::Trace;
 use crate::authoring_semantic;
-use crate::contracts::ports::{EffectClass, EffectDeclaration};
 use crate::host::LimitSet;
+use flektor_contracts::ports::{EffectClass, EffectDeclaration};
 use flektor_runtime::composition::internal::PathSegment;
 
 fn catalog_with(names: &[&str]) -> OperationCatalog {

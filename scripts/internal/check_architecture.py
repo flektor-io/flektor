@@ -96,6 +96,7 @@ TEST_TARGET_ALLOW_ATTRIBUTE = re.compile(
     r"(?=[^\]]*clippy::(?:unwrap_used|expect_used))[^\]]*\]"
 )
 EXPECT_USAGE_INVENTORY_PATH = REPOSITORY_ROOT / "scripts/internal/expect-usage-inventory.json"
+FREE_FUNCTION_INVENTORY_PATH = REPOSITORY_ROOT / "scripts/internal/free-function-inventory.json"
 SLEEP_ALLOWLIST_PATH = REPOSITORY_ROOT / "scripts/config/sleep-allowlist.json"
 EXPECT_CALL = re.compile(r"\.(expect(?:_err)?|unwrap(?:_err)?)\s*\(")
 EXPECT_ATTRIBUTE = re.compile(
@@ -107,6 +108,31 @@ RUST_FUNCTION = re.compile(
     r"(?:(?:async|unsafe|const|extern(?:\s+\"[^\"]*\")?)\s+)*"
     r"fn\s+([A-Za-z_][A-Za-z0-9_]*)\b"
 )
+FREE_FUNCTION = re.compile(
+    r"(?m)^\s*(?:(?:pub(?:\([^)]*\))?)\s+)?"
+    r"(?:(?:async|unsafe|const|extern(?:\s+\"[^\"]*\")?)\s+)*"
+    r"fn\s+([A-Za-z_][A-Za-z0-9_]*)\b"
+)
+ITEM_SCOPE_HEADER = re.compile(
+    r"^\s*(?:(?:pub(?:\([^)]*\))?)\s+)?(?:unsafe\s+)?"
+    r"(?P<kind>impl|trait|mod)\b(?:\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*))?"
+)
+CFG_TEST_ATTRIBUTE = re.compile(r"#\s*\[\s*cfg\s*\([^\]]*\btest\b[^\]]*\)\s*\]", re.DOTALL)
+SERDE_ATTRIBUTE_START = re.compile(r"#\s*\[\s*serde\s*\(")
+SERDE_CALLBACK = re.compile(
+    r"\b(?P<kind>default|with|serialize_with|deserialize_with)\s*=\s*\"(?P<path>[^\"]+)\""
+)
+CFG_TEST_MODULE_FILE = re.compile(
+    r"#\s*\[\s*cfg\s*\([^\]]*\btest\b[^\]]*\)\s*\]\s*"
+    r"(?:(?:pub(?:\([^)]*\))?)\s+)?mod\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*;"
+)
+CONST_CONTEXT_ITEM = re.compile(
+    r"\b(?:const|static)\s+(?:mut\s+)?[A-Za-z_][A-Za-z0-9_]*\s*:\s*[^;=]*="
+    r"(?P<expression>[^;]+);",
+    re.DOTALL,
+)
+CALL_NAME = re.compile(r"(?:\b[A-Za-z_][A-Za-z0-9_]*::)*\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+FREE_FUNCTION_ALLOWLIST_KEY = re.compile(r".+:\d+::[A-Za-z_][A-Za-z0-9_]*\Z")
 MASK_RAW_STRING_START = re.compile(r'(?:br|cr|r)(#*)"')
 CODE_RAW_STRING_START = re.compile(r'(?:b)?r(#+)?"')
 CHARACTER_LITERAL = re.compile(r"'(?:\\.|[^\\'])'")
@@ -953,6 +979,262 @@ def unsafe_owner_guard_violations(sources: dict[str, str]) -> list[str]:
     return violations
 
 
+def free_function_definitions(
+    source: str, relative_path: str = ""
+) -> list[tuple[str, bool, str, str, int, tuple[str, ...]]]:
+    """Return module-level Rust function definitions, their constness, attributes, and signature."""
+    code = rust_production_code(source)
+    definitions: list[tuple[str, bool, str, str, int, tuple[str, ...]]] = []
+    scopes: list[tuple[str, str | None]] = []
+    pending_scope: tuple[str, str | None] | None = None
+    source_module = source_module_path(relative_path)
+    offset = 0
+
+    for line in code.splitlines(keepends=True):
+        function = FREE_FUNCTION.match(line)
+        current_scope = scopes[-1][0] if scopes else "module"
+        body = False
+        if function is not None:
+            tail = code[offset + function.end() :]
+            boundary = re.search(r"[;{]", tail)
+            body = boundary is not None and tail[boundary.start()] == "{"
+            if body and current_scope in {"module", "mod"}:
+                name = function.group(1)
+                line_start = offset + function.start()
+                prefix_start = max(
+                    code.rfind("}", 0, line_start),
+                    code.rfind(";", 0, line_start),
+                    code.rfind("{", 0, line_start),
+                ) + 1
+                attributes = source[prefix_start:line_start]
+                signature_end = offset + function.end()
+                signature = source[line_start:signature_end]
+                if name != "main" and not CFG_TEST_ATTRIBUTE.search(attributes):
+                    c_export = re.search(r'\bextern\s+"C"', signature) and re.search(
+                        r"\b(?:no_mangle|export_name)\b", attributes
+                    )
+                    if not c_export:
+                        line_number = code.count("\n", 0, line_start) + 1
+                        module_path = source_module + tuple(
+                            module_name
+                            for scope, module_name in scopes
+                            if scope == "mod" and module_name is not None
+                        )
+                        definitions.append(
+                            (
+                                name,
+                                bool(re.search(r"\bconst\s+", function.group(0))),
+                                attributes,
+                                signature,
+                                line_number,
+                                module_path,
+                            )
+                        )
+            if body:
+                pending_scope = ("function", None)
+        else:
+            header = ITEM_SCOPE_HEADER.match(line)
+            if header is not None:
+                pending_scope = (header.group("kind"), header.group("name"))
+
+        for character in line:
+            if character == "{":
+                scopes.append(pending_scope or ("block", None))
+                pending_scope = None
+            elif character == "}":
+                if scopes:
+                    scopes.pop()
+                pending_scope = None
+            elif character == ";":
+                pending_scope = None
+        offset += len(line)
+
+    return definitions
+
+
+def serde_callback_references(source: str) -> set[str]:
+    """Find callback paths referenced by local serde attributes."""
+    code = mask_rust_non_code(source)
+    callbacks: set[str] = set()
+    for start in SERDE_ATTRIBUTE_START.finditer(code):
+        opening = code.find("[", start.start(), start.end())
+        depth = 0
+        closing = -1
+        for index in range(opening, len(code)):
+            if code[index] == "[":
+                depth += 1
+            elif code[index] == "]":
+                depth -= 1
+                if depth == 0:
+                    closing = index
+                    break
+        if closing < 0:
+            continue
+        attribute = source[start.start() : closing + 1]
+        for reference in SERDE_CALLBACK.finditer(attribute):
+            path = reference.group("path")
+            if reference.group("kind") == "with":
+                callbacks.update({f"{path}::serialize", f"{path}::deserialize"})
+            else:
+                callbacks.add(path)
+    return callbacks
+
+
+def serde_callback_names(source: str) -> set[str]:
+    """Return final callback path components for same-module checks and focused tests."""
+    return {
+        reference.rsplit("::", maxsplit=1)[-1]
+        for reference in serde_callback_references(source)
+    }
+
+
+def source_module_path(relative_path: str) -> tuple[str, ...]:
+    """Derive the Rust module path contributed by a source file's position under `src`."""
+    if not relative_path:
+        return ()
+    parts = Path(relative_path).with_suffix("").parts
+    source_index = max((index for index, part in enumerate(parts) if part == "src"), default=-1)
+    module_parts = parts[source_index + 1 :] if source_index >= 0 else parts
+    if module_parts and module_parts[-1] in {"lib", "main", "mod"}:
+        module_parts = module_parts[:-1]
+    return tuple(module_parts)
+
+
+def is_free_function_test_source(relative_path: str) -> bool:
+    path = Path(relative_path)
+    parts = {part.lower() for part in path.parts}
+    name = path.name.lower()
+    return (
+        bool(parts & {"tests", "benches", "testkit", "fixtures"})
+        or name.endswith(("test.rs", "tests.rs"))
+        or "test_support" in name
+        or "testkit" in name
+        or "fixture" in name
+        or name == "reference.rs"
+    )
+
+
+def cfg_test_module_sources(sources: dict[str, str]) -> set[str]:
+    """Resolve external modules included only through `#[cfg(test)]` declarations."""
+    paths = set(sources)
+    test_sources: set[str] = set()
+    for relative, source in sources.items():
+        code = mask_rust_non_code(source)
+        parent = Path(relative).parent
+        for match in CFG_TEST_MODULE_FILE.finditer(code):
+            name = match.group("name")
+            for candidate in (parent / f"{name}.rs", parent / name / "mod.rs"):
+                normalized = candidate.as_posix()
+                if normalized in paths:
+                    test_sources.add(normalized)
+    return test_sources
+
+
+def const_context_function_names(source: str) -> set[str]:
+    """Find calls in const and static item initializers so those const fns are not counted."""
+    code = rust_production_code(source)
+    names: set[str] = set()
+    for item in CONST_CONTEXT_ITEM.finditer(code):
+        names.update(match.group(1) for match in CALL_NAME.finditer(item.group("expression")))
+    return names
+
+
+def free_function_inventory_violations(
+    sources: dict[str, str], source_owners: dict[str, str], inventory: object
+) -> list[str]:
+    """Enforce a per-crate free-function count and validate its reviewed exceptions."""
+    if not isinstance(inventory, dict) or set(inventory) != {"schemaVersion", "crates", "allowlist"}:
+        return ["free-function inventory fields differ from the expected schema"]
+    if (
+        not isinstance(inventory["schemaVersion"], int)
+        or isinstance(inventory["schemaVersion"], bool)
+        or inventory["schemaVersion"] != 1
+    ):
+        return ["unsupported free-function inventory schema version"]
+    recorded = inventory["crates"]
+    allowlist = inventory["allowlist"]
+    if not isinstance(recorded, dict) or not isinstance(allowlist, dict):
+        return ["free-function inventory crates and allowlist must be objects"]
+    for owner, count in recorded.items():
+        if not isinstance(owner, str) or not owner or not isinstance(count, int) or isinstance(count, bool) or count < 0:
+            return [f"invalid free-function baseline for crate {owner!r}"]
+    for function, reason in allowlist.items():
+        if (
+            not isinstance(function, str)
+            or not FREE_FUNCTION_ALLOWLIST_KEY.fullmatch(function)
+            or not isinstance(reason, str)
+            or not reason.strip()
+        ):
+            return [f"invalid free-function allowlist entry: {function!r}"]
+
+    owners = set(source_owners.values())
+    counts = {owner: 0 for owner in owners}
+    const_names: dict[str, set[str]] = {owner: set() for owner in owners}
+    test_sources = cfg_test_module_sources(sources)
+    test_sources.update(path for path in sources if is_free_function_test_source(path))
+    callbacks_by_source = {
+        path: {
+            reference
+            for reference in serde_callback_references(source)
+            if "::" not in reference
+        }
+        for path, source in sources.items()
+    }
+    callback_references_by_owner: dict[str, set[str]] = {owner: set() for owner in owners}
+    for path, source in sources.items():
+        owner = source_owners.get(path)
+        if owner is not None and path not in test_sources:
+            for reference in serde_callback_references(source):
+                normalized = reference.removeprefix("::")
+                while normalized.startswith(("crate::", "self::", "super::")):
+                    normalized = normalized.split("::", maxsplit=1)[1]
+                callback_references_by_owner[owner].add(normalized)
+    for path, source in sources.items():
+        owner = source_owners.get(path)
+        if owner is not None and path not in test_sources:
+            const_names.setdefault(owner, set()).update(const_context_function_names(source))
+
+    used_allowlist: set[str] = set()
+    for path, source in sources.items():
+        owner = source_owners.get(path)
+        if owner is None or path in test_sources:
+            continue
+        callback_names = callbacks_by_source[path]
+        for name, is_const, _attributes, _signature, line_number, module_path in free_function_definitions(
+            source, path
+        ):
+            qualified_name = "::".join((*module_path, name))
+            cross_source_callback = any(
+                "::" in reference and qualified_name.endswith(reference)
+                for reference in callback_references_by_owner.get(owner, set())
+            )
+            if (
+                name in callback_names
+                or cross_source_callback
+                or (is_const and name in const_names.get(owner, set()))
+            ):
+                continue
+            key = f"{path}:{line_number}::{name}"
+            if key in allowlist:
+                used_allowlist.add(key)
+                continue
+            counts[owner] += 1
+
+    errors: list[str] = []
+    for function in sorted(set(allowlist) - used_allowlist):
+        errors.append(f"stale free-function allowance at {function}")
+    for owner in sorted(owners - set(recorded)):
+        errors.append(f"{owner} has no free-function baseline")
+    for owner in sorted(set(recorded) - owners):
+        errors.append(f"free-function baseline refers to missing crate {owner}")
+    for owner in sorted(owners & set(recorded)):
+        if counts[owner] > recorded[owner]:
+            errors.append(
+                f"{owner} has {counts[owner]} production free functions; baseline is {recorded[owner]}"
+            )
+    return errors
+
+
 def expect_usage_inventory(sources: dict[str, str]) -> dict[str, dict[str, int]]:
     inventory: dict[str, dict[str, int]] = {}
     for relative, source in sources.items():
@@ -1540,6 +1822,18 @@ def main() -> int:
     production_sources, source_owners, crate_owners = workspace_production_sources(
         packages, set(metadata["workspace_members"])
     )
+    try:
+        free_function_inventory = json.loads(
+            FREE_FUNCTION_INVENTORY_PATH.read_text(encoding="utf-8")
+        )
+    except (OSError, json.JSONDecodeError) as error:
+        errors.append(f"could not load free-function inventory: {error}")
+    else:
+        errors.extend(
+            free_function_inventory_violations(
+                production_sources, source_owners, free_function_inventory
+            )
+        )
     errors.extend(
         redundant_reexport_violations(
             production_sources,

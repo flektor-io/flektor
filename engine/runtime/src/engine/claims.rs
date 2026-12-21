@@ -87,17 +87,15 @@ impl HookJobBase {
 impl Engine {
     pub(super) fn hook_job_for(
         &self,
-        scope: HookJobScope<'_>,
+        scope: &HookJobScope<'_>,
         moment: HookMoment,
         node: &NodeDefinition,
     ) -> Result<(Job, String), CoreError> {
-        let HookJobScope {
-            execution,
-            generation,
-            definition_hash,
-            namespace,
-            environment,
-        } = scope;
+        let execution = scope.execution;
+        let generation = scope.generation;
+        let definition_hash = scope.definition_hash;
+        let namespace = scope.namespace;
+        let environment = scope.environment;
         let invocation_id = ExecutionView::invocation_id(
             &execution.execution_id,
             generation,
@@ -570,7 +568,7 @@ mod tests {
 
         let (hook, hook_invocation) = engine
             .hook_job_for(
-                HookJobScope {
+                &HookJobScope {
                     execution: &execution,
                     generation: 2,
                     definition_hash: "hash",

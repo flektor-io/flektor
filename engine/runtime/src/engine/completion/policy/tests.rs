@@ -701,7 +701,7 @@ fn terminal_finalization_writes_timeline_or_schedules_a_hook() {
     // Act
     let (plain_status, plain_jobs) = engine
         .finalize_terminal_state(
-            HookJobScope::of(&current),
+            &HookJobScope::of(&current),
             &mut without_hook,
             WorkflowStatus::Succeeded,
             None,
@@ -710,7 +710,7 @@ fn terminal_finalization_writes_timeline_or_schedules_a_hook() {
         .unwrap();
     let (hook_status, hook_jobs) = engine
         .finalize_terminal_state(
-            HookJobScope::of(&current),
+            &HookJobScope::of(&current),
             &mut with_hook,
             WorkflowStatus::Failed,
             Some("failed".into()),
@@ -745,7 +745,7 @@ fn terminal_finalization_keeps_non_terminal_states_unchanged() {
     // Act
     let result = engine
         .finalize_terminal_state(
-            HookJobScope::of(&current),
+            &HookJobScope::of(&current),
             &mut snapshot,
             WorkflowStatus::Running,
             None,
@@ -1525,7 +1525,7 @@ fn terminal_finalization_pushes_terminal_events_and_schedules_specific_hooks() {
     // Act
     let (plain_status, plain_jobs) = engine
         .finalize_terminal_state(
-            HookJobScope::of(&current),
+            &HookJobScope::of(&current),
             &mut plain,
             WorkflowStatus::Succeeded,
             None,
@@ -1534,7 +1534,7 @@ fn terminal_finalization_pushes_terminal_events_and_schedules_specific_hooks() {
         .expect("plain terminal state");
     let (hooked_status, hooked_jobs) = engine
         .finalize_terminal_state(
-            HookJobScope::of(&current),
+            &HookJobScope::of(&current),
             &mut hooked,
             WorkflowStatus::Succeeded,
             None,
@@ -1699,7 +1699,7 @@ fn terminal_finalization_turns_an_unreachable_response_into_a_failed_exit() {
 
     let (status, jobs) = engine
         .finalize_terminal_state(
-            HookJobScope::of(&current),
+            &HookJobScope::of(&current),
             &mut next,
             WorkflowStatus::Succeeded,
             None,

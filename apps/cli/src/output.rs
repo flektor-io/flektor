@@ -451,14 +451,21 @@ fn render_name(value: &Value, color: bool) -> String {
             )
         );
     }
-    if let Some(execution) = value.get("execution")
-        && execution.get("executionId").is_some()
-    {
-        return format!(
-            "EXECUTION_ID\tSTATUS\n{}\t{}",
-            field_text(execution, "executionId"),
-            status(field_text(value, "status"), color)
-        );
+    if let Some(execution) = value.get("execution") {
+        let execution_id = execution
+            .get("executionId")
+            .or_else(|| {
+                execution
+                    .get("execution")
+                    .and_then(|reference| reference.get("executionId"))
+            })
+            .and_then(Value::as_str);
+        if let Some(execution_id) = execution_id {
+            return format!(
+                "EXECUTION_ID\tSTATUS\n{execution_id}\t{}",
+                status(field_text(value, "status"), color)
+            );
+        }
     }
     serde_json::to_string_pretty(value).unwrap_or_else(|_| "{}".into())
 }

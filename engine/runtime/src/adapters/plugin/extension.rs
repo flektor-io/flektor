@@ -104,7 +104,7 @@ impl ExtensionManifest {
         let mut manifest =
             ConnectorPackageManifest::new(&self.name, &self.name, self.version.clone());
         manifest.capabilities = self.capabilities.iter().cloned().collect();
-        manifest.required_services = self.required_ports.clone();
+        manifest.required_services.clone_from(&self.required_ports);
         manifest.permissions = self.permissions.iter().cloned().collect();
         manifest.execution_modes.insert(match self.execution_mode {
             ExtensionExecutionMode::InProcess => ExecutionMode::InProcess,

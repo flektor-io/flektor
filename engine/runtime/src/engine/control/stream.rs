@@ -1,5 +1,6 @@
 //! Durable coordinator and window-worker jobs for the neutral stream control.
 
+use super::no_op_transition;
 use crate::contracts::ports::{
     ARTIFACT_SCHEMA_VERSION, ARTIFACT_STREAM_PROVIDER_ID, ArtifactManifest, ArtifactPartition,
     ArtifactProducer, ArtifactRef, ArtifactScope, ArtifactStorePort, ArtifactWriteMetadata,
@@ -185,19 +186,13 @@ impl Engine {
                 let mode = configuration.mode;
                 async move {
                     if !job.is_current_in(&current) {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     if let Some(existing) = current.control.stream_runs.get(&control_id) {
                         if existing.configuration != configuration_value {
                             return Err(CoreError::ExecutionConflict);
                         }
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     if current.status != WorkflowStatus::Running {
                         return Err(CoreError::InvalidCommand {
@@ -420,39 +415,24 @@ impl Engine {
                 let delivery_id = delivery_id.clone();
                 async move {
                     if !wake_job.is_current_in(&current) {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     let Some(stream_run) = current.control.stream_runs.get(&control_id) else {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     };
                     let queued = if let Some(delivery_id) = delivery_id {
                         let Some(window) = stream_run.pending_windows.get(&delivery_id) else {
-                            return Ok(TxnOutcome::Noop {
-                                snapshot: Box::new(current),
-                                value: (),
-                            });
+                            return Ok(no_op_transition(current));
                         };
                         if retry_attempt.is_some_and(|attempt| attempt != window.attempts) {
-                            return Ok(TxnOutcome::Noop {
-                                snapshot: Box::new(current),
-                                value: (),
-                            });
+                            return Ok(no_op_transition(current));
                         }
                         window_job(&current, stream_run, &delivery_id, now)?
                     } else {
                         if poll_generation
                             .is_some_and(|generation| generation != stream_run.poll_generation)
                         {
-                            return Ok(TxnOutcome::Noop {
-                                snapshot: Box::new(current),
-                                value: (),
-                            });
+                            return Ok(no_op_transition(current));
                         }
                         coordinator_job(
                             &current,
@@ -543,7 +523,7 @@ impl Engine {
                     source.acknowledge(&ack_context, request),
                 )
                 .await
-                .map_err(provider_result_error)?;
+                .map_err(|error| provider_result_error(&error))?;
             }
             return self
                 .persist_stream_acknowledgements(
@@ -729,25 +709,16 @@ impl Engine {
                 async move {
                     if current.control.pause_requested || current.status != WorkflowStatus::Running
                     {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     let Some(stream_run) = current.control.stream_runs.get(&control_id) else {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     };
                     if stream_run.parent_invocation_id != parent_invocation_id
                         || stream_run.pause_requested
                         || stream_run.cancel_requested
                     {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     let running = stream_run
                         .pending_windows
@@ -770,10 +741,7 @@ impl Engine {
                         .map(|delivery_id| window_job(&current, stream_run, delivery_id, now))
                         .collect::<Result<Vec<_>, CoreError>>()?;
                     if jobs.is_empty() {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     let mut next = current.clone();
                     next.revision = current.revision + 1;
@@ -876,16 +844,10 @@ impl Engine {
                     let Some(mut stream_run) =
                         current.control.stream_runs.get(&control_id).cloned()
                     else {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     };
                     if stream_run.cancel_requested {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     for acknowledgement in acknowledgements {
                         let mut removed = 0u64;
@@ -1013,37 +975,25 @@ impl Engine {
                         || current.control.pause_requested
                         || current.status != WorkflowStatus::Running
                     {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     let Some(mut stream_run) =
                         current.control.stream_runs.get(&control_id).cloned()
                     else {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     };
                     if stream_run.cancel_requested
                         || stream_run.pause_requested
                         || stream_run.manifest_reference != base_manifest_reference
                     {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
 
                     for entry in &indexed_entries {
                         let Some(pending_window) =
                             stream_run.pending_windows.get_mut(&entry.delivery_id)
                         else {
-                            return Ok(TxnOutcome::Noop {
-                                snapshot: Box::new(current),
-                                value: (),
-                            });
+                            return Ok(no_op_transition(current));
                         };
                         if pending_window.manifest_included
                             || !matches!(
@@ -1054,10 +1004,7 @@ impl Engine {
                             || pending_window.output_reference != entry.expected_output_reference
                             || pending_window.receipt != entry.expected_receipt
                         {
-                            return Ok(TxnOutcome::Noop {
-                                snapshot: Box::new(current),
-                                value: (),
-                            });
+                            return Ok(no_op_transition(current));
                         }
                         pending_window.manifest_included = true;
                         stream_run.manifest_reference = Some(entry.reference.clone());
@@ -1229,7 +1176,7 @@ impl Engine {
             ),
         )
         .await
-        .map_err(provider_result_error)?;
+        .map_err(|error| provider_result_error(&error))?;
 
         let control_id = run.control_id.clone();
         let now = self.clock.now();
@@ -1238,16 +1185,10 @@ impl Engine {
             async move {
                 let Some(mut stream_run) = current.control.stream_runs.get(&control_id).cloned()
                 else {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 };
                 if stream_run.source_paused == paused {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 }
                 stream_run.source_paused = paused;
                 let mut next = current.clone();
@@ -1311,33 +1252,21 @@ impl Engine {
                     || current.control.pause_requested
                     || current.status != WorkflowStatus::Running
                 {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 }
                 let Some(mut stream_run) = current.control.stream_runs.get(&control_id).cloned()
                 else {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 };
                 if stream_run.source_cursor != observed_cursor {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 }
                 stream_run.source_read_attempts = 0;
                 if let Some(existing) = stream_run.pending_windows.get(&delivery_id) {
                     if existing.window != serialized_window {
                         return Err(CoreError::ExecutionConflict);
                     }
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 }
                 let window: StreamWindow =
                     StreamWindow::deserialize(&serialized_window).map_err(|_| {
@@ -1439,17 +1368,11 @@ impl Engine {
             let job = job.clone();
             async move {
                 if !job.is_current_in(&current) {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 }
                 let Some(mut stream_run) = current.control.stream_runs.get(&control_id).cloned()
                 else {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 };
                 stream_run.source_eof = true;
                 stream_run.source_read_attempts = 0;
@@ -1497,25 +1420,17 @@ impl Engine {
                     let Some(mut stream_run) =
                         current.control.stream_runs.get(&control_id).cloned()
                     else {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     };
                     if stream_run.cancel_requested || current.control.pause_requested {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     stream_run.poll_generation = stream_run.poll_generation.saturating_add(1);
                     if reset_read_attempts {
                         stream_run.source_read_attempts = 0;
                     }
                     let mut next = current.clone();
-                    next.control
-                        .stream_runs
-                        .insert(control_id, stream_run.clone());
+                    next.control.stream_runs.insert(control_id, stream_run);
                     next.revision = current.revision + 1;
                     Ok(TxnOutcome::commit(TxnMutation {
                         expected_revision: current.revision,
@@ -1603,7 +1518,7 @@ impl Engine {
         let receipt = self
             .with_stream_deadline(deadline_ms, destination.finish(&stream_context, request))
             .await
-            .map_err(provider_result_error)?;
+            .map_err(|error| provider_result_error(&error))?;
         if receipt.validate().is_err() {
             return self
                 .finish_stream_with_error(context, job, claimed, run, "INVALID_FINAL_RECEIPT")
@@ -2121,29 +2036,17 @@ impl Engine {
             let job = job.clone();
             async move {
                 if !job.is_current_in(&current) {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 }
                 let Some(mut stream_run) = current.control.stream_runs.get(&control_id).cloned()
                 else {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 };
                 let Some(window) = stream_run.pending_windows.get_mut(&delivery_id) else {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 };
                 if window.status == StreamWindowStatus::Committed {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 }
                 window.status = StreamWindowStatus::Committed;
                 window.output_reference = Some(output_reference);
@@ -2214,22 +2117,13 @@ impl Engine {
                     let Some(mut stream_run) =
                         current.control.stream_runs.get(&control_id).cloned()
                     else {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     };
                     let Some(window) = stream_run.pending_windows.get_mut(&delivery_id) else {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     };
                     if window.attempts != attempt {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(no_op_transition(current));
                     }
                     window.status = StreamWindowStatus::Pending;
                     window.retry_at = Some(
@@ -2361,7 +2255,7 @@ impl Engine {
             ),
         )
         .await
-        .map_err(provider_result_error)?;
+        .map_err(|error| provider_result_error(&error))?;
         let control_id = run.control_id.clone();
         let delivery_id = window.delivery_id.clone();
         let error_code = error_code.to_owned();
@@ -2374,22 +2268,13 @@ impl Engine {
             async move {
                 let Some(mut stream_run) = current.control.stream_runs.get(&control_id).cloned()
                 else {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 };
                 let Some(window_state) = stream_run.pending_windows.get_mut(&delivery_id) else {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 };
                 if window_state.status == StreamWindowStatus::Failed {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 }
                 window_state.status = StreamWindowStatus::Failed;
                 window_state.error_code = Some(error_code.clone());
@@ -2461,30 +2346,30 @@ impl Engine {
             async move {
                 let Some(mut stream_run) = current.control.stream_runs.get(&control_id).cloned()
                 else {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 };
                 if stream_run.phase == StreamRunPhase::Completed
                     || stream_run.phase == StreamRunPhase::Failed
                     || stream_run.phase == StreamRunPhase::Cancelled
                 {
-                    return Ok(TxnOutcome::Noop {
-                        snapshot: Box::new(current),
-                        value: (),
-                    });
+                    return Ok(no_op_transition(current));
                 }
                 stream_run.phase = if error_code.is_some() {
                     StreamRunPhase::Failed
                 } else {
                     StreamRunPhase::Completed
                 };
-                stream_run.final_receipt = receipt.clone();
-                stream_run.error_code = error_code.clone();
+                stream_run.final_receipt.clone_from(&receipt);
+                stream_run.error_code.clone_from(&error_code);
                 let parent = parent_node(&current, &stream_run);
-                let wake =
-                    parent_stream_wake(&current, &stream_run, &parent, now, receipt, error_code)?;
+                let wake = parent_stream_wake(
+                    &current,
+                    &stream_run,
+                    &parent,
+                    now,
+                    receipt.as_ref(),
+                    error_code.as_deref(),
+                )?;
                 let mut next = current.clone();
                 next.control.stream_runs.insert(control_id, stream_run);
                 next.revision = current.revision + 1;
@@ -2634,7 +2519,7 @@ impl Engine {
                 ),
             )
             .await
-            .map_err(provider_result_error)?;
+            .map_err(|error| provider_result_error(&error))?;
             let result = self
                 .commit_with_lane(context, &latest.execution, |current| {
                     let control_id = control_id.clone();
@@ -2642,16 +2527,10 @@ impl Engine {
                         let Some(mut stream_run) =
                             current.control.stream_runs.get(&control_id).cloned()
                         else {
-                            return Ok(TxnOutcome::Noop {
-                                snapshot: Box::new(current),
-                                value: (),
-                            });
+                            return Ok(no_op_transition(current));
                         };
                         if stream_run.source_paused {
-                            return Ok(TxnOutcome::Noop {
-                                snapshot: Box::new(current),
-                                value: (),
-                            });
+                            return Ok(no_op_transition(current));
                         }
                         stream_run.source_paused = true;
                         let mut next = current.clone();
@@ -2853,7 +2732,7 @@ fn stream_window_metadata(window: &StreamWindow) -> Value {
     })
 }
 
-fn provider_result_error(error: StreamProviderError) -> CoreError {
+fn provider_result_error(error: &StreamProviderError) -> CoreError {
     if error.validate().is_ok() {
         CoreError::Message {
             message: error.to_string(),
@@ -2935,8 +2814,8 @@ fn parent_stream_wake(
     run: &StreamRunState,
     parent: &NodeDefinition,
     now: DateTime<Utc>,
-    receipt: Option<Value>,
-    error_code: Option<String>,
+    receipt: Option<&Value>,
+    error_code: Option<&str>,
 ) -> Result<Job, CoreError> {
     let output = JsonMap::from_iter([(
         "completed".into(),

@@ -163,7 +163,7 @@ impl Options {
         self.concurrency = config.worker.concurrency;
         self.max_in_flight_activations = config.worker.max_in_flight_activations;
         self.claim_lease = config.worker.claim_lease();
-        self.owner_id = config.worker.owner_id.clone();
+        self.owner_id.clone_from(&config.worker.owner_id);
         self.delivery_retry_delay = config.worker.delivery_retry_delay();
         self.shutdown_grace = config.worker.shutdown_grace();
         self.idle_receive_wait = Duration::from_millis(config.worker.idle_receive_wait_ms);
@@ -284,6 +284,10 @@ impl Orchestrator {
         )
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Published constructor signature is deferred to CQ-1 WP5"
+    )]
     pub fn new_with_workflow_extensions_and_identity(
         options: Options,
         workflow_extensions: WorkflowExtensionRegistry,
@@ -317,7 +321,7 @@ impl Orchestrator {
                 planner: options.planner,
             },
             workflow_extensions,
-            engine_identity,
+            &engine_identity,
         )?;
         Ok(Self {
             engine: Arc::new(engine),

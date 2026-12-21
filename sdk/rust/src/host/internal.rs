@@ -1,6 +1,5 @@
 use futures::stream::empty as StreamEmpty;
-#[cfg(all(feature = "protocol", feature = "memory-diagnostics"))]
-use serde_json::Value;
+#[cfg(feature = "protocol")]
 use std::io::Error as IoError;
 #[cfg(feature = "protocol")]
 use std::net::SocketAddr;
@@ -37,53 +36,53 @@ use tower::ServiceBuilder;
 
 pub(crate) use crate::EgressAuthorizer;
 #[cfg(feature = "protocol")]
-use crate::contracts::host::{ListenerConnectionBudget, ListenerKind};
-#[cfg(feature = "protocol")]
-use crate::contracts::ports::{
-    AcceptedTokens, AdminAuditPort, AdminAuthorizerPort, EgressPolicyControlPort,
-    QuarantineReprocessPort, RequestIdentityVerifier,
-};
-#[cfg(feature = "protocol")]
-use crate::domain::workflow::LimitSet;
-#[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use crate::host::durability::configured_durability_adapters;
 #[cfg(feature = "runtime")]
 pub(crate) use crate::host::durability::configured_durability_adapters_with_secrets_directory;
-#[cfg(feature = "protocol")]
-use crate::hosting::admin::{TenantArchiveControlPort, TenantSecretAllowlistControlPort};
-#[cfg(feature = "protocol")]
-use crate::protocol_impl::connect_json::{ConnectJsonOptions, ConnectJsonServer};
-#[cfg(feature = "protocol")]
-#[cfg(feature = "code")]
-use crate::protocol_impl::flektor_code_v1::code_service_server::CodeServiceServer;
-#[cfg(feature = "protocol")]
-use crate::protocol_impl::panic_containment::PanicContainmentLayer;
-#[cfg(feature = "protocol")]
-use crate::protocol_impl::probes::HostProbes;
-#[cfg(feature = "protocol")]
-use crate::protocol_impl::transport_io::{
-    DEFAULT_RESPONSE_WRITE_TIMEOUT, ResponseWriteTimeoutIo, limit_tcp_incoming,
-};
-#[cfg(feature = "protocol")]
-use crate::protocol_impl::{
-    CONTRACT_DIGEST, ControlDiscovery, ControlGrpcService, ControlHost, DirectWorkerAdmission,
-    EngineAuthenticator, EngineCapabilities, EngineDispatcher, EngineGrpcService, EngineHealth,
-    HostAdminGrpcService, MAX_HOST_ADMIN_REQUEST_BYTES, RequestMetadata, ServerTransportLimits,
-    WorkerActivationCommands, WorkerActivationEvents, WorkerActivationStreamRequest,
-    control_router, flektor_admin_v1, flektor_control_v1, flektor_engine_v1,
-};
 #[cfg(feature = "protocol")]
 use crate::runtime::FlektorRuntime;
 #[cfg(feature = "protocol")]
 #[cfg(feature = "protocol")]
 use crate::{FlektorConnection, Scope};
 #[cfg(feature = "protocol")]
+use flektor_contracts::domain::workflow::LimitSet;
+#[cfg(feature = "protocol")]
+use flektor_contracts::host::{ListenerConnectionBudget, ListenerKind};
+#[cfg(feature = "protocol")]
+use flektor_contracts::ports::{
+    AcceptedTokens, AdminAuditPort, AdminAuthorizerPort, EgressPolicyControlPort,
+    QuarantineReprocessPort, RequestIdentityVerifier,
+};
+#[cfg(feature = "protocol")]
+use flektor_host::admin::{TenantArchiveControlPort, TenantSecretAllowlistControlPort};
+#[cfg(feature = "protocol")]
 #[cfg(feature = "code")]
 use flektor_host::code_control::CodeGrpcService;
 #[cfg(feature = "protocol")]
 use flektor_host::embedded_host::{
     EmbeddedControlHost, EmbeddedControlOptions, HostAdminControlBindings, ScopedControlCredential,
+};
+#[cfg(feature = "protocol")]
+use flektor_host::protocol_impl::connect_json::{ConnectJsonOptions, ConnectJsonServer};
+#[cfg(feature = "protocol")]
+#[cfg(feature = "code")]
+use flektor_host::protocol_impl::flektor_code_v1::code_service_server::CodeServiceServer;
+#[cfg(feature = "protocol")]
+use flektor_host::protocol_impl::panic_containment::PanicContainmentLayer;
+#[cfg(feature = "protocol")]
+use flektor_host::protocol_impl::probes::HostProbes;
+#[cfg(feature = "protocol")]
+use flektor_host::protocol_impl::transport_io::{
+    DEFAULT_RESPONSE_WRITE_TIMEOUT, ResponseWriteTimeoutIo, limit_tcp_incoming,
+};
+#[cfg(feature = "protocol")]
+use flektor_host::protocol_impl::{
+    CONTRACT_DIGEST, ControlDiscovery, ControlGrpcService, ControlHost, DirectWorkerAdmission,
+    EngineAuthenticator, EngineCapabilities, EngineDispatcher, EngineGrpcService, EngineHealth,
+    HostAdminGrpcService, MAX_HOST_ADMIN_REQUEST_BYTES, RequestMetadata, ServerTransportLimits,
+    WorkerActivationCommands, WorkerActivationEvents, WorkerActivationStreamRequest,
+    control_router, flektor_admin_v1, flektor_control_v1, flektor_engine_v1,
 };
 #[cfg(feature = "protocol")]
 use flektor_runtime::composition::internal::{Principal, PrincipalKind, VerifiedIdentity};
@@ -775,12 +774,6 @@ impl InMemoryHost {
         Arc::clone(&self.control)
     }
 
-    #[cfg(feature = "memory-diagnostics")]
-    #[allow(dead_code)]
-    pub(crate) async fn memory_structure_snapshot(&self) -> Value {
-        self.control.memory_structure_snapshot().await
-    }
-
     /// Closes admission, drains active sessions, and shuts the runtime down.
     pub(crate) async fn stop(self) -> Result<(), HostServerError> {
         let deadline = TimeInstant::now() + TimeDuration::from_secs(5);
@@ -828,15 +821,6 @@ impl ManagedHost {
         match self {
             Self::Listening(server) => Some(server.connection(scope)),
             Self::InMemory(_) => None,
-        }
-    }
-
-    #[cfg(feature = "memory-diagnostics")]
-    #[allow(dead_code)]
-    pub(crate) async fn memory_structure_snapshot(&self) -> Value {
-        match self {
-            Self::Listening(server) => server.memory_structure_snapshot().await,
-            Self::InMemory(host) => host.memory_structure_snapshot().await,
         }
     }
 
@@ -935,12 +919,6 @@ impl StartedHostServer {
     /// Returns the bearer token used by the engine and control endpoints.
     pub fn token(&self) -> &str {
         &self.token
-    }
-
-    #[cfg(feature = "memory-diagnostics")]
-    #[allow(dead_code)]
-    pub(crate) async fn memory_structure_snapshot(&self) -> Value {
-        self.control.memory_structure_snapshot().await
     }
 
     /// Creates a scoped SDK connection to the running control endpoint.
@@ -1146,37 +1124,39 @@ mod tests {
     use tower::ServiceExt;
 
     use crate::client;
-    use crate::contracts::ports::{
-        AcceptedTokens, AdminAuthorizerPort, AdminRole, AuthorizationPermission, IdentityError,
-        RequestIdentityVerifier, ResourceLifecycle, ScopeGrant, VerifiedIdentity,
-    };
-    use crate::domain::context::ProductScope;
-    use crate::domain::context::{Principal, PrincipalKind};
-    use crate::domain::error::CoreError;
-    use crate::domain::runtime::AdminSelector;
-    use crate::domain::state::{FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot};
-    use crate::domain::utils::Version;
-    use crate::domain::workflow::{
-        DefinitionArtifact, DefinitionProvenance, WorkflowDocument, WorkflowProgram,
-        WorkflowRegistration,
-    };
     use crate::host::internal::{
         HostAdminServerOptions, HostServer, HostServerError, HostServerOptions,
         ScopedControlCredential,
     };
-    use crate::protocol_impl::control::ControlRequestContext;
-    use crate::protocol_impl::engine::{
+    use crate::runtime;
+    use chrono::Utc;
+    use flektor_contracts::domain::context::ProductScope;
+    use flektor_contracts::domain::context::{Principal, PrincipalKind};
+    use flektor_contracts::domain::error::CoreError;
+    use flektor_contracts::domain::runtime::AdminSelector;
+    use flektor_contracts::domain::state::{
+        FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot,
+    };
+    use flektor_contracts::domain::utils::Version;
+    use flektor_contracts::domain::workflow::{
+        DefinitionArtifact, DefinitionProvenance, WorkflowDocument, WorkflowProgram,
+        WorkflowRegistration,
+    };
+    use flektor_contracts::ports::{
+        AcceptedTokens, AdminAuthorizerPort, AdminRole, AuthorizationPermission, IdentityError,
+        RequestIdentityVerifier, ResourceLifecycle, ScopeGrant, VerifiedIdentity,
+    };
+    use flektor_host::host::builder::HostBuilder;
+    use flektor_host::host::product::FlektorRuntime;
+    use flektor_host::protocol_impl::control::ControlRequestContext;
+    use flektor_host::protocol_impl::engine::{
         HealthRequest, engine_service_client::EngineServiceClient, worker_activation_frame,
     };
-    use crate::protocol_impl::flektor_admin_v1::host_admin_service_server::HostAdminService;
-    use crate::protocol_impl::{
+    use flektor_host::protocol_impl::flektor_admin_v1::host_admin_service_server::HostAdminService;
+    use flektor_host::protocol_impl::{
         CONTRACT_DIGEST, ControlHost, HostAdminGrpcService, flektor_admin_v1, flektor_control_v1,
         flektor_engine_v1,
     };
-    use crate::runtime;
-    use chrono::Utc;
-    use flektor_host::host::builder::HostBuilder;
-    use flektor_host::host::product::FlektorRuntime;
 
     struct UnavailableHostResource;
 

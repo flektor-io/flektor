@@ -1,7 +1,7 @@
 use crate::client::{FlektorError, Scope, WorkflowRegistrationRequest, WorkflowRegistrationSource};
 use crate::code::host::{CodeWorkflowDefinition, CodeWorkflowDescriptor};
-use crate::domain::context::ProductScope;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use flektor_contracts::domain::context::ProductScope;
 
 impl WorkflowRegistrationSource for CodeWorkflowDescriptor {
     fn registration_request(
@@ -54,8 +54,8 @@ impl WorkflowRegistrationSource for CodeWorkflowDefinition {
 mod tests {
     use crate::client::{Scope, WorkflowRegistrationSource};
     use crate::code::host::CodeWorkflowDescriptor;
-    use crate::domain::workflow::DefinitionDigest;
     use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use flektor_contracts::domain::workflow::DefinitionDigest;
 
     #[test]
     fn descriptor_uses_the_shared_registration_interface() {

@@ -3,13 +3,10 @@
 use crate::contracts::ports::{
     OpenWait, PendingGateHoldRequest, PendingGateReceipt, PendingGateReleaseRequest,
 };
-use crate::core_runtime::internal::{
-    ControlScope, PendingAdmissionState, PendingExecutionStatus, StartOptions,
-};
-use crate::core_runtime::queues::VQueueId;
+use crate::core_runtime::internal::{ControlScope, PendingExecutionStatus, StartOptions};
 use crate::domain::context::{ExecutionContext, ExecutionRef, NodeContext, ProductScope, RunId};
 use crate::domain::error::{CoreError, ErrorPhase, StructuredError};
-use crate::domain::state::{ExecutionView, PendingGateScope, STATE_CLAIMS};
+use crate::domain::state::{ExecutionView, PendingGateScope};
 use crate::domain::utils::Version;
 use crate::domain::workflow::{DocumentHash, WorkflowRegistryPort};
 use crate::engine_core::host::host_state::HostLifecycleState;
@@ -335,15 +332,7 @@ impl FlektorRuntime {
         &self,
         execution: &ExecutionRef,
     ) -> Result<Option<ExecutionView>, CoreError> {
-        let context =
-            NodeContext::new().with_execution(execution, "", &ExecutionContext::default());
-        if let Some(worker) = &self.worker {
-            return worker.load(&context, execution).await;
-        }
-        let Some(store) = self.host.store() else {
-            return Ok(None);
-        };
-        store.load(&context, execution).await
+        self.product_read().load_execution(execution, "").await
     }
 
     /// Reads pending-gate and admission state for a scoped execution.
@@ -352,55 +341,9 @@ impl FlektorRuntime {
         scope: &ControlScope,
         execution: &ExecutionRef,
     ) -> Result<PendingExecutionStatus, CoreError> {
-        scope.validate()?;
-        let metadata = ExecutionContext {
-            namespace: scope.namespace.clone(),
-            environment: scope.environment.clone(),
-            ..ExecutionContext::default()
-        };
-        let context = NodeContext::new().with_execution(execution, "", &metadata);
-        let store = self
-            .host
-            .store()
-            .ok_or_else(|| CoreError::AdapterNotConfigured {
-                adapter: "ExecutionStore".into(),
-            })?;
-        let view = store
-            .load(&context, execution)
-            .await?
-            .ok_or(CoreError::ExecutionNotFound)?;
-        if view.metadata.namespace != scope.namespace
-            || view.metadata.environment != scope.environment
-        {
-            return Err(CoreError::ScopeNotFound);
-        }
-        let gate = store.pending_gate(&context, execution).await?;
-        let admission = if gate.as_ref().is_some_and(|gate| gate.is_held()) {
-            PendingAdmissionState::Held
-        } else if view.status.is_terminal() {
-            PendingAdmissionState::Terminal
-        } else if view
-            .state
-            .get(STATE_CLAIMS)
-            .and_then(Value::as_object)
-            .is_some_and(|claims| !claims.is_empty())
-        {
-            PendingAdmissionState::Running
-        } else {
-            PendingAdmissionState::Pending
-        };
-        Ok(PendingExecutionStatus {
-            execution: execution.clone(),
-            revision: view.revision,
-            gate,
-            admission,
-            blocked_reason: matches!(admission, PendingAdmissionState::Held)
-                .then_some("pending_gate".into()),
-            queue: Some(
-                VQueueId::for_execution(execution, &scope.namespace, &scope.environment)
-                    .to_string(),
-            ),
-        })
+        self.product_read()
+            .pending_execution_status(scope, execution)
+            .await
     }
 
     /// Holds a pending execution gate using revision and idempotency checks.
@@ -496,12 +439,8 @@ impl FlektorRuntime {
         statuses: &[String],
         limit: usize,
     ) -> Result<Vec<ExecutionView>, CoreError> {
-        let context = NodeContext::new();
-        let Some(store) = self.host.store() else {
-            return Ok(Vec::new());
-        };
-        store
-            .list_executions(&context, workflow_id, statuses, limit)
+        self.product_read()
+            .list_executions(workflow_id, statuses, limit)
             .await
     }
 

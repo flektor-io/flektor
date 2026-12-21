@@ -5,13 +5,13 @@ use serde::Deserialize;
 use serde_json::{Value, from_value, json, to_value};
 
 use crate::client::{HostOptions, LimitOptions};
-use crate::contracts::domain::workflow::{DEFAULT_MAX_TIMER_MS, LimitSet, MAX_TIMER_MS};
-use crate::contracts::ports::ScopeGrant;
-use crate::core_runtime::internal::{
+use crate::host::{HostProfile, HostProfileSelection};
+use flektor_contracts::domain::error::{CoreError, ErrorPhase, FlektorError};
+use flektor_contracts::domain::workflow::{DEFAULT_MAX_TIMER_MS, LimitSet, MAX_TIMER_MS};
+use flektor_contracts::ports::ScopeGrant;
+use flektor_runtime::internal::{
     DefaultSource, EngineRuntimeConfig, KeyKind, RuntimeConfigRegistry,
 };
-use crate::domain::error::{CoreError, ErrorPhase, FlektorError};
-use crate::host::{HostProfile, HostProfileSelection};
 
 use super::{
     AdapterDeclaration, AdminRole, CredentialIdentity, DEFAULT_MANAGED_RETAINED_PAYLOAD_BYTES,
@@ -22,8 +22,8 @@ use super::{
     effective_host_memory_limit_bytes, managed_retained_payload_default,
     parse_cgroup_v2_memory_limit,
 };
-use crate::protocol_impl::ServerTransportLimits;
 use crate::runtime::{RegistryEviction, RuntimeProfile, WorkflowRegistryLimits};
+use flektor_host::protocol_impl::ServerTransportLimits;
 
 #[test]
 fn redis_tls_origin_requires_the_redis_profile() {

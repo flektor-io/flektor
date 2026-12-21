@@ -213,7 +213,7 @@ pub(super) async fn execute_node(
     };
     if let Some(err) = &run_err {
         result.status = NodeStatus::Failed;
-        result.error = err.clone();
+        result.error.clone_from(err);
     }
     CompletedNode {
         scheduled,

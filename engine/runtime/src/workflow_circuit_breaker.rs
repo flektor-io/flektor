@@ -92,6 +92,7 @@ impl BreakerEntry {
     }
 }
 
+#[derive(Clone, Copy)]
 enum BreakerEvent<'a> {
     Admit,
     Record {

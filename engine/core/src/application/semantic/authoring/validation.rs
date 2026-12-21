@@ -107,73 +107,9 @@ impl AuthoringWorkflow {
             diagnostic.actual = Some(self.api_version.clone());
             diagnostics.push(diagnostic);
         }
-        if let Some(catalog) = &self.event_catalog
-            && let Err(error) = catalog.validate()
-        {
-            let mut diagnostic = AuthoringDiagnostic::new(error.code(), "eventCatalog");
-            diagnostic.reference = Some(error.to_string());
-            diagnostics.push(diagnostic);
-        } else if self.event_catalog.is_some() {
-            match AuthoringConverter::convert(self) {
-                Ok(converted) => {
-                    if let Some(snapshot) = &converted.event_catalog {
-                        for issue in snapshot.catalog.validate_document_bindings(&converted) {
-                            let mut diagnostic = AuthoringDiagnostic::new(issue.code, issue.path);
-                            diagnostic.reference = Some(issue.message);
-                            diagnostics.push(diagnostic);
-                        }
-                    }
-                }
-                Err(conversion_diagnostics) => diagnostics.extend(conversion_diagnostics),
-            }
-        } else {
-            match AuthoringConverter::convert(self) {
-                Ok(converted) => {
-                    for (path, name) in EventCatalog::document_event_bindings(&converted) {
-                        if !name.starts_with("node.") && !name.starts_with("__flektor_") {
-                            let mut diagnostic =
-                                AuthoringDiagnostic::new("missing_event_catalog", path);
-                            diagnostic.subject = Some(name);
-                            diagnostics.push(diagnostic);
-                        }
-                    }
-                }
-                Err(conversion_diagnostics) => diagnostics.extend(conversion_diagnostics),
-            }
-        }
-        for (index, trigger) in self.workflow.invocation_triggers.iter().enumerate() {
-            if let Err(error) = trigger.validate() {
-                let mut diagnostic = AuthoringDiagnostic::new(
-                    "invalid_document",
-                    format!("workflow.invocationTriggers[{index}]"),
-                );
-                diagnostic.reference = Some(error.to_string());
-                diagnostics.push(diagnostic);
-            }
-        }
-        if let Some(max_fan_out) = self.workflow.max_fan_out
-            && (max_fan_out == 0 || max_fan_out > DEFAULT_MAX_DEFER_FAN_OUT)
-        {
-            let mut diagnostic =
-                AuthoringDiagnostic::new("invalid_defer_fan_out", "workflow.maxFanOut");
-            diagnostic.reference = Some(format!(
-                "Supported range: 1..={}",
-                DEFAULT_MAX_DEFER_FAN_OUT
-            ));
-            diagnostic.actual = Some(max_fan_out.to_string());
-            diagnostics.push(diagnostic);
-        }
-        if self.defers.len()
-            > self
-                .workflow
-                .max_fan_out
-                .unwrap_or(DEFAULT_MAX_DEFER_FAN_OUT) as usize
-        {
-            diagnostics.push(AuthoringDiagnostic::new(
-                "defer_fan_out_limit_exceeded",
-                "defers",
-            ));
-        }
+        self.validate_event_catalog(&mut diagnostics);
+        self.validate_invocation_triggers(&mut diagnostics);
+        self.validate_defer_fan_out(&mut diagnostics);
         for (index, node) in self.nodes.iter().enumerate() {
             let Some(trace) = &node.trace else {
                 continue;
@@ -450,6 +386,82 @@ impl AuthoringWorkflow {
             .sort_by(|left, right| left.path.cmp(&right.path).then(left.code.cmp(&right.code)));
         diagnostics.truncate(limits.max_diagnostics);
         diagnostics
+    }
+
+    fn validate_event_catalog(&self, diagnostics: &mut Vec<AuthoringDiagnostic>) {
+        if let Some(catalog) = &self.event_catalog
+            && let Err(error) = catalog.validate()
+        {
+            let mut diagnostic = AuthoringDiagnostic::new(error.code(), "eventCatalog");
+            diagnostic.reference = Some(error.to_string());
+            diagnostics.push(diagnostic);
+        } else if self.event_catalog.is_some() {
+            match AuthoringConverter::convert(self) {
+                Ok(converted) => {
+                    if let Some(snapshot) = &converted.event_catalog {
+                        for issue in snapshot.catalog.validate_document_bindings(&converted) {
+                            let mut diagnostic = AuthoringDiagnostic::new(issue.code, issue.path);
+                            diagnostic.reference = Some(issue.message);
+                            diagnostics.push(diagnostic);
+                        }
+                    }
+                }
+                Err(conversion_diagnostics) => diagnostics.extend(conversion_diagnostics),
+            }
+        } else {
+            match AuthoringConverter::convert(self) {
+                Ok(converted) => {
+                    for (path, name) in EventCatalog::document_event_bindings(&converted) {
+                        if !name.starts_with("node.") && !name.starts_with("__flektor_") {
+                            let mut diagnostic =
+                                AuthoringDiagnostic::new("missing_event_catalog", path);
+                            diagnostic.subject = Some(name);
+                            diagnostics.push(diagnostic);
+                        }
+                    }
+                }
+                Err(conversion_diagnostics) => diagnostics.extend(conversion_diagnostics),
+            }
+        }
+    }
+
+    fn validate_invocation_triggers(&self, diagnostics: &mut Vec<AuthoringDiagnostic>) {
+        for (index, trigger) in self.workflow.invocation_triggers.iter().enumerate() {
+            if let Err(error) = trigger.validate() {
+                let mut diagnostic = AuthoringDiagnostic::new(
+                    "invalid_document",
+                    format!("workflow.invocationTriggers[{index}]"),
+                );
+                diagnostic.reference = Some(error.to_string());
+                diagnostics.push(diagnostic);
+            }
+        }
+    }
+
+    fn validate_defer_fan_out(&self, diagnostics: &mut Vec<AuthoringDiagnostic>) {
+        if let Some(max_fan_out) = self.workflow.max_fan_out
+            && (max_fan_out == 0 || max_fan_out > DEFAULT_MAX_DEFER_FAN_OUT)
+        {
+            let mut diagnostic =
+                AuthoringDiagnostic::new("invalid_defer_fan_out", "workflow.maxFanOut");
+            diagnostic.reference = Some(format!(
+                "Supported range: 1..={}",
+                DEFAULT_MAX_DEFER_FAN_OUT
+            ));
+            diagnostic.actual = Some(max_fan_out.to_string());
+            diagnostics.push(diagnostic);
+        }
+        if self.defers.len()
+            > self
+                .workflow
+                .max_fan_out
+                .unwrap_or(DEFAULT_MAX_DEFER_FAN_OUT) as usize
+        {
+            diagnostics.push(AuthoringDiagnostic::new(
+                "defer_fan_out_limit_exceeded",
+                "defers",
+            ));
+        }
     }
 
     #[expect(

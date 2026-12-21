@@ -24,7 +24,10 @@ use rand::SeedableRng;
 use serde_json::{Value, json};
 
 fn map(value: Value) -> JsonMap {
-    value.as_object().cloned().unwrap_or_default()
+    match value {
+        Value::Object(value) => value,
+        _ => JsonMap::new(),
+    }
 }
 
 fn budget_context(window_ms: i64, reserve_ms: u32) -> NodeContext {

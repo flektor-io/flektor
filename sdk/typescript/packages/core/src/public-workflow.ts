@@ -4,13 +4,11 @@ import type {
   CompletionPolicy,
   DeferDocument,
   EdgeErrorFilter,
-  NodeDocument,
   OnBudgetExhausted,
   ProfileSelector,
   WorkerSelector,
   WorkflowTracePolicy,
   Edge,
-  EdgeEndpoint,
   IncludeSection,
 } from './types/document.js';
 import type { JsonObject, JsonValue } from './types/json.js';
@@ -26,6 +24,12 @@ import type { TraceSpec, WorkflowCallOptions } from './workflow.js';
 import type { Condition } from './expressions.js';
 import { emitStrictYaml, parseStrictYaml } from './strict-yaml.js';
 import { validateDocument } from './validate.js';
+import {
+  addWorkflowNode,
+  appendWorkflowEdge,
+  endpointFromCondition,
+  workflowCallInput,
+} from './workflow-utils.js';
 
 export class PublicWorkflow {
   private document: AuthoringDocument;
@@ -105,34 +109,11 @@ export class PublicWorkflow {
   node(operation: string): NodeBuilder;
   node(id: string, operation: string): NodeBuilder;
   node(first: string, second?: string): NodeBuilder {
-    const operation = second ?? first;
-    const id =
-      second === undefined ? (first.split('.').at(-1) ?? first) : first;
-    const node: NodeDocument = { id, operation, input: {} };
-    const builder = new NodeBuilder(node);
-    this.document.nodes.push(node);
-    this.builders.set(id, builder);
-    return builder;
+    return addWorkflowNode(this.document, this.builders, first, second);
   }
 
   workflowCall(id: string, options: WorkflowCallOptions): NodeBuilder {
-    const input: JsonObject = {
-      workflowId: options.workflowId,
-      ...(options.resource === undefined ? {} : { resource: options.resource }),
-      ...(options.version === undefined ? {} : { version: options.version }),
-      ...(options.versionTag === undefined
-        ? {}
-        : { versionTag: options.versionTag }),
-      ...(options.context === undefined ? {} : { context: options.context }),
-      ...(options.event === undefined ? {} : { event: options.event }),
-      ...(options.input === undefined ? {} : { input: options.input }),
-      ...(options.output === undefined ? {} : { output: options.output }),
-      ...(options.bindVariables === undefined
-        ? {}
-        : { bindVariables: options.bindVariables }),
-      ...(options.async === undefined ? {} : { async: options.async }),
-    };
-    return this.node(id, 'core.workflow_call').input(input);
+    return this.node(id, 'core.workflow_call').input(workflowCallInput(options));
   }
 
   entry(...nodeIds: NodeRef[]): this {
@@ -279,7 +260,7 @@ export class PublicWorkflow {
   }
 
   private addEdge(edge: Edge): this {
-    this.document.edges = [...(this.document.edges ?? []), edge];
+    appendWorkflowEdge(this.document, edge);
     return this;
   }
 
@@ -305,11 +286,4 @@ export class PublicWorkflow {
   toYaml(): string {
     return emitStrictYaml(this.toJSON() as unknown as JsonValue);
   }
-}
-
-function endpointFromCondition(condition: Condition): EdgeEndpoint {
-  if ('node' in condition) return condition;
-  if ('all' in condition)
-    return { all: condition.all.map(endpointFromCondition) };
-  return { any: condition.any.map(endpointFromCondition) };
 }

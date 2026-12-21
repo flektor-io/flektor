@@ -1,8 +1,14 @@
 # RFC CQ-4: TypeScript SDK quality
 
-**Status:** in progress. WP3 has one generated `limits.ts` owner; TypeScript package validation is
-blocked because the local Bun install cannot access its temporary directory and dependencies are
-not materialized.
+**Status:** in progress. WP2 now checks the curated SDK re-export lists against their source
+barrels. WP3 has one generated `limits.ts` owner. WP1 is blocked on a safe typed boundary between
+protobuf message initialization and the transport's JSON request type. Full TypeScript package
+validation remains blocked because local build dependencies are missing and Bun cannot create its
+temporary Node alias during SDK builds. WP4 now shares Wasm port-call parsing/encoding, stateless
+state-store helpers, plugin-host HTTP lifecycle helpers, and core workflow builder helpers. The
+broader public workflow helper cluster remains open. WP5 re-enables Biome's `noStaticOnlyClass`;
+the remaining utility classes were replaced with module functions while NestJS keeps its decorated
+module constructor.
 
 **Owners:** `sdk/typescript/packages/*`, `sdk/typescript/scripts/`, `sdk/typescript/tsconfig.base.json`,
 `sdk/typescript/biome.json`, and `scripts/internal/generate_contract_bundle.py` (the `limits.ts`
@@ -33,7 +39,7 @@ exports.
 
 | WP | Change | Effect |
 | --- | --- | --- |
-| WP1 | Typed worker frames instead of `as unknown as JsonObject` | 77 unchecked casts in `client` removed |
+| WP1 | Typed worker frames instead of `as unknown as JsonObject` | blocked; current worker encoder has 10 casts at a protobuf message-init boundary |
 | WP2 | Re-export with `export * from` / `export type * from` instead of copied lists | facade lists stop drifting |
 | WP3 | Generate `limits.ts` once, in `contracts` | implemented; one source of truth |
 | WP4 | Merge duplicated helpers | ~300 lines fewer |
@@ -55,6 +61,14 @@ branch.
 Gate: the client tests, `test:conformance`, and `test:conformance:code-worker` pass unchanged. The
 wire JSON stays byte-identical; add a fixture comparison if none exists.
 
+Blocker: `FlektorEngineClient.workerActivation` sends the frame through `ConnectRpcTransport`'s
+`inputMessage`, which expects the protobuf message-init form (`payload: { case, value }`, `Uint8Array`
+bytes, and `bigint` int64 values). `toJson` produces protobuf JSON (flattened oneof fields and
+base64 bytes), which `inputMessage` does not accept. Removing the casts safely requires a typed
+message-init request at the private service-client boundary or a schema-based protobuf JSON decoder
+with byte-identical fixtures. Do not replace the current encoder with `toJson` until that boundary
+is resolved; the ten casts in `worker.ts` are the current scope, not the stale 77-cast baseline.
+
 ### WP2: re-export without copied lists
 
 `packages/sdk/src/nestjs.ts` repeats the type list of `packages/nestjs/src/index.ts` (64 repeated
@@ -67,6 +81,19 @@ silently.
 Gate: `check:dts` (declaration baselines), `check:bundle-graph`, `check:sdk`, and
 `check:packages`. The published declaration surface must be identical, or every difference must be
 listed and approved.
+
+Implementation: the three SDK facades expose curated subsets of their source barrels, so replacing
+them with `export *` would expand the published surface. `check-sdk-facade-exports.mjs` records each
+source barrel's type/value export inventory and confirms that every explicitly re-exported source
+name exists. It is part of `check:sdk-facades` in the SDK check chain; source API changes require a
+review of the curated lists before updating the inventory.
+
+Validation: `node scripts/check-sdk-facade-exports.mjs`, `bun run check:sdk-facades`,
+`bun run check:packages`, and `bun run check:no-comments` passed. Declaration, bundle, and SDK checks
+could not run because the SDK build artifacts are absent; the build is blocked because `tsdown` is
+not installed and Bun cannot create its temporary Node alias. `check:architecture` is blocked by a
+missing `typescript` package, and `check:file-size` currently fails on the unrelated 304-line
+`packages/client/src/graph-worker.ts`.
 
 ### WP3: one `limits.ts`
 
@@ -141,3 +168,73 @@ WP3 and `./scripts/check.sh affected --docs` when this RFC is updated.
 | D1 | Allow `plugin-host` and `sdk` to depend on `contracts` for `limits` | Accept if `check:architecture` permits it |
 | D2 | Add `knip` as a dev dependency | Accept; local check only |
 | D3 | Re-enable `noStaticOnlyClass` | Accept |
+
+## Implementation record
+
+### WP4 — Wasm Code port adapter helpers
+
+The stream and request routers now share port-call validation, record checking, and JSON response
+encoding through a private `code-port-utils.ts` module. Their request envelopes and error replies
+remain in their owning routers, and exported names and types are unchanged.
+
+Validation: Bun bundled the three changed modules with the workspace package imports externalized;
+`bun run check:packages`, `bun run check:no-comments`, `git diff --check`, and both direct Markdown
+checks passed. `bun test ./packages/wasm/src/__tests__/code-ports.test.ts` was blocked before test
+collection because the configured preload could not resolve the missing `ajv/dist/2020.js`
+dependency; zero tests ran. `bun run format:check` was blocked because the Biome binary is absent.
+`bun run check:file-size` still reports the unrelated `packages/client/src/graph-worker.ts` at 304
+lines.
+
+### WP4 — shared state-store helpers
+
+The in-memory and file-backed stores now share pure helpers for state diffs, batched reads, cloning,
+and key pagination. Persistence and the store classes remain in their existing owners; public
+exports and method signatures are unchanged.
+
+Validation: the focused helper suite passed 4 tests with 6 assertions, both store modules bundled
+with `@flektor-io/contracts` externalized, and `bun run check:packages` plus
+`bun run check:no-comments` passed. The workspace test preload cannot resolve `ajv/dist/2020.js`, so
+the focused suite ran with the package preload disabled. `bun --check` passed for the helpers and
+in-memory store under a temporary config that omits unavailable global types. Full package type
+checking remains blocked because `@types/bun` and `@types/node` are absent; the Biome binary is also
+absent, so the formatter check could not run. The direct Markdown checks and `git diff --check`
+passed.
+
+### WP4 — plugin-host HTTP lifecycle
+
+The JSON and Connect plugin servers now share private helpers for listening, closing, and reading
+their bound address. Their request handling and transport setup remain in their existing server
+classes; public exports and option types are unchanged.
+
+Validation: the focused lifecycle suite passed 1 test with 2 assertions, both server modules bundled
+with imports externalized, and `bun run check:packages` plus `bun run check:no-comments` passed. The
+workspace test preload cannot resolve `ajv/dist/2020.js`, so the focused suite ran with the preload
+disabled. Full package type checking and Biome formatting remain blocked by missing local
+dependencies.
+
+### WP4 — core workflow builder helpers
+
+`Workflow` and `PublicWorkflow` now share their node creation, workflow-call input, edge append, and
+condition endpoint helpers. Builder classes and public signatures remain in their existing modules.
+
+Validation: the focused helper suite passed 3 tests with 6 assertions, and Bun bundled both builders
+and the test module. Package visibility, the TypeScript comment policy, direct Markdown language and
+link checks, and `git diff --check` passed. Package type checking is blocked because the local `tsc`
+binary and Bun/Node type packages are missing; Biome formatting is blocked because its binary is
+missing.
+
+### WP5 — static-only helper classes
+
+Descriptor digest operations and the private Connect port bridge adapter now use module functions.
+`DescriptorDigest.canonicalJson` and `DescriptorDigest.calculate` remain available, and digest
+inputs and outputs are unchanged.
+`FlektorModule` remains a decorated NestJS module constructor; its dynamic module factories are
+functions in a merged namespace, preserving the `FlektorModule.forRoot(...)` call surface and the
+constructor required by NestJS. Biome's `noStaticOnlyClass` override is removed so the recommended
+rule applies to the workspace.
+
+Validation: Bun bundled the changed modules. The shared descriptor digest fixture test passed. Port
+bridge tests could not load because `@bufbuild/protobuf` and `@connectrpc/connect` are absent; the
+remaining plugin API tests require initialized Rust Wasm utilities, unavailable without the normal
+workspace preload. Full TypeScript type checking and Biome formatting remain blocked because the
+local `tsc` and Biome binaries are missing.

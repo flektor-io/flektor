@@ -338,6 +338,15 @@ struct CacheEntry {
     stored_at: Duration,
 }
 
+#[derive(Clone, Copy)]
+struct RemoteResolutionInput<'input, 'context> {
+    resolver: &'input dyn RemoteResolverPort,
+    reference: &'input RemoteReference,
+    policy: &'input RemoteResolutionPolicy,
+    context: &'input RemoteResolutionContext<'context>,
+    canonicalizer: Option<&'input RemoteCanonicalizer>,
+}
+
 pub trait RemoteResolutionClock: Send + Sync {
     fn now(&self) -> Duration;
 }
@@ -432,8 +441,14 @@ where
         policy: &RemoteResolutionPolicy,
         context: &RemoteResolutionContext<'_>,
     ) -> Result<ResolvedRemote, RemoteResolveError> {
-        self.resolve_with_context_inner(resolver, reference, policy, context, None)
-            .await
+        self.resolve_with_context_inner(RemoteResolutionInput {
+            resolver,
+            reference,
+            policy,
+            context,
+            canonicalizer: None,
+        })
+        .await
     }
 
     pub async fn resolve_canonicalized(
@@ -444,18 +459,24 @@ where
         context: &RemoteResolutionContext<'_>,
         canonicalizer: &RemoteCanonicalizer,
     ) -> Result<ResolvedRemote, RemoteResolveError> {
-        self.resolve_with_context_inner(resolver, reference, policy, context, Some(canonicalizer))
-            .await
+        self.resolve_with_context_inner(RemoteResolutionInput {
+            resolver,
+            reference,
+            policy,
+            context,
+            canonicalizer: Some(canonicalizer),
+        })
+        .await
     }
 
     async fn resolve_with_context_inner(
         &self,
-        resolver: &dyn RemoteResolverPort,
-        reference: &RemoteReference,
-        policy: &RemoteResolutionPolicy,
-        context: &RemoteResolutionContext<'_>,
-        canonicalizer: Option<&RemoteCanonicalizer>,
+        input: RemoteResolutionInput<'_, '_>,
     ) -> Result<ResolvedRemote, RemoteResolveError> {
+        let reference = input.reference;
+        let policy = input.policy;
+        let context = input.context;
+        let canonicalizer = input.canonicalizer;
         reference.validate()?;
         policy.validate()?;
         if policy.require_immutable && !reference.is_immutable() {
@@ -482,9 +503,7 @@ where
             }
 
             if policy.cache_mode == RemoteCacheMode::Never {
-                return self
-                    .resolve_uncached(resolver, reference, policy, context, canonicalizer)
-                    .await;
+                return self.resolve_uncached(input).await;
             }
 
             let (leader, signal) = {
@@ -516,9 +535,7 @@ where
                 cache: self,
                 key: key.clone(),
             };
-            let result = self
-                .resolve_with_retries(resolver, reference, policy, context, canonicalizer)
-                .await;
+            let result = self.resolve_with_retries(input).await;
             if let Ok(resolved) = &result {
                 let now = self.clock.now();
                 let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
@@ -552,12 +569,15 @@ where
 
     async fn resolve_uncached(
         &self,
-        resolver: &dyn RemoteResolverPort,
-        reference: &RemoteReference,
-        policy: &RemoteResolutionPolicy,
-        context: &RemoteResolutionContext<'_>,
-        canonicalizer: Option<&RemoteCanonicalizer>,
+        input: RemoteResolutionInput<'_, '_>,
     ) -> Result<ResolvedRemote, RemoteResolveError> {
+        let RemoteResolutionInput {
+            resolver,
+            reference,
+            policy,
+            context,
+            canonicalizer,
+        } = input;
         if context
             .deadline
             .is_some_and(|deadline| deadline <= Instant::now())
@@ -606,28 +626,22 @@ where
 
     async fn resolve_with_retries(
         &self,
-        resolver: &dyn RemoteResolverPort,
-        reference: &RemoteReference,
-        policy: &RemoteResolutionPolicy,
-        context: &RemoteResolutionContext<'_>,
-        canonicalizer: Option<&RemoteCanonicalizer>,
+        input: RemoteResolutionInput<'_, '_>,
     ) -> Result<ResolvedRemote, RemoteResolveError> {
-        for retry_index in 0..policy.retry.max_attempts {
-            let result = self
-                .resolve_uncached(resolver, reference, policy, context, canonicalizer)
-                .await;
+        for retry_index in 0..input.policy.retry.max_attempts {
+            let result = self.resolve_uncached(input).await;
             if !matches!(&result, Err(error) if error.retryable())
-                || retry_index + 1 == policy.retry.max_attempts
+                || retry_index + 1 == input.policy.retry.max_attempts
             {
                 return result;
             }
-            let delay = policy.retry.delay(retry_index);
+            let delay = input.policy.retry.delay(retry_index);
             if delay.is_zero() {
                 TaskYieldNow().await;
                 continue;
             }
             let sleep = TimeSleep(delay);
-            match context.deadline {
+            match input.context.deadline {
                 Some(deadline) => {
                     TimeTimeoutAt(deadline.into(), sleep)
                         .await

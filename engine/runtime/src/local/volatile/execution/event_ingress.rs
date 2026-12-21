@@ -117,7 +117,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                 };
                 let mut wake_node = node;
                 if cancel_on {
-                    wake_node.id = subscription.node.clone();
+                    wake_node.id.clone_from(&subscription.node);
                     wake_node
                         .input
                         .insert(CANCEL_ON_MARKER.into(), Value::Bool(true));
@@ -127,7 +127,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                             .insert(CANCEL_ON_MATCH_MARKER.into(), match_expression.clone());
                     }
                 }
-                let wake = match ingress_wake(IngressWakeInput {
+                let wake = match ingress_wake(&IngressWakeInput {
                     request: &request,
                     event_id: &request.event.event_id,
                     execution: &view.execution,
@@ -317,7 +317,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                 .get(CANCEL_ON_MARKER)
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
-            let wake = ingress_wake(IngressWakeInput {
+            let wake = ingress_wake(&IngressWakeInput {
                 request: &event,
                 event_id: &event.event.event_id,
                 execution: &request.execution,

@@ -181,7 +181,7 @@ impl Runner {
             workflow_id.to_string(),
         )
         .with_execution_platform(Arc::clone(&self.execution_platform));
-        runtime.registry = self.registry.clone();
+        runtime.registry.clone_from(&self.registry);
         runtime
     }
 
@@ -578,19 +578,19 @@ impl Runner {
         let Some(init) = scope.definition.hooks.init.as_deref() else {
             return Ok((false, None, Vec::new()));
         };
-        let outcome = execute_local_hook(
-            self,
-            scope.context,
-            scope.definition,
-            kernel.planner(),
-            init,
-            HookMoment::Init,
-            LocalHookOutcome {
+        let outcome = execute_local_hook(&LocalHookExecutionContext {
+            runner: self,
+            context: scope.context,
+            definition: scope.definition,
+            planner: kernel.planner(),
+            hook: init,
+            moment: HookMoment::Init,
+            outcome: LocalHookOutcome {
                 status: "running",
                 failed_node: None,
                 error: None,
             },
-        )
+        })
         .await?;
         append_local_hook_result(
             events.timeline,
@@ -650,7 +650,7 @@ impl Runner {
                 return Ok(());
             }
             OnBudgetExhausted::Terminate { output } => {
-                *scratch.terminal_output = output.clone();
+                scratch.terminal_output.clone_from(output);
                 true
             }
             OnBudgetExhausted::Degrade { node } => {
@@ -786,19 +786,19 @@ impl Runner {
             .iter()
             .find(|(_, node)| node.status == NodeStatus::Failed)
             .map(|(name, _)| name.as_str());
-        let hook_outcome = execute_local_hook(
-            self,
-            scope.context,
-            scope.definition,
+        let hook_outcome = execute_local_hook(&LocalHookExecutionContext {
+            runner: self,
+            context: scope.context,
+            definition: scope.definition,
             planner,
             hook,
             moment,
-            LocalHookOutcome {
+            outcome: LocalHookOutcome {
                 status: outcome_status,
                 failed_node,
                 error: outcome.termination_error.as_deref(),
             },
-        )
+        })
         .await?;
         append_local_hook_result(
             events.timeline,
@@ -821,7 +821,7 @@ impl Runner {
             .unwrap_or_else(|| moment.default_failure_policy());
         if hook_outcome.err.is_some() && policy == HookFailurePolicy::Fail {
             *outcome.status = WorkflowStatus::Failed;
-            *outcome.termination_error = hook_outcome.err.clone();
+            outcome.termination_error.clone_from(&hook_outcome.err);
         }
         Ok(())
     }
@@ -836,19 +836,19 @@ impl Runner {
         let Some(exit) = scope.definition.hooks.exit.as_deref() else {
             return Ok(());
         };
-        let hook_outcome = execute_local_hook(
-            self,
-            scope.context,
-            scope.definition,
+        let hook_outcome = execute_local_hook(&LocalHookExecutionContext {
+            runner: self,
+            context: scope.context,
+            definition: scope.definition,
             planner,
-            exit,
-            HookMoment::Exit,
-            LocalHookOutcome {
+            hook: exit,
+            moment: HookMoment::Exit,
+            outcome: LocalHookOutcome {
                 status: outcome.status.as_str(),
                 failed_node: None,
                 error: outcome.termination_error.as_deref(),
             },
-        )
+        })
         .await?;
         append_local_hook_result(
             events.timeline,
@@ -871,7 +871,7 @@ impl Runner {
             .unwrap_or_else(|| HookMoment::Exit.default_failure_policy());
         if hook_outcome.err.is_some() && policy == HookFailurePolicy::Fail {
             *outcome.status = WorkflowStatus::Failed;
-            *outcome.termination_error = hook_outcome.err.clone();
+            outcome.termination_error.clone_from(&hook_outcome.err);
         }
         Ok(())
     }
@@ -939,7 +939,7 @@ impl Runner {
                     at: transition_now,
                     scheduling_batch_index: batch,
                     matched_trigger_rule_index: item.matched_trigger_rule_index,
-                    matched_trigger: item.matched_trigger.clone(),
+                    matched_trigger: item.matched_trigger.clone().into(),
                     ..TimelineEntry::default()
                 });
             }
@@ -1106,7 +1106,9 @@ impl Runner {
         .await;
         let produces_output = local_produces_output(response_node, &item);
         if produces_output && item.result.status == NodeStatus::Succeeded {
-            *scratch.terminal_output = item.result.output.as_ref().clone();
+            scratch
+                .terminal_output
+                .clone_from(item.result.output.as_ref());
         }
         if let Some(cause) = item.suspension.clone() {
             events.timeline.push(TimelineEntry {
@@ -1118,7 +1120,7 @@ impl Runner {
                 ..TimelineEntry::default()
             });
         }
-        let reducer_state = local_reducer_state(LocalReducerInput {
+        let reducer_state = local_reducer_state(&LocalReducerInput {
             execution_id: scope.execution_id,
             context: scope.context,
             event: inputs.event,
@@ -1680,7 +1682,7 @@ fn finalize_local_status(
     let mut termination_error = None;
     if init_failed {
         status = WorkflowStatus::Failed;
-        termination_error = lifecycle_error.clone();
+        termination_error.clone_from(lifecycle_error);
     } else if let Err(unreachable) = definition.check_response_node(results) {
         status = WorkflowStatus::Failed;
         termination_error = Some(unreachable.to_string());
@@ -1704,10 +1706,22 @@ pub(super) struct CompletedNode {
     pub(super) suspension: Option<SuspensionCause>,
 }
 
+#[derive(Clone, Copy)]
 struct LocalHookOutcome<'a> {
     status: &'a str,
     failed_node: Option<&'a str>,
     error: Option<&'a str>,
+}
+
+#[derive(Clone, Copy)]
+struct LocalHookExecutionContext<'a> {
+    runner: &'a Runner,
+    context: &'a NodeContext,
+    definition: &'a WorkflowDocument,
+    planner: &'a Planner,
+    hook: &'a NodeDefinition,
+    moment: HookMoment,
+    outcome: LocalHookOutcome<'a>,
 }
 
 fn apply_init_hook_status(planner: &mut Planner, initial: &[ScheduledNode], has_init_hook: bool) {
@@ -1737,14 +1751,17 @@ fn initial_pending(
 }
 
 async fn execute_local_hook(
-    runner: &Runner,
-    context: &NodeContext,
-    definition: &WorkflowDocument,
-    planner: &Planner,
-    hook: &NodeDefinition,
-    moment: HookMoment,
-    outcome: LocalHookOutcome<'_>,
+    execution: &LocalHookExecutionContext<'_>,
 ) -> Result<CompletedNode, CoreError> {
+    let LocalHookExecutionContext {
+        runner,
+        context,
+        definition,
+        planner,
+        hook,
+        moment,
+        outcome,
+    } = *execution;
     let Some(registry) = runner.registry.as_deref() else {
         return Err(CoreError::Message {
             message: "local runner registry is required".into(),
@@ -1987,7 +2004,7 @@ fn local_reducer_nodes(
     clippy::expect_used,
     reason = "The function's established invariants are: local execution identity."
 )]
-fn local_reducer_state(input: LocalReducerInput<'_>) -> ExecutionState {
+fn local_reducer_state(input: &LocalReducerInput<'_>) -> ExecutionState {
     let LocalReducerInput {
         execution_id,
         context,
@@ -2056,11 +2073,11 @@ fn local_reducer_state(input: LocalReducerInput<'_>) -> ExecutionState {
             generation: 0,
             execution,
             target: Default::default(),
-            definition: Arc::new(definition.clone()),
+            definition: Arc::new((*definition).clone()),
             definition_hash: DefinitionHash::new(&compiled.key.definition_hash)
                 .expect("compiled definition hash"),
-            event: event.clone().into(),
-            context: workflow_context.clone().into(),
+            event: (*event).clone().into(),
+            context: (*workflow_context).clone().into(),
             config: planner_options.config.clone().into(),
             runtime_config_revision: None,
             runtime_config_fingerprint: None,
@@ -2091,9 +2108,9 @@ fn local_reducer_state(input: LocalReducerInput<'_>) -> ExecutionState {
             pins: Default::default(),
         },
         Arc::clone(compiled),
-        planner_options.clone(),
+        (*planner_options).clone(),
     )
-    .with_limits(limits.clone())
+    .with_limits((*limits).clone())
 }
 
 fn local_completion_job(

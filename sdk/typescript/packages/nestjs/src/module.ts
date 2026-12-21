@@ -199,8 +199,10 @@ export class FlektorRuntimeService implements OnApplicationShutdown {
 
 @Global()
 @Module({})
-export class FlektorModule {
-  static forRoot(options: FlektorModuleOptions): DynamicModule {
+export class FlektorModule {}
+
+export namespace FlektorModule {
+  export function forRoot(options: FlektorModuleOptions): DynamicModule {
     return FlektorModule.forNode({
       ...options,
       role: 'control',
@@ -208,7 +210,7 @@ export class FlektorModule {
     });
   }
 
-  static forRootAsync(options: FlektorModuleAsyncOptions): DynamicModule {
+  export function forRootAsync(options: FlektorModuleAsyncOptions): DynamicModule {
     return FlektorModule.forNodeAsync({
       ...options,
       role: 'control',
@@ -216,12 +218,14 @@ export class FlektorModule {
     });
   }
 
-  static forNode(options: FlektorNodeModuleOptions): DynamicModule {
+  export function forNode(options: FlektorNodeModuleOptions): DynamicModule {
     assertNodeOptions(options.role, options.execution);
     return createModule(options);
   }
 
-  static forNodeAsync(options: FlektorNodeModuleAsyncOptions): DynamicModule {
+  export function forNodeAsync(
+    options: FlektorNodeModuleAsyncOptions,
+  ): DynamicModule {
     assertNodeOptions(options.role, options.execution);
     return createAsyncModule({
       ...(options.imports === undefined ? {} : { imports: options.imports }),
@@ -237,7 +241,9 @@ export class FlektorModule {
     });
   }
 
-  static forRemote(options: FlektorRemoteModuleOptions = {}): DynamicModule {
+  export function forRemote(
+    options: FlektorRemoteModuleOptions = {},
+  ): DynamicModule {
     return FlektorModule.forNode({
       ...toModuleOptions(options),
       role: 'worker',
@@ -245,7 +251,7 @@ export class FlektorModule {
     });
   }
 
-  static forRemoteAsync(
+  export function forRemoteAsync(
     options: FlektorRemoteModuleAsyncOptions,
   ): DynamicModule {
     return FlektorModule.forNodeAsync({

@@ -397,7 +397,10 @@ mod tests {
     use std::ptr::eq as PtrEq;
 
     fn map(value: Value) -> Map<String, Value> {
-        value.as_object().cloned().unwrap_or_default()
+        match value {
+            Value::Object(value) => value,
+            _ => Map::new(),
+        }
     }
 
     #[test]

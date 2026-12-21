@@ -50,8 +50,8 @@ mod tests;
 mod transport;
 
 use self::auth::{
-    DeniedSecrets, OAuthTokenCache, apply_auth, apply_query_api_key, clear_token_exchange_header,
-    mtls_identity, sign_request,
+    AuthContext, DeniedSecrets, OAuthTokenCache, RequestSigningInput, apply_auth,
+    apply_query_api_key, clear_token_exchange_header, mtls_identity, sign_request,
 };
 use self::capability::{capability_catalog, invoke_typed};
 use self::settings::HttpProviderSettings;
@@ -486,17 +486,17 @@ impl HttpProvider {
                 {
                     headers.remove(name);
                 }
-                sign_request(
-                    auth.ok_or_else(signing_unavailable)?,
-                    &method,
-                    &url,
-                    request_body.as_ref(),
-                    body_encoding,
-                    max_request_bytes,
-                    &mut headers,
-                    self.secrets.as_ref(),
+                sign_request(RequestSigningInput {
+                    auth: auth.ok_or_else(signing_unavailable)?,
+                    method: &method,
+                    url: &url,
+                    body: request_body.as_ref(),
+                    encoding: body_encoding,
+                    max_bytes: max_request_bytes,
+                    headers: &mut headers,
+                    secrets: self.secrets.as_ref(),
                     organization,
-                )?;
+                })?;
             }
             validate_request_headers(&headers)?;
             let origin = url.origin().ascii_serialization();
@@ -562,17 +562,15 @@ impl HttpProvider {
                 )?;
             }
             if auth_enabled && let Some(auth) = auth {
-                let (authenticated, cache_key) = apply_auth(
+                let auth_context = AuthContext::new(
                     clients,
-                    builder,
-                    auth,
                     self.secrets.as_ref(),
                     organization,
                     deadline,
                     &self.oauth_tokens,
                     invocation_authorizer.as_deref(),
-                )
-                .await?;
+                );
+                let (authenticated, cache_key) = apply_auth(&auth_context, builder, auth).await?;
                 builder = authenticated;
                 oauth_cache_key = cache_key;
             }
@@ -1826,17 +1824,15 @@ impl HttpProvider {
                     .snapshot_for_invocation()
                     .unwrap_or_else(|| Arc::clone(authorizer))
             });
-            let (authenticated, cache_key) = apply_auth(
+            let auth_context = AuthContext::new(
                 &clients,
-                builder,
-                auth,
                 self.secrets.as_ref(),
                 organization,
                 deadline,
                 &self.oauth_tokens,
                 egress_authorizer.as_deref(),
-            )
-            .await?;
+            );
+            let (authenticated, cache_key) = apply_auth(&auth_context, builder, auth).await?;
             builder = authenticated;
             oauth_cache_key = cache_key;
         }

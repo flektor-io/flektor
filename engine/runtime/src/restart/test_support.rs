@@ -75,7 +75,10 @@ pub fn node(name: &str, status: NodeStatus, output: Value) -> (String, NodeState
         NodeState {
             name: name.into(),
             status,
-            output: output.as_object().cloned().unwrap_or_default().into(),
+            output: match output {
+                Value::Object(output) => output.into(),
+                _ => Default::default(),
+            },
             ..Default::default()
         },
     )

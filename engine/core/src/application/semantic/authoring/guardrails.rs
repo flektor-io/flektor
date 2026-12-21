@@ -250,21 +250,21 @@ pub(super) fn validate_source_lints(document: &AuthoringWorkflow) -> Vec<Authori
         let operation = operation_name(&node.operation).to_ascii_lowercase();
         let root_path = format!("nodes[{index}].input");
         if operation.contains("sql")
-            && let Some(path) = dynamic_sql_statement(&node.input, &root_path)
+            && let Some(path) = GuardrailValue::new(&node.input, &root_path).dynamic_sql_statement()
         {
             let mut diagnostic = AuthoringDiagnostic::new("sql_statement_from_expression", path);
             diagnostic.subject = Some(node.id.clone());
             diagnostics.push(diagnostic);
         }
         if is_http_operation(&operation) {
-            for path in literal_credentials(&node.input, &root_path) {
+            for path in GuardrailValue::new(&node.input, &root_path).literal_credentials() {
                 let mut diagnostic = AuthoringDiagnostic::new("literal_credential", path);
                 diagnostic.subject = Some(node.id.clone());
                 diagnostics.push(diagnostic);
             }
         }
         if is_dynamic_destination_operation(&operation) {
-            for path in dynamic_destination_fields(&node.input, &root_path) {
+            for path in GuardrailValue::new(&node.input, &root_path).dynamic_destination_fields() {
                 let mut diagnostic = AuthoringDiagnostic::new("dynamic_destination", path);
                 diagnostic.subject = Some(node.id.clone());
                 diagnostics.push(diagnostic);
@@ -293,7 +293,8 @@ pub(super) fn validate_loop_lints(document: &AuthoringWorkflow) -> Vec<Authoring
                     .is_some_and(|flow| flow.concurrency.is_some());
             if !batched {
                 for (path, subject) in
-                    nested_external_calls(&node.input, &format!("nodes[{index}].input.body"))
+                    GuardrailValue::new(&node.input, &format!("nodes[{index}].input.body"))
+                        .nested_external_calls()
                 {
                     let mut diagnostic = AuthoringDiagnostic::new("external_call_in_loop", path);
                     diagnostic.subject = Some(subject.unwrap_or_else(|| node.id.clone()));
@@ -345,43 +346,142 @@ fn has_loop_control(input: &Map<String, Value>) -> bool {
         || input.get("mode").and_then(Value::as_str) == Some("batch")
 }
 
-fn nested_external_calls(value: &Value, path: &str) -> Vec<(String, Option<String>)> {
-    let mut calls = Vec::new();
-    collect_nested_external_calls(value, path, &mut calls);
-    calls
+struct GuardrailValue<'value, 'path> {
+    value: &'value Value,
+    path: &'path str,
 }
 
-fn collect_nested_external_calls(
-    value: &Value,
-    path: &str,
-    output: &mut Vec<(String, Option<String>)>,
-) {
-    match value {
-        Value::Object(fields) => {
-            let operation = fields
-                .get("operation")
-                .or_else(|| fields.get("type"))
-                .and_then(Value::as_str);
-            if operation.is_some_and(|operation| is_external_effect(operation_name(operation)))
-                && !has_cache_policy(value)
-            {
-                let subject = fields
-                    .get("id")
-                    .or_else(|| fields.get("name"))
-                    .and_then(Value::as_str)
-                    .map(ToString::to_string);
-                output.push((path.to_string(), subject));
+impl<'value, 'path> GuardrailValue<'value, 'path> {
+    fn new(value: &'value Value, path: &'path str) -> Self {
+        Self { value, path }
+    }
+
+    fn nested_external_calls(self) -> Vec<(String, Option<String>)> {
+        let mut calls = Vec::new();
+        self.collect_nested_external_calls(&mut calls);
+        calls
+    }
+
+    fn collect_nested_external_calls(self, output: &mut Vec<(String, Option<String>)>) {
+        match self.value {
+            Value::Object(fields) => {
+                let operation = fields
+                    .get("operation")
+                    .or_else(|| fields.get("type"))
+                    .and_then(Value::as_str);
+                if operation.is_some_and(|operation| is_external_effect(operation_name(operation)))
+                    && !has_cache_policy(self.value)
+                {
+                    let subject = fields
+                        .get("id")
+                        .or_else(|| fields.get("name"))
+                        .and_then(Value::as_str)
+                        .map(ToString::to_string);
+                    output.push((self.path.to_string(), subject));
+                }
+                for (key, child) in fields {
+                    let child_path = format!("{}.{key}", self.path);
+                    GuardrailValue::new(child, &child_path).collect_nested_external_calls(output);
+                }
             }
-            for (key, child) in fields {
-                collect_nested_external_calls(child, &format!("{path}.{key}"), output);
+            Value::Array(items) => {
+                for (index, child) in items.iter().enumerate() {
+                    let child_path = format!("{}[{index}]", self.path);
+                    GuardrailValue::new(child, &child_path).collect_nested_external_calls(output);
+                }
             }
+            _ => {}
         }
-        Value::Array(items) => {
-            for (index, child) in items.iter().enumerate() {
-                collect_nested_external_calls(child, &format!("{path}[{index}]"), output);
+    }
+
+    fn dynamic_sql_statement(self) -> Option<String> {
+        match self.value {
+            Value::Object(fields) => {
+                for (key, child) in fields {
+                    let child_path = format!("{}.{key}", self.path);
+                    if (key == "statement" || key == "sql") && contains_expression(child) {
+                        return Some(child_path);
+                    }
+                    if let Some(found) =
+                        GuardrailValue::new(child, &child_path).dynamic_sql_statement()
+                    {
+                        return Some(found);
+                    }
+                }
+                None
             }
+            Value::Array(items) => items.iter().enumerate().find_map(|(index, child)| {
+                let child_path = format!("{}[{index}]", self.path);
+                GuardrailValue::new(child, &child_path).dynamic_sql_statement()
+            }),
+            _ => None,
         }
-        _ => {}
+    }
+
+    fn literal_credentials(self) -> Vec<String> {
+        let mut diagnostics = Vec::new();
+        self.collect_literal_credentials(false, &mut diagnostics);
+        diagnostics
+    }
+
+    fn collect_literal_credentials(self, in_credential_container: bool, output: &mut Vec<String>) {
+        match self.value {
+            Value::Object(fields) => {
+                for (key, child) in fields {
+                    let child_path = format!("{}.{key}", self.path);
+                    let credential_container = in_credential_container
+                        || matches!(key.as_str(), "headers" | "query" | "cookies");
+                    if credential_container
+                        && !contains_expression(child)
+                        && (is_credential_name(key) || has_credential_prefix(child))
+                    {
+                        output.push(child_path);
+                    } else {
+                        GuardrailValue::new(child, &child_path)
+                            .collect_literal_credentials(credential_container, output);
+                    }
+                }
+            }
+            Value::Array(items) => {
+                for (index, child) in items.iter().enumerate() {
+                    let child_path = format!("{}[{index}]", self.path);
+                    GuardrailValue::new(child, &child_path)
+                        .collect_literal_credentials(in_credential_container, output);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn dynamic_destination_fields(self) -> Vec<String> {
+        let mut diagnostics = Vec::new();
+        self.collect_dynamic_destinations(&mut diagnostics);
+        diagnostics
+    }
+
+    fn collect_dynamic_destinations(self, output: &mut Vec<String>) {
+        match self.value {
+            Value::Object(fields) => {
+                for (key, child) in fields {
+                    let child_path = format!("{}.{key}", self.path);
+                    if matches!(key.as_str(), "url" | "endpoint")
+                        && has_event_or_node_reference(child)
+                    {
+                        output.push(child_path);
+                    } else {
+                        GuardrailValue::new(child, &child_path)
+                            .collect_dynamic_destinations(output);
+                    }
+                }
+            }
+            Value::Array(items) => {
+                for (index, child) in items.iter().enumerate() {
+                    let child_path = format!("{}[{index}]", self.path);
+                    GuardrailValue::new(child, &child_path).collect_dynamic_destinations(output);
+                }
+            }
+            _ => {}
+        }
     }
 }
 
@@ -416,70 +516,6 @@ fn is_dynamic_destination_operation(operation: &str) -> bool {
     operation.contains("http") || operation.contains("graphql") || operation.contains("s3")
 }
 
-fn dynamic_sql_statement(value: &Value, path: &str) -> Option<String> {
-    match value {
-        Value::Object(fields) => {
-            for (key, child) in fields {
-                let child_path = format!("{path}.{key}");
-                if (key == "statement" || key == "sql") && contains_expression(child) {
-                    return Some(child_path);
-                }
-                if let Some(found) = dynamic_sql_statement(child, &child_path) {
-                    return Some(found);
-                }
-            }
-            None
-        }
-        Value::Array(items) => items
-            .iter()
-            .enumerate()
-            .find_map(|(index, child)| dynamic_sql_statement(child, &format!("{path}[{index}]"))),
-        _ => None,
-    }
-}
-
-fn literal_credentials(value: &Value, path: &str) -> Vec<String> {
-    let mut diagnostics = Vec::new();
-    collect_literal_credentials(value, path, false, &mut diagnostics);
-    diagnostics
-}
-
-fn collect_literal_credentials(
-    value: &Value,
-    path: &str,
-    in_credential_container: bool,
-    output: &mut Vec<String>,
-) {
-    match value {
-        Value::Object(fields) => {
-            for (key, child) in fields {
-                let child_path = format!("{path}.{key}");
-                let credential_container = in_credential_container
-                    || matches!(key.as_str(), "headers" | "query" | "cookies");
-                if credential_container
-                    && !contains_expression(child)
-                    && (is_credential_name(key) || has_credential_prefix(child))
-                {
-                    output.push(child_path);
-                } else {
-                    collect_literal_credentials(child, &child_path, credential_container, output);
-                }
-            }
-        }
-        Value::Array(items) => {
-            for (index, child) in items.iter().enumerate() {
-                collect_literal_credentials(
-                    child,
-                    &format!("{path}[{index}]"),
-                    in_credential_container,
-                    output,
-                );
-            }
-        }
-        _ => {}
-    }
-}
-
 fn is_credential_name(key: &str) -> bool {
     let normalized = key
         .chars()
@@ -510,34 +546,6 @@ fn has_credential_prefix(value: &Value) -> bool {
     ["bearer ", "basic ", "api_", "sk_", "key_"]
         .iter()
         .any(|prefix| lower.starts_with(prefix))
-}
-
-fn dynamic_destination_fields(value: &Value, path: &str) -> Vec<String> {
-    let mut diagnostics = Vec::new();
-    collect_dynamic_destinations(value, path, &mut diagnostics);
-    diagnostics
-}
-
-fn collect_dynamic_destinations(value: &Value, path: &str, output: &mut Vec<String>) {
-    match value {
-        Value::Object(fields) => {
-            for (key, child) in fields {
-                let child_path = format!("{path}.{key}");
-                if matches!(key.as_str(), "url" | "endpoint") && has_event_or_node_reference(child)
-                {
-                    output.push(child_path);
-                } else {
-                    collect_dynamic_destinations(child, &child_path, output);
-                }
-            }
-        }
-        Value::Array(items) => {
-            for (index, child) in items.iter().enumerate() {
-                collect_dynamic_destinations(child, &format!("{path}[{index}]"), output);
-            }
-        }
-        _ => {}
-    }
 }
 
 fn contains_expression(value: &Value) -> bool {

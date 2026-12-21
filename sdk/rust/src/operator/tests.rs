@@ -1,13 +1,13 @@
 use futures::executor::block_on as ExecutorBlockOn;
 use std::sync::Arc;
 
-use crate::contracts::ports::{EffectClass, EffectDeclaration};
 use crate::plugins::operators::{
     DynOperator, ExecutionMode, FlektorRuntimeOperators, Operator, OperatorBackendCandidate,
     OperatorContext, OperatorError, OperatorInput, OperatorManifest, OperatorOutput,
     OperatorPackage, OperatorRegistry, OperatorSelectionRequest, select_backend,
 };
 use crate::runtime::FlektorRuntime;
+use flektor_contracts::ports::{EffectClass, EffectDeclaration};
 use flektor_host::host::RuntimeConfig;
 #[cfg(feature = "plugins")]
 use flektor_sdk::plugins::api::{BackendDescriptor, ConnectorPackage};

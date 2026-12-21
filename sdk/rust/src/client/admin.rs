@@ -14,16 +14,14 @@ use tonic::transport::{Channel, Endpoint};
 use tonic::{Request, Status};
 
 use crate::client::FlektorError;
-use crate::contracts::configuration::RuntimeConfigSnapshot;
-#[cfg(feature = "egress")]
-use crate::contracts::ports::OriginRule;
-#[cfg(feature = "egress")]
-use crate::contracts::ports::TenantEgressPolicySnapshot;
-use crate::contracts::ports::{EgressPolicy, TenantOperatorAllowSet, TenantOperatorGrant};
-use crate::domain::context::{Capability, Principal, PrincipalKind, ProductScope};
-use crate::domain::deployment::{BuildState, DeploymentBuild, DeploymentId, SupportedWorkflow};
-use crate::domain::error::{CoreError, ErrorPhase, FlektorError as ErrorEnvelope};
-use crate::domain::runtime::{
+use flektor_contracts::configuration::RuntimeConfigSnapshot;
+use flektor_contracts::domain::context::{Capability, Principal, PrincipalKind, ProductScope};
+use flektor_contracts::domain::deployment::{
+    BuildState, DeploymentBuild, DeploymentId, SupportedWorkflow,
+};
+use flektor_contracts::domain::error::{CoreError, ErrorPhase, FlektorError as ErrorEnvelope};
+pub use flektor_contracts::domain::runtime::TenantUsageSnapshot;
+use flektor_contracts::domain::runtime::{
     AcceptedTokenScope, AdminCommand, AdminCommandBody, AdminCommandId, AdminReceipt,
     AdminReceiptDurability, AdminScope, AdminSelector, AdminState, AdminStatusSnapshot,
     OffboardingArchivePolicy, OffboardingRunningPolicy, QuarantineState, RequestFingerprint,
@@ -31,8 +29,12 @@ use crate::domain::runtime::{
     TenantOffboardingReceipt, TenantOffboardingStage, TenantOffboardingStageReceipt,
     TenantQuotaConsumption, TenantQuotaUsage, TenantUsageWindow,
 };
-use crate::domain::utils::{Version, VersionRange};
-pub use flektor_contracts::domain::runtime::TenantUsageSnapshot;
+use flektor_contracts::domain::utils::{Version, VersionRange};
+#[cfg(feature = "egress")]
+use flektor_contracts::ports::OriginRule;
+#[cfg(feature = "egress")]
+use flektor_contracts::ports::TenantEgressPolicySnapshot;
+use flektor_contracts::ports::{EgressPolicy, TenantOperatorAllowSet, TenantOperatorGrant};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 /// Typed lifecycle state returned for a registered workflow version.
@@ -192,7 +194,7 @@ fn deployment_build_from_proto(
     build.validate().map_err(core_error)?;
     Ok(build)
 }
-use crate::protocol_impl::flektor_admin_v1 as pb;
+use flektor_host::protocol_impl::flektor_admin_v1 as pb;
 
 /// Endpoint and bearer credential for the Host administration service.
 #[derive(Clone, Eq, PartialEq)]
@@ -1731,18 +1733,18 @@ mod tests {
         set_tenant_operator_allow_set_request,
     };
     use crate::client::FlektorError;
-    use crate::contracts::configuration::RuntimeConfigSnapshot;
-    use crate::contracts::ports::EgressPolicy;
-    use crate::domain::context::ProductScope;
-    use crate::domain::deployment::BuildState;
-    use crate::domain::error;
-    use crate::domain::error::ErrorPhase;
-    use crate::domain::runtime::{
+    use flektor_contracts::configuration::RuntimeConfigSnapshot;
+    use flektor_contracts::domain::context::ProductScope;
+    use flektor_contracts::domain::deployment::BuildState;
+    use flektor_contracts::domain::error;
+    use flektor_contracts::domain::error::ErrorPhase;
+    use flektor_contracts::domain::runtime::{
         AcceptedTokenScope, AdminCommand, AdminCommandBody, AdminCommandId, AdminSelector,
         AdminState, QuarantineState, RedactedAdminValue, SecretToken,
     };
-    use crate::protocol_impl::flektor_admin_v1 as pb;
-    use crate::protocol_impl::flektor_admin_v1::host_admin_scope::Selector;
+    use flektor_contracts::ports::EgressPolicy;
+    use flektor_host::protocol_impl::flektor_admin_v1 as pb;
+    use flektor_host::protocol_impl::flektor_admin_v1::host_admin_scope::Selector;
     use serde_json::{Map, json};
     use tonic::Status;
     use tonic::metadata::MetadataMap as MetadataMetadataMap;

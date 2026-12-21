@@ -479,7 +479,7 @@ impl Engine {
     ) -> Result<(), CoreError> {
         if let Some(exit) = ctx.current.definition.hooks.exit.as_deref() {
             let (job, invocation_id) =
-                self.hook_job_for(HookJobScope::of(ctx.current), HookMoment::Exit, exit)?;
+                self.hook_job_for(&HookJobScope::of(ctx.current), HookMoment::Exit, exit)?;
             jobs.push(job);
             pending.insert(hook_pending_key(HookMoment::Exit), invocation_id);
         } else {
@@ -606,7 +606,7 @@ impl Engine {
                     let mut desired_error = lifecycle_error_from_state(&current);
                     if hook_failed_fatally {
                         desired_status = WorkflowStatus::Failed;
-                        desired_error = run_err.clone();
+                        desired_error.clone_from(&run_err);
                     }
                     let mut ctx = HookPlanCtx {
                         current: &current,
@@ -842,7 +842,7 @@ impl Engine {
 
     fn finalize_terminal_state(
         &self,
-        scope: HookJobScope<'_>,
+        scope: &HookJobScope<'_>,
         final_snapshot: &mut ExecutionView,
         mut status: WorkflowStatus,
         run_err: Option<String>,
@@ -1313,7 +1313,7 @@ impl Engine {
                             && !base.history_warning;
 
                         let (status, terminal_jobs) = self.finalize_terminal_state(
-                            base.hook.scope(),
+                            &base.hook.scope(),
                             &mut final_snapshot,
                             status,
                             run_err.clone(),

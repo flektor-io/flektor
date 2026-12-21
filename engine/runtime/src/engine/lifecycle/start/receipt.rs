@@ -28,9 +28,9 @@ use crate::domain::workflow::{
     WorkflowCircuitBreakerStoreErrorPolicy,
 };
 use crate::engine::wiring::{
-    ExecutionPinPlanner, StartAdmission, StartEvents, apply_pending_statuses, build_start_timeline,
-    cancel_on_subscription, cancel_on_trigger_node, commit_start_view, derive_keyless_execution_id,
-    derive_start_identity, start_view_status, validate_start_input,
+    ExecutionPinPlanner, StartAdmission, StartEvents, StartMetadataContext, apply_pending_statuses,
+    build_start_timeline, cancel_on_subscription, cancel_on_trigger_node, commit_start_view,
+    derive_keyless_execution_id, derive_start_identity, start_view_status, validate_start_input,
 };
 use crate::engine::{
     BTreeMap, CoreError, ENGINE_SEMANTICS_VERSION, Engine, ExecutionView, Job, JsonMap,
@@ -87,10 +87,10 @@ struct InitialStartPlan {
 impl Engine {
     pub(crate) fn preview_keyless_start_execution_id(
         &self,
-        definition: WorkflowDocument,
+        definition: &WorkflowDocument,
         input: JsonMap,
-        workflow_context: JsonMap,
-        options: StartOptions,
+        workflow_context: &JsonMap,
+        options: &StartOptions,
     ) -> Result<String, CoreError> {
         if options.idempotency.key().is_some() || options.execution.is_some() {
             return Err(CoreError::InvalidCommand {
@@ -106,17 +106,17 @@ impl Engine {
                     .as_deref(),
             )
             .map_err(|report| CoreError::Validation(Box::new(report)))?;
-        self.validate_start_registration(&options)?;
+        self.validate_start_registration(options)?;
         let validated = ValidatedDocumentCache::global()
-            .get_or_validate(&definition, self.registry.as_operator_registry())
+            .get_or_validate(definition, self.registry.as_operator_registry())
             .map_err(|report| CoreError::Validation(Box::new(report)))?;
-        let input = validate_start_input(&validated, input, &options)?;
-        let feature_decision_snapshot = self.validate_start_feature_decisions(&options)?;
+        let input = validate_start_input(&validated, input, options)?;
+        let feature_decision_snapshot = self.validate_start_feature_decisions(options)?;
         let (invocation_target, request_payload) = start_target_and_request_payload(
-            &definition,
+            definition,
             &input,
-            &workflow_context,
-            &options,
+            workflow_context,
+            options,
             &feature_decision_snapshot,
         )?;
         derive_keyless_execution_id(
@@ -245,16 +245,17 @@ impl Engine {
             &profile_binding,
         )?;
         let start_now = self.clock.now();
-        let (mut execution_metadata, _) = Self::finalize_start_metadata(
-            &options,
-            &id,
-            &definition,
-            profile_binding.as_ref(),
+        let decision_budget = self.durable_ports()?.decision_budget();
+        let (mut execution_metadata, _) = Self::finalize_start_metadata(&StartMetadataContext {
+            options: &options,
+            id: &id,
+            definition: &definition,
+            profile_binding: profile_binding.as_ref(),
             context,
-            self.durable_ports()?.decision_budget(),
-            self.ports.limits.max_timer_ms,
-            start_now,
-        )?;
+            budget: decision_budget,
+            max_timer_ms: self.ports.limits.max_timer_ms,
+            start_at: &start_now,
+        })?;
         execution_metadata.feature_decision_catalog_digest =
             options.feature_decision_catalog_digest.clone();
         execution_metadata.feature_decision_snapshot = Arc::new(feature_decision_snapshot.clone());
@@ -626,7 +627,9 @@ impl Engine {
             timeline.update_last(
                 |entry| entry.kind == EventKind::WorkflowStarted,
                 |entry| {
-                    entry.expression_function_results = plan.expression_function_results.clone();
+                    entry
+                        .expression_function_results
+                        .clone_from(&plan.expression_function_results);
                 },
             );
         }
@@ -841,7 +844,7 @@ impl Engine {
         {
             return Err(tenant_quota_error(
                 &tenant_organization,
-                exceeded,
+                &exceeded,
                 plan.started_at,
             ));
         }
@@ -872,7 +875,7 @@ impl Engine {
                     plan.started_at,
                 )
                 .await;
-                return Err(execution_audit_start_error(error, &snapshot));
+                return Err(execution_audit_start_error(&error, &snapshot));
             }
         }
         let start_result = commit_start_view(
@@ -1060,7 +1063,7 @@ fn workflow_circuit_open_error(
 
 fn tenant_quota_error(
     organization: &str,
-    exceeded: TenantQuotaExceeded,
+    exceeded: &TenantQuotaExceeded,
     now: chrono::DateTime<Utc>,
 ) -> CoreError {
     CoreError::TenantQuotaExceeded {
@@ -1088,7 +1091,7 @@ fn require_tenant_quota_store(
     })
 }
 
-fn execution_audit_start_error(error: ExecutionAuditError, view: &ExecutionView) -> CoreError {
+fn execution_audit_start_error(error: &ExecutionAuditError, view: &ExecutionView) -> CoreError {
     let conflict = !error.retryable && error.code.contains("CONFLICT");
     let code = if conflict {
         "AUDIT_CONFLICT"
@@ -1175,7 +1178,7 @@ mod tests {
         let now = Utc::now();
         let error = tenant_quota_error(
             "org-a",
-            TenantQuotaExceeded {
+            &TenantQuotaExceeded {
                 quota: TenantQuotaKind::MaxStartsPerMinute,
                 limit: 12,
                 retry_at: Some(now + Duration::seconds(30)),

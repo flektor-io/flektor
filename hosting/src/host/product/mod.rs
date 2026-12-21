@@ -80,6 +80,7 @@ mod entity;
 mod execution;
 mod ingress;
 mod lifecycle;
+mod product_services;
 mod read_handle;
 mod registry;
 mod replay;

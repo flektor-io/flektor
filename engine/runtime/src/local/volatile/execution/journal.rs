@@ -298,11 +298,8 @@ impl ExecutionJournalStore for VolatileExecutionStore {
         }
         if matches!(outcome, InvocationOutcome::Created) {
             if let Some(reservation) = start_reservation {
-                reservation.commit_accounted(
-                    context,
-                    request.jobs,
-                    start_job_payload_bytes.unwrap_or_default(),
-                );
+                let payload_bytes = start_job_payload_bytes.unwrap_or_default();
+                reservation.commit_accounted(context, request.jobs, &payload_bytes);
                 if let Some(reservation) = budget_reservation {
                     reservation.commit();
                 }

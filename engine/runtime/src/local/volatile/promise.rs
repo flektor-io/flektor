@@ -26,6 +26,10 @@ impl VolatilePromiseStore {
         Self::new_with_claim_store_and_queue(claim_store, VolatileJobQueue::new(64), None)
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keep the compatibility constructor signature while queue composition remains external"
+    )]
     pub fn new_with_queue(
         queue: Arc<VolatileJobQueue>,
         clock: Option<Arc<dyn Clock>>,
@@ -40,6 +44,10 @@ impl VolatilePromiseStore {
         })
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keep the compatibility constructor signature while queue composition remains external"
+    )]
     pub fn new_with_claim_store_and_queue(
         claim_store: Arc<VolatileExecutionStore>,
         queue: Arc<VolatileJobQueue>,

@@ -17,22 +17,19 @@ use crate::adapters::plugin::{CapabilityConnectorKey, EgressAuthorizerConnectorK
 #[cfg(feature = "protocol")]
 use crate::adapters::remote::{RemoteAssetResolver, RemoteExpressionFunctionPort};
 use crate::authoring::WorkflowFunction;
+use crate::expressions::{FunctionFailure, FunctionRegistry};
+use crate::host::connector_limits::ConnectorLimitPolicy;
+use crate::host::internal::EgressAuthorizer;
 #[cfg(feature = "protocol")]
-use crate::contracts::port_bridge::PortBridgeTransport;
-use crate::contracts::ports::{
+use flektor_contracts::port_bridge::PortBridgeTransport;
+use flektor_contracts::ports::{
     ArtifactStorePort, AssetResolverPort, CacheControlPort, CacheProvider, CircuitBreakerStore,
     EngineMembershipConfig, ExpressionFunctionPort, HumanTaskPort, LockPort, ResourceLifecycle,
     SchemaResolverPort, TenantQuotaLimits, WorkflowCircuitBreakerStore,
 };
-use crate::contracts::ports::{
+use flektor_contracts::ports::{
     AuthorizationPort, WorkerActivationConnectorKey, WorkerActivationPort,
 };
-use crate::core_runtime::internal::{ConfigOrigin, ConfigValueSources, RuntimeConfigManager};
-#[cfg(any(test, feature = "testing", feature = "protocol"))]
-use crate::core_runtime::local::volatile::VolatileCache;
-use crate::expressions::{FunctionFailure, FunctionRegistry};
-use crate::host::connector_limits::ConnectorLimitPolicy;
-use crate::host::internal::EgressAuthorizer;
 use flektor_host::CapabilityBinding;
 #[cfg(all(
     feature = "protocol",
@@ -68,6 +65,9 @@ use flektor_runtime::composition::internal::{
     CoreError, EngineIdentityOptions, EngineRuntimeConfig, GraphNodeActivationConnectorKey,
     GraphNodeActivationPort,
 };
+use flektor_runtime::internal::{ConfigOrigin, ConfigValueSources, RuntimeConfigManager};
+#[cfg(any(test, feature = "testing", feature = "protocol"))]
+use flektor_runtime::local::volatile::VolatileCache;
 
 use flektor_host::host::{FlektorRuntime, RemotePortBridgeConfig, RuntimeConfig};
 
@@ -124,11 +124,11 @@ fn engine_identity_options_from_environment(
 
 use self::capability_registry::CapabilityRegistry;
 use crate::adapters::engine_membership::InMemoryEngineMembership;
-use crate::contracts::port_bridge;
-use crate::core_runtime::execution::SystemClock;
 use crate::host::connector_profile;
+use flektor_contracts::port_bridge;
 #[cfg(feature = "protocol")]
-use crate::protocol_impl::RemoteOperatorClient;
+use flektor_host::protocol_impl::RemoteOperatorClient;
+use flektor_runtime::execution::SystemClock;
 #[cfg(feature = "protocol")]
 struct RemoteAssetBridgeLifecycle {
     transport: Arc<dyn PortBridgeTransport>,
