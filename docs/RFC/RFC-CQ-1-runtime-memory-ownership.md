@@ -246,6 +246,16 @@ others) move to `Arc<str>` only where WP0 shows that they are cloned on a hot pa
 Protobuf mapping: generated protobuf types keep `String`. Conversion happens at the transport
 boundary, as AGENTS.md requires.
 
+#### WP3 phase 1 gate: `ControlId` and `DeliveryId`
+
+This phase is blocked pending a representative before measurement. The existing
+`stream_runtime_benchmark` constructs `StreamRunState` and clones delivery IDs while preparing the
+fixture. Its measured loop calls only `stream_credits` and `validate_window_sequence`; it does not
+exercise the runtime control or stream closures that the phase would change. Adding internal
+wrappers without a measured path would not establish the expected allocation reduction. Resume this
+phase when a benchmark covers those closures and records a same-machine before/after comparison.
+Continue with `InvocationId`, which is exercised by the B39 decision workload.
+
 ### WP4: deserialize from a borrowed `Value`
 
 Replace `serde_json::from_value(value.clone())` with `T::deserialize(&value)`, and replace
