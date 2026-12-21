@@ -190,7 +190,9 @@ mod tests {
     #[test]
     fn unshared_write_keeps_the_allocation() {
         // Arrange
-        let mut value = CopyOnWrite::new(vec![1]);
+        let mut initial = Vec::with_capacity(2);
+        initial.push(1);
+        let mut value = CopyOnWrite::new(initial);
         let before = value.as_ptr();
 
         // Act
