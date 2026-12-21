@@ -327,7 +327,7 @@ impl ExternalExecutionReservationPort for FlowControlExternalExecutionReservatio
         let reservation =
             ResourceReservation::acquire(self.flow_control.as_ref(), context, &identity, &limits)
                 .await
-                .map_err(Self::map_error)?;
+                .map_err(|error| Self::map_error(&error))?;
         Ok(Box::new(FlowControlExternalExecutionLease {
             reservation,
             flow_control: Arc::clone(&self.flow_control),
@@ -379,7 +379,7 @@ impl ExternalExecutionJournalPort for ExecutionStoreExternalExecutionJournalPort
 }
 
 impl FlowControlExternalExecutionReservationPort {
-    fn map_error(error: ExternalExecutionError) -> ExternalExecutionReservationError {
+    fn map_error(error: &ExternalExecutionError) -> ExternalExecutionReservationError {
         match error.operator_error().code.as_str() {
             "EXTERNAL_LIMIT_EXCEEDED" => ExternalExecutionReservationError::LimitExceeded,
             "EXTERNAL_POLICY_DENIED" => ExternalExecutionReservationError::PolicyDenied,
@@ -405,7 +405,7 @@ impl ExternalExecutionLease for FlowControlExternalExecutionLease {
         reservation
             .release(flow_control.as_ref(), &context)
             .await
-            .map_err(FlowControlExternalExecutionReservationPort::map_error)
+            .map_err(|error| FlowControlExternalExecutionReservationPort::map_error(&error))
     }
 
     async fn retain_on_uncertain(self: Box<Self>) -> Result<(), ExternalExecutionReservationError> {

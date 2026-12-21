@@ -96,14 +96,14 @@ impl ExecutionListCase {
 
     fn view(&self, scope: &ProductScope) -> ExecutionView {
         let execution = ExecutionRef::new(&self.execution_id, "run-0").expect("execution ref");
-        let mut view = execution_view(execution, scope.clone());
+        let mut view = execution_view(&execution, scope.clone());
         view.metadata.workflow_id.clone_from(&self.workflow_id);
         view.status = self.status;
         view
     }
 }
 
-fn execution_view(execution: ExecutionRef, scope: ProductScope) -> ExecutionView {
+fn execution_view(execution: &ExecutionRef, scope: ProductScope) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
             "schema_version": 1,
@@ -142,7 +142,7 @@ fn execution_view(execution: ExecutionRef, scope: ProductScope) -> ExecutionView
             scope.clone(),
             "postgres-conformance",
             Version::new(1, 0, 0),
-            source_artifact.digest.clone(),
+            source_artifact.digest,
         )
         .expect("source definition pin"),
     );
@@ -206,12 +206,12 @@ async fn workflow_call_parent_links_are_durable_and_closed_parents_reject_new_ch
     store
         .start(
             &parent_context,
-            StartRequest::new(execution_view(parent.clone(), scope.clone()), Vec::new()),
+            StartRequest::new(execution_view(&parent.clone(), scope.clone()), Vec::new()),
         )
         .await
         .expect("start workflow-call parent");
 
-    let mut child_view = execution_view(child.clone(), scope.clone());
+    let mut child_view = execution_view(&child.clone(), scope.clone());
     child_view.metadata.parent_execution = Some(parent.clone());
     child_view.metadata.invocation_id = "workflow-call:parent-call".into();
     child_view.metadata.workflow_call_depth = 1;
@@ -253,7 +253,7 @@ async fn workflow_call_parent_links_are_durable_and_closed_parents_reject_new_ch
     .expect("mark parent cancelled for the start-race check");
 
     let late_child = ExecutionRef::new("workflow-call-late-child", "run-0").expect("late child");
-    let mut late_child_view = execution_view(late_child.clone(), scope.clone());
+    let mut late_child_view = execution_view(&late_child.clone(), scope.clone());
     late_child_view.metadata.parent_execution = Some(parent);
     late_child_view.metadata.invocation_id = "workflow-call:late-call".into();
     late_child_view.metadata.workflow_call_depth = 1;
@@ -355,7 +355,7 @@ async fn commit_requires_a_current_membership_epoch(store: &PostgresStorage) {
         .start(
             &execution_context,
             StartRequest::new(
-                execution_view(execution.clone(), membership_scope.clone()),
+                execution_view(&execution, membership_scope.clone()),
                 Vec::new(),
             ),
         )
@@ -599,7 +599,7 @@ async fn commit_requires_a_current_membership_epoch(store: &PostgresStorage) {
         .start(
             &expired_context,
             StartRequest::new(
-                execution_view(expired_execution.clone(), membership_scope.clone()),
+                execution_view(&expired_execution.clone(), membership_scope.clone()),
                 Vec::new(),
             ),
         )
@@ -997,7 +997,7 @@ async fn deployment_registry_is_shared_and_fenced(
     let long_execution =
         ExecutionRef::new("orders-long-running-a", "run-0").expect("long execution reference");
     let long_execution_context = execution_node_context(&scope, &long_execution);
-    let mut long_execution_view = execution_view(long_execution.clone(), scope.clone());
+    let mut long_execution_view = execution_view(&long_execution.clone(), scope.clone());
     long_execution_view.pins.deployment = Some(original_decision.clone());
     long_execution_view
         .state
@@ -1641,7 +1641,7 @@ async fn lock_with_a_stale_fence_token_cannot_commit(store: &PostgresStorage) {
     store
         .start(
             &execution_context,
-            StartRequest::new(execution_view(execution.clone(), scope), Vec::new()),
+            StartRequest::new(execution_view(&execution, scope), Vec::new()),
         )
         .await
         .expect("start lock-fence execution");
@@ -1744,7 +1744,7 @@ async fn stale_node_claim_without_membership_cannot_commit(store: &PostgresStora
     store
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), scope), Vec::new()),
+            StartRequest::new(execution_view(&execution, scope), Vec::new()),
         )
         .await
         .expect("start claim-fence execution");
@@ -1883,7 +1883,7 @@ async fn run_postgres_conformance() {
     lock_with_a_stale_fence_token_cannot_commit(&store).await;
     stale_node_claim_without_membership_cannot_commit(&store).await;
     let execution = ExecutionRef::new("postgres-execution", "run-0").expect("execution");
-    let mut view = execution_view(execution.clone(), scope.clone());
+    let mut view = execution_view(&execution, scope.clone());
     let execution_context = execution_node_context(&scope, &execution);
     let started = store
         .start(
@@ -3158,7 +3158,7 @@ fn postgres_options_redact_the_secret_handle_and_enforce_ranges() {
 
     // Act
     let debug = format!("{options:?}");
-    let invalid = options.clone().with_statement_timeout_ms(3_600_001);
+    let invalid = options.with_statement_timeout_ms(3_600_001);
 
     // Assert
     assert!(!debug.contains("postgres/production-dsn"));

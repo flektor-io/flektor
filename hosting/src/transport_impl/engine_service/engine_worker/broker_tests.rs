@@ -1310,7 +1310,7 @@ fn pinned_activation_requires_the_registered_immutable_worker_build() {
     let build_mismatch = worker_matches_activation(&session, &request, Some(&wrong_build));
     session.hello.contract_digest = "sha256:other-contract".into();
     let contract_mismatch = worker_matches_activation(&session, &request, Some(&pin));
-    session.hello.contract_digest = build.contract_digest.clone();
+    session.hello.contract_digest = build.contract_digest;
     session.hello.capabilities.insert("extra-capability".into());
     let capability_mismatch = worker_matches_activation(&session, &request, Some(&pin));
     session.hello.capabilities.remove("extra-capability");

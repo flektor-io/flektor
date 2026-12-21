@@ -899,7 +899,7 @@ impl LaneRunner {
             attempts += count;
             let campaign = Metrics::campaign_metrics();
             readiness.accumulate(&campaign);
-            phases.accumulate(campaign);
+            phases.accumulate(&campaign);
             if fresh_runtime_per_sample && iteration + 1 < self.iterations {
                 self.restart_runtime().await?;
             }
@@ -1013,7 +1013,7 @@ struct PhaseTimes {
 }
 
 impl PhaseTimes {
-    fn accumulate(&mut self, snapshot: CampaignMetricsSnapshot) {
+    fn accumulate(&mut self, snapshot: &CampaignMetricsSnapshot) {
         self.state_projection = self
             .state_projection
             .saturating_add(snapshot.state_projection_nanos);

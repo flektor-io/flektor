@@ -404,12 +404,20 @@ impl FlektorError {
     }
 
     /// Adds a list of detail values after redacting sensitive content.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn with_details(mut self, details: Vec<serde_json::Value>) -> Self {
-        self.details = redact_details(&object_from_details(details));
+        self.details = redact_details(&object_from_details(&details));
         self
     }
 
     /// Adds an object of detail values after redacting sensitive content.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn with_details_object(mut self, details: serde_json::Value) -> Self {
         self.details = details.as_object().map(redact_details).unwrap_or_default();
         self
@@ -454,6 +462,10 @@ impl FlektorError {
     }
 
     /// Converts validation issues into a structured validation error envelope.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn from_validation(issues: Vec<ValidationIssue>) -> Self {
         let message = match issues.len() {
             0 => "workflow is invalid".to_string(),
@@ -670,7 +682,7 @@ impl FlektorError {
             | CoreError::Queue { reason: message }
             | CoreError::Store { reason: message }
             | CoreError::Message { message } => {
-                envelope.message = message.clone();
+                envelope.message.clone_from(message);
             }
             CoreError::UnsupportedSchema(version) => {
                 envelope.message = format!("unsupported durable schema version {version}");
@@ -720,9 +732,11 @@ impl FlektorError {
             }
             CoreError::Structured(structured) => {
                 envelope.phase = structured.phase.unwrap_or(phase);
-                envelope.node = structured.node.clone();
-                envelope.details = object_from_details(structured.details.clone());
-                envelope.correlation_id = structured.correlation_id.clone();
+                envelope.node.clone_from(&structured.node);
+                envelope.details = object_from_details(&structured.details);
+                envelope
+                    .correlation_id
+                    .clone_from(&structured.correlation_id);
                 let code = structured.code.as_str();
                 let unknown_code = ErrorCode::from_wire(code) == ErrorCode::Internal
                     && code != ErrorCode::Internal.as_str();
@@ -774,9 +788,9 @@ impl FlektorError {
     reason = "The function's established invariants are: details object."
 )]
 fn object_from_details(
-    details: Vec<serde_json::Value>,
+    details: &[serde_json::Value],
 ) -> serde_json::Map<String, serde_json::Value> {
-    match details.as_slice() {
+    match details {
         [] => serde_json::Map::new(),
         [serde_json::Value::Object(object)] => object.clone(),
         _ => serde_json::json!({"items": details})
@@ -1205,7 +1219,7 @@ mod tests {
             .as_object_mut()
             .expect("object envelope")
             .remove("category");
-        let mut missing_pausable = valid.clone();
+        let mut missing_pausable = valid;
         missing_pausable
             .as_object_mut()
             .expect("object envelope")

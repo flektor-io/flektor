@@ -124,6 +124,10 @@ impl HeadlessExecutor {
         }
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn execute_partial(
         planner: &mut Planner,
         definition_hash: impl Into<String>,

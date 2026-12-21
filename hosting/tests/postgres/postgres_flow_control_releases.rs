@@ -86,7 +86,7 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
     Some((container, storage))
 }
 
-fn execution_view(execution: ExecutionRef, scope: ProductScope) -> ExecutionView {
+fn execution_view(execution: &ExecutionRef, scope: ProductScope) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
             "schema_version": 1,
@@ -144,7 +144,7 @@ async fn terminal_commit_persists_and_recovers_flow_control_release_obligation()
     let start = storage
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), scope), Vec::new()),
+            StartRequest::new(execution_view(&execution, scope), Vec::new()),
         )
         .await
         .expect("start execution");

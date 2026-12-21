@@ -189,14 +189,14 @@ fn shell_package() -> Arc<dyn OperatorHandler> {
 }
 
 fn shell_invocation(
-    arguments: Vec<String>,
+    arguments: &[String],
     cancellation: CancellationContext,
-    reservations: Arc<ReservationCounts>,
+    reservations: &Arc<ReservationCounts>,
 ) -> Invocation {
     let host_context = Arc::new(
         ConnectorHostContext::new(
             "org/project/test",
-            Some(Arc::new(TestReservationProvider(Arc::clone(&reservations)))),
+            Some(Arc::new(TestReservationProvider(Arc::clone(reservations)))),
         )
         .with_journal_provider(Some(Arc::new(TestJournalProvider(Arc::new(
             JournalState::default(),
@@ -206,7 +206,7 @@ fn shell_invocation(
 }
 
 fn shell_invocation_with_context(
-    arguments: Vec<String>,
+    arguments: &[String],
     cancellation: CancellationContext,
     host_context: Arc<ConnectorHostContext>,
 ) -> Invocation {
@@ -236,13 +236,13 @@ async fn shell_promotion_executes_redacts_and_returns_typed_errors() {
     let reservations = Arc::new(ReservationCounts::default());
     let redaction_probe = RedactionProbe::new(["shell-promotion-secret-sentinel"]);
     let mut invocation = shell_invocation(
-        vec![
+        &[
             "-c".into(),
             "printf '%s' \"$TOKEN\"".into(),
             "shell-fixture".into(),
         ],
         CancellationContext::default(),
-        Arc::clone(&reservations),
+        &Arc::clone(&reservations),
     );
     invocation.input["secretEnvironment"] = json!({"TOKEN": "@secret.TOKEN"});
 
@@ -253,9 +253,9 @@ async fn shell_promotion_executes_redacts_and_returns_typed_errors() {
         .expect("configured Shell operation succeeds");
     let failed = handler
         .invoke(shell_invocation(
-            vec!["-c".into(), "exit 23".into(), "shell-fixture".into()],
+            &["-c".into(), "exit 23".into(), "shell-fixture".into()],
             CancellationContext::default(),
-            Arc::clone(&reservations),
+            &Arc::clone(&reservations),
         ))
         .await
         .expect_err("nonzero shell exit is a typed external error");
@@ -289,13 +289,13 @@ async fn shell_promotion_adopts_a_completed_receipt_without_rerunning_the_proces
         "shell-replay-fixture".into(),
     ];
     let mut first = shell_invocation_with_context(
-        arguments.clone(),
+        &arguments.clone(),
         CancellationContext::default(),
         Arc::clone(&host_context),
     );
     first.input["secretEnvironment"] = json!({"TOKEN": "@secret.TOKEN"});
     let mut retry =
-        shell_invocation_with_context(arguments, CancellationContext::default(), host_context);
+        shell_invocation_with_context(&arguments, CancellationContext::default(), host_context);
     retry.input["secretEnvironment"] = json!({"TOKEN": "@secret.TOKEN"});
 
     // Act
@@ -346,7 +346,7 @@ async fn shell_mass_cancellation_uses_the_provider_fault_kit_and_releases_resour
             let observed_cancellations = Arc::clone(&cancellation_count);
             async move {
                 let invocation = shell_invocation(
-                    vec![
+                    &[
                         "-c".into(),
                         "printf '%s' \"$$\" > \"$1\"; read -r _ < \"$2\"".into(),
                         "shell-fixture".into(),
@@ -354,7 +354,7 @@ async fn shell_mass_cancellation_uses_the_provider_fault_kit_and_releases_resour
                         wait_fifo,
                     ],
                     cancellation,
-                    reservations,
+                    &reservations,
                 );
                 match handler.invoke(invocation).await.map(|_| ()) {
                     Err(error) if error.code == "EXTERNAL_CANCELLED" => {
@@ -396,14 +396,14 @@ async fn shell_private_working_directory_is_removed_after_an_error() {
     let directory = tempfile::tempdir().expect("Shell working directory fixture");
     let capture = directory.path().join("cwd.txt");
     let mut invocation = shell_invocation(
-        vec![
+        &[
             "-c".into(),
             "pwd > \"$1\"; exit 23".into(),
             "shell-fixture".into(),
             capture.to_string_lossy().into_owned(),
         ],
         CancellationContext::default(),
-        reservations,
+        &reservations,
     );
     invocation.input["workingDirectory"] = json!("workspace");
 

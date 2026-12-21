@@ -1255,7 +1255,7 @@ mod tests {
             .with_extensions(["vendor.telemetry", "vendor.metrics"])
             .expect("extensions");
         let builtin = ports.clone().with_extensions(["control"]);
-        let blank = ports.clone().with_extensions(["  "]);
+        let blank = ports.with_extensions(["  "]);
 
         // Assert
         assert!(registered.has_port(&RuntimePort::Extension("vendor.telemetry".into())));

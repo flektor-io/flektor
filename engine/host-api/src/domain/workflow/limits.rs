@@ -1159,13 +1159,13 @@ mod tests {
         let default = LimitSet::default();
         let maximum = LimitSet {
             max_timer_ms: MAX_TIMER_MS,
-            ..default.clone()
+            ..default
         }
         .normalize()
         .expect("one-year timer limit");
         let excessive = LimitSet {
             max_timer_ms: MAX_TIMER_MS + 1,
-            ..default.clone()
+            ..default
         }
         .normalize();
 

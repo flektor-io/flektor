@@ -20,6 +20,10 @@ const MAX_VISIBILITY_ATTRIBUTES: usize = 16;
 const MAX_VISIBILITY_ATTRIBUTE_NAME_BYTES: usize = 256;
 const MAX_VISIBILITY_ATTRIBUTE_VALUE_BYTES: usize = 256;
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "Serde skip_serializing_if callbacks require a reference"
+)]
 fn is_zero_depth(depth: &u16) -> bool {
     *depth == 0
 }

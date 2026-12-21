@@ -31,6 +31,10 @@ pub enum PostgresStorageError {
 }
 
 impl PostgresStorageError {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
     pub(crate) fn from_sqlx(error: sqlx::Error) -> Self {
         match &error {
             sqlx::Error::PoolTimedOut => Self::Timeout,

@@ -375,9 +375,8 @@ impl LocalHostRunner {
         let host_for_shutdown = host.clone();
         let worker_broker = host.worker_broker();
         let dispatcher: SyncArc<dyn EngineDispatcher> = SyncArc::new(LocalEngineDispatcher);
-        let mut engine_service = EngineGrpcService::new(dispatcher)
-            .with_contract_digest(CONTRACT_DIGEST)
-            .map_err(|error| error.to_string())?;
+        let mut engine_service =
+            EngineGrpcService::new(dispatcher).with_contract_digest(CONTRACT_DIGEST)?;
         engine_service =
             engine_service.with_worker_admission(Arc::new(DirectWorkerAdmission::new("default")));
         if let Some(worker_broker) = worker_broker {

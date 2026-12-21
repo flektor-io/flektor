@@ -252,7 +252,7 @@ fn start_execution_request(
     if request.registered_workflow_version.is_empty()
         && request.registered_workflow_version_tag.is_empty()
     {
-        request.registered_workflow_version = "1.0.0".to_owned();
+        "1.0.0".clone_into(&mut request.registered_workflow_version);
     }
     if request.feature_decision_snapshot_json.is_empty() {
         request
@@ -260,7 +260,7 @@ fn start_execution_request(
             .extend_from_slice(EMPTY_FEATURE_DECISION_SNAPSHOT);
     }
     if request.feature_decision_catalog_digest.is_empty() {
-        request.feature_decision_catalog_digest = FEATURE_DECISION_CATALOG_DIGEST.to_owned();
+        FEATURE_DECISION_CATALOG_DIGEST.clone_into(&mut request.feature_decision_catalog_digest);
     }
     Ok(request)
 }
@@ -987,7 +987,7 @@ mod tests {
     #[test]
     fn settle_promise_decodes_generated_oneof_and_preserves_empty_value_default() {
         let scope = json!({"organization": "acme", "project": "test", "environment": "local"});
-        let value = settle_promise_request(&json!({"scope": scope.clone(), "token": "token"}))
+        let value = settle_promise_request(&json!({"scope": scope, "token": "token"}))
             .expect("default outcome request");
         assert!(matches!(
             value.outcome,

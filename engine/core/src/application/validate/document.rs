@@ -373,7 +373,7 @@ impl DocumentValidator {
             serde_json::Value::String(reference) if AtReference::is_at_reference(reference) => {
                 let parsed = AtReference::parse(reference).ok()?;
                 (!allowed_references.contains(&parsed.kind))
-                    .then(|| (path.to_string(), reference.to_string()))
+                    .then(|| (path.to_string(), reference.clone()))
             }
             serde_json::Value::Array(values) => {
                 values.iter().enumerate().find_map(|(index, item)| {

@@ -109,7 +109,7 @@ async fn handle(State(state): State<Arc<FixtureState>>, request: Request<Body>) 
     if path == "auth/token/lookup-self" {
         return json_response(
             StatusCode::OK,
-            json!({"data": {"ttl": 3600, "renewable": true}}),
+            &json!({"data": {"ttl": 3600, "renewable": true}}),
         );
     }
     if path == "auth/approle/login" {
@@ -121,37 +121,37 @@ async fn handle(State(state): State<Arc<FixtureState>>, request: Request<Body>) 
         };
         return json_response(
             StatusCode::OK,
-            json!({"auth": {"client_token": token, "lease_duration": lease_duration, "renewable": true}}),
+            &json!({"auth": {"client_token": token, "lease_duration": lease_duration, "renewable": true}}),
         );
     }
     if path == "auth/kubernetes/login" {
         state.logins.fetch_add(1, Ordering::SeqCst);
         return json_response(
             StatusCode::OK,
-            json!({"auth": {"client_token": "kubernetes-token", "lease_duration": 3600, "renewable": true}}),
+            &json!({"auth": {"client_token": "kubernetes-token", "lease_duration": 3600, "renewable": true}}),
         );
     }
     if path == "auth/token/renew-self" {
         state.renewals.fetch_add(1, Ordering::SeqCst);
         return json_response(
             StatusCode::OK,
-            json!({"auth": {"client_token": token, "lease_duration": 3600, "renewable": true}}),
+            &json!({"auth": {"client_token": token, "lease_duration": 3600, "renewable": true}}),
         );
     }
     if path == "secret/data/denied" {
-        return json_response(StatusCode::FORBIDDEN, json!({"errors": ["redacted"]}));
+        return json_response(StatusCode::FORBIDDEN, &json!({"errors": ["redacted"]}));
     }
     if path == "secret/data/missing" {
-        return json_response(StatusCode::NOT_FOUND, json!({"errors": ["redacted"]}));
+        return json_response(StatusCode::NOT_FOUND, &json!({"errors": ["redacted"]}));
     }
     if path == "secret/data/oversized" {
         return json_response(
             StatusCode::OK,
-            json!({"data": {"data": {"value": "x".repeat(1_500)}}}),
+            &json!({"data": {"data": {"value": "x".repeat(1_500)}}}),
         );
     }
     if path == "secret/data/revoked" && token == "token-1" {
-        return json_response(StatusCode::FORBIDDEN, json!({"errors": ["redacted"]}));
+        return json_response(StatusCode::FORBIDDEN, &json!({"errors": ["redacted"]}));
     }
     if path.starts_with("secret/data/flektor/idempotency/") && method == "POST" {
         let mut writes = state.writes.lock().await;
@@ -162,17 +162,20 @@ async fn handle(State(state): State<Arc<FixtureState>>, request: Request<Body>) 
             .unwrap_or_default()
             .to_owned();
         if writes.contains_key(&path) {
-            return json_response(StatusCode::BAD_REQUEST, json!({"errors": ["CAS conflict"]}));
+            return json_response(
+                StatusCode::BAD_REQUEST,
+                &json!({"errors": ["CAS conflict"]}),
+            );
         }
         writes.insert(path, value);
-        return json_response(StatusCode::OK, json!({"data": {"version": 1}}));
+        return json_response(StatusCode::OK, &json!({"data": {"version": 1}}));
     }
     if path.starts_with("secret/data/flektor/idempotency/") && method == "GET" {
         let writes = state.writes.lock().await;
         if let Some(value) = writes.get(&path) {
             return json_response(
                 StatusCode::OK,
-                json!({"data": {"data": {"value": value}, "metadata": {"version": 1}}}),
+                &json!({"data": {"data": {"value": value}, "metadata": {"version": 1}}}),
             );
         }
     }
@@ -185,7 +188,7 @@ async fn handle(State(state): State<Arc<FixtureState>>, request: Request<Body>) 
             };
             return json_response(
                 StatusCode::OK,
-                json!({"data": {"data": {"api_key": value}, "metadata": {"version": query.trim_start_matches("version=")}}}),
+                &json!({"data": {"data": {"api_key": value}, "metadata": {"version": query.trim_start_matches("version=")}}}),
             );
         }
         let read = state.reads.fetch_add(1, Ordering::SeqCst);
@@ -196,13 +199,13 @@ async fn handle(State(state): State<Arc<FixtureState>>, request: Request<Body>) 
         };
         return json_response(
             StatusCode::OK,
-            json!({"data": {"data": {"api_key": value}, "metadata": {"version": read + 1}}}),
+            &json!({"data": {"data": {"api_key": value}, "metadata": {"version": read + 1}}}),
         );
     }
     if path == "secret/metadata/team" && method == "GET" {
         return json_response(
             StatusCode::OK,
-            json!({
+            &json!({
                 "data": {
                     "custom_metadata": {
                         "flektor_current_version": "1",
@@ -216,10 +219,10 @@ async fn handle(State(state): State<Arc<FixtureState>>, request: Request<Body>) 
             }),
         );
     }
-    json_response(StatusCode::NOT_FOUND, json!({"errors": ["redacted"]}))
+    json_response(StatusCode::NOT_FOUND, &json!({"errors": ["redacted"]}))
 }
 
-fn json_response(status: StatusCode, value: Value) -> Response<Body> {
+fn json_response(status: StatusCode, value: &Value) -> Response<Body> {
     Response::builder()
         .status(status)
         .header("content-type", "application/json")
@@ -405,7 +408,7 @@ async fn secret_store_put_is_idempotent_by_key_and_conflicts_on_other_content() 
     // Arrange
     let fixture = VaultFixture::start().await;
     let provider = Arc::new(fixture.token_provider());
-    let store = VaultSecretStore::new(Arc::clone(&provider));
+    let store = VaultSecretStore::new(&provider);
     let context = NodeContext::new();
 
     // Act

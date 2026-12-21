@@ -118,10 +118,10 @@ impl PostgresMembership {
             .fetch_optional(connection)
             .await
             .map_err(Self::unavailable)?;
-        row.map(Self::member_from_row).transpose()
+        row.map(|row| Self::member_from_row(&row)).transpose()
     }
 
-    fn member_from_row(row: PostgresPgRow) -> Result<Member, EngineMembershipError> {
+    fn member_from_row(row: &PostgresPgRow) -> Result<Member, EngineMembershipError> {
         let registration = row
             .try_get::<Json<Value>, _>("registration_json")
             .map_err(Self::unavailable)?
@@ -533,7 +533,7 @@ impl EngineMembershipPort for PostgresMembership {
         .map_err(Self::unavailable)?;
         let members = rows
             .into_iter()
-            .map(Self::member_from_row)
+            .map(|row| Self::member_from_row(&row))
             .collect::<Result<Vec<_>, _>>()?;
         let descriptors = members
             .into_iter()

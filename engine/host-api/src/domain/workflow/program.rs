@@ -57,7 +57,7 @@ mod tests {
     use serde_json::json;
 
     fn document() -> WorkflowDocument {
-        WorkflowDocument::from_test_value(json!({
+        WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [{"id": "start", "operation": "mapping"}]
         }))
@@ -84,9 +84,7 @@ mod tests {
     #[test]
     fn graph_program_has_the_graph_owner_key() {
         let document = document();
-        let program = WorkflowProgram::Graph {
-            document: document.clone(),
-        };
+        let program = WorkflowProgram::Graph { document };
 
         assert_eq!(program.owner_key(), "graph");
     }

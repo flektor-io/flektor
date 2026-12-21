@@ -351,7 +351,7 @@ mod tests {
         .expect("delta");
         let materialized = delta.materialize(&before).expect("materializes");
         let materialized_owned = delta
-            .materialize_owned(before.clone())
+            .materialize_owned(before)
             .expect("materializes owned view");
 
         // Assert

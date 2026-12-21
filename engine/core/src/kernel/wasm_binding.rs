@@ -73,6 +73,10 @@ impl WasmStandaloneExpression {
     }
 
     /// Evaluates the compiled expression against a JSON-encoded environment.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn evaluate(&self, environment_json: &str, functions: JsValue) -> Result<String, JsValue> {
         let expression = self
             .inner
@@ -94,6 +98,10 @@ impl WasmStandaloneExpression {
 
 /// Resolves a standalone JSON template against a JSON-encoded environment.
 #[wasm_bindgen]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "The published API signature takes ownership"
+)]
 pub fn resolve_template(
     template_json: &str,
     environment_json: &str,
@@ -116,6 +124,10 @@ pub struct WasmKernelDefinition {
 impl WasmKernelDefinition {
     /// Compiles a workflow against the supplied operation descriptors.
     #[wasm_bindgen(constructor)]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn new(
         document_json: &str,
         operations_json: &str,
@@ -191,7 +203,7 @@ impl WasmKernelRun {
     pub fn next_step(&mut self) -> String {
         match self.inner.as_mut() {
             Some(run) => match run.next() {
-                Ok(step) => success_json(json!(step)),
+                Ok(step) => success_json(&json!(step)),
                 Err(error) => binding_error_json(error.diagnostic_code()),
             },
             None => binding_error_json("FLEKTOR.KERNEL.HANDLE_DISPOSED"),
@@ -206,7 +218,7 @@ impl WasmKernelRun {
         observed_at_rfc3339: &str,
     ) -> String {
         let result = match parse_json(result_json, "FLEKTOR.KERNEL.INVALID_OUTPUT") {
-            Ok(result) => match parse_call_result(result) {
+            Ok(result) => match parse_call_result(&result) {
                 Some(result) => result,
                 None => return binding_error_json("FLEKTOR.KERNEL.INVALID_OUTPUT"),
             },
@@ -218,7 +230,7 @@ impl WasmKernelRun {
         };
         match self.inner.as_mut() {
             Some(run) => match run.complete(call_id, result, observed_at) {
-                Ok(()) => success_json(json!({"completed": true})),
+                Ok(()) => success_json(&json!({"completed": true})),
                 Err(error) => binding_error_json(error.code()),
             },
             None => binding_error_json("FLEKTOR.KERNEL.HANDLE_DISPOSED"),
@@ -233,7 +245,7 @@ impl WasmKernelRun {
         };
         match self.inner.as_mut() {
             Some(run) => match run.advance_time(now) {
-                Ok(()) => success_json(json!({"advanced": true})),
+                Ok(()) => success_json(&json!({"advanced": true})),
                 Err(error) => binding_error_json(error.code()),
             },
             None => binding_error_json("FLEKTOR.KERNEL.HANDLE_DISPOSED"),
@@ -244,7 +256,7 @@ impl WasmKernelRun {
     pub fn cancel(&mut self) -> String {
         match self.inner.as_mut() {
             Some(run) => match run.cancel() {
-                Ok(()) => success_json(json!({"cancelled": true})),
+                Ok(()) => success_json(&json!({"cancelled": true})),
                 Err(error) => binding_error_json(error.code()),
             },
             None => binding_error_json("FLEKTOR.KERNEL.HANDLE_DISPOSED"),
@@ -255,7 +267,7 @@ impl WasmKernelRun {
     pub fn inspect(&self) -> String {
         match self.inner.as_ref() {
             Some(run) => success_json(
-                serde_json::to_value(run.inspect())
+                &serde_json::to_value(run.inspect())
                     .unwrap_or_else(|_| json!({"status": "unavailable"})),
             ),
             None => binding_error_json("FLEKTOR.KERNEL.HANDLE_DISPOSED"),
@@ -381,7 +393,7 @@ fn invoke_js_function(
         JSON::parse(&encoded).map_err(|_| FunctionFailure::new("FLEKTOR.EXPR.FUNCTION_FAILED"))?;
     let result = callback
         .apply(&JsValue::UNDEFINED, &Array::from(&values))
-        .map_err(function_failure_from_js)?;
+        .map_err(|error| function_failure_from_js(&error))?;
     if Promise::<JsValue>::instanceof(&result) {
         return Err(FunctionFailure::new("FLEKTOR.KERNEL.FUNCTION_ASYNC"));
     }
@@ -399,8 +411,8 @@ fn invoke_js_function(
     Ok(result)
 }
 
-fn function_failure_from_js(error: JsValue) -> FunctionFailure {
-    let code = Reflect::get(&error, &JsValue::from_str("code"))
+fn function_failure_from_js(error: &JsValue) -> FunctionFailure {
+    let code = Reflect::get(error, &JsValue::from_str("code"))
         .ok()
         .and_then(|value| value.as_string())
         .filter(|code| is_function_error_code(code))
@@ -493,7 +505,7 @@ fn parse_time(source: &str) -> Result<DateTime<Utc>, JsValue> {
         .map_err(|_| binding_error("FLEKTOR.KERNEL.INVALID_TIME"))
 }
 
-fn parse_call_result(value: Value) -> Option<CallResult> {
+fn parse_call_result(value: &Value) -> Option<CallResult> {
     let status = value.get("status")?.as_str()?;
     match status {
         "success" => Some(CallResult::Success(value.get("value")?.clone())),
@@ -508,7 +520,7 @@ fn parse_call_result(value: Value) -> Option<CallResult> {
     }
 }
 
-fn success_json(value: Value) -> String {
+fn success_json(value: &Value) -> String {
     json!({"ok": true, "value": value}).to_string()
 }
 

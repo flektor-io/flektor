@@ -585,7 +585,7 @@ mod tests {
         };
         let request = LoadRequest {
             batch_key: "batch".into(),
-            artifact: reference.clone(),
+            artifact: reference,
             destination: "warehouse".into(),
             fencing_token: 1,
             quarantined_rows: 0,

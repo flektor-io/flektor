@@ -679,12 +679,12 @@ impl Worker {
         let idempotency_key = options.key("promise");
         let (outcome, wire_outcome) = if let Some(value) = value {
             let value = serde_json::to_value(value)?;
-            let digest = Self::promise_digest("resolve", json!({"value": value}))?;
+            let digest = Self::promise_digest("resolve", &json!({"value": value}))?;
             let encoded = STANDARD.encode(serde_json::to_vec(&value)?);
             (digest, json!({"valueJson": encoded}))
         } else if let Some(error) = error {
             let material = json!({"error": error});
-            let digest = Self::promise_digest("reject", material)?;
+            let digest = Self::promise_digest("reject", &material)?;
             (digest, json!({"error": error}))
         } else {
             return Err(FlektorError::InvalidWorkflowDefinition(
@@ -708,7 +708,7 @@ impl Worker {
         let response = self
             .call(SETTLE_PROMISE_METHOD, Value::Object(request.clone()))
             .await?;
-        Self::parse_promise_receipt(response, idempotency_key)
+        Self::parse_promise_receipt(&response, idempotency_key)
     }
 
     pub(super) async fn get_promise(
@@ -727,10 +727,10 @@ impl Worker {
                 }),
             )
             .await?;
-        Self::promise_view(response, promise)
+        Self::promise_view(&response, promise)
     }
 
-    fn promise_digest(kind: &str, outcome: Value) -> Result<String, FlektorError> {
+    fn promise_digest(kind: &str, outcome: &Value) -> Result<String, FlektorError> {
         let mut material = outcome
             .as_object()
             .cloned()
@@ -742,7 +742,7 @@ impl Worker {
     }
 
     fn parse_promise_receipt(
-        response: Value,
+        response: &Value,
         idempotency_key: String,
     ) -> Result<PromiseReceipt, FlektorError> {
         let promise: PromiseRef = from_value(
@@ -771,7 +771,7 @@ impl Worker {
         })
     }
 
-    fn promise_view(response: Value, promise: &PromiseRef) -> Result<PromiseView, FlektorError> {
+    fn promise_view(response: &Value, promise: &PromiseRef) -> Result<PromiseView, FlektorError> {
         let state = PromiseStatus::from_wire(
             response
                 .get("state")

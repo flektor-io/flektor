@@ -44,6 +44,10 @@ use tokio_stream::StreamExt;
 use tokio_stream::wrappers::UnixListenerStream;
 use tonic::{Request, Response, Status, transport::Server};
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "The published API signature takes ownership"
+)]
 pub fn completed_event(output: OperatorOutput) -> Result<ExecuteEvent, Status> {
     let bytes = serde_json::to_vec(&output.output)
         .map_err(|error| Status::internal(format!("encode operator output: {error}")))?;
@@ -58,7 +62,7 @@ pub fn failed_event(message: impl Into<String>) -> ExecuteEvent {
     }
 }
 
-fn map_capability_status(status: Status) -> OperatorError {
+fn map_capability_status(status: &Status) -> OperatorError {
     match status.code() {
         tonic::Code::PermissionDenied | tonic::Code::Unauthenticated => {
             OperatorError::capability_unauthorized("host")
@@ -491,7 +495,7 @@ impl CapabilityInvoker for HostCapabilityInvoker {
             },
         )
         .await
-        .map_err(map_capability_status)?;
+        .map_err(|status| map_capability_status(&status))?;
         if let Some(error) = response.error {
             return Err(OperatorError {
                 code: if error.code.trim().is_empty() {
@@ -558,7 +562,7 @@ impl CapabilityInvoker for HostCapabilityInvoker {
             },
         )
         .await
-        .map_err(map_capability_status)?;
+        .map_err(|status| map_capability_status(&status))?;
         if let Some(error) = response.error {
             return Err(OperatorError::new(
                 if error.code.trim().is_empty() {

@@ -396,7 +396,7 @@ mod tests {
             workflow_id: "checkout".into(),
         };
         let other_workflow = AdminSelector::Workflow {
-            scope: other_scope.clone(),
+            scope: other_scope,
             workflow_id: "checkout".into(),
         };
 

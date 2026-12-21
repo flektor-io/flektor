@@ -558,7 +558,7 @@ impl HostConfigError {
         }
     }
 
-    fn from_serde<T>(error: serde_path_to_error::Error<T>) -> Self
+    fn from_serde<T>(error: &serde_path_to_error::Error<T>) -> Self
     where
         T: FmtDisplay,
     {
@@ -1111,8 +1111,8 @@ impl HostConfigEnvelope {
                 _ => return Err(HostConfigError::invalid("hostConfig.runtime")),
             }
         }
-        let mut envelope: Self =
-            serde_path_to_error::deserialize(value).map_err(HostConfigError::from_serde)?;
+        let mut envelope: Self = serde_path_to_error::deserialize(value)
+            .map_err(|error| HostConfigError::from_serde(&error))?;
         if let Some(security) = envelope.security.as_ref() {
             security
                 .validate()

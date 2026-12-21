@@ -1025,17 +1025,7 @@ mod tests {
         let invalid_keys = ["", "A", "1key", "key.", "key..part", "key/part", "ключ"];
 
         // Act
-        let key_errors = invalid_keys
-            .iter()
-            .map(|key| {
-                FeatureDecisionSnapshot::new(
-                    context(),
-                    DateTime::UNIX_EPOCH,
-                    vec![decision(key, FeatureDecisionType::Boolean, json!(true))],
-                )
-                .is_err()
-            })
-            .collect::<Vec<_>>();
+
         let unsafe_integer = FeatureDecisionSnapshot::new(
             context(),
             DateTime::UNIX_EPOCH,
@@ -1083,7 +1073,14 @@ mod tests {
         );
 
         // Assert
-        assert!(key_errors.into_iter().all(|is_error| is_error));
+        assert!(invalid_keys.iter().all(|key| {
+            FeatureDecisionSnapshot::new(
+                context(),
+                DateTime::UNIX_EPOCH,
+                vec![decision(key, FeatureDecisionType::Boolean, json!(true))],
+            )
+            .is_err()
+        }));
         assert!(unsafe_integer.is_err());
         assert!(metadata_error.is_err());
         assert!(depth_error.is_err());

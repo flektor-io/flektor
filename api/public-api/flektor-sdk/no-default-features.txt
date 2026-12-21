@@ -938,7 +938,7 @@ pub fn flektor_sdk::authoring::any(alloc::vec::Vec<flektor_sdk::authoring::Condi
 pub fn flektor_sdk::authoring::compare_definitions(&str, &str, &flektor_sdk::authoring::ComparisonRequestOptions) -> core::result::Result<flektor_sdk::authoring::DefinitionComparison, flektor_sdk::authoring::DefinitionComparisonError>
 pub fn flektor_sdk::authoring::decode_authoring_bytes(&[u8]) -> core::result::Result<alloc::vec::Vec<u8>, flektor_sdk::authoring::Report>
 pub mod flektor_sdk::expressions
-pub use flektor_sdk::expressions::<<crate::expression_engine::*>>
+pub use flektor_sdk::expressions::<<flektor_core::expressions::*>>
 pub use flektor_sdk::expressions::BatchControlExpressionValidation
 pub use flektor_sdk::expressions::CancelOnExpressionValidation
 pub use flektor_sdk::expressions::FlowControlExpressionValidation

@@ -1130,7 +1130,7 @@ fn recovery_restores_a_verified_previous_version_and_removes_unconfirmed_staging
 
     // Assert
     assert_eq!(recovered.removed_staging, 1);
-    assert_eq!(recovered.restored_previous, vec![reference.clone()]);
+    assert_eq!(recovered.restored_previous, vec![reference]);
     assert!(!staging_exists);
     assert!(!previous_exists);
     assert_eq!(restored_contents, b"previous");
@@ -1154,7 +1154,7 @@ fn installed_package_verification_detects_drift_without_executing_it() {
     let reference = PluginVersionRef::new(
         package.package_id.clone(),
         package.version.clone(),
-        package.target_triple.clone(),
+        package.target_triple,
     )
     .expect("package reference");
 
@@ -1235,7 +1235,7 @@ fn uninstall_rejects_packages_with_matching_active_execution_pins() {
     let reference = PluginVersionRef::new(
         package.package_id.clone(),
         package.version.clone(),
-        package.target_triple.clone(),
+        package.target_triple,
     )
     .expect("package reference");
     let mut pins = PluginPins::default();
@@ -1274,7 +1274,7 @@ fn uninstall_removes_a_verified_package_after_a_clear_pin_query() {
     let reference = PluginVersionRef::new(
         package.package_id.clone(),
         package.version.clone(),
-        package.target_triple.clone(),
+        package.target_triple,
     )
     .expect("package reference");
 
@@ -1317,7 +1317,7 @@ fn uninstall_fails_closed_when_host_pin_usage_is_unavailable() {
     let reference = PluginVersionRef::new(
         package.package_id.clone(),
         package.version.clone(),
-        package.target_triple.clone(),
+        package.target_triple,
     )
     .expect("package reference");
 
@@ -1523,7 +1523,7 @@ fn indexed_tar_zst_requires_the_exact_signed_asset_and_metadata() {
     installer
         .install_indexed_tar_zst_from_registry(&entry, &artifact, &archive, "local_unverified")
         .expect("install indexed archive");
-    let mut tampered = archive.clone();
+    let mut tampered = archive;
     tampered[0] ^= 1;
     let tampered_result = installer.install_indexed_tar_zst_from_registry(
         &entry,
@@ -1643,7 +1643,7 @@ fn verified_index_archive_route_checks_the_signed_entry_and_consent_hash() {
         .is_some_and(|digest| digest == verified_installed.descriptor_digest());
     let registry = PluginRegistryService::from_verified_index(
         verified.clone(),
-        package.target_triple.clone(),
+        package.target_triple,
         "1.0.0",
         "1.0.0",
     )
@@ -1652,7 +1652,7 @@ fn verified_index_archive_route_checks_the_signed_entry_and_consent_hash() {
         .plan_install(InstallRequest {
             package: PackageSelector::parse("demo").unwrap(),
             mode: RegistryMode::Offline,
-            accepted_permissions_hash: Some(accepted_hash.clone()),
+            accepted_permissions_hash: Some(accepted_hash),
         })
         .expect("install plan")
         .confirm()
@@ -1662,7 +1662,7 @@ fn verified_index_archive_route_checks_the_signed_entry_and_consent_hash() {
         .expect("confirmed install proof");
     let confirmed_executable = confirmed_path.join(&preview.executable);
     let confirmed_trust_binds_executable = confirmed_trust.binds_executable(&confirmed_executable);
-    let mut altered = archive.clone();
+    let mut altered = archive;
     altered[0] ^= 1;
     let altered_result = installer.verify_indexed_tar_zst(&verified, "demo.tar.zst", &altered);
     let _ = fs::remove_dir_all(root);

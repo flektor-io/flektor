@@ -523,7 +523,7 @@ mod tests {
     #[test]
     fn a_document_with_a_valid_graph_reports_no_connection_issues() {
         // Arrange
-        let document = WorkflowDocument::from_test_value(json!({
+        let document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [
                 {"id": "start", "operation": "mapping"},
@@ -544,7 +544,7 @@ mod tests {
     #[test]
     fn a_document_that_triggers_from_a_terminal_node_reports_an_issue() {
         // Arrange
-        let document = WorkflowDocument::from_test_value(json!({
+        let document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["finish"]},
             "nodes": [
                 {"id": "finish", "operation": "end"},
@@ -569,7 +569,7 @@ mod tests {
     #[test]
     fn events_that_do_not_name_a_node_are_skipped() {
         // Arrange
-        let document = WorkflowDocument::from_test_value(json!({
+        let document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [
                 {"id": "start", "operation": "mapping"}

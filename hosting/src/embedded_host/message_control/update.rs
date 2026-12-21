@@ -267,7 +267,7 @@ impl EmbeddedControlHost {
 
             Ok(pb::UpdateReceipt {
                 update_id: receipt.update_id,
-                state: Self::update_state(receipt.status) as i32,
+                state: Self::update_state(&receipt.status) as i32,
                 duplicate: receipt.duplicate,
                 accepted_at: receipt.accepted_at.to_rfc3339(),
                 revision: receipt.revision,
@@ -316,7 +316,7 @@ impl EmbeddedControlHost {
 
             Ok(pb::UpdateResultResponse {
                 update_id: result.update_id,
-                state: Self::update_state(result.status) as i32,
+                state: Self::update_state(&result.status) as i32,
                 payload,
                 content_type: JSON_CONTENT_TYPE.into(),
                 error: result.error.unwrap_or_default(),

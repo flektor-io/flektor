@@ -99,7 +99,7 @@ struct FakeEngine {
 }
 
 impl FakeEngine {
-    fn new(case: FacadeCase) -> Self {
+    fn new(case: &FacadeCase) -> Self {
         Self {
             operation: case.operation.clone(),
             responses: Mutex::new(case.injected_responses.iter().cloned().collect()),
@@ -175,6 +175,10 @@ impl FacadeCorpusRunner {
         Self { root }
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
     fn message_error(error: FlektorError) -> Result<Value, String> {
         let envelope =
             serde_json::to_value(error.to_envelope()).map_err(|error| error.to_string())?;
@@ -187,7 +191,7 @@ impl FacadeCorpusRunner {
     }
 
     async fn run_case(&self, case: FacadeCase) -> Result<(Value, Vec<RecordedCall>), String> {
-        let engine = Arc::new(FakeEngine::new(case.clone()));
+        let engine = Arc::new(FakeEngine::new(&case.clone()));
         let listener = TcpListener::bind("127.0.0.1:0")
             .await
             .map_err(|error| error.to_string())?;

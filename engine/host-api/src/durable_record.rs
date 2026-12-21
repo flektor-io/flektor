@@ -190,6 +190,10 @@ impl DurableExecution {
         })
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn append_control_event(
         &mut self,
         kind: impl Into<String>,

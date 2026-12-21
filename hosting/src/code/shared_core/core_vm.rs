@@ -348,7 +348,7 @@ impl CoreVm {
                 command: command.clone(),
                 fingerprint: fingerprint.clone(),
             });
-            self.emit(ServiceFrame::Command(CommandMessage {
+            self.emit(&ServiceFrame::Command(CommandMessage {
                 index,
                 command: command.clone(),
                 fingerprint: fingerprint.clone(),
@@ -365,10 +365,10 @@ impl CoreVm {
         })
     }
 
-    fn emit(&mut self, frame: ServiceFrame) -> Result<(), VmError> {
+    fn emit(&mut self, frame: &ServiceFrame) -> Result<(), VmError> {
         let encoded = self
             .codec
-            .encode(&frame)
+            .encode(frame)
             .map_err(|error| VmError::Decoder(error.to_string()))?;
         if encoded.len() > self.options.limits.max_frame_bytes {
             return Err(VmError::PayloadTooLarge {
@@ -577,7 +577,7 @@ impl CoreVm {
 
     pub fn end(&mut self) -> Result<(), VmError> {
         self.replay_or_append(Command::End)?;
-        self.emit(ServiceFrame::End(EndMessage {
+        self.emit(&ServiceFrame::End(EndMessage {
             output: ValueOrFailure::Void,
         }))?;
         self.phase = InvocationPhase::Closed;
@@ -602,7 +602,7 @@ impl CoreVm {
                 ValueOrFailure::Failure(failure)
             }
         };
-        self.emit(ServiceFrame::Notification(NotificationMessage {
+        self.emit(&ServiceFrame::Notification(NotificationMessage {
             completion_id: effect.handle.0,
             result,
         }))?;

@@ -366,7 +366,7 @@ impl From<Status> for RestError {
             .and_then(|value| value.to_bytes().ok())
             .and_then(|bytes| serde_json::from_slice::<FlektorError>(&bytes).ok())
         {
-            error.message = envelope.message.clone();
+            error.message.clone_from(&envelope.message);
             error.envelope = Box::new(envelope);
         }
         Self(error)

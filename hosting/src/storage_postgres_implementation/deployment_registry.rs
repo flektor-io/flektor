@@ -97,7 +97,7 @@ impl PostgresDeploymentRegistry {
         }
     }
 
-    fn build_row(row: PostgresPgRow) -> Result<(DeploymentBuild, String, u32), CoreError> {
+    fn build_row(row: &PostgresPgRow) -> Result<(DeploymentBuild, String, u32), CoreError> {
         let value = row
             .try_get::<Json<Value>, _>("build_json")
             .map_err(Self::unavailable)?
@@ -159,7 +159,7 @@ impl PostgresDeploymentRegistry {
             .fetch_optional(connection)
             .await
             .map_err(Self::unavailable)?;
-        row.map(|row| Self::build_row(row).map(|(build, _, _)| build))
+        row.map(|row| Self::build_row(&row).map(|(build, _, _)| build))
             .transpose()
     }
 
@@ -194,7 +194,7 @@ impl PostgresDeploymentRegistry {
         .await
         .map_err(Self::unavailable)?;
         rows.into_iter()
-            .map(|row| Self::build_row(row).map(|(build, _, _)| build))
+            .map(|row| Self::build_row(&row).map(|(build, _, _)| build))
             .collect()
     }
 
@@ -232,7 +232,7 @@ impl PostgresDeploymentRegistry {
         .map_err(Self::unavailable)?;
         let mut builds = rows
             .into_iter()
-            .map(|row| Self::build_row(row).map(|(build, _, _)| build))
+            .map(|row| Self::build_row(&row).map(|(build, _, _)| build))
             .collect::<Result<Vec<_>, _>>()?;
         let has_more = builds.len() > page_size;
         if has_more {
@@ -778,7 +778,7 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
         .await
         .map_err(Self::unavailable)?;
         rows.into_iter()
-            .map(|row| Self::build_row(row).map(|(build, _, _)| build))
+            .map(|row| Self::build_row(&row).map(|(build, _, _)| build))
             .collect()
     }
 

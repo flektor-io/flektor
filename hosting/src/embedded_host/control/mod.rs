@@ -211,7 +211,7 @@ pub(super) fn effective_config_response(
     view: &EffectiveConfigView,
     result_reservation_ms: u64,
     capacity_findings: &[Value],
-    observation: StatusObservation,
+    observation: &StatusObservation,
 ) -> pb::GetEffectiveConfigResponse {
     let mut entries = view
         .entries
@@ -228,7 +228,7 @@ pub(super) fn effective_config_response(
                 .as_ref()
                 .map(json_text)
                 .unwrap_or_default(),
-            observation: Some(status_observation_message(observation.clone())),
+            observation: Some(status_observation_message(observation)),
         })
         .collect::<Vec<_>>();
     let reservation = json!(result_reservation_ms);
@@ -240,7 +240,7 @@ pub(super) fn effective_config_response(
             mutability: "startupOnly".to_owned(),
             pending_restart: false,
             desired_value_json: String::new(),
-            observation: Some(status_observation_message(observation.clone())),
+            observation: Some(status_observation_message(observation)),
         });
     }
     entries.push(pb::EffectiveConfigEntry {
@@ -250,7 +250,7 @@ pub(super) fn effective_config_response(
         mutability: "startupOnly".to_owned(),
         pending_restart: false,
         desired_value_json: String::new(),
-        observation: Some(status_observation_message(observation.clone())),
+        observation: Some(status_observation_message(observation)),
     });
     pb::GetEffectiveConfigResponse {
         revision: view.revision.clone(),
@@ -273,7 +273,7 @@ pub(super) fn effective_config_response(
     }
 }
 
-fn status_observation_message(observation: StatusObservation) -> pb::HostStatusObservation {
+fn status_observation_message(observation: &StatusObservation) -> pb::HostStatusObservation {
     pb::HostStatusObservation {
         observed_at: observation.observed_at.to_rfc3339(),
         source: observation.source.into(),
@@ -286,7 +286,7 @@ pub(super) fn host_status_response(
     schedules: pb::HostScheduleStatus,
     cluster: EngineClusterMembershipStatus,
     credit_stalled_streams: u64,
-    credit_stalls_observation: StatusObservation,
+    credit_stalls_observation: &StatusObservation,
     last_drain: Option<HostDrainOutcome>,
 ) -> pb::GetHostStatusResponse {
     let config = status.config;
@@ -343,7 +343,7 @@ pub(super) fn host_status_response(
                     code: rejection.code,
                     keys: rejection.keys,
                 }),
-            observation: Some(status_observation_message(config.observation)),
+            observation: Some(status_observation_message(&config.observation)),
         }),
         registry: Some(pb::HostRegistryStatus {
             catalog_fingerprint: registry.catalog_fingerprint,
@@ -377,11 +377,11 @@ pub(super) fn host_status_response(
                 .collect(),
             usage_approximate: registry.usage_approximate,
             usage_truncated: registry.usage_truncated,
-            observation: Some(status_observation_message(registry.observation)),
+            observation: Some(status_observation_message(&registry.observation)),
             workflow_tags_observation: Some(status_observation_message(
-                registry.workflow_tags_observation,
+                &registry.workflow_tags_observation,
             )),
-            usage_observation: Some(status_observation_message(registry.usage_observation)),
+            usage_observation: Some(status_observation_message(&registry.usage_observation)),
         }),
         worker: Some(pb::HostWorkerStatus {
             lifecycle: worker.lifecycle.map_or_else(
@@ -404,8 +404,8 @@ pub(super) fn host_status_response(
             draining_workers: worker.draining_workers,
             stale_workers: worker.stale_workers,
             credit_stalled_streams,
-            observation: Some(status_observation_message(worker.observation)),
-            placement_observation: Some(status_observation_message(worker.placement_observation)),
+            observation: Some(status_observation_message(&worker.observation)),
+            placement_observation: Some(status_observation_message(&worker.placement_observation)),
             credit_stalls_observation: Some(status_observation_message(credit_stalls_observation)),
         }),
         membership: Some(pb::HostMembershipStatus {
@@ -431,7 +431,7 @@ pub(super) fn host_status_response(
             ),
             epoch: membership.epoch.unwrap_or_default(),
             epoch_available: membership.epoch.is_some(),
-            observation: Some(status_observation_message(membership.observation)),
+            observation: Some(status_observation_message(&membership.observation)),
         }),
         readiness: Some(pb::HostReadinessStatus {
             ready: readiness.ready,
@@ -441,7 +441,7 @@ pub(super) fn host_status_response(
                 .into_iter()
                 .map(|(listener, count)| (listener, u64::try_from(count).unwrap_or(u64::MAX)))
                 .collect(),
-            observation: Some(status_observation_message(readiness.observation)),
+            observation: Some(status_observation_message(&readiness.observation)),
         }),
         packages: status
             .packages
@@ -495,14 +495,14 @@ pub(super) fn host_status_response(
         plugin_packages_truncated: status.plugin_packages_truncated,
         process_scoped_keys: status.process_scoped_keys,
         packages_truncated: status.packages_truncated,
-        lifecycle_observation: Some(status_observation_message(status.lifecycle_observation)),
-        admission_observation: Some(status_observation_message(status.admission_observation)),
-        packages_observation: Some(status_observation_message(status.packages_observation)),
+        lifecycle_observation: Some(status_observation_message(&status.lifecycle_observation)),
+        admission_observation: Some(status_observation_message(&status.admission_observation)),
+        packages_observation: Some(status_observation_message(&status.packages_observation)),
         process_scoped_keys_observation: Some(status_observation_message(
-            status.process_scoped_keys_observation,
+            &status.process_scoped_keys_observation,
         )),
         plugin_packages_observation: Some(status_observation_message(
-            status.plugin_packages_observation,
+            &status.plugin_packages_observation,
         )),
         profile: None,
         schedules: Some(schedules),
@@ -520,10 +520,10 @@ pub(super) fn host_status_response(
             hosts_truncated: cluster.hosts_truncated,
             stale_claims_recent: cluster.stale_claims_recent.unwrap_or_default(),
             stale_claims_recent_available: cluster.stale_claims_recent.is_some(),
-            observation: Some(status_observation_message(cluster_observation)),
+            observation: Some(status_observation_message(&cluster_observation)),
         }),
         profile_observation: Some(status_observation_message(
-            StatusObservation::process_local(),
+            &StatusObservation::process_local(),
         )),
         generated_at: Utc::now().to_rfc3339(),
         last_drain: last_drain.map(|outcome| pb::HostDrainOutcomeStatus {
@@ -536,7 +536,7 @@ pub(super) fn host_status_response(
             pending: outcome.pending,
             aborted: outcome.aborted,
             finished_at: outcome.finished_at.to_rfc3339(),
-            observation: Some(status_observation_message(StatusObservation::live())),
+            observation: Some(status_observation_message(&StatusObservation::live())),
         }),
         audit_mode: "none".into(),
     }

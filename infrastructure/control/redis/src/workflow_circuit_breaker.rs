@@ -148,7 +148,7 @@ impl RedisWorkflowCircuitBreaker {
         }
     }
 
-    fn snapshot(raw: RawSnapshot) -> Result<WorkflowCircuitBreakerSnapshot, CoreError> {
+    fn snapshot(raw: &RawSnapshot) -> Result<WorkflowCircuitBreakerSnapshot, CoreError> {
         let state = Self::parse_state(&raw.state)?;
         let failures = u32::try_from(raw.failures).map_err(|_| Self::store_error())?;
         let successes = u32::try_from(raw.successes).map_err(|_| Self::store_error())?;
@@ -273,8 +273,8 @@ impl WorkflowCircuitBreakerStore for RedisWorkflowCircuitBreaker {
             .invoke(&SNAPSHOT_SCRIPT, &keys, &[])
             .await
             .map_err(Self::map_error)?;
-        let raw = serde_json::from_str(&raw).map_err(|_| Self::store_error())?;
-        Self::snapshot(raw)
+        let raw: RawSnapshot = serde_json::from_str(&raw).map_err(|_| Self::store_error())?;
+        Self::snapshot(&raw)
     }
 
     async fn set_state(
@@ -296,7 +296,7 @@ impl WorkflowCircuitBreakerStore for RedisWorkflowCircuitBreaker {
             .await
             .map_err(Self::map_error)?;
         let raw: RawSetState = serde_json::from_str(&raw).map_err(|_| Self::store_error())?;
-        let snapshot = Self::snapshot(RawSnapshot {
+        let snapshot = Self::snapshot(&RawSnapshot {
             state: raw.state,
             open_until_ms: raw.open_until_ms,
             failures: raw.failures,
@@ -323,8 +323,8 @@ impl WorkflowCircuitBreakerStore for RedisWorkflowCircuitBreaker {
             .invoke(&RESET_COUNTERS_SCRIPT, &keys, &args)
             .await
             .map_err(Self::map_error)?;
-        let raw = serde_json::from_str(&raw).map_err(|_| Self::store_error())?;
-        Self::snapshot(raw)
+        let raw: RawSnapshot = serde_json::from_str(&raw).map_err(|_| Self::store_error())?;
+        Self::snapshot(&raw)
     }
 }
 

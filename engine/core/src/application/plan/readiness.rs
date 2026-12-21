@@ -135,7 +135,7 @@ mod tests {
         let edges = (0..1_000)
             .map(|index| json!({"from": "start", "to": format!("branch-{index:04}")}))
             .collect::<Vec<_>>();
-        let definition = ValidatedDocument::try_from(ir(json!({
+        let definition = ValidatedDocument::try_from(ir(&json!({
             "event_schema": {"type": "object"},
             "workflow": {"id": "fanout", "entry": ["start"]},
             "nodes": nodes,
@@ -189,7 +189,7 @@ mod tests {
     #[test]
     fn an_entry_node_without_a_trigger_is_always_scheduled() {
         // Arrange
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "event_schema": {
                 "type": "object"
             },

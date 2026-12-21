@@ -91,6 +91,10 @@ pub enum SidecarTrust {
 }
 
 impl SidecarTrust {
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "Serde skip_serializing_if callbacks require a reference"
+    )]
     fn is_untrusted(&self) -> bool {
         *self == Self::Untrusted
     }
@@ -348,6 +352,10 @@ impl PluginConfig {
 
     /// Associates a manager-produced install proof with its exact executable and digest.
     #[cfg(feature = "plugin-manager")]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn with_verified_install(
         mut self,
         install: VerifiedPluginInstall,
@@ -384,6 +392,10 @@ impl PluginConfig {
 
     #[cfg(feature = "plugin-manager")]
     /// Binds a verified native runner to a verified Wasm component and its expected metadata.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn with_verified_wasm_runner(
         mut self,
         runner_install: VerifiedPluginInstall,
@@ -829,7 +841,7 @@ impl PluginEnforcement {
         }
     }
 
-    fn unavailable_resource(&self) -> Option<&'static str> {
+    fn unavailable_resource(self) -> Option<&'static str> {
         [
             ("filesystem", self.filesystem),
             ("network", self.network),

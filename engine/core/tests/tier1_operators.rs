@@ -308,7 +308,7 @@ proptest! {
 
     #[test]
     fn uri_component_and_path_encoding_round_trip_unicode_text(value in any::<String>()) {
-        let event = json!(value.clone());
+        let event = json!(value);
         let environment = Env {
             event: &event,
             ..Env::empty()
@@ -331,7 +331,7 @@ proptest! {
 
     #[test]
     fn count_by_matches_a_naive_frequency_map(values in CollectionVec(0_u8..8, 0..64)) {
-        let input = json!(values.clone());
+        let input = json!(values);
         let output = evaluate(&json!({"$countBy": {"from": input, "by": "@item"}}));
         let mut expected = serde_json::Map::new();
         for value in values {
@@ -344,7 +344,7 @@ proptest! {
 
     #[test]
     fn group_by_matches_a_naive_stable_partition(values in CollectionVec(0_u8..8, 0..64)) {
-        let input = json!(values.clone());
+        let input = json!(values);
         let output = evaluate(&json!({"$groupBy": {"from": input, "by": "@item"}}));
         let mut grouped = CollectionsBTreeMap::<String, Vec<u8>>::new();
         for value in values {

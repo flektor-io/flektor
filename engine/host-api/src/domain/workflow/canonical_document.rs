@@ -57,7 +57,7 @@ mod tests {
     use crate::domain::node::NodeDefinition;
 
     fn document() -> WorkflowDocument {
-        WorkflowDocument::from_test_value(json!({
+        WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [{"id": "start", "operation": "mapping"}]
         }))
@@ -69,7 +69,7 @@ mod tests {
         let document = document();
 
         // Act
-        let canonical = document.clone().into_canonical().expect("canonical");
+        let canonical = document.into_canonical().expect("canonical");
 
         // Assert
         assert_eq!(canonical.document().workflow.id, "orders");

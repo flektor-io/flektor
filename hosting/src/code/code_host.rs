@@ -721,7 +721,7 @@ impl CodeWorkerRegistry {
             descriptor,
             CodeEntrypointIdentity::Type(TypeId::of::<T>()),
             T::invoke,
-            CodeMessageHandlers::default(),
+            &CodeMessageHandlers::default(),
         )
     }
 
@@ -742,7 +742,7 @@ impl CodeWorkerRegistry {
             entrypoint: run as usize,
             message_handlers: message_handlers.identity(),
         };
-        self.register_dispatcher(descriptor, identity, run, message_handlers)
+        self.register_dispatcher(descriptor, identity, run, &message_handlers)
     }
 
     fn register_dispatcher(
@@ -750,7 +750,7 @@ impl CodeWorkerRegistry {
         descriptor: CodeWorkflowDescriptor,
         identity: CodeEntrypointIdentity,
         run: CodeEntrypointFn,
-        message_handlers: CodeMessageHandlers,
+        message_handlers: &CodeMessageHandlers,
     ) -> Result<(), CodeWorkerError> {
         self.register_descriptor(descriptor.clone())?;
         let digest = descriptor.digest().to_string();

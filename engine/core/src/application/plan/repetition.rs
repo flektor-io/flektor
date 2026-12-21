@@ -120,7 +120,7 @@ mod tests {
     #[test]
     fn repeat_condition_and_backoff_are_evaluated_from_the_previous_output() {
         // Arrange
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -234,7 +234,7 @@ mod tests {
             jitter: Some(0.2),
         };
         let value = serde_json::to_value(policy).expect("policy");
-        let document = ir(json!({
+        let document = ir(&json!({
             "event_schema": {"type": "object"},
             "workflow": {"id": "repeat", "entry": ["poll"]},
             "nodes": [{

@@ -386,8 +386,8 @@ struct ExecutionMutationMetadata {
 }
 
 impl ExecutionMutationMetadata {
-    fn wrap(self, scope: Value, receipt: Value) -> Value {
-        let principal = Self::principal(&receipt);
+    fn wrap(self, scope: &Value, receipt: &Value) -> Value {
+        let principal = Self::principal(receipt);
         let principal_available = !principal.is_null();
         let observed_revision = if receipt.get("status").and_then(Value::as_i64) == Some(1) {
             Value::Null
@@ -881,7 +881,7 @@ impl RemoteExecution<'_> {
             }
         };
         let value = match mutation_metadata {
-            Some(metadata) => metadata.wrap(scope_metadata, value),
+            Some(metadata) => metadata.wrap(&scope_metadata, &value),
             None => value,
         };
         Ok(OutputPayload::Value(value))
@@ -1453,8 +1453,8 @@ mod tests {
 
         // Act
         let output = metadata.wrap(
-            json!({"organization": "test-org", "project": "default", "environment": "production"}),
-            json!({
+            &json!({"organization": "test-org", "project": "default", "environment": "production"}),
+            &json!({
                 "migrationId": "migration-1",
                 "commandId": "migration-command-1",
                 "appliedRevision": 13
@@ -1483,8 +1483,8 @@ mod tests {
 
         // Act
         let output = metadata.wrap(
-            json!({"organization": "test-org", "project": "default", "environment": "production"}),
-            json!({
+            &json!({"organization": "test-org", "project": "default", "environment": "production"}),
+            &json!({
                 "principal": "operator@example.test",
                 "commandId": "migration-command-1",
                 "appliedRevision": 13
@@ -1508,8 +1508,8 @@ mod tests {
 
         // Act
         let output = metadata.wrap(
-            json!({"organization": "test-org", "project": "default", "environment": "production"}),
-            json!({
+            &json!({"organization": "test-org", "project": "default", "environment": "production"}),
+            &json!({
                 "actor": "embedded-sdk",
                 "status": 1,
                 "appliedRevision": 0,

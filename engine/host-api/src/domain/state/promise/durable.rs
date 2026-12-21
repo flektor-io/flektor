@@ -398,6 +398,10 @@ impl DurablePromise {
     }
 
     /// Rebinds the promise and its pending waiters to a new execution reference.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn rebind_execution(&mut self, execution: ExecutionRef) -> Result<(), CoreError> {
         execution.validate()?;
         self.promise.execution = execution.clone();

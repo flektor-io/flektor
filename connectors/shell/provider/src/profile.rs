@@ -337,7 +337,7 @@ mod tests {
     use std::env::current_exe as EnvCurrentExe;
     use std::path::PathBuf;
 
-    fn profile(path: PathBuf) -> serde_json::Value {
+    fn profile(path: &PathBuf) -> serde_json::Value {
         json!({
             "allowedExecutables": [{"path": path}],
             "hermeticNetwork": false
@@ -350,7 +350,7 @@ mod tests {
         let executable = EnvCurrentExe().expect("test executable path");
 
         // Act
-        let result = ShellProviderProfile::parse(profile(executable), true);
+        let result = ShellProviderProfile::parse(profile(&executable), true);
 
         // Assert
         assert!(result.is_ok());
@@ -361,7 +361,7 @@ mod tests {
         // Arrange
         let executable = EnvCurrentExe().expect("test executable path");
         let digest = AllowedExecutable::digest_file(&executable).expect("executable digest");
-        let mut input = profile(executable.clone());
+        let mut input = profile(&executable);
         input["allowedExecutables"][0]["sha256"] = json!(digest);
 
         // Act
@@ -399,7 +399,7 @@ mod tests {
     fn profile_rejects_an_invalid_digest() {
         // Arrange
         let executable = EnvCurrentExe().expect("test executable path");
-        let mut profile = profile(executable);
+        let mut profile = profile(&executable);
         profile["allowedExecutables"][0]["sha256"] = json!("sha256:invalid");
 
         // Act
@@ -416,7 +416,7 @@ mod tests {
     fn profile_rejects_a_digest_that_does_not_match_the_executable() {
         // Arrange
         let executable = EnvCurrentExe().expect("test executable path");
-        let mut profile = profile(executable);
+        let mut profile = profile(&executable);
         profile["allowedExecutables"][0]["sha256"] = json!(format!("sha256:{}", "0".repeat(64)));
 
         // Act
@@ -434,7 +434,7 @@ mod tests {
         // Arrange
         let executable = EnvCurrentExe().expect("test executable path");
         let profile =
-            ShellProviderProfile::parse(profile(executable), true).expect("valid test profile");
+            ShellProviderProfile::parse(profile(&executable), true).expect("valid test profile");
 
         // Act
         let result = profile.resolve_executable("/bin/sh");
@@ -470,7 +470,7 @@ mod tests {
     fn non_development_profile_rejects_unsupported_shell_runner() {
         // Arrange
         let executable = EnvCurrentExe().expect("test executable path");
-        let input = profile(executable);
+        let input = profile(&executable);
 
         // Act
         let result = ShellProviderProfile::parse(input, false);

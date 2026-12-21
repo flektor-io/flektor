@@ -102,10 +102,12 @@ impl LoopbackOptions {
             })?;
         HostConfigNormalizer::normalize(envelope, {
             let mut inputs = HostConfigInputs::default();
-            inputs.egress_origins = self.egress_origins.clone();
+            inputs.egress_origins.clone_from(&self.egress_origins);
             inputs.allow_private_networks = self.allow_private_networks;
-            inputs.port_bridge_endpoint = self.port_bridge_endpoint.clone();
-            inputs.port_bridge_token = self.port_bridge_token.clone();
+            inputs
+                .port_bridge_endpoint
+                .clone_from(&self.port_bridge_endpoint);
+            inputs.port_bridge_token.clone_from(&self.port_bridge_token);
             inputs.port_bridge_protocol = protocol;
             inputs.result_reservation_ms = self.result_reservation_ms;
             inputs.managed_otlp = cfg!(feature = "service");

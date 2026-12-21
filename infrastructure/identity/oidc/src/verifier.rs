@@ -379,7 +379,7 @@ mod tests {
         }
     }
 
-    fn signed_token(private_key: &[u8], claims: Value, algorithm: Algorithm) -> String {
+    fn signed_token(private_key: &[u8], claims: &Value, algorithm: Algorithm) -> String {
         let mut header = Header::new(algorithm);
         header.kid = Some("issuer-key".into());
         let encoding_key = EncodingKey::from_ed_der(private_key);
@@ -414,7 +414,7 @@ mod tests {
             .with_ymd_and_hms(2026, 10, 19, 12, 0, 0)
             .single()
             .expect("timestamp");
-        let token = signed_token(&private_key, valid_claims(now), Algorithm::EdDSA);
+        let token = signed_token(&private_key, &valid_claims(now), Algorithm::EdDSA);
         let verifier = verifier_with_jwks(options(), jwks).await;
 
         // Act
@@ -443,7 +443,7 @@ mod tests {
         let mut wrong_audience = valid_claims(now);
         wrong_audience["aud"] = json!("other-service");
         let cases = [expired, not_yet_valid, wrong_issuer, wrong_audience]
-            .map(|claims| signed_token(&private_key, claims, Algorithm::EdDSA));
+            .map(|claims| signed_token(&private_key, &claims, Algorithm::EdDSA));
 
         // Act
         let mut outcomes = Vec::with_capacity(cases.len());
@@ -478,9 +478,9 @@ mod tests {
             )
             .with_on_behalf_of_claim("actor");
         let verifier = verifier_with_jwks(options().with_claim_mapping(mapping), jwks).await;
-        let token = signed_token(&private_key, claims.clone(), Algorithm::EdDSA);
+        let token = signed_token(&private_key, &claims, Algorithm::EdDSA);
         claims["actor"] = Value::Null;
-        let missing_mapped_claim = signed_token(&private_key, claims, Algorithm::EdDSA);
+        let missing_mapped_claim = signed_token(&private_key, &claims, Algorithm::EdDSA);
 
         // Act
         let accepted = verifier.verify(&token, "flektor-engine", now).await;
@@ -508,10 +508,10 @@ mod tests {
             jwks,
         )
         .await;
-        let first = signed_token(&private_key, valid_claims(now), Algorithm::EdDSA);
+        let first = signed_token(&private_key, &valid_claims(now), Algorithm::EdDSA);
         let mut second_claims = valid_claims(now);
         second_claims["jti"] = json!("token-2");
-        let second = signed_token(&private_key, second_claims, Algorithm::EdDSA);
+        let second = signed_token(&private_key, &second_claims, Algorithm::EdDSA);
 
         // Act
         let first_result = verifier.verify(&first, "flektor-engine", now).await;
@@ -591,7 +591,7 @@ mod tests {
         // Act
         let http_options = OidcOptions::new(http, ["issuer".into()], "audience");
         let credential_options = OidcOptions::new(credentials, ["issuer".into()], "audience");
-        let excessive = options.clone().with_leeway(Duration::from_secs(301));
+        let excessive = options.with_leeway(Duration::from_secs(301));
         let replay = ReplayOptions::new(MAX_REPLAY_CAPACITY + 1);
 
         // Assert

@@ -631,7 +631,7 @@ async fn token_exchange_coalesces_concurrent_calls_and_invalidates_after_unautho
         "cache": {"enabled": true, "namespace": "promotion"},
         "tokenTimeoutMs": 5000
     });
-    parse_request_config(input.clone()).unwrap_or_else(|error| {
+    parse_request_config(&input.clone()).unwrap_or_else(|error| {
         panic!(
             "token exchange request configuration failed: {}",
             error.message
@@ -775,7 +775,7 @@ async fn token_exchange_faults_are_typed_and_never_expose_secrets() {
             "tokenTimeoutMs": 1000,
             "tokenResponseMaxBytes": 64
         });
-        parse_request_config(request.clone()).unwrap_or_else(|error| {
+        parse_request_config(&request.clone()).unwrap_or_else(|error| {
             panic!(
                 "token exchange request configuration failed: {}",
                 error.message

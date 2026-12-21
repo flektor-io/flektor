@@ -204,7 +204,7 @@ mod tests {
     use super::REDACTED_VALUE;
 
     fn document() -> WorkflowDocument {
-        WorkflowDocument::from_test_value(json!({
+        WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [
                 {"id": "start", "operation": "mapping"},
@@ -226,7 +226,7 @@ mod tests {
     #[test]
     fn trigger_ids_and_property_order_do_not_create_changes() {
         let base = document();
-        let target = WorkflowDocument::from_test_value(json!({
+        let target = WorkflowDocument::from_test_value(&json!({
             "nodes": [
                 {"operation": "mapping", "id": "next"},
                 {"operation": "mapping", "id": "start"}
@@ -485,7 +485,7 @@ mod tests {
     #[test]
     fn generated_schema_patches_recreate_nested_wire_fields() {
         // Arrange
-        let base = WorkflowDocument::from_test_value(json!({
+        let base = WorkflowDocument::from_test_value(&json!({
             "workflow": {
                 "id": "orders",
                 "entry": ["start"],
@@ -503,7 +503,7 @@ mod tests {
                 }
             }]
         }));
-        let target = WorkflowDocument::from_test_value(json!({
+        let target = WorkflowDocument::from_test_value(&json!({
             "workflow": {
                 "id": "orders",
                 "entry": ["start"],
@@ -538,7 +538,7 @@ mod tests {
     #[test]
     fn generated_resource_patches_recreate_hooks_and_templates() {
         // Arrange
-        let base = WorkflowDocument::from_test_value(json!({
+        let base = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "hooks": {"init": {"id": "hook", "operation": "mapping"}},
             "node_templates": {

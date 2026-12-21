@@ -81,7 +81,7 @@ impl BuiltinOperators {
             } else {
                 ImplementationState::Installed
             };
-            let entry = CatalogEntry::new(descriptor.clone(), implementation);
+            let entry = CatalogEntry::new(descriptor, implementation);
             if let Some(definition) = DescriptorBuilder::builtin_definition_for_kind(&kind) {
                 registry.register_catalog_with_factory(entry, definition.factory)?;
             } else {

@@ -295,7 +295,7 @@ mod provider {
         if let Some(envelope) = cache_get(invocation, config, &final_key).await?
             && let Some(value) = decode_envelope(&envelope, &fingerprint)
         {
-            return Ok(cache_output(true, &final_key, &fingerprint, value, true));
+            return Ok(cache_output(true, &final_key, &fingerprint, &value, true));
         }
         let produce = config
             .produce
@@ -327,7 +327,7 @@ mod provider {
             false,
             &final_key,
             &fingerprint,
-            value,
+            &value,
             staging_cleaned,
         ))
     }
@@ -534,7 +534,7 @@ mod provider {
         hit: bool,
         key: &str,
         fingerprint: &str,
-        value: Value,
+        value: &Value,
         staging_cleaned: bool,
     ) -> Value {
         json!({

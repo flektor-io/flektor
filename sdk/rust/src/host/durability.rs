@@ -60,7 +60,7 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                             secrets_directory,
                         )
                         .await
-                        .map_err(DurabilityComposer::secret_resolution_error)?,
+                        .map_err(|error| DurabilityComposer::secret_resolution_error(&error))?,
                     )
                 } else {
                     None
@@ -152,7 +152,7 @@ impl DurabilityComposer {
     }
 
     #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-    fn secret_resolution_error(error: HostSecretResolutionError) -> CoreError {
+    fn secret_resolution_error(error: &HostSecretResolutionError) -> CoreError {
         match error {
             HostSecretResolutionError::CapabilityUnavailable { capability } => {
                 Self::unavailable(capability)

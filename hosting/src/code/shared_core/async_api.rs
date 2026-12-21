@@ -476,7 +476,7 @@ mod tests {
         stream.grant_credit(1).expect("credit");
         let push_after_complete = stream.push(payload.clone(), false);
         stream.close_send().expect("close send");
-        let send_closed = stream.send(payload.clone());
+        let send_closed = stream.send(payload);
         stream.cancel();
         let cancelled = stream.complete();
         let append = log.append(item.clone());

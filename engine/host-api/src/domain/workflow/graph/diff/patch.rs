@@ -180,7 +180,7 @@ impl DefinitionPatch {
                     .ok_or_else(|| {
                         DefinitionDiffError::InvalidPatch(format!("missing node: {from}"))
                     })?;
-                node.id = to.clone();
+                node.id.clone_from(to);
             }
             Self::UpdateNodeField {
                 node_id,

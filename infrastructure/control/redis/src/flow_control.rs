@@ -790,7 +790,7 @@ mod tests {
         assert_ne!(first_id, second_id);
         assert!(!first_id.contains("invocation-1"));
 
-        let mut ordinary = first.clone();
+        let mut ordinary = first;
         ordinary.directive = FlowControlDirective::Concurrency {
             limit: 2,
             scope: "workflow".into(),

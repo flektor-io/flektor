@@ -96,7 +96,7 @@ struct EventIngressWakeContext<'a> {
 fn event_ingress_wake(
     request: &EventIngressRequest,
     event_id: &str,
-    context: EventIngressWakeContext<'_>,
+    context: &EventIngressWakeContext<'_>,
 ) -> Result<EventIngressWake, CoreError> {
     let delivery_id = Component::fingerprint(&(
         &request.scope.namespace,
@@ -575,7 +575,7 @@ impl PostgresStorage {
                 let wake = event_ingress_wake(
                     &request,
                     &request.event.event_id,
-                    EventIngressWakeContext {
+                    &EventIngressWakeContext {
                         execution: &view.execution,
                         invocation_id: &subscription.invocation_id,
                         node: &wake_node,
@@ -725,7 +725,7 @@ impl PostgresStorage {
             let wake = event_ingress_wake(
                 &event_request,
                 &event_id,
-                EventIngressWakeContext {
+                &EventIngressWakeContext {
                     execution: &request.execution,
                     invocation_id: &request.invocation_id,
                     node: &request.node,

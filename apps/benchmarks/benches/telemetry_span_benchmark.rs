@@ -220,12 +220,7 @@ fn benchmark_sampling_key(
 ) -> BenchmarkSamplingKey {
     BenchmarkSamplingKey {
         execution: context.execution.execution.clone(),
-        trace_id: context
-            .execution
-            .trace_context()
-            .traceparent
-            .trace_id()
-            .to_owned(),
+        trace_id: context.execution.trace_context().traceparent.trace_id(),
         rate_basis_points,
         config_generation,
     }
@@ -556,7 +551,7 @@ fn measurement(
     boundary: &str,
     cache_state: &str,
     samples: &mut [u128],
-    counters: Value,
+    counters: &Value,
 ) -> Value {
     let p50 = percentile(samples, 50);
     let p95 = percentile(samples, 95);
@@ -1034,7 +1029,7 @@ async fn main() {
             "in-process telemetry span construction",
             "disabled; no sink or sampling decision",
             &mut baseline_samples,
-            json!({"spans": 0, "attributes": 0, "samplingDecisions": 0, "sha256Computations": 0, "queueWaitNanos": 0, "sinkNanos": 0}),
+            &json!({"spans": 0, "attributes": 0, "samplingDecisions": 0, "sha256Computations": 0, "queueWaitNanos": 0, "sinkNanos": 0}),
         ),
         measurement(
             "sampling_enabled_unsampled",
@@ -1042,7 +1037,7 @@ async fn main() {
             "in-process deterministic sampling decision",
             "enabled; deterministic decision is false",
             &mut unsampled_samples,
-            json!({"spans": 0, "attributes": 0, "samplingDecisions": MEASURED, "sha256Computations": MEASURED, "queueWaitNanos": 0, "sinkNanos": 0}),
+            &json!({"spans": 0, "attributes": 0, "samplingDecisions": MEASURED, "sha256Computations": MEASURED, "queueWaitNanos": 0, "sinkNanos": 0}),
         ),
         measurement(
             "sampling_complete_span",
@@ -1050,7 +1045,7 @@ async fn main() {
             "in-process telemetry span construction",
             "enabled; sampled",
             &mut span_samples,
-            json!({"spans": MEASURED, "attributes": MEASURED * 4, "samplingDecisions": 0, "sha256Computations": 0, "queueWaitNanos": 0, "sinkNanos": 0}),
+            &json!({"spans": MEASURED, "attributes": MEASURED * 4, "samplingDecisions": 0, "sha256Computations": 0, "queueWaitNanos": 0, "sinkNanos": 0}),
         ),
         measurement(
             "sampling_cache_hit",
@@ -1058,7 +1053,7 @@ async fn main() {
             "in-process deterministic sampling cache",
             "private-cache equivalent; hit",
             &mut cache_hit_samples,
-            json!({"spans": 0, "attributes": 0, "samplingDecisions": MEASURED, "sha256Computations": 0, "queueWaitNanos": 0, "sinkNanos": 0}),
+            &json!({"spans": 0, "attributes": 0, "samplingDecisions": MEASURED, "sha256Computations": 0, "queueWaitNanos": 0, "sinkNanos": 0}),
         ),
         measurement(
             "sampling_cache_miss",
@@ -1066,7 +1061,7 @@ async fn main() {
             "in-process deterministic sampling hash",
             "private-cache equivalent; generation miss",
             &mut cache_miss_samples,
-            json!({"spans": 0, "attributes": 0, "samplingDecisions": MEASURED, "sha256Computations": MEASURED, "queueWaitNanos": 0, "sinkNanos": 0}),
+            &json!({"spans": 0, "attributes": 0, "samplingDecisions": MEASURED, "sha256Computations": MEASURED, "queueWaitNanos": 0, "sinkNanos": 0}),
         ),
         measurement(
             "sampling_span_serialization",
@@ -1074,7 +1069,7 @@ async fn main() {
             "in-process span construction and serialization",
             "enabled; sampled",
             &mut serialized_samples,
-            json!({"spans": MEASURED, "attributes": MEASURED * 4, "serializedSpans": MEASURED, "samplingDecisions": 0, "sha256Computations": 0, "queueWaitNanos": 0, "sinkNanos": 0}),
+            &json!({"spans": MEASURED, "attributes": MEASURED * 4, "serializedSpans": MEASURED, "samplingDecisions": 0, "sha256Computations": 0, "queueWaitNanos": 0, "sinkNanos": 0}),
         ),
         measurement(
             "sampling_recording_sink",
@@ -1082,7 +1077,7 @@ async fn main() {
             "in-process span construction and async recording sink",
             "enabled; sampled; synchronous benchmark sink",
             &mut sink_samples,
-            json!({"spans": sink_emitted, "attributes": sink_emitted * 4, "sinkEmits": sink_emitted, "samplingDecisions": 0, "sha256Computations": 0, "queueWaitNanos": 0}),
+            &json!({"spans": sink_emitted, "attributes": sink_emitted * 4, "sinkEmits": sink_emitted, "samplingDecisions": 0, "sha256Computations": 0, "queueWaitNanos": 0}),
         ),
         measurement(
             "sampling_async_bounded_sink",
@@ -1090,7 +1085,7 @@ async fn main() {
             "in-process span construction and bounded async sink",
             "enabled; sampled; 1024 events and 1 MiB; drop-newest",
             &mut async_samples,
-            json!({"spans": async_emitted, "attributes": async_emitted * 4, "sinkEmits": async_emitted, "spansDropped": async_dropped, "queueCapacityEvents": ASYNC_QUEUE_CAPACITY, "queueCapacityBytes": ASYNC_BYTE_CAPACITY, "queueWaitNanos": 0}),
+            &json!({"spans": async_emitted, "attributes": async_emitted * 4, "sinkEmits": async_emitted, "spansDropped": async_dropped, "queueCapacityEvents": ASYNC_QUEUE_CAPACITY, "queueCapacityBytes": ASYNC_BYTE_CAPACITY, "queueWaitNanos": 0}),
         ),
         measurement(
             "sampling_queue_full",
@@ -1098,7 +1093,7 @@ async fn main() {
             "in-process bounded async sink with full queue",
             "enabled; sampled; drop-newest",
             &mut full_samples,
-            json!({"spans": full_emitted, "attributes": full_emitted * 4, "sinkEmits": full_emitted, "spansDropped": full_dropped, "queueCapacityEvents": ASYNC_QUEUE_CAPACITY, "queueCapacityBytes": ASYNC_BYTE_CAPACITY, "queueWaitNanos": 0}),
+            &json!({"spans": full_emitted, "attributes": full_emitted * 4, "sinkEmits": full_emitted, "spansDropped": full_dropped, "queueCapacityEvents": ASYNC_QUEUE_CAPACITY, "queueCapacityBytes": ASYNC_BYTE_CAPACITY, "queueWaitNanos": 0}),
         ),
     ];
 
@@ -1111,7 +1106,7 @@ async fn main() {
             "durable execution kernel with real test store and queue",
             "fresh durable execution per sample; no external provider",
             &mut samples,
-            json!({
+            &json!({
                 "samplingRateBasisPoints": rate_basis_points,
                 "graphNodes": 8,
                 "fanOutBranches": 4,
@@ -1349,7 +1344,7 @@ mod tests {
             "boundary",
             "cache",
             &mut samples,
-            json!({"count": 1}),
+            &json!({"count": 1}),
         );
         let run = run_e2e_once(10_000, 0).await;
 

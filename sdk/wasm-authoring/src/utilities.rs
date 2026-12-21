@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use wasm_bindgen::prelude::wasm_bindgen;
 
-fn success(value: Value) -> String {
+fn success(value: &Value) -> String {
     json!({ "contractVersion": "1.0.0", "ok": true, "value": value }).to_string()
 }
 
@@ -29,8 +29,8 @@ pub fn validate_authoring_document(document_json: &str) -> String {
         return failure("INVALID_JSON", "Authoring utility input is invalid JSON");
     }
     match Workflow::parse(document_json.as_bytes()) {
-        Ok(_) => success(json!({ "valid": true, "diagnostics": [] })),
-        Err(report) => success(json!({ "valid": false, "diagnostics": report.diagnostics })),
+        Ok(_) => success(&json!({ "valid": true, "diagnostics": [] })),
+        Err(report) => success(&json!({ "valid": false, "diagnostics": report.diagnostics })),
     }
 }
 
@@ -100,7 +100,7 @@ pub fn validate_authoring_semantic_with_options(
     if let Some(summary) = report.compaction {
         value["compaction"] = json!(summary);
     }
-    success(value)
+    success(&value)
 }
 
 /// Validates a JSON instance using the shared schema profile.
@@ -125,7 +125,7 @@ pub fn validate_json_schema(schema: &str, instance: &str, base_path: &str) -> St
             let diagnostics: Vec<_> = issues.into_iter().map(|issue| json!({
                 "phase": "schema", "code": issue.code, "path": issue.pointer, "message": issue.message,
             })).collect();
-            return success(json!({ "valid": false, "diagnostics": diagnostics }));
+            return success(&json!({ "valid": false, "diagnostics": diagnostics }));
         }
     };
     match validator.validate_report(&instance) {
@@ -135,10 +135,10 @@ pub fn validate_json_schema(schema: &str, instance: &str, base_path: &str) -> St
                 "path": format!("{base_path}{}", violation.pointer), "message": violation.detail,
             })).collect();
             success(
-                json!({ "valid": diagnostics.is_empty() && !report.truncated, "diagnostics": diagnostics, "truncated": report.truncated }),
+                &json!({ "valid": diagnostics.is_empty() && !report.truncated, "diagnostics": diagnostics, "truncated": report.truncated }),
             )
         }
-        Err(_) => success(json!({ "valid": false, "diagnostics": [{
+        Err(_) => success(&json!({ "valid": false, "diagnostics": [{
             "code": "schema_validation_incomplete", "path": base_path, "message": "Schema validation stopped",
         }], "truncated": false })),
     }
@@ -147,7 +147,7 @@ pub fn validate_json_schema(schema: &str, instance: &str, base_path: &str) -> St
 /// Computes the SHA-256 digest of a byte sequence.
 #[wasm_bindgen]
 pub fn sha256_hex(bytes: &[u8]) -> String {
-    success(Value::String(hex::encode(Sha256::digest(bytes))))
+    success(&Value::String(hex::encode(Sha256::digest(bytes))))
 }
 
 /// Parses YAML using the authoring rules for JSON compatible values.
@@ -161,7 +161,7 @@ pub fn parse_yaml_strict(yaml: &str) -> String {
     }
     match decode_authoring_bytes(yaml.as_bytes()) {
         Ok(bytes) => match serde_json::from_slice::<Value>(&bytes) {
-            Ok(value) => success(value),
+            Ok(value) => success(&value),
             Err(_) => failure("INVALID_JSON", "YAML did not produce a JSON value"),
         },
         Err(_) => failure("INVALID_YAML", "YAML input is invalid or unsupported"),
@@ -181,7 +181,7 @@ pub fn emit_yaml(value: &str) -> String {
         return failure("INVALID_JSON", "YAML utility input is invalid JSON");
     };
     match serde_norway::to_string(&value) {
-        Ok(yaml) => success(Value::String(yaml)),
+        Ok(yaml) => success(&Value::String(yaml)),
         Err(_) => failure(
             "SERIALIZATION_FAILED",
             "JSON value could not be emitted as YAML",

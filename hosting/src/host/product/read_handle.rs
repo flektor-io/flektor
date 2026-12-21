@@ -778,7 +778,7 @@ impl FlektorRuntimeReadHandle {
             &start_options.metadata.scope,
             workflow_id,
             requested_version,
-            definition.clone(),
+            &definition,
         );
         let node_context = NodeContext::default();
         let input = Value::Object(event.clone());

@@ -176,7 +176,7 @@ mod tests {
         );
         assert_eq!(compiler.stats().hits, 1);
 
-        let second_document = ValidatedDocument::try_from(ir(json!({
+        let second_document = ValidatedDocument::try_from(ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -210,6 +210,10 @@ mod tests {
         let document = Arc::new(ValidatedDocument::try_from(chain()).expect("document"));
         // Act
         let results = scope(|scope| {
+            #[expect(
+                clippy::needless_collect,
+                reason = "Spawn every thread before joining any so they run concurrently"
+            )]
             let handles = (0..8)
                 .map(|_| {
                     let compiler = Arc::clone(&compiler);
@@ -247,7 +251,7 @@ mod tests {
         let cached = compiler
             .get_or_compile(&cached_document)
             .expect("warm cached document");
-        let compiling_document = ValidatedDocument::try_from(ir(json!({
+        let compiling_document = ValidatedDocument::try_from(ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -318,7 +322,7 @@ mod tests {
         // Arrange
         let compiler = WorkflowCompiler::new(2);
         let first = ValidatedDocument::try_from(chain()).expect("first document");
-        let second = ValidatedDocument::try_from(ir(json!({
+        let second = ValidatedDocument::try_from(ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -336,7 +340,7 @@ mod tests {
             }
         })))
         .expect("second document");
-        let third = ValidatedDocument::try_from(ir(json!({
+        let third = ValidatedDocument::try_from(ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -398,7 +402,7 @@ mod tests {
     #[test]
     fn csr_dependency_graph_preserves_dependent_order_and_duplicate_edges() {
         // Arrange
-        let document = ValidatedDocument::try_from(ir(json!({
+        let document = ValidatedDocument::try_from(ir(&json!({
             "event_schema": {"type": "object"},
             "workflow": {"entry": ["start"]},
             "nodes": [
@@ -456,7 +460,7 @@ mod tests {
                 })
             })
             .collect::<Vec<_>>();
-        let document = ValidatedDocument::try_from(ir(json!({
+        let document = ValidatedDocument::try_from(ir(&json!({
             "event_schema": {"type": "object"},
             "workflow": {"entry": ["node-0"]},
             "nodes": nodes
@@ -502,13 +506,9 @@ mod tests {
         // Assert
         assert_eq!(ids, recompiled);
 
-        let mut planner = Planner::new_with_compiled(
-            first.clone(),
-            JsonMap::new(),
-            JsonMap::new(),
-            Default::default(),
-        )
-        .expect("planner");
+        let mut planner =
+            Planner::new_with_compiled(first, JsonMap::new(), JsonMap::new(), Default::default())
+                .expect("planner");
         planner.initial_scheduled();
         planner.restore(
             &[("start".into(), NodeStatus::Succeeded)]
@@ -531,7 +531,7 @@ mod tests {
         )
         .expect("grafo");
         let other = WorkflowCompiler::build_plan_graph(
-            &ValidatedDocument::try_from(ir(json!({
+            &ValidatedDocument::try_from(ir(&json!({
                 "event_schema": {
                     "type": "object"
                 },
@@ -588,7 +588,7 @@ mod tests {
         let edges = (0..128)
             .map(|index| json!({"from": "start", "to": format!("wait-{index}")}))
             .collect::<Vec<_>>();
-        let document = ir(json!({
+        let document = ir(&json!({
             "event_schema": {"type": "object"},
             "workflow": {"id": "fanout", "entry": ["start"]},
             "nodes": nodes,

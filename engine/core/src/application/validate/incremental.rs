@@ -98,7 +98,7 @@ impl<'a> DefinitionValidator<'a> {
             target,
             &target.nodes,
             &names,
-            Scope::for_names(changed_names),
+            &Scope::for_names(changed_names),
         );
         out.into_issues()
     }

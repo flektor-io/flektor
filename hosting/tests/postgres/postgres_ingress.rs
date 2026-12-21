@@ -125,7 +125,7 @@ fn event_request(event_id: &str, payload: Value) -> EventIngressRequest {
     }
 }
 
-fn execution_view(execution: ExecutionRef, scope: ProductScope) -> ExecutionView {
+fn execution_view(execution: &ExecutionRef, scope: ProductScope) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
             "schema_version": 1,
@@ -212,7 +212,7 @@ async fn event_catalog_validation_matches_the_indexed_event_and_digest() {
     let scope = ProductScope::new("org-catalog", "test-project", "integration").expect("scope");
     let execution = ExecutionRef::new("postgres-event-catalog", "run-0").expect("execution");
     let context = context(&scope, &execution);
-    let mut view = execution_view(execution, scope);
+    let mut view = execution_view(&execution, scope);
     let mut catalog = EventCatalog::new("1");
     catalog
         .insert(
@@ -367,7 +367,7 @@ async fn postgres_views_of_one_definition_share_the_parsed_document() {
     let second = ExecutionRef::new("postgres-definition-b", "run-0").expect("execution");
     let legacy = ExecutionRef::new("postgres-definition-legacy", "run-0").expect("execution");
     for execution in [&first, &second, &legacy] {
-        let mut view = execution_view(execution.clone(), scope.clone());
+        let mut view = execution_view(execution, scope.clone());
         if execution == &legacy {
             view.definition_hash = DefinitionHash::legacy_empty();
         }
@@ -379,7 +379,7 @@ async fn postgres_views_of_one_definition_share_the_parsed_document() {
             .await
             .expect("start execution");
     }
-    let expected = execution_view(first.clone(), scope.clone()).definition;
+    let expected = execution_view(&first.clone(), scope.clone()).definition;
 
     // Act
     let mut loaded = Vec::new();
@@ -413,7 +413,7 @@ async fn postgres_event_wait_registration_wakes_from_a_buffered_event() {
     let scope = ProductScope::new("org-wait", "project-wait", "integration").expect("scope");
     let execution = ExecutionRef::new("postgres-event-wait", "run-0").expect("execution");
     let context = context(&scope, &execution);
-    let mut view = execution_view(execution.clone(), scope.clone());
+    let mut view = execution_view(&execution, scope.clone());
     view.state.insert(
         "subscriptions".into(),
         serde_json::to_value([EventSubscription {

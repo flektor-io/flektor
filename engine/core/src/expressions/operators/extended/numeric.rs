@@ -109,16 +109,16 @@ fn power(base: &Value, exponent: &Value) -> Result<Value, ExprError> {
     let mut result = Numeric::Integer(1);
     while power > 0 {
         if power & 1 == 1 {
-            result = result.checked_mul(factor.clone())?;
+            result = result.checked_mul(&factor)?;
         }
         power >>= 1;
         if power > 0 {
-            factor = factor.clone().checked_mul(factor)?;
+            factor = factor.clone().checked_mul(&factor)?;
         }
     }
     if exponent < 0 {
         result = Numeric::Integer(1).checked_div(
-            result,
+            &result,
             STATISTIC_PRECISION,
             NumericRoundingMode::HalfEven,
         )?;
@@ -182,9 +182,9 @@ fn ratio(raw: &Value, id: OperatorId) -> Result<Value, ExprError> {
     let value = parse(object_field(raw, "value")?)?;
     let total = parse(object_field(raw, "total")?)?;
     let mut result =
-        value.checked_div(total, STATISTIC_PRECISION, NumericRoundingMode::HalfEven)?;
+        value.checked_div(&total, STATISTIC_PRECISION, NumericRoundingMode::HalfEven)?;
     if id == OperatorId::Percent {
-        result = result.checked_mul(Numeric::Integer(100))?;
+        result = result.checked_mul(&Numeric::Integer(100))?;
     }
     Ok(exact(result))
 }
@@ -330,10 +330,10 @@ fn separator(value: Option<&Value>, default: &str) -> Result<String, ExprError> 
 }
 
 fn square_root(value: &Value) -> Result<Value, ExprError> {
-    square_root_numeric(parse(value)?)
+    square_root_numeric(&parse(value)?)
 }
 
-pub(super) fn square_root_numeric(number: Numeric) -> Result<Value, ExprError> {
+pub(super) fn square_root_numeric(number: &Numeric) -> Result<Value, ExprError> {
     let (mantissa, scale) = number.parts();
     if mantissa < 0 {
         return Err(ExprError::msg("$sqrt requires a non-negative number"));

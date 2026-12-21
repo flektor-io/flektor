@@ -409,16 +409,21 @@ impl HostBuilder {
     }
 
     /// Adds a worker binding with labels, capabilities, and optional locality.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn worker(
         mut self,
         labels: JsonMap,
         capabilities: impl IntoIterator<Item = impl Into<String>>,
         locality: Option<Locality>,
     ) -> Self {
-        self.state
-            .bindings
-            .workers
-            .push(WorkerBinding::from_parts(labels, capabilities, locality));
+        self.state.bindings.workers.push(WorkerBinding::from_parts(
+            &labels,
+            capabilities,
+            locality,
+        ));
         self
     }
 

@@ -50,7 +50,7 @@ impl SecretHandleResolver for TestSecretResolver {
 }
 
 fn execution_view(
-    execution: ExecutionRef,
+    execution: &ExecutionRef,
     scope: ProductScope,
     now: chrono::DateTime<Utc>,
 ) -> ExecutionView {
@@ -89,7 +89,7 @@ fn execution_view(
     view.metadata.version = "1.0.0".into();
     view.metadata.now = Some(now);
     view.pins.deployment = Some(RolloutDecision {
-        deployment: DeploymentId::new(scope.clone(), "default").expect("deployment id"),
+        deployment: DeploymentId::new(scope, "default").expect("deployment id"),
         build_id: "build-a".into(),
         policy_revision: 1,
         bucket: 0,
@@ -263,7 +263,7 @@ async fn visibility_query_scopes_filters_pages_and_invalidates_cursors_on_schema
                 &context,
                 StartRequest::new(
                     execution_view(
-                        execution.clone(),
+                        &execution.clone(),
                         first_scope.clone(),
                         base_time + Duration::seconds(index),
                     ),
@@ -280,7 +280,7 @@ async fn visibility_query_scopes_filters_pages_and_invalidates_cursors_on_schema
         .start(
             &second_context,
             StartRequest::new(
-                execution_view(second_execution.clone(), second_scope.clone(), base_time),
+                execution_view(&second_execution.clone(), second_scope.clone(), base_time),
                 Vec::new(),
             ),
         )

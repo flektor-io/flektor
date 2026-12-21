@@ -330,7 +330,7 @@ mod tests {
         let valid_result = SignalRequest::validate_signal(&valid);
         let missing_execution = SignalRequest::validate_signal(&SignalRequest {
             execution: ExecutionRef::unassigned(),
-            ..valid.clone()
+            ..valid
         });
         let missing_identifier = SignalRequest::validate_signal(&missing_id);
 

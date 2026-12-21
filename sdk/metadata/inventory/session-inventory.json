@@ -21721,15 +21721,6 @@
         "rust",
         "type",
         "",
-        "pub use flektor_sdk::expressions::<<crate::expression_engine::*>>",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.expressions",
-        "surface.rust.api.598aa50322424875"
-      ],
-      [
-        "rust",
-        "type",
-        "",
         "pub use flektor_sdk::host::HostPort",
         "api/public-api/flektor-sdk/all-features.txt",
         "integration.rust.host",
@@ -25496,6 +25487,15 @@
         "api/public-api/flektor-sdk/all-features.txt",
         "integration.rust.runtime",
         "surface.rust.api.d5c5782fcbd2f4f8"
+      ],
+      [
+        "rust",
+        "type",
+        "",
+        "pub use flektor_sdk::expressions::<<flektor_core::expressions::*>>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.expressions",
+        "surface.rust.api.dcf54c1215d58349"
       ],
       [
         "typescript",

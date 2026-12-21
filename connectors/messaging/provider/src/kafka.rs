@@ -407,7 +407,7 @@ impl ProducerPool {
             let metadata = producer
                 .client()
                 .fetch_metadata(None, timeout)
-                .map_err(KafkaMessagingError::map_connect)?;
+                .map_err(|error| KafkaMessagingError::map_connect(&error))?;
             if metadata.brokers().len() > MAX_KAFKA_BROKERS {
                 return Err(KafkaMessagingError::egress());
             }
@@ -450,7 +450,7 @@ impl ProducerPool {
             let metadata = producer
                 .client()
                 .fetch_metadata(Some(&topic), timeout)
-                .map_err(KafkaMessagingError::map_connect)?;
+                .map_err(|error| KafkaMessagingError::map_connect(&error))?;
             let destination = metadata
                 .topics()
                 .iter()
@@ -504,7 +504,7 @@ impl ProducerPool {
         record.partition = request.partition;
         let delivery = match self.producer.send_result(record) {
             Ok(delivery) => delivery,
-            Err((error, _record)) => return Err(KafkaMessagingError::map_enqueue(error)),
+            Err((error, _record)) => return Err(KafkaMessagingError::map_enqueue(&error)),
         };
         let effect_key = request.effect_key.clone();
         let topic = request.destination.clone();
@@ -526,7 +526,7 @@ impl ProducerPool {
                     }))
                 }
                 Ok(Err((error, _message))) => {
-                    Err(KafkaMessagingError::map_delivery(error, &effect_key))
+                    Err(KafkaMessagingError::map_delivery(&error, &effect_key))
                 }
                 Err(_) => Err(KafkaMessagingError::uncertain(&effect_key)),
             }
@@ -557,7 +557,7 @@ impl ProducerPool {
             .collect::<Vec<_>>();
         for (index, (request, payload)) in requests.into_iter().zip(payloads).enumerate() {
             if let Some(error) = preflight_failures[index].as_ref() {
-                results[index] = Self::batch_failure(index, &request.effect_key, error.clone());
+                results[index] = Self::batch_failure(index, &request.effect_key, &error.clone());
                 continue;
             }
             let key = request.key.as_deref().unwrap_or(&request.effect_key);
@@ -583,8 +583,8 @@ impl ProducerPool {
             match self.producer.send_result(record) {
                 Ok(delivery) => pending.push((index, effect_key, topic, delivery)),
                 Err((error, _record)) => {
-                    let error = KafkaMessagingError::map_enqueue(error);
-                    results[index] = Self::batch_failure(index, &effect_key, error);
+                    let error = KafkaMessagingError::map_enqueue(&error);
+                    results[index] = Self::batch_failure(index, &effect_key, &error);
                 }
             }
         }
@@ -615,12 +615,12 @@ impl ProducerPool {
                     Ok(Err((error, _message))) => Self::batch_failure(
                         index,
                         &effect_key,
-                        KafkaMessagingError::map_delivery(error, &effect_key),
+                        &KafkaMessagingError::map_delivery(&error, &effect_key),
                     ),
                     Err(_) => Self::batch_failure(
                         index,
                         &effect_key,
-                        KafkaMessagingError::uncertain(&effect_key),
+                        &KafkaMessagingError::uncertain(&effect_key),
                     ),
                 };
                 results[index] = result;
@@ -634,7 +634,7 @@ impl ProducerPool {
             .map_err(|_| KafkaMessagingError::uncertain_batch(&effect_keys))
     }
 
-    fn batch_failure(index: usize, effect_key: &str, error: OperatorError) -> Value {
+    fn batch_failure(index: usize, effect_key: &str, error: &OperatorError) -> Value {
         json!({
             "index": index,
             "effectKey": effect_key,
@@ -855,7 +855,7 @@ impl KafkaMessagingProvider {
         .await?;
         consumer
             .subscribe(&[&subscription_binding.topic])
-            .map_err(KafkaMessagingError::map_connect)?;
+            .map_err(|error| KafkaMessagingError::map_connect(&error))?;
         let session = Arc::new(ConsumerSession {
             id: uuid::Uuid::new_v4().simple().to_string(),
             resource: resource.to_owned(),
@@ -897,7 +897,7 @@ impl KafkaMessagingProvider {
                 {
                     return Err(KafkaMessagingError::auth());
                 }
-                return Err(KafkaMessagingError::map_connect(error));
+                return Err(KafkaMessagingError::map_connect(&error));
             }
         };
         if metadata.brokers().len() > MAX_KAFKA_BROKERS {
@@ -1504,7 +1504,7 @@ impl KafkaMessagingProvider {
                     }
                     return Err(KafkaMessagingError::rebalanced());
                 }
-                return Err(KafkaMessagingError::map_commit(error));
+                return Err(KafkaMessagingError::map_commit(&error));
             }
             let mut state = session.state.lock().await;
             state.offsets.commit_succeeded(&candidate);
@@ -2509,8 +2509,8 @@ impl KafkaMessagingError {
         )
     }
 
-    fn map_enqueue(error: KafkaError) -> OperatorError {
-        match Self::kafka_code(&error) {
+    fn map_enqueue(error: &KafkaError) -> OperatorError {
+        match Self::kafka_code(error) {
             Some(RDKafkaErrorCode::QueueFull) => Self::backpressure(),
             Some(RDKafkaErrorCode::UnknownTopicOrPartition) => Self::destination_not_found(),
             Some(RDKafkaErrorCode::TopicAuthorizationFailed) => Self::authorization(),
@@ -2520,8 +2520,8 @@ impl KafkaMessagingError {
         }
     }
 
-    fn map_connect(error: KafkaError) -> OperatorError {
-        match Self::kafka_code(&error) {
+    fn map_connect(error: &KafkaError) -> OperatorError {
+        match Self::kafka_code(error) {
             Some(RDKafkaErrorCode::SaslAuthenticationFailed) => Self::auth(),
             Some(RDKafkaErrorCode::TopicAuthorizationFailed) => Self::authorization(),
             Some(RDKafkaErrorCode::UnknownTopicOrPartition) => Self::destination_not_found(),
@@ -2551,11 +2551,11 @@ impl KafkaMessagingError {
         match error {
             KafkaError::Rebalance(_) => Self::rebalanced(),
             KafkaError::ConsumerCommit(_) => Self::uncertain_ack(),
-            error => Self::map_connect(error),
+            error => Self::map_connect(&error),
         }
     }
 
-    fn map_commit(error: KafkaError) -> OperatorError {
+    fn map_commit(error: &KafkaError) -> OperatorError {
         match error {
             KafkaError::ConsumerCommit(
                 RDKafkaErrorCode::GroupAuthorizationFailed
@@ -2567,8 +2567,8 @@ impl KafkaMessagingError {
         }
     }
 
-    fn map_delivery(error: KafkaError, effect_key: &str) -> OperatorError {
-        match Self::kafka_code(&error) {
+    fn map_delivery(error: &KafkaError, effect_key: &str) -> OperatorError {
+        match Self::kafka_code(error) {
             Some(RDKafkaErrorCode::UnknownTopicOrPartition) => Self::destination_not_found(),
             Some(RDKafkaErrorCode::TopicAuthorizationFailed) => Self::authorization(),
             Some(RDKafkaErrorCode::SaslAuthenticationFailed) => Self::auth(),

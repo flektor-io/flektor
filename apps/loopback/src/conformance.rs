@@ -874,6 +874,10 @@ impl CapabilityInvoker for SqlCapability {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Error adapters are passed directly to map_err"
+)]
 fn sql_error(error: SqlxError) -> OperatorError {
     let _ = error;
     OperatorError::new("FLEKTOR.SQL.QUERY_FAILED", "PostgreSQL query failed")

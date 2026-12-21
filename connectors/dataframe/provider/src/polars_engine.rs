@@ -96,8 +96,8 @@ impl PolarsEngine {
         let (sender, receiver) = mpsc::channel(4);
         let execution = TaskSpawnBlocking(move || {
             Self::materialize_and_encode(
-                input,
-                source,
+                &input,
+                &source,
                 output_format,
                 transformations,
                 cancellation,
@@ -332,8 +332,8 @@ impl PolarsEngine {
 
     #[allow(clippy::too_many_arguments)]
     fn materialize_and_encode(
-        bytes: Vec<u8>,
-        source: PlannedSource,
+        bytes: &[u8],
+        source: &PlannedSource,
         output_format: FrameFormat,
         transformations: Vec<Transform>,
         cancellation: Arc<CancellationContext>,
@@ -359,8 +359,8 @@ impl PolarsEngine {
             return Err(DataErrorClass::LimitExceeded.into_operator_error());
         }
         let frame = match source.format {
-            FrameFormat::Csv => Self::read_csv(&bytes, source.csv_options.as_ref(), max_threads)?,
-            FrameFormat::Parquet => ParquetReader::new(Cursor::new(bytes.as_slice()))
+            FrameFormat::Csv => Self::read_csv(bytes, source.csv_options.as_ref(), max_threads)?,
+            FrameFormat::Parquet => ParquetReader::new(Cursor::new(bytes))
                 .read_parallel(ParallelStrategy::None)
                 .set_low_memory(true)
                 .finish()
@@ -404,7 +404,7 @@ impl PolarsEngine {
         let output = StreamingOutput::new(
             output_format,
             &schema,
-            buffer.clone(),
+            buffer,
             cancellation,
             deadline,
             max_rows,
@@ -1735,7 +1735,7 @@ impl Transform {
                 if !Self::has_unique_names(columns) {
                     return Err(DataErrorClass::Unsupported.into_operator_error());
                 }
-                *available = columns.clone();
+                available.clone_from(columns);
             }
             Self::Rename { columns } => {
                 columns.keys().try_for_each(|name| check(name))?;

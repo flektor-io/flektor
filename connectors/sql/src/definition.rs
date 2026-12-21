@@ -136,7 +136,7 @@ mod tests {
     use flektor_plugin_sdk::{DescriptorDigest, EffectClass, EffectVariant, OperatorDescriptor};
     use std::slice::from_ref as SliceFromRef;
 
-    fn effect_for(descriptor: &OperatorDescriptor, config: serde_json::Value) -> EffectVariant {
+    fn effect_for(descriptor: &OperatorDescriptor, config: &serde_json::Value) -> EffectVariant {
         let config = config.as_object().expect("effect config").clone();
         descriptor
             .effect
@@ -199,10 +199,10 @@ mod tests {
         let batch = descriptor(BATCH_KIND, BATCH_CAPABILITY);
 
         // Act
-        let query_effect = effect_for(&query, serde_json::json!({}));
-        let unsafe_effect = effect_for(&execute, serde_json::json!({"idempotencyMode":"unsafe"}));
-        let ledger_effect = effect_for(&execute, serde_json::json!({"idempotencyMode":"ledger"}));
-        let batch_effect = effect_for(&batch, serde_json::json!({"idempotencyMode":"ledger"}));
+        let query_effect = effect_for(&query, &serde_json::json!({}));
+        let unsafe_effect = effect_for(&execute, &serde_json::json!({"idempotencyMode":"unsafe"}));
+        let ledger_effect = effect_for(&execute, &serde_json::json!({"idempotencyMode":"ledger"}));
+        let batch_effect = effect_for(&batch, &serde_json::json!({"idempotencyMode":"ledger"}));
 
         // Assert
         assert_eq!(query_effect.class, EffectClass::Idempotent);

@@ -56,7 +56,7 @@ impl EmbeddedControlHost {
             .count(&product_scope, filter)
             .await
             .map_err(visibility::query_error)?;
-        Ok(visibility::count_response(count))
+        Ok(visibility::count_response(&count))
     }
 
     pub(super) async fn dispatch_effective_config(
@@ -83,7 +83,7 @@ impl EmbeddedControlHost {
             &view,
             self.result_reservations.window_millis(),
             &self.capacity_findings,
-            observation,
+            &observation,
         ))
     }
 
@@ -403,7 +403,7 @@ impl EmbeddedControlHost {
             schedules,
             cluster,
             credit_stalled_streams,
-            credit_stalls_observation,
+            &credit_stalls_observation,
             last_drain,
         );
         response.retained_payloads = read_handle
@@ -434,7 +434,7 @@ impl EmbeddedControlHost {
                     version: *version,
                 });
         response.profile_observation = Some(status_observation_message(
-            StatusObservation::process_local(),
+            &StatusObservation::process_local(),
         ));
         response.generated_at = Utc::now().to_rfc3339();
         Ok(response)

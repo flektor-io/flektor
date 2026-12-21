@@ -50,6 +50,10 @@ impl SemanticCompiler {
         Self::compile_with_limits(document, catalog, ResourceLimits::default())
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn compile_with_limits(
         document: AuthoringWorkflow,
         catalog: &OperationCatalog,

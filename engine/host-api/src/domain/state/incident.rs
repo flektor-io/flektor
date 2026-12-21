@@ -372,7 +372,7 @@ mod tests {
         };
         assert!(!is_incident_candidate(&TimelineEntry {
             kind: EventKind::NodeFinished,
-            cause: Some(cause.clone()),
+            cause: Some(cause),
             ..TimelineEntry::default()
         }));
         assert!(!is_incident_candidate(&TimelineEntry {

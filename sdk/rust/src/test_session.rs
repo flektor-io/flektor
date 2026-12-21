@@ -361,7 +361,7 @@ impl NodeOperator for HandlerOperator {
         let node_id = node_id_from_invocation(&context.execution.invocation_id);
         let delivery = match &reply {
             HandlerReply::Output(values) => TestHandlerDelivery {
-                node_id: node_id.clone(),
+                node_id,
                 execution: context.execution.execution.clone(),
                 input: input.values,
                 invocation_id: context.execution.invocation_id.clone(),

@@ -616,7 +616,7 @@ impl AmqpMessagingProvider {
                             batch_failure(
                                 index,
                                 &request.effect_key,
-                                if uploaded {
+                                &if uploaded {
                                     claim_check_publish_after_upload(error)
                                 } else {
                                     error
@@ -628,7 +628,7 @@ impl AmqpMessagingProvider {
                 Err(error) => batch_failure(
                     index,
                     &request.effect_key,
-                    if uploaded {
+                    &if uploaded {
                         claim_check_publish_after_upload(error)
                     } else {
                         error
@@ -666,14 +666,9 @@ impl AmqpMessagingProvider {
         let session = self.session(&resource).await?;
         let expired = {
             let mut leases = session.leases.lock().await;
-            let expired_ids = leases
-                .iter()
-                .filter(|(_, lease)| lease.expires_at <= Instant::now())
-                .map(|(receipt_id, _)| receipt_id.clone())
-                .collect::<Vec<_>>();
-            expired_ids
-                .into_iter()
-                .filter_map(|receipt_id| leases.remove(&receipt_id).map(|lease| lease.delivery))
+            leases
+                .extract_if(|_, lease| lease.expires_at <= Instant::now())
+                .map(|(_, lease)| lease.delivery)
                 .collect::<Vec<_>>()
         };
         for delivery in expired {
@@ -1054,7 +1049,7 @@ fn receipt(destination: &str, effect_key: &str) -> Value {
     })
 }
 
-fn batch_failure(index: usize, effect_key: &str, error: OperatorError) -> Value {
+fn batch_failure(index: usize, effect_key: &str, error: &OperatorError) -> Value {
     json!({
         "index": index,
         "effectKey": effect_key,

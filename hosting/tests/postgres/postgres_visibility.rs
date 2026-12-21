@@ -57,7 +57,7 @@ impl SecretHandleResolver for TestSecretResolver {
     }
 }
 
-fn execution_view(execution: ExecutionRef, scope: ProductScope) -> ExecutionView {
+fn execution_view(execution: &ExecutionRef, scope: ProductScope) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
             "schema_version": 1,
@@ -240,7 +240,7 @@ async fn visibility_indexer_resumes_fenced_updates_and_rebuilds_from_the_journal
     let context = test_context(&scope, &execution);
 
     // Act
-    let disabled_view = execution_view(execution.clone(), scope.clone());
+    let disabled_view = execution_view(&execution, scope.clone());
     storage
         .start(&context, StartRequest::new(disabled_view, Vec::new()))
         .await
@@ -301,7 +301,7 @@ async fn visibility_indexer_resumes_fenced_updates_and_rebuilds_from_the_journal
     let parent_execution =
         ExecutionRef::new("visibility-parent", "run-2").expect("parent execution");
     let enabled_context = test_context(&enabled_scope, &enabled_execution);
-    let mut live_view = execution_view(enabled_execution.clone(), enabled_scope.clone());
+    let mut live_view = execution_view(&enabled_execution.clone(), enabled_scope.clone());
     live_view.metadata.root_execution = Some(root_execution.clone());
     live_view.metadata.parent_execution = Some(parent_execution.clone());
     live_view
@@ -394,7 +394,7 @@ async fn visibility_indexer_resumes_fenced_updates_and_rebuilds_from_the_journal
     let invalid_execution =
         ExecutionRef::new("visibility-invalid", "run-0").expect("invalid-attribute execution");
     let invalid_context = test_context(&enabled_scope, &invalid_execution);
-    let mut invalid_view = execution_view(invalid_execution.clone(), enabled_scope.clone());
+    let mut invalid_view = execution_view(&invalid_execution.clone(), enabled_scope.clone());
     invalid_view
         .metadata
         .visibility_attributes
@@ -462,7 +462,7 @@ async fn visibility_indexer_resumes_fenced_updates_and_rebuilds_from_the_journal
         .start(
             &purged_context,
             StartRequest::new(
-                execution_view(purged_execution.clone(), enabled_scope.clone()),
+                execution_view(&purged_execution.clone(), enabled_scope.clone()),
                 Vec::new(),
             ),
         )
@@ -498,7 +498,7 @@ async fn visibility_indexer_resumes_fenced_updates_and_rebuilds_from_the_journal
         .start(
             &after_purge_context,
             StartRequest::new(
-                execution_view(after_purge.clone(), enabled_scope.clone()),
+                execution_view(&after_purge.clone(), enabled_scope.clone()),
                 Vec::new(),
             ),
         )
@@ -653,7 +653,7 @@ async fn duplicate_and_out_of_order_updates_preserve_the_newest_projection() {
     let started = storage
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), scope.clone()), Vec::new()),
+            StartRequest::new(execution_view(&execution, scope.clone()), Vec::new()),
         )
         .await
         .expect("start execution");
@@ -799,7 +799,7 @@ async fn full_rebuild_after_postgres_restore_matches_the_saved_projection() {
     storage
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), scope.clone()), Vec::new()),
+            StartRequest::new(execution_view(&execution, scope.clone()), Vec::new()),
         )
         .await
         .expect("start execution");
@@ -961,7 +961,7 @@ async fn visibility_cardinality_limit_counts_pending_obligations_before_start_co
     let first_execution =
         ExecutionRef::new("visibility-cardinality-first", "run-0").expect("first execution");
     let first_context = test_context(&scope, &first_execution);
-    let mut first_view = execution_view(first_execution.clone(), scope.clone());
+    let mut first_view = execution_view(&first_execution.clone(), scope.clone());
     first_view
         .metadata
         .visibility_attributes
@@ -975,7 +975,7 @@ async fn visibility_cardinality_limit_counts_pending_obligations_before_start_co
     let second_execution =
         ExecutionRef::new("visibility-cardinality-second", "run-0").expect("second execution");
     let second_context = test_context(&scope, &second_execution);
-    let mut second_view = execution_view(second_execution.clone(), scope.clone());
+    let mut second_view = execution_view(&second_execution.clone(), scope.clone());
     second_view
         .metadata
         .visibility_attributes
@@ -1049,7 +1049,7 @@ async fn visibility_reuses_unchanged_pending_attributes_but_checks_changed_value
     let first_execution =
         ExecutionRef::new("visibility-unchanged-first", "run-0").expect("first execution");
     let first_context = test_context(&scope, &first_execution);
-    let mut first_view = execution_view(first_execution.clone(), scope.clone());
+    let mut first_view = execution_view(&first_execution.clone(), scope.clone());
     first_view
         .metadata
         .visibility_attributes
@@ -1062,7 +1062,7 @@ async fn visibility_reuses_unchanged_pending_attributes_but_checks_changed_value
     let second_execution =
         ExecutionRef::new("visibility-unchanged-second", "run-0").expect("second execution");
     let second_context = test_context(&scope, &second_execution);
-    let mut second_view = execution_view(second_execution, scope.clone());
+    let mut second_view = execution_view(&second_execution, scope.clone());
     second_view
         .metadata
         .visibility_attributes
@@ -1182,7 +1182,7 @@ async fn visibility_indexer_resource_runs_and_stops_with_host_lifecycle() {
     storage
         .start(
             &context,
-            StartRequest::new(execution_view(execution, scope.clone()), Vec::new()),
+            StartRequest::new(execution_view(&execution, scope.clone()), Vec::new()),
         )
         .await
         .expect("commit visibility obligation");
@@ -1248,7 +1248,7 @@ async fn visibility_cost_campaign_measures_index_storage_writes_and_lag() {
         let execution =
             ExecutionRef::new(format!("visibility-cost-{number:04}"), "run-0").expect("execution");
         let context = test_context(&scope, &execution);
-        let mut view = execution_view(execution, scope.clone());
+        let mut view = execution_view(&execution, scope.clone());
         view.metadata.visibility_attributes.insert(
             "region".into(),
             serde_json::json!(format!("region-{}", number % 20)),

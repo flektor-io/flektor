@@ -737,8 +737,8 @@ fn make_document(
                         "response": {"mode": "envelope"}
                     }
                 }));
-                delay_refs.insert(id.clone(), route.clone());
-                http_ids.push(id.clone());
+                delay_refs.insert(id.clone(), route);
+                http_ids.push(id);
                 http_index += 1;
             }
             NodeKind::Match => {
@@ -812,7 +812,7 @@ fn make_document(
 
     let mut body = json!({
         "requestSeed": "@event.seed",
-        "score": score_reference.clone(),
+        "score": score_reference,
         "validations": validation_refs.iter().map(|(id, reference)| (id.clone(), json!(reference))).collect::<serde_json::Map<String, Value>>(),
         "decisions": decision_refs.iter().map(|(id, reference)| (id.clone(), json!(reference))).collect::<serde_json::Map<String, Value>>(),
         "routes": match_refs.iter().map(|(id, reference)| (id.clone(), json!(reference))).collect::<serde_json::Map<String, Value>>(),

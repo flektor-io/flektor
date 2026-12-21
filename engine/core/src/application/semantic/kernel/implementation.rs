@@ -175,6 +175,10 @@ pub enum KernelInvocationFailure {
 }
 
 impl Kernel {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn decide(
         program: &CompiledWorkflow,
         state: &ExecutionState,
@@ -1174,7 +1178,7 @@ mod tests {
                 "execution_already_paused",
             ),
             (
-                paused.clone(),
+                paused,
                 command(
                     "paused-complete",
                     ExecutionCommand::CompleteOperation {
@@ -1391,7 +1395,7 @@ mod tests {
             started: true,
             ..Default::default()
         };
-        let valid = Snapshot::new(2, "sha256:prefix", state.clone());
+        let valid = Snapshot::new(2, "sha256:prefix", state);
 
         // Act
         let reduced = reduce(
@@ -1471,7 +1475,7 @@ mod tests {
         let conflict_result = conflict.append(
             &CommandEnvelope {
                 expected_sequence: 1,
-                ..envelope.clone()
+                ..envelope
             },
             Decision {
                 facts: vec![],

@@ -99,7 +99,7 @@ fn scope() -> ProductScope {
     ProductScope::new("perf00", "measurements", "integration").expect("benchmark scope")
 }
 
-fn execution_view(execution: ExecutionRef, scope: &ProductScope) -> ExecutionView {
+fn execution_view(execution: &ExecutionRef, scope: &ProductScope) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
         "schema_version": NORMALIZED_SCHEMA_VERSION,
@@ -258,7 +258,7 @@ async fn commit_bytes_lane(storage: &PostgresStorage, size: usize) -> Value {
     let execution = ExecutionRef::new(format!("perf00-commit-bytes-{size}"), "run-0")
         .expect("execution identity");
     let context = test_context(&scope, &execution);
-    let mut view = execution_view(execution.clone(), &scope);
+    let mut view = execution_view(&execution, &scope);
     storage
         .start(&context, StartRequest::new(view.clone(), Vec::new()))
         .await
@@ -400,7 +400,7 @@ async fn commit_shape_lane(storage: &PostgresStorage, size: usize, variant: Shap
     let execution = ExecutionRef::new(format!("perf18-shape-{}-{size}", variant.name), "run-0")
         .expect("execution identity");
     let context = test_context(&scope, &execution);
-    let mut view = execution_view(execution.clone(), &scope);
+    let mut view = execution_view(&execution, &scope);
     if variant.fenced {
         view.pending_invocations
             .insert("benchmark-node".into(), "shape-invocation".into());
@@ -564,7 +564,7 @@ async fn failed_attempt_input_lane(
     let execution = ExecutionRef::new(format!("dbg00-failed-input-{mode}-{input_bytes}"), "run-0")
         .expect("execution identity");
     let context = test_context(&scope, &execution);
-    let view = execution_view(execution.clone(), &scope);
+    let view = execution_view(&execution, &scope);
     storage
         .start(&context, StartRequest::new(view.clone(), Vec::new()))
         .await
@@ -725,7 +725,7 @@ async fn visibility_commit_lane(storage: &PostgresStorage, size: usize) -> Value
         let execution = ExecutionRef::new(format!("perf00-visibility-{size}-{index}"), "run-0")
             .expect("visibility execution identity");
         let context = test_context(&scope, &execution);
-        let mut view = execution_view(execution, &scope);
+        let mut view = execution_view(&execution, &scope);
         view.metadata
             .visibility_attributes
             .insert("tenant".into(), json!("tenant-a"));
@@ -819,7 +819,7 @@ async fn outbox_lease_lane(storage: &PostgresStorage, size: usize) -> Value {
         .expect("outbox execution identity");
     let mut context = test_context(&scope, &execution);
     context.execution.now = Some(Utc::now() - ChronoDuration::minutes(1));
-    let view = execution_view(execution.clone(), &scope);
+    let view = execution_view(&execution, &scope);
     storage
         .start(&context, StartRequest::new(view, Vec::new()))
         .await
@@ -906,7 +906,7 @@ async fn durable_backlog_observation_lane(storage: &PostgresStorage, size: usize
     storage
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), &scope), Vec::new()),
+            StartRequest::new(execution_view(&execution, &scope), Vec::new()),
         )
         .await
         .expect("start backlog measurement execution");
@@ -1026,7 +1026,7 @@ async fn outbox_purge_lane(storage: &PostgresStorage, size: usize) -> Value {
     let started = storage
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), &scope), start_jobs),
+            StartRequest::new(execution_view(&execution, &scope), start_jobs),
         )
         .await
         .expect("start execution with jobs");
@@ -1202,7 +1202,7 @@ async fn storage_growth_lane(
     let mut current = storage
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), &scope), Vec::new()),
+            StartRequest::new(execution_view(&execution, &scope), Vec::new()),
         )
         .await
         .expect("start growth execution")

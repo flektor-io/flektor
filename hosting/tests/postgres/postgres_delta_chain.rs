@@ -82,7 +82,7 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
     Some((container, storage))
 }
 
-fn execution_view(execution: ExecutionRef, scope: ProductScope) -> ExecutionView {
+fn execution_view(execution: &ExecutionRef, scope: ProductScope) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
             "schema_version": 1,
@@ -179,7 +179,7 @@ async fn a_chain_commits_every_transition_with_its_own_revision_and_event() {
     let start = storage
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), scope), Vec::new()),
+            StartRequest::new(execution_view(&execution, scope), Vec::new()),
         )
         .await
         .expect("start")
@@ -220,7 +220,7 @@ async fn a_chain_whose_second_transition_fails_leaves_the_execution_unchanged() 
     let start = storage
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), scope), Vec::new()),
+            StartRequest::new(execution_view(&execution, scope), Vec::new()),
         )
         .await
         .expect("start")
@@ -256,7 +256,7 @@ async fn a_chain_that_skips_a_revision_is_rejected_before_it_touches_the_store()
     let start = storage
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), scope), Vec::new()),
+            StartRequest::new(execution_view(&execution, scope), Vec::new()),
         )
         .await
         .expect("start")

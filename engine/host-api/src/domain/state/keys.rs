@@ -909,7 +909,7 @@ mod tests {
         let round_tripped: ExecutionView =
             serde_json::from_slice(&serde_json::to_vec(&view).expect("serialize"))
                 .expect("deserialize");
-        let cloned = view.clone();
+        let cloned = view;
 
         // Assert
         assert_eq!(

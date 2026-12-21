@@ -101,7 +101,7 @@ async fn vault_kv2_provider_and_store_conform_against_development_server() {
     );
     let provider =
         Arc::new(VaultSecretProvider::new(options, Arc::new(RootToken)).expect("Vault provider"));
-    let store = VaultSecretStore::new(Arc::clone(&provider));
+    let store = VaultSecretStore::new(&provider);
     let context = NodeContext::new();
 
     // Act

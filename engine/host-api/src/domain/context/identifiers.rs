@@ -148,12 +148,12 @@ mod tests {
         DefinitionHash, ExecutionId, InvocationId, NodeId, RunId, TransitionId,
     };
 
-    fn assert_identifier_round_trip<T>(value: String)
+    fn assert_identifier_round_trip<T>(value: &str)
     where
         T: for<'de> Deserialize<'de> + Serialize + AsRef<str> + TryFrom<String>,
         <T as TryFrom<String>>::Error: Debug,
     {
-        let identifier = T::try_from(value.clone()).expect("valid identifier");
+        let identifier = T::try_from(value.to_string()).expect("valid identifier");
         let encoded = serde_json::to_string(&identifier).expect("serialize identifier");
         let decoded: T = serde_json::from_str(&encoded).expect("deserialize identifier");
 
@@ -168,12 +168,12 @@ mod tests {
     proptest! {
         #[test]
         fn identifiers_round_trip_as_their_existing_json_string(value in "[a-zA-Z0-9_-]{1,256}") {
-            assert_identifier_round_trip::<ExecutionId>(value.clone());
-            assert_identifier_round_trip::<RunId>(value.clone());
-            assert_identifier_round_trip::<InvocationId>(value.clone());
-            assert_identifier_round_trip::<NodeId>(value.clone());
-            assert_identifier_round_trip::<DefinitionHash>(value.clone());
-            assert_identifier_round_trip::<TransitionId>(value);
+            assert_identifier_round_trip::<ExecutionId>(&value);
+            assert_identifier_round_trip::<RunId>(&value);
+            assert_identifier_round_trip::<InvocationId>(&value);
+            assert_identifier_round_trip::<NodeId>(&value);
+            assert_identifier_round_trip::<DefinitionHash>(&value);
+            assert_identifier_round_trip::<TransitionId>(&value);
         }
     }
 

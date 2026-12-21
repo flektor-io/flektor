@@ -180,16 +180,11 @@ impl MySqlPoolRegistry {
         if let Some(pool) = pools.get(&key) {
             return pool.clone();
         }
-        let stale_keys = pools
-            .keys()
-            .filter(|existing| {
+        let stale_pools = pools
+            .extract_if(.., |existing, _| {
                 existing.connection_profile == key.connection_profile && existing.route == key.route
             })
-            .cloned()
-            .collect::<Vec<_>>();
-        let stale_pools = stale_keys
-            .into_iter()
-            .filter_map(|stale| pools.remove(&stale))
+            .map(|(_, pool)| pool)
             .collect::<Vec<_>>();
         let pool = MySqlPoolOptions::new()
             .max_connections(binding.max_connections)
@@ -1730,6 +1725,10 @@ impl MySqlProvider {
         Ok(configured.min(requested))
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
     fn map_sqlx_error(error: SqlxError) -> OperatorError {
         let class = match &error {
             SqlxError::PoolTimedOut => {

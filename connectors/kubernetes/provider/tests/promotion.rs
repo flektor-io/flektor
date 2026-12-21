@@ -371,35 +371,35 @@ impl ApiFixture {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         state.requests.push(raw_request.to_ascii_lowercase());
         if method == "GET" && base_path == "/version" {
-            return FixtureResponse::json(200, json!({"gitVersion": "v1.34.0"}));
+            return FixtureResponse::json(200, &json!({"gitVersion": "v1.34.0"}));
         }
         if method == "POST" && base_path == "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews"
         {
-            return FixtureResponse::json(201, json!({"status": {"allowed": state.allow_access}}));
+            return FixtureResponse::json(201, &json!({"status": {"allowed": state.allow_access}}));
         }
         if method == "POST"
             && base_path == "/apis/networking.k8s.io/v1/namespaces/jobs/networkpolicies"
         {
             if state.fail_network_policy_create {
-                return FixtureResponse::json(403, json!({"kind": "Status", "code": 403}));
+                return FixtureResponse::json(403, &json!({"kind": "Status", "code": 403}));
             }
             let Ok(policy) = serde_json::from_slice::<Value>(body) else {
-                return FixtureResponse::json(400, json!({"status": "Failure"}));
+                return FixtureResponse::json(400, &json!({"status": "Failure"}));
             };
             if state.network_policy.is_some() {
-                return FixtureResponse::json(409, json!({"status": "Failure"}));
+                return FixtureResponse::json(409, &json!({"status": "Failure"}));
             }
             state.network_policy_create_count += 1;
             state.posted_network_policy = Some(policy.clone());
             state.network_policy = Some(policy.clone());
-            return FixtureResponse::json(201, policy);
+            return FixtureResponse::json(201, &policy);
         }
         if method == "GET"
             && base_path.starts_with("/apis/networking.k8s.io/v1/namespaces/jobs/networkpolicies/")
         {
             return state.network_policy.clone().map_or_else(
-                || FixtureResponse::json(404, json!({"kind": "Status", "code": 404})),
-                |policy| FixtureResponse::json(200, policy),
+                || FixtureResponse::json(404, &json!({"kind": "Status", "code": 404})),
+                |policy| FixtureResponse::json(200, &policy),
             );
         }
         if method == "DELETE"
@@ -407,14 +407,14 @@ impl ApiFixture {
         {
             state.network_policy_delete_count += 1;
             state.network_policy = None;
-            return FixtureResponse::json(200, json!({"kind": "Status", "status": "Success"}));
+            return FixtureResponse::json(200, &json!({"kind": "Status", "status": "Success"}));
         }
         if method == "POST" && base_path == "/apis/batch/v1/namespaces/jobs/jobs" {
             if state.network_policy.is_none() {
-                return FixtureResponse::json(403, json!({"kind": "Status", "code": 403}));
+                return FixtureResponse::json(403, &json!({"kind": "Status", "code": 403}));
             }
             let Ok(mut job) = serde_json::from_slice::<Value>(body) else {
-                return FixtureResponse::json(400, json!({"status": "Failure"}));
+                return FixtureResponse::json(400, &json!({"status": "Failure"}));
             };
             if !Self::network_policy_applies_before_job(
                 state
@@ -423,10 +423,10 @@ impl ApiFixture {
                     .expect("checked policy presence"),
                 &job,
             ) {
-                return FixtureResponse::json(403, json!({"kind": "Status", "code": 403}));
+                return FixtureResponse::json(403, &json!({"kind": "Status", "code": 403}));
             }
             if state.job.is_some() {
-                return FixtureResponse::json(409, json!({"status": "Failure"}));
+                return FixtureResponse::json(409, &json!({"status": "Failure"}));
             }
             state.create_count += 1;
             state.posted_job = Some(job.clone());
@@ -450,22 +450,22 @@ impl ApiFixture {
             }
             state.job = Some(job.clone());
             job_created.notify_one();
-            return FixtureResponse::json(201, job);
+            return FixtureResponse::json(201, &job);
         }
         if method == "GET" && base_path.starts_with("/apis/batch/v1/namespaces/jobs/jobs/") {
             return state.job.clone().map_or_else(
-                || FixtureResponse::json(404, json!({"kind": "Status", "code": 404})),
-                |job| FixtureResponse::json(200, job),
+                || FixtureResponse::json(404, &json!({"kind": "Status", "code": 404})),
+                |job| FixtureResponse::json(200, &job),
             );
         }
         if method == "DELETE" && base_path.starts_with("/apis/batch/v1/namespaces/jobs/jobs/") {
             if state.delete_failures_remaining > 0 {
                 state.delete_failures_remaining -= 1;
-                return FixtureResponse::json(500, json!({"kind": "Status", "code": 500}));
+                return FixtureResponse::json(500, &json!({"kind": "Status", "code": 500}));
             }
             state.delete_count += 1;
             state.job = None;
-            return FixtureResponse::json(200, json!({"kind": "Status", "status": "Success"}));
+            return FixtureResponse::json(200, &json!({"kind": "Status", "status": "Success"}));
         }
         if method == "GET" && base_path == "/api/v1/namespaces/jobs/pods" {
             let Some(job_name) = state
@@ -474,7 +474,7 @@ impl ApiFixture {
                 .and_then(|job| job.pointer("/metadata/name"))
                 .and_then(Value::as_str)
             else {
-                return FixtureResponse::json(404, json!({"kind": "Status", "code": 404}));
+                return FixtureResponse::json(404, &json!({"kind": "Status", "code": 404}));
             };
             let Some(invocation_label) = state
                 .job
@@ -484,7 +484,7 @@ impl ApiFixture {
                 })
                 .and_then(Value::as_str)
             else {
-                return FixtureResponse::json(404, json!({"kind": "Status", "code": 404}));
+                return FixtureResponse::json(404, &json!({"kind": "Status", "code": 404}));
             };
             let pod_status = if state.scheduling_failures {
                 json!({"conditions": [{"type": "PodScheduled", "status": "False", "reason": "Unschedulable"}]})
@@ -493,7 +493,7 @@ impl ApiFixture {
             };
             return FixtureResponse::json(
                 200,
-                json!({
+                &json!({
                     "items": [{
                     "metadata": {"name": "fixture-pod", "labels": {
                         "job-name": job_name,
@@ -512,7 +512,7 @@ impl ApiFixture {
             };
             return FixtureResponse::text(200, contents);
         }
-        FixtureResponse::json(404, json!({"kind": "Status", "code": 404}))
+        FixtureResponse::json(404, &json!({"kind": "Status", "code": 404}))
     }
 
     fn network_policy_applies_before_job(policy: &Value, job: &Value) -> bool {
@@ -609,7 +609,7 @@ impl FixtureResponse {
         clippy::expect_used,
         reason = "Integration fixtures intentionally stop with context when setup or assertions fail."
     )]
-    fn json(status: u16, value: Value) -> Self {
+    fn json(status: u16, value: &Value) -> Self {
         Self {
             status,
             reason: match status {

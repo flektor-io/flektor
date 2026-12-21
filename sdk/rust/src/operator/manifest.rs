@@ -206,7 +206,7 @@ impl OperatorManifest {
         let mut manifest =
             ConnectorPackageManifest::new(&namespace, &namespace, format!("{}.0.0", self.version));
         manifest.capabilities = self.capabilities.iter().cloned().collect();
-        manifest.required_services = self.required_ports.clone();
+        manifest.required_services.clone_from(&self.required_ports);
         manifest.permissions = self
             .permissions
             .secrets

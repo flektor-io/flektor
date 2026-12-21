@@ -406,9 +406,18 @@ fn filter(filter: pb::ExecutionFilter) -> Result<VisibilityFilter, ControlError>
         pinned_build_ids: filter.pinned_build_ids,
         workflow_digests: filter.workflow_digests,
         statuses: filter.statuses,
-        started_at: filter.started_at.map(time_range).transpose()?,
-        updated_at: filter.updated_at.map(time_range).transpose()?,
-        finished_at: filter.finished_at.map(time_range).transpose()?,
+        started_at: filter
+            .started_at
+            .map(|range| time_range(&range))
+            .transpose()?,
+        updated_at: filter
+            .updated_at
+            .map(|range| time_range(&range))
+            .transpose()?,
+        finished_at: filter
+            .finished_at
+            .map(|range| time_range(&range))
+            .transpose()?,
         parent,
         error_classes: filter.error_classes,
         error_codes: filter.error_codes,
@@ -419,7 +428,7 @@ fn filter(filter: pb::ExecutionFilter) -> Result<VisibilityFilter, ControlError>
     Ok(filter)
 }
 
-fn time_range(range: pb::TimeRange) -> Result<VisibilityTimeRange, ControlError> {
+fn time_range(range: &pb::TimeRange) -> Result<VisibilityTimeRange, ControlError> {
     let from = (!range.from.is_empty())
         .then(|| DateTime::parse_from_rfc3339(&range.from).map(|time| time.to_utc()))
         .transpose()
@@ -494,15 +503,15 @@ pub(super) fn query_response(page: VisibilityQueryPage) -> pb::QueryExecutionsRe
     pb::QueryExecutionsResponse {
         executions: page.executions.into_iter().map(summary).collect(),
         next_cursor: page.next_cursor.unwrap_or_default(),
-        consistency: Some(consistency(page.consistency)),
+        consistency: Some(consistency(&page.consistency)),
     }
 }
 
-pub(super) fn count_response(count: VisibilityCount) -> pb::CountExecutionsResponse {
+pub(super) fn count_response(count: &VisibilityCount) -> pb::CountExecutionsResponse {
     pb::CountExecutionsResponse {
         count: count.count,
         at_least: count.at_least,
-        consistency: Some(consistency(count.consistency)),
+        consistency: Some(consistency(&count.consistency)),
     }
 }
 
@@ -539,7 +548,7 @@ fn summary(summary: IndexedExecutionSummary) -> pb::IndexedExecutionSummary {
     }
 }
 
-fn consistency(consistency: VisibilityConsistency) -> pb::VisibilityConsistency {
+fn consistency(consistency: &VisibilityConsistency) -> pb::VisibilityConsistency {
     pb::VisibilityConsistency {
         indexed_through: consistency.indexed_through,
         read_at: consistency.read_at.to_rfc3339(),
@@ -547,6 +556,10 @@ fn consistency(consistency: VisibilityConsistency) -> pb::VisibilityConsistency 
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Error adapters are passed directly to map_err"
+)]
 pub(super) fn query_error(error: VisibilityQueryError) -> ControlError {
     let (code, error_scope, wire_code, message) = match error {
         VisibilityQueryError::Unavailable => (

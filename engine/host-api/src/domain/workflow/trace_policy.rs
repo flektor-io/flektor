@@ -32,6 +32,10 @@ pub struct WorkflowTraceCapture {
     pub outputs: TraceCaptureSelection,
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "Serde skip_serializing_if callbacks require a reference"
+)]
 fn is_none_selection(value: &TraceCaptureSelection) -> bool {
     *value == TraceCaptureSelection::None
 }

@@ -135,7 +135,7 @@ impl Numeric {
         }
     }
 
-    pub(crate) fn checked_sub(self, other: Self) -> Result<Self, ExprError> {
+    pub(crate) fn checked_sub(self, other: &Self) -> Result<Self, ExprError> {
         let (left, left_scale) = self.parts();
         let (right, right_scale) = other.parts();
         let scale = left_scale.max(right_scale);
@@ -157,7 +157,7 @@ impl Numeric {
         Ok(Self::from_parts(mantissa, scale))
     }
 
-    pub(crate) fn checked_mul(self, other: Self) -> Result<Self, ExprError> {
+    pub(crate) fn checked_mul(self, other: &Self) -> Result<Self, ExprError> {
         let (left, left_scale) = self.parts();
         let (right, right_scale) = other.parts();
         let mantissa = left.checked_mul(right).ok_or(ExprError::NumericOverflow)?;
@@ -167,7 +167,7 @@ impl Numeric {
         Ok(Self::from_parts(mantissa, scale))
     }
 
-    pub(crate) fn checked_rem(self, other: Self) -> Result<Self, ExprError> {
+    pub(crate) fn checked_rem(self, other: &Self) -> Result<Self, ExprError> {
         let (left, left_scale) = self.parts();
         let (right, right_scale) = other.parts();
         let scale = left_scale.max(right_scale);
@@ -241,7 +241,7 @@ impl Numeric {
 
     pub(crate) fn checked_div(
         self,
-        other: Self,
+        other: &Self,
         precision: u32,
         rounding: NumericRoundingMode,
     ) -> Result<Self, ExprError> {
@@ -933,7 +933,7 @@ mod tests {
     fn subtracting_the_minimum_integer_from_itself_does_not_negate_first() {
         assert_eq!(
             Numeric::Integer(i128::MIN)
-                .checked_sub(Numeric::Integer(i128::MIN))
+                .checked_sub(&Numeric::Integer(i128::MIN))
                 .expect("difference"),
             Numeric::Integer(0)
         );

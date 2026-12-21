@@ -73,7 +73,7 @@ impl HostAdminAuditStore {
 
     fn audit_record(
         &self,
-        event: AdminAuditEvent,
+        event: &AdminAuditEvent,
     ) -> Result<(AuditAppendContext, AuditEventInput), CoreError> {
         event.validate().map_err(|_| CoreError::InvalidCommand {
             reason: "admin audit event is invalid".into(),
@@ -184,7 +184,7 @@ impl AdminAuditPort for HostAdminAuditStore {
         event: AdminAuditEvent,
         _policy: AdminAuditPolicy,
     ) -> Result<(), CoreError> {
-        let (context, input) = self.audit_record(event)?;
+        let (context, input) = self.audit_record(&event)?;
         self.store
             .append(context, input)
             .await
@@ -287,7 +287,7 @@ mod tests {
         };
 
         // Act
-        let (context, input) = audit.audit_record(event).expect("audit record");
+        let (context, input) = audit.audit_record(&event).expect("audit record");
         // Assert
         assert_eq!(context.tenant_id, "host-a");
         assert_eq!(context.producer_id, HOST_ADMIN_AUDIT_PRODUCER);

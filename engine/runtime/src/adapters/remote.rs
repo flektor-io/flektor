@@ -488,7 +488,7 @@ mod tests {
     #[tokio::test]
     async fn remote_execution_store_rehydrates_definitions_from_the_workflow_registry() {
         let scope = ProductScope::new("test-org", "default", "default").expect("scope");
-        let document = WorkflowDocument::from_test_value(json!({
+        let document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [{"id": "start", "operation": "mapping", "input": {"ok": true}}]
         }));

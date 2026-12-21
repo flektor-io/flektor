@@ -46,7 +46,7 @@ pub(super) struct HostOperatorDescriptor {
 
 pub(super) fn parse_host_operators(
     values: Option<Vec<Value>>,
-    transport: Arc<dyn PortBridgeTransport>,
+    transport: &Arc<dyn PortBridgeTransport>,
 ) -> Result<Vec<StaticConnectorPackage>, String> {
     let values = values.unwrap_or_default();
     if values.len() > MAX_OPERATORS {
@@ -77,7 +77,7 @@ pub(super) fn parse_host_operators(
         groups
             .entry(namespace)
             .or_default()
-            .push(descriptor.registration(Arc::clone(&transport))?);
+            .push(descriptor.registration(Arc::clone(transport))?);
     }
     Ok(groups
         .into_iter()
@@ -192,7 +192,7 @@ impl HostOperatorDescriptor {
             icon: "app".into(),
             config_schema,
             output_schema,
-            graph_rules: object(json!({"type": "object"})),
+            graph_rules: object(&json!({"type": "object"})),
             effect: Some(effect),
             ..OperatorDescriptor::default()
         };
@@ -236,7 +236,7 @@ fn encoded_schema_version(version: &str) -> Result<i32, String> {
         + patch.unwrap_or_default())
 }
 
-fn object(value: Value) -> Map<String, Value> {
+fn object(value: &Value) -> Map<String, Value> {
     value.as_object().cloned().unwrap_or_default()
 }
 
@@ -467,7 +467,7 @@ mod tests {
         }
     }
 
-    fn descriptor(effect: &str, output_schema: Value) -> Value {
+    fn descriptor(effect: &str, output_schema: &Value) -> Value {
         json!({
             "kind": "APP.HTTP:REQUEST",
             "version": "1.2.3",
@@ -490,10 +490,10 @@ mod tests {
         })
     }
 
-    fn handler(transport: Arc<TestTransport>, output_schema: Value) -> Arc<dyn OperatorHandler> {
+    fn handler(transport: Arc<TestTransport>, output_schema: &Value) -> Arc<dyn OperatorHandler> {
         let mut packages = parse_host_operators(
             Some(vec![descriptor("idempotent_by_key", output_schema)]),
-            transport,
+            &(transport as Arc<dyn PortBridgeTransport>),
         )
         .expect("valid host operator package");
         let package = packages.pop().expect("host package");
@@ -521,7 +521,7 @@ mod tests {
         });
         let handler = handler(
             Arc::clone(&transport),
-            json!({
+            &json!({
                 "type": "object",
                 "required": ["result"],
                 "properties": {"result": {"type": "integer"}},
@@ -548,7 +548,7 @@ mod tests {
         });
         let handler = handler(
             Arc::clone(&transport),
-            json!({"type": "object", "properties": {"result": {"type": "integer"}}}),
+            &json!({"type": "object", "properties": {"result": {"type": "integer"}}}),
         );
         let mut invocation = invocation();
         invocation.input = json!({"value": "invalid"});
@@ -568,7 +568,7 @@ mod tests {
         });
         let handler = handler(
             transport,
-            json!({"type": "object", "properties": {"result": {"type": "integer"}}}),
+            &json!({"type": "object", "properties": {"result": {"type": "integer"}}}),
         );
 
         let error = handler
@@ -592,12 +592,14 @@ mod tests {
         });
         let mut input_descriptor = descriptor(
             "idempotent",
-            json!({"type": "object", "properties": {"result": {"type": "integer"}}}),
+            &json!({"type": "object", "properties": {"result": {"type": "integer"}}}),
         );
         input_descriptor["maxInputBytes"] = json!(1);
-        let mut input_packages =
-            parse_host_operators(Some(vec![input_descriptor]), input_transport.clone())
-                .expect("valid input limit descriptor");
+        let mut input_packages = parse_host_operators(
+            Some(vec![input_descriptor]),
+            &(Arc::clone(&input_transport) as Arc<dyn PortBridgeTransport>),
+        )
+        .expect("valid input limit descriptor");
         let input_package = input_packages.pop().expect("package");
         let input_handler = input_package
             .operators()
@@ -620,12 +622,14 @@ mod tests {
         });
         let mut output_descriptor = descriptor(
             "idempotent",
-            json!({"type": "object", "properties": {"result": {"type": "integer"}}}),
+            &json!({"type": "object", "properties": {"result": {"type": "integer"}}}),
         );
         output_descriptor["maxOutputBytes"] = json!(1);
-        let mut output_packages =
-            parse_host_operators(Some(vec![output_descriptor]), output_transport.clone())
-                .expect("valid output limit descriptor");
+        let mut output_packages = parse_host_operators(
+            Some(vec![output_descriptor]),
+            &(Arc::clone(&output_transport) as Arc<dyn PortBridgeTransport>),
+        )
+        .expect("valid output limit descriptor");
         let output_package = output_packages.pop().expect("package");
         let output_handler = output_package
             .operators()
@@ -650,7 +654,7 @@ mod tests {
         });
         let timeout_handler = handler(
             timeout_transport,
-            json!({"type": "object", "properties": {"result": {"type": "integer"}}}),
+            &json!({"type": "object", "properties": {"result": {"type": "integer"}}}),
         );
         let timeout = timeout_handler
             .invoke(invocation())
@@ -665,7 +669,7 @@ mod tests {
         });
         let cancellation_handler = handler(
             cancellation_transport,
-            json!({"type": "object", "properties": {"result": {"type": "integer"}}}),
+            &json!({"type": "object", "properties": {"result": {"type": "integer"}}}),
         );
         let cancellation = Arc::new(CancellationContext::default());
         let mut invocation = invocation();
@@ -698,7 +702,13 @@ mod tests {
             "example": {}
         })];
 
-        assert!(parse_host_operators(Some(reserved), transport).is_err());
+        assert!(
+            parse_host_operators(
+                Some(reserved),
+                &(Arc::clone(&transport) as Arc<dyn PortBridgeTransport>)
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -711,9 +721,9 @@ mod tests {
         let mut packages = parse_host_operators(
             Some(vec![descriptor(
                 "idempotent_by_key",
-                json!({"type": "object"}),
+                &json!({"type": "object"}),
             )]),
-            Arc::clone(&transport),
+            &Arc::clone(&transport),
         )
         .expect("valid host operator package");
         let package = packages.pop().expect("host package");
@@ -728,24 +738,24 @@ mod tests {
         );
 
         for invalid in [
-            descriptor("pure", json!({"type": "object"})),
+            descriptor("pure", &json!({"type": "object"})),
             {
-                let mut value = descriptor("idempotent", json!({"type": "object"}));
+                let mut value = descriptor("idempotent", &json!({"type": "object"}));
                 value["version"] = json!("01.2.3");
                 value
             },
             {
-                let mut value = descriptor("idempotent", json!({"type": "object"}));
+                let mut value = descriptor("idempotent", &json!({"type": "object"}));
                 value["version"] = json!("0.0.0");
                 value
             },
             {
-                let mut value = descriptor("idempotent", json!({"type": "object"}));
+                let mut value = descriptor("idempotent", &json!({"type": "object"}));
                 value["kind"] = json!("app.HTTP:REQUEST");
                 value
             },
         ] {
-            assert!(parse_host_operators(Some(vec![invalid]), Arc::clone(&transport)).is_err());
+            assert!(parse_host_operators(Some(vec![invalid]), &Arc::clone(&transport)).is_err());
         }
     }
 
@@ -756,10 +766,10 @@ mod tests {
             calls: AtomicUsize::new(0),
             requests: Mutex::new(Vec::new()),
         });
-        let mut descriptor = descriptor("idempotent", json!({"type": "object"}));
+        let mut descriptor = descriptor("idempotent", &json!({"type": "object"}));
         descriptor["version"] = json!("0.1.0");
 
-        let result = parse_host_operators(Some(vec![descriptor]), transport);
+        let result = parse_host_operators(Some(vec![descriptor]), &transport);
 
         assert!(result.is_ok());
     }

@@ -508,7 +508,7 @@ mod tests {
             .expect("exact envelope budget");
         let decoded = exact_codec.decode(&encoded);
         let encode_too_large = short_codec.encode(&envelope);
-        let mut trailing = encoded.clone();
+        let mut trailing = encoded;
         trailing.push(0xff);
         let decode_too_large = exact_codec.decode(&trailing);
         let decode_trailing = EnvelopeCodec::new(17).decode(&trailing);

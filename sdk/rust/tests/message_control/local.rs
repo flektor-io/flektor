@@ -121,7 +121,7 @@ fn active_wait(now: chrono::DateTime<Utc>) -> EventSubscription {
     }
 }
 
-pub(super) fn graph_view(execution: ExecutionRef, now: chrono::DateTime<Utc>) -> ExecutionView {
+pub(super) fn graph_view(execution: &ExecutionRef, now: chrono::DateTime<Utc>) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
             "schema_version": 1,
@@ -212,7 +212,7 @@ async fn graph_signal_through_host_commits_receipt_and_wakes_wait_once() {
     storage
         .start(
             &context,
-            StartRequest::new(graph_view(execution.clone(), Utc::now()), Vec::new()),
+            StartRequest::new(graph_view(&execution.clone(), Utc::now()), Vec::new()),
         )
         .await
         .expect("start Graph execution");
@@ -296,7 +296,7 @@ async fn graph_signal_through_host_commits_receipt_and_wakes_wait_once() {
 }
 
 pub(super) fn code_signal_view(
-    execution: ExecutionRef,
+    execution: &ExecutionRef,
     now: chrono::DateTime<Utc>,
 ) -> ExecutionView {
     let mut view = graph_view(execution, now);
@@ -387,7 +387,7 @@ pub(super) fn submit_update_request(
     execution: &ExecutionRef,
     update_id: &str,
     operation: &str,
-    payload: serde_json::Value,
+    payload: &serde_json::Value,
 ) -> pb::SubmitUpdateRequest {
     pb::SubmitUpdateRequest {
         scope: Some(pb::Scope {
@@ -474,7 +474,7 @@ async fn code_signal_through_host_targets_the_declared_extension_activation() {
     storage
         .start(
             &context,
-            StartRequest::new(code_signal_view(execution.clone(), Utc::now()), Vec::new()),
+            StartRequest::new(code_signal_view(&execution.clone(), Utc::now()), Vec::new()),
         )
         .await
         .expect("start Code execution");
@@ -566,7 +566,7 @@ async fn graph_update_commits_result_and_mutated_snapshot_through_host() {
     };
     let storage = database.connect().await;
     let execution = ExecutionRef::new("graph-update", "run-0").expect("execution");
-    let mut view = graph_view(execution.clone(), Utc::now());
+    let mut view = graph_view(&execution.clone(), Utc::now());
     view.variables = json!({"status": "pending"})
         .as_object()
         .cloned()
@@ -598,7 +598,7 @@ async fn graph_update_commits_result_and_mutated_snapshot_through_host() {
         &execution,
         "approve-order",
         "setStatus",
-        json!({"status": "approved"}),
+        &json!({"status": "approved"}),
     );
     let update_id = request.idempotency_key.clone();
 
@@ -671,7 +671,7 @@ async fn code_query_and_update_use_mounted_handlers_and_durable_execution_store(
     };
     let storage = database.connect().await;
     let execution = ExecutionRef::new("code-update", "run-0").expect("execution");
-    let mut view = code_signal_view(execution.clone(), Utc::now());
+    let mut view = code_signal_view(&execution.clone(), Utc::now());
     view.variables = json!({"status": "pending"})
         .as_object()
         .cloned()
@@ -712,7 +712,7 @@ async fn code_query_and_update_use_mounted_handlers_and_durable_execution_store(
             ControlRequestContext {
                 authorization: Some(format!("Bearer {token}")),
             },
-            submit_update_request(&execution, "approve-code-order", "setStatus", json!({})),
+            submit_update_request(&execution, "approve-code-order", "setStatus", &json!({})),
         )
         .await;
     let missing_result = host
@@ -765,7 +765,7 @@ async fn code_query_and_update_use_mounted_handlers_and_durable_execution_store(
                 &execution,
                 "approve-code-order",
                 "setStatus",
-                json!({"status": "approved"}),
+                &json!({"status": "approved"}),
             ),
         )
         .await
@@ -788,7 +788,7 @@ async fn code_query_and_update_use_mounted_handlers_and_durable_execution_store(
                 &execution,
                 "fail-code-update",
                 "fail",
-                json!({"status": "fail"}),
+                &json!({"status": "fail"}),
             ),
         )
         .await

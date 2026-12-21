@@ -822,8 +822,8 @@ pub(super) fn validate_reset_to_point_request(
 
 pub(super) fn restart_receipt_from_command(
     source_execution: pb::ExecutionRef,
-    command_id: String,
-    receipt: pb::CommandReceipt,
+    command_id: &str,
+    receipt: &pb::CommandReceipt,
 ) -> Result<pb::RestartReceipt, ControlError> {
     let new_execution = receipt.execution.clone().ok_or_else(|| {
         ControlError::new(

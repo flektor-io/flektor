@@ -425,7 +425,7 @@ impl OtlpExporter {
         let interval_recorder = recorder.clone();
         let interval = options.metrics_interval;
         let metric_sender = metric_tx.clone();
-        let mut metrics_shutdown = shutdown_rx.clone();
+        let mut metrics_shutdown = shutdown_rx;
         tasks.push(runtime.spawn(async move {
             let mut ticker = TimeInterval(interval);
             ticker.set_missed_tick_behavior(TimeMissedTickBehavior::Skip);

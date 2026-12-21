@@ -28,6 +28,10 @@ impl ExecutorSupport {
         Operation::from_kind(kind)
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
     pub(crate) fn core_err_to_node(err: CoreError) -> Error {
         Error::Message(err.to_string())
     }

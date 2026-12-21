@@ -54,19 +54,19 @@ pub struct WorkerBinding {
 impl WorkerBinding {
     pub fn from_config(config: WorkerBindingConfig) -> Self {
         Self::from_parts(
-            config.labels,
+            &config.labels,
             config.capabilities,
             Self::locality_from_config(&config.locality),
         )
     }
 
     pub(crate) fn from_parts(
-        labels: JsonMap,
+        labels: &JsonMap,
         capabilities: impl IntoIterator<Item = impl Into<String>>,
         locality: Option<Locality>,
     ) -> Self {
         Self {
-            labels: Self::labels_from_json(&labels),
+            labels: Self::labels_from_json(labels),
             capabilities: capabilities.into_iter().map(Into::into).collect(),
             locality,
         }

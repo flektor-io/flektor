@@ -104,7 +104,7 @@ impl PostgresVQueue {
         ))?)
     }
 
-    fn duplicate_receipt(row: PgRow, item: &QueueItem) -> Result<EnqueueReceipt, CoreError> {
+    fn duplicate_receipt(row: &PgRow, item: &QueueItem) -> Result<EnqueueReceipt, CoreError> {
         let queue_id: String = row
             .try_get("queue_id")
             .map_err(PostgresStorage::core_sqlx)?;
@@ -290,7 +290,7 @@ impl VQueuePort for PostgresVQueue {
         .await
         .map_err(PostgresStorage::core_sqlx)?;
         if let Some(row) = existing {
-            let receipt = Self::duplicate_receipt(row, &item)?;
+            let receipt = Self::duplicate_receipt(&row, &item)?;
             transaction
                 .commit()
                 .await
@@ -352,7 +352,7 @@ impl VQueuePort for PostgresVQueue {
             .fetch_one(&mut *transaction)
             .await
             .map_err(PostgresStorage::core_sqlx)?;
-            let receipt = Self::duplicate_receipt(row, &item)?;
+            let receipt = Self::duplicate_receipt(&row, &item)?;
             transaction
                 .commit()
                 .await

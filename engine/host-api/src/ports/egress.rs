@@ -1545,7 +1545,7 @@ mod tests {
         };
         let broader_origins = EgressPolicy {
             allowed_origins: BTreeSet::new(),
-            ..narrow.clone()
+            ..narrow
         };
         let broader_limits = EgressPolicy {
             max_response_bytes: 2_000,

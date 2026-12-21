@@ -631,7 +631,10 @@ impl ConnectJsonState {
                     .endpoint
                     .clone()
                     .map_err(|error| (StatusCode::BAD_GATEWAY, error))?;
-                let connected = endpoint.connect().await.map_err(transport_error)?;
+                let connected = endpoint
+                    .connect()
+                    .await
+                    .map_err(|error| transport_error(&error))?;
                 *channel = Some(connected.clone());
                 connected
             }
@@ -702,7 +705,7 @@ async fn handle(State(state): State<ConnectJsonState>, request: Request<Body>) -
             .as_deref()
             .is_some_and(|authorization| expected.matches_bearer(authorization))
     {
-        return error_response(StatusCode::UNAUTHORIZED, "bearer token required".into());
+        return error_response(StatusCode::UNAUTHORIZED, "bearer token required");
     }
     let body = match TimeTimeout(
         state.body_read_timeout,
@@ -711,12 +714,9 @@ async fn handle(State(state): State<ConnectJsonState>, request: Request<Body>) -
     .await
     {
         Ok(Ok(body)) => body,
-        Ok(Err(error)) => return error_response(StatusCode::BAD_REQUEST, error.to_string()),
+        Ok(Err(error)) => return error_response(StatusCode::BAD_REQUEST, &error.to_string()),
         Err(_) => {
-            return error_response(
-                StatusCode::REQUEST_TIMEOUT,
-                "request body read timed out".into(),
-            );
+            return error_response(StatusCode::REQUEST_TIMEOUT, "request body read timed out");
         }
     };
     let value = if body.is_empty() {
@@ -724,14 +724,14 @@ async fn handle(State(state): State<ConnectJsonState>, request: Request<Body>) -
     } else {
         match serde_json::from_slice(&body) {
             Ok(value) => value,
-            Err(error) => return error_response(StatusCode::BAD_REQUEST, error.to_string()),
+            Err(error) => return error_response(StatusCode::BAD_REQUEST, &error.to_string()),
         }
     };
     if let Err((status, message)) = proto_json::validate_request(&path, &value) {
         return if connect_json {
-            connect_error_response(status, message)
+            connect_error_response(status, &message)
         } else {
-            error_response(status, message)
+            error_response(status, &message)
         };
     }
 
@@ -740,9 +740,9 @@ async fn handle(State(state): State<ConnectJsonState>, request: Request<Body>) -
         Ok(value) => success_response(value, connect_json),
         Err((status, message)) => {
             if connect_json {
-                connect_error_response(status, message)
+                connect_error_response(status, &message)
             } else {
-                error_response(status, message)
+                error_response(status, &message)
             }
         }
     }
@@ -758,13 +758,13 @@ fn success_response(value: Value, connect_json: bool) -> Response {
             .header("content-type", "application/connect+json")
             .body(Body::from(body))
             .unwrap_or_else(|error| {
-                error_response(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+                error_response(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string())
             }),
-        Err(error) => error_response(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+        Err(error) => error_response(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
     }
 }
 
-fn connect_error_response(status: StatusCode, message: String) -> Response {
+fn connect_error_response(status: StatusCode, message: &str) -> Response {
     error_response(status, message)
 }
 
@@ -786,7 +786,9 @@ where
     let channel = state.channel().await?;
     let client = engine::engine_service_client::EngineServiceClient::new(channel);
     let request = authenticated(request, authorization)?;
-    call(client, request).await.map_err(grpc_error)
+    call(client, request)
+        .await
+        .map_err(|error| grpc_error(&error))
 }
 
 async fn call_control<T, R, F, Fut>(
@@ -807,7 +809,9 @@ where
     let channel = state.channel().await?;
     let client = control::control_service_client::ControlServiceClient::new(channel);
     let request = authenticated(request, authorization)?;
-    call(client, request).await.map_err(grpc_error)
+    call(client, request)
+        .await
+        .map_err(|error| grpc_error(&error))
 }
 
 #[cfg(feature = "code")]
@@ -826,7 +830,9 @@ where
     let channel = state.channel().await?;
     let client = code::code_service_client::CodeServiceClient::new(channel);
     let request = authenticated(request, authorization)?;
-    call(client, request).await.map_err(grpc_error)
+    call(client, request)
+        .await
+        .map_err(|error| grpc_error(&error))
 }
 
 fn authenticated<T>(
@@ -841,7 +847,7 @@ fn authenticated<T>(
     Ok(request)
 }
 
-fn grpc_error(error: tonic::Status) -> (StatusCode, String) {
+fn grpc_error(error: &tonic::Status) -> (StatusCode, String) {
     let status = match error.code() {
         tonic::Code::InvalidArgument => StatusCode::BAD_REQUEST,
         tonic::Code::Unauthenticated => StatusCode::UNAUTHORIZED,
@@ -860,7 +866,7 @@ fn grpc_error(error: tonic::Status) -> (StatusCode, String) {
         }
         tonic::Code::Ok => StatusCode::OK,
     };
-    let message = NegotiationErrorInfo::from_status(&error)
+    let message = NegotiationErrorInfo::from_status(error)
         .and_then(|info| {
             let mut envelope = FlektorError::scoped(
                 "sdk",
@@ -894,11 +900,11 @@ fn grpc_error(error: tonic::Status) -> (StatusCode, String) {
     (status, message)
 }
 
-fn transport_error(error: TransportError) -> (StatusCode, String) {
+fn transport_error(error: &TransportError) -> (StatusCode, String) {
     (StatusCode::BAD_GATEWAY, error.to_string())
 }
 
-fn error_response(status: StatusCode, message: String) -> Response {
+fn error_response(status: StatusCode, message: &str) -> Response {
     let code = match status {
         StatusCode::BAD_REQUEST => "invalid_argument",
         StatusCode::UNAUTHORIZED => "unauthenticated",
@@ -913,7 +919,7 @@ fn error_response(status: StatusCode, message: String) -> Response {
         StatusCode::SERVICE_UNAVAILABLE => "unavailable",
         _ => "internal",
     };
-    let envelope = serde_json::from_str::<FlektorError>(&message)
+    let envelope = serde_json::from_str::<FlektorError>(message)
         .ok()
         .map(|mut value| {
             value.sanitize_for_boundary();
@@ -921,7 +927,7 @@ fn error_response(status: StatusCode, message: String) -> Response {
         });
     let display_message = envelope
         .as_ref()
-        .map_or(message.as_str(), |value| value.message.as_str());
+        .map_or(message, |value| value.message.as_str());
     let mut builder = Response::builder();
     if let Some(envelope) = envelope
         .as_ref()
@@ -1434,8 +1440,8 @@ mod tests {
         let status = tonic::Status::not_found("execution was not found");
 
         // Act
-        let (http_status, message) = grpc_error(status);
-        let response = error_response(http_status, message);
+        let (http_status, message) = grpc_error(&status);
+        let response = error_response(http_status, &message);
         let body = to_bytes(response.into_body(), 1024)
             .await
             .expect("error body");
@@ -1450,8 +1456,8 @@ mod tests {
     #[tokio::test]
     async fn connect_json_preserves_semantic_error_metadata() {
         let (status, message) =
-            grpc_error(ControlError::capability_unavailable("http.request").into());
-        let response = error_response(status, message);
+            grpc_error(&ControlError::capability_unavailable("http.request").into());
+        let response = error_response(status, &message);
         let header = response
             .headers()
             .get("flektor-error-bin")
@@ -1485,8 +1491,8 @@ mod tests {
             .metadata_mut()
             .insert_bin("flektor-error-bin", MetadataValue::from_bytes(&encoded));
 
-        let (http_status, message) = grpc_error(status);
-        let response = error_response(http_status, message);
+        let (http_status, message) = grpc_error(&status);
+        let response = error_response(http_status, &message);
         let header = response
             .headers()
             .get("flektor-error-bin")
@@ -1533,8 +1539,8 @@ mod tests {
         );
 
         // Act
-        let (http_status, message) = grpc_error(status);
-        let response = error_response(http_status, message);
+        let (http_status, message) = grpc_error(&status);
+        let response = error_response(http_status, &message);
         let header = response
             .headers()
             .get("flektor-error-bin")
@@ -1560,8 +1566,8 @@ mod tests {
         status
             .metadata_mut()
             .insert_bin("flektor-error-bin", MetadataValue::from_bytes(b"invalid"));
-        let (code, message) = grpc_error(status);
-        let response = error_response(code, message);
+        let (code, message) = grpc_error(&status);
+        let response = error_response(code, &message);
         assert!(!response.headers().contains_key("flektor-error-bin"));
         let body = to_bytes(response.into_body(), 4096).await.expect("body");
         let wire: serde_json::Value = serde_json::from_slice(&body).expect("Connect JSON");

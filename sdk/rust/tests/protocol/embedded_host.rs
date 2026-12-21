@@ -590,7 +590,7 @@ fn context() -> ControlRequestContext {
 
 fn authorized_stateless_test_host() -> Arc<EmbeddedControlHost> {
     let token = "a".repeat(64);
-    let host = EmbeddedControlHost::new(token.clone()).expect("stateless host");
+    let host = EmbeddedControlHost::new(token).expect("stateless host");
     configure_test_scope(&host);
     host
 }

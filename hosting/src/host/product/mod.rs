@@ -583,14 +583,11 @@ impl SourceTriggerPort for LocalSourceTriggerPort {
                     reason: error.to_string(),
                 })?
             {
-                Some(
-                    envelope
-                        .effective_delivery_id()
-                        .map_err(|error| CoreError::InvalidCommand {
-                            reason: error.to_string(),
-                        })?
-                        .to_owned(),
-                )
+                Some(envelope.effective_delivery_id().map_err(|error| {
+                    CoreError::InvalidCommand {
+                        reason: error.to_string(),
+                    }
+                })?)
             } else {
                 None
             };

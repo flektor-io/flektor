@@ -212,7 +212,7 @@ pub(super) fn method_schema(path: &str) -> Option<(&str, &str)> {
     Some((&method.input_type, &method.output_type))
 }
 
-pub(super) fn canonicalize_response(rust_type_name: &str, value: Value) -> Option<Value> {
+pub(super) fn canonicalize_response(rust_type_name: &str, value: &Value) -> Option<Value> {
     let index = SCHEMA_INDEX
         .get_or_init(|| {
             FileDescriptorSet::decode(DESCRIPTOR_SET)
@@ -595,7 +595,7 @@ fn validate_message(
 fn canonicalize_message(
     index: &SchemaIndex,
     message_name: &str,
-    value: Value,
+    value: &Value,
     depth: usize,
 ) -> Option<Value> {
     if depth >= MAX_MESSAGE_DEPTH {
@@ -736,7 +736,7 @@ fn canonicalize_single(
         }
         Type::Message => {
             let name = field.type_name.as_deref()?.trim_start_matches('.');
-            canonicalize_message(index, name, value, depth)
+            canonicalize_message(index, name, &value, depth)
         }
         Type::Group => None,
         _ => Some(value),
@@ -1027,7 +1027,7 @@ mod tests {
     fn connect_json_accepts_canonical_nested_oneof_and_rejects_case_value_wrapper() {
         let scope = json!({"organization": "acme", "project": "acme", "environment": "prod"});
         let canonical = json!({
-            "scope": scope.clone(),
+            "scope": scope,
             "execution": {"executionId": "execution-1", "runId": "run-1"},
             "action": {"pause": {}}
         });
@@ -1062,7 +1062,7 @@ mod tests {
     fn connect_json_rejects_alternate_casing_and_unknown_fields() {
         let scope = json!({"organization": "acme", "project": "acme", "environment": "prod"});
         for request in [
-            json!({"scope": scope.clone(), "page_size": 2}),
+            json!({"scope": scope, "page_size": 2}),
             json!({"scope": scope, "pageSize": 2, "unexpected": true}),
         ] {
             assert_eq!(
@@ -1220,7 +1220,7 @@ mod tests {
     fn serde_request_mapping_covers_flat_control_requests() {
         let scope = json!({"organization": "acme", "project": "acme", "environment": "prod"});
         let list_executions = json!({
-            "scope": scope.clone(),
+            "scope": scope,
             "pageSize": 25,
             "pageToken": "next",
             "workflowId": "billing",
@@ -1240,7 +1240,7 @@ mod tests {
         assert_eq!(list_executions.statuses, ["RUNNING"]);
 
         let migration_receipt = json!({
-            "scope": scope.clone(),
+            "scope": scope,
             "migrationId": "migration-1",
             "commandId": "command-1"
         });
@@ -1251,7 +1251,7 @@ mod tests {
         assert_eq!(migration_receipt.migration_id, "migration-1");
 
         let create_schedule = json!({
-            "scope": scope.clone(),
+            "scope": scope,
             "scheduleId": "daily",
             "workflowId": "billing",
             "target": {"version": "1.0.0"},
@@ -1270,7 +1270,7 @@ mod tests {
         assert_eq!(create_schedule.spec_json, b"{}");
 
         let list_schedules = json!({
-            "scope": scope.clone(),
+            "scope": scope,
             "pageSize": 7,
             "status": "SCHEDULE_STATUS_PAUSED"
         });
@@ -1280,7 +1280,7 @@ mod tests {
         assert_eq!(list_schedules.status, 2);
 
         let change_state = json!({
-            "scope": scope.clone(),
+            "scope": scope,
             "scheduleId": "daily",
             "expectedRevision": "9007199254740993",
             "commandId": "command-3",
@@ -1307,7 +1307,7 @@ mod tests {
     #[test]
     fn serde_request_defaults_preserve_gateway_message_and_string_fallbacks() {
         let scope = json!({"organization": "acme", "project": "acme", "environment": "prod"});
-        let signal = json!({"scope": scope.clone(), "name": "ready"});
+        let signal = json!({"scope": scope, "name": "ready"});
         let signal = decode_request_with_defaults::<control::SendSignalRequest>(
             &signal,
             &["execution"],

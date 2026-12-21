@@ -347,7 +347,7 @@ impl MetricSeries {
                 MetricValueSnapshot::Gauge(f64::from_bits(gauge.load(Ordering::Relaxed)))
             }
             MetricValue::Histogram(histogram) => MetricValueSnapshot::Histogram {
-                boundaries: histogram.boundaries.to_vec(),
+                boundaries: histogram.boundaries.clone(),
                 bucket_counts: histogram
                     .bucket_counts
                     .iter()

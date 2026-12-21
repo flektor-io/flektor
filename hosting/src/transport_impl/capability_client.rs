@@ -57,7 +57,7 @@ impl RemoteCapabilityInvoker {
         let response = client
             .describe(request)
             .await
-            .map_err(status_to_operator_error)?
+            .map_err(|status| status_to_operator_error(&status))?
             .into_inner();
         let catalog = catalog_from_response(response)?;
         Ok(Self {
@@ -80,7 +80,7 @@ impl RemoteCapabilityInvoker {
         client
             .health(request)
             .await
-            .map_err(status_to_operator_error)?;
+            .map_err(|status| status_to_operator_error(&status))?;
         Ok(())
     }
 
@@ -170,7 +170,7 @@ impl RemoteCapabilityInvoker {
         let response = client
             .invoke(rpc)
             .await
-            .map_err(status_to_operator_error)?
+            .map_err(|status| status_to_operator_error(&status))?
             .into_inner();
         if let Some(error) = response.error {
             return Err(operator_error_from_wire(error));
@@ -319,7 +319,7 @@ fn operator_error_from_wire(error: flektor_capability_v1::CapabilityError) -> Op
     result
 }
 
-fn status_to_operator_error(status: Status) -> OperatorError {
+fn status_to_operator_error(status: &Status) -> OperatorError {
     let kind = match status.code() {
         tonic::Code::Unauthenticated => ConnectorErrorKind::Authentication,
         tonic::Code::PermissionDenied => ConnectorErrorKind::Authorization,

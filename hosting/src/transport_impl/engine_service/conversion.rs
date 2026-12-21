@@ -117,7 +117,7 @@ impl GoogleRpcErrorInfo {
 }
 
 impl GoogleRpcStatus {
-    fn failed_precondition(message: &str, error_info: GoogleRpcErrorInfo) -> Self {
+    fn failed_precondition(message: &str, error_info: &GoogleRpcErrorInfo) -> Self {
         Self {
             code: 9,
             message: message.into(),
@@ -142,7 +142,7 @@ fn negotiation_rejection(
     );
     let details = GoogleRpcStatus::failed_precondition(
         message,
-        GoogleRpcErrorInfo::negotiation(reason, expected, received),
+        &GoogleRpcErrorInfo::negotiation(reason, expected, received),
     );
     Status::with_details(
         Code::FailedPrecondition,
@@ -446,7 +446,7 @@ pub(super) fn worker_command_from_proto(
     }
 }
 
-pub(super) fn worker_stream_error(error: CoreError) -> WorkerStreamError {
+pub(super) fn worker_stream_error(error: &CoreError) -> WorkerStreamError {
     let message = error.to_string();
     match error {
         CoreError::InvalidFencing => WorkerStreamError {
@@ -693,7 +693,7 @@ pub(super) fn semantic_stream_error(sequence: u64, message: String) -> StreamChu
     }
 }
 
-pub(super) fn protocol_status(error: ProtocolError) -> Status {
+pub(super) fn protocol_status(error: &ProtocolError) -> Status {
     let code = match error {
         ProtocolError::IncompatibleProtocol { .. } => tonic::Code::FailedPrecondition,
         ProtocolError::InvalidRange => tonic::Code::InvalidArgument,

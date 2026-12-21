@@ -67,18 +67,18 @@ impl TenantArchiveControlPort for S3ArchiveExporter {
 
 fn scope_from(request: Option<pb::ArchiveScope>) -> Result<ProductScope, ControlError> {
     let Some(scope) = request else {
-        return Err(archive_error(ArchiveReadError::InvalidRequest));
+        return Err(archive_error(&ArchiveReadError::InvalidRequest));
     };
     ProductScope::new(scope.organization_id, scope.project_id, scope.environment)
-        .map_err(|_| archive_error(ArchiveReadError::InvalidRequest))
+        .map_err(|_| archive_error(&ArchiveReadError::InvalidRequest))
 }
 
 fn execution_from(request: Option<WireExecutionRef>) -> Result<ExecutionRef, ControlError> {
     let Some(execution) = request else {
-        return Err(archive_error(ArchiveReadError::InvalidRequest));
+        return Err(archive_error(&ArchiveReadError::InvalidRequest));
     };
     ExecutionRef::new(execution.execution_id, execution.run_id)
-        .map_err(|_| archive_error(ArchiveReadError::InvalidRequest))
+        .map_err(|_| archive_error(&ArchiveReadError::InvalidRequest))
 }
 
 fn node_context(
@@ -88,8 +88,8 @@ fn node_context(
 ) -> NodeContext {
     let mut context = NodeContext::new();
     context.execution.scope = scope.clone();
-    context.execution.namespace = scope.project_id.clone();
-    context.execution.environment = scope.environment.clone();
+    context.execution.namespace.clone_from(&scope.project_id);
+    context.execution.environment = scope.environment;
     context.execution.principal = principal;
     if let Some(execution) = execution {
         context.execution.execution = execution;
@@ -110,11 +110,11 @@ fn read_query(
             request
                 .terminal_status
                 .parse::<WorkflowStatus>()
-                .map_err(|_| archive_error(ArchiveReadError::InvalidRequest))?,
+                .map_err(|_| archive_error(&ArchiveReadError::InvalidRequest))?,
         )
     };
     let page_size = u16::try_from(request.page_size)
-        .map_err(|_| archive_error(ArchiveReadError::InvalidRequest))?;
+        .map_err(|_| archive_error(&ArchiveReadError::InvalidRequest))?;
     Ok((
         node_context(scope, None, Principal::anonymous()),
         ArchiveReadQuery {
@@ -135,7 +135,7 @@ fn parse_time(value: &str) -> Result<Option<DateTime<Utc>>, ControlError> {
     }
     DateTime::parse_from_rfc3339(value)
         .map(|time| Some(time.to_utc()))
-        .map_err(|_| archive_error(ArchiveReadError::InvalidRequest))
+        .map_err(|_| archive_error(&ArchiveReadError::InvalidRequest))
 }
 
 fn detail_response(
@@ -146,7 +146,7 @@ fn detail_response(
         .events
         .into_iter()
         .map(|event| {
-            serde_json::to_vec(&event).map_err(|_| archive_error(ArchiveReadError::Corrupt))
+            serde_json::to_vec(&event).map_err(|_| archive_error(&ArchiveReadError::Corrupt))
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(GetArchivedExecutionResponse {
@@ -212,7 +212,7 @@ fn summary(
     }
 }
 
-fn archive_error(error: ArchiveReadError) -> ControlError {
+fn archive_error(error: &ArchiveReadError) -> ControlError {
     let status = match &error {
         ArchiveReadError::InvalidRequest | ArchiveReadError::CursorInvalid => {
             ControlErrorCode::InvalidArgument
@@ -251,7 +251,7 @@ impl ArchiveControlPort for S3ArchiveExporter {
         let result = self
             .query_archives(&context, query)
             .await
-            .map_err(archive_error)?;
+            .map_err(|error| archive_error(&error))?;
         let executions = result
             .executions
             .into_iter()
@@ -273,7 +273,7 @@ impl ArchiveControlPort for S3ArchiveExporter {
         let context = node_context(scope, Some(execution.clone()), principal_from(identity));
         self.get_archived_execution(&context, &execution)
             .await
-            .map_err(archive_error)
+            .map_err(|error| archive_error(&error))
             .and_then(detail_response)
     }
 
@@ -287,7 +287,7 @@ impl ArchiveControlPort for S3ArchiveExporter {
         let context = node_context(scope, Some(execution.clone()), principal_from(identity));
         self.restore_archived_execution(&context, &execution, request.command_id)
             .await
-            .map_err(archive_error)
+            .map_err(|error| archive_error(&error))
             .and_then(restore_response)
     }
 }
@@ -447,7 +447,7 @@ mod tests {
         // Act
         let mapped = cases
             .into_iter()
-            .map(|(error, expected)| (archive_error(error), expected))
+            .map(|(error, expected)| (archive_error(&error), expected))
             .collect::<Vec<_>>();
 
         // Assert

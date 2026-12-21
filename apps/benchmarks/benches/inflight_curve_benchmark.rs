@@ -169,7 +169,7 @@ impl Cell {
         })
     }
 
-    fn compose(host: Host, hold: Value) -> BenchResult<Self> {
+    fn compose(host: Host, hold: &Value) -> BenchResult<Self> {
         let mut runtime = FlektorRuntime::from_host(host)?;
         runtime.register(WorkflowSource::Json(hold.to_string()))?;
         runtime.register(WorkflowSource::Json(Documents::probe().to_string()))?;
@@ -195,7 +195,7 @@ impl Cell {
             .tenant_quota_defaults(Self::limits()?)
             .builtins_all()
             .build()?;
-        Self::compose(host, Documents::hold()?)
+        Self::compose(host, &Documents::hold()?)
     }
 
     #[cfg(feature = "postgres-state")]
@@ -234,7 +234,7 @@ impl Cell {
             )?
             .port("scheduler", scheduler as Arc<dyn SchedulerAdapter>)?
             .build()?;
-        Self::compose(host, Documents::timer_hold())
+        Self::compose(host, &Documents::timer_hold())
     }
 
     async fn start(&self, workflow: &str, sequence: usize) -> BenchResult<ExecutionRef> {

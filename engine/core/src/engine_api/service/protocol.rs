@@ -520,7 +520,7 @@ mod tests {
                 completion_id: 3,
             },
             Command::Send {
-                target: target.clone(),
+                target,
                 payload: vec![3],
                 content_type: "application/json".into(),
                 idempotency_key: "idempotency".into(),

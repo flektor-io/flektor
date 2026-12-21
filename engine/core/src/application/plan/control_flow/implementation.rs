@@ -1046,7 +1046,7 @@ mod tests {
     use serde_json::{Value, json};
     use std::time::Duration;
 
-    fn node(node: ControlNode, input: Value) -> NodeDefinition {
+    fn node(node: ControlNode, input: &Value) -> NodeDefinition {
         NodeDefinition {
             id: node.kind().into(),
             operation: node.into(),
@@ -1060,7 +1060,7 @@ mod tests {
         // Arrange
         let valid = node(
             ControlNode::Stream,
-            json!({
+            &json!({
                 "mode": "continuous",
                 "source": {
                     "schemaVersion": 1,
@@ -1077,7 +1077,7 @@ mod tests {
         );
         let nested = node(
             ControlNode::Stream,
-            json!({
+            &json!({
                 "mode": "finite",
                 "source": {"schemaVersion": 1, "provider": "source-v1"},
                 "destination": {"schemaVersion": 1, "provider": "destination-v1"},
@@ -1109,7 +1109,7 @@ mod tests {
         // Arrange
         let oversized = node(
             ControlNode::Stream,
-            json!({
+            &json!({
                 "mode": "finite",
                 "source": {"schemaVersion": 1, "provider": "artifact"},
                 "destination": {"schemaVersion": 1, "provider": "artifact"},
@@ -1134,7 +1134,7 @@ mod tests {
         let input =
             json!({"key": "account:1", "ttl": "5m", "wait": 30_000, "expected_revision": 4});
         // Act
-        let plan = ControlPlanCompiler::compile(&node(ControlNode::Lock, input)).expect("lock");
+        let plan = ControlPlanCompiler::compile(&node(ControlNode::Lock, &input)).expect("lock");
         // Assert
         assert_eq!(
             plan,
@@ -1153,7 +1153,7 @@ mod tests {
     fn while_control_compiles_a_bounded_sequential_plan() {
         let plan = ControlPlanCompiler::compile(&node(
             ControlNode::While,
-            json!({
+            &json!({
                 "condition": {"$eq": ["@variables.hasMore", true]},
                 "body": [{"id":"fetch","operation":"core.mapping","input":{}}],
                 "limit": 200,
@@ -1176,7 +1176,7 @@ mod tests {
         assert_eq!(
             ControlPlanCompiler::compile(&node(
                 ControlNode::While,
-                json!({"condition":{"$eq":[1,1]},"body":[{}],"limit":10001}),
+                &json!({"condition":{"$eq":[1,1]},"body":[{}],"limit":10001}),
             )),
             Err(ControlPlanError::InvalidValue("limit"))
         );
@@ -1186,17 +1186,17 @@ mod tests {
     fn suspending_control_nodes_share_the_timeout_ms_authoring_field() {
         let callback = ControlPlanCompiler::compile(&node(
             ControlNode::WaitCallback,
-            json!({"timeoutMs": 30_000}),
+            &json!({"timeoutMs": 30_000}),
         ))
         .expect("wait callback plan");
         let promise = ControlPlanCompiler::compile(&node(
             ControlNode::Promise,
-            json!({"mode": "await", "name": "approval", "timeoutMs": 60_000}),
+            &json!({"mode": "await", "name": "approval", "timeoutMs": 60_000}),
         ))
         .expect("promise plan");
         let human_task = ControlPlanCompiler::compile(&node(
             ControlNode::HumanTask,
-            json!({"task_id": "review", "title": "Review", "timeoutMs": 90_000}),
+            &json!({"task_id": "review", "title": "Review", "timeoutMs": 90_000}),
         ))
         .expect("human task plan");
 
@@ -1226,7 +1226,7 @@ mod tests {
         // Arrange
         let plan = ControlPlanCompiler::compile(&node(
             ControlNode::Promise,
-            json!({"mode": "await", "combinator": "race", "of": ["a", "b"]}),
+            &json!({"mode": "await", "combinator": "race", "of": ["a", "b"]}),
         ))
         .expect("promise");
         let ControlPlan::Promise(plan) = plan else {
@@ -1248,7 +1248,7 @@ mod tests {
         // Arrange
         let plan = ControlPlanCompiler::compile(&node(
             ControlNode::ForEach,
-            json!({"items": [], "as": "item", "max_concurrency": 16, "body": []}),
+            &json!({"items": [], "as": "item", "max_concurrency": 16, "body": []}),
         ))
         .expect("for_each");
         // Act
@@ -1285,7 +1285,7 @@ mod tests {
         let nested = |outer: u64, inner: u64| {
             node(
                 ControlNode::ForEach,
-                json!({
+                &json!({
                     "items": [],
                     "as": "item",
                     "max_concurrency": outer,
@@ -1314,7 +1314,7 @@ mod tests {
 
         let three_levels = node(
             ControlNode::ForEach,
-            json!({
+            &json!({
                 "items": [],
                 "as": "outer",
                 "max_concurrency": 4,
@@ -1350,15 +1350,15 @@ mod tests {
         // Arrange
         let signal = node(
             ControlNode::Signal,
-            json!({"target": {"id": "worker"}, "key": "wake", "payload": {"ok": true}, "onConflict": "enqueue"}),
+            &json!({"target": {"id": "worker"}, "key": "wake", "payload": {"ok": true}, "onConflict": "enqueue"}),
         );
         let promise = node(
             ControlNode::Promise,
-            json!({"mode": "resolve", "token": "token", "value": 1, "ttl": "2s", "timeoutMs": 5}),
+            &json!({"mode": "resolve", "token": "token", "value": 1, "ttl": "2s", "timeoutMs": 5}),
         );
         let try_node = node(
             ControlNode::Try,
-            json!({
+            &json!({
                 "body": [{"id": "work", "operation": "core.mapping"}],
                 "compensate": [],
                 "finally": [{"id": "cleanup", "operation": "core.mapping"}]
@@ -1366,11 +1366,11 @@ mod tests {
         );
         let continue_node = node(
             ControlNode::ContinueAsNew,
-            json!({"event": {"type": "wake"}, "carry_state": ["a", "b"]}),
+            &json!({"event": {"type": "wake"}, "carry_state": ["a", "b"]}),
         );
         let human = node(
             ControlNode::HumanTask,
-            json!({
+            &json!({
                 "task_id": "review",
                 "title": "Review",
                 "description": "Please review",
@@ -1424,23 +1424,23 @@ mod tests {
     #[test]
     fn control_compiler_reports_missing_types_and_invalid_values() {
         // Arrange
-        let invalid_signal = node(ControlNode::Signal, json!({"target": {}}));
-        let invalid_promise = node(ControlNode::Promise, json!({"mode": "unknown"}));
+        let invalid_signal = node(ControlNode::Signal, &json!({"target": {}}));
+        let invalid_promise = node(ControlNode::Promise, &json!({"mode": "unknown"}));
         let invalid_form = node(
             ControlNode::HumanTask,
-            json!({"task_id": "id", "title": "title", "form": [{"name": "x", "type": "bad"}]}),
+            &json!({"task_id": "id", "title": "title", "form": [{"name": "x", "type": "bad"}]}),
         );
         let invalid_continue = node(
             ControlNode::ContinueAsNew,
-            json!({"event": {}, "carry_state": ["x", "x"]}),
+            &json!({"event": {}, "carry_state": ["x", "x"]}),
         );
         let invalid_for_each = node(
             ControlNode::ForEach,
-            json!({"items": [], "as": "item", "max_concurrency": 0, "body": []}),
+            &json!({"items": [], "as": "item", "max_concurrency": 0, "body": []}),
         );
         let invalid_try_finally = node(
             ControlNode::Try,
-            json!({"body": [{"id": "work", "operation": "core.mapping"}], "finally": [{"id": "cleanup", "operation": 7}]}),
+            &json!({"body": [{"id": "work", "operation": "core.mapping"}], "finally": [{"id": "cleanup", "operation": 7}]}),
         );
 
         let signal_error = ControlPlanCompiler::compile(&invalid_signal);
@@ -1471,7 +1471,7 @@ mod tests {
         // Arrange
         let node = node(
             ControlNode::HumanTask,
-            json!({
+            &json!({
                 "task_id": "review",
                 "title": "Review",
                 "mode": "post",
@@ -1501,7 +1501,7 @@ mod tests {
     fn for_each_combinations_expand_in_dimension_order_and_parse_aggregation() {
         let cartesian = ControlPlanCompiler::compile(&node(
             ControlNode::ForEach,
-            json!({
+            &json!({
                 "combinations": {
                     "mode": "cartesian",
                     "dimensions": [[1, 2, 3], ["a", "b", "c", "d"]]
@@ -1540,7 +1540,7 @@ mod tests {
 
         let list = ControlPlanCompiler::compile(&node(
             ControlNode::ForEach,
-            json!({
+            &json!({
                 "combinations": {"mode": "list", "input": [[1, "a"], [2, "b"]]},
                 "as": "item",
                 "max_concurrency": 2,
@@ -1555,7 +1555,7 @@ mod tests {
 
         let deferred = ControlPlanCompiler::compile(&node(
             ControlNode::ForEach,
-            json!({
+            &json!({
                 "combinations": {
                     "mode": "list",
                     "input": {"$ref": "matrix"}
@@ -1572,7 +1572,7 @@ mod tests {
     fn for_each_combinations_reject_conflicts_dimensions_and_overflow() {
         let both = ControlPlanCompiler::compile(&node(
             ControlNode::ForEach,
-            json!({
+            &json!({
                 "items": [],
                 "combinations": {"mode": "list", "input": []},
                 "as": "item",
@@ -1582,7 +1582,7 @@ mod tests {
         ));
         let one_dimension = ControlPlanCompiler::compile(&node(
             ControlNode::ForEach,
-            json!({
+            &json!({
                 "combinations": {"mode": "cartesian", "dimensions": [[1]]},
                 "as": "item",
                 "max_concurrency": 1,
@@ -1592,7 +1592,7 @@ mod tests {
         let overflow_dimensions = vec![vec![0; 17], vec![0; 16]];
         let overflow = ControlPlanCompiler::compile(&node(
             ControlNode::ForEach,
-            json!({
+            &json!({
                 "combinations": {"mode": "cartesian", "dimensions": overflow_dimensions},
                 "as": "item",
                 "max_concurrency": 1,
@@ -1616,13 +1616,11 @@ mod tests {
         .expect("for_each combination fixture");
 
         for case in fixture["valid"].as_array().expect("valid cases") {
-            let result =
-                ControlPlanCompiler::compile(&node(ControlNode::ForEach, case["input"].clone()));
+            let result = ControlPlanCompiler::compile(&node(ControlNode::ForEach, &case["input"]));
             assert!(result.is_ok(), "valid case rejected: {case}");
         }
         for case in fixture["invalid"].as_array().expect("invalid cases") {
-            let result =
-                ControlPlanCompiler::compile(&node(ControlNode::ForEach, case["input"].clone()));
+            let result = ControlPlanCompiler::compile(&node(ControlNode::ForEach, &case["input"]));
             let error = result.expect_err("invalid case accepted").to_string();
             assert!(
                 error.contains(case["error"].as_str().expect("error text")),

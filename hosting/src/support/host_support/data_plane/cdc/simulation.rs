@@ -86,6 +86,10 @@ impl DeterministicChangeSource {
             .map(|record| record.position.clone())
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn read_after_with_policy(
         &self,
         checkpoint: Option<&ChangePosition>,

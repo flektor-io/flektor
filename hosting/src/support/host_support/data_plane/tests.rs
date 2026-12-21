@@ -118,7 +118,7 @@ fn durable_service_journals_suspend_wake_checkpoint_and_restores_without_rows() 
         "worker-a",
         &["0"],
         CheckpointRetentionPolicy::Fail,
-        leases.clone(),
+        leases,
     )
     .expect("service");
     let epoch = service.lease("0").expect("lease").epoch;

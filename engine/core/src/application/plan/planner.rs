@@ -114,16 +114,20 @@ impl Planner {
         options: Options,
     ) -> Result<Self, CoreError> {
         let compiled = WorkflowCompiler::global().get_or_compile(document)?;
-        Self::from_compiled(compiled, event, context, options)
+        Self::from_compiled(&compiled, event, context, options)
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn new_with_compiled(
         compiled: Arc<CompiledWorkflow>,
         event: JsonMap,
         context: JsonMap,
         options: Options,
     ) -> Result<Self, CoreError> {
-        Self::from_compiled(compiled, event, context, options)
+        Self::from_compiled(&compiled, event, context, options)
     }
 
     pub fn set_execution_context(&mut self, execution: ExecutionContext) {
@@ -151,7 +155,7 @@ impl Planner {
     }
 
     fn from_compiled(
-        compiled: Arc<CompiledWorkflow>,
+        compiled: &Arc<CompiledWorkflow>,
         event: JsonMap,
         context: JsonMap,
         options: Options,
@@ -836,7 +840,7 @@ mod tests {
 
     #[test]
     fn registered_strict_null_mode_reaches_workflow_expression_evaluation() {
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "workflow": {
                 "entry": ["start"],
                 "null_comparison_mode": "strict"
@@ -862,7 +866,7 @@ mod tests {
 
     #[test]
     fn workflow_declared_expression_functions_resolve_in_planner_inputs() {
-        let document = ir(json!({
+        let document = ir(&json!({
             "workflow": {"entry": ["start"]},
             "functions": [{"name": "app.double", "version": "1", "args": 1}],
             "nodes": [{
@@ -913,7 +917,7 @@ mod tests {
     #[test]
     fn resolve_input_carries_the_event_context_and_upstream_outputs() {
         // Arrange
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -972,7 +976,7 @@ mod tests {
     #[test]
     fn workflow_call_output_map_stays_authored_until_the_child_returns() {
         // Arrange
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "nodes": [{
                 "id": "call",
                 "operation": "workflow_call",
@@ -1005,7 +1009,7 @@ mod tests {
     #[test]
     fn execution_snapshot_for_node_only_hydrates_referenced_outputs() {
         // Arrange
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "event_schema": {
                 "type": "object"
             },

@@ -1308,6 +1308,10 @@ impl EmbeddedControlHost {
         }
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
     pub(super) fn schedule_error(error: CoreError) -> ControlError {
         ControlError::from_core(&error, ErrorPhase::Dispatch)
     }

@@ -677,8 +677,7 @@ mod tests {
 
         // Act
         let encoded = serde_json::to_value(&descriptor).expect("serialize");
-        let decoded: WorkerDescriptor =
-            serde_json::from_value(encoded.clone()).expect("deserialize");
+        let decoded: WorkerDescriptor = serde_json::from_value(encoded).expect("deserialize");
         let minimal: WorkerDescriptor = serde_json::from_value(json!({
             "workerId": "w",
             "generation": 0,

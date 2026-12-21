@@ -597,7 +597,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     let compiled = WorkflowCompiler::global()
                         .get_or_compile(&validated)
                         .expect("all-entry workload compiles");
-                    let expected_order: Vec<_> = document.workflow.entry.clone();
+                    let expected_order: Vec<_> = document.workflow.entry;
                     let mut planner = Planner::new_with_compiled(
                         compiled.clone(),
                         JsonMap::new(),

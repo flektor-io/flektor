@@ -36,7 +36,7 @@ impl PostgresPlacement {
         }
     }
 
-    fn descriptor_from_row(row: PostgresPgRow) -> Result<WorkerDescriptor, CoreError> {
+    fn descriptor_from_row(row: &PostgresPgRow) -> Result<WorkerDescriptor, CoreError> {
         let value = row
             .try_get::<Json<Value>, _>("descriptor_json")
             .map_err(PostgresStorage::core_sqlx)?
@@ -60,7 +60,7 @@ impl PostgresPlacement {
             .fetch_optional(connection)
             .await
             .map_err(PostgresStorage::core_sqlx)?;
-        row.map(Self::descriptor_from_row).transpose()
+        row.map(|row| Self::descriptor_from_row(&row)).transpose()
     }
 
     async fn save_on(
@@ -306,7 +306,7 @@ impl PlacementPort for PostgresPlacement {
         .await
         .map_err(PostgresStorage::core_sqlx)?;
         rows.into_iter()
-            .map(Self::descriptor_from_row)
+            .map(|row| Self::descriptor_from_row(&row))
             .collect::<Result<Vec<_>, _>>()
             .map(|descriptors| {
                 descriptors
@@ -349,7 +349,9 @@ impl PlacementPort for PostgresPlacement {
         .fetch_all(&self.storage.pool)
         .await
         .map_err(PostgresStorage::core_sqlx)?;
-        rows.into_iter().map(Self::descriptor_from_row).collect()
+        rows.into_iter()
+            .map(|row| Self::descriptor_from_row(&row))
+            .collect()
     }
 
     async fn scan_stale(
@@ -385,7 +387,7 @@ impl PlacementPort for PostgresPlacement {
         .map_err(PostgresStorage::core_sqlx)?;
         let mut stale = Vec::with_capacity(rows.len());
         for row in rows {
-            let mut descriptor = Self::descriptor_from_row(row)?;
+            let mut descriptor = Self::descriptor_from_row(&row)?;
             descriptor.state = WorkerState::Stale;
             descriptor.available_slots = 0;
             Self::save_on(&mut tx, &descriptor).await?;

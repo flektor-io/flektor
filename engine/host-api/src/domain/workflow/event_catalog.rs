@@ -19,6 +19,10 @@ pub const MAX_EVENT_DEFINITIONS: usize = 256;
 pub struct EventSchema(pub JsonMap);
 
 impl EventSchema {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn new(value: Value) -> Result<Self, EventCatalogError> {
         let schema =
             value

@@ -544,7 +544,9 @@ pub(super) fn evaluate_numeric_object(id: OperatorId, raw: &Value) -> Result<Val
                 .transpose()?
                 .unwrap_or(18);
             let mode = rounding(NumericRoundingMode::HalfEven)?;
-            Ok(left.checked_div(right, precision, mode)?.exact_json_value())
+            Ok(left
+                .checked_div(&right, precision, mode)?
+                .exact_json_value())
         }
         OperatorId::Ceil | OperatorId::Floor | OperatorId::Round | OperatorId::Trunc => {
             let value = number_field("value")?;
@@ -1764,9 +1766,9 @@ fn evaluate_fixed_numeric(
             }
             let result = match id {
                 OperatorId::Add => values[0].clone().checked_add(values[1].clone())?,
-                OperatorId::Sub => values[0].clone().checked_sub(values[1].clone())?,
-                OperatorId::Mul => values[0].clone().checked_mul(values[1].clone())?,
-                OperatorId::Mod => values[0].clone().checked_rem(values[1].clone())?,
+                OperatorId::Sub => values[0].clone().checked_sub(&values[1].clone())?,
+                OperatorId::Mul => values[0].clone().checked_mul(&values[1].clone())?,
+                OperatorId::Mod => values[0].clone().checked_rem(&values[1].clone())?,
                 OperatorId::Neg => values[0].clone().checked_neg()?,
                 OperatorId::Abs => values[0].clone().checked_abs()?,
                 OperatorId::Sign => {

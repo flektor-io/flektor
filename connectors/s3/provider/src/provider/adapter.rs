@@ -50,8 +50,8 @@ impl OperatorHandler for S3Handler {
             )
             .await?;
         let output = match self.operation {
-            Operation::Get => normalize_get(provider_output, &config)?,
-            Operation::Put => normalize_put(provider_output, &config)?,
+            Operation::Get => normalize_get(&provider_output, &config)?,
+            Operation::Put => normalize_put(&provider_output, &config)?,
         };
         invocation.services.check_cancelled()?;
         Ok(OperatorOutput {
@@ -68,7 +68,7 @@ fn object_uri(config: &S3Config) -> String {
     format!("s3://{}/{}", config.bucket, config.key)
 }
 
-fn normalize_get(value: Value, config: &S3Config) -> Result<Value, OperatorError> {
+fn normalize_get(value: &Value, config: &S3Config) -> Result<Value, OperatorError> {
     let object = value.as_object().ok_or_else(|| {
         OperatorError::new(
             "FLEKTOR.S3.INVALID_RESPONSE",
@@ -132,7 +132,7 @@ fn normalize_get(value: Value, config: &S3Config) -> Result<Value, OperatorError
     Ok(output)
 }
 
-fn normalize_put(value: Value, config: &S3Config) -> Result<Value, OperatorError> {
+fn normalize_put(value: &Value, config: &S3Config) -> Result<Value, OperatorError> {
     let body = config.body_bytes()?.unwrap_or_default();
     let uri = value
         .as_object()
@@ -227,7 +227,7 @@ mod tests {
 
         // Act
         let output =
-            normalize_put(json!({"uri": "s3://bucket/object.txt"}), &config).expect("S3 output");
+            normalize_put(&json!({"uri": "s3://bucket/object.txt"}), &config).expect("S3 output");
 
         // Assert
         assert_eq!(output["uri"], "s3://bucket/object.txt");
@@ -243,7 +243,7 @@ mod tests {
     #[test]
     fn get_normalization_preserves_arbitrary_bytes_and_omits_text_for_invalid_utf8() {
         let output = normalize_get(
-            json!({"uri": "s3://bucket/object.bin", "bodyBase64": "AP+A", "bytes": 3}),
+            &json!({"uri": "s3://bucket/object.bin", "bodyBase64": "AP+A", "bytes": 3}),
             &config(),
         )
         .expect("binary response");
@@ -257,13 +257,13 @@ mod tests {
     fn get_normalization_rejects_inconsistent_byte_count_or_body_forms() {
         assert!(
             normalize_get(
-                json!({"uri": "s3://bucket/object.bin", "bodyBase64": "AP+A", "bytes": 2}),
+                &json!({"uri": "s3://bucket/object.bin", "bodyBase64": "AP+A", "bytes": 2}),
                 &config(),
             )
             .is_err()
         );
         assert!(normalize_get(
-            json!({"uri": "s3://bucket/object.bin", "body": "abc", "bodyBase64": "AP+A", "bytes": 3}),
+            &json!({"uri": "s3://bucket/object.bin", "body": "abc", "bodyBase64": "AP+A", "bytes": 3}),
             &config(),
         )
         .is_err());

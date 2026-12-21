@@ -209,7 +209,7 @@ impl<'a> PathSegments<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ExprError, JsonMap, PathError, PathSegments, Segment};
+    use super::{JsonMap, PathError, PathSegments, Segment};
     use serde_json::json;
 
     #[test]
@@ -361,10 +361,9 @@ mod tests {
         let path = "";
 
         // Act
-        let segments: Vec<Result<Segment<'_>, ExprError>> = PathSegments::new(path).collect();
 
         // Assert
-        assert!(segments.is_empty());
+        assert!(PathSegments::new(path).next().is_none());
     }
 
     #[test]

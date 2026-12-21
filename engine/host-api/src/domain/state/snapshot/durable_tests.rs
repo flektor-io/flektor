@@ -722,7 +722,7 @@ fn a_job_node_reference_can_be_built_from_a_definition_by_value_or_by_reference(
 
     // Act
     let borrowed = JobNodeRef::try_from(&node).expect("valid node id");
-    let owned = JobNodeRef::try_from(node.clone()).expect("valid node id");
+    let owned = JobNodeRef::try_from(node).expect("valid node id");
     let named = JobNodeRef::named("start").expect("valid node id");
 
     // Assert

@@ -340,7 +340,7 @@ impl FlektorRuntimeOperators for FlektorRuntime {
             ));
         }
         let descriptor = manifest.descriptor()?;
-        let kind = manifest.kind.clone();
+        let kind = manifest.kind;
         let hosted = operator.clone();
         let factory: NodeFactory = Arc::new(move || {
             Box::new(HostedOperator {

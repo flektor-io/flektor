@@ -221,7 +221,7 @@ impl DockerEngineClient {
         let request = async {
             let stream = UnixStream::connect(&self.socket)
                 .await
-                .map_err(Self::socket_error)?;
+                .map_err(|error| Self::socket_error(&error))?;
             let (mut sender, connection) = http1::handshake::<_, Full<Bytes>>(TokioIo::new(stream))
                 .await
                 .map_err(|_| Self::capability_unavailable())?;
@@ -289,7 +289,7 @@ impl DockerEngineClient {
         }
     }
 
-    fn socket_error(error: IoError) -> OperatorError {
+    fn socket_error(error: &IoError) -> OperatorError {
         if error.kind() == IoErrorKind::PermissionDenied {
             OperatorError::new(
                 "EXTERNAL_AUTH_FAILED",

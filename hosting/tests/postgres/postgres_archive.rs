@@ -232,7 +232,7 @@ async fn seed_pending_job_outbox(
     .expect("seed pending job outbox row");
 }
 
-fn workflow_execution_view(execution: ExecutionRef, scope: ProductScope) -> ExecutionView {
+fn workflow_execution_view(execution: &ExecutionRef, scope: ProductScope) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
         "schema_version": 1,
@@ -763,7 +763,7 @@ async fn acknowledged_transition_jobs_allow_terminal_execution_purge() {
         .start(
             &context,
             StartRequest::new(
-                workflow_execution_view(execution.clone(), scope.clone()),
+                workflow_execution_view(&execution, scope.clone()),
                 vec![outbox_test_job(
                     &execution,
                     &scope,
@@ -893,7 +893,7 @@ async fn concurrent_job_acknowledgement_and_purge_preserve_delivery_obligations(
         .start(
             &context,
             StartRequest::new(
-                workflow_execution_view(execution.clone(), scope.clone()),
+                workflow_execution_view(&execution, scope.clone()),
                 vec![outbox_test_job(
                     &execution,
                     &scope,

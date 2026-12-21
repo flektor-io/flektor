@@ -19,7 +19,7 @@ use serde_json::{Map, Value};
 use super::REDACTED_VALUE;
 
 fn document() -> WorkflowDocument {
-    WorkflowDocument::from_test_value(json!({
+    WorkflowDocument::from_test_value(&json!({
         "workflow": {"id": "orders", "entry": ["start"]},
         "nodes": [
             {"id": "start", "operation": "mapping"},
@@ -145,14 +145,14 @@ fn additions_removals_and_disabled_rename_detection_are_reported() {
 #[test]
 fn ambiguous_rename_candidates_remain_structural_changes() {
     // Arrange
-    let base = WorkflowDocument::from_test_value(json!({
+    let base = WorkflowDocument::from_test_value(&json!({
         "workflow": {"id": "rename", "entry": ["old-a"]},
         "nodes": [
             {"id": "old-a", "operation": "mapping"},
             {"id": "old-b", "operation": "mapping"}
         ]
     }));
-    let target = WorkflowDocument::from_test_value(json!({
+    let target = WorkflowDocument::from_test_value(&json!({
         "workflow": {"id": "rename", "entry": ["new"]},
         "nodes": [{"id": "new", "operation": "mapping"}]
     }));
@@ -616,7 +616,7 @@ fn value_helpers_redact_recursively_and_render_all_change_messages() {
 #[test]
 fn edge_helpers_cover_nested_triggers_and_ordering() {
     // Arrange
-    let document = WorkflowDocument::from_test_value(json!({
+    let document = WorkflowDocument::from_test_value(&json!({
         "workflow": {"id": "orders", "entry": ["source"]},
         "nodes": [
             {"id": "source", "operation": "mapping"},
@@ -742,7 +742,7 @@ fn patch_generation_covers_every_change_kind() {
         change(
             "removed_edge",
             "edges.source.target",
-            Some(edge_value.clone()),
+            Some(edge_value),
             None,
         ),
         change(
@@ -1049,7 +1049,7 @@ fn patch_application_covers_success_and_failure_paths() {
     }
     DefinitionPatch::UpdateHook {
         moment: HookMoment::Init,
-        before: Some(node_value.clone()),
+        before: Some(node_value),
         after: None,
     }
     .apply(&mut hooks)
@@ -1060,7 +1060,7 @@ fn patch_application_covers_success_and_failure_paths() {
         after: Some(json!({})),
     }
     .apply(&mut hooks);
-    let mut edge_document = base.clone();
+    let mut edge_document = base;
     let add_edge = DefinitionPatch::AddEdge {
         edge: edge.clone(),
         after_trigger: Some(json!({"event": "node.source.finished"})),
@@ -1202,7 +1202,7 @@ fn patch_inverse_and_json_path_validation_are_complete() {
     let edge = edge("source", "target", "finished");
     let patches = vec![
         DefinitionPatch::AddNode { node: node.clone() },
-        DefinitionPatch::RemoveNode { node: node.clone() },
+        DefinitionPatch::RemoveNode { node },
         DefinitionPatch::RenameNode {
             from: "old".into(),
             to: "new".into(),

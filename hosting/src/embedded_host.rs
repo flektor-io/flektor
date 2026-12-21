@@ -1031,7 +1031,7 @@ impl EmbeddedControlHost {
             runtime: Arc::new(RwLock::new(runtime)),
             #[cfg(test)]
             runtime_read_gate: None,
-            token: ConstantTimeToken::new(token.clone()),
+            token: ConstantTimeToken::new(token),
             scope_credentials: Arc::new(StdRwLock::new(Arc::from([]))),
             worker_broker,
             receipts: Arc::new(Mutex::new(BTreeMap::new())),
@@ -1160,7 +1160,7 @@ impl EmbeddedControlHost {
             let host_ref = Arc::get_mut(&mut host)
                 .ok_or_else(|| "new embedded host must be uniquely owned".to_owned())?;
             host_ref.schedule_store = Some(store);
-            host_ref.schedule_dispatcher = dispatcher.clone();
+            host_ref.schedule_dispatcher.clone_from(&dispatcher);
             host_ref.schedule_identity_verifier = Some(Arc::clone(&identity_verifier));
             host_ref.schedule_audit = audit.as_ref().map(Arc::clone);
             host_ref.admin_identity_verifier = Some(identity_verifier);

@@ -86,7 +86,7 @@ impl AuthoringConverter {
                 .collect(),
         );
         converted.tools = document.tools.clone();
-        converted.functions = document.functions.clone();
+        converted.functions.clone_from(&document.functions);
         converted.workflow.retry_profiles = document
             .retry_profiles
             .iter()
@@ -101,8 +101,8 @@ impl AuthoringConverter {
             .collect::<Result<Vec<_>, _>>()
             .map_err(|failure| vec![failure.into_diagnostic()])?;
         converted.edges_exhaustive = document.edges_exhaustive;
-        converted.defers = document.defers.clone();
-        converted.handlers = document.handlers.clone();
+        converted.defers.clone_from(&document.defers);
+        converted.handlers.clone_from(&document.handlers);
         converted.event_catalog =
             document
                 .event_catalog

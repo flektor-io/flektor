@@ -303,10 +303,10 @@ impl Suite {
         &mut self,
         lane: &'static str,
         case: &str,
-        document: Value,
+        document: &Value,
         nodes: usize,
     ) -> BenchResult<()> {
-        let definition = Workloads::compile(&document)?;
+        let definition = Workloads::compile(document)?;
         let input = json!({"value": 7});
         let expected = Self::run_pure(&definition, &input)?;
         let iterations = (4000 / nodes).max(5);
@@ -321,7 +321,7 @@ impl Suite {
             payload_bytes: 0,
             workers: 1,
             iterations,
-            digest: Workloads::digest(&document)?,
+            digest: Workloads::digest(document)?,
             batch_micros: micros,
         });
         Ok(())
@@ -449,13 +449,13 @@ impl Suite {
             self.pure_lane(
                 "chain",
                 "chain-pure",
-                Workloads::chain(nodes, "mapping"),
+                &Workloads::chain(nodes, "mapping"),
                 nodes,
             )?;
             self.pure_lane(
                 "branch-join",
                 "fan-out-join",
-                Workloads::branch_join(nodes),
+                &Workloads::branch_join(nodes),
                 nodes,
             )?;
         }

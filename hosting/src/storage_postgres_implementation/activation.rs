@@ -114,6 +114,10 @@ impl PostgresDurableActivationStore {
         DurableActivationError::Unavailable("PostgreSQL activation operation failed".into())
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
     fn storage_error(error: sqlx::Error) -> DurableActivationError {
         if let sqlx::Error::Database(database) = &error
             && database.code().as_deref() == Some("57014")

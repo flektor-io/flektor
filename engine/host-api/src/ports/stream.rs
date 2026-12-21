@@ -1018,11 +1018,11 @@ mod tests {
         };
         let non_replayable = StreamSourceCapabilities {
             replayable: false,
-            ..valid.clone()
+            ..valid
         };
         let unpausable = StreamSourceCapabilities {
             supports_pause: false,
-            ..valid.clone()
+            ..valid
         };
 
         // Act

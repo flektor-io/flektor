@@ -927,7 +927,7 @@ mod tests {
                 contract: "1.0.0".into(),
             },
             targets: vec!["x86_64-unknown-linux-gnu".into()],
-            project_digest: digest.clone(),
+            project_digest: digest,
             packages: vec![guest, runner],
         };
         let dependencies = vec![PluginDependency {

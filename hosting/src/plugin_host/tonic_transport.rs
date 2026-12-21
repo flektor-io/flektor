@@ -346,6 +346,10 @@ impl PluginTransport for LoopbackPluginTransport {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Error adapters are passed directly to map_err"
+)]
 fn status_error(error: Status) -> LoopbackRpcError {
     LoopbackRpcError::Status {
         code: error.code(),

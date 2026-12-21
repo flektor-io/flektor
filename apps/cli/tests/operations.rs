@@ -768,7 +768,7 @@ impl ControlHost for FixtureHost {
         self.pending_holds
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .push(request.clone());
+            .push(request);
         Ok(pb::PendingGateReceipt {
             gate: None,
             duplicate: false,
@@ -783,7 +783,7 @@ impl ControlHost for FixtureHost {
         self.pending_releases
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .push(request.clone());
+            .push(request);
         Ok(pb::PendingGateReceipt {
             gate: None,
             duplicate: false,

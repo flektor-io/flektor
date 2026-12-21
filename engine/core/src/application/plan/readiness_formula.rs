@@ -1104,7 +1104,7 @@ mod tests {
         let recovered = plan::weighted_choices_from_timeline(&[TimelineEntry {
             matched_trigger: JsonMap::from_iter([(
                 "leaves".into(),
-                json!([{"weightedChoice": choice.clone()}]),
+                json!([{"weightedChoice": choice}]),
             )])
             .into(),
             ..Default::default()
@@ -1346,12 +1346,12 @@ mod tests {
         ReadinessFormula::Any(children)
     }
 
-    fn check(planner: &Planner, trigger: ReadinessFormula) -> Result<bool, CoreError> {
+    fn check(planner: &Planner, trigger: &ReadinessFormula) -> Result<bool, CoreError> {
         let environment = planner.expression_environment();
-        planner.trigger_satisfied(&trigger, &environment)
+        planner.trigger_satisfied(trigger, &environment)
     }
 
-    fn ok(planner: &Planner, trigger: ReadinessFormula) -> bool {
+    fn ok(planner: &Planner, trigger: &ReadinessFormula) -> bool {
         check(planner, trigger).expect("should evaluate")
     }
 
@@ -1362,7 +1362,7 @@ mod tests {
         let trigger = event("workflow.started");
 
         // Act
-        let err = check(&planner, trigger).expect_err("should reject");
+        let err = check(&planner, &trigger).expect_err("should reject");
 
         // Assert
         let CoreError::Message { message } = &err else {
@@ -1379,7 +1379,7 @@ mod tests {
         let trigger = event("order.created");
 
         // Act
-        let err = check(&planner, trigger).expect_err("should reject");
+        let err = check(&planner, &trigger).expect_err("should reject");
 
         // Assert
         let CoreError::Message { message } = &err else {
@@ -1398,8 +1398,8 @@ mod tests {
         let incomplete_status = event("node..succeeded");
 
         // Act
-        let missing_status = check(&planner, incomplete_node);
-        let missing_node = check(&planner, incomplete_status);
+        let missing_status = check(&planner, &incomplete_node);
+        let missing_node = check(&planner, &incomplete_status);
 
         // Assert
         assert!(missing_status.is_err());
@@ -1419,7 +1419,7 @@ mod tests {
         // Act
         let errors = names
             .iter()
-            .map(|name| check(&planner, event(name)).expect_err("should reject"))
+            .map(|name| check(&planner, &event(name)).expect_err("should reject"))
             .collect::<Vec<_>>();
 
         // Assert
@@ -1441,8 +1441,8 @@ mod tests {
         let allowed = event("node.Continue.failed");
 
         // Act
-        let blocked_result = ok(&planner, blocked);
-        let allowed_result = ok(&planner, allowed);
+        let blocked_result = ok(&planner, &blocked);
+        let allowed_result = ok(&planner, &allowed);
 
         // Assert
         assert!(!blocked_result);
@@ -1458,9 +1458,9 @@ mod tests {
         let missing = event("node.B.started");
 
         // Act
-        let started_result = ok(&planner, started);
-        let succeeded_result = ok(&planner, succeeded);
-        let missing_result = ok(&planner, missing);
+        let started_result = ok(&planner, &started);
+        let succeeded_result = ok(&planner, &succeeded);
+        let missing_result = ok(&planner, &missing);
 
         // Assert
         assert!(started_result);
@@ -1487,7 +1487,7 @@ mod tests {
         let trigger = event("node.paso.uno.succeeded");
 
         // Act
-        let result = ok(&planner, trigger);
+        let result = ok(&planner, &trigger);
 
         // Assert
         assert!(result);
@@ -1502,16 +1502,16 @@ mod tests {
         let b_done = || event("node.B.succeeded");
 
         // Assert
-        assert!(ok(&planner, all(vec![a_done(), a_done()])));
-        assert!(!ok(&planner, all(vec![a_done(), b_done()])));
-        assert!(ok(&planner, any(vec![a_done(), b_done()])));
-        assert!(!ok(&planner, any(vec![b_done(), b_done()])));
+        assert!(ok(&planner, &all(vec![a_done(), a_done()])));
+        assert!(!ok(&planner, &all(vec![a_done(), b_done()])));
+        assert!(ok(&planner, &any(vec![a_done(), b_done()])));
+        assert!(!ok(&planner, &any(vec![b_done(), b_done()])));
 
-        assert!(check(&planner, all(vec![])).is_err());
-        assert!(check(&planner, any(vec![])).is_err());
+        assert!(check(&planner, &all(vec![])).is_err());
+        assert!(check(&planner, &any(vec![])).is_err());
     }
 
-    fn conditional_event(name: &str, predicate: serde_json::Value) -> ReadinessFormula {
+    fn conditional_event(name: &str, predicate: &serde_json::Value) -> ReadinessFormula {
         ReadinessFormula::event(name).with_match_if_present(predicate.as_object().cloned())
     }
 
@@ -1522,16 +1522,16 @@ mod tests {
             true,
             &[("A", NodeStatus::Succeeded), ("B", NodeStatus::Succeeded)],
         );
-        let true_a = || conditional_event("node.A.succeeded", json!({"$eq": [1, 1]}));
-        let false_a = || conditional_event("node.A.succeeded", json!({"$eq": [1, 2]}));
+        let true_a = || conditional_event("node.A.succeeded", &json!({"$eq": [1, 1]}));
+        let false_a = || conditional_event("node.A.succeeded", &json!({"$eq": [1, 2]}));
         // Act
-        let false_b = || conditional_event("node.B.succeeded", json!({"$eq": [2, 3]}));
+        let false_b = || conditional_event("node.B.succeeded", &json!({"$eq": [2, 3]}));
 
         // Assert
-        assert!(ok(&planner, any(vec![false_a(), true_a()])));
-        assert!(!ok(&planner, any(vec![false_a(), false_b()])));
-        assert!(ok(&planner, all(vec![true_a(), true_a()])));
-        assert!(!ok(&planner, all(vec![true_a(), false_b()])));
+        assert!(ok(&planner, &any(vec![false_a(), true_a()])));
+        assert!(!ok(&planner, &any(vec![false_a(), false_b()])));
+        assert!(ok(&planner, &all(vec![true_a(), true_a()])));
+        assert!(!ok(&planner, &all(vec![true_a(), false_b()])));
     }
 
     #[test]
@@ -1540,7 +1540,7 @@ mod tests {
         let predicate = || {
             conditional_event(
                 "node.A.succeeded",
-                json!({"$eq": ["@node.A.output.ok", true]}),
+                &json!({"$eq": ["@node.A.output.ok", true]}),
             )
         };
         let with_output = |ok: bool| {
@@ -1552,9 +1552,9 @@ mod tests {
         // Act
         let true_state = with_output(true);
         let false_state = with_output(false);
-        let true_result = ok(&true_state, predicate());
-        let repeated_result = ok(&true_state, predicate());
-        let false_result = ok(&false_state, predicate());
+        let true_result = ok(&true_state, &predicate());
+        let repeated_result = ok(&true_state, &predicate());
+        let false_result = ok(&false_state, &predicate());
 
         // Assert
         assert!(true_result);

@@ -1705,6 +1705,10 @@ impl RedisCacheProvider {
         .with_kind(ConnectorErrorKind::Policy)
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
     fn map_redis_error(error: RedisError) -> OperatorError {
         let detail = error.detail().unwrap_or_default();
         if detail.contains(CLUSTER_EGRESS_DENIED) {
@@ -2089,8 +2093,8 @@ mod tests {
             .map(|index| format!("@secret.REDIS_SEED_{index}"))
             .collect::<Vec<_>>();
         let invalid_bindings = vec![
-            json!({" ":valid_binding.clone()}),
-            json!({"cache/name":valid_binding.clone()}),
+            json!({" ":valid_binding}),
+            json!({"cache/name":valid_binding}),
             Value::Object(long_name),
             json!({"primary": {"urlHandle":"bad", "passwordHandle":"@secret.PW"}}),
             json!({"primary": {"urlHandle":"@secret.URL", "passwordHandle":"bad"}}),

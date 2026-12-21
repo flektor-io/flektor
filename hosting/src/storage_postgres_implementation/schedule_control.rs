@@ -140,7 +140,7 @@ impl PostgresScheduleControlStore {
         })
     }
 
-    fn record_from_row(row: PostgresPgRow) -> Result<ScheduleRecord, CoreError> {
+    fn record_from_row(row: &PostgresPgRow) -> Result<ScheduleRecord, CoreError> {
         let scope = ProductScope::new(
             row.try_get::<String, _>("organization_id")
                 .map_err(PostgresStorage::core_sqlx)?,
@@ -220,8 +220,8 @@ impl PostgresScheduleControlStore {
         }
     }
 
-    fn target_from_row(kind: String, value: String) -> Result<ScheduleTarget, CoreError> {
-        match kind.as_str() {
+    fn target_from_row(kind: &str, value: String) -> Result<ScheduleTarget, CoreError> {
+        match kind {
             "version" => Ok(ScheduleTarget::Version { version: value }),
             "version_tag" => Ok(ScheduleTarget::VersionTag { version_tag: value }),
             _ => Err(CoreError::Store {
@@ -444,7 +444,9 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
         .fetch_optional(&mut *transaction)
         .await
         .map_err(PostgresStorage::core_sqlx)?;
-        let current = current_row.map(Self::record_from_row).transpose()?;
+        let current = current_row
+            .map(|row| Self::record_from_row(&row))
+            .transpose()?;
         let record = Self::next_record(&request, current, now)?;
         Self::store_record(
             &mut transaction,
@@ -687,7 +689,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
         .await
         .map_err(PostgresStorage::core_sqlx)?
         .ok_or(CoreError::ScheduleNotFound)?;
-        let schedule = Self::record_from_row(schedule_row)?;
+        let schedule = Self::record_from_row(&schedule_row)?;
         if schedule.status == ScheduleStatus::Deleted {
             return Err(CoreError::ScheduleNotFound);
         }
@@ -977,7 +979,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
         .fetch_optional(self.storage.pool())
         .await
         .map_err(PostgresStorage::core_sqlx)?;
-        row.map(Self::record_from_row).transpose()
+        row.map(|row| Self::record_from_row(&row)).transpose()
     }
 
     async fn list_schedules(
@@ -1019,7 +1021,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
         let schedules = rows
             .into_iter()
             .take(request.page_size as usize)
-            .map(Self::record_from_row)
+            .map(|row| Self::record_from_row(&row))
             .collect::<Result<Vec<_>, _>>()?;
         let next_cursor = has_more
             .then(|| schedules.last().map(|record| record.schedule_id.clone()))
@@ -1176,7 +1178,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
         let previous_token: i64 = schedule_row
             .try_get("claim_token")
             .map_err(PostgresStorage::core_sqlx)?;
-        let mut schedule = Self::record_from_row(schedule_row)?;
+        let mut schedule = Self::record_from_row(&schedule_row)?;
         if schedule.status == ScheduleStatus::Deleted {
             transaction
                 .commit()
@@ -1470,7 +1472,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
             let previous_token = row
                 .try_get::<i64, _>("claim_token")
                 .map_err(PostgresStorage::core_sqlx)?;
-            let mut schedule = Self::record_from_row(row)?;
+            let mut schedule = Self::record_from_row(&row)?;
             let fencing_token = previous_token
                 .checked_add(1)
                 .and_then(|token| u64::try_from(token).ok())

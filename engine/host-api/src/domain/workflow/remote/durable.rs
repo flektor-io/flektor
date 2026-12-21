@@ -112,7 +112,7 @@ impl ResolvedRemote {
                 imported_by: Some(imported_by.into()),
             },
         );
-        artifact.signature = self.signature.clone();
+        artifact.signature.clone_from(&self.signature);
         artifact
     }
 }

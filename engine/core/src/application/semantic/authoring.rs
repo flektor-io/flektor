@@ -722,7 +722,7 @@ impl AuthoringWorkflow {
         let mut expanded = self.clone();
         expanded.fragments.clear();
         expanded.nodes.clear();
-        expanded.edges = self.edges.clone();
+        expanded.edges.clone_from(&self.edges);
         let mut diagnostics = Vec::new();
 
         for (index, node) in self.nodes.iter().enumerate() {
@@ -841,7 +841,7 @@ impl AuthoringWorkflow {
         if bytes.len() > limits.max_document_bytes {
             return Err(vec![Self::limit_diagnostic(
                 "document_too_large",
-                LimitViolation::new("document_too_large", bytes.len(), limits.max_document_bytes),
+                &LimitViolation::new("document_too_large", bytes.len(), limits.max_document_bytes),
             )]);
         }
         if let Ok(value) = serde_json::from_slice::<Value>(bytes)
@@ -870,7 +870,7 @@ impl AuthoringWorkflow {
         if Self::json_depth(&value) > limits.max_json_depth {
             return Err(vec![Self::limit_diagnostic(
                 "document_too_deep",
-                LimitViolation::new(
+                &LimitViolation::new(
                     "document_too_deep",
                     Self::json_depth(&value),
                     limits.max_json_depth,
@@ -1513,7 +1513,7 @@ mod tests {
         );
         let diagnostic = AuthoringWorkflow::limit_diagnostic(
             "document_too_deep",
-            LimitViolation::new("document_too_deep", 3, 2),
+            &LimitViolation::new("document_too_deep", 3, 2),
         );
         // Act
         let depths = [

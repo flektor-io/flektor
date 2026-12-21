@@ -283,7 +283,7 @@ impl Serialize for WorkflowDocument {
 #[cfg(any(test, feature = "testing"))]
 impl WorkflowDocument {
     #[doc(hidden)]
-    pub fn from_test_value(value: serde_json::Value) -> Self {
+    pub fn from_test_value(value: &serde_json::Value) -> Self {
         let Some(mut root) = value.as_object().cloned() else {
             panic!("test document must be a JSON object");
         };
@@ -346,7 +346,7 @@ mod tests {
         });
 
         // Act
-        let document = WorkflowDocument::from_test_value(value);
+        let document = WorkflowDocument::from_test_value(&value);
 
         // Assert
         assert_eq!(document.workflow.response_node.as_deref(), Some("finish"));

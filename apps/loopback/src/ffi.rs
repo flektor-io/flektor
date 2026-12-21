@@ -1820,22 +1820,24 @@ mod tests {
             )
         };
         assert_eq!(created, STATUS_OK);
-        let registered =
-            call_test_session(session, json!({"method": "register", "workflow": workflow}));
+        let registered = call_test_session(
+            session,
+            &json!({"method": "register", "workflow": workflow}),
+        );
         let registration_id = registered["value"]["registrationId"]
             .as_str()
             .expect("registration id");
         let started = call_test_session(
             session,
-            json!({"method": "start", "registrationId": registration_id, "input": {}}),
+            &json!({"method": "start", "registrationId": registration_id, "input": {}}),
         );
         let execution_id = started["value"]["execution"]["executionId"]
             .as_str()
             .expect("execution id");
-        let _ = call_test_session(session, json!({"method": "runUntilIdle"}));
+        let _ = call_test_session(session, &json!({"method": "runUntilIdle"}));
         let result = call_test_session(
             session,
-            json!({"method": "result", "executionId": execution_id}),
+            &json!({"method": "result", "executionId": execution_id}),
         );
         // SAFETY: this test owns the returned non-null session and releases it exactly once.
         unsafe { flektor_loopback_test_session_free(session) };
@@ -1859,7 +1861,7 @@ mod tests {
     }
 
     #[cfg(feature = "test-session")]
-    fn call_test_session(session: *mut FlektorTestSession, request: Value) -> Value {
+    fn call_test_session(session: *mut FlektorTestSession, request: &Value) -> Value {
         let request = to_vec(&request).expect("request json");
         let mut response = FlektorLoopbackBuffer::default();
         let mut error = FlektorLoopbackBuffer::default();
@@ -2388,7 +2390,7 @@ mod tests {
         });
         let selector = json!({
             "operation": "get",
-            "scope": scope.clone(),
+            "scope": scope,
             "workflowId": "authorize",
             "version": "1.0.0"
         });

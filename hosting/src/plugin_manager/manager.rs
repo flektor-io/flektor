@@ -1154,7 +1154,7 @@ impl InstallPlan {
                 Err(PluginError::ConsentRequired {
                     package_id: self.consent_key.package_id.clone(),
                     package_major: self.consent_key.package_major,
-                    permissions_hash: self.consent_key.normalized_permissions_sha256.clone(),
+                    permissions_hash: self.consent_key.normalized_permissions_sha256,
                 })
             }
         }
@@ -1387,6 +1387,10 @@ impl PluginRegistryService {
         PluginConsentKey::for_index(package)
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn plan_install(&self, request: InstallRequest) -> Result<InstallPlan, PluginError> {
         if self.safe_mode {
             return Err(PluginError::SafeMode);
@@ -1406,7 +1410,8 @@ impl PluginRegistryService {
                     error = "<redacted>"
                 ))
             })?;
-        let package = self.select_index_package(&request.package.package_id, requested_version)?;
+        let package =
+            self.select_index_package(&request.package.package_id, requested_version.as_ref())?;
         let mut matching_artifacts = package.artifacts.iter().filter(|artifact| {
             artifact.target_triple.as_deref() == Some(self.target_triple.as_str())
                 || (artifact.lane == PluginArtifactLane::Wasm && artifact.target_triple.is_none())
@@ -1462,7 +1467,7 @@ impl PluginRegistryService {
     fn select_index_package(
         &self,
         package_id: &str,
-        requested_version: Option<Version>,
+        requested_version: Option<&Version>,
     ) -> Result<&PluginIndexEntry, PluginError> {
         let mut candidates = Vec::new();
         for entry in &self.index.packages {
@@ -1475,10 +1480,7 @@ impl PluginRegistryService {
                     error = "<redacted>"
                 ))
             })?;
-            if requested_version
-                .as_ref()
-                .is_some_and(|wanted| wanted != &version)
-            {
+            if requested_version.is_some_and(|wanted| wanted != &version) {
                 continue;
             }
             let engine = VersionReq::parse(&entry.engine_compatibility).map_err(|_error| {

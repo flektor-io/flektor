@@ -248,7 +248,7 @@ fn scalar_and_collection_operators_do_not_resolve_evaluated_values_again() {
         ),
         (
             json!({"$slice": {"from": "@event.items", "count": 6}}),
-            expected_items.clone(),
+            expected_items,
         ),
         (
             json!({"$sort": {"from": "@event.items"}}),

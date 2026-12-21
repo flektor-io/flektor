@@ -166,7 +166,7 @@ impl HostStorage {
                     secrets_directory.as_deref(),
                 )
                 .await
-                .map_err(Self::map_secret_resolution_error)?,
+                .map_err(|error| Self::map_secret_resolution_error(&error))?,
             )
         } else {
             None
@@ -192,7 +192,7 @@ impl HostStorage {
     }
 
     #[cfg(feature = "postgres")]
-    fn map_secret_resolution_error(error: HostSecretResolutionError) -> HostStorageError {
+    fn map_secret_resolution_error(error: &HostSecretResolutionError) -> HostStorageError {
         match error {
             HostSecretResolutionError::CapabilityUnavailable { capability } => {
                 HostStorageError::CapabilityUnavailable { capability }

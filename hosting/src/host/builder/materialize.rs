@@ -417,7 +417,7 @@ impl HostBuilder {
                     ..Default::default()
                 },
                 endpoint,
-                kind: kind.clone(),
+                kind,
                 version: binding.version.max(1),
                 token: binding.token,
             };
@@ -590,9 +590,9 @@ mod tests {
                 json!({
                     "schema":"flektor.plugin-install-metadata/v1",
                     "package":{
-                        "packageId":package.package_id.clone(),
-                        "version":package.version.clone(),
-                        "targetTriple":package.target_triple.clone()
+                        "packageId":package.package_id,
+                        "version":package.version,
+                        "targetTriple":package.target_triple
                     },
                     "artifactDigest":format!("sha256:{}", "a".repeat(64))
                 })
@@ -613,7 +613,7 @@ mod tests {
                 artifact_digest: verified.artifact_digest().to_owned(),
                 descriptor_digest: verified.descriptor_digest().to_owned(),
                 executable_digest: Some(verified.executable_digest().to_owned()),
-                protocol: Some(manifest.protocol_compatibility.clone()),
+                protocol: Some(manifest.protocol_compatibility),
                 permissions_hash: Some(verified.permissions_hash().to_owned()),
                 provenance: Some(PinProvenance {
                     registry_id: verified.registry_id().to_owned(),

@@ -171,7 +171,7 @@ fn install(context: &ResolvedContext, args: PluginInstallArgs) -> Result<Value, 
             .unwrap_or_else(|_| transport.index_path.clone())
             .to_string_lossy()
             .into_owned();
-        consent_registry = registry_id.clone();
+        consent_registry.clone_from(&registry_id);
         let mut trust = PluginTrustStore::with_sequence_ledger(
             vec![TrustRoot {
                 id: registry_id.clone(),
@@ -653,6 +653,10 @@ fn available_plugin_endpoint() -> Result<String, OperationError> {
     Ok(address.to_string())
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Error adapters are passed directly to map_err"
+)]
 fn plugin_error(error: PluginError) -> OperationError {
     OperationError::Message(error.to_string())
 }

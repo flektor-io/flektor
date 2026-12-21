@@ -86,6 +86,7 @@ impl<'a> OperatorArgs<'a> {
     }
 }
 
+#[derive(Clone, Copy)]
 struct CalendarYear(i32);
 
 impl CalendarYear {

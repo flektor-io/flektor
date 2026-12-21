@@ -4648,7 +4648,7 @@ pub use flektor_sdk::execution_audit::ExecutionAuditReceipt
 pub use flektor_sdk::execution_audit::InMemoryExecutionAudit
 pub use flektor_sdk::execution_audit::StdoutExecutionAudit
 pub mod flektor_sdk::expressions
-pub use flektor_sdk::expressions::<<crate::expression_engine::*>>
+pub use flektor_sdk::expressions::<<flektor_core::expressions::*>>
 pub use flektor_sdk::expressions::BatchControlEvaluation
 pub use flektor_sdk::expressions::BatchControlExpressionValidation
 pub use flektor_sdk::expressions::CancelOnExpressionValidation

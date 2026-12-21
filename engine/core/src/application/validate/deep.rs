@@ -155,7 +155,7 @@ impl DeepValidator {
         document: &WorkflowDocument,
         nodes: &[NodeDefinition],
         names: &BTreeSet<String>,
-        scope: Scope<'_>,
+        scope: &Scope<'_>,
     ) {
         let selected_nodes = nodes
             .iter()
@@ -570,7 +570,7 @@ mod tests {
             &document,
             &nodes,
             &known,
-            Scope::for_names(&scope_names),
+            &Scope::for_names(&scope_names),
         );
         // Act
         let issues = collector.into_issues();

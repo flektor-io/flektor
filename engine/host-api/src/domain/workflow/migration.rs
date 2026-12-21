@@ -1226,10 +1226,15 @@ impl MigrationPlan {
                 .map_err(|_| MigrationPlanningError::TargetNotAvailable)?,
         );
         target_pins.definition_provenance = Some(target.artifact.provenance.clone());
-        target_pins.runtime_profile = source.pins.runtime_profile.clone();
-        target_pins.deployment = source.pins.deployment.clone();
+        target_pins
+            .runtime_profile
+            .clone_from(&source.pins.runtime_profile);
+        target_pins.deployment.clone_from(&source.pins.deployment);
         migrated.pins = target_pins;
-        migrated.metadata.workflow_id = target.definition_id.clone();
+        migrated
+            .metadata
+            .workflow_id
+            .clone_from(&target.definition_id);
         migrated.metadata.version = target.version.to_string();
         migrated.metadata.now = Some(now);
 
@@ -1323,7 +1328,7 @@ mod tests {
     }
 
     fn document(operation: &str) -> WorkflowDocument {
-        WorkflowDocument::from_test_value(json!({
+        WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["work"]},
             "nodes": [{"id": "work", "operation": operation}]
         }))
@@ -1448,7 +1453,7 @@ mod tests {
     fn migration_map_validates_target_and_transforms_data_deterministically() {
         // Arrange
         let migration_map = map();
-        let destination = WorkflowDocument::from_test_value(json!({
+        let destination = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["validate_v2"]},
             "nodes": [{"id": "validate_v2", "operation": "mapping"}]
         }));
@@ -1534,7 +1539,7 @@ mod tests {
         // Arrange
         let source_document = document("mapping");
         let source = registration(&source_document, Version::new(1, 0, 0), None);
-        let target_document = WorkflowDocument::from_test_value(json!({
+        let target_document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["work"]},
             "nodes": [
                 {"id": "work", "operation": "mapping"},
@@ -1936,7 +1941,7 @@ mod tests {
     #[test]
     fn unchanged_event_wait_and_timer_preserve_correlation_deadline_and_state_read_only() {
         // Arrange
-        let source_document = WorkflowDocument::from_test_value(json!({
+        let source_document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["work"]},
             "nodes": [
                 {"id": "work", "operation": "mapping"},

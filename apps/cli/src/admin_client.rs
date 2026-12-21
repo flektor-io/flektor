@@ -108,7 +108,7 @@ impl HostAdminClient {
                 scope: Some(host_scope()),
             }))
             .await
-            .map_err(|error| rpc_operation_error("HostAdminService.GetAdminStatus", error))?
+            .map_err(|error| rpc_operation_error("HostAdminService.GetAdminStatus", &error))?
             .into_inner();
         Ok(json!({
             "admissionPaused": response.admission_paused,
@@ -139,7 +139,7 @@ impl HostAdminClient {
             }))
             .await
             .map_err(|error| {
-                rpc_operation_error("HostAdminService.GetTenantOperatorAllowSet", error)
+                rpc_operation_error("HostAdminService.GetTenantOperatorAllowSet", &error)
             })?
             .into_inner();
         Ok(json!({
@@ -173,14 +173,14 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.SetTenantOperatorAllowSet",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
         Ok(receipt_json(
             response,
-            json!({"kind": "tenant", "organization": organization}),
+            &json!({"kind": "tenant", "organization": organization}),
         ))
     }
 
@@ -194,7 +194,7 @@ impl HostAdminClient {
                 scope: Some(tenant_scope(organization.clone())),
             }))
             .await
-            .map_err(|error| rpc_operation_error("HostAdminService.GetTenantEgressPolicy", error))?
+            .map_err(|error| rpc_operation_error("HostAdminService.GetTenantEgressPolicy", &error))?
             .into_inner();
         let policy = response.policy.map(|policy| {
             json!({
@@ -230,7 +230,7 @@ impl HostAdminClient {
                 window: window.into(),
             }))
             .await
-            .map_err(|error| rpc_operation_error("HostAdminService.GetTenantUsage", error))?
+            .map_err(|error| rpc_operation_error("HostAdminService.GetTenantUsage", &error))?
             .into_inner();
         let quotas = response.quotas.unwrap_or_default();
         let quota = |usage: Option<pb::TenantQuotaUsage>| {
@@ -277,11 +277,11 @@ impl HostAdminClient {
                 max_concurrent_activations: options.max_concurrent_activations,
             }))
             .await
-            .map_err(|error| rpc_operation_error("HostAdminService.SetTenantQuota", error))?
+            .map_err(|error| rpc_operation_error("HostAdminService.SetTenantQuota", &error))?
             .into_inner();
         Ok(receipt_json(
             response,
-            json!({
+            &json!({
                 "kind": "tenant",
                 "organization": options.organization,
             }),
@@ -305,7 +305,7 @@ impl HostAdminClient {
             ))
             .await
             .map_err(|error| {
-                rpc_operation_error("HostAdminService.PreviewOrganizationOffboarding", error)
+                rpc_operation_error("HostAdminService.PreviewOrganizationOffboarding", &error)
             })?
             .into_inner();
         let counts = response.counts.unwrap_or_default();
@@ -361,12 +361,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.OffboardOrganization",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, scope_metadata))
+        Ok(receipt_json(response, &scope_metadata))
     }
 
     pub async fn organization_offboarding_receipt(
@@ -384,7 +384,7 @@ impl HostAdminClient {
             ))
             .await
             .map_err(|error| {
-                rpc_operation_error("HostAdminService.GetOrganizationOffboardingReceipt", error)
+                rpc_operation_error("HostAdminService.GetOrganizationOffboardingReceipt", &error)
             })?
             .into_inner();
         Ok(json!({
@@ -423,12 +423,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.SetAcceptedTokens",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, json!({"kind": "host"})))
+        Ok(receipt_json(response, &json!({"kind": "host"})))
     }
 
     pub async fn revoke_session(
@@ -452,12 +452,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.RevokeSession",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, json!({"kind": "host"})))
+        Ok(receipt_json(response, &json!({"kind": "host"})))
     }
 
     pub async fn apply_egress_policy(
@@ -510,12 +510,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.ApplyEgressPolicy",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, receipt_scope))
+        Ok(receipt_json(response, &receipt_scope))
     }
 
     pub async fn reprocess_quarantined(
@@ -541,12 +541,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.ReprocessQuarantined",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, scope_metadata))
+        Ok(receipt_json(response, &scope_metadata))
     }
 
     pub async fn pause(
@@ -568,12 +568,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.PauseAdmission",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, json!({"kind": "host"})))
+        Ok(receipt_json(response, &json!({"kind": "host"})))
     }
 
     pub async fn resume(
@@ -593,12 +593,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.ResumeAdmission",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, json!({"kind": "host"})))
+        Ok(receipt_json(response, &json!({"kind": "host"})))
     }
 
     pub async fn drain(
@@ -618,10 +618,14 @@ impl HostAdminClient {
             }))
             .await
             .map_err(|error| {
-                rpc_operation_error_with_receipt("HostAdminService.DrainHost", error, receipt_query)
+                rpc_operation_error_with_receipt(
+                    "HostAdminService.DrainHost",
+                    &error,
+                    receipt_query,
+                )
             })?
             .into_inner();
-        Ok(receipt_json(response, json!({"kind": "host"})))
+        Ok(receipt_json(response, &json!({"kind": "host"})))
     }
 
     pub async fn apply_config(
@@ -647,12 +651,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.ApplyConfig",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, json!({"kind": "host"})))
+        Ok(receipt_json(response, &json!({"kind": "host"})))
     }
 
     pub async fn rollback_config(
@@ -674,12 +678,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.RollbackConfig",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, json!({"kind": "host"})))
+        Ok(receipt_json(response, &json!({"kind": "host"})))
     }
 
     pub async fn move_workflow_tag(
@@ -712,12 +716,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.MoveWorkflowTag",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, scope_metadata))
+        Ok(receipt_json(response, &scope_metadata))
     }
 
     pub async fn disable_workflow_version(
@@ -747,12 +751,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.DisableWorkflowVersion",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, scope_metadata))
+        Ok(receipt_json(response, &scope_metadata))
     }
 
     pub async fn enable_workflow_version(
@@ -782,12 +786,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.EnableWorkflowVersion",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, scope_metadata))
+        Ok(receipt_json(response, &scope_metadata))
     }
 
     pub async fn workflow_versions(
@@ -804,7 +808,7 @@ impl HostAdminClient {
                 limit,
             }))
             .await
-            .map_err(|error| rpc_operation_error("HostAdminService.ListWorkflowVersions", error))?
+            .map_err(|error| rpc_operation_error("HostAdminService.ListWorkflowVersions", &error))?
             .into_inner();
         Ok(json!({
             "items": response.items.into_iter().map(|item| {
@@ -838,7 +842,7 @@ impl HostAdminClient {
                 page_token: page_token.unwrap_or_default(),
             }))
             .await
-            .map_err(|error| rpc_operation_error("HostAdminService.ListWorkers", error))?
+            .map_err(|error| rpc_operation_error("HostAdminService.ListWorkers", &error))?
             .into_inner();
         Ok(json!({
             "items": response.items.into_iter().map(|item| json!({
@@ -879,7 +883,7 @@ impl HostAdminClient {
                 page_token: page_token.unwrap_or_default(),
             }))
             .await
-            .map_err(|error| rpc_operation_error("HostAdminService.ListDeployments", error))?
+            .map_err(|error| rpc_operation_error("HostAdminService.ListDeployments", &error))?
             .into_inner();
         Ok(json!({
             "builds": response.builds.into_iter().map(DeploymentBuildProjection::into_json).collect::<Vec<_>>(),
@@ -906,7 +910,7 @@ impl HostAdminClient {
                 deployment,
             }))
             .await
-            .map_err(|error| rpc_operation_error("HostAdminService.GetDeployment", error))?
+            .map_err(|error| rpc_operation_error("HostAdminService.GetDeployment", &error))?
             .into_inner();
         Ok(json!({
             "builds": response.builds.into_iter().map(DeploymentBuildProjection::into_json).collect::<Vec<_>>(),
@@ -947,12 +951,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.SetRolloutPolicy",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, scope_metadata))
+        Ok(receipt_json(response, &scope_metadata))
     }
 
     pub async fn set_build_state(
@@ -984,12 +988,12 @@ impl HostAdminClient {
             .map_err(|error| {
                 rpc_operation_error_with_receipt(
                     "HostAdminService.SetBuildState",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
             .into_inner();
-        Ok(receipt_json(response, scope_metadata))
+        Ok(receipt_json(response, &scope_metadata))
     }
 
     pub async fn receipt(
@@ -1004,13 +1008,13 @@ impl HostAdminClient {
                 command_id,
             }))
             .await
-            .map_err(|error| rpc_operation_error("HostAdminService.GetAdminReceipt", error))?
+            .map_err(|error| rpc_operation_error("HostAdminService.GetAdminReceipt", &error))?
             .into_inner();
         let scope = organization.map_or_else(
             || json!({"kind": "host"}),
             |organization| json!({"kind": "tenant", "organization": organization}),
         );
-        Ok(receipt_json(response, scope))
+        Ok(receipt_json(response, &scope))
     }
 
     fn request<T>(&self, message: T) -> Request<T> {
@@ -1082,7 +1086,7 @@ fn command(
     }
 }
 
-fn receipt_json(receipt: pb::AdminReceipt, scope: Value) -> Value {
+fn receipt_json(receipt: pb::AdminReceipt, scope: &Value) -> Value {
     let actor = json!({
         "subject": receipt.actor_subject,
         "kind": receipt.actor_kind,
@@ -1091,7 +1095,7 @@ fn receipt_json(receipt: pb::AdminReceipt, scope: Value) -> Value {
         "scope": scope,
         "commandId": receipt.command_id,
         "expectedRevision": receipt.expected_revision,
-        "principal": actor.clone(),
+        "principal": actor,
         "receipt": {
             "fingerprint": receipt.fingerprint,
             "state": pb::AdminCommandState::try_from(receipt.state)
@@ -1151,13 +1155,13 @@ fn json_value_to_proto(value: Value) -> Result<ProtoValue, HostAdminClientError>
     Ok(ProtoValue { kind: Some(kind) })
 }
 
-fn rpc_operation_error(operation: &'static str, status: Status) -> HostAdminClientError {
+fn rpc_operation_error(operation: &'static str, status: &Status) -> HostAdminClientError {
     HostAdminClientError::Rpc(Box::new(HostRpcFailure::from_status(operation, status)))
 }
 
 fn rpc_operation_error_with_receipt(
     operation: &'static str,
-    status: Status,
+    status: &Status,
     receipt_query: String,
 ) -> HostAdminClientError {
     HostAdminClientError::Rpc(Box::new(

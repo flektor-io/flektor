@@ -340,7 +340,7 @@ impl PostgresArchiveStore {
                 .try_get("state")
                 .map_err(|_| PostgresArchiveError::Storage)?;
             if matches!(state.as_str(), "archived" | "purged") {
-                let archived = Self::decode_archive_row(row)?;
+                let archived = Self::decode_archive_row(&row)?;
                 transaction
                     .commit()
                     .await
@@ -891,7 +891,7 @@ impl PostgresArchiveStore {
         ))
     }
 
-    fn decode_archive_row(row: PostgresPgRow) -> Result<ArchivedExecution, PostgresArchiveError> {
+    fn decode_archive_row(row: &PostgresPgRow) -> Result<ArchivedExecution, PostgresArchiveError> {
         let archive_id = row
             .try_get("archive_id")
             .map_err(|_| PostgresArchiveError::Storage)?;
@@ -1039,7 +1039,7 @@ impl ArchiveStorePort for PostgresArchiveStore {
         .fetch_optional(self.storage.pool())
         .await
         .map_err(|_| ArchiveStoreError::Storage)?;
-        row.map(Self::decode_archive_row).transpose()
+        row.map(|row| Self::decode_archive_row(&row)).transpose()
     }
 
     async fn query_archives(

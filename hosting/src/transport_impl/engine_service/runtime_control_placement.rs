@@ -86,7 +86,7 @@ impl RuntimeControlGrpcClient {
             .clone()
             .list_workers(self.request(json!({}))?)
             .await
-            .map_err(|error| transport_error("ListWorkers", error))?
+            .map_err(|error| transport_error("ListWorkers", &error))?
             .into_inner();
         let payload = decode_reply("ListWorkers", reply)?;
         let items = payload
@@ -102,7 +102,7 @@ impl RuntimeControlGrpcClient {
             .clone()
             .get_worker(self.request(json!({"worker_id": worker_id}))?)
             .await
-            .map_err(|error| transport_error("GetWorker", error))?
+            .map_err(|error| transport_error("GetWorker", &error))?
             .into_inner();
         let payload = decode_reply("GetWorker", reply)?;
         payload
@@ -151,7 +151,7 @@ impl RuntimeControlGrpcClient {
             .clone()
             .register_worker(self.request(request)?)
             .await
-            .map_err(|error| transport_error("RegisterWorker", error))?
+            .map_err(|error| transport_error("RegisterWorker", &error))?
             .into_inner();
         decode_mutation("RegisterWorker", reply)
     }
@@ -184,7 +184,7 @@ impl RuntimeControlGrpcClient {
             .clone()
             .heartbeat_worker(self.request(payload)?)
             .await
-            .map_err(|error| transport_error("HeartbeatWorker", error))?
+            .map_err(|error| transport_error("HeartbeatWorker", &error))?
             .into_inner();
         let payload = decode_reply("HeartbeatWorker", reply)?;
         payload
@@ -208,7 +208,7 @@ impl RuntimeControlGrpcClient {
             "ResumeWorker" => self.client.clone().resume_worker(request).await,
             _ => return Err(invalid_payload("unsupported worker state operation")),
         }
-        .map_err(|error| transport_error(operation, error))?
+        .map_err(|error| transport_error(operation, &error))?
         .into_inner();
         let payload = decode_reply(operation, reply)?;
         payload
@@ -230,7 +230,7 @@ impl RuntimeControlGrpcClient {
                 "generation": generation,
             }))?)
             .await
-            .map_err(|error| transport_error("RecoverStaleWorker", error))?
+            .map_err(|error| transport_error("RecoverStaleWorker", &error))?
             .into_inner();
         decode_mutation("RecoverStaleWorker", reply)
     }
@@ -613,7 +613,7 @@ mod tests {
         let status = tonic::Status::aborted("WORKER_HEARTBEAT_FENCED");
 
         // Act
-        let error = transport_error("HeartbeatWorker", status);
+        let error = transport_error("HeartbeatWorker", &status);
 
         // Assert
         assert_eq!(error, CoreError::InvalidFencing);
@@ -682,24 +682,21 @@ mod tests {
         ];
 
         // Act
-        let errors = cases
-            .into_iter()
-            .map(|payload| {
-                decode_mutation(
-                    "RegisterWorker",
-                    JsonReply {
-                        payload: Some(json_to_struct(payload).expect("payload")),
-                        error_code: String::new(),
-                        error_message: String::new(),
-                    },
-                )
-            })
-            .collect::<Vec<_>>();
 
         // Assert
         assert!(
-            errors
+            cases
                 .into_iter()
+                .map(|payload| {
+                    decode_mutation(
+                        "RegisterWorker",
+                        JsonReply {
+                            payload: Some(json_to_struct(payload).expect("payload")),
+                            error_code: String::new(),
+                            error_message: String::new(),
+                        },
+                    )
+                })
                 .all(|result| matches!(result, Err(CoreError::InvalidCommand { .. })))
         );
     }

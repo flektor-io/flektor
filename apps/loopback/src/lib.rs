@@ -705,7 +705,7 @@ async fn build_control(
     })?;
     let admin_options = admin_config
         .map(|config| {
-            admin::NativeAdminServer::new(config, token.as_str(), Utc::now())
+            admin::NativeAdminServer::new(&config, token.as_str(), Utc::now())
                 .map(|server| server.options)
         })
         .transpose()?;
@@ -725,8 +725,7 @@ async fn build_control(
             capacity_findings,
         },
         Some((selected_profile.id().to_owned(), selected_profile.version())),
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     if let Some(scope) = options.managed_scope.as_ref() {
         let credential = ScopedControlCredential::static_token(
             token,
@@ -796,7 +795,7 @@ impl RemoteBridgeEndpoint {
             ),
             _ => return Err("unsupported port bridge protocol".into()),
         };
-        for package in parse_host_operators(host_operator_configs, Arc::clone(&transport))? {
+        for package in parse_host_operators(host_operator_configs, &Arc::clone(&transport))? {
             builder = builder.install_connector(package);
         }
         if durability_is_stateless && !host_operator_callback_only {
@@ -902,6 +901,10 @@ fn host_operator_bridge_is_callback_only(
         })
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Error adapters are passed directly to map_err"
+)]
 fn profile_startup_error(error: CoreError) -> String {
     let envelope = FlektorError::from_core(&error, ErrorPhase::Planning);
     // The existing ABI error buffer carries UTF-8; preserve the neutral envelope at this boundary.

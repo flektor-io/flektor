@@ -39,7 +39,7 @@ impl ModuleDirectory {
         clippy::expect_used,
         reason = "Integration fixtures intentionally stop with context when setup or assertions fail."
     )]
-    fn package(&self, name: &str, module: &[u8], limits: Value) -> StaticConnectorPackage {
+    fn package(&self, name: &str, module: &[u8], limits: &Value) -> StaticConnectorPackage {
         fs::write(self.0.join(name), module).expect("module fixture");
         PythonProvider::configured_package(json!({
             "contractVersion": "1.0.0",
@@ -137,7 +137,7 @@ impl PythonPromotionFixture {
         invocation
     }
 
-    fn input(context: Value) -> Value {
+    fn input(context: &Value) -> Value {
         json!({"functionId": "registered", "context": context})
     }
 }
@@ -149,13 +149,13 @@ async fn registered_wasm_executes_and_limit_errors_are_typed_and_redacted() {
     let valid_package = directory.package(
         "identity.wasm",
         include_bytes!("fixtures/python_abi_identity.wasm"),
-        json!({}),
+        &json!({}),
     );
     let valid_handler = ModuleDirectory::handler(&valid_package);
     let limited_package = directory.package(
         "limited.wasm",
         include_bytes!("fixtures/python_abi_identity.wasm"),
-        json!({"maxOutputBytes": 1}),
+        &json!({"maxOutputBytes": 1}),
     );
     let limited_handler = ModuleDirectory::handler(&limited_package);
     let reservations = Arc::new(ReservationCounts::default());
@@ -164,7 +164,7 @@ async fn registered_wasm_executes_and_limit_errors_are_typed_and_redacted() {
     // Act
     let result = valid_handler
         .invoke(PythonPromotionFixture::invocation(
-            PythonPromotionFixture::input(json!({"answer": 42})),
+            PythonPromotionFixture::input(&json!({"answer": 42})),
             CancellationContext::default(),
             Arc::clone(&reservations),
         ))
@@ -172,7 +172,7 @@ async fn registered_wasm_executes_and_limit_errors_are_typed_and_redacted() {
         .expect("registered Wasm output");
     let error = limited_handler
         .invoke(PythonPromotionFixture::invocation(
-            PythonPromotionFixture::input(json!({"private": PRIVATE_INPUT_SENTINEL})),
+            PythonPromotionFixture::input(&json!({"private": PRIVATE_INPUT_SENTINEL})),
             CancellationContext::default(),
             Arc::clone(&reservations),
         ))
@@ -195,7 +195,7 @@ async fn running_wasm_is_cancelled_by_the_provider_fault_kit_and_releases_reserv
     let package = directory.package(
         "spin.wasm",
         include_bytes!("fixtures/python_abi_spin.wasm"),
-        json!({}),
+        &json!({}),
     );
     let handler = ModuleDirectory::handler(&package);
     let reservations = Arc::new(ReservationCounts::default());
@@ -211,7 +211,7 @@ async fn running_wasm_is_cancelled_by_the_provider_fault_kit_and_releases_reserv
             async move {
                 handler
                     .invoke(PythonPromotionFixture::invocation(
-                        PythonPromotionFixture::input(json!({})),
+                        PythonPromotionFixture::input(&json!({})),
                         cancellation,
                         reservations,
                     ))
@@ -239,7 +239,7 @@ async fn non_terminating_wasm_returns_typed_timeout() {
     let package = directory.package(
         "spin-timeout.wasm",
         include_bytes!("fixtures/python_abi_spin.wasm"),
-        json!({"executionTimeoutMs": 1}),
+        &json!({"executionTimeoutMs": 1}),
     );
     let handler = ModuleDirectory::handler(&package);
     let reservations = Arc::new(ReservationCounts::default());
@@ -247,7 +247,7 @@ async fn non_terminating_wasm_returns_typed_timeout() {
     // Act
     let error = handler
         .invoke(PythonPromotionFixture::invocation(
-            PythonPromotionFixture::input(json!({})),
+            PythonPromotionFixture::input(&json!({})),
             CancellationContext::default(),
             Arc::clone(&reservations),
         ))

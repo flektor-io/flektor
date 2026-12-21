@@ -942,7 +942,7 @@ fn receipt_and_remote_error_keep_fencing_and_semantic_classification() {
 
     // Act
     let receipt = WorkerFrameCodec::event(
-        WorkerFrameCodec::command(WorkerActivationCommand::Receipt(receipt.clone()))
+        WorkerFrameCodec::command(WorkerActivationCommand::Receipt(receipt))
             .expect("receipt encoding"),
     )
     .expect("receipt event");

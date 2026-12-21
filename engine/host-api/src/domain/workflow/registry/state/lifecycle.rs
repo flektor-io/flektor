@@ -519,7 +519,7 @@ mod tests {
         let second = state
             .register(registration(Version::new(1, 1, 0), None))
             .expect("register second version");
-        let scope = first.registration.scope.clone();
+        let scope = first.registration.scope;
 
         // Act
         let update = state
@@ -575,7 +575,7 @@ mod tests {
         let second = state
             .register(registration(Version::new(1, 1, 0), None))
             .expect("register second version");
-        let scope = first.registration.scope.clone();
+        let scope = first.registration.scope;
 
         // Act
         let in_use = state.set_version_disabled(
@@ -631,7 +631,7 @@ mod tests {
         let first = state
             .register(registration(Version::init(), None))
             .expect("register version");
-        let scope = first.registration.scope.clone();
+        let scope = first.registration.scope;
 
         // Act
         let update = state
@@ -665,7 +665,7 @@ mod tests {
         let second = state
             .register(registration(Version::new(1, 1, 0), None))
             .expect("register second version");
-        let scope = first.registration.scope.clone();
+        let scope = first.registration.scope;
         let mut target = second.registration.version;
         let mut expected_tagged = Version::init();
 
@@ -708,7 +708,7 @@ mod tests {
         let second = state
             .register(registration(Version::new(1, 1, 0), None))
             .expect("register second version");
-        let scope = first.registration.scope.clone();
+        let scope = first.registration.scope;
         let before = state.lookup(&scope, "orders", VersionSelector::Version(Version::init()));
 
         // Act

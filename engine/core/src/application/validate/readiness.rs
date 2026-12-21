@@ -352,8 +352,8 @@ mod tests {
     };
     use serde_json::json;
 
-    fn scan(trigger: ReadinessFormula) -> Result<TriggerScan, TriggerIssue> {
-        ReadinessValidator::validate(&trigger, "edges[0]")
+    fn scan(trigger: &ReadinessFormula) -> Result<TriggerScan, TriggerIssue> {
+        ReadinessValidator::validate(trigger, "edges[0]")
     }
 
     fn event(name: &str) -> ReadinessFormula {
@@ -379,11 +379,11 @@ mod tests {
         // Act
         let accepted_results = accepted
             .iter()
-            .map(|name| scan(event(name)))
+            .map(|name| scan(&event(name)))
             .collect::<Vec<_>>();
         let rejected_results = rejected
             .iter()
-            .map(|name| scan(event(name)))
+            .map(|name| scan(&event(name)))
             .collect::<Vec<_>>();
 
         // Assert
@@ -401,11 +401,11 @@ mod tests {
         // Arrange
         let nested = ReadinessFormula::All(vec![
             event("node.a.succeeded"),
-            event("node.b.succeeded").with_match(predicate(json!({"$bogus": [1, 2]}))),
+            event("node.b.succeeded").with_match(predicate(&json!({"$bogus": [1, 2]}))),
         ]);
         let (path, code, _) =
         // Act
-        scan(nested).expect_err("a nested leaf cannot bypass validation");
+        scan(&nested).expect_err("a nested leaf cannot bypass validation");
         // Assert
         assert_eq!(code, "invalid_expression");
         assert!(
@@ -419,10 +419,11 @@ mod tests {
         // Arrange
         let nested = ReadinessFormula::Any(vec![
             event("node.a.succeeded"),
-            event("node.b.succeeded").with_match(predicate(json!({"$eq": ["@secret.token", "x"]}))),
+            event("node.b.succeeded")
+                .with_match(predicate(&json!({"$eq": ["@secret.token", "x"]}))),
         ]);
         // Act
-        let (path, code, _) = scan(nested).expect_err("a nested secret must be rejected");
+        let (path, code, _) = scan(&nested).expect_err("a nested secret must be rejected");
         // Assert
         assert_eq!(code, "invalid_secret_reference");
         assert!(path.contains("any[1].match"), "ruta inesperada: {path}");
@@ -432,10 +433,11 @@ mod tests {
     fn a_deeply_nested_leaf_is_reached_too() {
         // Arrange
         let deep = ReadinessFormula::All(vec![ReadinessFormula::Any(vec![
-            event("node.a.succeeded").with_match(predicate(json!({"$eq": ["@secret.token", "x"]}))),
+            event("node.a.succeeded")
+                .with_match(predicate(&json!({"$eq": ["@secret.token", "x"]}))),
         ])]);
         // Act
-        let (path, code, _) = scan(deep).expect_err("the traversal must reach the bottom");
+        let (path, code, _) = scan(&deep).expect_err("the traversal must reach the bottom");
         // Assert
         assert_eq!(code, "invalid_secret_reference");
         assert!(
@@ -450,11 +452,11 @@ mod tests {
         let nested = ReadinessFormula::All(vec![
             event("node.a.succeeded"),
             event("node.b.succeeded")
-                .with_match(predicate(json!({"$eq": ["@node.a.output.ok", true]}))),
+                .with_match(predicate(&json!({"$eq": ["@node.a.output.ok", true]}))),
         ]);
 
         // Act
-        let result = scan(nested);
+        let result = scan(&nested);
 
         // Assert
         assert!(
@@ -463,7 +465,7 @@ mod tests {
         );
     }
 
-    fn predicate(value: serde_json::Value) -> JsonMap {
+    fn predicate(value: &serde_json::Value) -> JsonMap {
         value.as_object().cloned().expect("object")
     }
 
@@ -485,7 +487,7 @@ mod tests {
         let trigger = event("workflow.started");
 
         // Act
-        let err = scan(trigger).expect_err("should reject");
+        let err = scan(&trigger).expect_err("should reject");
 
         // Assert
         assert_eq!(err.1, "invalid_trigger");
@@ -498,7 +500,7 @@ mod tests {
         let trigger = event("other.event");
 
         // Act
-        let err = scan(trigger).expect_err("should reject");
+        let err = scan(&trigger).expect_err("should reject");
 
         // Assert
         assert_eq!(
@@ -517,9 +519,9 @@ mod tests {
         // Act
         let accepted_results = accepted
             .iter()
-            .map(|name| scan(event(name)))
+            .map(|name| scan(&event(name)))
             .collect::<Vec<_>>();
-        let unsupported = scan(unsupported_event).expect_err("reject");
+        let unsupported = scan(&unsupported_event).expect_err("reject");
 
         // Assert
         for (status, result) in TRIGGER_STATUSES.iter().zip(accepted_results) {
@@ -541,7 +543,7 @@ mod tests {
         let trigger = event("node.charge.compensated");
 
         // Act
-        let result = scan(trigger);
+        let result = scan(&trigger);
 
         // Assert
         let references = result.expect("audit-only events are still well-formed event names");
@@ -554,7 +556,7 @@ mod tests {
         let trigger = event("node.paso.uno.succeeded");
 
         // Act
-        let refs = scan(trigger).expect("valid");
+        let refs = scan(&trigger).expect("valid");
 
         // Assert
         assert_eq!(refs, ["paso.uno"]);
@@ -570,8 +572,11 @@ mod tests {
         let empty = [ReadinessFormula::All(vec![]), ReadinessFormula::Any(vec![])];
 
         // Act
-        let refs = scan(valid).expect("valid");
-        let empty_results = empty.into_iter().map(scan).collect::<Vec<_>>();
+        let refs = scan(&valid).expect("valid");
+        let empty_results = empty
+            .into_iter()
+            .map(|trigger| scan(&trigger))
+            .collect::<Vec<_>>();
 
         // Assert
         assert_eq!(refs, ["A", "B", "C"]);
@@ -588,7 +593,7 @@ mod tests {
         let trigger = ReadinessFormula::All(vec![event("node.A.done")]);
 
         // Act
-        let err = scan(trigger).expect_err("reject");
+        let err = scan(&trigger).expect_err("reject");
 
         // Assert
         assert_eq!(err.0, "edges[0].all[0]");
@@ -598,16 +603,16 @@ mod tests {
     fn match_must_be_an_expression_object_and_is_validated() {
         // Arrange
         let valid = ReadinessFormula::event("node.fetch.succeeded")
-            .with_match(predicate(json!({"$eq": ["@event.kind", "order"]})));
+            .with_match(predicate(&json!({"$eq": ["@event.kind", "order"]})));
         let plain_trigger = ReadinessFormula::event("node.fetch.succeeded")
-            .with_match(predicate(json!({"kind": "order"})));
+            .with_match(predicate(&json!({"kind": "order"})));
         let bad_arity_trigger = ReadinessFormula::event("node.fetch.succeeded")
-            .with_match(predicate(json!({"$eq": ["@event.kind"]})));
+            .with_match(predicate(&json!({"$eq": ["@event.kind"]})));
 
         // Act
-        let valid_result = scan(valid);
-        let plain = scan(plain_trigger).expect_err("should reject");
-        let bad_arity = scan(bad_arity_trigger).expect_err("should reject");
+        let valid_result = scan(&valid);
+        let plain = scan(&plain_trigger).expect_err("should reject");
+        let bad_arity = scan(&bad_arity_trigger).expect_err("should reject");
 
         // Assert
         assert!(valid_result.is_ok());
@@ -626,10 +631,10 @@ mod tests {
     fn match_cannot_reference_a_secret() {
         // Arrange
         let trigger = ReadinessFormula::event("node.fetch.succeeded")
-            .with_match(predicate(json!({"$eq": ["@secret.TOKEN", "x"]})));
+            .with_match(predicate(&json!({"$eq": ["@secret.TOKEN", "x"]})));
 
         // Act
-        let err = scan(trigger).expect_err("should reject");
+        let err = scan(&trigger).expect_err("should reject");
 
         // Assert
         assert_eq!(err.1, "invalid_secret_reference");

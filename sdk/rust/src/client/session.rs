@@ -316,7 +316,7 @@ impl Flektor {
                     worker.scope.clone(),
                 )
                 .ok()?;
-                connection.token = process.readiness().token.clone();
+                connection.token.clone_from(&process.readiness().token);
                 Some(connection)
             }
             SessionInner::Remote { .. } => None,

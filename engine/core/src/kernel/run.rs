@@ -430,6 +430,10 @@ pub struct KernelRun {
 
 impl KernelRun {
     /// Starts a run after validating the supplied event and execution identity.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn start(
         definition: &KernelDefinition,
         input: Value,
@@ -1017,7 +1021,7 @@ mod tests {
         DateTime::<Utc>::from_timestamp(1_798_761_600, 0).expect("timestamp")
     }
 
-    fn compile(document: Value, profile: &KernelProfile) -> KernelDefinition {
+    fn compile(document: &Value, profile: &KernelProfile) -> KernelDefinition {
         KernelDefinition::compile(
             serde_json::to_string(&document)
                 .expect("encode definition")
@@ -1027,7 +1031,7 @@ mod tests {
         .expect("compile kernel definition")
     }
 
-    fn external_profile(output_schema: Value) -> KernelProfile {
+    fn external_profile(output_schema: &Value) -> KernelProfile {
         let mut descriptor = OperatorDescriptor {
             kind: "app.lookup".into(),
             schema_version: 1,
@@ -1054,7 +1058,7 @@ mod tests {
     #[test]
     fn pure_mapping_runs_to_completion_through_the_shared_planner() {
         let definition = compile(
-            json!({
+            &json!({
                 "api_version": "1.0.0",
                 "workflow": {"id": "mapping", "entry": ["map"], "response_node": "map"},
                 "nodes": [{"id": "map", "operation": "mapping", "input": {"answer": 42}}]
@@ -1080,8 +1084,8 @@ mod tests {
 
     #[test]
     fn external_call_is_stable_and_duplicate_results_are_rejected() {
-        let profile = external_profile(Value::Null);
-        let definition = compile(external_definition(), &profile);
+        let profile = external_profile(&Value::Null);
+        let definition = compile(&external_definition(), &profile);
         let mut run = KernelRun::start(
             &definition,
             json!({"key": "customer"}),
@@ -1125,8 +1129,8 @@ mod tests {
 
     #[test]
     fn invalid_output_does_not_consume_the_pending_call() {
-        let profile = external_profile(json!({"type": "object", "required": ["value"]}));
-        let definition = compile(external_definition(), &profile);
+        let profile = external_profile(&json!({"type": "object", "required": ["value"]}));
+        let definition = compile(&external_definition(), &profile);
         let mut run = KernelRun::start(
             &definition,
             json!({"key": "customer"}),
@@ -1197,7 +1201,7 @@ mod tests {
     #[test]
     fn run_rejects_input_and_retained_state_over_limits() {
         let definition = compile(
-            json!({
+            &json!({
                 "api_version": "1.0.0",
                 "workflow": {"id": "mapping", "entry": ["map"], "response_node": "map"},
                 "nodes": [{"id": "map", "operation": "mapping", "input": {"answer": 42}}]
@@ -1221,7 +1225,7 @@ mod tests {
 
     #[test]
     fn run_rejects_zero_limits_before_execution() {
-        let definition = compile(external_definition(), &external_profile(Value::Null));
+        let definition = compile(&external_definition(), &external_profile(&Value::Null));
         let mut options = RunOptions::new("exec-invalid-limit", now());
         options.limits = KernelLimits {
             max_steps: 0,
@@ -1236,7 +1240,7 @@ mod tests {
 
     #[test]
     fn run_rejects_unknown_and_non_monotonic_completions_without_consuming_the_call() {
-        let definition = compile(external_definition(), &external_profile(Value::Null));
+        let definition = compile(&external_definition(), &external_profile(&Value::Null));
         let mut run = KernelRun::start(
             &definition,
             json!({"key": "customer"}),
@@ -1270,7 +1274,7 @@ mod tests {
     #[test]
     fn run_enforces_pending_call_limit() {
         let definition = compile(
-            json!({
+            &json!({
                 "api_version": "1.0.0",
                 "workflow": {"id": "lookup", "entry": ["lookup-a", "lookup-b"]},
                 "nodes": [
@@ -1278,7 +1282,7 @@ mod tests {
                     {"id": "lookup-b", "operation": "app.lookup", "input": {"key": "b"}}
                 ]
             }),
-            &external_profile(Value::Null),
+            &external_profile(&Value::Null),
         );
         let mut options = RunOptions::new("exec-pending-limit", now());
         options.limits.max_pending_calls = 1;
@@ -1294,7 +1298,7 @@ mod tests {
     #[test]
     fn pending_calls_keep_the_planner_ready_order() {
         let definition = compile(
-            json!({
+            &json!({
                 "api_version": "1.0.0",
                 "workflow": {
                     "id": "parallel-lookup",
@@ -1306,7 +1310,7 @@ mod tests {
                     {"id": "lookup-a", "operation": "app.lookup", "input": {"key": "a"}}
                 ]
             }),
-            &external_profile(Value::Null),
+            &external_profile(&Value::Null),
         );
         let mut run =
             KernelRun::start(&definition, json!({}), RunOptions::new("exec-order", now()))
@@ -1346,7 +1350,7 @@ mod tests {
         ));
 
         let definition = compile(
-            json!({
+            &json!({
                 "api_version": "1.0.0",
                 "workflow": {"id": "large-expression", "entry": ["map"], "response_node": "map"},
                 "nodes": [{"id": "map", "operation": "mapping", "input": {"value": "x".repeat(1_048_576)}}]
@@ -1368,8 +1372,8 @@ mod tests {
 
     #[test]
     fn cancellation_invalidates_outstanding_results_idempotently() {
-        let profile = external_profile(Value::Null);
-        let definition = compile(external_definition(), &profile);
+        let profile = external_profile(&Value::Null);
+        let definition = compile(&external_definition(), &profile);
         let mut run = KernelRun::start(
             &definition,
             json!({"key": "customer"}),
@@ -1427,8 +1431,8 @@ mod tests {
 
     #[test]
     fn convenience_runner_requires_and_executes_registered_handlers() {
-        let profile = external_profile(Value::Null);
-        let definition = compile(external_definition(), &profile);
+        let profile = external_profile(&Value::Null);
+        let definition = compile(&external_definition(), &profile);
         let missing = HandlerRegistry::default();
         let missing_result = block_on(run_to_completion(
             &definition,
@@ -1462,8 +1466,8 @@ mod tests {
 
     #[test]
     fn convenience_runner_preserves_a_typed_handler_failure() {
-        let profile = external_profile(Value::Null);
-        let definition = compile(external_definition(), &profile);
+        let profile = external_profile(&Value::Null);
+        let definition = compile(&external_definition(), &profile);
         let mut handlers = HandlerRegistry::default();
         handlers
             .register("app.lookup", FailingHandler)
@@ -1487,8 +1491,8 @@ mod tests {
 
     #[test]
     fn convenience_runner_cancellation_drops_active_handler_work() {
-        let profile = external_profile(Value::Null);
-        let definition = compile(external_definition(), &profile);
+        let profile = external_profile(&Value::Null);
+        let definition = compile(&external_definition(), &profile);
         let mut handlers = HandlerRegistry::default();
         handlers
             .register("app.lookup", CancellingHandler)

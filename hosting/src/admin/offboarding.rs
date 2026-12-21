@@ -337,7 +337,7 @@ impl HostAdminCommands {
                         .export_execution(&context, &execution.execution)
                         .await?;
                 }
-                cursor = Self::next_offboarding_cursor(cursor, page.next_cursor)?;
+                cursor = Self::next_offboarding_cursor(cursor.as_ref(), page.next_cursor)?;
                 if cursor.is_none() {
                     break;
                 }
@@ -442,7 +442,7 @@ impl HostAdminCommands {
                     }
                 }
             }
-            cursor = Self::next_offboarding_cursor(cursor, page.next_cursor)?;
+            cursor = Self::next_offboarding_cursor(cursor.as_ref(), page.next_cursor)?;
             if cursor.is_none() {
                 break;
             }
@@ -466,10 +466,10 @@ impl HostAdminCommands {
     }
 
     fn next_offboarding_cursor(
-        cursor: Option<ExecutionScanCursor>,
+        cursor: Option<&ExecutionScanCursor>,
         next_cursor: Option<ExecutionScanCursor>,
     ) -> Result<Option<ExecutionScanCursor>, CoreError> {
-        if cursor.as_ref() == next_cursor.as_ref() && next_cursor.is_some() {
+        if cursor == next_cursor.as_ref() && next_cursor.is_some() {
             return Err(CoreError::Store {
                 reason: "organization execution scan did not advance".into(),
             });

@@ -697,7 +697,7 @@ impl ExprPlan {
                     }
                     let descriptor = OperatorCatalog::lookup(operator).ok_or_else(|| {
                         ExprError::UnknownOperator {
-                            operator: operator.to_string(),
+                            operator: operator.clone(),
                         }
                     })?;
                     ExprPlan::validate_operator_shape(descriptor.id, argument)?;

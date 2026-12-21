@@ -47,7 +47,7 @@ fn kernel_application_functions_validate_and_preserve_stable_failures() {
     let profile = KernelProfile::v1()
         .with_function("app.double", "1", 1, |args| Ok(args[0].clone()))
         .expect("register app.double");
-    let wrong_version = function_document("app.double", "2", 1, vec![json!(21)]);
+    let wrong_version = function_document("app.double", "2", 1, &[json!(21)]);
     let wrong_version = serde_json::to_vec(&wrong_version).expect("workflow JSON");
     let error = match KernelDefinition::compile(&wrong_version, &profile) {
         Err(error) => error,
@@ -58,7 +58,7 @@ fn kernel_application_functions_validate_and_preserve_stable_failures() {
         "FLEKTOR.EXPR.FUNCTION_UNREGISTERED"
     );
 
-    let wrong_arity = function_document("app.double", "1", 1, Vec::new());
+    let wrong_arity = function_document("app.double", "1", 1, &Vec::new());
     let wrong_arity = serde_json::to_vec(&wrong_arity).expect("workflow JSON");
     let error = match KernelDefinition::compile(&wrong_arity, &profile) {
         Err(error) => error,
@@ -71,7 +71,7 @@ fn kernel_application_functions_validate_and_preserve_stable_failures() {
             Err(FunctionFailure::new("APP.TEST.FAILED"))
         })
         .expect("register app.fail");
-    let failure_document = function_document("app.fail", "1", 0, Vec::new());
+    let failure_document = function_document("app.fail", "1", 0, &Vec::new());
     let failure_document = serde_json::to_vec(&failure_document).expect("workflow JSON");
     let definition =
         KernelDefinition::compile(&failure_document, &failure_profile).expect("compile app.fail");
@@ -92,7 +92,7 @@ fn kernel_application_function_results_obey_expression_byte_limits() {
             Ok(Value::String("x".repeat(300 * 1024)))
         })
         .expect("register app.large");
-    let document = function_document("app.large", "1", 0, Vec::new());
+    let document = function_document("app.large", "1", 0, &Vec::new());
     let document = serde_json::to_vec(&document).expect("workflow JSON");
     let definition = KernelDefinition::compile(&document, &profile).expect("compile app.large");
     let mut run = KernelRun::start(
@@ -234,7 +234,7 @@ fn compile_result(case: &Value) -> Result<KernelDefinition, KernelError> {
     KernelDefinition::compile(&bytes, &profile)
 }
 
-fn function_document(name: &str, version: &str, args: u8, call_args: Vec<Value>) -> Value {
+fn function_document(name: &str, version: &str, args: u8, call_args: &[Value]) -> Value {
     json!({
         "api_version": "1.0.0",
         "workflow": {

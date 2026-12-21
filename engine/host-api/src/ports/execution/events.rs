@@ -225,6 +225,10 @@ fn default_event_buffer_ttl_ms() -> u64 {
     30_000
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "Serde skip_serializing_if callbacks require a reference"
+)]
 fn is_default_event_buffer_ttl_ms(value: &u64) -> bool {
     *value == default_event_buffer_ttl_ms()
 }

@@ -231,7 +231,7 @@ impl AuthoringWorkflow {
         if self.nodes.len() > limits.max_nodes {
             diagnostics.push(Self::limit_diagnostic(
                 "too_many_nodes",
-                LimitViolation::new("too_many_nodes", self.nodes.len(), limits.max_nodes),
+                &LimitViolation::new("too_many_nodes", self.nodes.len(), limits.max_nodes),
             ));
         }
         let mut node_ids = BTreeSet::new();
@@ -634,10 +634,7 @@ impl AuthoringWorkflow {
                 {
                     continue;
                 }
-                if defaults_by_failed_source
-                    .insert(source.clone(), index)
-                    .is_some()
-                {
+                if defaults_by_failed_source.insert(source, index).is_some() {
                     diagnostics.push(AuthoringDiagnostic::new(
                         "duplicate_failure_edge_default",
                         format!("{path}.error"),
@@ -660,7 +657,7 @@ impl AuthoringWorkflow {
         if expanded_edges > max_edges {
             diagnostics.push(Self::limit_diagnostic(
                 "too_many_edges",
-                LimitViolation::new("too_many_edges", expanded_edges, max_edges),
+                &LimitViolation::new("too_many_edges", expanded_edges, max_edges),
             ));
         }
 
@@ -751,7 +748,7 @@ impl AuthoringWorkflow {
         }
     }
 
-    pub(super) fn limit_diagnostic(code: &str, violation: LimitViolation) -> AuthoringDiagnostic {
+    pub(super) fn limit_diagnostic(code: &str, violation: &LimitViolation) -> AuthoringDiagnostic {
         let mut diagnostic = AuthoringDiagnostic::new(code, "$");
         diagnostic.actual = Some(violation.measured.to_string());
         diagnostic.reference = Some(format!("Maximum supported value: {}.", violation.maximum));

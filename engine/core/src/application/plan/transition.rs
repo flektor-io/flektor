@@ -252,12 +252,12 @@ mod tests {
     use chrono::{DateTime, Utc};
     use serde_json::{Value, json};
 
-    fn ir(value: Value) -> WorkflowDocument {
+    fn ir(value: &Value) -> WorkflowDocument {
         fixture_ir(value)
     }
 
     fn kernel() -> TransitionKernel {
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -315,7 +315,7 @@ mod tests {
     }
 
     fn compensable_kernel() -> TransitionKernel {
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -550,7 +550,7 @@ mod tests {
     #[test]
     fn the_transition_time_governs_the_entries_the_reducer_derives() {
         // Arrange
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -690,7 +690,7 @@ mod tests {
                     })
                 })
                 .collect::<Vec<_>>();
-            ir(json!({
+            ir(&json!({
                 "event_schema": {"type": "object"},
                 "workflow": {"id": "chain", "entry": ["step0"]},
                 "nodes": nodes,
@@ -711,7 +711,7 @@ mod tests {
             let entry = (0..n)
                 .map(|index| format!("step{index}"))
                 .collect::<Vec<_>>();
-            ir(json!({
+            ir(&json!({
                 "event_schema": {"type": "object"},
                 "workflow": {"id": "fan", "entry": entry},
                 "nodes": nodes
@@ -813,12 +813,11 @@ mod tests {
                 let transitions = drive(input.0, input.1);
                 // Assert
                 for transition in transitions {
-                    let finished = transition
+
+                    prop_assert_eq!(transition
                         .timeline_delta
                         .iter()
-                        .filter(|entry| entry.kind == EventKind::NodeFinished)
-                        .collect::<Vec<_>>();
-                    prop_assert_eq!(finished.len(), 1);
+                        .filter(|entry| entry.kind == EventKind::NodeFinished).count(), 1);
                 }
             }
 

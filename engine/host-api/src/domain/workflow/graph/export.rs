@@ -56,7 +56,7 @@ impl WorkflowDocument {
         output: &mut W,
         options: &ExportOptions,
     ) -> FmtResult {
-        let graph = ExportGraph::new(self, options);
+        let graph = ExportGraph::new(self, *options);
         write!(output, "flowchart ")?;
         write!(
             output,
@@ -116,7 +116,7 @@ impl WorkflowDocument {
     }
 
     pub fn write_dot_with<W: Write>(&self, output: &mut W, options: &ExportOptions) -> FmtResult {
-        let graph = ExportGraph::new(self, options);
+        let graph = ExportGraph::new(self, *options);
         writeln!(output, "digraph workflow {{")?;
         writeln!(
             output,
@@ -194,7 +194,7 @@ struct ExportGraph {
 }
 
 impl ExportGraph {
-    fn new(document: &WorkflowDocument, options: &ExportOptions) -> Self {
+    fn new(document: &WorkflowDocument, options: ExportOptions) -> Self {
         let mut graph = Self {
             nodes: Vec::new(),
             joins: Vec::new(),
@@ -370,7 +370,7 @@ impl ExportOptions {
         attributes
     }
 
-    fn node_label(node: &NodeDefinition, options: &ExportOptions) -> String {
+    fn node_label(node: &NodeDefinition, options: ExportOptions) -> String {
         let mut label = format!("{}\\n{}", node.id, node.operation);
         if options.show_retries
             && let Some(retries) = &node.policies.retries
@@ -422,7 +422,7 @@ mod tests {
     use std::fmt::Result as FmtResult;
 
     fn document(json: &str) -> WorkflowDocument {
-        WorkflowDocument::from_test_value(serde_json::from_str(json).expect("json"))
+        WorkflowDocument::from_test_value(&serde_json::from_str(json).expect("json"))
     }
 
     fn linear() -> WorkflowDocument {
@@ -808,7 +808,7 @@ mod tests {
     #[test]
     fn labels_are_escaped_for_each_format() {
         // Arrange
-        let document = WorkflowDocument::from_test_value(serde_json::json!({
+        let document = WorkflowDocument::from_test_value(&serde_json::json!({
             "workflow": {"id": "orders", "entry": ["quote\"pipe|node"]},
             "nodes": [{"id": "quote\"pipe|node", "operation": "mapping"}]
         }));

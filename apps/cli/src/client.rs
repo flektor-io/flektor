@@ -84,7 +84,7 @@ impl ControlClientError {
         }
     }
 
-    fn rpc(operation: &'static str, source: Status) -> Self {
+    fn rpc(operation: &'static str, source: &Status) -> Self {
         Self::Rpc {
             failure: Box::new(HostRpcFailure::from_status(operation, source)),
         }
@@ -92,7 +92,7 @@ impl ControlClientError {
 
     fn rpc_with_receipt_query(
         operation: &'static str,
-        source: Status,
+        source: &Status,
         receipt_query: String,
     ) -> Self {
         Self::Rpc {
@@ -145,19 +145,19 @@ impl ControlClient {
                 scope: Some(scope.clone()),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.GetInfo", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.GetInfo", &error))?
             .into_inner();
         let capabilities = self
             .engine
             .capabilities(self.request(CapabilitiesRequest {})?)
             .await
-            .map_err(|error| ControlClientError::rpc("EngineService.Capabilities", error))?
+            .map_err(|error| ControlClientError::rpc("EngineService.Capabilities", &error))?
             .into_inner();
         let health = self
             .engine
             .health(self.request(HealthRequest {})?)
             .await
-            .map_err(|error| ControlClientError::rpc("EngineService.Health", error))?
+            .map_err(|error| ControlClientError::rpc("EngineService.Health", &error))?
             .into_inner();
         let host_status = self.host_status(scope).await?;
         Ok(json!({
@@ -187,7 +187,7 @@ impl ControlClient {
             .control
             .get_host_status(self.request(pb::GetHostStatusRequest { scope: Some(scope) })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.GetHostStatus", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.GetHostStatus", &error))?
             .into_inner();
         to_json(response)
     }
@@ -202,7 +202,7 @@ impl ControlClient {
                 self.request(pb::GetEffectiveConfigRequest { scope: Some(scope) })?,
             )
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.GetEffectiveConfig", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.GetEffectiveConfig", &error))?
             .into_inner();
         let entries = response
             .entries
@@ -267,7 +267,7 @@ impl ControlClient {
                 cursor,
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.QueryExecutions", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.QueryExecutions", &error))?
             .into_inner();
         let value = to_json(response)?;
         Self::warn_visibility_lag(&value);
@@ -301,7 +301,7 @@ impl ControlClient {
                     cursor,
                 })?)
                 .await
-                .map_err(|error| ControlClientError::rpc("ControlService.QueryExecutions", error))?
+                .map_err(|error| ControlClientError::rpc("ControlService.QueryExecutions", &error))?
                 .into_inner();
             let next_cursor = response.next_cursor;
             for execution in response.executions {
@@ -366,7 +366,7 @@ impl ControlClient {
                 }),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.CountExecutions", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.CountExecutions", &error))?
             .into_inner();
         let value = to_json(response)?;
         Self::warn_visibility_lag(&value);
@@ -392,7 +392,7 @@ impl ControlClient {
                 command_id: Some(command_id),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.PreviewBatch", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.PreviewBatch", &error))?
             .into_inner();
         to_json(response)
     }
@@ -417,7 +417,7 @@ impl ControlClient {
             .map_err(|error| {
                 ControlClientError::rpc_with_receipt_query(
                     "ControlService.ApplyBatch",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
@@ -443,7 +443,7 @@ impl ControlClient {
                 command_id: command_id.unwrap_or_default(),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.GetBatch", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.GetBatch", &error))?
             .into_inner();
         to_json(response)
     }
@@ -473,7 +473,7 @@ impl ControlClient {
             BatchControlAction::Resume => self.control.resume_batch(request).await,
             BatchControlAction::Cancel => self.control.cancel_batch(request).await,
         }
-        .map_err(|error| ControlClientError::rpc_with_receipt_query(operation, error, query))?
+        .map_err(|error| ControlClientError::rpc_with_receipt_query(operation, &error, query))?
         .into_inner();
         to_json(response)
     }
@@ -494,7 +494,7 @@ impl ControlClient {
                 transform_digest,
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.PlanMigration", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.PlanMigration", &error))?
             .into_inner();
         to_json(response)
     }
@@ -516,7 +516,7 @@ impl ControlClient {
             .map_err(|error| {
                 ControlClientError::rpc_with_receipt_query(
                     "ControlService.ApplyMigration",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
@@ -550,7 +550,7 @@ impl ControlClient {
             .map_err(|error| {
                 ControlClientError::rpc_with_receipt_query(
                     "ControlService.RepinExecution",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
@@ -581,7 +581,7 @@ impl ControlClient {
                 command_id: String::new(),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.GetMigrationReceipt", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.GetMigrationReceipt", &error))?
             .into_inner();
         to_json(response)
     }
@@ -601,7 +601,7 @@ impl ControlClient {
                 command_id,
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.GetMigrationReceipt", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.GetMigrationReceipt", &error))?
             .into_inner();
         to_json(response)
     }
@@ -618,7 +618,7 @@ impl ControlClient {
                 schedule_id,
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.GetSchedule", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.GetSchedule", &error))?
             .into_inner();
         to_json(response)
     }
@@ -639,7 +639,7 @@ impl ControlClient {
                 status,
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.ListSchedules", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.ListSchedules", &error))?
             .into_inner();
         to_json(response)
     }
@@ -670,7 +670,7 @@ impl ControlClient {
             .map_err(|error| {
                 ControlClientError::rpc_with_receipt_query(
                     "ControlService.CreateSchedule",
-                    error,
+                    &error,
                     Self::schedule_receipt_query(
                         &output_schedule_id,
                         &output_command_id,
@@ -680,10 +680,10 @@ impl ControlClient {
             })?
             .into_inner();
         Ok(Self::schedule_mutation_output(
-            output_scope,
+            &output_scope,
             None,
-            output_command_id,
-            to_json(response)?,
+            &output_command_id,
+            &to_json(response)?,
         ))
     }
 
@@ -709,7 +709,7 @@ impl ControlClient {
             .map_err(|error| {
                 ControlClientError::rpc_with_receipt_query(
                     "ControlService.UpdateSchedule",
-                    error,
+                    &error,
                     Self::schedule_receipt_query(
                         &output_schedule_id,
                         &output_command_id,
@@ -719,10 +719,10 @@ impl ControlClient {
             })?
             .into_inner();
         Ok(Self::schedule_mutation_output(
-            output_scope,
+            &output_scope,
             Some(options.expected_revision),
-            output_command_id,
-            to_json(response)?,
+            &output_command_id,
+            &to_json(response)?,
         ))
     }
 
@@ -763,7 +763,7 @@ impl ControlClient {
             };
             ControlClientError::rpc_with_receipt_query(
                 operation,
-                error,
+                &error,
                 Self::schedule_receipt_query(
                     &output_schedule_id,
                     &output_command_id,
@@ -773,10 +773,10 @@ impl ControlClient {
         })?
         .into_inner();
         Ok(Self::schedule_mutation_output(
-            output_scope,
+            &output_scope,
             Some(expected_revision),
-            output_command_id,
-            to_json(response)?,
+            &output_command_id,
+            &to_json(response)?,
         ))
     }
 
@@ -804,7 +804,7 @@ impl ControlClient {
             .map_err(|error| {
                 ControlClientError::rpc_with_receipt_query(
                     "ControlService.TriggerSchedule",
-                    error,
+                    &error,
                     Self::schedule_receipt_query(
                         &output_schedule_id,
                         &output_command_id,
@@ -814,10 +814,10 @@ impl ControlClient {
             })?
             .into_inner();
         Ok(Self::schedule_mutation_output(
-            output_scope,
+            &output_scope,
             Some(expected_revision),
-            output_command_id,
-            to_json(response)?,
+            &output_command_id,
+            &to_json(response)?,
         ))
     }
 
@@ -853,7 +853,7 @@ impl ControlClient {
             .map_err(|error| {
                 ControlClientError::rpc_with_receipt_query(
                     "ControlService.BackfillSchedule",
-                    error,
+                    &error,
                     Self::schedule_receipt_query(
                         &output_schedule_id,
                         &output_command_id,
@@ -863,10 +863,10 @@ impl ControlClient {
             })?
             .into_inner();
         Ok(Self::schedule_mutation_output(
-            output_scope,
+            &output_scope,
             Some(expected_revision),
-            output_command_id,
-            to_json(response)?,
+            &output_command_id,
+            &to_json(response)?,
         ))
     }
 
@@ -886,7 +886,7 @@ impl ControlClient {
                 receipt_kind: receipt_kind as i32,
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.GetScheduleReceipt", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.GetScheduleReceipt", &error))?
             .into_inner();
         to_json(response)
     }
@@ -926,7 +926,7 @@ impl ControlClient {
                 }),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.GetExecution", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.GetExecution", &error))?
             .into_inner();
         to_json(response)
     }
@@ -943,7 +943,7 @@ impl ControlClient {
                 execution: Some(execution),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.GetExecutionTrace", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.GetExecutionTrace", &error))?
             .into_inner();
         serde_json::from_str(&response.trace_json)
             .map_err(|error| ControlClientError::Serialization(error.to_string()))
@@ -963,7 +963,7 @@ impl ControlClient {
                 node_id: node_id.unwrap_or_default(),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.ExplainReadiness", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.ExplainReadiness", &error))?
             .into_inner();
         serde_json::from_str(&response.readiness_json)
             .map_err(|error| ControlClientError::Serialization(error.to_string()))
@@ -987,7 +987,7 @@ impl ControlClient {
                 command_id,
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.SetCapture", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.SetCapture", &error))?
             .into_inner();
         to_json(response)
     }
@@ -1005,7 +1005,7 @@ impl ControlClient {
                 execution: Some(execution.clone()),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.GetExecution", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.GetExecution", &error))?
             .into_inner();
         let view: Value = serde_json::from_slice(&detail.redacted_view_json)
             .map_err(|error| ControlClientError::Serialization(error.to_string()))?;
@@ -1091,7 +1091,7 @@ impl ControlClient {
                 event_kinds: Vec::new(),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.ListTimeline", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.ListTimeline", &error))?
             .into_inner();
         if reverse {
             response.entries.reverse();
@@ -1119,13 +1119,13 @@ impl ControlClient {
                 event_kinds: Vec::new(),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.WatchExecution", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.WatchExecution", &error))?
             .into_inner();
         let mut events = Vec::new();
         while let Some(event) = stream
             .message()
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.WatchExecution", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.WatchExecution", &error))?
         {
             events.push(to_json(event)?);
         }
@@ -1147,7 +1147,7 @@ impl ControlClient {
             })?)
             .await
             .map_err(|error| {
-                ControlClientError::rpc("ControlService.ValidateGraphWorkflow", error)
+                ControlClientError::rpc("ControlService.ValidateGraphWorkflow", &error)
             })?
             .into_inner();
         to_json(response)
@@ -1171,9 +1171,9 @@ impl ControlClient {
                 up_to_sequence,
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.PreviewReset", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.PreviewReset", &error))?
             .into_inner();
-        preview_result(decode_json(&response.preview_json)?, up_to_sequence)
+        preview_result(&decode_json(&response.preview_json)?, up_to_sequence)
     }
 
     pub async fn reset_to_point(
@@ -1201,7 +1201,7 @@ impl ControlClient {
             .map_err(|error| {
                 ControlClientError::rpc_with_receipt_query(
                     "ControlService.ResetToPoint",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
@@ -1232,9 +1232,9 @@ impl ControlClient {
                 target_version: target_version.unwrap_or_default(),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.PreviewRestart", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.PreviewRestart", &error))?
             .into_inner();
-        preview_result(decode_json(&response.preview_json)?, up_to_sequence)
+        preview_result(&decode_json(&response.preview_json)?, up_to_sequence)
     }
 
     pub async fn restart_as_new(
@@ -1262,7 +1262,7 @@ impl ControlClient {
             .map_err(|error| {
                 ControlClientError::rpc_with_receipt_query(
                     "ControlService.RestartAsNew",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
@@ -1282,7 +1282,7 @@ impl ControlClient {
                 execution: Some(execution),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.ExportReplay", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.ExportReplay", &error))?
             .into_inner();
         Ok(json!({
             "replay": decode_json(&response.replay_json)?,
@@ -1311,7 +1311,7 @@ impl ControlClient {
                 occurred_at: occurred_at.unwrap_or_default(),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.PublishEvent", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.PublishEvent", &error))?
             .into_inner();
         to_json(response)
     }
@@ -1329,7 +1329,7 @@ impl ControlClient {
             })?)
             .await
             .map_err(|error| {
-                ControlClientError::rpc("ControlService.GetPendingExecutionStatus", error)
+                ControlClientError::rpc("ControlService.GetPendingExecutionStatus", &error)
             })?
             .into_inner();
         to_json(response)
@@ -1356,7 +1356,7 @@ impl ControlClient {
                     idempotency_key.unwrap_or_else(|| format!("hold-{}", Uuid::new_v4())),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.HoldPendingGate", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.HoldPendingGate", &error))?
             .into_inner();
         to_json(response)
     }
@@ -1380,7 +1380,7 @@ impl ControlClient {
                     idempotency_key.unwrap_or_else(|| format!("release-{}", Uuid::new_v4())),
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.ReleasePendingGate", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.ReleasePendingGate", &error))?
             .into_inner();
         to_json(response)
     }
@@ -1393,7 +1393,7 @@ impl ControlClient {
             .control
             .start_node_test(self.request(request)?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.StartNodeTest", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.StartNodeTest", &error))?
             .into_inner();
         to_json(response)
     }
@@ -1426,7 +1426,7 @@ impl ControlClient {
             .map_err(|error| {
                 ControlClientError::rpc_with_receipt_query(
                     "ControlService.SubmitControl",
-                    error,
+                    &error,
                     receipt_query,
                 )
             })?
@@ -1452,7 +1452,7 @@ impl ControlClient {
                 command_id,
             })?)
             .await
-            .map_err(|error| ControlClientError::rpc("ControlService.GetControlReceipt", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.GetControlReceipt", &error))?
             .into_inner();
         to_json(response)
     }
@@ -1484,7 +1484,7 @@ impl ControlClient {
             })?)
             .await
             .map_err(|error| {
-                ControlClientError::rpc("ControlService.RegisterGraphWorkflow", error)
+                ControlClientError::rpc("ControlService.RegisterGraphWorkflow", &error)
             })?
             .into_inner();
         to_json(response)
@@ -1518,7 +1518,7 @@ impl ControlClient {
                     source_ref_json: Vec::new(),
                 })?)
                 .await
-                .map_err(|error| ControlClientError::rpc("CodeService.RegisterWorkflow", error))?
+                .map_err(|error| ControlClientError::rpc("CodeService.RegisterWorkflow", &error))?
                 .into_inner();
             to_json(response)
         }
@@ -1590,7 +1590,7 @@ impl ControlClient {
                 .await
                 .map_err(|error| {
                     result_task.abort();
-                    ControlClientError::rpc("ControlService.StartExecution", error)
+                    ControlClientError::rpc("ControlService.StartExecution", &error)
                 })?
                 .into_inner();
         if response.execution.is_none() {
@@ -1600,7 +1600,7 @@ impl ControlClient {
         let terminal = result_task
             .await
             .map_err(|error| ControlClientError::ResultTask(error.to_string()))?
-            .map_err(|error| ControlClientError::rpc("ControlService.TakeExecutionResult", error))?
+            .map_err(|error| ControlClientError::rpc("ControlService.TakeExecutionResult", &error))?
             .into_inner();
         let result = if terminal.result_json.is_empty() {
             Value::Null
@@ -1642,10 +1642,10 @@ impl ControlClient {
     }
 
     fn schedule_mutation_output(
-        scope: pb::Scope,
+        scope: &pb::Scope,
         expected_revision: Option<u64>,
-        command_id: String,
-        receipt: Value,
+        command_id: &str,
+        receipt: &Value,
     ) -> Value {
         let observed_revision = receipt.get("revision").cloned().unwrap_or(Value::Null);
         let expected_revision = receipt
@@ -1685,7 +1685,7 @@ fn decode_json(bytes: &[u8]) -> Result<Value, ControlClientError> {
         .map_err(|error| ControlClientError::Serialization(error.to_string()))
 }
 
-fn preview_result(preview: Value, up_to_sequence: u64) -> Result<Value, ControlClientError> {
+fn preview_result(preview: &Value, up_to_sequence: u64) -> Result<Value, ControlClientError> {
     let mut result = serde_json::Map::new();
     result.insert("preview".into(), preview.clone());
     result.insert("upToSequence".into(), Value::from(up_to_sequence));
@@ -1749,7 +1749,7 @@ mod tests {
     #[test]
     fn preview_commit_fields_are_promoted_for_copy_paste() {
         let value = preview_result(
-            json!({
+            &json!({
                 "previewDigest": "sha256:abc",
                 "previewExpiresAt": "2030-01-01T00:00:00Z",
             }),

@@ -220,7 +220,7 @@ mod tests {
     use crate::semantic::catalog::{OPERATION_CATALOG_VERSION, OperationCatalog, OperationLimits};
     use serde_json::{Value, json};
 
-    fn descriptor(kind: &str, input_schema: Value, output_schema: Value) -> OperatorDescriptor {
+    fn descriptor(kind: &str, input_schema: &Value, output_schema: &Value) -> OperatorDescriptor {
         OperatorDescriptor {
             kind: kind.into(),
             schema_version: 1,
@@ -240,7 +240,7 @@ mod tests {
             registry
                 .register_catalog_with_factory(
                     CatalogEntry::new(
-                        descriptor(kind, input.clone(), output.clone()),
+                        descriptor(kind, input, output),
                         ImplementationState::Installed,
                     ),
                     Some(factory),

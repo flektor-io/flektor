@@ -157,7 +157,10 @@ impl flektor_capability_v1::capability_provider_service_server::CapabilityProvid
         request: Request<flektor_capability_v1::HealthRequest>,
     ) -> Result<Response<flektor_capability_v1::HealthResponse>, Status> {
         self.authenticate(&request)?;
-        self.provider.health().await.map_err(operator_status)?;
+        self.provider
+            .health()
+            .await
+            .map_err(|error| operator_status(&error))?;
         Ok(Response::new(flektor_capability_v1::HealthResponse {
             status: "healthy".into(),
             message: String::new(),
@@ -295,7 +298,7 @@ fn descriptor(value: &CapabilityDescriptor) -> flektor_capability_v1::Capability
     }
 }
 
-fn operator_status(error: OperatorError) -> Status {
+fn operator_status(error: &OperatorError) -> Status {
     let code = error.code.clone();
     let details = serde_json::to_vec(&error.details).unwrap_or_default();
     Status::failed_precondition(format!(

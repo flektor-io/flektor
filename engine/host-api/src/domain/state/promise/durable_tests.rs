@@ -624,7 +624,7 @@ fn the_token_digest_is_stable_and_prefixed() {
     let digest = token.digest();
 
     // Assert
-    assert_eq!(digest, token.clone().digest());
+    assert_eq!(digest, token.digest());
     assert!(digest.starts_with("sha256:"));
 }
 
@@ -901,7 +901,7 @@ fn a_pending_state_reports_its_waiters_and_can_hand_them_over() {
         waiters.push(waiter("a"));
     }
     let taken = state.take_waiters();
-    let terminal = PromiseState::Expired { expired_at: at(1) };
+    let mut terminal = PromiseState::Expired { expired_at: at(1) };
 
     // Assert
     assert_eq!(empty, 0);
@@ -910,7 +910,7 @@ fn a_pending_state_reports_its_waiters_and_can_hand_them_over() {
     assert!(!state.is_terminal());
     assert!(terminal.is_terminal());
     assert!(terminal.waiters().is_empty());
-    assert!(terminal.clone().take_waiters().is_empty());
+    assert!(terminal.take_waiters().is_empty());
 }
 
 #[test]

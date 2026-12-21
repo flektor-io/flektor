@@ -774,10 +774,10 @@ impl ComponentCommands {
                 return Err(Self::failure());
             }
         }
-        let jobs = registry_digests.into_iter().collect::<Vec<_>>();
+
         let project = project.clone();
         let cache_root = cache_root.to_path_buf();
-        stream::iter(jobs.into_iter().map(|(registry, digest)| {
+        stream::iter(registry_digests.into_iter().map(|(registry, digest)| {
             let project = project.clone();
             let cache_root = cache_root.clone();
             async move {
@@ -862,7 +862,8 @@ impl ComponentCommands {
             {
                 return Err(Self::failure());
             }
-            let artifacts = entry
+
+            let artifact = entry
                 .artifacts
                 .iter()
                 .filter(|artifact| {
@@ -871,9 +872,6 @@ impl ComponentCommands {
                             || (artifact.lane == PluginArtifactLane::Wasm
                                 && artifact.target_triple.is_none()))
                 })
-                .collect::<Vec<_>>();
-            let artifact = artifacts
-                .into_iter()
                 .find(|artifact| Self::artifact_matches_lock(artifact, package))
                 .ok_or_else(Self::failure)?;
             Self::validate_artifact_permissions(project, &artifact.permissions)?;
@@ -1264,6 +1262,10 @@ impl ComponentCommands {
         }
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
     fn plugin_error(error: PluginError) -> OperationError {
         match error {
             PluginError::Signature

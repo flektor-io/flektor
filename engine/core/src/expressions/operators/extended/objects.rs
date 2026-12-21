@@ -431,15 +431,7 @@ fn diff(left: &Value, right: &Value, budget: &EvaluationBudget) -> Result<Value,
     check_json_bounds(right, OperatorId::Diff, 0)?;
     let mut records = Vec::new();
     let mut bytes = 2usize;
-    diff_into(
-        left,
-        right,
-        String::new(),
-        &mut records,
-        &mut bytes,
-        budget,
-        0,
-    )?;
+    diff_into(left, right, "", &mut records, &mut bytes, budget, 0)?;
     let result = Value::Array(records);
     budget.ensure_output_size(&result)?;
     Ok(result)
@@ -448,7 +440,7 @@ fn diff(left: &Value, right: &Value, budget: &EvaluationBudget) -> Result<Value,
 fn diff_into(
     left: &Value,
     right: &Value,
-    path: String,
+    path: &str,
     output: &mut Vec<Value>,
     output_bytes: &mut usize,
     budget: &EvaluationBudget,
@@ -462,12 +454,12 @@ fn diff_into(
     }
     if let (Value::Object(left), Value::Object(right)) = (left, right) {
         for (key, value) in left {
-            let next_path = pointer_child(&path, key);
+            let next_path = pointer_child(path, key);
             match right.get(key) {
                 Some(other) => diff_into(
                     value,
                     other,
-                    next_path,
+                    &next_path,
                     output,
                     output_bytes,
                     budget,
@@ -485,7 +477,7 @@ fn diff_into(
             if !left.contains_key(key) {
                 budget.ensure_output_size(value)?;
                 push_diff_record(
-                    serde_json::json!({"op":"add","path":pointer_child(&path,key),"value":value}),
+                    serde_json::json!({"op":"add","path":pointer_child(path,key),"value":value}),
                     output,
                     output_bytes,
                     budget,

@@ -186,13 +186,13 @@ pub fn check_replay(
     )
     .map_err(|_| ReplayCheckError::MigrationUnavailable)?;
     let target_pins_resolved = !has_external_target_requirements(&target_definition)?;
-    let mut target_pins: ExecutionPins = planning_view.pins.clone();
+    let mut target_pins: ExecutionPins = planning_view.pins;
     target_pins.definition = Some(
         target_registration
             .binding()
             .map_err(|_| ReplayCheckError::InvalidTarget)?,
     );
-    target_pins.definition_provenance = Some(target_registration.artifact.provenance.clone());
+    target_pins.definition_provenance = Some(target_registration.artifact.provenance);
     let mut pin_blockers = Vec::new();
     if !target_pins_resolved {
         pin_blockers.push(MigrationBlocker {
@@ -338,7 +338,7 @@ mod tests {
                 source_scope,
                 view.definition.workflow.id.clone(),
                 Version::init(),
-                source_artifact.digest.clone(),
+                source_artifact.digest,
             )
             .expect("source binding"),
         );

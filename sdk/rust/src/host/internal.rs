@@ -718,7 +718,7 @@ impl HostServer {
         )
         .with_server_limits(self.control.server_limits())
         .with_contract_digest(CONTRACT_DIGEST)
-        .map_err(|error| HostServerError::ContractSetup(error.to_string()))?;
+        .map_err(HostServerError::ContractSetup)?;
         if let Some(worker_broker) = self.control.worker_broker() {
             engine_service = engine_service
                 .with_worker_admission(Arc::new(DirectWorkerAdmission::new("default")))
@@ -850,7 +850,7 @@ impl ControlShutdown<'_> {
             .control
             .shutdown(deadline.saturating_duration_since(TimeInstant::now()))
             .await
-            .map_err(|error| HostServerError::Shutdown(error.to_string()));
+            .map_err(HostServerError::Shutdown);
         if let Some(broker) = broker {
             broker.close_sessions().await;
         }
@@ -1706,7 +1706,7 @@ mod tests {
         };
         let explicit_non_loopback = HostServerOptions {
             probe_endpoints: Some(true),
-            ..non_loopback.clone()
+            ..non_loopback
         };
 
         // Act

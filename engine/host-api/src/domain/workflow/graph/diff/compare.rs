@@ -1448,7 +1448,7 @@ impl DefinitionDiff {
         let after_path = details.after_path.clone().unwrap_or_else(|| path.clone());
         DiffChange {
             change_type: kind.into(),
-            path: path.clone(),
+            path,
             message: details.message,
             compatibility: details.compatibility.into(),
             before: details

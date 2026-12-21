@@ -88,7 +88,7 @@ impl BuiltinRegistry {
             }
             let kind =
                 OperatorDescriptor::normalize_kind(&registration.descriptor.kind).into_owned();
-            registration.descriptor.kind = kind.clone();
+            registration.descriptor.kind.clone_from(&kind);
             if !OperatorDescriptor::is_control_primitive(&kind)
                 && !OperatorDescriptor::is_namespaced_kind(&kind)
             {
@@ -152,7 +152,7 @@ impl BuiltinRegistry {
         for mut registration in registrations {
             let kind =
                 OperatorDescriptor::normalize_kind(&registration.descriptor.kind).into_owned();
-            registration.descriptor.kind = kind.clone();
+            registration.descriptor.kind.clone_from(&kind);
             if !OperatorDescriptor::is_namespaced_kind(&kind) {
                 return Err(CoreError::Message {
                     message: format!("installed package operator \"{kind}\" must use a namespace"),
@@ -242,7 +242,7 @@ impl BuiltinRegistry {
         for mut registration in registration.operators {
             let kind =
                 OperatorDescriptor::normalize_kind(&registration.descriptor.kind).into_owned();
-            registration.descriptor.kind = kind.clone();
+            registration.descriptor.kind.clone_from(&kind);
             if !OperatorDescriptor::is_namespaced_kind(&kind) {
                 return Err(CoreError::Message {
                     message: format!("installed package operator \"{kind}\" must use a namespace"),
@@ -260,7 +260,7 @@ impl BuiltinRegistry {
         let mut metadata = Vec::with_capacity(catalog.len());
         for mut entry in catalog.drain(..) {
             let kind = OperatorDescriptor::normalize_kind(&entry.descriptor.kind).into_owned();
-            entry.descriptor.kind = kind.clone();
+            entry.descriptor.kind.clone_from(&kind);
             if !OperatorDescriptor::is_namespaced_kind(&kind) {
                 return Err(CoreError::Message {
                     message: format!("installed package operator \"{kind}\" must use a namespace"),
@@ -386,7 +386,7 @@ impl BuiltinRegistry {
             });
         }
         let kind = OperatorDescriptor::normalize_kind(&registration.descriptor.kind).into_owned();
-        registration.descriptor.kind = kind.clone();
+        registration.descriptor.kind.clone_from(&kind);
         if !OperatorDescriptor::is_control_primitive(&kind)
             && !OperatorDescriptor::is_namespaced_kind(&kind)
         {
@@ -450,7 +450,7 @@ impl BuiltinRegistry {
         let mut kinds = HashSet::with_capacity(entries.len());
         for mut entry in entries {
             let kind = OperatorDescriptor::normalize_kind(&entry.descriptor.kind).into_owned();
-            entry.descriptor.kind = kind.clone();
+            entry.descriptor.kind.clone_from(&kind);
             if !OperatorDescriptor::is_namespaced_kind(&kind) {
                 return Err(CoreError::Message {
                     message: format!("installed package operator \"{kind}\" must use a namespace"),
@@ -509,7 +509,7 @@ impl BuiltinRegistry {
             });
         }
         let kind = OperatorDescriptor::normalize_kind(&entry.descriptor.kind).into_owned();
-        entry.descriptor.kind = kind.clone();
+        entry.descriptor.kind.clone_from(&kind);
         if !OperatorDescriptor::is_control_primitive(&kind)
             && !OperatorDescriptor::is_namespaced_kind(&kind)
         {
@@ -560,7 +560,7 @@ impl BuiltinRegistry {
             });
         }
         let kind = OperatorDescriptor::normalize_kind(&registration.descriptor.kind).into_owned();
-        registration.descriptor.kind = kind.clone();
+        registration.descriptor.kind.clone_from(&kind);
         if !OperatorDescriptor::is_control_primitive(&kind)
             && !OperatorDescriptor::is_namespaced_kind(&kind)
         {

@@ -62,7 +62,7 @@ mod tests {
     use serde_json::json;
 
     fn registration() -> WorkflowRegistration {
-        let document = WorkflowDocument::from_test_value(json!({
+        let document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [{"id": "start", "operation": "mapping"}]
         }));
