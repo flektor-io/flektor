@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::contracts::ports::NodeRuntime;
@@ -108,7 +109,7 @@ async fn run_inline_node_outcome(
     raw: &Value,
     input: Value,
 ) -> Result<RunOutcome, String> {
-    let mut spec: NodeDefinition = serde_json::from_value(raw.clone())
+    let mut spec: NodeDefinition = NodeDefinition::deserialize(raw)
         .map_err(|_error| format!("invalid inline node: {error}", error = "<redacted>"))?;
     if let Value::Object(values) = input {
         spec.input = values;

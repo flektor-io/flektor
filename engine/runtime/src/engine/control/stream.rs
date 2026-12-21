@@ -82,10 +82,10 @@ impl Engine {
         parent_node: String,
         configuration: Value,
     ) -> Result<(), CoreError> {
-        let configuration: StreamConfiguration = serde_json::from_value(configuration.clone())
+        let configuration: StreamConfiguration = StreamConfiguration::deserialize(&configuration)
             .map_err(|_| CoreError::InvalidCommand {
-                reason: "invalid stream configuration".into(),
-            })?;
+            reason: "invalid stream configuration".into(),
+        })?;
         if configuration.schema_version != 1
             || control_id.trim().is_empty()
             || parent_node.trim().is_empty()
@@ -1111,7 +1111,7 @@ impl Engine {
                 reason: "committed stream window is missing its destination receipt".into(),
             })?;
         let window: StreamWindow =
-            serde_json::from_value(window_state.window.clone()).map_err(|_| {
+            StreamWindow::deserialize(&window_state.window).map_err(|_| {
                 CoreError::InvalidCommand {
                     reason: "invalid persisted stream window".into(),
                 }
@@ -1339,9 +1339,11 @@ impl Engine {
                         value: (),
                     });
                 }
-                let window: StreamWindow = serde_json::from_value(serialized_window.clone())
-                    .map_err(|_| CoreError::InvalidCommand {
-                        reason: "invalid stream window".into(),
+                let window: StreamWindow =
+                    StreamWindow::deserialize(&serialized_window).map_err(|_| {
+                        CoreError::InvalidCommand {
+                            reason: "invalid stream window".into(),
+                        }
                     })?;
                 let effective = parse_effective_limits(&stream_run.effective_limits)?;
                 if !stream_run.partitions.contains_key(&window.partition_id)
@@ -1633,7 +1635,7 @@ impl Engine {
         let configuration = parse_stream_configuration(&run.configuration)?;
         let effective = parse_effective_limits(&run.effective_limits)?;
         let window: StreamWindow =
-            serde_json::from_value(window_state.window.clone()).map_err(|_| {
+            StreamWindow::deserialize(&window_state.window).map_err(|_| {
                 CoreError::InvalidCommand {
                     reason: "invalid persisted stream window".into(),
                 }
@@ -2771,7 +2773,7 @@ fn consume_stream_rate_slot(
 
 fn parse_stream_configuration(value: &Value) -> Result<StreamConfiguration, CoreError> {
     let configuration: StreamConfiguration =
-        serde_json::from_value(value.clone()).map_err(|_| CoreError::InvalidCommand {
+        StreamConfiguration::deserialize(value).map_err(|_| CoreError::InvalidCommand {
             reason: "invalid persisted stream configuration".into(),
         })?;
     if configuration.schema_version != 1
@@ -2807,7 +2809,7 @@ fn stream_artifact_reference(endpoint: &StreamEndpoint) -> Result<ArtifactRef, C
 
 fn parse_effective_limits(value: &Value) -> Result<EffectiveStreamLimits, CoreError> {
     let limits: EffectiveStreamLimits =
-        serde_json::from_value(value.clone()).map_err(|_| CoreError::InvalidCommand {
+        EffectiveStreamLimits::deserialize(value).map_err(|_| CoreError::InvalidCommand {
             reason: "invalid persisted stream limits".into(),
         })?;
     StreamLimits {
@@ -3072,11 +3074,10 @@ fn contiguous_acknowledgements(run: &StreamRunState) -> Result<Vec<StreamAckCand
     let mut partitions =
         CollectionsBTreeMap::<String, Vec<(u64, String, String, StreamWindowStatus)>>::new();
     for (delivery_id, state) in &run.pending_windows {
-        let window: StreamWindow = serde_json::from_value(state.window.clone()).map_err(|_| {
-            CoreError::InvalidCommand {
+        let window: StreamWindow =
+            StreamWindow::deserialize(&state.window).map_err(|_| CoreError::InvalidCommand {
                 reason: "invalid persisted stream window".into(),
-            }
-        })?;
+            })?;
         partitions
             .entry(window.partition_id.clone())
             .or_default()

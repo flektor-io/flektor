@@ -625,7 +625,7 @@ impl<'a> ExecutionPinPlanner<'a> {
                     ),
                 })
             })?;
-            let asset: AssetRef = serde_json::from_value(raw_asset.clone()).map_err(|_error| {
+            let asset: AssetRef = AssetRef::deserialize(raw_asset).map_err(|_error| {
                 PinPlanningError::AssetUnavailable(CoreError::InvalidCommand {
                     reason: format!(
                         "invalid asset pin for operator {kind} during admission: {error}",

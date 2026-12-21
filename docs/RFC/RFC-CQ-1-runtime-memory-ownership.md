@@ -1,8 +1,9 @@
 # RFC CQ-1: Runtime memory ownership
 
-**Status:** in progress. WP0 and WP1 are recorded, WP1b is closed as not adopted, and WP2
-(`nodes`, `state`, and `variables`) is implemented; WP3 to WP6 are open. See
-[Measurements](#measurements).
+**Status:** in progress. WP0 and WP1 are recorded, WP1b is closed as not adopted, WP2
+(`nodes`, `state`, and `variables`) is implemented, and WP4's cloned-`Value` removals pass the
+runtime unit suite; its required B39 after measurement is pending. WP3 phases 1, 3, and 4 and WP5
+to WP6 remain open. See [Measurements](#measurements).
 
 **Owners:** `engine/host-api` (`ExecutionView`, identifier newtypes, error types), `engine/runtime`
 (commit loop, transition closures, control and stream commands), `hosting` (storage adapters that
@@ -45,7 +46,7 @@ field, or stable error code:
 | WP1b | Mutate the owned snapshot in other transition closures instead of cloning it (closed; not adopted) | no allocation reduction in the B39 gate workload | none (internal) |
 | WP2 | Copy-on-write `nodes`, `state`, and `variables` in `ExecutionView` (done) | store loads −57 % and end to end −13 % at 320 nodes; allocated bytes −2 % to −6 % (measured) | public type change (D1 accepted); serialization unchanged |
 | WP3 | `Arc<str>`-backed identifier newtypes | identifier clones stop allocating | medium: canonical forms, public API |
-| WP4 | Deserialize from `&Value` instead of a cloned `Value` | removes one tree copy per call site | none |
+| WP4 | Deserialize from `&Value` instead of a cloned `Value` | runtime implementation passes; B39 after measurement pending | none |
 | WP5 | Borrowing signatures and static error text in internal types | fewer allocations on read-only paths | low (internal only) |
 | WP6 | Native `async fn` in traits that are never used as `dyn` | removes one boxed future per call | low |
 
@@ -261,6 +262,13 @@ Continue with `InvocationId`, which is exercised by the B39 decision workload.
 Replace `serde_json::from_value(value.clone())` with `T::deserialize(&value)`, and replace
 `from_value(value)` with `T::deserialize(&value)` where the caller keeps using the value afterwards.
 Error mapping stays at the same call site, so error codes and messages do not change.
+
+Implementation: runtime production call sites now deserialize borrowed flow-control records,
+stream configuration and windows, control wake records, node definitions, asset pins, pending-gate
+records, simulation suites, and tenant operator allow-sets. The remaining `from_value(...clone())`
+matches under `engine/runtime/src` are test code. `cargo test --locked -p flektor-runtime --lib`
+passed 1,220 tests with one ignored. B39's after measurement is pending: the release benchmark
+build was stopped with about 20 GiB free, and no after measurement was collected.
 
 ### WP5: borrowing signatures and static error text
 

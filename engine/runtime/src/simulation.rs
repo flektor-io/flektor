@@ -231,7 +231,7 @@ where
         .filter(|value| !value.is_empty())
         .unwrap_or(SUITE_API_VERSION);
     if api_version == SIMULATION_SUITE_API_VERSION {
-        let typed: SimulationSuiteV2 = serde_json::from_value(suite.clone()).map_err(|_error| {
+        let typed: SimulationSuiteV2 = SimulationSuiteV2::deserialize(suite).map_err(|_error| {
             format!("invalid simulation suite v2: {error}", error = "<redacted>")
         })?;
         typed.validate().map_err(|error| error.to_string())?;

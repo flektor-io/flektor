@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio::sync::RwLock;
 
@@ -144,7 +145,7 @@ impl StateBackedTenantOperatorAuthorization {
         let entry = self.state.get(context, &scope, &key).await?;
         let operators = entry
             .as_ref()
-            .map(|entry| serde_json::from_value(entry.value.clone()))
+            .map(|entry| BTreeSet::<TenantOperatorGrant>::deserialize(&entry.value))
             .transpose()
             .map_err(|_error| CoreError::Store {
                 reason: "invalid tenant operator allow-set record".into(),

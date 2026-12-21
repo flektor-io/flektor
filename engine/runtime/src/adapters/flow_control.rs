@@ -152,7 +152,7 @@ impl StateBackedFlowControlStore {
             let current = self.state.get(context, &scope, &key).await?;
             let mut record = current
                 .as_ref()
-                .map(|entry| serde_json::from_value(entry.value.clone()))
+                .map(|entry| FlowControlRecord::deserialize(&entry.value))
                 .transpose()
                 .map_err(|_error| CoreError::Store {
                     reason: format!("invalid flow-control record: {error}", error = "<redacted>"),
@@ -245,7 +245,7 @@ impl StateBackedFlowControlStore {
             let Some(current) = current else {
                 return Ok(());
             };
-            let mut record: FlowControlRecord = serde_json::from_value(current.value.clone())
+            let mut record: FlowControlRecord = FlowControlRecord::deserialize(&current.value)
                 .map_err(|_error| CoreError::Store {
                     reason: format!("invalid flow-control record: {error}", error = "<redacted>"),
                 })?;
@@ -532,10 +532,13 @@ impl FlowControlStorePort for StateBackedFlowControlStore {
                 let Some(current) = entries.get(key) else {
                     continue;
                 };
-                let mut record: FlowControlRecord = serde_json::from_value(current.value.clone())
+                let mut record: FlowControlRecord = FlowControlRecord::deserialize(&current.value)
                     .map_err(|_error| CoreError::Store {
-                    reason: format!("invalid flow-control record: {error}", error = "<redacted>"),
-                })?;
+                        reason: format!(
+                            "invalid flow-control record: {error}",
+                            error = "<redacted>"
+                        ),
+                    })?;
                 let before = record.leases.len();
                 record.leases.retain(|_, value| value != &execution);
                 record.confirmed.retain(|id| record.leases.contains_key(id));
@@ -700,10 +703,13 @@ impl FlowControlStorePort for StateBackedFlowControlStore {
                 let Some(current) = entries.get(key) else {
                     continue;
                 };
-                let mut record: FlowControlRecord = serde_json::from_value(current.value.clone())
+                let mut record: FlowControlRecord = FlowControlRecord::deserialize(&current.value)
                     .map_err(|_error| CoreError::Store {
-                    reason: format!("invalid flow-control record: {error}", error = "<redacted>"),
-                })?;
+                        reason: format!(
+                            "invalid flow-control record: {error}",
+                            error = "<redacted>"
+                        ),
+                    })?;
                 let Some(pending) = record.debounce.clone() else {
                     continue;
                 };

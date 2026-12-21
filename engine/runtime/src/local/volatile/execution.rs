@@ -1,3 +1,5 @@
+use serde::Deserialize;
+
 #[cfg(any(test, feature = "testing"))]
 use super::super::fault_injection::FaultInjector;
 use super::*;
@@ -600,8 +602,8 @@ impl VolatileExecutionStore {
         else {
             return Ok(None);
         };
-        let record: PendingGateCommandRecord =
-            serde_json::from_value(record.clone()).map_err(|error| CoreError::Store {
+        let record: PendingGateCommandRecord = PendingGateCommandRecord::deserialize(record)
+            .map_err(|error| CoreError::Store {
                 reason: error.to_string(),
             })?;
         if record.kind != kind || record.gate_id != gate_id {

@@ -1,3 +1,5 @@
+use serde::Deserialize;
+
 use crate::contracts::ports::{QueueControlReceipt, QueueControlRequest};
 use crate::domain::context::{InvocationId, TransitionId};
 use crate::domain::error::{ErrorCode, FailureBehavior, NodeFailure};
@@ -1306,7 +1308,7 @@ pub(crate) fn control_wake_for(job: &Job, payload: &WakePayload) -> Option<Contr
         job.node
             .input
             .get("__flektor_control_wake")
-            .and_then(|value| serde_json::from_value(value.clone()).ok())
+            .and_then(|value| ControlWake::deserialize(value).ok())
     })
 }
 
@@ -1397,7 +1399,7 @@ pub(crate) fn prepare_cancelled_try_job(
 }
 
 fn parse_control_node(raw: &Value) -> Result<NodeDefinition, CoreError> {
-    serde_json::from_value(raw.clone()).map_err(|_error| CoreError::Message {
+    NodeDefinition::deserialize(raw).map_err(|_error| CoreError::Message {
         message: format!("invalid TRY control step: {error}", error = "<redacted>"),
     })
 }
