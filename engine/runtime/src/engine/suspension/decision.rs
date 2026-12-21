@@ -150,18 +150,18 @@ fn debug_metadata(job: &Job, attempt: &AttemptResult) -> Value {
     })
 }
 
-fn stale_suspension_outcome(
-    current: ExecutionView,
-    job: &Job,
-    schedule_meta: &Value,
-) -> TxnOutcome<bool> {
-    let subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
-    let registered = subs
-        .active_for(&job.node.id)
-        .map(|entry| entry.registration.clone());
-    TxnOutcome::Noop {
-        snapshot: Box::new(current),
-        value: !same_registration(registered.as_ref(), schedule_meta, &job.registration_key()),
+impl Engine {
+    fn stale_suspension_outcome(
+        current: ExecutionView,
+        job: &Job,
+        schedule_meta: &Value,
+    ) -> TxnOutcome<bool> {
+        let subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+        let registered = subs
+            .active_for(&job.node.id)
+            .map(|entry| entry.registration.clone());
+        let stale = !same_registration(registered.as_ref(), schedule_meta, &job.registration_key());
+        TxnOutcome::noop(current, stale)
     }
 }
 
@@ -210,7 +210,11 @@ impl Engine {
                 let variables = variables_for_update.clone();
                 async move {
                     if !job.is_current_in(&current) {
-                        return Ok(stale_suspension_outcome(current, &job, &schedule_meta));
+                        return Ok(Self::stale_suspension_outcome(
+                            current,
+                            &job,
+                            &schedule_meta,
+                        ));
                     }
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
@@ -361,7 +365,11 @@ impl Engine {
                 let repeat_state = repeat_state_for_update.clone();
                 async move {
                     if !job.is_current_in(&current) {
-                        return Ok(stale_suspension_outcome(current, &job, &schedule_meta));
+                        return Ok(Self::stale_suspension_outcome(
+                            current,
+                            &job,
+                            &schedule_meta,
+                        ));
                     }
                     let current = self
                         .materialize_owned_view_outputs(context, current)
@@ -538,7 +546,11 @@ impl Engine {
                 let attempt = attempt_for_update.clone();
                 async move {
                     if !job.is_current_in(&current) {
-                        return Ok(stale_suspension_outcome(current, &job, &schedule_meta));
+                        return Ok(Self::stale_suspension_outcome(
+                            current,
+                            &job,
+                            &schedule_meta,
+                        ));
                     }
                     let current = self
                         .materialize_owned_view_outputs(context, current)
@@ -955,7 +967,7 @@ impl Engine {
         let timed_out =
             !matches!(request, SuspendRequest::Retry { .. }) && node_timeout < *duration;
         let wake_duration = if timed_out { node_timeout } else { *duration };
-        let wake_at = suspension_deadline(context, wake_duration);
+        let wake_at = Self::suspension_deadline(context, wake_duration);
         let schedule_id = scheduler
             .schedule(
                 context,
@@ -1076,8 +1088,8 @@ impl Engine {
                 },
             )
             .await?;
-        let expires_at =
-            (!effective_timeout.is_zero()).then(|| suspension_deadline(context, effective_timeout));
+        let expires_at = (!effective_timeout.is_zero())
+            .then(|| Self::suspension_deadline(context, effective_timeout));
         let expires_at = expires_at.ok_or_else(|| CoreError::Message {
             message: "WAIT_EVENT timeout must have an expiration".into(),
         })?;
@@ -1150,7 +1162,7 @@ impl Engine {
             .peek(context, promise)
             .await?
             .and_then(|view| view.expires_at)
-            .or_else(|| timeout.map(|timeout| suspension_deadline(context, timeout)));
+            .or_else(|| timeout.map(|timeout| Self::suspension_deadline(context, timeout)));
         Ok(json!({
             "kind": "promise",
             "registrationKey": job.registration_key(),
@@ -1174,7 +1186,7 @@ impl Engine {
             .await_composition(context, composition.clone())
             .await?;
         let digest = PromiseCombinator::composition_digest(composition);
-        let expires_at = timeout.map(|timeout| suspension_deadline(context, timeout));
+        let expires_at = timeout.map(|timeout| Self::suspension_deadline(context, timeout));
         Ok(json!({
             "kind": "promise_composition",
             "registrationKey": job.registration_key(),
@@ -1192,7 +1204,7 @@ impl Engine {
         wait_id: &str,
         timeout: Duration,
     ) -> Result<Value, CoreError> {
-        let expires_at = (!timeout.is_zero()).then(|| suspension_deadline(context, timeout));
+        let expires_at = (!timeout.is_zero()).then(|| Self::suspension_deadline(context, timeout));
         let mut registration = json!({
             "kind": "lock",
             "registrationKey": job.registration_key(),
@@ -1233,7 +1245,7 @@ impl Engine {
         form_fingerprint: &str,
         deadline: Option<Duration>,
     ) -> Result<Value, CoreError> {
-        let deadline_at = deadline.map(|deadline| suspension_deadline(context, deadline));
+        let deadline_at = deadline.map(|deadline| Self::suspension_deadline(context, deadline));
         let mut registration = json!({
             "kind": "human_task",
             "registrationKey": job.registration_key(),
@@ -1329,8 +1341,10 @@ impl Engine {
     }
 }
 
-fn suspension_deadline(context: &NodeContext, duration: Duration) -> DateTime<Utc> {
-    context.now()
-        + ChronoDuration::from_std(duration)
-            .unwrap_or_else(|_| ChronoDuration::milliseconds(duration.as_millis() as i64))
+impl Engine {
+    fn suspension_deadline(context: &NodeContext, duration: Duration) -> DateTime<Utc> {
+        context.now()
+            + ChronoDuration::from_std(duration)
+                .unwrap_or_else(|_| ChronoDuration::milliseconds(duration.as_millis() as i64))
+    }
 }

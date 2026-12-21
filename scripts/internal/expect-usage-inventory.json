@@ -320,7 +320,7 @@
       "expect": 1,
       "unwrap": 0
     },
-    "apps/playground/src/scenarios/level_17_showcase.rs::order_flow": {
+    "apps/playground/src/scenarios/level_17_showcase.rs::run_payment_and_cache": {
       "expect": 1,
       "unwrap": 0
     },
@@ -928,15 +928,7 @@
       "expect": 1,
       "unwrap": 0
     },
-    "engine/runtime/src/engine/control/commands.rs::body_step_job": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "engine/runtime/src/engine/control/commands.rs::compensation_step_job": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "engine/runtime/src/engine/control/commands.rs::finally_step_job": {
+    "engine/runtime/src/engine/control/commands.rs::step_job": {
       "expect": 1,
       "unwrap": 0
     },
@@ -960,8 +952,12 @@
       "expect": 2,
       "unwrap": 0
     },
+    "engine/runtime/src/engine/wiring.rs::resolve_trigger_invocation": {
+      "expect": 1,
+      "unwrap": 0
+    },
     "engine/runtime/src/engine/wiring.rs::start_trigger_with_delivery_identity": {
-      "expect": 7,
+      "expect": 6,
       "unwrap": 0
     },
     "engine/runtime/src/execute/retry/execution.rs::record_failure": {

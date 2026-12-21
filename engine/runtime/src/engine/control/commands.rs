@@ -1,4 +1,3 @@
-use super::no_op_transition;
 use serde::Deserialize;
 
 use crate::contracts::ports::{QueueControlReceipt, QueueControlRequest};
@@ -138,7 +137,7 @@ impl Engine {
                 let parent_invocation = parent_invocation.clone();
                 async move {
                     if !job.is_current_in(&current) {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
@@ -385,10 +384,10 @@ impl Engine {
                 let phase = phase.clone();
                 async move {
                     let Some(state) = current.control.try_runs.get(&control_id).cloned() else {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     };
                     if state.finished {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let step_status = match phase {
                         ControlStepPhase::Body => state.body.get(index).map(|step| step.status),
@@ -403,7 +402,7 @@ impl Engine {
                     if !step_status.is_some_and(|status| {
                         matches!(status, TryStepStatus::Pending | TryStepStatus::Running)
                     }) {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let ctx = ControlStepCtx {
                         current: &current,
@@ -886,7 +885,7 @@ impl Engine {
                 let job = job.clone();
                 async move {
                     let Some(state) = current.control.try_runs.get(&control_id) else {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     };
                     if current
                         .control
@@ -894,13 +893,13 @@ impl Engine {
                         .values()
                         .any(|run| run.cancel_requested && !run.finished)
                     {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let saga = StateKeys::saga_stack(current.state.get("saga"));
                     if saga.steps().iter().any(|step| {
                         matches!(step.state, StepState::Pending | StepState::Compensating)
                     }) {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
@@ -996,10 +995,10 @@ impl Engine {
                 async move {
                     let Some(mut state) = current.control.try_runs.get(&wake.control_id).cloned()
                     else {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     };
                     if state.finished {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     match wake.phase {
                         ControlStepPhase::Body => {

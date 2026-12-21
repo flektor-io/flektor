@@ -65,7 +65,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         transport_proto.join("flektor_capability_v1.proto"),
         contracts_proto.join("flektor_execution_v1.proto"),
     ];
-    let mut include_paths = vec![proto_root.clone()];
+    let mut include_paths = vec![proto_root];
     if env::var_os("CARGO_FEATURE_CODE").is_some() {
         let code_proto = package_root.join("code-contracts/proto");
         let code_service = code_proto.join("flektor_code_v1.proto");

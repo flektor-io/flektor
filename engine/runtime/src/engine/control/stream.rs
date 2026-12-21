@@ -1,6 +1,5 @@
 //! Durable coordinator and window-worker jobs for the neutral stream control.
 
-use super::no_op_transition;
 use crate::contracts::ports::{
     ARTIFACT_SCHEMA_VERSION, ARTIFACT_STREAM_PROVIDER_ID, ArtifactManifest, ArtifactPartition,
     ArtifactProducer, ArtifactRef, ArtifactScope, ArtifactStorePort, ArtifactWriteMetadata,
@@ -186,13 +185,13 @@ impl Engine {
                 let mode = configuration.mode;
                 async move {
                     if !job.is_current_in(&current) {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     if let Some(existing) = current.control.stream_runs.get(&control_id) {
                         if existing.configuration != configuration_value {
                             return Err(CoreError::ExecutionConflict);
                         }
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     if current.status != WorkflowStatus::Running {
                         return Err(CoreError::InvalidCommand {
@@ -415,24 +414,24 @@ impl Engine {
                 let delivery_id = delivery_id.clone();
                 async move {
                     if !wake_job.is_current_in(&current) {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let Some(stream_run) = current.control.stream_runs.get(&control_id) else {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     };
                     let queued = if let Some(delivery_id) = delivery_id {
                         let Some(window) = stream_run.pending_windows.get(&delivery_id) else {
-                            return Ok(no_op_transition(current));
+                            return Ok(TxnOutcome::noop(current, ()));
                         };
                         if retry_attempt.is_some_and(|attempt| attempt != window.attempts) {
-                            return Ok(no_op_transition(current));
+                            return Ok(TxnOutcome::noop(current, ()));
                         }
                         window_job(&current, stream_run, &delivery_id, now)?
                     } else {
                         if poll_generation
                             .is_some_and(|generation| generation != stream_run.poll_generation)
                         {
-                            return Ok(no_op_transition(current));
+                            return Ok(TxnOutcome::noop(current, ()));
                         }
                         coordinator_job(
                             &current,
@@ -709,16 +708,16 @@ impl Engine {
                 async move {
                     if current.control.pause_requested || current.status != WorkflowStatus::Running
                     {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let Some(stream_run) = current.control.stream_runs.get(&control_id) else {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     };
                     if stream_run.parent_invocation_id != parent_invocation_id
                         || stream_run.pause_requested
                         || stream_run.cancel_requested
                     {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let running = stream_run
                         .pending_windows
@@ -741,7 +740,7 @@ impl Engine {
                         .map(|delivery_id| window_job(&current, stream_run, delivery_id, now))
                         .collect::<Result<Vec<_>, CoreError>>()?;
                     if jobs.is_empty() {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let mut next = current.clone();
                     next.revision = current.revision + 1;
@@ -844,10 +843,10 @@ impl Engine {
                     let Some(mut stream_run) =
                         current.control.stream_runs.get(&control_id).cloned()
                     else {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     };
                     if stream_run.cancel_requested {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     for acknowledgement in acknowledgements {
                         let mut removed = 0u64;
@@ -975,25 +974,25 @@ impl Engine {
                         || current.control.pause_requested
                         || current.status != WorkflowStatus::Running
                     {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let Some(mut stream_run) =
                         current.control.stream_runs.get(&control_id).cloned()
                     else {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     };
                     if stream_run.cancel_requested
                         || stream_run.pause_requested
                         || stream_run.manifest_reference != base_manifest_reference
                     {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
 
                     for entry in &indexed_entries {
                         let Some(pending_window) =
                             stream_run.pending_windows.get_mut(&entry.delivery_id)
                         else {
-                            return Ok(no_op_transition(current));
+                            return Ok(TxnOutcome::noop(current, ()));
                         };
                         if pending_window.manifest_included
                             || !matches!(
@@ -1004,7 +1003,7 @@ impl Engine {
                             || pending_window.output_reference != entry.expected_output_reference
                             || pending_window.receipt != entry.expected_receipt
                         {
-                            return Ok(no_op_transition(current));
+                            return Ok(TxnOutcome::noop(current, ()));
                         }
                         pending_window.manifest_included = true;
                         stream_run.manifest_reference = Some(entry.reference.clone());
@@ -1185,10 +1184,10 @@ impl Engine {
             async move {
                 let Some(mut stream_run) = current.control.stream_runs.get(&control_id).cloned()
                 else {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 };
                 if stream_run.source_paused == paused {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 }
                 stream_run.source_paused = paused;
                 let mut next = current.clone();
@@ -1252,21 +1251,21 @@ impl Engine {
                     || current.control.pause_requested
                     || current.status != WorkflowStatus::Running
                 {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 }
                 let Some(mut stream_run) = current.control.stream_runs.get(&control_id).cloned()
                 else {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 };
                 if stream_run.source_cursor != observed_cursor {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 }
                 stream_run.source_read_attempts = 0;
                 if let Some(existing) = stream_run.pending_windows.get(&delivery_id) {
                     if existing.window != serialized_window {
                         return Err(CoreError::ExecutionConflict);
                     }
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 }
                 let window: StreamWindow =
                     StreamWindow::deserialize(&serialized_window).map_err(|_| {
@@ -1368,11 +1367,11 @@ impl Engine {
             let job = job.clone();
             async move {
                 if !job.is_current_in(&current) {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 }
                 let Some(mut stream_run) = current.control.stream_runs.get(&control_id).cloned()
                 else {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 };
                 stream_run.source_eof = true;
                 stream_run.source_read_attempts = 0;
@@ -1420,10 +1419,10 @@ impl Engine {
                     let Some(mut stream_run) =
                         current.control.stream_runs.get(&control_id).cloned()
                     else {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     };
                     if stream_run.cancel_requested || current.control.pause_requested {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     stream_run.poll_generation = stream_run.poll_generation.saturating_add(1);
                     if reset_read_attempts {
@@ -2036,17 +2035,17 @@ impl Engine {
             let job = job.clone();
             async move {
                 if !job.is_current_in(&current) {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 }
                 let Some(mut stream_run) = current.control.stream_runs.get(&control_id).cloned()
                 else {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 };
                 let Some(window) = stream_run.pending_windows.get_mut(&delivery_id) else {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 };
                 if window.status == StreamWindowStatus::Committed {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 }
                 window.status = StreamWindowStatus::Committed;
                 window.output_reference = Some(output_reference);
@@ -2117,13 +2116,13 @@ impl Engine {
                     let Some(mut stream_run) =
                         current.control.stream_runs.get(&control_id).cloned()
                     else {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     };
                     let Some(window) = stream_run.pending_windows.get_mut(&delivery_id) else {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     };
                     if window.attempts != attempt {
-                        return Ok(no_op_transition(current));
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     window.status = StreamWindowStatus::Pending;
                     window.retry_at = Some(
@@ -2268,13 +2267,13 @@ impl Engine {
             async move {
                 let Some(mut stream_run) = current.control.stream_runs.get(&control_id).cloned()
                 else {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 };
                 let Some(window_state) = stream_run.pending_windows.get_mut(&delivery_id) else {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 };
                 if window_state.status == StreamWindowStatus::Failed {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 }
                 window_state.status = StreamWindowStatus::Failed;
                 window_state.error_code = Some(error_code.clone());
@@ -2346,13 +2345,13 @@ impl Engine {
             async move {
                 let Some(mut stream_run) = current.control.stream_runs.get(&control_id).cloned()
                 else {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 };
                 if stream_run.phase == StreamRunPhase::Completed
                     || stream_run.phase == StreamRunPhase::Failed
                     || stream_run.phase == StreamRunPhase::Cancelled
                 {
-                    return Ok(no_op_transition(current));
+                    return Ok(TxnOutcome::noop(current, ()));
                 }
                 stream_run.phase = if error_code.is_some() {
                     StreamRunPhase::Failed
@@ -2527,10 +2526,10 @@ impl Engine {
                         let Some(mut stream_run) =
                             current.control.stream_runs.get(&control_id).cloned()
                         else {
-                            return Ok(no_op_transition(current));
+                            return Ok(TxnOutcome::noop(current, ()));
                         };
                         if stream_run.source_paused {
-                            return Ok(no_op_transition(current));
+                            return Ok(TxnOutcome::noop(current, ()));
                         }
                         stream_run.source_paused = true;
                         let mut next = current.clone();

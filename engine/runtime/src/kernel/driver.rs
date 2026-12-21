@@ -61,6 +61,13 @@ impl<T> TxnOutcome<T> {
     pub fn commit(mutation: TxnMutation<T>) -> Self {
         Self::Commit(Box::new(mutation))
     }
+
+    pub(crate) fn noop(snapshot: ExecutionView, value: T) -> Self {
+        Self::Noop {
+            snapshot: Box::new(snapshot),
+            value,
+        }
+    }
 }
 
 pub struct Txn<T> {

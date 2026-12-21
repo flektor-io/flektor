@@ -627,238 +627,206 @@ pub async fn execute_remote(
     run_id: &str,
     command: ExecutionCommand,
 ) -> Result<OutputPayload, OperationError> {
-    let mutation_metadata = command.mutation_metadata();
-    let scope_metadata = json!({
-        "organization": scope.organization.clone(),
-        "project": scope.project.clone(),
-        "environment": scope.environment.clone(),
-    });
-    let execution_ref = |execution_id: String| pb::ExecutionRef {
-        execution_id,
-        run_id: run_id.to_owned(),
-    };
-    let value = match command {
-        ExecutionCommand::Start(_) => {
-            return Err(OperationError::Message(
-                "execution start is dispatched through the local/remote start handler".into(),
-            ));
-        }
-        ExecutionCommand::List {
-            limit,
-            cursor,
-            workflow_id,
-            statuses,
-        } => execute_list_command(client, scope, limit, cursor, workflow_id, statuses).await?,
-        ExecutionCommand::Query {
-            limit,
-            cursor,
-            workflow_ids,
-            statuses,
-            trace_id,
-        } => {
-            execute_query_command(
-                client,
-                scope,
+    RemoteExecution {
+        client,
+        scope,
+        run_id,
+    }
+    .run(command)
+    .await
+}
+
+struct RemoteExecution<'a> {
+    client: &'a mut ControlClient,
+    scope: Scope,
+    run_id: &'a str,
+}
+
+impl RemoteExecution<'_> {
+    async fn run(self, command: ExecutionCommand) -> Result<OutputPayload, OperationError> {
+        let run_id = self.run_id;
+        let mutation_metadata = command.mutation_metadata();
+        let scope_metadata = json!({
+            "organization": self.scope.organization.clone(),
+            "project": self.scope.project.clone(),
+            "environment": self.scope.environment.clone(),
+        });
+        let execution_ref = |execution_id: String| pb::ExecutionRef {
+            execution_id,
+            run_id: run_id.to_owned(),
+        };
+        let value = match command {
+            ExecutionCommand::Start(_) => {
+                return Err(OperationError::Message(
+                    "execution start is dispatched through the local/remote start handler".into(),
+                ));
+            }
+            ExecutionCommand::List {
+                limit,
+                cursor,
+                workflow_id,
+                statuses,
+            } => self.list(limit, cursor, workflow_id, statuses).await?,
+            ExecutionCommand::Query {
                 limit,
                 cursor,
                 workflow_ids,
                 statuses,
                 trace_id,
-            )
-            .await?
-        }
-        ExecutionCommand::Count {
-            workflow_ids,
-            pinned_workflow_versions,
-            pinned_build_ids,
-            statuses,
-        } => {
-            execute_count_command(
-                client,
-                scope,
+            } => {
+                self.query(limit, cursor, workflow_ids, statuses, trace_id)
+                    .await?
+            }
+            ExecutionCommand::Count {
                 workflow_ids,
                 pinned_workflow_versions,
                 pinned_build_ids,
                 statuses,
-            )
-            .await?
-        }
-        ExecutionCommand::Get { execution_id } => {
-            client
-                .get_execution(scope, execution_id, run_id.to_owned())
-                .await?
-        }
-        ExecutionCommand::Trace { execution_id } => {
-            client
-                .execution_trace(scope, execution_ref(execution_id))
-                .await?
-        }
-        ExecutionCommand::Explain { execution_id, node } => {
-            client
-                .explain_execution(scope, execution_ref(execution_id), node)
-                .await?
-        }
-        ExecutionCommand::Capture(args) => {
-            execute_capture_command(client, scope, run_id, args).await?
-        }
-        ExecutionCommand::Timeline {
-            execution_id,
-            reverse,
-            follow,
-        } => {
-            return execute_timeline_command(client, scope, run_id, execution_id, reverse, follow)
-                .await;
-        }
-        ExecutionCommand::Journal {
-            execution_id,
-            limit,
-            cursor,
-            reverse,
-        } => {
-            client
-                .list_timeline_page(
-                    scope,
-                    execution_id,
-                    run_id.to_owned(),
-                    limit,
-                    cursor.unwrap_or_default(),
-                    reverse,
-                )
-                .await?
-        }
-        ExecutionCommand::Watch {
-            execution_id,
-            after_cursor,
-        } => {
-            return execute_watch_command(client, scope, run_id, execution_id, after_cursor).await;
-        }
-        ExecutionCommand::Pause(args) => {
-            execute_action_execution_command(
-                client,
-                scope,
-                run_id,
-                args,
-                Action::Pause(pb::Pause {}),
-            )
-            .await?
-        }
-        ExecutionCommand::Resume(args) => {
-            execute_action_execution_command(
-                client,
-                scope,
-                run_id,
-                args,
-                Action::Resume(pb::Resume {}),
-            )
-            .await?
-        }
-        ExecutionCommand::Cancel(args) => {
-            execute_action_execution_command(
-                client,
-                scope,
-                run_id,
-                args,
-                Action::Cancel(pb::Cancel {}),
-            )
-            .await?
-        }
-        ExecutionCommand::Terminate(args) => {
-            execute_action_execution_command(
-                client,
-                scope,
-                run_id,
-                args,
-                Action::Terminate(pb::Terminate {}),
-            )
-            .await?
-        }
-        ExecutionCommand::Retry(args) => {
-            let command_id = args
-                .command_id
-                .unwrap_or_else(|| format!("retry-{}", uuid::Uuid::new_v4()));
-            client
-                .submit_control_action(
-                    scope,
-                    execution_ref(args.execution_id),
-                    pb::ControlAction {
-                        action: Some(Action::RerunFrom(pb::RerunFrom { node: args.node })),
-                    },
-                    args.reason,
-                    args.expected_revision,
-                    Some(command_id),
-                )
-                .await?
-        }
-        ExecutionCommand::Migrate { command } => {
-            execute_migration_command(client, scope, run_id, command).await?
-        }
-        ExecutionCommand::Repin(args) => {
-            let command_id = args
-                .command_id
-                .unwrap_or_else(|| format!("repin-{}", uuid::Uuid::new_v4()));
-            client
-                .repin_execution(
-                    scope,
-                    execution_ref(args.execution_id),
-                    args.expected_revision,
-                    command_id,
-                    args.reason
-                        .unwrap_or_else(|| "operator requested execution re-pin".into()),
-                )
-                .await?
-        }
-        ExecutionCommand::Batch { command } => {
-            execute_batch_command(client, scope, command).await?
-        }
-        ExecutionCommand::Control(args) => {
-            let action = match args.action {
-                ControlAction::Pause => Action::Pause(pb::Pause {}),
-                ControlAction::Resume => Action::Resume(pb::Resume {}),
-                ControlAction::Cancel => Action::Cancel(pb::Cancel {}),
-                ControlAction::Terminate => Action::Terminate(pb::Terminate {}),
-            };
-            execute_control_command(client, scope, run_id, args, action).await?
-        }
-        ExecutionCommand::Breakpoint { command } => match command {
-            BreakpointCommand::Resume {
-                execution_id,
-                node,
-                mode,
-                reason,
-                expected_revision,
-                command_id,
             } => {
-                client
-                    .submit_control_action(
-                        scope,
-                        execution_ref(execution_id.clone()),
-                        pb::ControlAction {
-                            action: Some(Action::ResumeFromBreakpoint(pb::ResumeFromBreakpoint {
-                                execution_id,
-                                node_id: node,
-                                mode,
-                            })),
-                        },
-                        reason,
-                        expected_revision,
-                        command_id,
+                self.count(
+                    workflow_ids,
+                    pinned_workflow_versions,
+                    pinned_build_ids,
+                    statuses,
+                )
+                .await?
+            }
+            ExecutionCommand::Get { execution_id } => {
+                self.client
+                    .get_execution(self.scope, execution_id, run_id.to_owned())
+                    .await?
+            }
+            ExecutionCommand::Trace { execution_id } => {
+                self.client
+                    .execution_trace(self.scope, execution_ref(execution_id))
+                    .await?
+            }
+            ExecutionCommand::Explain { execution_id, node } => {
+                self.client
+                    .explain_execution(self.scope, execution_ref(execution_id), node)
+                    .await?
+            }
+            ExecutionCommand::Capture(args) => self.capture(args).await?,
+            ExecutionCommand::Timeline {
+                execution_id,
+                reverse,
+                follow,
+            } => {
+                return self.timeline(execution_id, reverse, follow).await;
+            }
+            ExecutionCommand::Journal {
+                execution_id,
+                limit,
+                cursor,
+                reverse,
+            } => {
+                self.client
+                    .list_timeline_page(
+                        self.scope,
+                        execution_id,
+                        run_id.to_owned(),
+                        limit,
+                        cursor.unwrap_or_default(),
+                        reverse,
                     )
                     .await?
             }
-        },
-        ExecutionCommand::Reset(args) => execute_reset_command(client, scope, run_id, args).await?,
-        ExecutionCommand::RestartAsNew(args) => {
-            execute_restart_as_new_command(client, scope, run_id, args).await?
-        }
-        ExecutionCommand::Signal(args) => {
-            let payload = parse_json(&args.payload, "signal payload")?;
-            let payload_json = serde_json::to_vec(&payload)
-                .map_err(|error| OperationError::Message(error.to_string()))?;
-            execute_control_action(
-                client,
-                scope,
-                run_id,
-                ControlActionInput {
+            ExecutionCommand::Watch {
+                execution_id,
+                after_cursor,
+            } => {
+                return self.watch(execution_id, after_cursor).await;
+            }
+            ExecutionCommand::Pause(args) => self.action(args, Action::Pause(pb::Pause {})).await?,
+            ExecutionCommand::Resume(args) => {
+                self.action(args, Action::Resume(pb::Resume {})).await?
+            }
+            ExecutionCommand::Cancel(args) => {
+                self.action(args, Action::Cancel(pb::Cancel {})).await?
+            }
+            ExecutionCommand::Terminate(args) => {
+                self.action(args, Action::Terminate(pb::Terminate {}))
+                    .await?
+            }
+            ExecutionCommand::Retry(args) => {
+                let command_id = args
+                    .command_id
+                    .unwrap_or_else(|| format!("retry-{}", uuid::Uuid::new_v4()));
+                self.client
+                    .submit_control_action(
+                        self.scope,
+                        execution_ref(args.execution_id),
+                        pb::ControlAction {
+                            action: Some(Action::RerunFrom(pb::RerunFrom { node: args.node })),
+                        },
+                        args.reason,
+                        args.expected_revision,
+                        Some(command_id),
+                    )
+                    .await?
+            }
+            ExecutionCommand::Migrate { command } => self.migration(command).await?,
+            ExecutionCommand::Repin(args) => {
+                let command_id = args
+                    .command_id
+                    .unwrap_or_else(|| format!("repin-{}", uuid::Uuid::new_v4()));
+                self.client
+                    .repin_execution(
+                        self.scope,
+                        execution_ref(args.execution_id),
+                        args.expected_revision,
+                        command_id,
+                        args.reason
+                            .unwrap_or_else(|| "operator requested execution re-pin".into()),
+                    )
+                    .await?
+            }
+            ExecutionCommand::Batch { command } => self.batch(command).await?,
+            ExecutionCommand::Control(args) => {
+                let action = match args.action {
+                    ControlAction::Pause => Action::Pause(pb::Pause {}),
+                    ControlAction::Resume => Action::Resume(pb::Resume {}),
+                    ControlAction::Cancel => Action::Cancel(pb::Cancel {}),
+                    ControlAction::Terminate => Action::Terminate(pb::Terminate {}),
+                };
+                self.control(args, action).await?
+            }
+            ExecutionCommand::Breakpoint { command } => match command {
+                BreakpointCommand::Resume {
+                    execution_id,
+                    node,
+                    mode,
+                    reason,
+                    expected_revision,
+                    command_id,
+                } => {
+                    self.client
+                        .submit_control_action(
+                            self.scope,
+                            execution_ref(execution_id.clone()),
+                            pb::ControlAction {
+                                action: Some(Action::ResumeFromBreakpoint(
+                                    pb::ResumeFromBreakpoint {
+                                        execution_id,
+                                        node_id: node,
+                                        mode,
+                                    },
+                                )),
+                            },
+                            reason,
+                            expected_revision,
+                            command_id,
+                        )
+                        .await?
+                }
+            },
+            ExecutionCommand::Reset(args) => self.reset(args).await?,
+            ExecutionCommand::RestartAsNew(args) => self.restart_as_new(args).await?,
+            ExecutionCommand::Signal(args) => {
+                let payload = parse_json(&args.payload, "signal payload")?;
+                let payload_json = serde_json::to_vec(&payload)
+                    .map_err(|error| OperationError::Message(error.to_string()))?;
+                self.control_action(ControlActionInput {
                     execution_id: args.execution_id,
                     action: Action::WakeWait(pb::WakeWait {
                         node: args.node,
@@ -867,197 +835,592 @@ pub async fn execute_remote(
                     reason: args.reason,
                     expected_revision: args.expected_revision,
                     command_id: args.command_id,
-                },
-            )
-            .await?
-        }
-        ExecutionCommand::PublishEvent(args) => {
-            let payload = parse_json(&args.payload, "event payload")?;
-            client
-                .publish_event(
-                    scope,
-                    args.event_id
-                        .unwrap_or_else(|| format!("event-{}", uuid::Uuid::new_v4())),
-                    args.event_name,
-                    args.correlation_key,
-                    payload,
-                    args.occurred_at,
-                )
+                })
                 .await?
-        }
-        ExecutionCommand::Receipt {
-            execution_id,
-            command_id,
-        } => {
-            client
-                .get_receipt(scope, execution_id, run_id.to_owned(), command_id)
-                .await?
-        }
-        ExecutionCommand::Pending { command } => {
-            execute_pending_command(client, scope, run_id, command).await?
-        }
-        ExecutionCommand::NodeTest(args) => execute_node_test_command(client, scope, args).await?,
-        ExecutionCommand::ExportReplay { execution_id, out } => {
-            let replay = client
-                .export_replay(scope, execution_ref(execution_id))
-                .await?;
-            if let Some(path) = out {
-                let bytes = serde_json::to_vec_pretty(&replay)
-                    .map_err(|error| OperationError::Message(error.to_string()))?;
-                FsWrite(&path, bytes).map_err(|source| OperationError::Io {
-                    path: path.clone(),
-                    source,
-                })?;
-                json!({"written": path, "historyComplete": replay["historyComplete"], "exportedAt": replay["exportedAt"]})
-            } else {
-                replay
             }
-        }
-    };
-    let value = match mutation_metadata {
-        Some(metadata) => metadata.wrap(scope_metadata, value),
-        None => value,
-    };
-    Ok(OutputPayload::Value(value))
-}
+            ExecutionCommand::PublishEvent(args) => {
+                let payload = parse_json(&args.payload, "event payload")?;
+                self.client
+                    .publish_event(
+                        self.scope,
+                        args.event_id
+                            .unwrap_or_else(|| format!("event-{}", uuid::Uuid::new_v4())),
+                        args.event_name,
+                        args.correlation_key,
+                        payload,
+                        args.occurred_at,
+                    )
+                    .await?
+            }
+            ExecutionCommand::Receipt {
+                execution_id,
+                command_id,
+            } => {
+                self.client
+                    .get_receipt(self.scope, execution_id, run_id.to_owned(), command_id)
+                    .await?
+            }
+            ExecutionCommand::Pending { command } => self.pending(command).await?,
+            ExecutionCommand::NodeTest(args) => self.node_test(args).await?,
+            ExecutionCommand::ExportReplay { execution_id, out } => {
+                let replay = self
+                    .client
+                    .export_replay(self.scope, execution_ref(execution_id))
+                    .await?;
+                if let Some(path) = out {
+                    let bytes = serde_json::to_vec_pretty(&replay)
+                        .map_err(|error| OperationError::Message(error.to_string()))?;
+                    FsWrite(&path, bytes).map_err(|source| OperationError::Io {
+                        path: path.clone(),
+                        source,
+                    })?;
+                    json!({"written": path, "historyComplete": replay["historyComplete"], "exportedAt": replay["exportedAt"]})
+                } else {
+                    replay
+                }
+            }
+        };
+        let value = match mutation_metadata {
+            Some(metadata) => metadata.wrap(scope_metadata, value),
+            None => value,
+        };
+        Ok(OutputPayload::Value(value))
+    }
 
-async fn execute_list_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    limit: u32,
-    cursor: Option<String>,
-    workflow_id: Option<String>,
-    statuses: Vec<String>,
-) -> Result<Value, OperationError> {
-    Ok(client
-        .query_executions(
-            scope,
-            limit,
-            cursor.unwrap_or_default(),
-            workflow_id.into_iter().collect(),
-            statuses,
-        )
-        .await?)
-}
-
-async fn execute_query_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    limit: u32,
-    cursor: Option<String>,
-    workflow_ids: Vec<String>,
-    statuses: Vec<String>,
-    trace_id: Option<String>,
-) -> Result<Value, OperationError> {
-    if let Some(trace_id) = trace_id {
-        Ok(client
-            .query_executions_by_trace_id(
-                scope,
-                limit,
-                cursor.unwrap_or_default(),
-                workflow_ids,
-                statuses,
-                trace_id,
-            )
-            .await?)
-    } else {
+    async fn list(
+        self,
+        limit: u32,
+        cursor: Option<String>,
+        workflow_id: Option<String>,
+        statuses: Vec<String>,
+    ) -> Result<Value, OperationError> {
+        let Self { client, scope, .. } = self;
         Ok(client
             .query_executions(
                 scope,
                 limit,
                 cursor.unwrap_or_default(),
-                workflow_ids,
+                workflow_id.into_iter().collect(),
                 statuses,
             )
             .await?)
     }
-}
 
-async fn execute_count_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    workflow_ids: Vec<String>,
-    pinned_workflow_versions: Vec<String>,
-    pinned_build_ids: Vec<String>,
-    statuses: Vec<String>,
-) -> Result<Value, OperationError> {
-    Ok(client
-        .count_executions(
-            scope,
-            workflow_ids,
-            pinned_workflow_versions,
-            pinned_build_ids,
-            statuses,
-        )
-        .await?)
-}
+    async fn query(
+        self,
+        limit: u32,
+        cursor: Option<String>,
+        workflow_ids: Vec<String>,
+        statuses: Vec<String>,
+        trace_id: Option<String>,
+    ) -> Result<Value, OperationError> {
+        let Self { client, scope, .. } = self;
+        if let Some(trace_id) = trace_id {
+            Ok(client
+                .query_executions_by_trace_id(
+                    scope,
+                    limit,
+                    cursor.unwrap_or_default(),
+                    workflow_ids,
+                    statuses,
+                    trace_id,
+                )
+                .await?)
+        } else {
+            Ok(client
+                .query_executions(
+                    scope,
+                    limit,
+                    cursor.unwrap_or_default(),
+                    workflow_ids,
+                    statuses,
+                )
+                .await?)
+        }
+    }
 
-async fn execute_action_execution_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    run_id: &str,
-    args: ActionExecutionArgs,
-    action: Action,
-) -> Result<Value, OperationError> {
-    execute_control_action(
-        client,
-        scope,
-        run_id,
-        ControlActionInput {
+    async fn count(
+        self,
+        workflow_ids: Vec<String>,
+        pinned_workflow_versions: Vec<String>,
+        pinned_build_ids: Vec<String>,
+        statuses: Vec<String>,
+    ) -> Result<Value, OperationError> {
+        let Self { client, scope, .. } = self;
+        Ok(client
+            .count_executions(
+                scope,
+                workflow_ids,
+                pinned_workflow_versions,
+                pinned_build_ids,
+                statuses,
+            )
+            .await?)
+    }
+
+    async fn action(
+        self,
+        args: ActionExecutionArgs,
+        action: Action,
+    ) -> Result<Value, OperationError> {
+        self.control_action(ControlActionInput {
             execution_id: args.execution_id,
             action,
             reason: args.reason,
             expected_revision: args.expected_revision,
             command_id: args.command_id,
-        },
-    )
-    .await
-}
+        })
+        .await
+    }
 
-async fn execute_capture_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    run_id: &str,
-    args: CaptureExecutionArgs,
-) -> Result<Value, OperationError> {
-    let execution_ref = pb::ExecutionRef {
-        execution_id: args.execution_id,
-        run_id: run_id.to_owned(),
-    };
-    let command_id = args
-        .command_id
-        .unwrap_or_else(|| format!("capture-{}", uuid::Uuid::new_v4()));
-    Ok(client
-        .set_execution_capture(
+    async fn capture(self, args: CaptureExecutionArgs) -> Result<Value, OperationError> {
+        let Self {
+            client,
             scope,
-            execution_ref,
-            matches!(args.outputs, CaptureToggle::On),
-            args.expected_revision,
-            command_id,
-        )
-        .await?)
-}
+            run_id,
+        } = self;
+        let execution_ref = pb::ExecutionRef {
+            execution_id: args.execution_id,
+            run_id: run_id.to_owned(),
+        };
+        let command_id = args
+            .command_id
+            .unwrap_or_else(|| format!("capture-{}", uuid::Uuid::new_v4()));
+        Ok(client
+            .set_execution_capture(
+                scope,
+                execution_ref,
+                matches!(args.outputs, CaptureToggle::On),
+                args.expected_revision,
+                command_id,
+            )
+            .await?)
+    }
 
-async fn execute_control_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    run_id: &str,
-    args: ControlArgs,
-    action: Action,
-) -> Result<Value, OperationError> {
-    execute_control_action(
-        client,
-        scope,
-        run_id,
-        ControlActionInput {
+    async fn control(self, args: ControlArgs, action: Action) -> Result<Value, OperationError> {
+        self.control_action(ControlActionInput {
             execution_id: args.execution_id,
             action,
             reason: args.reason,
             expected_revision: args.expected_revision,
             command_id: args.command_id,
-        },
-    )
-    .await
+        })
+        .await
+    }
+
+    async fn control_action(self, input: ControlActionInput) -> Result<Value, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        Ok(client
+            .submit_control_action(
+                scope,
+                pb::ExecutionRef {
+                    execution_id: input.execution_id,
+                    run_id: run_id.to_owned(),
+                },
+                pb::ControlAction {
+                    action: Some(input.action),
+                },
+                input.reason,
+                input.expected_revision,
+                input.command_id,
+            )
+            .await?)
+    }
+
+    async fn timeline(
+        self,
+        execution_id: String,
+        reverse: bool,
+        follow: bool,
+    ) -> Result<OutputPayload, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        if follow {
+            let timeline = client
+                .list_timeline(
+                    scope.clone(),
+                    execution_id.clone(),
+                    run_id.to_owned(),
+                    reverse,
+                )
+                .await?;
+            let after_cursor = timeline
+                .get("entries")
+                .and_then(Value::as_array)
+                .and_then(|entries| entries.last())
+                .and_then(|entry| entry.get("sequence"))
+                .and_then(Value::as_u64)
+                .unwrap_or_default();
+            let events = client
+                .watch_events(scope, execution_id, run_id.to_owned(), after_cursor)
+                .await?;
+            return Ok(OutputPayload::Stream(
+                IterOnce(timeline).chain(events).collect(),
+            ));
+        }
+        Ok(OutputPayload::Value(
+            client
+                .list_timeline(scope, execution_id, run_id.to_owned(), reverse)
+                .await?,
+        ))
+    }
+
+    async fn watch(
+        self,
+        execution_id: String,
+        after_cursor: u64,
+    ) -> Result<OutputPayload, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        Ok(OutputPayload::Stream(
+            client
+                .watch_events(scope, execution_id, run_id.to_owned(), after_cursor)
+                .await?,
+        ))
+    }
+
+    async fn migration(self, command: MigrationCommand) -> Result<Value, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        let execution_ref = |execution_id: String| pb::ExecutionRef {
+            execution_id,
+            run_id: run_id.to_owned(),
+        };
+        Ok(match command {
+            MigrationCommand::Plan(args) => {
+                client
+                    .plan_migration(
+                        scope,
+                        execution_ref(args.execution_id),
+                        args.target_version,
+                        args.transform_digest,
+                    )
+                    .await?
+            }
+            MigrationCommand::Apply(args) => {
+                let command_id = args
+                    .command_id
+                    .unwrap_or_else(|| format!("migration-{}", uuid::Uuid::new_v4()));
+                client
+                    .apply_migration(pb::ApplyMigrationRequest {
+                        scope: Some(scope),
+                        execution: Some(execution_ref(args.execution_id)),
+                        plan_digest: args.plan_digest,
+                        expected_revision: args.expected_revision,
+                        command_id,
+                        plan_expires_at: args.plan_expires_at,
+                        target_version: args.target_version,
+                        transform_digest: args.transform_digest,
+                    })
+                    .await?
+            }
+            MigrationCommand::Receipt(args) => {
+                match (args.migration_id, args.execution_id, args.command_id) {
+                    (Some(migration_id), None, None) => {
+                        client.migration_receipt(scope, migration_id).await?
+                    }
+                    (None, Some(execution_id), Some(command_id)) => {
+                        client
+                            .migration_receipt_by_command(
+                                scope,
+                                execution_ref(execution_id),
+                                command_id,
+                            )
+                            .await?
+                    }
+                    _ => {
+                        return Err(OperationError::Usage(
+                            "provide --migration-id or both --execution-id and --command-id",
+                        ));
+                    }
+                }
+            }
+        })
+    }
+
+    async fn batch(self, command: BatchCommand) -> Result<Value, OperationError> {
+        let Self { client, scope, .. } = self;
+        Ok(match command {
+            BatchCommand::Preview(args) => {
+                let args = *args;
+                client
+                    .preview_batch(
+                        scope,
+                        pb::BatchSelector {
+                            workflow_id: args.workflow_id.unwrap_or_default(),
+                            pinned_workflow_version: args.pinned_version.unwrap_or_default(),
+                            pinned_build_id: args.pinned_build_id.unwrap_or_default(),
+                            statuses: args.statuses,
+                            error_codes: args.error_codes,
+                            error_classes: args.error_classes,
+                            failed_node: args.failed_node.unwrap_or_default(),
+                            window: (args.finished_after.is_some()
+                                || args.finished_before.is_some())
+                            .then_some(pb::TimeRange {
+                                from: args.finished_after.unwrap_or_default(),
+                                to: args.finished_before.unwrap_or_default(),
+                            }),
+                        },
+                        args.action.to_proto(args.target_version, args.reason)?,
+                        args.command_id
+                            .unwrap_or_else(|| format!("batch-preview-{}", uuid::Uuid::new_v4())),
+                        args.limit,
+                    )
+                    .await?
+            }
+            BatchCommand::Apply(args) => {
+                let command_id = args
+                    .command_id
+                    .unwrap_or_else(|| format!("batch-{}", uuid::Uuid::new_v4()));
+                client
+                    .apply_batch(scope, args.preview_id, args.preview_digest, command_id)
+                    .await?
+            }
+            BatchCommand::Status(args) => {
+                if args.batch_id.is_some() == args.command_id.is_some() {
+                    return Err(OperationError::Usage(
+                        "provide exactly one of --batch-id or --command-id",
+                    ));
+                }
+                client
+                    .get_batch(
+                        scope,
+                        args.batch_id,
+                        args.command_id,
+                        args.cursor.unwrap_or_default(),
+                        args.limit,
+                    )
+                    .await?
+            }
+            BatchCommand::Pause(args) => {
+                client
+                    .control_batch(
+                        scope,
+                        args.batch_id,
+                        args.expected_revision,
+                        args.command_id
+                            .unwrap_or_else(|| format!("batch-{}", uuid::Uuid::new_v4())),
+                        BatchControlAction::Pause,
+                    )
+                    .await?
+            }
+            BatchCommand::Resume(args) => {
+                client
+                    .control_batch(
+                        scope,
+                        args.batch_id,
+                        args.expected_revision,
+                        args.command_id
+                            .unwrap_or_else(|| format!("batch-{}", uuid::Uuid::new_v4())),
+                        BatchControlAction::Resume,
+                    )
+                    .await?
+            }
+            BatchCommand::Cancel(args) => {
+                client
+                    .control_batch(
+                        scope,
+                        args.batch_id,
+                        args.expected_revision,
+                        args.command_id
+                            .unwrap_or_else(|| format!("batch-{}", uuid::Uuid::new_v4())),
+                        BatchControlAction::Cancel,
+                    )
+                    .await?
+            }
+        })
+    }
+
+    async fn reset(self, args: ResetArgs) -> Result<Value, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        let execution_ref = |execution_id: String| pb::ExecutionRef {
+            execution_id,
+            run_id: run_id.to_owned(),
+        };
+        Ok({
+            if args.dry_run {
+                client
+                    .preview_reset(
+                        scope,
+                        args.execution_id,
+                        run_id.to_owned(),
+                        args.up_to_sequence,
+                    )
+                    .await?
+            } else {
+                let digest = args.preview_digest.ok_or_else(|| {
+                    OperationError::Message(
+                        "--preview-digest from a reset preview is required to commit".into(),
+                    )
+                })?;
+                let expires_at = args.preview_expires_at.ok_or_else(|| {
+                    OperationError::Message(
+                        "--preview-expires-at from a reset preview is required to commit".into(),
+                    )
+                })?;
+                client
+                    .reset_to_point(pb::ResetToPointRequest {
+                        scope: Some(scope),
+                        execution: Some(execution_ref(args.execution_id)),
+                        command_id: args.command_id.unwrap_or_default(),
+                        expected_revision: args.expected_revision,
+                        reason: args.reason.unwrap_or_default(),
+                        up_to_sequence: args.up_to_sequence,
+                        preview_digest: digest,
+                        preview_expires_at: expires_at,
+                    })
+                    .await?
+            }
+        })
+    }
+
+    async fn restart_as_new(self, args: RestartAsNewArgs) -> Result<Value, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        let execution_ref = |execution_id: String| pb::ExecutionRef {
+            execution_id,
+            run_id: run_id.to_owned(),
+        };
+        Ok({
+            let target = args
+                .target_definition
+                .as_ref()
+                .map(|path| operations::read_json_file(path))
+                .transpose()?;
+            if args.dry_run {
+                let up_to_sequence = args.up_to_sequence.ok_or_else(|| {
+                    OperationError::Message("--up-to-sequence is required with --dry-run".into())
+                })?;
+                client
+                    .preview_restart(
+                        scope,
+                        execution_ref(args.execution_id),
+                        up_to_sequence,
+                        target,
+                        args.target_version,
+                    )
+                    .await?
+            } else {
+                let target_definition_json = target
+                    .as_ref()
+                    .map(serde_json::to_vec)
+                    .transpose()
+                    .map_err(|error| OperationError::Message(error.to_string()))?
+                    .unwrap_or_default();
+                client
+                    .restart_as_new(pb::RestartAsNewRequest {
+                        scope: Some(scope),
+                        execution: Some(execution_ref(args.execution_id)),
+                        command_id: args.command_id.unwrap_or_default(),
+                        expected_revision: args.expected_revision,
+                        reason: args.reason.unwrap_or_default(),
+                        derive: Some(pb::RestartDeriveSelector {
+                            state_keys: args.state_key,
+                            invocation_outputs: args.invocation_output,
+                            promise_views: args.promise_view,
+                        }),
+                        target_definition_json,
+                        target_version: args.target_version.unwrap_or_default(),
+                    })
+                    .await?
+            }
+        })
+    }
+
+    async fn pending(self, command: PendingCommand) -> Result<Value, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        let execution_ref = |execution_id: String| pb::ExecutionRef {
+            execution_id,
+            run_id: run_id.to_owned(),
+        };
+        Ok(match command {
+            PendingCommand::Status { execution_id } => {
+                client
+                    .pending_status(scope, execution_ref(execution_id))
+                    .await?
+            }
+            PendingCommand::Hold(args) => {
+                client
+                    .hold_pending_gate(
+                        scope,
+                        execution_ref(args.execution_id),
+                        args.gate_id,
+                        args.reason,
+                        args.expected_revision,
+                        args.idempotency_key,
+                    )
+                    .await?
+            }
+            PendingCommand::Release(args) => {
+                client
+                    .release_pending_gate(
+                        scope,
+                        execution_ref(args.execution_id),
+                        args.gate_id,
+                        args.expected_revision,
+                        args.idempotency_key,
+                    )
+                    .await?
+            }
+        })
+    }
+
+    async fn node_test(self, args: NodeTestArgs) -> Result<Value, OperationError> {
+        let Self { client, scope, .. } = self;
+        Ok({
+            let json_bytes = |value: &str, label: &str| -> Result<Vec<u8>, OperationError> {
+                let value = parse_json(value, label)?;
+                serde_json::to_vec(&value)
+                    .map_err(|error| OperationError::Message(error.to_string()))
+            };
+            client
+                .start_node_test(pb::StartNodeTestRequest {
+                    scope: Some(scope),
+                    request_id: format!("node-test-{}", uuid::Uuid::new_v4()),
+                    draft_id: args.draft_id,
+                    expected_revision: args.expected_revision,
+                    node_id: args.node_id,
+                    event_json: json_bytes(&args.event, "node-test event")?,
+                    context_json: json_bytes(&args.context, "node-test context")?,
+                    config_override_json: json_bytes(
+                        &args.config_override,
+                        "node-test config override",
+                    )?,
+                    variables_json: json_bytes(&args.variables, "node-test variables")?,
+                    upstream_outputs_json: json_bytes(
+                        &args.upstream_outputs,
+                        "node-test upstream outputs",
+                    )?,
+                    timeout_ms: args.timeout_ms,
+                    use_node_policy: args.use_node_policy,
+                })
+                .await?
+        })
+    }
 }
 
 struct ControlActionInput {
@@ -1066,418 +1429,6 @@ struct ControlActionInput {
     reason: Option<String>,
     expected_revision: i64,
     command_id: Option<String>,
-}
-
-async fn execute_control_action(
-    client: &mut ControlClient,
-    scope: Scope,
-    run_id: &str,
-    input: ControlActionInput,
-) -> Result<Value, OperationError> {
-    Ok(client
-        .submit_control_action(
-            scope,
-            pb::ExecutionRef {
-                execution_id: input.execution_id,
-                run_id: run_id.to_owned(),
-            },
-            pb::ControlAction {
-                action: Some(input.action),
-            },
-            input.reason,
-            input.expected_revision,
-            input.command_id,
-        )
-        .await?)
-}
-
-async fn execute_timeline_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    run_id: &str,
-    execution_id: String,
-    reverse: bool,
-    follow: bool,
-) -> Result<OutputPayload, OperationError> {
-    if follow {
-        let timeline = client
-            .list_timeline(
-                scope.clone(),
-                execution_id.clone(),
-                run_id.to_owned(),
-                reverse,
-            )
-            .await?;
-        let after_cursor = timeline
-            .get("entries")
-            .and_then(Value::as_array)
-            .and_then(|entries| entries.last())
-            .and_then(|entry| entry.get("sequence"))
-            .and_then(Value::as_u64)
-            .unwrap_or_default();
-        let events = client
-            .watch_events(scope, execution_id, run_id.to_owned(), after_cursor)
-            .await?;
-        return Ok(OutputPayload::Stream(
-            IterOnce(timeline).chain(events).collect(),
-        ));
-    }
-    Ok(OutputPayload::Value(
-        client
-            .list_timeline(scope, execution_id, run_id.to_owned(), reverse)
-            .await?,
-    ))
-}
-
-async fn execute_watch_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    run_id: &str,
-    execution_id: String,
-    after_cursor: u64,
-) -> Result<OutputPayload, OperationError> {
-    Ok(OutputPayload::Stream(
-        client
-            .watch_events(scope, execution_id, run_id.to_owned(), after_cursor)
-            .await?,
-    ))
-}
-
-async fn execute_migration_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    run_id: &str,
-    command: MigrationCommand,
-) -> Result<Value, OperationError> {
-    let execution_ref = |execution_id: String| pb::ExecutionRef {
-        execution_id,
-        run_id: run_id.to_owned(),
-    };
-    Ok(match command {
-        MigrationCommand::Plan(args) => {
-            client
-                .plan_migration(
-                    scope,
-                    execution_ref(args.execution_id),
-                    args.target_version,
-                    args.transform_digest,
-                )
-                .await?
-        }
-        MigrationCommand::Apply(args) => {
-            let command_id = args
-                .command_id
-                .unwrap_or_else(|| format!("migration-{}", uuid::Uuid::new_v4()));
-            client
-                .apply_migration(pb::ApplyMigrationRequest {
-                    scope: Some(scope),
-                    execution: Some(execution_ref(args.execution_id)),
-                    plan_digest: args.plan_digest,
-                    expected_revision: args.expected_revision,
-                    command_id,
-                    plan_expires_at: args.plan_expires_at,
-                    target_version: args.target_version,
-                    transform_digest: args.transform_digest,
-                })
-                .await?
-        }
-        MigrationCommand::Receipt(args) => {
-            match (args.migration_id, args.execution_id, args.command_id) {
-                (Some(migration_id), None, None) => {
-                    client.migration_receipt(scope, migration_id).await?
-                }
-                (None, Some(execution_id), Some(command_id)) => {
-                    client
-                        .migration_receipt_by_command(
-                            scope,
-                            execution_ref(execution_id),
-                            command_id,
-                        )
-                        .await?
-                }
-                _ => {
-                    return Err(OperationError::Usage(
-                        "provide --migration-id or both --execution-id and --command-id",
-                    ));
-                }
-            }
-        }
-    })
-}
-
-async fn execute_batch_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    command: BatchCommand,
-) -> Result<Value, OperationError> {
-    Ok(match command {
-        BatchCommand::Preview(args) => {
-            let args = *args;
-            client
-                .preview_batch(
-                    scope,
-                    pb::BatchSelector {
-                        workflow_id: args.workflow_id.unwrap_or_default(),
-                        pinned_workflow_version: args.pinned_version.unwrap_or_default(),
-                        pinned_build_id: args.pinned_build_id.unwrap_or_default(),
-                        statuses: args.statuses,
-                        error_codes: args.error_codes,
-                        error_classes: args.error_classes,
-                        failed_node: args.failed_node.unwrap_or_default(),
-                        window: (args.finished_after.is_some() || args.finished_before.is_some())
-                            .then_some(pb::TimeRange {
-                                from: args.finished_after.unwrap_or_default(),
-                                to: args.finished_before.unwrap_or_default(),
-                            }),
-                    },
-                    args.action.to_proto(args.target_version, args.reason)?,
-                    args.command_id
-                        .unwrap_or_else(|| format!("batch-preview-{}", uuid::Uuid::new_v4())),
-                    args.limit,
-                )
-                .await?
-        }
-        BatchCommand::Apply(args) => {
-            let command_id = args
-                .command_id
-                .unwrap_or_else(|| format!("batch-{}", uuid::Uuid::new_v4()));
-            client
-                .apply_batch(scope, args.preview_id, args.preview_digest, command_id)
-                .await?
-        }
-        BatchCommand::Status(args) => {
-            if args.batch_id.is_some() == args.command_id.is_some() {
-                return Err(OperationError::Usage(
-                    "provide exactly one of --batch-id or --command-id",
-                ));
-            }
-            client
-                .get_batch(
-                    scope,
-                    args.batch_id,
-                    args.command_id,
-                    args.cursor.unwrap_or_default(),
-                    args.limit,
-                )
-                .await?
-        }
-        BatchCommand::Pause(args) => {
-            client
-                .control_batch(
-                    scope,
-                    args.batch_id,
-                    args.expected_revision,
-                    args.command_id
-                        .unwrap_or_else(|| format!("batch-{}", uuid::Uuid::new_v4())),
-                    BatchControlAction::Pause,
-                )
-                .await?
-        }
-        BatchCommand::Resume(args) => {
-            client
-                .control_batch(
-                    scope,
-                    args.batch_id,
-                    args.expected_revision,
-                    args.command_id
-                        .unwrap_or_else(|| format!("batch-{}", uuid::Uuid::new_v4())),
-                    BatchControlAction::Resume,
-                )
-                .await?
-        }
-        BatchCommand::Cancel(args) => {
-            client
-                .control_batch(
-                    scope,
-                    args.batch_id,
-                    args.expected_revision,
-                    args.command_id
-                        .unwrap_or_else(|| format!("batch-{}", uuid::Uuid::new_v4())),
-                    BatchControlAction::Cancel,
-                )
-                .await?
-        }
-    })
-}
-
-async fn execute_reset_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    run_id: &str,
-    args: ResetArgs,
-) -> Result<Value, OperationError> {
-    let execution_ref = |execution_id: String| pb::ExecutionRef {
-        execution_id,
-        run_id: run_id.to_owned(),
-    };
-    Ok({
-        if args.dry_run {
-            client
-                .preview_reset(
-                    scope,
-                    args.execution_id,
-                    run_id.to_owned(),
-                    args.up_to_sequence,
-                )
-                .await?
-        } else {
-            let digest = args.preview_digest.ok_or_else(|| {
-                OperationError::Message(
-                    "--preview-digest from a reset preview is required to commit".into(),
-                )
-            })?;
-            let expires_at = args.preview_expires_at.ok_or_else(|| {
-                OperationError::Message(
-                    "--preview-expires-at from a reset preview is required to commit".into(),
-                )
-            })?;
-            client
-                .reset_to_point(pb::ResetToPointRequest {
-                    scope: Some(scope),
-                    execution: Some(execution_ref(args.execution_id)),
-                    command_id: args.command_id.unwrap_or_default(),
-                    expected_revision: args.expected_revision,
-                    reason: args.reason.unwrap_or_default(),
-                    up_to_sequence: args.up_to_sequence,
-                    preview_digest: digest,
-                    preview_expires_at: expires_at,
-                })
-                .await?
-        }
-    })
-}
-
-async fn execute_restart_as_new_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    run_id: &str,
-    args: RestartAsNewArgs,
-) -> Result<Value, OperationError> {
-    let execution_ref = |execution_id: String| pb::ExecutionRef {
-        execution_id,
-        run_id: run_id.to_owned(),
-    };
-    Ok({
-        let target = args
-            .target_definition
-            .as_ref()
-            .map(|path| operations::read_json_file(path))
-            .transpose()?;
-        if args.dry_run {
-            let up_to_sequence = args.up_to_sequence.ok_or_else(|| {
-                OperationError::Message("--up-to-sequence is required with --dry-run".into())
-            })?;
-            client
-                .preview_restart(
-                    scope,
-                    execution_ref(args.execution_id),
-                    up_to_sequence,
-                    target,
-                    args.target_version,
-                )
-                .await?
-        } else {
-            let target_definition_json = target
-                .as_ref()
-                .map(serde_json::to_vec)
-                .transpose()
-                .map_err(|error| OperationError::Message(error.to_string()))?
-                .unwrap_or_default();
-            client
-                .restart_as_new(pb::RestartAsNewRequest {
-                    scope: Some(scope),
-                    execution: Some(execution_ref(args.execution_id)),
-                    command_id: args.command_id.unwrap_or_default(),
-                    expected_revision: args.expected_revision,
-                    reason: args.reason.unwrap_or_default(),
-                    derive: Some(pb::RestartDeriveSelector {
-                        state_keys: args.state_key,
-                        invocation_outputs: args.invocation_output,
-                        promise_views: args.promise_view,
-                    }),
-                    target_definition_json,
-                    target_version: args.target_version.unwrap_or_default(),
-                })
-                .await?
-        }
-    })
-}
-
-async fn execute_pending_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    run_id: &str,
-    command: PendingCommand,
-) -> Result<Value, OperationError> {
-    let execution_ref = |execution_id: String| pb::ExecutionRef {
-        execution_id,
-        run_id: run_id.to_owned(),
-    };
-    Ok(match command {
-        PendingCommand::Status { execution_id } => {
-            client
-                .pending_status(scope, execution_ref(execution_id))
-                .await?
-        }
-        PendingCommand::Hold(args) => {
-            client
-                .hold_pending_gate(
-                    scope,
-                    execution_ref(args.execution_id),
-                    args.gate_id,
-                    args.reason,
-                    args.expected_revision,
-                    args.idempotency_key,
-                )
-                .await?
-        }
-        PendingCommand::Release(args) => {
-            client
-                .release_pending_gate(
-                    scope,
-                    execution_ref(args.execution_id),
-                    args.gate_id,
-                    args.expected_revision,
-                    args.idempotency_key,
-                )
-                .await?
-        }
-    })
-}
-
-async fn execute_node_test_command(
-    client: &mut ControlClient,
-    scope: Scope,
-    args: NodeTestArgs,
-) -> Result<Value, OperationError> {
-    Ok({
-        let json_bytes = |value: &str, label: &str| -> Result<Vec<u8>, OperationError> {
-            let value = parse_json(value, label)?;
-            serde_json::to_vec(&value).map_err(|error| OperationError::Message(error.to_string()))
-        };
-        client
-            .start_node_test(pb::StartNodeTestRequest {
-                scope: Some(scope),
-                request_id: format!("node-test-{}", uuid::Uuid::new_v4()),
-                draft_id: args.draft_id,
-                expected_revision: args.expected_revision,
-                node_id: args.node_id,
-                event_json: json_bytes(&args.event, "node-test event")?,
-                context_json: json_bytes(&args.context, "node-test context")?,
-                config_override_json: json_bytes(
-                    &args.config_override,
-                    "node-test config override",
-                )?,
-                variables_json: json_bytes(&args.variables, "node-test variables")?,
-                upstream_outputs_json: json_bytes(
-                    &args.upstream_outputs,
-                    "node-test upstream outputs",
-                )?,
-                timeout_ms: args.timeout_ms,
-                use_node_policy: args.use_node_policy,
-            })
-            .await?
-    })
 }
 
 fn parse_json(value: &str, label: &str) -> Result<Value, OperationError> {

@@ -651,13 +651,13 @@ async fn build_control(
         }
     }
     if let Some(bridge) = bridge {
-        builder = install_remote_port_bridge(
+        builder = RemoteBridgeEndpoint {
+            endpoint: bridge.endpoint,
+            token: bridge.token,
+            protocol: bridge.protocol,
+        }
+        .install(
             builder,
-            RemoteBridgeEndpoint {
-                endpoint: bridge.endpoint,
-                token: bridge.token,
-                protocol: bridge.protocol,
-            },
             host_operator_configs,
             durability.is_stateless(),
             host_operator_callback_only,
@@ -765,83 +765,87 @@ struct RemoteBridgeEndpoint {
     protocol: PortBridgeProtocol,
 }
 
-async fn install_remote_port_bridge(
-    mut builder: RuntimeBuilder,
-    bridge: RemoteBridgeEndpoint,
-    host_operator_configs: Option<Vec<Value>>,
-    durability_is_stateless: bool,
-    host_operator_callback_only: bool,
-    host_config: Option<&Value>,
-    max_request_bytes: u64,
-) -> Result<RuntimeBuilder, String> {
-    let RemoteBridgeEndpoint {
-        endpoint,
-        token,
-        protocol,
-    } = bridge;
-    let transport: Arc<dyn PortBridgeTransport> = match protocol {
-        PortBridgeProtocol::Json => Arc::new(
-            JsonPortBridgeClient::connect(endpoint.clone())
-                .map_err(|error| format!("JSON port bridge client construction failed: {error}"))?
-                .with_max_body_bytes(max_request_bytes)
-                .with_optional_authorization(token.clone()),
-        ),
-        PortBridgeProtocol::Connect => Arc::new(
-            ConnectPortBridgeClient::connect(endpoint.clone())
-                .map_err(|_| "port bridge client construction failed".to_owned())?
-                .with_optional_authorization(token.clone()),
-        ),
-        _ => return Err("unsupported port bridge protocol".into()),
-    };
-    for package in parse_host_operators(host_operator_configs, Arc::clone(&transport))? {
-        builder = builder.install_connector(package);
-    }
-    if durability_is_stateless && !host_operator_callback_only {
-        #[cfg(feature = "service")]
-        let capabilities = timeout(Duration::from_secs(10), transport.capabilities_detailed())
-            .await
-            .map_err(|_| "port bridge capability check timed out".to_owned())?
-            .map_err(|_| "port bridge capabilities could not be read".to_owned())?;
-        #[cfg(not(feature = "service"))]
-        let capabilities = transport
-            .capabilities_detailed()
-            .await
-            .map_err(|_| "port bridge capabilities could not be read".to_owned())?;
-        #[cfg(feature = "service")]
-        let asset_only = asset_only_bridge(host_config, &capabilities);
-        #[cfg(not(feature = "service"))]
-        let asset_only = false;
-        if asset_only {
-            #[cfg(feature = "service")]
-            {
-                let health = timeout(Duration::from_secs(10), transport.health())
-                    .await
-                    .map_err(|_| "asset port bridge health check timed out".to_owned())?
-                    .map_err(|_| "asset port bridge health check failed".to_owned())?;
-                if !health.ok {
-                    return Err("asset port bridge is not healthy".to_owned());
-                }
-                builder = builder.with_remote_asset_registry(transport);
-            }
-        } else if !declares_adapters(host_config) {
-            if capabilities
-                .iter()
-                .any(|capability| capability == "expressionFunctions")
-            {
-                builder = builder.with_remote_expression_functions(transport);
-            }
-        } else {
-            let deployment_registry_enabled = capabilities
-                .iter()
-                .any(|capability| capability == "deploymentRegistry");
-            let config = RemotePortBridgeConfig::new(endpoint, 10_000)
-                .with_optional_authorization(token)
-                .with_deployment_registry_enabled(deployment_registry_enabled)
-                .with_transport(transport);
-            builder = builder.with_remote_ports(config);
+impl RemoteBridgeEndpoint {
+    async fn install(
+        self,
+        mut builder: RuntimeBuilder,
+        host_operator_configs: Option<Vec<Value>>,
+        durability_is_stateless: bool,
+        host_operator_callback_only: bool,
+        host_config: Option<&Value>,
+        max_request_bytes: u64,
+    ) -> Result<RuntimeBuilder, String> {
+        let RemoteBridgeEndpoint {
+            endpoint,
+            token,
+            protocol,
+        } = self;
+        let transport: Arc<dyn PortBridgeTransport> = match protocol {
+            PortBridgeProtocol::Json => Arc::new(
+                JsonPortBridgeClient::connect(endpoint.clone())
+                    .map_err(|error| {
+                        format!("JSON port bridge client construction failed: {error}")
+                    })?
+                    .with_max_body_bytes(max_request_bytes)
+                    .with_optional_authorization(token.clone()),
+            ),
+            PortBridgeProtocol::Connect => Arc::new(
+                ConnectPortBridgeClient::connect(endpoint.clone())
+                    .map_err(|_| "port bridge client construction failed".to_owned())?
+                    .with_optional_authorization(token.clone()),
+            ),
+            _ => return Err("unsupported port bridge protocol".into()),
+        };
+        for package in parse_host_operators(host_operator_configs, Arc::clone(&transport))? {
+            builder = builder.install_connector(package);
         }
+        if durability_is_stateless && !host_operator_callback_only {
+            #[cfg(feature = "service")]
+            let capabilities = timeout(Duration::from_secs(10), transport.capabilities_detailed())
+                .await
+                .map_err(|_| "port bridge capability check timed out".to_owned())?
+                .map_err(|_| "port bridge capabilities could not be read".to_owned())?;
+            #[cfg(not(feature = "service"))]
+            let capabilities = transport
+                .capabilities_detailed()
+                .await
+                .map_err(|_| "port bridge capabilities could not be read".to_owned())?;
+            #[cfg(feature = "service")]
+            let asset_only = asset_only_bridge(host_config, &capabilities);
+            #[cfg(not(feature = "service"))]
+            let asset_only = false;
+            if asset_only {
+                #[cfg(feature = "service")]
+                {
+                    let health = timeout(Duration::from_secs(10), transport.health())
+                        .await
+                        .map_err(|_| "asset port bridge health check timed out".to_owned())?
+                        .map_err(|_| "asset port bridge health check failed".to_owned())?;
+                    if !health.ok {
+                        return Err("asset port bridge is not healthy".to_owned());
+                    }
+                    builder = builder.with_remote_asset_registry(transport);
+                }
+            } else if !declares_adapters(host_config) {
+                if capabilities
+                    .iter()
+                    .any(|capability| capability == "expressionFunctions")
+                {
+                    builder = builder.with_remote_expression_functions(transport);
+                }
+            } else {
+                let deployment_registry_enabled = capabilities
+                    .iter()
+                    .any(|capability| capability == "deploymentRegistry");
+                let config = RemotePortBridgeConfig::new(endpoint, 10_000)
+                    .with_optional_authorization(token)
+                    .with_deployment_registry_enabled(deployment_registry_enabled)
+                    .with_transport(transport);
+                builder = builder.with_remote_ports(config);
+            }
+        }
+        Ok(builder)
     }
-    Ok(builder)
 }
 
 fn validate_native_profile_capabilities(

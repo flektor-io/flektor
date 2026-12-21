@@ -1500,9 +1500,7 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
     let scope = scope(&resolved);
     let output = match cli.command.clone() {
         CliCommand::Context { .. } | CliCommand::Dev(_) => unreachable!(),
-        CliCommand::Workflow { command } => {
-            execute_workflow_command(command, &resolved, scope).await?
-        }
+        CliCommand::Workflow { command } => command.execute(&resolved, scope).await?,
         CliCommand::Execution { command } => match command {
             ExecutionCommand::Start(args) => execute_run(&resolved, args).await?,
             command => {
@@ -1513,7 +1511,7 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
                 return output::render(payload, &cli.output, color);
             }
         },
-        CliCommand::Host { command } => execute_host_command(command, &resolved, scope).await?,
+        CliCommand::Host { command } => command.execute(&resolved, scope).await?,
         CliCommand::Storage { .. } => unreachable!(),
         CliCommand::Worker { command } => match command {
             WorkerCommand::List(args) => {
@@ -1538,9 +1536,7 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
                     .await?
             }
         },
-        CliCommand::Schedule { command } => {
-            execute_schedule_command(command, &resolved, scope).await?
-        }
+        CliCommand::Schedule { command } => command.execute(&resolved, scope).await?,
         CliCommand::Info => {
             let (mut client, local) = connect_context(&resolved, false).await?;
             let result = client.info(scope).await;
@@ -1661,553 +1657,564 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
     )
 }
 
-async fn execute_workflow_command(
-    command: WorkflowCommand,
-    resolved: &ResolvedContext,
-    scope: Scope,
-) -> Result<Value, OperationError> {
-    Ok(match command {
-        WorkflowCommand::Validate {
-            definition_file,
-            remote,
-            level,
-            allow,
-        } => {
-            if remote {
-                let (mut client, mut local) = connect_context(resolved, false).await?;
-                let result = workflow::validate_with_options(
-                    Some(&mut client),
-                    resolved,
-                    &definition_file,
-                    true,
-                    level,
-                    &allow,
-                )
-                .await;
-                if let Some(process) = local.take() {
-                    process.shutdown().await?;
-                }
-                result?
-            } else {
-                workflow::validate_with_options(
-                    None,
-                    resolved,
-                    &definition_file,
-                    false,
-                    level,
-                    &allow,
-                )
-                .await?
-            }
-        }
-        WorkflowCommand::ValidateDecisionTableAsset { asset_file } => {
-            workflow::validate_decision_table_asset(&asset_file)?
-        }
-        WorkflowCommand::Register(args) => {
-            let (mut client, local) = connect_context(resolved, false).await?;
-            let result = register(&mut client, scope, args).await;
-            if let Some(process) = local {
-                process.shutdown().await?;
-            }
-            result?
-        }
-        WorkflowCommand::Digest { definition_file } => digest_workflow(&definition_file)?,
-        WorkflowCommand::Explain {
-            definition_file,
-            format,
-        } => explain_workflow(&definition_file, format)?,
-        WorkflowCommand::Diff {
-            base_definition_file,
-            target_definition_file,
-            include_values,
-        } => diff_workflow(
-            &base_definition_file,
-            &target_definition_file,
-            include_values,
-        )?,
-        WorkflowCommand::CheckReplay {
-            replay,
-            target,
-            target_version,
-        } => check_replay_workflow(&replay, &target, &target_version)?,
-        WorkflowCommand::Tag(args) => {
-            let expected_revision = args.command.expected_revision.ok_or_else(|| {
-                OperationError::Message("workflow tag requires --expected-revision".into())
-            })?;
-            let mut client = connect_admin(&args.command.connection).await?;
-            client
-                .move_workflow_tag(
-                    workflow_admin_scope(&resolved.organization, resolved, args.workflow_id),
-                    args.command.command_id.unwrap_or_else(new_command_id),
-                    Some(expected_revision),
-                    args.command.reason,
-                    args.tag,
-                    args.to,
-                )
-                .await
-                .map_err(OperationError::from)?
-        }
-        WorkflowCommand::Disable(args) => {
-            let expected_revision = args.command.expected_revision.ok_or_else(|| {
-                OperationError::Message("workflow disable requires --expected-revision".into())
-            })?;
-            let mut client = connect_admin(&args.command.connection).await?;
-            client
-                .disable_workflow_version(
-                    workflow_admin_scope(&resolved.organization, resolved, args.workflow_id),
-                    args.command.command_id.unwrap_or_else(new_command_id),
-                    Some(expected_revision),
-                    args.command.reason,
-                    args.version,
-                )
-                .await
-                .map_err(OperationError::from)?
-        }
-        WorkflowCommand::Enable(args) => {
-            let expected_revision = args.command.expected_revision.ok_or_else(|| {
-                OperationError::Message("workflow enable requires --expected-revision".into())
-            })?;
-            let mut client = connect_admin(&args.command.connection).await?;
-            client
-                .enable_workflow_version(
-                    workflow_admin_scope(&resolved.organization, resolved, args.workflow_id),
-                    args.command.command_id.unwrap_or_else(new_command_id),
-                    Some(expected_revision),
-                    args.command.reason,
-                    args.version,
-                )
-                .await
-                .map_err(OperationError::from)?
-        }
-        WorkflowCommand::Versions(args) => {
-            let mut client = connect_admin(&args.connection).await?;
-            client
-                .workflow_versions(
-                    workflow_admin_scope(&resolved.organization, resolved, args.workflow_id),
-                    args.after,
-                    args.limit,
-                )
-                .await
-                .map_err(OperationError::from)?
-        }
-    })
-}
-
-async fn execute_host_command(
-    command: HostCommand,
-    resolved: &ResolvedContext,
-    scope: Scope,
-) -> Result<Value, OperationError> {
-    Ok(match command {
-        HostCommand::Status(args) => {
-            if args.is_configured() {
-                let mut client = connect_admin(&args).await?;
-                client.status().await.map_err(OperationError::from)?
-            } else {
-                let mut client = connect_operational_context(resolved).await?;
-                client.host_status(scope).await?
-            }
-        }
-        HostCommand::Pause(args) => {
-            let mut client = connect_admin(&args.connection).await?;
-            client
-                .pause(
-                    args.command_id.unwrap_or_else(new_command_id),
-                    args.expected_revision,
-                    args.reason,
-                    None,
-                )
-                .await
-                .map_err(OperationError::from)?
-        }
-        HostCommand::Resume(args) => {
-            let mut client = connect_admin(&args.connection).await?;
-            client
-                .resume(
-                    args.command_id.unwrap_or_else(new_command_id),
-                    args.expected_revision,
-                    args.reason,
-                )
-                .await
-                .map_err(OperationError::from)?
-        }
-        HostCommand::Drain(args) => {
-            let mut client = connect_admin(&args.command.connection).await?;
-            client
-                .drain(
-                    args.command.command_id.unwrap_or_else(new_command_id),
-                    args.command.expected_revision,
-                    args.command.reason,
-                    args.deadline_ms,
-                )
-                .await
-                .map_err(OperationError::from)?
-        }
-        HostCommand::Usage(args) => {
-            let mut client = connect_admin(&args.connection).await?;
-            client
-                .usage(args.organization, args.window.as_proto())
-                .await
-                .map_err(OperationError::from)?
-        }
-        HostCommand::Organization { command } => match command {
-            HostOrganizationCommand::Offboard { command } => match command {
-                HostOffboardCommand::Preview(args) => {
-                    let mut client = connect_admin(&args.connection).await?;
-                    client
-                        .preview_organization_offboarding(
-                            args.organization,
-                            args.running.as_str().into(),
-                            args.archive.as_str().into(),
-                        )
-                        .await
-                        .map_err(OperationError::from)?
-                }
-                HostOffboardCommand::Apply(args) => {
-                    if args.wait_timeout_ms.is_some()
-                        && args.running != HostOffboardingRunningPolicy::Wait
-                    {
-                        return Err(OperationError::Usage(
-                            "offboarding --wait-timeout-ms requires --running wait",
-                        ));
-                    }
-                    let mut client = connect_admin(&args.connection).await?;
-                    client
-                        .offboard_organization(OffboardOrganizationOptions {
-                            organization: args.organization,
-                            command_id: args.command_id.unwrap_or_else(new_command_id),
-                            expected_revision: args.expected_revision,
-                            reason: args.reason,
-                            preview_id: args.preview_id,
-                            preview_digest: args.preview_digest,
-                            running_policy: args.running.as_str().into(),
-                            archive_policy: args.archive.as_str().into(),
-                            wait_timeout_ms: args.wait_timeout_ms,
-                        })
-                        .await
-                        .map_err(OperationError::from)?
-                }
-                HostOffboardCommand::Receipt(args) => {
-                    let mut client = connect_admin(&args.connection).await?;
-                    client
-                        .organization_offboarding_receipt(args.organization, args.preview_id)
-                        .await
-                        .map_err(OperationError::from)?
-                }
-            },
-        },
-        HostCommand::Quota { command } => match command {
-            HostQuotaCommand::Set(args) => {
-                let mut client = connect_admin(&args.connection).await?;
-                client
-                    .set_tenant_quota(SetTenantQuotaOptions {
-                        organization: args.organization,
-                        command_id: args.command_id.unwrap_or_else(new_command_id),
-                        expected_revision: args.expected_revision,
-                        reason: args.reason,
-                        max_concurrent_executions: args.max_concurrent_executions,
-                        max_starts_per_minute: args.max_starts_per_minute,
-                        max_concurrent_activations: args.max_concurrent_activations,
-                    })
-                    .await
-                    .map_err(OperationError::from)?
-            }
-        },
-        HostCommand::Token { command } => match command {
-            HostTokenCommand::SetAccepted(args) => set_accepted_tokens(args).await?,
-            HostTokenCommand::RevokeSession(args) => revoke_worker_session(args).await?,
-        },
-        HostCommand::Egress { command } => match command {
-            HostEgressCommand::Apply(args) => apply_egress_policy(args).await?,
-            HostEgressCommand::Get(args) => {
-                let mut client = connect_admin(&args.connection).await?;
-                client
-                    .tenant_egress_policy(args.organization)
-                    .await
-                    .map_err(OperationError::from)?
-            }
-        },
-        HostCommand::Operators { command } => match command {
-            HostOperatorCommand::Allow(args) => set_tenant_operator_allow_set(args).await?,
-            HostOperatorCommand::List(args) => {
-                let mut client = connect_admin(&args.connection).await?;
-                client
-                    .tenant_operator_allow_set(args.organization)
-                    .await
-                    .map_err(OperationError::from)?
-            }
-        },
-        HostCommand::Config { command } => match command {
-            HostConfigCommand::Apply(args) => {
-                let file = fs::read(&args.snapshot_file).map_err(|_| {
-                    OperationError::Message("runtime config snapshot could not be read".into())
-                })?;
-                if file.len() > 48 * 1024 {
-                    return Err(OperationError::Message(
-                        "runtime config snapshot exceeds the supported request limit".into(),
-                    ));
-                }
-                let snapshot: RuntimeConfigSnapshot =
-                    serde_json::from_slice(&file).map_err(|_| {
-                        OperationError::Message("runtime config snapshot is invalid".into())
-                    })?;
-                let mut client = connect_admin(&args.connection).await?;
-                client
-                    .apply_config(
-                        args.command_id.unwrap_or_else(new_command_id),
-                        args.expected_revision,
-                        args.reason,
-                        snapshot,
+impl WorkflowCommand {
+    async fn execute(
+        self,
+        resolved: &ResolvedContext,
+        scope: Scope,
+    ) -> Result<Value, OperationError> {
+        Ok(match self {
+            WorkflowCommand::Validate {
+                definition_file,
+                remote,
+                level,
+                allow,
+            } => {
+                if remote {
+                    let (mut client, mut local) = connect_context(resolved, false).await?;
+                    let result = workflow::validate_with_options(
+                        Some(&mut client),
+                        resolved,
+                        &definition_file,
+                        true,
+                        level,
+                        &allow,
                     )
-                    .await
-                    .map_err(OperationError::from)?
+                    .await;
+                    if let Some(process) = local.take() {
+                        process.shutdown().await?;
+                    }
+                    result?
+                } else {
+                    workflow::validate_with_options(
+                        None,
+                        resolved,
+                        &definition_file,
+                        false,
+                        level,
+                        &allow,
+                    )
+                    .await?
+                }
             }
-            HostConfigCommand::Status => {
+            WorkflowCommand::ValidateDecisionTableAsset { asset_file } => {
+                workflow::validate_decision_table_asset(&asset_file)?
+            }
+            WorkflowCommand::Register(args) => {
                 let (mut client, local) = connect_context(resolved, false).await?;
-                let result = client.effective_config(scope).await;
+                let result = register(&mut client, scope, args).await;
                 if let Some(process) = local {
                     process.shutdown().await?;
                 }
                 result?
             }
-            HostConfigCommand::Rollback(args) => {
-                let mut client = connect_admin(&args.connection).await?;
-                client
-                    .rollback_config(
-                        args.command_id.unwrap_or_else(new_command_id),
-                        args.expected_revision,
-                        args.reason,
-                        args.revision,
-                    )
-                    .await
-                    .map_err(OperationError::from)?
-            }
-        },
-        HostCommand::Ingress { command } => match command {
-            HostIngressCommand::ReprocessQuarantined(args) => {
-                let mut client = connect_admin(&args.connection).await?;
-                client
-                    .reprocess_quarantined(
-                        args.command_id.unwrap_or_else(new_command_id),
-                        args.expected_revision,
-                        args.reason,
-                        args.tenant_id,
-                        args.quarantine_ids,
-                        args.expected_state.to_proto(),
-                    )
-                    .await
-                    .map_err(OperationError::from)?
-            }
-        },
-        HostCommand::Deployment { command } => match command {
-            HostDeploymentCommand::List(args) => {
-                let mut client = connect_admin(&args.connection).await?;
-                client
-                    .list_deployments(
-                        args.organization_id,
-                        args.project_id,
-                        args.environment,
-                        args.limit,
-                        args.page_token,
-                    )
-                    .await
-                    .map_err(OperationError::from)?
-            }
-            HostDeploymentCommand::Get(args) => {
-                let mut client = connect_admin(&args.connection).await?;
-                client
-                    .get_deployment(
-                        args.organization_id,
-                        args.project_id,
-                        args.environment,
-                        args.deployment,
-                    )
-                    .await
-                    .map_err(OperationError::from)?
-            }
-            HostDeploymentCommand::SetState(args) => {
+            WorkflowCommand::Digest { definition_file } => digest_workflow(&definition_file)?,
+            WorkflowCommand::Explain {
+                definition_file,
+                format,
+            } => explain_workflow(&definition_file, format)?,
+            WorkflowCommand::Diff {
+                base_definition_file,
+                target_definition_file,
+                include_values,
+            } => diff_workflow(
+                &base_definition_file,
+                &target_definition_file,
+                include_values,
+            )?,
+            WorkflowCommand::CheckReplay {
+                replay,
+                target,
+                target_version,
+            } => check_replay_workflow(&replay, &target, &target_version)?,
+            WorkflowCommand::Tag(args) => {
                 let expected_revision = args.command.expected_revision.ok_or_else(|| {
-                    OperationError::Message(
-                        "deployment build state requires --expected-revision".into(),
+                    OperationError::Message("workflow tag requires --expected-revision".into())
+                })?;
+                let mut client = connect_admin(&args.command.connection).await?;
+                client
+                    .move_workflow_tag(
+                        workflow_admin_scope(&resolved.organization, resolved, args.workflow_id),
+                        args.command.command_id.unwrap_or_else(new_command_id),
+                        Some(expected_revision),
+                        args.command.reason,
+                        args.tag,
+                        args.to,
                     )
-                })?;
-                let mut client = connect_admin(&args.command.connection).await?;
-                client
-                    .set_build_state(SetBuildStateOptions {
-                        product_scope: admin_pb::DeploymentProductScope {
-                            organization_id: args.organization_id,
-                            project_id: args.project_id,
-                            environment: args.environment,
-                        },
-                        deployment: args.deployment,
-                        build_id: args.build_id,
-                        state: args.state.as_str().into(),
-                        command_id: args.command.command_id.unwrap_or_else(new_command_id),
-                        expected_revision,
-                        reason: args.command.reason,
-                    })
                     .await
                     .map_err(OperationError::from)?
             }
-            HostDeploymentCommand::SetRollout(args) => {
-                let expected_revision = args.command.expected_revision.ok_or({
-                    OperationError::Usage("deployment rollout requires --expected-revision")
+            WorkflowCommand::Disable(args) => {
+                let expected_revision = args.command.expected_revision.ok_or_else(|| {
+                    OperationError::Message("workflow disable requires --expected-revision".into())
                 })?;
-                let policy = read_json_file(&args.policy_file)?;
                 let mut client = connect_admin(&args.command.connection).await?;
                 client
-                    .set_rollout_policy(SetRolloutPolicyOptions {
-                        product_scope: admin_pb::DeploymentProductScope {
-                            organization_id: args.organization_id,
-                            project_id: args.project_id,
-                            environment: args.environment,
-                        },
-                        workflow_id: args.workflow_id,
-                        policy,
-                        command_id: args.command.command_id.unwrap_or_else(new_command_id),
-                        expected_revision,
-                        reason: args.command.reason,
-                    })
+                    .disable_workflow_version(
+                        workflow_admin_scope(&resolved.organization, resolved, args.workflow_id),
+                        args.command.command_id.unwrap_or_else(new_command_id),
+                        Some(expected_revision),
+                        args.command.reason,
+                        args.version,
+                    )
                     .await
                     .map_err(OperationError::from)?
             }
-        },
-        HostCommand::Receipt(args) => {
-            let mut client = connect_admin(&args.connection).await?;
-            client
-                .receipt(args.command_id, args.organization)
-                .await
-                .map_err(OperationError::from)?
-        }
-    })
+            WorkflowCommand::Enable(args) => {
+                let expected_revision = args.command.expected_revision.ok_or_else(|| {
+                    OperationError::Message("workflow enable requires --expected-revision".into())
+                })?;
+                let mut client = connect_admin(&args.command.connection).await?;
+                client
+                    .enable_workflow_version(
+                        workflow_admin_scope(&resolved.organization, resolved, args.workflow_id),
+                        args.command.command_id.unwrap_or_else(new_command_id),
+                        Some(expected_revision),
+                        args.command.reason,
+                        args.version,
+                    )
+                    .await
+                    .map_err(OperationError::from)?
+            }
+            WorkflowCommand::Versions(args) => {
+                let mut client = connect_admin(&args.connection).await?;
+                client
+                    .workflow_versions(
+                        workflow_admin_scope(&resolved.organization, resolved, args.workflow_id),
+                        args.after,
+                        args.limit,
+                    )
+                    .await
+                    .map_err(OperationError::from)?
+            }
+        })
+    }
 }
 
-async fn execute_schedule_command(
-    command: ScheduleCommand,
-    resolved: &ResolvedContext,
-    scope: Scope,
-) -> Result<Value, OperationError> {
-    Ok({
-        let mut client = connect_operational_context(resolved).await?;
-        match command {
-            ScheduleCommand::Create(args) => {
-                let spec = read_json_file(&args.spec_file)?;
-                client
-                    .create_schedule(
-                        scope,
-                        args.schedule_id,
-                        args.workflow_id,
-                        schedule_target(args.workflow_version, args.workflow_version_tag)?,
-                        &spec,
-                        args.command_id
-                            .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
-                    )
-                    .await?
+impl HostCommand {
+    async fn execute(
+        self,
+        resolved: &ResolvedContext,
+        scope: Scope,
+    ) -> Result<Value, OperationError> {
+        Ok(match self {
+            HostCommand::Status(args) => {
+                if args.is_configured() {
+                    let mut client = connect_admin(&args).await?;
+                    client.status().await.map_err(OperationError::from)?
+                } else {
+                    let mut client = connect_operational_context(resolved).await?;
+                    client.host_status(scope).await?
+                }
             }
-            ScheduleCommand::Get { schedule_id } => client.get_schedule(scope, schedule_id).await?,
-            ScheduleCommand::Receipt(args) => {
+            HostCommand::Pause(args) => {
+                let mut client = connect_admin(&args.connection).await?;
                 client
-                    .schedule_receipt(
-                        scope,
-                        args.schedule_id,
-                        args.command_id,
-                        args.kind.as_proto(),
-                    )
-                    .await?
-            }
-            ScheduleCommand::List(args) => {
-                client
-                    .list_schedules(
-                        scope,
-                        args.limit,
-                        args.cursor.unwrap_or_default(),
-                        args.status.map_or(0, ScheduleStatusFilter::as_proto),
-                    )
-                    .await?
-            }
-            ScheduleCommand::Update(args) => {
-                let spec = read_json_file(&args.spec_file)?;
-                client
-                    .update_schedule(UpdateScheduleOptions {
-                        scope,
-                        schedule_id: args.schedule_id,
-                        expected_revision: args.expected_revision,
-                        workflow_id: args.workflow_id,
-                        target: schedule_target(args.workflow_version, args.workflow_version_tag)?,
-                        spec,
-                        command_id: args
-                            .command_id
-                            .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
-                    })
-                    .await?
-            }
-            ScheduleCommand::Pause(args) => {
-                client
-                    .change_schedule_state(
-                        scope,
-                        args.schedule_id,
+                    .pause(
+                        args.command_id.unwrap_or_else(new_command_id),
                         args.expected_revision,
-                        args.command_id
-                            .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
-                        ScheduleStateAction::Pause,
+                        args.reason,
                         None,
                     )
-                    .await?
+                    .await
+                    .map_err(OperationError::from)?
             }
-            ScheduleCommand::Resume(args) => {
+            HostCommand::Resume(args) => {
+                let mut client = connect_admin(&args.connection).await?;
                 client
-                    .change_schedule_state(
-                        scope,
-                        args.schedule_id,
+                    .resume(
+                        args.command_id.unwrap_or_else(new_command_id),
                         args.expected_revision,
-                        args.command_id
-                            .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
-                        ScheduleStateAction::Resume,
-                        args.catch_up_count,
+                        args.reason,
                     )
-                    .await?
+                    .await
+                    .map_err(OperationError::from)?
             }
-            ScheduleCommand::Delete(args) => {
+            HostCommand::Drain(args) => {
+                let mut client = connect_admin(&args.command.connection).await?;
                 client
-                    .change_schedule_state(
-                        scope,
-                        args.schedule_id,
-                        args.expected_revision,
-                        args.command_id
-                            .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
-                        ScheduleStateAction::Delete,
-                        None,
+                    .drain(
+                        args.command.command_id.unwrap_or_else(new_command_id),
+                        args.command.expected_revision,
+                        args.command.reason,
+                        args.deadline_ms,
                     )
-                    .await?
+                    .await
+                    .map_err(OperationError::from)?
             }
-            ScheduleCommand::Trigger(args) => {
+            HostCommand::Usage(args) => {
+                let mut client = connect_admin(&args.connection).await?;
                 client
-                    .trigger_schedule(
-                        scope,
-                        args.schedule_id,
-                        args.trigger_id,
-                        args.command_id
-                            .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
-                        args.expected_revision,
-                    )
-                    .await?
+                    .usage(args.organization, args.window.as_proto())
+                    .await
+                    .map_err(OperationError::from)?
             }
-            ScheduleCommand::Backfill(args) => {
+            HostCommand::Organization { command } => match command {
+                HostOrganizationCommand::Offboard { command } => match command {
+                    HostOffboardCommand::Preview(args) => {
+                        let mut client = connect_admin(&args.connection).await?;
+                        client
+                            .preview_organization_offboarding(
+                                args.organization,
+                                args.running.as_str().into(),
+                                args.archive.as_str().into(),
+                            )
+                            .await
+                            .map_err(OperationError::from)?
+                    }
+                    HostOffboardCommand::Apply(args) => {
+                        if args.wait_timeout_ms.is_some()
+                            && args.running != HostOffboardingRunningPolicy::Wait
+                        {
+                            return Err(OperationError::Usage(
+                                "offboarding --wait-timeout-ms requires --running wait",
+                            ));
+                        }
+                        let mut client = connect_admin(&args.connection).await?;
+                        client
+                            .offboard_organization(OffboardOrganizationOptions {
+                                organization: args.organization,
+                                command_id: args.command_id.unwrap_or_else(new_command_id),
+                                expected_revision: args.expected_revision,
+                                reason: args.reason,
+                                preview_id: args.preview_id,
+                                preview_digest: args.preview_digest,
+                                running_policy: args.running.as_str().into(),
+                                archive_policy: args.archive.as_str().into(),
+                                wait_timeout_ms: args.wait_timeout_ms,
+                            })
+                            .await
+                            .map_err(OperationError::from)?
+                    }
+                    HostOffboardCommand::Receipt(args) => {
+                        let mut client = connect_admin(&args.connection).await?;
+                        client
+                            .organization_offboarding_receipt(args.organization, args.preview_id)
+                            .await
+                            .map_err(OperationError::from)?
+                    }
+                },
+            },
+            HostCommand::Quota { command } => match command {
+                HostQuotaCommand::Set(args) => {
+                    let mut client = connect_admin(&args.connection).await?;
+                    client
+                        .set_tenant_quota(SetTenantQuotaOptions {
+                            organization: args.organization,
+                            command_id: args.command_id.unwrap_or_else(new_command_id),
+                            expected_revision: args.expected_revision,
+                            reason: args.reason,
+                            max_concurrent_executions: args.max_concurrent_executions,
+                            max_starts_per_minute: args.max_starts_per_minute,
+                            max_concurrent_activations: args.max_concurrent_activations,
+                        })
+                        .await
+                        .map_err(OperationError::from)?
+                }
+            },
+            HostCommand::Token { command } => match command {
+                HostTokenCommand::SetAccepted(args) => set_accepted_tokens(args).await?,
+                HostTokenCommand::RevokeSession(args) => revoke_worker_session(args).await?,
+            },
+            HostCommand::Egress { command } => match command {
+                HostEgressCommand::Apply(args) => apply_egress_policy(args).await?,
+                HostEgressCommand::Get(args) => {
+                    let mut client = connect_admin(&args.connection).await?;
+                    client
+                        .tenant_egress_policy(args.organization)
+                        .await
+                        .map_err(OperationError::from)?
+                }
+            },
+            HostCommand::Operators { command } => match command {
+                HostOperatorCommand::Allow(args) => set_tenant_operator_allow_set(args).await?,
+                HostOperatorCommand::List(args) => {
+                    let mut client = connect_admin(&args.connection).await?;
+                    client
+                        .tenant_operator_allow_set(args.organization)
+                        .await
+                        .map_err(OperationError::from)?
+                }
+            },
+            HostCommand::Config { command } => match command {
+                HostConfigCommand::Apply(args) => {
+                    let file = fs::read(&args.snapshot_file).map_err(|_| {
+                        OperationError::Message("runtime config snapshot could not be read".into())
+                    })?;
+                    if file.len() > 48 * 1024 {
+                        return Err(OperationError::Message(
+                            "runtime config snapshot exceeds the supported request limit".into(),
+                        ));
+                    }
+                    let snapshot: RuntimeConfigSnapshot =
+                        serde_json::from_slice(&file).map_err(|_| {
+                            OperationError::Message("runtime config snapshot is invalid".into())
+                        })?;
+                    let mut client = connect_admin(&args.connection).await?;
+                    client
+                        .apply_config(
+                            args.command_id.unwrap_or_else(new_command_id),
+                            args.expected_revision,
+                            args.reason,
+                            snapshot,
+                        )
+                        .await
+                        .map_err(OperationError::from)?
+                }
+                HostConfigCommand::Status => {
+                    let (mut client, local) = connect_context(resolved, false).await?;
+                    let result = client.effective_config(scope).await;
+                    if let Some(process) = local {
+                        process.shutdown().await?;
+                    }
+                    result?
+                }
+                HostConfigCommand::Rollback(args) => {
+                    let mut client = connect_admin(&args.connection).await?;
+                    client
+                        .rollback_config(
+                            args.command_id.unwrap_or_else(new_command_id),
+                            args.expected_revision,
+                            args.reason,
+                            args.revision,
+                        )
+                        .await
+                        .map_err(OperationError::from)?
+                }
+            },
+            HostCommand::Ingress { command } => match command {
+                HostIngressCommand::ReprocessQuarantined(args) => {
+                    let mut client = connect_admin(&args.connection).await?;
+                    client
+                        .reprocess_quarantined(
+                            args.command_id.unwrap_or_else(new_command_id),
+                            args.expected_revision,
+                            args.reason,
+                            args.tenant_id,
+                            args.quarantine_ids,
+                            args.expected_state.to_proto(),
+                        )
+                        .await
+                        .map_err(OperationError::from)?
+                }
+            },
+            HostCommand::Deployment { command } => match command {
+                HostDeploymentCommand::List(args) => {
+                    let mut client = connect_admin(&args.connection).await?;
+                    client
+                        .list_deployments(
+                            args.organization_id,
+                            args.project_id,
+                            args.environment,
+                            args.limit,
+                            args.page_token,
+                        )
+                        .await
+                        .map_err(OperationError::from)?
+                }
+                HostDeploymentCommand::Get(args) => {
+                    let mut client = connect_admin(&args.connection).await?;
+                    client
+                        .get_deployment(
+                            args.organization_id,
+                            args.project_id,
+                            args.environment,
+                            args.deployment,
+                        )
+                        .await
+                        .map_err(OperationError::from)?
+                }
+                HostDeploymentCommand::SetState(args) => {
+                    let expected_revision = args.command.expected_revision.ok_or_else(|| {
+                        OperationError::Message(
+                            "deployment build state requires --expected-revision".into(),
+                        )
+                    })?;
+                    let mut client = connect_admin(&args.command.connection).await?;
+                    client
+                        .set_build_state(SetBuildStateOptions {
+                            product_scope: admin_pb::DeploymentProductScope {
+                                organization_id: args.organization_id,
+                                project_id: args.project_id,
+                                environment: args.environment,
+                            },
+                            deployment: args.deployment,
+                            build_id: args.build_id,
+                            state: args.state.as_str().into(),
+                            command_id: args.command.command_id.unwrap_or_else(new_command_id),
+                            expected_revision,
+                            reason: args.command.reason,
+                        })
+                        .await
+                        .map_err(OperationError::from)?
+                }
+                HostDeploymentCommand::SetRollout(args) => {
+                    let expected_revision = args.command.expected_revision.ok_or({
+                        OperationError::Usage("deployment rollout requires --expected-revision")
+                    })?;
+                    let policy = read_json_file(&args.policy_file)?;
+                    let mut client = connect_admin(&args.command.connection).await?;
+                    client
+                        .set_rollout_policy(SetRolloutPolicyOptions {
+                            product_scope: admin_pb::DeploymentProductScope {
+                                organization_id: args.organization_id,
+                                project_id: args.project_id,
+                                environment: args.environment,
+                            },
+                            workflow_id: args.workflow_id,
+                            policy,
+                            command_id: args.command.command_id.unwrap_or_else(new_command_id),
+                            expected_revision,
+                            reason: args.command.reason,
+                        })
+                        .await
+                        .map_err(OperationError::from)?
+                }
+            },
+            HostCommand::Receipt(args) => {
+                let mut client = connect_admin(&args.connection).await?;
                 client
-                    .backfill_schedule(
-                        scope,
-                        args.schedule_id,
-                        args.from,
-                        args.to,
-                        args.max_occurrences,
-                        args.expected_revision,
-                        args.command_id
-                            .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
-                    )
-                    .await?
+                    .receipt(args.command_id, args.organization)
+                    .await
+                    .map_err(OperationError::from)?
             }
-        }
-    })
+        })
+    }
+}
+
+impl ScheduleCommand {
+    async fn execute(
+        self,
+        resolved: &ResolvedContext,
+        scope: Scope,
+    ) -> Result<Value, OperationError> {
+        Ok({
+            let mut client = connect_operational_context(resolved).await?;
+            match self {
+                ScheduleCommand::Create(args) => {
+                    let spec = read_json_file(&args.spec_file)?;
+                    client
+                        .create_schedule(
+                            scope,
+                            args.schedule_id,
+                            args.workflow_id,
+                            schedule_target(args.workflow_version, args.workflow_version_tag)?,
+                            &spec,
+                            args.command_id
+                                .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
+                        )
+                        .await?
+                }
+                ScheduleCommand::Get { schedule_id } => {
+                    client.get_schedule(scope, schedule_id).await?
+                }
+                ScheduleCommand::Receipt(args) => {
+                    client
+                        .schedule_receipt(
+                            scope,
+                            args.schedule_id,
+                            args.command_id,
+                            args.kind.as_proto(),
+                        )
+                        .await?
+                }
+                ScheduleCommand::List(args) => {
+                    client
+                        .list_schedules(
+                            scope,
+                            args.limit,
+                            args.cursor.unwrap_or_default(),
+                            args.status.map_or(0, ScheduleStatusFilter::as_proto),
+                        )
+                        .await?
+                }
+                ScheduleCommand::Update(args) => {
+                    let spec = read_json_file(&args.spec_file)?;
+                    client
+                        .update_schedule(UpdateScheduleOptions {
+                            scope,
+                            schedule_id: args.schedule_id,
+                            expected_revision: args.expected_revision,
+                            workflow_id: args.workflow_id,
+                            target: schedule_target(
+                                args.workflow_version,
+                                args.workflow_version_tag,
+                            )?,
+                            spec,
+                            command_id: args
+                                .command_id
+                                .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
+                        })
+                        .await?
+                }
+                ScheduleCommand::Pause(args) => {
+                    client
+                        .change_schedule_state(
+                            scope,
+                            args.schedule_id,
+                            args.expected_revision,
+                            args.command_id
+                                .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
+                            ScheduleStateAction::Pause,
+                            None,
+                        )
+                        .await?
+                }
+                ScheduleCommand::Resume(args) => {
+                    client
+                        .change_schedule_state(
+                            scope,
+                            args.schedule_id,
+                            args.expected_revision,
+                            args.command_id
+                                .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
+                            ScheduleStateAction::Resume,
+                            args.catch_up_count,
+                        )
+                        .await?
+                }
+                ScheduleCommand::Delete(args) => {
+                    client
+                        .change_schedule_state(
+                            scope,
+                            args.schedule_id,
+                            args.expected_revision,
+                            args.command_id
+                                .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
+                            ScheduleStateAction::Delete,
+                            None,
+                        )
+                        .await?
+                }
+                ScheduleCommand::Trigger(args) => {
+                    client
+                        .trigger_schedule(
+                            scope,
+                            args.schedule_id,
+                            args.trigger_id,
+                            args.command_id
+                                .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
+                            args.expected_revision,
+                        )
+                        .await?
+                }
+                ScheduleCommand::Backfill(args) => {
+                    client
+                        .backfill_schedule(
+                            scope,
+                            args.schedule_id,
+                            args.from,
+                            args.to,
+                            args.max_occurrences,
+                            args.expected_revision,
+                            args.command_id
+                                .unwrap_or_else(|| format!("schedule-{}", Uuid::new_v4())),
+                        )
+                        .await?
+                }
+            }
+        })
+    }
 }
 
 pub fn render_command_output(

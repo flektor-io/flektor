@@ -153,8 +153,8 @@ pub async fn assert_control_receipt_commit_replay_conformance(
         .claim_scoped_control_receipt(request)
         .await
         .expect("repeat control-receipt claim");
-    let outbox = exercise_outbox_delivery(consumer, execution).await;
-    let retry = exercise_retry_delivery(queue, consumer, execution).await;
+    let outbox = OutboxDeliveryObservations::exercise(consumer, execution).await;
+    let retry = RetryDeliveryObservations::exercise(queue, consumer, execution).await;
     let mut stale_after = committed.view.clone();
     stale_after.revision = before.revision + 1;
     stale_after.metadata.now = Some(Utc::now());
@@ -172,8 +172,7 @@ pub async fn assert_control_receipt_commit_replay_conformance(
         .commit_delta(&context, stale_delta, Effects::default())
         .await;
 
-    let fencing =
-        exercise_control_receipt_fencing(store, &context, execution, &committed.view).await;
+    let fencing = FencingObservations::exercise(store, &context, execution, &committed.view).await;
 
     // Assert
     assert!(committed.committed);
@@ -287,99 +286,102 @@ struct FencingObservations {
     leased_after: ExecutionView,
 }
 
-async fn exercise_control_receipt_fencing(
-    store: &dyn ExecutionStore,
-    context: &NodeContext,
-    execution: &ExecutionRef,
-    committed: &ExecutionView,
-) -> FencingObservations {
-    let lease_identity = ControlReceiptIdentity {
-        scope: ProductScope::new("conformance-org", "conformance-project", "test").expect("scope"),
-        execution: execution.clone(),
-        command_id: "adapter-conformance-lease".into(),
-    };
-    let expiring_request = ControlReceiptClaimRequest {
-        identity: lease_identity.clone(),
-        fingerprint: format!("sha256:{}", "e".repeat(64)),
-        owner_id: "adapter-conformance-expiring-host".into(),
-        lease_ms: 1,
-    };
-    let expiring_claim = match store
-        .claim_scoped_control_receipt(expiring_request.clone())
-        .await
-        .expect("claim short conformance lease")
-    {
-        ControlReceiptClaimOutcome::Claimed { claim } => claim,
-        outcome => panic!("expected an expiring claim, got {outcome:?}"),
-    };
-    TimeSleep(Duration::from_millis(5)).await;
-    let replacement_request = ControlReceiptClaimRequest {
-        owner_id: "adapter-conformance-replacement-host".into(),
-        lease_ms: 30_000,
-        ..expiring_request
-    };
-    let replacement_claim = match store
-        .claim_scoped_control_receipt(replacement_request)
-        .await
-        .expect("reclaim expired lease")
-    {
-        ControlReceiptClaimOutcome::Claimed { claim } => claim,
-        outcome => panic!("expected replacement claim, got {outcome:?}"),
-    };
-    let stale_renewal = store
-        .renew_scoped_control_receipt_claim(&expiring_claim, 30_000)
-        .await
-        .expect("reject stale lease renewal");
-    let mut leased_after = (*committed).clone();
-    leased_after.revision += 1;
-    leased_after.status = WorkflowStatus::Succeeded;
-    leased_after.metadata.now = Some(Utc::now());
-    let mut stale_fence_delta = TransitionDelta::from_transition(
-        committed,
-        &leased_after,
-        "adapter-conformance-stale-fence",
-        execution.clone(),
-        None,
-        None,
-        None,
-    )
-    .expect("build stale-fence transition");
-    stale_fence_delta.control_receipt = Some(ControlReceiptCommit {
-        claim: expiring_claim.clone(),
-        receipt_template: b"stale receipt".to_vec(),
-    });
-    let stale_fence_rejected = store
-        .commit_delta(context, stale_fence_delta, Effects::default())
-        .await
-        .is_err();
-    let stale_fence_view = store
-        .load(context, execution)
-        .await
-        .expect("load after stale-fence rejection")
-        .expect("execution remains present after stale-fence rejection");
-    let stale_fence_journal = store
-        .replay_events(context, execution)
-        .await
-        .expect("replay journal after stale-fence rejection");
-    let stale_receipt_missing = store
-        .lookup_scoped_control_receipt(&lease_identity)
-        .await
-        .expect("lookup receipt after stale-fence rejection")
-        .is_none();
-    FencingObservations {
-        stale_renewal,
-        replacement_fence: replacement_claim.fence,
-        expiring_fence: expiring_claim.fence,
-        stale_fence_rejected,
-        stale_view_revision: stale_fence_view.revision,
-        stale_view_status: stale_fence_view.status,
-        stale_journal_len: stale_fence_journal.len(),
-        stale_last_transition_id: stale_fence_journal
-            .last()
-            .map(|event| event.transition_id.clone()),
-        stale_receipt_missing,
-        replacement_claim,
-        leased_after,
+impl FencingObservations {
+    async fn exercise(
+        store: &dyn ExecutionStore,
+        context: &NodeContext,
+        execution: &ExecutionRef,
+        committed: &ExecutionView,
+    ) -> FencingObservations {
+        let lease_identity = ControlReceiptIdentity {
+            scope: ProductScope::new("conformance-org", "conformance-project", "test")
+                .expect("scope"),
+            execution: execution.clone(),
+            command_id: "adapter-conformance-lease".into(),
+        };
+        let expiring_request = ControlReceiptClaimRequest {
+            identity: lease_identity.clone(),
+            fingerprint: format!("sha256:{}", "e".repeat(64)),
+            owner_id: "adapter-conformance-expiring-host".into(),
+            lease_ms: 1,
+        };
+        let expiring_claim = match store
+            .claim_scoped_control_receipt(expiring_request.clone())
+            .await
+            .expect("claim short conformance lease")
+        {
+            ControlReceiptClaimOutcome::Claimed { claim } => claim,
+            outcome => panic!("expected an expiring claim, got {outcome:?}"),
+        };
+        TimeSleep(Duration::from_millis(5)).await;
+        let replacement_request = ControlReceiptClaimRequest {
+            owner_id: "adapter-conformance-replacement-host".into(),
+            lease_ms: 30_000,
+            ..expiring_request
+        };
+        let replacement_claim = match store
+            .claim_scoped_control_receipt(replacement_request)
+            .await
+            .expect("reclaim expired lease")
+        {
+            ControlReceiptClaimOutcome::Claimed { claim } => claim,
+            outcome => panic!("expected replacement claim, got {outcome:?}"),
+        };
+        let stale_renewal = store
+            .renew_scoped_control_receipt_claim(&expiring_claim, 30_000)
+            .await
+            .expect("reject stale lease renewal");
+        let mut leased_after = (*committed).clone();
+        leased_after.revision += 1;
+        leased_after.status = WorkflowStatus::Succeeded;
+        leased_after.metadata.now = Some(Utc::now());
+        let mut stale_fence_delta = TransitionDelta::from_transition(
+            committed,
+            &leased_after,
+            "adapter-conformance-stale-fence",
+            execution.clone(),
+            None,
+            None,
+            None,
+        )
+        .expect("build stale-fence transition");
+        stale_fence_delta.control_receipt = Some(ControlReceiptCommit {
+            claim: expiring_claim.clone(),
+            receipt_template: b"stale receipt".to_vec(),
+        });
+        let stale_fence_rejected = store
+            .commit_delta(context, stale_fence_delta, Effects::default())
+            .await
+            .is_err();
+        let stale_fence_view = store
+            .load(context, execution)
+            .await
+            .expect("load after stale-fence rejection")
+            .expect("execution remains present after stale-fence rejection");
+        let stale_fence_journal = store
+            .replay_events(context, execution)
+            .await
+            .expect("replay journal after stale-fence rejection");
+        let stale_receipt_missing = store
+            .lookup_scoped_control_receipt(&lease_identity)
+            .await
+            .expect("lookup receipt after stale-fence rejection")
+            .is_none();
+        FencingObservations {
+            stale_renewal,
+            replacement_fence: replacement_claim.fence,
+            expiring_fence: expiring_claim.fence,
+            stale_fence_rejected,
+            stale_view_revision: stale_fence_view.revision,
+            stale_view_status: stale_fence_view.status,
+            stale_journal_len: stale_fence_journal.len(),
+            stale_last_transition_id: stale_fence_journal
+                .last()
+                .map(|event| event.transition_id.clone()),
+            stale_receipt_missing,
+            replacement_claim,
+            leased_after,
+        }
     }
 }
 
@@ -394,90 +396,92 @@ struct OutboxDeliveryObservations {
     duplicate_queue_empty: bool,
 }
 
-async fn exercise_outbox_delivery(
-    consumer: &dyn JobConsumer,
-    execution: &ExecutionRef,
-) -> OutboxDeliveryObservations {
-    let outbox_context = job_context(execution, "adapter-conformance-outbox");
-    let outbox_delivery = consumer
-        .receive_batch(&outbox_context, 1)
-        .await
-        .expect("receive committed outbox job");
-    let outbox_job = outbox_delivery
-        .first()
-        .expect("outbox job is durably queued");
-    let outbox_kind = outbox_job.job.kind.clone();
-    let outbox_invocation_id = outbox_job.job.invocation_id.clone();
-    let effect_key = outbox_job.job.node.input["effectKey"]
-        .as_str()
-        .expect("outbox effect has a stable deduplication key")
-        .to_owned();
-    let mut published_effects = BTreeSet::new();
-    outbox_job
-        .control
-        .retry(
-            &outbox_context,
-            &CoreError::Message {
-                message: "fixture publisher failed before publishing".into(),
-            },
-            Duration::ZERO,
-        )
-        .await
-        .expect("retry failed publication without acknowledging it");
-    let before_publish_delivery = consumer
-        .receive_batch(&outbox_context, 1)
-        .await
-        .expect("redeliver event after publisher failure");
-    let before_publish_job = before_publish_delivery
-        .first()
-        .expect("failed publication remains in the outbox");
-    let no_effect_before_publish = published_effects.is_empty();
-    let first_publish_was_new = published_effects.insert(effect_key.clone());
-    before_publish_job
-        .control
-        .retry(
-            &outbox_context,
-            &CoreError::Message {
-                message: "fixture lost publication acknowledgement".into(),
-            },
-            Duration::ZERO,
-        )
-        .await
-        .expect("retry after publish and lost acknowledgement");
-    let stale_ack_failed = outbox_job.control.ack(&outbox_context).await.is_err();
-    let duplicate_outbox_delivery = consumer
-        .receive_batch(&outbox_context, 1)
-        .await
-        .expect("recover published outbox job after retry");
-    let duplicate_outbox_job = duplicate_outbox_delivery
-        .first()
-        .expect("lost acknowledgement redelivers the outbox job");
-    let duplicate_publish_was_new = published_effects.insert(
-        duplicate_outbox_job.job.node.input["effectKey"]
+impl OutboxDeliveryObservations {
+    async fn exercise(
+        consumer: &dyn JobConsumer,
+        execution: &ExecutionRef,
+    ) -> OutboxDeliveryObservations {
+        let outbox_context = job_context(execution, "adapter-conformance-outbox");
+        let outbox_delivery = consumer
+            .receive_batch(&outbox_context, 1)
+            .await
+            .expect("receive committed outbox job");
+        let outbox_job = outbox_delivery
+            .first()
+            .expect("outbox job is durably queued");
+        let outbox_kind = outbox_job.job.kind.clone();
+        let outbox_invocation_id = outbox_job.job.invocation_id.clone();
+        let effect_key = outbox_job.job.node.input["effectKey"]
             .as_str()
-            .expect("redelivered effect keeps its identity")
-            .to_owned(),
-    );
-    duplicate_outbox_job
-        .control
-        .ack(&outbox_context)
-        .await
-        .expect("ack recovered outbox delivery");
-    let duplicate_queue_empty = consumer
-        .receive_batch(&outbox_context, 1)
-        .await
-        .expect("check duplicate commit did not create another outbox row")
-        .is_empty();
+            .expect("outbox effect has a stable deduplication key")
+            .to_owned();
+        let mut published_effects = BTreeSet::new();
+        outbox_job
+            .control
+            .retry(
+                &outbox_context,
+                &CoreError::Message {
+                    message: "fixture publisher failed before publishing".into(),
+                },
+                Duration::ZERO,
+            )
+            .await
+            .expect("retry failed publication without acknowledging it");
+        let before_publish_delivery = consumer
+            .receive_batch(&outbox_context, 1)
+            .await
+            .expect("redeliver event after publisher failure");
+        let before_publish_job = before_publish_delivery
+            .first()
+            .expect("failed publication remains in the outbox");
+        let no_effect_before_publish = published_effects.is_empty();
+        let first_publish_was_new = published_effects.insert(effect_key.clone());
+        before_publish_job
+            .control
+            .retry(
+                &outbox_context,
+                &CoreError::Message {
+                    message: "fixture lost publication acknowledgement".into(),
+                },
+                Duration::ZERO,
+            )
+            .await
+            .expect("retry after publish and lost acknowledgement");
+        let stale_ack_failed = outbox_job.control.ack(&outbox_context).await.is_err();
+        let duplicate_outbox_delivery = consumer
+            .receive_batch(&outbox_context, 1)
+            .await
+            .expect("recover published outbox job after retry");
+        let duplicate_outbox_job = duplicate_outbox_delivery
+            .first()
+            .expect("lost acknowledgement redelivers the outbox job");
+        let duplicate_publish_was_new = published_effects.insert(
+            duplicate_outbox_job.job.node.input["effectKey"]
+                .as_str()
+                .expect("redelivered effect keeps its identity")
+                .to_owned(),
+        );
+        duplicate_outbox_job
+            .control
+            .ack(&outbox_context)
+            .await
+            .expect("ack recovered outbox delivery");
+        let duplicate_queue_empty = consumer
+            .receive_batch(&outbox_context, 1)
+            .await
+            .expect("check duplicate commit did not create another outbox row")
+            .is_empty();
 
-    OutboxDeliveryObservations {
-        kind: outbox_kind,
-        invocation_id: outbox_invocation_id,
-        no_effect_before_publish,
-        first_publish_was_new,
-        duplicate_publish_was_new,
-        stale_ack_failed,
-        published_effect_count: published_effects.len(),
-        duplicate_queue_empty,
+        OutboxDeliveryObservations {
+            kind: outbox_kind,
+            invocation_id: outbox_invocation_id,
+            no_effect_before_publish,
+            first_publish_was_new,
+            duplicate_publish_was_new,
+            stale_ack_failed,
+            published_effect_count: published_effects.len(),
+            duplicate_queue_empty,
+        }
     }
 }
 
@@ -489,62 +493,64 @@ struct RetryDeliveryObservations {
     drained_empty: bool,
 }
 
-async fn exercise_retry_delivery(
-    queue: &dyn JobQueue,
-    consumer: &dyn JobConsumer,
-    execution: &ExecutionRef,
-) -> RetryDeliveryObservations {
-    let retry_job = conformance_job(execution, "adapter-conformance-retry", JobKind::Run);
-    let retry_context = job_context(execution, &retry_job.invocation_id);
-    queue
-        .enqueue(&retry_context, retry_job.clone())
-        .await
-        .expect("enqueue retry conformance job");
-    let first_delivery = consumer
-        .receive_batch(&retry_context, 1)
-        .await
-        .expect("receive initial delivery");
-    let first_delivery = first_delivery
-        .into_iter()
-        .next()
-        .expect("initial delivery exists");
-    first_delivery
-        .control
-        .retry(
-            &retry_context,
-            &CoreError::Message {
-                message: "adapter conformance retry".into(),
-            },
-            Duration::ZERO,
-        )
-        .await
-        .expect("retry delivery");
-    let stale_ack_failed = first_delivery.control.ack(&retry_context).await.is_err();
-    let redelivery = consumer
-        .receive_batch(&retry_context, 1)
-        .await
-        .expect("receive redelivered job");
-    let redelivery = redelivery
-        .into_iter()
-        .next()
-        .expect("retry returns the job to the queue");
-    redelivery
-        .control
-        .ack(&retry_context)
-        .await
-        .expect("ack current redelivery");
-    let drained_empty = consumer
-        .receive_batch(&retry_context, 1)
-        .await
-        .expect("read empty queue after ack")
-        .is_empty();
+impl RetryDeliveryObservations {
+    async fn exercise(
+        queue: &dyn JobQueue,
+        consumer: &dyn JobConsumer,
+        execution: &ExecutionRef,
+    ) -> RetryDeliveryObservations {
+        let retry_job = conformance_job(execution, "adapter-conformance-retry", JobKind::Run);
+        let retry_context = job_context(execution, &retry_job.invocation_id);
+        queue
+            .enqueue(&retry_context, retry_job.clone())
+            .await
+            .expect("enqueue retry conformance job");
+        let first_delivery = consumer
+            .receive_batch(&retry_context, 1)
+            .await
+            .expect("receive initial delivery");
+        let first_delivery = first_delivery
+            .into_iter()
+            .next()
+            .expect("initial delivery exists");
+        first_delivery
+            .control
+            .retry(
+                &retry_context,
+                &CoreError::Message {
+                    message: "adapter conformance retry".into(),
+                },
+                Duration::ZERO,
+            )
+            .await
+            .expect("retry delivery");
+        let stale_ack_failed = first_delivery.control.ack(&retry_context).await.is_err();
+        let redelivery = consumer
+            .receive_batch(&retry_context, 1)
+            .await
+            .expect("receive redelivered job");
+        let redelivery = redelivery
+            .into_iter()
+            .next()
+            .expect("retry returns the job to the queue");
+        redelivery
+            .control
+            .ack(&retry_context)
+            .await
+            .expect("ack current redelivery");
+        let drained_empty = consumer
+            .receive_batch(&retry_context, 1)
+            .await
+            .expect("read empty queue after ack")
+            .is_empty();
 
-    RetryDeliveryObservations {
-        retry_job_invocation_id: retry_job.invocation_id,
-        first_invocation_id: first_delivery.job.invocation_id,
-        redelivery_invocation_id: redelivery.job.invocation_id,
-        stale_ack_failed,
-        drained_empty,
+        RetryDeliveryObservations {
+            retry_job_invocation_id: retry_job.invocation_id,
+            first_invocation_id: first_delivery.job.invocation_id,
+            redelivery_invocation_id: redelivery.job.invocation_id,
+            stale_ack_failed,
+            drained_empty,
+        }
     }
 }
 

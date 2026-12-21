@@ -50,6 +50,7 @@ use crate::contracts::ports::{
 use crate::domain::context::{ExecutionRef, NodeContext};
 use crate::domain::error::CoreError;
 use crate::domain::state::{StateEntry, StateKey, StateMutation, StateOperation, StateScope};
+use tenant_keys::TenantKeys;
 
 /// Number of usage shards per organization. WP1 measured contention against this value.
 pub(super) const TENANT_SHARDS: usize = 16;
@@ -270,44 +271,52 @@ mod tenant_keys {
     use crate::domain::error::CoreError;
     use crate::domain::state::StateKey;
 
-    pub(super) fn config() -> Result<StateKey, CoreError> {
-        StateKey::extension(STATE_NAMESPACE, CONFIG_KEY)
-    }
+    /// Derives the state keys and shard indexes for one organization's tenant state.
+    pub(super) struct TenantKeys;
 
-    pub(super) fn admission() -> Result<StateKey, CoreError> {
-        StateKey::extension(STATE_NAMESPACE, ADMISSION_KEY)
-    }
+    impl TenantKeys {
+        pub(super) fn config() -> Result<StateKey, CoreError> {
+            StateKey::extension(STATE_NAMESPACE, CONFIG_KEY)
+        }
 
-    pub(super) fn shard(index: usize) -> Result<StateKey, CoreError> {
-        StateKey::extension(STATE_NAMESPACE, format!("{SHARD_KEY_PREFIX}{index:02}"))
-    }
+        pub(super) fn admission() -> Result<StateKey, CoreError> {
+            StateKey::extension(STATE_NAMESPACE, ADMISSION_KEY)
+        }
 
-    pub(super) fn marker(execution: &ExecutionRef) -> Result<StateKey, CoreError> {
-        let digest = Sha256::digest(execution.canonical().as_bytes());
-        StateKey::extension(
-            STATE_NAMESPACE,
-            format!("{MARKER_KEY_PREFIX}{}", digest_hex(digest.as_ref())),
-        )
-    }
+        pub(super) fn shard(index: usize) -> Result<StateKey, CoreError> {
+            StateKey::extension(STATE_NAMESPACE, format!("{SHARD_KEY_PREFIX}{index:02}"))
+        }
 
-    /// Hashes an execution to its shard, so its admission and release use the same shard.
-    pub(super) fn shard_index(execution: &ExecutionRef) -> usize {
-        let digest = Sha256::digest(execution.canonical().as_bytes());
-        usize::from(digest[0]) % TENANT_SHARDS
-    }
+        pub(super) fn marker(execution: &ExecutionRef) -> Result<StateKey, CoreError> {
+            let digest = Sha256::digest(execution.canonical().as_bytes());
+            StateKey::extension(
+                STATE_NAMESPACE,
+                format!("{MARKER_KEY_PREFIX}{}", digest_hex(digest.as_ref())),
+            )
+        }
 
-    /// Hashes one activation to its shard, so parallel activations of an execution spread over shards.
-    pub(super) fn activation_shard_index(execution: &ExecutionRef, activation_id: &str) -> usize {
-        let digest = Sha256::digest(tenant_activation_key(execution, activation_id).as_bytes());
-        usize::from(digest[0]) % TENANT_SHARDS
-    }
+        /// Hashes an execution to its shard, so its admission and release use the same shard.
+        pub(super) fn shard_index(execution: &ExecutionRef) -> usize {
+            let digest = Sha256::digest(execution.canonical().as_bytes());
+            usize::from(digest[0]) % TENANT_SHARDS
+        }
 
-    pub(super) fn is_marker(key: &StateKey) -> bool {
-        key.name.starts_with(MARKER_KEY_PREFIX)
-    }
+        /// Hashes one activation to its shard, so parallel activations of an execution spread over shards.
+        pub(super) fn activation_shard_index(
+            execution: &ExecutionRef,
+            activation_id: &str,
+        ) -> usize {
+            let digest = Sha256::digest(tenant_activation_key(execution, activation_id).as_bytes());
+            usize::from(digest[0]) % TENANT_SHARDS
+        }
 
-    pub(super) fn is_shard(key: &StateKey) -> bool {
-        key.name.starts_with(SHARD_KEY_PREFIX)
+        pub(super) fn is_marker(key: &StateKey) -> bool {
+            key.name.starts_with(MARKER_KEY_PREFIX)
+        }
+
+        pub(super) fn is_shard(key: &StateKey) -> bool {
+            key.name.starts_with(SHARD_KEY_PREFIX)
+        }
     }
 }
 
@@ -538,7 +547,7 @@ impl TenantView {
         let mut operations = Vec::new();
         if self.config_write {
             operations.push(StateOperation::Set {
-                key: tenant_keys::config()?,
+                key: TenantKeys::config()?,
                 value: encode_value(&self.config.value)?,
                 expected_revision: Some(self.config.revision),
             });
@@ -548,7 +557,7 @@ impl TenantView {
                 reason: "tenant quota shard is missing from the update".into(),
             })?;
             operations.push(StateOperation::Set {
-                key: tenant_keys::shard(*index)?,
+                key: TenantKeys::shard(*index)?,
                 value: encode_value(&shard.value)?,
                 expected_revision: Some(shard.revision),
             });
@@ -556,12 +565,12 @@ impl TenantView {
         match &self.admission_write {
             Write::Keep => {}
             Write::Set(admission) => operations.push(StateOperation::Set {
-                key: tenant_keys::admission()?,
+                key: TenantKeys::admission()?,
                 value: encode_value(admission)?,
                 expected_revision: Some(self.admission.revision),
             }),
             Write::Clear => operations.push(StateOperation::Clear {
-                key: tenant_keys::admission()?,
+                key: TenantKeys::admission()?,
                 expected_revision: Some(self.admission.revision),
             }),
         }
@@ -606,9 +615,9 @@ impl<'a> ShardSelection<'a> {
     /// Returns the shards the update reads.
     fn shard_indexes(&self) -> Vec<usize> {
         match self {
-            Self::Execution(execution) => vec![tenant_keys::shard_index(execution)],
+            Self::Execution(execution) => vec![TenantKeys::shard_index(execution)],
             Self::Activation(execution, activation_shard) => {
-                let execution_shard = tenant_keys::shard_index(execution);
+                let execution_shard = TenantKeys::shard_index(execution);
                 if execution_shard == *activation_shard {
                     vec![execution_shard]
                 } else {
@@ -633,12 +642,12 @@ impl StateBackedFlowControlStore {
         selection: ShardSelection<'_>,
     ) -> Result<TenantView, CoreError> {
         let legacy_key = Self::tenant_state_key(organization)?;
-        let config_key = tenant_keys::config()?;
-        let admission_key = tenant_keys::admission()?;
+        let config_key = TenantKeys::config()?;
+        let admission_key = TenantKeys::admission()?;
         let shard_indexes = selection.shard_indexes();
         let marker_key = selection
             .marker_execution()
-            .map(tenant_keys::marker)
+            .map(TenantKeys::marker)
             .transpose()?;
         let mut keys = Vec::with_capacity(shard_indexes.len() + 4);
         keys.extend([
@@ -647,7 +656,7 @@ impl StateBackedFlowControlStore {
             admission_key.clone(),
         ]);
         for index in &shard_indexes {
-            keys.push(tenant_keys::shard(*index)?);
+            keys.push(TenantKeys::shard(*index)?);
         }
         if let Some(marker_key) = &marker_key {
             keys.push(marker_key.clone());
@@ -655,7 +664,7 @@ impl StateBackedFlowControlStore {
         let entries = self.state.get_many(context, scope, &keys).await?;
         let mut shards = BTreeMap::new();
         for index in shard_indexes {
-            let entry = entries.get(&tenant_keys::shard(index)?);
+            let entry = entries.get(&TenantKeys::shard(index)?);
             shards.insert(index, Revisioned::decode(entry)?);
         }
         let marker = marker_key
@@ -739,7 +748,7 @@ impl StateBackedFlowControlStore {
             if let Some(execution) = selection.marker_execution()
                 && view.marker.is_none()
             {
-                let key = tenant_keys::marker(execution)?;
+                let key = TenantKeys::marker(execution)?;
                 let entries = self.state.get_many(context, scope, from_ref(&key)).await?;
                 view.marker = Some((key.clone(), Revisioned::decode(entries.get(&key))?));
             }
@@ -808,7 +817,7 @@ impl StateBackedFlowControlStore {
         let marker_keys = legacy
             .executions
             .values()
-            .map(|record| tenant_keys::marker(&record.execution))
+            .map(|record| TenantKeys::marker(&record.execution))
             .collect::<Result<Vec<_>, _>>()?;
         let existing_markers = if marker_keys.is_empty() {
             BTreeMap::new()
@@ -826,7 +835,7 @@ impl StateBackedFlowControlStore {
                 continue;
             }
             let shard = shards
-                .entry(tenant_keys::shard_index(&record.execution))
+                .entry(TenantKeys::shard_index(&record.execution))
                 .or_default();
             shard.running = shard.running.saturating_add(1);
             operations.push(StateOperation::Set {
@@ -839,7 +848,7 @@ impl StateBackedFlowControlStore {
         }
         for (key, activation) in legacy.activations {
             shards
-                .entry(tenant_keys::shard_index(&activation.execution))
+                .entry(TenantKeys::shard_index(&activation.execution))
                 .or_default()
                 .activations
                 .entry(key)
@@ -859,7 +868,7 @@ impl StateBackedFlowControlStore {
         });
         if !view.config.exists() {
             operations.push(StateOperation::Set {
-                key: tenant_keys::config()?,
+                key: TenantKeys::config()?,
                 value: encode_value(&config)?,
                 expected_revision: Some(0),
             });
@@ -868,14 +877,14 @@ impl StateBackedFlowControlStore {
             shard.config_revision = config.revision;
             let revision = view.shards.get(&index).map_or(0, |shard| shard.revision);
             operations.push(StateOperation::Set {
-                key: tenant_keys::shard(index)?,
+                key: TenantKeys::shard(index)?,
                 value: encode_value(&shard)?,
                 expected_revision: Some(revision),
             });
         }
         if view.admission.exists() {
             operations.push(StateOperation::Clear {
-                key: tenant_keys::admission()?,
+                key: TenantKeys::admission()?,
                 expected_revision: Some(view.admission.revision),
             });
         }
@@ -904,7 +913,7 @@ impl StateBackedFlowControlStore {
         now: DateTime<Utc>,
     ) -> Result<Option<TenantQuotaExceeded>, CoreError> {
         defaults.validate()?;
-        let shard_index = tenant_keys::shard_index(execution);
+        let shard_index = TenantKeys::shard_index(execution);
         let starts_window = window_start(now, STARTS_WINDOW_MS)?;
         self.update_tenant_state(
             context,
@@ -966,7 +975,7 @@ impl StateBackedFlowControlStore {
         succeeded: bool,
         now: DateTime<Utc>,
     ) -> Result<(), CoreError> {
-        let shard_index = tenant_keys::shard_index(execution);
+        let shard_index = TenantKeys::shard_index(execution);
         self.update_tenant_state(
             context,
             organization,
@@ -1010,7 +1019,7 @@ impl StateBackedFlowControlStore {
         execution: &ExecutionRef,
         now: DateTime<Utc>,
     ) -> Result<(), CoreError> {
-        let shard_index = tenant_keys::shard_index(execution);
+        let shard_index = TenantKeys::shard_index(execution);
         self.update_tenant_state(
             context,
             organization,
@@ -1054,8 +1063,8 @@ impl StateBackedFlowControlStore {
         defaults.validate()?;
         let activation_key = tenant_activation_key(execution, activation_id);
         let legacy_activation_key = legacy_tenant_activation_key(execution, activation_id);
-        let execution_shard = tenant_keys::shard_index(execution);
-        let shard_index = tenant_keys::activation_shard_index(execution, activation_id);
+        let execution_shard = TenantKeys::shard_index(execution);
+        let shard_index = TenantKeys::activation_shard_index(execution, activation_id);
         let starts_window = window_start(now, STARTS_WINDOW_MS)?;
         self.update_tenant_state(
             context,
@@ -1116,8 +1125,8 @@ impl StateBackedFlowControlStore {
     ) -> Result<(), CoreError> {
         let activation_key = tenant_activation_key(execution, activation_id);
         let legacy_activation_key = legacy_tenant_activation_key(execution, activation_id);
-        let execution_shard = tenant_keys::shard_index(execution);
-        let activation_shard = tenant_keys::activation_shard_index(execution, activation_id);
+        let execution_shard = TenantKeys::shard_index(execution);
+        let activation_shard = TenantKeys::activation_shard_index(execution, activation_id);
         self.update_tenant_state(
             context,
             organization,
@@ -1193,7 +1202,7 @@ impl StateBackedFlowControlStore {
     ) -> Result<(TenantConfig, Option<TenantQuotaRecord>), CoreError> {
         let scope = Self::tenant_state_scope(organization);
         let legacy_key = Self::tenant_state_key(organization)?;
-        let config_key = tenant_keys::config()?;
+        let config_key = TenantKeys::config()?;
         let entries = self
             .state
             .get_many(context, &scope, &[legacy_key.clone(), config_key.clone()])
@@ -1300,11 +1309,11 @@ impl StateBackedFlowControlStore {
                 let active = if *key == legacy_key {
                     let record: TenantQuotaRecord = decode_value(&entry.value)?;
                     !record.executions.is_empty() || !record.activations.is_empty()
-                } else if tenant_keys::is_shard(key) {
+                } else if TenantKeys::is_shard(key) {
                     let shard: TenantShard = decode_value(&entry.value)?;
                     shard.running > 0 || !shard.activations.is_empty()
                 } else {
-                    tenant_keys::is_marker(key)
+                    TenantKeys::is_marker(key)
                 };
                 if active {
                     return Err(CoreError::PolicyRejected {
@@ -1463,7 +1472,7 @@ mod tests {
 
     use crate::adapters::flow_control::StateBackedFlowControlStore;
     use crate::adapters::flow_control::tenant::{
-        TENANT_SHARDS, TenantExecutionRecord, TenantQuotaRecord, TenantUsageBucket, tenant_keys,
+        TENANT_SHARDS, TenantExecutionRecord, TenantKeys, TenantQuotaRecord, TenantUsageBucket,
     };
     use crate::contracts::ports::{
         FlowControlStorePort, StateStorePort, TenantQuotaLimits, TenantUsageWindow,
@@ -1576,9 +1585,7 @@ mod tests {
         let first = execution(0);
         let second = (1..64)
             .map(execution)
-            .find(|candidate| {
-                tenant_keys::shard_index(candidate) != tenant_keys::shard_index(&first)
-            })
+            .find(|candidate| TenantKeys::shard_index(candidate) != TenantKeys::shard_index(&first))
             .expect("an execution in another shard");
         (first, second)
     }
@@ -1621,12 +1628,12 @@ mod tests {
 
         // Assert
         let shard = |reference: &ExecutionRef| {
-            tenant_keys::shard(tenant_keys::shard_index(reference))
+            TenantKeys::shard(TenantKeys::shard_index(reference))
                 .expect("shard key")
                 .name
         };
         let marker =
-            |reference: &ExecutionRef| tenant_keys::marker(reference).expect("marker key").name;
+            |reference: &ExecutionRef| TenantKeys::marker(reference).expect("marker key").name;
         assert_eq!(
             mutations,
             vec![
@@ -1643,8 +1650,8 @@ mod tests {
         let second = (1..64)
             .map(|index| format!("activation-{index}"))
             .find(|candidate| {
-                tenant_keys::activation_shard_index(reference, candidate)
-                    != tenant_keys::activation_shard_index(reference, &first)
+                TenantKeys::activation_shard_index(reference, candidate)
+                    != TenantKeys::activation_shard_index(reference, &first)
             })
             .expect("an activation in another shard");
         (first, second)
@@ -1678,7 +1685,7 @@ mod tests {
 
         // Assert
         let shard = |activation: &str| {
-            tenant_keys::shard(tenant_keys::activation_shard_index(&reference, activation))
+            TenantKeys::shard(TenantKeys::activation_shard_index(&reference, activation))
                 .expect("shard key")
                 .name
         };
