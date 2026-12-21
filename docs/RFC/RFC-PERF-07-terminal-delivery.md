@@ -1,0 +1,57 @@
+# RFC PERF-07 · Avoid repeated terminal resolution and retention scans
+
+**Proposed · Embedded Host · Result delivery and bounded history**
+
+## Branches to measure
+
+[Start dispatch](../../hosting/src/embedded_host/control/execution.rs) activates a reservation
+and starts a monitor for an in-memory Host, a collected result or an activated reservation.
+[Monitor setup](../../hosting/src/embedded_host.rs) at lines 1905–1923 enables retention for
+in-memory execution when full in-memory history is disabled. [TerminalResultMonitor::run](../../hosting/src/embedded_host/terminal_monitor.rs)
+loads the terminal view, releases the admission lease, registers retention when configured,
+builds a response, performs optional audit, completes the reservation and then handles cleanup.
+The signal path still has a fallback timer. A long-lived monitor waiting for expiry and a
+caller waiting for a result have different lifetimes.
+
+## A. Resolve audited output once
+
+For succeeded, completed and short-circuited responses, `terminal_response_with_trace`
+calls [terminal_output](../../hosting/src/host/product/mod.rs) and serializes ordinary JSON.
+If the audit connector exists, `execution_output_digest` calls the resolver again and
+serializes canonical JSON. The graph branch resolves with variables. Extension and circuit
+branches can clone stored objects. The extra work depends on output shape and resolver cost.
+There is no second audit resolution on the connector-free path.
+
+Share a single fallible resolution across these two consumers for eligible statuses.
+Preserve both encodings. Hashing response bytes would change the audit contract. Keep the
+current digest attempt for other statuses even when the result is an error envelope.
+Avoid retaining the resolved object across the audit await. Preserve trace ID policy,
+invalid-response errors and withholding output on audit failure. Do not skip response
+construction based on a racy observation of waiter count.
+
+Test graph variables, extension output, short circuit, compensation, malformed output,
+missing reservation and failing audit. Compare response bytes and audit digest independently.
+Require one resolver call per audited success and unchanged unaudited cost. Measure output
+sizes separately from trace sizes.
+
+## B. Index bounded retention
+
+[TerminalRetention](../../hosting/src/embedded_host/terminal_retention.rs) holds a mutex
+around a deque. Every retain scans all R entries for expiry and replacement before FIFO
+eviction. Expiry searches by key and generation and can remove from the middle. Filling
+a capacity of R with distinct unexpired entries examines R(R−1)/2 prior entries. Once
+full, each replacement still examines R entries. At fixed small capacity this is bounded.
+
+Compare the deque with a key-to-generation lookup, admission order by generation and a
+deadline index ordered by expiry and generation. Remove superseded entries from all indexes
+immediately to bound memory under repeated renewal. For e expired entries target
+O((1+e) log(R+1)) maintenance. Preserve the current admission order of returned expired
+keys even for unequal durations, for example by ordering the expired subset by generation.
+Never assume timestamp order equals lock acquisition order. Preserve minimum capacity one,
+expired-before-replacement handling, token cancellation and stale generation rejection.
+
+Benchmark capacities 1, 64, 1024 and 8192 under renewal, bursts and simultaneous expiry.
+Record mutex wait and hold time, live leases, index bytes and time to reservation completion.
+Compare exact eviction vectors and expiry decisions against deque traces with a controlled
+clock. Keep the deque if deployed capacities cannot amortize the extra indexes. Roll out A
+and B separately. [Cleanup work](RFC-PERF-08-cleanup.md) needs its own measurements.
