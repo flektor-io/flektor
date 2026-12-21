@@ -2633,7 +2633,7 @@ pub fn flektor_sdk::Flektor::token(&self) -> core::option::Option<&str>
 pub fn flektor_sdk::Flektor::with_scope(&self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> flektor_sdk::ScopedFlektor<'_>
 pub async fn flektor_sdk::Flektor::workflow_circuit_breaker(&self) -> core::result::Result<flektor_host::host::product::circuit_breaker::WorkflowCircuitBreakerControl, flektor_sdk::client::FlektorError>
 pub fn flektor_sdk::Flektor::workflows(&self) -> flektor_sdk::Workflows<'_>
-impl !core::marker::Freeze for flektor_sdk::Flektor
+impl core::marker::Freeze for flektor_sdk::Flektor
 impl core::marker::Send for flektor_sdk::Flektor
 impl core::marker::Sync for flektor_sdk::Flektor
 impl core::marker::Unpin for flektor_sdk::Flektor
@@ -6926,7 +6926,7 @@ pub fn flektor_sdk::Flektor::token(&self) -> core::option::Option<&str>
 pub fn flektor_sdk::Flektor::with_scope(&self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> flektor_sdk::ScopedFlektor<'_>
 pub async fn flektor_sdk::Flektor::workflow_circuit_breaker(&self) -> core::result::Result<flektor_host::host::product::circuit_breaker::WorkflowCircuitBreakerControl, flektor_sdk::client::FlektorError>
 pub fn flektor_sdk::Flektor::workflows(&self) -> flektor_sdk::Workflows<'_>
-impl !core::marker::Freeze for flektor_sdk::Flektor
+impl core::marker::Freeze for flektor_sdk::Flektor
 impl core::marker::Send for flektor_sdk::Flektor
 impl core::marker::Sync for flektor_sdk::Flektor
 impl core::marker::Unpin for flektor_sdk::Flektor
@@ -9560,7 +9560,7 @@ pub fn flektor_sdk::Flektor::token(&self) -> core::option::Option<&str>
 pub fn flektor_sdk::Flektor::with_scope(&self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> flektor_sdk::ScopedFlektor<'_>
 pub async fn flektor_sdk::Flektor::workflow_circuit_breaker(&self) -> core::result::Result<flektor_host::host::product::circuit_breaker::WorkflowCircuitBreakerControl, flektor_sdk::client::FlektorError>
 pub fn flektor_sdk::Flektor::workflows(&self) -> flektor_sdk::Workflows<'_>
-impl !core::marker::Freeze for flektor_sdk::Flektor
+impl core::marker::Freeze for flektor_sdk::Flektor
 impl core::marker::Send for flektor_sdk::Flektor
 impl core::marker::Sync for flektor_sdk::Flektor
 impl core::marker::Unpin for flektor_sdk::Flektor

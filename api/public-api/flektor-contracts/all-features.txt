@@ -33046,7 +33046,7 @@ pub fn flektor_contracts::queue::VQueuePort::transition<'life0, 'life1, 'life2, 
 pub mod flektor_contracts::telemetry
 pub mod flektor_contracts::telemetry::metrics
 pub mod flektor_contracts::telemetry::metrics::names
-pub const flektor_contracts::telemetry::metrics::names::ALL: [&str; 178]
+pub const flektor_contracts::telemetry::metrics::names::ALL: [&str; 180]
 pub const flektor_contracts::telemetry::metrics::names::ARCHIVE_BYTES_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::ARCHIVE_EXPORTS_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::ARCHIVE_FAILURES_TOTAL: &str
@@ -33164,6 +33164,8 @@ pub const flektor_contracts::telemetry::metrics::names::PLACEMENT_DRAINING_TOTAL
 pub const flektor_contracts::telemetry::metrics::names::PLACEMENT_OBSERVED_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::PLACEMENT_STALE_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::PLACEMENT_WORKERS: &str
+pub const flektor_contracts::telemetry::metrics::names::PROCESSED_ROWS_SWEPT: &str
+pub const flektor_contracts::telemetry::metrics::names::PROCESSED_ROW_SWEEP_FAILURES: &str
 pub const flektor_contracts::telemetry::metrics::names::PROCESS_RESIDENT_BYTES: &str
 pub const flektor_contracts::telemetry::metrics::names::PROMISES_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::PROMISE_WAIT_SECONDS: &str
@@ -33517,6 +33519,8 @@ pub fn flektor_contracts::telemetry::metrics::Metrics::post_commit_observed(core
 pub fn flektor_contracts::telemetry::metrics::Metrics::predicate_evaluated()
 pub fn flektor_contracts::telemetry::metrics::Metrics::prepare_observed(core::time::Duration)
 pub fn flektor_contracts::telemetry::metrics::Metrics::process_resident_bytes(u64)
+pub fn flektor_contracts::telemetry::metrics::Metrics::processed_row_sweep_failed()
+pub fn flektor_contracts::telemetry::metrics::Metrics::processed_rows_swept(&str, u64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::promise_finished(&str)
 pub fn flektor_contracts::telemetry::metrics::Metrics::promise_wait_seconds(f64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::queue_dequeued(usize)
@@ -33586,7 +33590,7 @@ impl core::marker::UnsafeUnpin for flektor_contracts::telemetry::metrics::Metric
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::telemetry::metrics::Metrics
 impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::telemetry::metrics::Metrics
 pub mod flektor_contracts::telemetry::names
-pub const flektor_contracts::telemetry::names::ALL: [&str; 178]
+pub const flektor_contracts::telemetry::names::ALL: [&str; 180]
 pub const flektor_contracts::telemetry::names::ARCHIVE_BYTES_TOTAL: &str
 pub const flektor_contracts::telemetry::names::ARCHIVE_EXPORTS_TOTAL: &str
 pub const flektor_contracts::telemetry::names::ARCHIVE_FAILURES_TOTAL: &str
@@ -33704,6 +33708,8 @@ pub const flektor_contracts::telemetry::names::PLACEMENT_DRAINING_TOTAL: &str
 pub const flektor_contracts::telemetry::names::PLACEMENT_OBSERVED_TOTAL: &str
 pub const flektor_contracts::telemetry::names::PLACEMENT_STALE_TOTAL: &str
 pub const flektor_contracts::telemetry::names::PLACEMENT_WORKERS: &str
+pub const flektor_contracts::telemetry::names::PROCESSED_ROWS_SWEPT: &str
+pub const flektor_contracts::telemetry::names::PROCESSED_ROW_SWEEP_FAILURES: &str
 pub const flektor_contracts::telemetry::names::PROCESS_RESIDENT_BYTES: &str
 pub const flektor_contracts::telemetry::names::PROMISES_TOTAL: &str
 pub const flektor_contracts::telemetry::names::PROMISE_WAIT_SECONDS: &str
@@ -34739,6 +34745,8 @@ pub fn flektor_contracts::telemetry::metrics::Metrics::post_commit_observed(core
 pub fn flektor_contracts::telemetry::metrics::Metrics::predicate_evaluated()
 pub fn flektor_contracts::telemetry::metrics::Metrics::prepare_observed(core::time::Duration)
 pub fn flektor_contracts::telemetry::metrics::Metrics::process_resident_bytes(u64)
+pub fn flektor_contracts::telemetry::metrics::Metrics::processed_row_sweep_failed()
+pub fn flektor_contracts::telemetry::metrics::Metrics::processed_rows_swept(&str, u64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::promise_finished(&str)
 pub fn flektor_contracts::telemetry::metrics::Metrics::promise_wait_seconds(f64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::queue_dequeued(usize)
