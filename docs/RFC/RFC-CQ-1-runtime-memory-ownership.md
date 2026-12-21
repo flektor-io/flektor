@@ -1,7 +1,8 @@
 # RFC CQ-1: Runtime memory ownership
 
-**Status:** in progress. WP0 is recorded, and WP1 (completion path) and WP2 (`nodes`, `state`,
-and `variables`) are implemented; WP1b and WP3 to WP6 are open. See [Measurements](#measurements).
+**Status:** in progress. WP0 and WP1 are recorded, WP1b is closed as not adopted, and WP2
+(`nodes`, `state`, and `variables`) is implemented; WP3 to WP6 are open. See
+[Measurements](#measurements).
 
 **Owners:** `engine/host-api` (`ExecutionView`, identifier newtypes, error types), `engine/runtime`
 (commit loop, transition closures, control and stream commands), `hosting` (storage adapters that
@@ -41,7 +42,7 @@ field, or stable error code:
 | --- | --- | --- | --- |
 | WP0 | Baseline measurements | evidence only | none |
 | WP1 | Stop copying the owned view on the completion path (done) | −9 % to −12 % allocated blocks and −8 % to −9 % bytes on B39 (measured) | none (internal) |
-| WP1b | Mutate the owned snapshot in other transition closures instead of cloning it | one deep copy fewer per affected transition | none (internal) |
+| WP1b | Mutate the owned snapshot in other transition closures instead of cloning it (closed; not adopted) | no allocation reduction in the B39 gate workload | none (internal) |
 | WP2 | Copy-on-write `nodes`, `state`, and `variables` in `ExecutionView` (done) | store loads −57 % and end to end −13 % at 320 nodes; allocated bytes −2 % to −6 % (measured) | public type change (D1 accepted); serialization unchanged |
 | WP3 | `Arc<str>`-backed identifier newtypes | identifier clones stop allocating | medium: canonical forms, public API |
 | WP4 | Deserialize from `&Value` instead of a cloned `Value` | removes one tree copy per call site | none |
@@ -364,3 +365,23 @@ Baseline: WP1 (`315414f7c`). Same method and machine; workload digests identical
 The transition stage went from 459 ms to 445 ms at 320 nodes. DHAT profiling of this lane did not
 finish within 15 minutes, even at 80 nodes, so the next step uses stage-scoped allocation counters
 instead.
+
+### WP1b decision: not adopted
+
+The baseline and candidate were measured on Windows 11 Pro x86_64 with `rustc 1.100.1`, using
+the same B39 `decision_stages` workload digest for each node count, 50 executions, 5 warmup
+executions, a 10,240-byte response, rate 25, and 1 ms HTTP latency. The baseline was clean commit
+`315414f7c`; the candidate had the WP1b source changes. The candidate values below average two
+consecutive captures per node count; the baseline values are the recorded before capture.
+
+| Nodes | Blocks per execution | Bytes per execution |
+| ---: | ---: | ---: |
+| 40 | 726,949 → 727,584 (+0.1%) | 135.0 MB → 135.0 MB (−0.1%) |
+| 80 | 2,023,208 → 2,076,306 (+2.6%) | 350.1 MB → 353.3 MB (+0.9%) |
+| 160 | 6,067,145 → 6,320,498 (+4.2%) | 996.5 MB → 1,014.9 MB (+1.8%) |
+| 320 | 19,596,570 → 20,155,222 (+2.9%) | 3,137.4 MB → 3,176.1 MB (+1.2%) |
+
+The B39 workload does not show the allocation reduction this WP requires. Close WP1b without
+adopting its source changes; keep the benchmark captures in the ignored `target/profiling/` folder
+as local evidence. Reopen the WP only with a representative transition workload that demonstrates
+the cost of the affected closures and a same-machine before/after comparison.
