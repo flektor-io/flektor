@@ -587,25 +587,17 @@ reported 51 existing warnings outside the extracted resolver.
 
 ### WP5 — tenant key helpers
 
-The private `TenantKeys` unit struct is now a module containing the same private key builders and
-shard helpers. It has no receiver data to own because the helpers operate on both `ExecutionRef`
-and `StateKey`. All call sites retain the same generated key names and shard calculations.
-
-Validation: `cargo test --locked -p flektor-runtime --lib --quiet` passed 1,220 tests with 1
-ignored; `cargo clippy --locked --no-deps -p flektor-runtime --all-targets --message-format=short`,
-`cargo fmt --all -- --check`, and `git diff --check` passed. Clippy completed without warnings.
-Moving the public `StateKeys` helpers onto an owning type still needs an API-snapshot review.
+`TenantConfig`, `TenantAdmission`, `TenantShard`, and `TenantExecutionMarker` now build the state key
+that stores them, and `TenantShard` maps executions and activations to shard indexes. No unit
+namespace or helper module remains, and the generated key names and shard calculations are
+unchanged. Moving the public `StateKeys` helpers onto an owning type still needs an API-snapshot
+review.
 
 ### WP5 — shared patch operations
 
-The private unit struct `PatchOperations` now consists of two module-private helpers used by both
-`VariablePatch` and `ExtensionStatePatch`. The public patch types and their validation and
-application behavior remain unchanged.
-
-Validation: `cargo test --locked -p flektor-contracts --lib --quiet` passed 1,591 tests;
-`cargo clippy --locked --no-deps -p flektor-contracts --all-targets --message-format=short`,
-`cargo fmt --all -- --check`, and `git diff --check` passed. Clippy reported existing warnings in
-unrelated Contracts files.
+`VariablePatch` and `ExtensionStatePatch` share `PatchEntries`, a private borrowed view of their
+`set` and `unset` collections that validates and applies the patch. The public patch types and their
+behavior remain unchanged.
 
 ### WP6 — Core authoring validation
 
