@@ -124,7 +124,7 @@ import {
   LOOPBACK_DEFAULT_STOP_DEADLINE_MS,
   LOOPBACK_MAX_STARTUP_TIMEOUT_MS,
   LOOPBACK_MAX_STOP_DEADLINE_MS,
-} from './limits.js';
+} from '@flektor-io/contracts';
 import { FlektorError, preflightDocument, WorkflowRef } from '@flektor-io/core';
 import type { JsonObject, JsonValue } from '@flektor-io/types';
 import type { Workflow } from './authoring.js';

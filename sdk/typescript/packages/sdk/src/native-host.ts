@@ -7,7 +7,7 @@ import {
   LOOPBACK_DEFAULT_STOP_DEADLINE_MS,
   LOOPBACK_MAX_OPTIONS_BYTES,
   LOOPBACK_MAX_STARTUP_TIMEOUT_MS,
-} from './limits.js';
+} from '@flektor-io/contracts';
 import type { LoopbackHost, LoopbackHostOptions } from './host.js';
 import {
   loadNativeBridge,

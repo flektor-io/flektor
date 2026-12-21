@@ -3,7 +3,7 @@ import { release as systemRelease } from 'node:os';
 import { isAbsolute, normalize, relative, resolve, sep } from 'node:path';
 import { arch, platform } from 'node:process';
 import { FlektorError } from '@flektor-io/core';
-import { BRIDGE_ABI_MAJOR, BRIDGE_ABI_MINOR } from './limits.js';
+import { BRIDGE_ABI_MAJOR, BRIDGE_ABI_MINOR } from '@flektor-io/contracts';
 
 export const NATIVE_BRIDGE_ID = 'flektor.core-bridge';
 export const NATIVE_BRIDGE_ABI_VERSION = BRIDGE_ABI_MAJOR;

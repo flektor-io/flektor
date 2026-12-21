@@ -6,7 +6,7 @@ import {
   BRIDGE_STATUS_START_FAILED,
   BRIDGE_STATUS_STOP_FAILED,
   BRIDGE_STATUS_TIMEOUT,
-} from './limits.js';
+} from '@flektor-io/contracts';
 import { bridgeFailure } from './native-host-package.js';
 
 export {

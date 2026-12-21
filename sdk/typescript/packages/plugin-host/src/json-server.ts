@@ -4,7 +4,7 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
-import { PORT_BRIDGE_MAX_BODY_BYTES } from './limits.js';
+import { PORT_BRIDGE_MAX_BODY_BYTES } from '@flektor-io/contracts';
 import { PluginHost, type PluginHostOptions } from './host.js';
 
 const MAX_BODY_BYTES = PORT_BRIDGE_MAX_BODY_BYTES;

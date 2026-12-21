@@ -6,7 +6,7 @@ import { hostStartFailure } from './native-host-package.js';
 import {
   LOOPBACK_DEFAULT_STARTUP_TIMEOUT_MS,
   LOOPBACK_DEFAULT_STOP_DEADLINE_MS,
-} from './limits.js';
+} from '@flektor-io/contracts';
 import type { LoopbackHost, LoopbackHostOptions } from './host.js';
 
 const PROCESS_PROTOCOL = 'flektor.loopback-host.v1';

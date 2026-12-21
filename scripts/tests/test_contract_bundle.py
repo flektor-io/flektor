@@ -93,6 +93,13 @@ class ContractBundleTests(unittest.TestCase):
             set(generate_contract_bundle.COMPONENT_PATHS.values()).isdisjoint(outputs)
         )
 
+    def test_limits_typescript_has_one_generated_owner(self) -> None:
+        outputs = generate_contract_bundle.output_files(self.bundle)
+
+        self.assertIn(generate_contract_bundle.LIMITS_TYPESCRIPT_PATH, outputs)
+        for path in generate_contract_bundle.OBSOLETE_LIMITS_TYPESCRIPT_PATHS:
+            self.assertNotIn(path, outputs)
+
     def test_component_project_contract_includes_secret_config_rejection(self) -> None:
         # Arrange
         schema_path = "contracts/1.0.0/schemas/component-project.schema.json"

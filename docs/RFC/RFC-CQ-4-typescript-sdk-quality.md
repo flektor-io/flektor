@@ -1,6 +1,8 @@
 # RFC CQ-4: TypeScript SDK quality
 
-**Status:** proposed. No work package is implemented.
+**Status:** in progress. WP3 has one generated `limits.ts` owner; TypeScript package validation is
+blocked because the local Bun install cannot access its temporary directory and dependencies are
+not materialized.
 
 **Owners:** `sdk/typescript/packages/*`, `sdk/typescript/scripts/`, `sdk/typescript/tsconfig.base.json`,
 `sdk/typescript/biome.json`, and `scripts/internal/generate_contract_bundle.py` (the `limits.ts`
@@ -33,7 +35,7 @@ exports.
 | --- | --- | --- |
 | WP1 | Typed worker frames instead of `as unknown as JsonObject` | 77 unchecked casts in `client` removed |
 | WP2 | Re-export with `export * from` / `export type * from` instead of copied lists | facade lists stop drifting |
-| WP3 | Generate `limits.ts` once, in `contracts` | one source of truth |
+| WP3 | Generate `limits.ts` once, in `contracts` | implemented; one source of truth |
 | WP4 | Merge duplicated helpers | ~300 lines fewer |
 | WP5 | Class and function placement rules | consistent structure without bundle growth |
 | WP6 | Unused-code detection (`knip`, `noUnusedLocals`) | unused exports, files, and dependencies surface locally |
@@ -75,6 +77,13 @@ graph allows it (`check:architecture` and `check:bundle-graph`). If a package mu
 of `contracts`, keep its copy and record the reason in the generator. Update the generator, its
 test (`scripts/tests/test_contract_bundle.py`), the generated manifest, and the `biome.json`
 exclusions together.
+
+Implementation: the generator now writes only `packages/contracts/src/limits.ts`, removes its two
+obsolete duplicate outputs, and reports either duplicate as stale in check mode. The plugin host and
+SDK import constants from `@flektor-io/contracts`; generated manifest metadata and Biome exclusions
+were refreshed. The focused contract-bundle suite and generator check pass. SDK typecheck, package
+architecture, and bundle graph checks remain blocked because Bun cannot access a temporary directory
+in this environment (`EBADF`), and the workspace dependencies are absent.
 
 ### WP4: duplicated helpers
 
