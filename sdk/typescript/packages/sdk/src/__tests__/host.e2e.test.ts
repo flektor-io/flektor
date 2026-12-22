@@ -17,7 +17,6 @@ import {
   type RuntimeConfigSnapshot,
 } from '@flektor-io/client';
 import { defineHostOperator, Flektor, Workflow } from '../index.js';
-import { SessionRuntimeFactory } from '../runtime-api.js';
 
 setDefaultTimeout(30_000);
 
@@ -1003,13 +1002,7 @@ describe('managed Host lifecycle', () => {
       ): Promise<unknown>;
     };
     const originalUnary = transportPrototype.unary;
-    const remoteCreator = SessionRuntimeFactory as unknown as {
-      createRemote(
-        connection: { endpoint: string; token?: string; timeoutMs?: number },
-        signal?: AbortSignal,
-      ): Promise<unknown>;
-    };
-    const originalCreateRemote = remoteCreator.createRemote;
+    const originalFetch = globalThis.fetch;
     transportPrototype.unary = (_path, _request, options) => {
       observedSignal = options?.signal;
       notifyNegotiationStarted();
@@ -1029,10 +1022,18 @@ describe('managed Host lifecycle', () => {
         else signal.addEventListener('abort', rejectCancelled, { once: true });
       });
     };
-    remoteCreator.createRemote = (connection, signal) => {
-      endpoint = connection.endpoint;
-      return originalCreateRemote.call(Flektor, connection, signal);
-    };
+    globalThis.fetch = Object.assign(
+      (...request: Parameters<typeof fetch>) => {
+        const [target] = request;
+        if (
+          target instanceof URL &&
+          target.pathname.startsWith('/.well-known/')
+        )
+          endpoint = target.origin;
+        return originalFetch(...request);
+      },
+      { preconnect: originalFetch.preconnect },
+    );
 
     let creation: Promise<unknown> | undefined;
     try {
@@ -1062,7 +1063,7 @@ describe('managed Host lifecycle', () => {
       controller.abort();
       await creation?.catch(() => undefined);
       transportPrototype.unary = originalUnary;
-      remoteCreator.createRemote = originalCreateRemote;
+      globalThis.fetch = originalFetch;
     }
   });
 });

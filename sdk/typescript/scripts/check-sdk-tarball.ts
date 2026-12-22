@@ -942,7 +942,6 @@ class PeerlessConsumerSmoke {
         '--no-package-lock',
         '--no-save',
         '--omit=peer',
-        '--omit=optional',
         this.tarball,
         this.runtimeTarball,
       ],
