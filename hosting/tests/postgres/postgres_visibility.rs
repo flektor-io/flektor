@@ -6,7 +6,7 @@ use std::env::var as EnvVar;
 use std::process::Command as ProcessCommand;
 use std::time::Instant as TimeInstant;
 use std::{sync::Arc, time::Duration as StdDuration};
-use tokio::task::yield_now as TaskYieldNow;
+use tokio::task::{spawn, yield_now as TaskYieldNow};
 use tokio::time::timeout as TimeTimeout;
 
 use chrono::{Duration, Utc};
@@ -26,6 +26,7 @@ use flektor_contracts::{
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
+use futures::future::join_all;
 use serde_json::json;
 use sqlx::Row;
 use testcontainers_modules::{
@@ -1359,4 +1360,422 @@ async fn visibility_cost_campaign_measures_index_storage_writes_and_lag() {
             .is_empty()
     );
     println!("visibility_VISIBILITY_COST={report}");
+}
+
+/// A scope with visibility enabled, as one group of concurrent publishers sees it.
+struct PublishingScope {
+    storage: PostgresStorage,
+    indexer: PostgresVisibilityIndexer,
+    scope: ProductScope,
+}
+
+impl PublishingScope {
+    async fn enabled(
+        storage: &PostgresStorage,
+        organization: &str,
+        max_cardinality: usize,
+    ) -> Self {
+        let publishing = Self {
+            storage: storage.clone(),
+            indexer: PostgresVisibilityIndexer::new(
+                storage.clone(),
+                VisibilityOptions {
+                    max_cardinality,
+                    ..VisibilityOptions::default()
+                },
+            )
+            .expect("visibility options"),
+            scope: ProductScope::new(organization, "postgres", "integration").expect("scope"),
+        };
+        publishing
+            .indexer
+            .set_scope_enabled(&publishing.scope, true, Utc::now())
+            .await
+            .expect("enable scope");
+        publishing
+    }
+
+    async fn register_tier(&self, version: i32) {
+        self.indexer
+            .register_schema(
+                &self.scope,
+                "visibility-workflow",
+                &Self::tier_schema(version),
+                Utc::now(),
+            )
+            .await
+            .expect("register schema");
+    }
+
+    fn tier_schema(version: i32) -> VisibilitySchema {
+        VisibilitySchema {
+            version,
+            attributes: vec![VisibilityAttribute {
+                name: "tier".into(),
+                value_type: VisibilityAttributeType::Keyword,
+            }],
+        }
+    }
+
+    async fn start(&self, execution_id: &str, tier: &str) -> Result<ExecutionView, CoreError> {
+        let execution = ExecutionRef::new(execution_id, "run-0").expect("execution");
+        let mut view = execution_view(&execution, self.scope.clone());
+        view.metadata
+            .visibility_attributes
+            .insert("tier".into(), json!(tier));
+        self.storage
+            .start(
+                &test_context(&self.scope, &execution),
+                StartRequest::new(view, Vec::new()),
+            )
+            .await
+            .map(|started| started.view)
+    }
+
+    async fn advance(&self, before: &ExecutionView, tier: &str) -> ExecutionView {
+        let mut after = before.clone();
+        after.revision += 1;
+        after.metadata.now = Some(Utc::now());
+        after
+            .metadata
+            .visibility_attributes
+            .insert("tier".into(), json!(tier));
+        let delta = TransitionDelta::from_transition(
+            before,
+            &after,
+            format!("revision-{}", after.revision),
+            before.execution.clone(),
+            None,
+            None,
+            None,
+        )
+        .expect("delta");
+        self.storage
+            .commit_delta(
+                &test_context(&self.scope, &before.execution),
+                delta,
+                Effects::default(),
+            )
+            .await
+            .expect("commit")
+            .view
+    }
+
+    /// Returns the sequence, the schema version, and the stored tier of each publication.
+    async fn published(&self) -> Vec<(i64, i32, Option<String>)> {
+        sqlx::query_as(
+            "SELECT sequence, schema_version, payload -> 'attributes' ->> 'tier'
+             FROM flektor_visibility_index_updates
+             WHERE organization_id = $1 ORDER BY sequence",
+        )
+        .bind(&self.scope.organization_id)
+        .fetch_all(self.storage.pool())
+        .await
+        .expect("published updates")
+    }
+
+    /// Starts an execution, and runs `change` in a transaction that already held the scope row when
+    /// the publication reached it.
+    async fn start_during(self: &Arc<Self>, change: &'static str, tier: &'static str) {
+        let mut transaction = self.storage.pool().begin().await.expect("transaction");
+        sqlx::query(
+            "SELECT 1 FROM flektor_visibility_scopes WHERE organization_id = $1 FOR UPDATE",
+        )
+        .bind(&self.scope.organization_id)
+        .execute(&mut *transaction)
+        .await
+        .expect("hold the scope row");
+        let publishing = Arc::clone(self);
+        let started = spawn(async move {
+            let execution = format!("raced-{}", publishing.scope.organization_id);
+            publishing.start(&execution, tier).await
+        });
+        TimeTimeout(StdDuration::from_secs(10), async {
+            loop {
+                let waiting: bool = sqlx::query_scalar(
+                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock')",
+                )
+                .fetch_one(self.storage.pool())
+                .await
+                .expect("read activity");
+                if waiting {
+                    return;
+                }
+                TaskYieldNow().await;
+            }
+        })
+        .await
+        .expect("the publication waits for the scope row");
+        sqlx::query(change)
+            .bind(&self.scope.organization_id)
+            .bind(TypesJson(
+                serde_json::to_value(Self::tier_schema(2)).expect("schema"),
+            ))
+            .execute(&mut *transaction)
+            .await
+            .expect("change the scope");
+        transaction.commit().await.expect("commit the change");
+        started
+            .await
+            .expect("start task")
+            .expect("start an execution");
+    }
+}
+
+#[tokio::test]
+async fn a_publication_uses_the_schema_that_was_committed_while_it_waited() {
+    // Arrange
+    let Some((_container, storage)) = start_postgres_store().await else {
+        return;
+    };
+    for (organization, tier) in [("first-schema", None), ("next-schema", Some(1))] {
+        let publishing = Arc::new(PublishingScope::enabled(&storage, organization, 5).await);
+        if let Some(version) = tier {
+            publishing.register_tier(version).await;
+        }
+
+        // Act
+        publishing
+            .start_during(
+                "WITH scope AS (
+                    UPDATE flektor_visibility_scopes SET schema_revision = schema_revision + 1
+                    WHERE organization_id = $1
+                    RETURNING organization_id, project_id, environment
+                 )
+                 INSERT INTO flektor_visibility_attribute_schemas
+                    (organization_id, project_id, environment, workflow_id, schema_version,
+                     schema_json, updated_at)
+                 SELECT organization_id, project_id, environment, 'visibility-workflow', 2, $2, now()
+                 FROM scope
+                 ON CONFLICT (organization_id, project_id, environment, workflow_id)
+                 DO UPDATE SET schema_version = 2, schema_json = EXCLUDED.schema_json",
+                "blue",
+            )
+            .await;
+
+        // Assert
+        assert_eq!(
+            publishing.published().await,
+            [(1, 2, Some("blue".to_owned()))]
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_scope_that_is_disabled_while_a_publication_waits_gets_no_update() {
+    // Arrange
+    let Some((_container, storage)) = start_postgres_store().await else {
+        return;
+    };
+    for (organization, schema) in [("plain", false), ("with-schema", true)] {
+        let publishing = Arc::new(PublishingScope::enabled(&storage, organization, 5).await);
+        if schema {
+            publishing.register_tier(1).await;
+        }
+
+        // Act
+        publishing
+            .start_during(
+                "UPDATE flektor_visibility_scopes SET enabled = $2::jsonb IS NULL
+                 WHERE organization_id = $1",
+                "blue",
+            )
+            .await;
+
+        // Assert
+        assert_eq!(publishing.published().await, []);
+    }
+}
+
+#[tokio::test]
+async fn concurrent_publishers_share_one_sequence_and_one_cardinality_cap() {
+    // Arrange
+    let Some((_container, storage)) = start_postgres_store().await else {
+        return;
+    };
+    let publishing = PublishingScope::enabled(&storage, "shared", 3).await;
+    publishing.register_tier(1).await;
+    let names = (0..12)
+        .map(|index| (format!("execution-{index}"), format!("tier-{index}")))
+        .collect::<Vec<_>>();
+
+    // Act
+    let started = join_all(
+        names
+            .iter()
+            .map(|(execution, tier)| publishing.start(execution, tier)),
+    )
+    .await;
+    let accepted = started
+        .iter()
+        .filter_map(|result| result.as_ref().ok())
+        .collect::<Vec<_>>();
+    join_all(accepted.iter().map(|view| async {
+        let tier = view.metadata.visibility_attributes["tier"]
+            .as_str()
+            .expect("tier");
+        let mut current = (*view).clone();
+        for _ in 0..4 {
+            current = publishing.advance(&current, tier).await;
+        }
+    }))
+    .await;
+    let published = publishing.published().await;
+    let mut indexed = 0;
+    while indexed < published.len() {
+        let batch = publishing
+            .indexer
+            .process_batch(&publishing.scope, "owner", Utc::now(), 100)
+            .await
+            .expect("index");
+        assert!(batch > 0);
+        indexed += batch;
+    }
+
+    // Assert
+    assert_eq!(accepted.len(), 3);
+    assert!(
+        started
+            .iter()
+            .filter_map(|result| result.as_ref().err())
+            .all(|error| matches!(
+                error,
+                CoreError::InvalidCommand { reason }
+                    if reason == "visibility attribute cardinality limit exceeded"
+            ))
+    );
+    assert_eq!(
+        published
+            .iter()
+            .map(|(sequence, ..)| *sequence)
+            .collect::<Vec<_>>(),
+        (1..=15).collect::<Vec<_>>()
+    );
+}
+
+#[tokio::test]
+async fn a_publication_that_rolls_back_leaves_no_gap_for_the_indexer() {
+    // Arrange
+    let Some((_container, storage)) = start_postgres_store().await else {
+        return;
+    };
+    let publishing = PublishingScope::enabled(&storage, "rollback", 5).await;
+    for statement in [
+        "CREATE FUNCTION reject_update() RETURNS trigger LANGUAGE plpgsql AS
+         $$ BEGIN RAISE EXCEPTION 'rejected at commit'; END $$",
+        "CREATE CONSTRAINT TRIGGER reject_update
+         AFTER INSERT ON flektor_visibility_index_updates DEFERRABLE INITIALLY DEFERRED
+         FOR EACH ROW WHEN (NEW.execution_id LIKE 'rejected-%') EXECUTE PROCEDURE reject_update()",
+    ] {
+        sqlx::query(statement)
+            .execute(storage.pool())
+            .await
+            .expect("reject some publications at commit");
+    }
+    let names = (0..12)
+        .map(|index| {
+            let outcome = if index % 2 == 0 {
+                "accepted"
+            } else {
+                "rejected"
+            };
+            format!("{outcome}-{index}")
+        })
+        .collect::<Vec<_>>();
+
+    // Act
+    let started = join_all(names.iter().map(|name| publishing.start(name, "blue"))).await;
+    let indexed = publishing
+        .indexer
+        .process_batch(&publishing.scope, "owner", Utc::now(), 100)
+        .await
+        .expect("index");
+
+    // Assert
+    assert_eq!(started.iter().filter(|result| result.is_ok()).count(), 6);
+    assert_eq!(
+        publishing
+            .published()
+            .await
+            .iter()
+            .map(|(sequence, ..)| *sequence)
+            .collect::<Vec<_>>(),
+        (1..=6).collect::<Vec<_>>()
+    );
+    assert_eq!(indexed, 6);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "measurement: set FLEKTOR_TEST_SERVICES=1 and run with --ignored --nocapture"]
+async fn measure_concurrent_publications() {
+    const WRITERS: usize = 16;
+    const COMMITS: usize = 30;
+    // Arrange
+    let Some((_container, storage)) = start_postgres_store().await else {
+        return;
+    };
+    for (name, enabled, schema, changing, scopes) in [
+        ("disabled, one scope", false, false, false, 1),
+        ("no schema, one scope", true, false, false, 1),
+        ("no schema, 16 scopes", true, false, false, WRITERS),
+        ("unchanged attribute, one scope", true, true, false, 1),
+        ("changed attribute, one scope", true, true, true, 1),
+    ] {
+        for round in 0..3 {
+            let mut publishers = Vec::new();
+            for index in 0..scopes {
+                let publishing =
+                    PublishingScope::enabled(&storage, &format!("{name}-{round}-{index}"), 1000)
+                        .await;
+                if schema {
+                    publishing.register_tier(1).await;
+                }
+                publishing
+                    .indexer
+                    .set_scope_enabled(&publishing.scope, enabled, Utc::now())
+                    .await
+                    .expect("set scope");
+                publishers.push(publishing);
+            }
+            let names = (0..WRITERS)
+                .map(|writer| format!("{name}-{round}-{writer}"))
+                .collect::<Vec<_>>();
+            let views =
+                join_all(names.iter().enumerate().map(|(writer, execution)| {
+                    publishers[writer % scopes].start(execution, "tier-0")
+                }))
+                .await;
+
+            // Act
+            let started = TimeInstant::now();
+            let mut commits = join_all(views.into_iter().enumerate().map(|(writer, view)| {
+                let publishing = &publishers[writer % scopes];
+                async move {
+                    let mut current = view.expect("started");
+                    let mut commits = Vec::with_capacity(COMMITS);
+                    for commit in 0..COMMITS {
+                        let tier = format!("tier-{}", if changing { commit % 5 } else { 0 });
+                        let commit_started = TimeInstant::now();
+                        current = publishing.advance(&current, &tier).await;
+                        commits.push(commit_started.elapsed());
+                    }
+                    commits
+                }
+            }))
+            .await
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>();
+            commits.sort_unstable();
+
+            // Assert
+            assert_eq!(commits.len(), WRITERS * COMMITS);
+            println!(
+                "{name}: {:.0} commits/s, p50 {:.1} ms, p99 {:.1} ms",
+                commits.len() as f64 / started.elapsed().as_secs_f64(),
+                commits[commits.len() / 2].as_secs_f64() * 1e3,
+                commits[commits.len() * 99 / 100].as_secs_f64() * 1e3,
+            );
+        }
+    }
 }
