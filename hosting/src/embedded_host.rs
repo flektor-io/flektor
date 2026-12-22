@@ -5,8 +5,8 @@ use crate::contracts::ports::{
     DurableActivationConnectorKey, DurableScheduleDispatchPort, EgressPolicyControlPort,
     ExecutionStore, ExecutionVisibilityQueryConnectorKey, ExecutionVisibilityQueryPort,
     HostAdminCommandsPort, HostAdminStoreConnectorKey, HostAdminStorePort, QuarantineReprocessPort,
-    RequestIdentityVerifier, RevocationList, ScheduleStorePort, ScopeGrant, VerifiedIdentity,
-    WorkerSessionRevocationPort,
+    RequestIdentityVerifier, RevocationList, ScheduleStorePort, ScopeGrant, TerminalWakeId,
+    VerifiedIdentity, WorkerSessionRevocationPort,
 };
 use crate::core_runtime::execution::ShutdownOutcome;
 #[cfg(any(test, feature = "testing"))]
@@ -83,6 +83,7 @@ mod scope_credentials;
 mod start_admission;
 mod terminal_cleanup;
 mod terminal_retention;
+mod terminal_wakeups;
 mod visibility_rate_limit;
 
 pub use result_reservations::ResultReservationWindow;
@@ -96,6 +97,7 @@ use result_reservations::{ReservationStart, ResultReservations};
 use start_admission::{StatelessStartAdmission, StatelessStartLease};
 use terminal_monitor::TerminalResultMonitor;
 use terminal_retention::TerminalRetention;
+use terminal_wakeups::TerminalWakeups;
 use visibility_rate_limit::VisibilityQueryRateLimiter;
 
 const TERMINAL_RESULT_POLL_INTERVAL: Duration = Duration::from_millis(10);
@@ -327,6 +329,7 @@ pub struct EmbeddedControlHost {
     result_reservations: Arc<ResultReservations>,
     terminal_notifications: Arc<TerminalNotifications>,
     terminal_signals_enabled: bool,
+    terminal_wakeups: Arc<TerminalWakeups>,
     node_test_sessions: Arc<Mutex<BTreeMap<ResultSessionKey, Arc<NodeTestSession>>>>,
     pending_ephemeral_purges: Arc<Mutex<BTreeSet<ResultSessionKey>>>,
     failed_ephemeral_purges: Arc<Mutex<BTreeSet<ResultSessionKey>>>,
@@ -1058,6 +1061,7 @@ impl EmbeddedControlHost {
             )),
             terminal_notifications,
             terminal_signals_enabled,
+            terminal_wakeups: Arc::new(TerminalWakeups::default()),
             node_test_sessions: Arc::new(Mutex::new(BTreeMap::new())),
             pending_ephemeral_purges: Arc::new(Mutex::new(BTreeSet::new())),
             failed_ephemeral_purges: Arc::new(Mutex::new(BTreeSet::new())),
@@ -1902,12 +1906,23 @@ impl EmbeddedControlHost {
                 idempotency_key.to_owned(),
             );
         }
+        let hints = if self.in_memory {
+            None
+        } else {
+            self.control_receipt_store()
+                .await
+                .and_then(|store| store.terminal_wakeups())
+        };
         let monitor = TerminalResultMonitor {
             runtime: Arc::clone(&self.runtime),
             reservations: Arc::clone(&self.result_reservations),
             terminal_signal: self.terminal_signals_enabled.then(|| {
                 self.terminal_notifications
                     .subscribe(&result_session_key(&scope, &execution))
+            }),
+            terminal_waiter: hints.is_some().then(|| {
+                self.terminal_wakeups
+                    .register(TerminalWakeId::for_execution(&execution))
             }),
             receipts: Arc::clone(&self.receipts),
             pending_purges: Arc::clone(&self.pending_ephemeral_purges),
@@ -1938,6 +1953,18 @@ impl EmbeddedControlHost {
             ));
         }
         while tasks.try_join_next().is_some() {}
+        if let Some(hints) = hints
+            && self.terminal_wakeups.claim_listener()
+        {
+            let wakeups = Arc::clone(&self.terminal_wakeups);
+            let cancellation = self.background_cancel.clone();
+            tasks.spawn(async move {
+                tokio::select! {
+                    () = cancellation.cancelled() => {}
+                    () = wakeups.forward(hints) => {}
+                }
+            });
+        }
         tasks.spawn(monitor.run());
         Ok(())
     }

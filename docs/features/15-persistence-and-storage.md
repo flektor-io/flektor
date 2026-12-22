@@ -122,6 +122,12 @@ the execution and state contracts; the package also provides `PostgresJobQueue`,
 `PostgresScheduler`, `PostgresTimer`, `PostgresMembership`, and `PostgresDurableActivationStore`.
 Other providers such as Redis, Kafka, and S3 remain separately configured integrations.
 
+A Host that waits for execution results opens one PostgreSQL connection outside its pool and listens
+on the channel `flektor_execution_terminal`. The notifications carry only a digest and are hints: the
+Host reads the execution before it returns a result, and it also checks once per second. When
+notifications do not arrive, for example behind a proxy that pools by transaction, the Host checks
+every 10 ms.
+
 The optional PostgreSQL-backed S3 `BlobStorePort` stores a pending upload obligation before the
 object write. Its relay reads the object back and verifies its size and digest before making the
 reference available. A lost PUT response or a PostgreSQL completion failure leaves the obligation

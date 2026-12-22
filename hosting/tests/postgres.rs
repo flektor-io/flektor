@@ -48,6 +48,8 @@ mod postgres_schedule_control;
 mod postgres_scheduling;
 #[path = "postgres/postgres_state_conformance.rs"]
 mod postgres_state_conformance;
+#[path = "postgres/postgres_terminal_wakeups.rs"]
+mod postgres_terminal_wakeups;
 #[path = "postgres/postgres_visibility.rs"]
 mod postgres_visibility;
 #[path = "postgres/postgres_vqueue.rs"]

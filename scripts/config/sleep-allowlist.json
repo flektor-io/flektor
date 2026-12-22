@@ -75,6 +75,11 @@
       "path": "apps/playground/tests/postgres_s3_blob_recovery.rs",
       "count": 1,
       "reason": "The PostgreSQL/S3 recovery integration test polls the LocalStack health endpoint during external service startup; Tokio virtual time cannot advance that process."
+    },
+    {
+      "path": "hosting/tests/postgres/postgres_terminal_wakeups.rs",
+      "count": 5,
+      "reason": "The ignored measurement samples real PostgreSQL transaction rates over fixed wall-clock intervals while callers wait; Tokio virtual time cannot advance the database."
     }
   ]
 }

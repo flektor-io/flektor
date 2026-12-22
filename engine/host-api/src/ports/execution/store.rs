@@ -30,6 +30,7 @@ use crate::ports::execution::queue::{
     PendingGateReceipt, PendingGateReleaseRequest, PurgeReport, PurgeScope, SignalIngressPlan,
     SignalIngressRequest,
 };
+use crate::ports::execution::terminal::TerminalWakeup;
 use crate::ports::execution::transition::NormalizedTransition;
 use crate::ports::runtime::EventWaitRequest;
 use crate::ports::{
@@ -38,6 +39,7 @@ use crate::ports::{
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use futures::stream::BoxStream;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -278,6 +280,14 @@ pub trait ExecutionJournalStore: Send + Sync {
 
     /// Returns process-local retained-payload accounting when the store owns it.
     fn retained_payload_usage(&self) -> Option<RetainedPayloadUsage> {
+        None
+    }
+
+    /// Returns hints about executions that end in any process sharing this store, or `None` when
+    /// the store has no such channel. The stream reconnects by itself and ends when the store
+    /// closes.
+    #[doc(hidden)]
+    fn terminal_wakeups(&self) -> Option<BoxStream<'static, TerminalWakeup>> {
         None
     }
 

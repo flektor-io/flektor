@@ -177,8 +177,8 @@ pub use execution::{
     PublishEventIntent, PurgeReport, PurgeScope, QueueControlAction, QueueControlReceipt,
     QueueControlRequest, ReleaseFlowControl, ResourceLockFence, RestartLink, RetainedObligation,
     RetainedPayloadUsage, SignalIngressPlan, SignalIngressRequest, SourceIngressIdentity,
-    StartRequest, StateMigrationCommit, SuccessfulExecutionRef, TransitionCommit, TransitionDelta,
-    TransitionProjection,
+    StartRequest, StateMigrationCommit, SuccessfulExecutionRef, TerminalWakeId, TerminalWakeup,
+    TransitionCommit, TransitionDelta, TransitionProjection,
 };
 pub use execution::{ChainedTransition, MAX_DELTA_CHAIN};
 pub use execution_audit::{

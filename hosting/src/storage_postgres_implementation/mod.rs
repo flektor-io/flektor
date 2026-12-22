@@ -27,6 +27,7 @@ mod schedule_control;
 mod scheduling;
 mod state;
 mod storage;
+mod terminal_wakeups;
 mod visibility;
 mod visibility_query;
 mod vqueue;

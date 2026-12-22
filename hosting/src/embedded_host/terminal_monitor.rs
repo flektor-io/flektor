@@ -37,6 +37,7 @@ use crate::protocol_impl::embedded_host::result_reservations::ResultReservations
 use crate::protocol_impl::embedded_host::start_admission::StatelessStartLease;
 use crate::protocol_impl::embedded_host::terminal_cleanup::TerminalCleanup;
 use crate::protocol_impl::embedded_host::terminal_retention::{RetentionLease, TerminalRetention};
+use crate::protocol_impl::embedded_host::terminal_wakeups::TerminalWaiter;
 use crate::protocol_impl::embedded_host::{
     ResultSessionKey, TERMINAL_PURGE_RETRY_INITIAL, TERMINAL_RESULT_POLL_INTERVAL,
     durable_error_envelope, log_terminal_cleanup_failure, result_session_key, span_export_enabled,
@@ -51,6 +52,8 @@ pub(super) struct TerminalResultMonitor {
     pub(super) runtime: Arc<RwLock<FlektorRuntime>>,
     pub(super) reservations: Arc<ResultReservations>,
     pub(super) terminal_signal: Option<watch::Receiver<bool>>,
+    /// Set when the store shares executions with other processes and sends hints.
+    pub(super) terminal_waiter: Option<TerminalWaiter>,
     pub(super) receipts: Arc<Mutex<BTreeMap<ControlReceiptIdentity, ControlReceiptRecord>>>,
     pub(super) pending_purges: Arc<Mutex<BTreeSet<ResultSessionKey>>>,
     pub(super) failed_purges: Arc<Mutex<BTreeSet<ResultSessionKey>>>,
@@ -163,7 +166,15 @@ impl TerminalResultMonitor {
                 Ok(_) => {
                     load_failures = 0;
                     retry_delay = self.retry_initial;
-                    if let Some(signal) = terminal_signal.as_mut() {
+                    if let Some(waiter) = &self.terminal_waiter {
+                        tokio::select! {
+                            () = self.cancellation.cancelled() => return,
+                            () = waiter.wait(
+                                TERMINAL_RESULT_POLL_INTERVAL,
+                                TERMINAL_SIGNAL_FALLBACK_INTERVAL,
+                            ) => {}
+                        }
+                    } else if let Some(signal) = terminal_signal.as_mut() {
                         let changed = tokio::select! {
                             () = self.cancellation.cancelled() => return,
                             changed = signal.changed() => Some(changed),

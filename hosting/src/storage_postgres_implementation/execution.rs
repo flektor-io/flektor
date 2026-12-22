@@ -1,6 +1,7 @@
 use std::time::Duration as TimeDuration;
 use std::{collections::BTreeSet, sync::Arc};
 
+use crate::storage_postgres_implementation::terminal_wakeups::TerminalWakeListener;
 use async_trait::async_trait;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::context::{ExecutionRef, NodeContext, ProductScope};
@@ -17,6 +18,7 @@ use flektor_contracts::domain::workflow::{
     WorkflowTagMutation, WorkflowVersionMutation, WorkflowVersionPage, WorkflowVersionSummary,
     WorkflowVersionsQuery, validate_version_tag,
 };
+use flektor_contracts::ports::TerminalWakeup;
 use flektor_contracts::ports::{
     BatchCommitResult, ChainedTransition, ControlReceiptClaim, ControlReceiptClaimOutcome,
     ControlReceiptClaimRequest, ControlReceiptIdentity, ControlReceiptRecord, Effects,
@@ -34,6 +36,7 @@ use flektor_contracts::ports::{
     TransitionCommit, TransitionDelta,
 };
 use flektor_contracts::telemetry::Metrics;
+use futures::stream::BoxStream;
 use serde_json::Value;
 use sqlx::{PgConnection, Postgres, QueryBuilder, Row, postgres::PgRow, types::Json};
 
@@ -1916,6 +1919,10 @@ impl ExecutionJournalStore for PostgresStorage {
         self.load_delivery_facts(execution).await
     }
 
+    fn terminal_wakeups(&self) -> Option<BoxStream<'static, TerminalWakeup>> {
+        Some(TerminalWakeListener::stream(self.clone()))
+    }
+
     async fn view_revision_matches(
         &self,
         _context: &NodeContext,
@@ -2188,6 +2195,9 @@ impl ExecutionJournalStore for PostgresStorage {
             .commit_delta_on(context, &mut tx, delta, effects)
             .await?;
         tx.commit().await.map_err(Self::core_sqlx)?;
+        if commit.view.status.is_terminal() {
+            self.announce_terminal(&commit.view.execution).await;
+        }
         Ok(commit)
     }
 
@@ -2210,6 +2220,11 @@ impl ExecutionJournalStore for PostgresStorage {
             );
         }
         tx.commit().await.map_err(Self::core_sqlx)?;
+        if let Some(last) = commits.last()
+            && last.view.status.is_terminal()
+        {
+            self.announce_terminal(&last.view.execution).await;
+        }
         Ok(commits)
     }
 

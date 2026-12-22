@@ -5,6 +5,7 @@ mod events;
 mod models;
 mod queue;
 mod store;
+mod terminal;
 mod transition;
 
 pub use effects::*;
@@ -17,6 +18,7 @@ pub use store::{
     ExecutionMessageUpdateStore, ExecutionRetentionStore, ExecutionStore,
     ExecutionWorkflowRegistryStore, RetainedPayloadUsage,
 };
+pub use terminal::{TerminalWakeId, TerminalWakeup};
 pub use transition::*;
 
 #[cfg(test)]
