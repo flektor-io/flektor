@@ -4,9 +4,9 @@
 (`nodes`, `state`, and `variables`) and WP4 (borrowed `Value` deserialization) are implemented.
 WP4's same-machine B39 before/after measurement is recorded; it showed no material allocation
 change. WP3 phases 2 and 4 already exist in the baseline; phases 1 and 3 remain open. WP5's Runtime
-ownership audit found no safe internal candidates after the lints passed. WP6's dynamic-dispatch
-audit found two public trait candidates whose API snapshot gate is blocked on this Windows
-worktree. See [Measurements](#measurements).
+ownership audit found no safe internal candidates after the lints passed. WP6 is closed without a
+source change: every candidate trait is used through dynamic dispatch, and all 18 public API
+profiles match their snapshots on the current Windows source. See [Measurements](#measurements).
 
 **Owners:** `engine/host-api` (`ExecutionView`, identifier newtypes, error types), `engine/runtime`
 (commit loop, transition closures, control and stream commands), `hosting` (storage adapters that
@@ -51,7 +51,7 @@ field, or stable error code:
 | WP3 | `Arc<str>`-backed identifier newtypes | phases 2 and 4 already in baseline; phases 1 and 3 remain | medium: canonical forms, public API |
 | WP4 | Deserialize from `&Value` instead of a cloned `Value` | implementation complete; B39 showed no material allocation change | none |
 | WP5 | Borrowing signatures and static error text in internal types | closed; no eligible internal candidates after audit | low (internal only) |
-| WP6 | Native `async fn` in traits that are never used as `dyn` | removes one boxed future per call | low |
+| WP6 | Native `async fn` in traits that are never used as `dyn` (closed; not adopted) | no eligible traits | none (no source change) |
 
 ## Motivation
 
@@ -443,20 +443,21 @@ fields are public command values, serialized restart and backlog results, or dat
 transitions. Changing those fields to `Cow` would alter public or persisted Rust types. WP5 is closed
 without a source change; reopen it only if a new internal allocation site is identified.
 
-### WP6 — dynamic-dispatch audit; public API gate blocked
+### WP6 — dynamic-dispatch audit; closed without source changes
 
 The runtime's `SourceTriggerPort`, `SnapshotSource`, `SnapshotArtifactStore`, and
 `ToolArtifactSource` are used through trait objects, so their `#[async_trait]` adapters remain.
-`InvocationPort` and `ExecutionCommandPort` under `durable::store` have no in-tree dynamic use, but
-the public Runtime facade re-exports that module. Replacing their boxed futures with native async
-trait futures changes published trait signatures, so no source change was made without the required
-API snapshot comparison.
+`InvocationPort` and `ExecutionCommandPort` are also used through trait objects: `RuntimePorts`
+stores `Arc<dyn ...>`, port views return `&dyn ...`, and Host adapters construct those dynamic
+ports. Their boxed-future signatures are required by these uses, so no eligible trait remains for
+native async conversion.
 
-The API wrapper could not run because the available Bash entry point rejects the repository's CRLF
-script and WSL denies its compatibility-mode launch. Direct `cargo-public-api 0.52.0` output on
-Windows Rust 1.100.1 differs from the committed snapshots in target-generated `Arc` and auto-trait
-entries, and only Windows and Wasm Rust targets are installed. The WP6 API gate remains unverified
-locally.
+The public API gate ran `cargo-public-api 0.52.0` for the default, no-default-features, and
+all-features profiles of all six public Rust packages. All 18 snapshots matched on the current
+Windows Rust 1.100.1 source, and `Cargo.lock` remained unchanged. The repository shell wrapper could
+not launch because Windows denied Bash (`Bash/E_ACCESSDENIED`); the same `cargo public-api`
+invocations were run directly from PowerShell with one build job. WP6 is closed without changing
+source or public API baselines.
 
 ### WP1b decision: not adopted
 
