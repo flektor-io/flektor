@@ -4,7 +4,7 @@ use std::future::pending as FuturePending;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::slice::from_ref as SliceFromRef;
 use std::sync::PoisonError;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread::scope as ThreadScope;
 use tokio::sync::oneshot::channel as SyncOneshotChannel;
 
@@ -117,6 +117,83 @@ fn view() -> ExecutionView {
                 "pending_invocations":{},"timeline":[],"nodes":{}
             }))
             .expect("view")
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "manual PERF-15 start admission lock distribution benchmark"]
+async fn report_volatile_start_admission_lock_distributions() {
+    fn buckets(values: &[AtomicU64; 11]) -> [u64; 11] {
+        std::array::from_fn(|index| values[index].load(Ordering::Relaxed))
+    }
+
+    let fingerprint =
+        RequestFingerprint::new(format!("sha256:{}", "d".repeat(64))).expect("request fingerprint");
+    for clients in [1, 16, 64, 256] {
+        for pattern in ["keyed", "keyless", "same-key", "unrelated"] {
+            for payload_bytes in [1_024, 65_536] {
+                for initial_jobs in [0, 1] {
+                    let request_count = (clients * 2).max(16);
+                    let queue = VolatileJobQueue::new(request_count + 1);
+                    let store = VolatileExecutionStore::new(Some(queue));
+                    let payload_view = {
+                        let mut view = view();
+                        view.event = Arc::new(
+                            json!({"payload": "x".repeat(payload_bytes)})
+                                .as_object()
+                                .cloned()
+                                .expect("event object"),
+                        );
+                        view
+                    };
+                    let mut starts = tokio::task::JoinSet::new();
+
+                    for index in 0..request_count {
+                        let group = index / 2;
+                        let shared_group = pattern == "keyed";
+                        let execution_id = if shared_group { group } else { index };
+                        let mut request_view = payload_view.clone();
+                        request_view.execution = ExecutionRef::new(
+                            format!("admission-{pattern}-{clients}-{execution_id}"),
+                            "run-0",
+                        )
+                        .expect("execution");
+                        let mut request = StartRequest::new(request_view, Vec::new());
+                        if initial_jobs > 0 {
+                            let mut start_job = job(&format!("admission-{index}"));
+                            start_job.execution = request.view.execution.clone();
+                            request.jobs.push(start_job);
+                        }
+                        if pattern != "keyless" {
+                            let key = if pattern == "same-key" {
+                                "admission-one-shared-key".to_string()
+                            } else if pattern == "keyed" {
+                                format!("admission-key-{group}")
+                            } else {
+                                format!("admission-unrelated-{index}")
+                            };
+                            request.idempotency =
+                                Idempotency::Key(IdempotencyKey::new(key).expect("key"));
+                            request.fingerprint = Some(fingerprint.clone());
+                        }
+                        let store = store.clone();
+                        starts.spawn(async move {
+                            store
+                                .start(&context(), request)
+                                .await
+                                .expect("benchmark start")
+                        });
+                    }
+
+                    while starts.join_next().await.is_some() {}
+                    let wait = buckets(&store.start_admission_lock_samples.wait_ns);
+                    let hold = buckets(&store.start_admission_lock_samples.hold_ns);
+                    println!(
+                        "pattern={pattern} clients={clients} payload_bytes={payload_bytes} initial_jobs={initial_jobs} wait_ns={wait:?} hold_ns={hold:?}"
+                    );
+                }
+            }
+        }
+    }
 }
 
 fn view_with_timeline(length: usize) -> ExecutionView {
@@ -533,6 +610,84 @@ async fn full_queue_rejects_new_start_without_creating_an_execution() {
     ));
     assert_eq!(store.execution_count(), 0);
     assert_eq!(queue.pending(), 1);
+}
+
+#[tokio::test]
+async fn concurrent_duplicate_starts_count_wasted_view_premeasurement() {
+    let queue = VolatileJobQueue::new(1);
+    queue.push(job("filling")).expect("fill queue");
+    let store = VolatileExecutionStore::new(Some(queue.clone()));
+    let mut large_view = view();
+    large_view.event = Arc::new(
+        json!({"payload": "x".repeat(8_192)})
+            .as_object()
+            .cloned()
+            .expect("event object"),
+    );
+    let expected_wasted_bytes = execution_payload_bytes(&large_view);
+    let mut starts = tokio::task::JoinSet::new();
+
+    for label in ["first-start", "second-start"] {
+        let store = store.clone();
+        let request_view = large_view.clone();
+        starts.spawn(async move {
+            store
+                .start(
+                    &context(),
+                    StartRequest::new(request_view, vec![job(label)]),
+                )
+                .await
+                .expect("start request")
+        });
+    }
+    tokio::task::yield_now().await;
+    tokio::task::yield_now().await;
+
+    let filling = queue
+        .receive_batch(&context(), 1)
+        .await
+        .expect("dequeue filling job")
+        .pop()
+        .expect("filling delivery");
+    filling
+        .control
+        .ack(&context())
+        .await
+        .expect("acknowledge filling job");
+
+    let winner = timeout(Duration::from_secs(1), starts.join_next())
+        .await
+        .expect("one start creates the execution")
+        .expect("winner task")
+        .expect("winner start");
+    assert_eq!(winner.outcome, InvocationOutcome::Created);
+    assert_eq!(queue.pending(), 1);
+
+    let queued_start = queue
+        .receive_batch(&context(), 1)
+        .await
+        .expect("dequeue created start job")
+        .pop()
+        .expect("queued start job");
+    queued_start
+        .control
+        .ack(&context())
+        .await
+        .expect("acknowledge created start job");
+
+    let duplicate = timeout(Duration::from_secs(1), starts.join_next())
+        .await
+        .expect("duplicate start proceeds after queue capacity is released")
+        .expect("duplicate task")
+        .expect("duplicate start");
+    assert_eq!(duplicate.outcome, InvocationOutcome::Deduplicated);
+    assert_eq!(queue.pending(), 0);
+    assert_eq!(
+        store
+            .premeasured_start_view_bytes_wasted
+            .load(Ordering::Relaxed),
+        expected_wasted_bytes
+    );
 }
 
 #[tokio::test]
@@ -1072,6 +1227,51 @@ async fn terminal_purge_releases_an_idempotency_key_for_a_new_execution() {
             .len(),
         1
     );
+}
+
+#[tokio::test]
+async fn start_conflicting_idempotency_fingerprint_does_not_admit_payload_or_jobs() {
+    let queue = VolatileJobQueue::new(4);
+    let store = VolatileExecutionStore::new(Some(queue.clone()));
+    let key = IdempotencyKey::new("start-conflict").expect("idempotency key");
+    let first_fingerprint =
+        RequestFingerprint::new(format!("sha256:{}", "e".repeat(64))).expect("fingerprint");
+    let conflicting_fingerprint =
+        RequestFingerprint::new(format!("sha256:{}", "f".repeat(64))).expect("fingerprint");
+    let mut first_view = view();
+    first_view.execution = ExecutionRef::new("first-start", "run-0").expect("execution");
+    let mut first_request = StartRequest::new(first_view, vec![job("first-start")]);
+    first_request.idempotency = Idempotency::Key(key.clone());
+    first_request.fingerprint = Some(first_fingerprint.clone());
+    let first = store
+        .start(&context(), first_request)
+        .await
+        .expect("create first request");
+    let retained_after_first = store.retained_payload_bytes();
+    let queued_after_first = queue.pending();
+
+    let mut conflicting_view = view();
+    conflicting_view.execution =
+        ExecutionRef::new("conflicting-start", "run-0").expect("execution");
+    let mut conflicting_request =
+        StartRequest::new(conflicting_view, vec![job("conflicting-start")]);
+    conflicting_request.idempotency = Idempotency::Key(key);
+    conflicting_request.fingerprint = Some(conflicting_fingerprint);
+    let conflict = store
+        .start(&context(), conflicting_request)
+        .await
+        .expect("return fingerprint conflict");
+
+    assert_eq!(conflict.execution, first.execution);
+    assert_eq!(
+        conflict.outcome,
+        InvocationOutcome::Conflict {
+            existing: first_fingerprint,
+        }
+    );
+    assert_eq!(store.execution_count(), 1);
+    assert_eq!(store.retained_payload_bytes(), retained_after_first);
+    assert_eq!(queue.pending(), queued_after_first);
 }
 
 #[tokio::test]

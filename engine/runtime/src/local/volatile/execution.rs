@@ -46,6 +46,10 @@ pub struct VolatileExecutionStore {
     pub(super) entity_registry: Mutex<EntityRegistryState>,
     pub(super) idempotency: Mutex<BTreeMap<String, VolatileIdempotencyReceipt>>,
     pub(super) idempotency_by_execution: Mutex<BTreeMap<ExecutionRef, BTreeSet<String>>>,
+    #[cfg(any(test, feature = "testing"))]
+    pub(super) premeasured_start_view_bytes_wasted: AtomicUsize,
+    #[cfg(test)]
+    pub(super) start_admission_lock_samples: StartAdmissionLockSamples,
     control_receipts: Mutex<
         BTreeMap<ExecutionRef, BTreeMap<ControlReceiptIdentity, VolatileControlReceiptEntry>>,
     >,
@@ -64,6 +68,40 @@ pub struct VolatileExecutionStore {
 pub(super) struct VolatileIdempotencyReceipt {
     pub(super) execution: ExecutionRef,
     pub(super) fingerprint: RequestFingerprint,
+}
+
+#[cfg(test)]
+pub(super) struct StartAdmissionLockSamples {
+    pub(super) wait_ns: [AtomicU64; 11],
+    pub(super) hold_ns: [AtomicU64; 11],
+}
+
+#[cfg(test)]
+impl StartAdmissionLockSamples {
+    const BUCKETS_NS: [u64; 10] = [
+        1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000,
+    ];
+
+    fn new() -> Self {
+        Self {
+            wait_ns: std::array::from_fn(|_| AtomicU64::new(0)),
+            hold_ns: std::array::from_fn(|_| AtomicU64::new(0)),
+        }
+    }
+
+    pub(super) fn record(&self, wait: Duration, hold: Duration) {
+        Self::record_duration(&self.wait_ns, wait);
+        Self::record_duration(&self.hold_ns, hold);
+    }
+
+    fn record_duration(buckets: &[AtomicU64; 11], elapsed: Duration) {
+        let nanos = u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX);
+        let bucket = Self::BUCKETS_NS
+            .iter()
+            .position(|upper| nanos <= *upper)
+            .unwrap_or(Self::BUCKETS_NS.len());
+        buckets[bucket].fetch_add(1, Ordering::Relaxed);
+    }
 }
 
 enum VolatileControlReceiptEntry {
@@ -133,6 +171,10 @@ impl VolatileExecutionStore {
             entity_registry: Mutex::new(EntityRegistryState::default()),
             idempotency: Mutex::new(BTreeMap::new()),
             idempotency_by_execution: Mutex::new(BTreeMap::new()),
+            #[cfg(any(test, feature = "testing"))]
+            premeasured_start_view_bytes_wasted: AtomicUsize::new(0),
+            #[cfg(test)]
+            start_admission_lock_samples: StartAdmissionLockSamples::new(),
             control_receipts: Mutex::new(BTreeMap::new()),
             control_receipt_fence: AtomicU64::new(0),
             flow_control_releases: Mutex::new(BTreeMap::new()),
