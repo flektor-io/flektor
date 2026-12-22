@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::var as EnvVar;
 use std::{collections::BTreeSet, process::Command, sync::Arc, time::Duration};
 use testcontainers_modules::testcontainers::runners::AsyncRunner;
@@ -189,7 +190,9 @@ async fn postgres_promise_wait_resumes_once_after_wake_handoff_restart_and_callb
     let kafka = Kafka::default().start().await.expect("start Kafka");
     let kafka_host = kafka.get_host().await.expect("Kafka host");
     let kafka_port = kafka.get_host_port_ipv4(9092).await.expect("Kafka port");
-    let postgres = Postgres::default().start().await.expect("start PostgreSQL");
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let postgres_host = postgres.get_host().await.expect("PostgreSQL host");
     let postgres_port = postgres
         .get_host_port_ipv4(5432)

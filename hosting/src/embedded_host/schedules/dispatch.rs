@@ -560,6 +560,8 @@ mod tests {
     use chrono::Duration as ChronoDuration;
     use chrono::{DateTime, TimeZone, Utc};
     #[cfg(feature = "postgres-promises")]
+    use flektor_hosting_testkit::FixturePort;
+    #[cfg(feature = "postgres-promises")]
     use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
     #[cfg(feature = "postgres-promises")]
     use serde_json::{Map, Value, json};
@@ -574,10 +576,7 @@ mod tests {
     #[cfg(feature = "postgres-promises")]
     use std::time::Duration as StdDuration;
     #[cfg(feature = "postgres-promises")]
-    use testcontainers_modules::{
-        postgres::Postgres,
-        testcontainers::{ImageExt, core::ContainerPort, runners::AsyncRunner},
-    };
+    use testcontainers_modules::postgres::Postgres;
 
     #[cfg(feature = "postgres-promises")]
     struct TestSecretResolver(String);
@@ -778,9 +777,7 @@ mod tests {
         }
 
         // Arrange
-        let container = Postgres::default()
-            .with_mapped_port(0, ContainerPort::Tcp(5432))
-            .start()
+        let container = FixturePort::start(Postgres::default(), 5432)
             .await
             .expect("start PostgreSQL");
         let host_address = container.get_host().await.expect("container host");

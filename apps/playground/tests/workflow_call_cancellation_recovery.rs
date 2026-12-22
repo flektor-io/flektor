@@ -1,8 +1,8 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::var as EnvVar;
 use std::{process::Command, sync::Arc, time::Duration};
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 use tokio::time::sleep as TimeSleep;
 use tokio::time::timeout as TimeTimeout;
 
@@ -167,7 +167,9 @@ async fn postgres_runtime_recovers_a_workflow_call_cascade_after_a_mid_cascade_f
         return;
     }
 
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("PostgreSQL host");
     let port = container
         .get_host_port_ipv4(5432)

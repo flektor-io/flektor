@@ -42,6 +42,7 @@ use flektor_host::storage_postgres_implementation::{
     PostgresScheduleDispatcher, PostgresScheduler, PostgresStorage, PostgresStorageError,
     PostgresTimer, PostgresTls, PromiseEscrowKey, TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_queue_kafka::{KafkaOptions, KafkaQueueBundle};
 use flektor_runtime::composition::internal::{
     ControlScope, ExecutionControlRequest, RemoteControlAction, StartOptions,
@@ -89,7 +90,9 @@ async fn postgres_resource_keeps_host_unready_until_schema_and_restore_checks_pa
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host_address = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -164,7 +167,9 @@ async fn runtime_workflow_start_recovers_after_postgres_backup_restore_and_kafka
     let kafka = Kafka::default().start().await.expect("start Kafka");
     let kafka_host = kafka.get_host().await.expect("Kafka host");
     let kafka_port = kafka.get_host_port_ipv4(9092).await.expect("Kafka port");
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host_address = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -751,7 +756,9 @@ async fn postgres_runtime_recovers_one_workflow_across_timer_signal_child_promis
     let kafka = Kafka::default().start().await.expect("start Kafka");
     let kafka_host = kafka.get_host().await.expect("Kafka host");
     let kafka_port = kafka.get_host_port_ipv4(9092).await.expect("Kafka port");
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host_address = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)

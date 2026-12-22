@@ -196,27 +196,30 @@ impl PostgresStorage {
         execution: &ExecutionRef,
         for_update: bool,
     ) -> Result<Option<ExecutionView>, CoreError> {
-        let row = if for_update {
-            sqlx::query(
-                "SELECT view_json, definition_json FROM flektor_executions
-                 WHERE execution_id = $1 AND run_id = $2 FOR UPDATE",
-            )
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
-            .fetch_optional(connection)
-            .await
+        Self::execution_row_on(connection, execution, for_update)
+            .await?
+            .map(|row| self.restore_row(&row))
+            .transpose()
+    }
+
+    /// Reads the columns that [`Self::restore_row`] needs.
+    pub(crate) async fn execution_row_on(
+        connection: &mut PgConnection,
+        execution: &ExecutionRef,
+        for_update: bool,
+    ) -> Result<Option<PgRow>, CoreError> {
+        sqlx::query(if for_update {
+            "SELECT view_json, definition_json FROM flektor_executions
+             WHERE execution_id = $1 AND run_id = $2 FOR UPDATE"
         } else {
-            sqlx::query(
-                "SELECT view_json, definition_json FROM flektor_executions
-                 WHERE execution_id = $1 AND run_id = $2",
-            )
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
-            .fetch_optional(connection)
-            .await
-        }
-        .map_err(Self::core_sqlx)?;
-        row.map(|row| self.restore_row(&row)).transpose()
+            "SELECT view_json, definition_json FROM flektor_executions
+             WHERE execution_id = $1 AND run_id = $2"
+        })
+        .bind(execution.execution_id.as_str())
+        .bind(execution.run_id.as_str())
+        .fetch_optional(connection)
+        .await
+        .map_err(Self::core_sqlx)
     }
 
     pub(crate) async fn load_view(

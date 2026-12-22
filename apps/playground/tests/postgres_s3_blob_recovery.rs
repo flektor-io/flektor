@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::{
     env, io,
     net::SocketAddr,
@@ -387,8 +388,7 @@ async fn postgres_s3_blob_recovery_reconciles_lost_put_and_failed_completion() {
     }
     tls::initialize_tls_provider().expect("install the Rustls provider");
 
-    let postgres = Postgres::default()
-        .start()
+    let postgres = FixturePort::start(Postgres::default(), 5432)
         .await
         .expect("start PostgreSQL for S3 blob recovery");
     let postgres_host = postgres.get_host().await.expect("PostgreSQL host");

@@ -1,6 +1,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 #![recursion_limit = "256"]
 
+use flektor_hosting_testkit::FixturePort;
 use sqlx::postgres::PgPoolOptions as PostgresPgPoolOptions;
 use std::borrow::Cow as BorrowCow;
 use std::collections::BTreeSet;
@@ -10,7 +11,7 @@ use std::env::var as EnvVar;
 use std::fs;
 use std::io::ErrorKind as IoErrorKind;
 use std::io::Result as IoResult;
-use std::net::{Ipv4Addr, SocketAddr, TcpListener as StdTcpListener};
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::process::{Command as ProcessCommand, Stdio};
 use std::sync::{
@@ -364,7 +365,7 @@ impl ClusterKafka {
         ports
             .into_iter()
             .try_fold(ContainerRequest::from(self), |request, port| {
-                Ok(request.with_mapped_port(FixturePort::free()?.0, port))
+                Ok(request.with_mapped_port(ClusterHarness::free_port()?, port))
             })
     }
 }
@@ -606,35 +607,26 @@ pub struct ClusterHarness {
     effect_destination: FixtureEffectDestination,
 }
 
-/// A host port for a fixture container that no local process already serves on loopback.
-///
-/// Docker publishes on the wildcard address and does not see loopback listeners, so a port that it
-/// assigns can belong to another program, which then receives the fixture's connections.
-struct FixturePort(u16);
-
-impl FixturePort {
-    fn free() -> Result<Self, String> {
-        StdTcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-            .and_then(|listener| listener.local_addr())
-            .map(|address| Self(address.port()))
+impl ClusterHarness {
+    fn free_port() -> Result<u16, String> {
+        FixturePort::free()
+            .map(FixturePort::number)
             .map_err(|_| "fixture host port could not be reserved".to_owned())
     }
-}
 
-impl ClusterHarness {
     pub async fn start(host_count: usize) -> Result<Self, String> {
         if host_count == 0 {
             return Err("cluster harness requires at least one Host".into());
         }
         let effect_destination = FixtureEffectDestination::start().await?;
         let postgres = Postgres::default()
-            .with_mapped_port(FixturePort::free()?.0, ContainerPort::Tcp(5432))
+            .with_mapped_port(Self::free_port()?, ContainerPort::Tcp(5432))
             .start()
             .await
             .map_err(|_| "PostgreSQL fixture could not start".to_owned())?;
         let redis = Redis::default()
             .with_tag("7.4")
-            .with_mapped_port(FixturePort::free()?.0, ContainerPort::Tcp(6379))
+            .with_mapped_port(Self::free_port()?, ContainerPort::Tcp(6379))
             .start()
             .await
             .map_err(|_| "Redis fixture could not start".to_owned())?;

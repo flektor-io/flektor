@@ -12,6 +12,8 @@ mod migration_apply;
 mod postgres_archive;
 #[path = "postgres/postgres_blob_refs.rs"]
 mod postgres_blob_refs;
+#[path = "postgres/postgres_commit_round_trips.rs"]
+mod postgres_commit_round_trips;
 #[path = "postgres/postgres_conformance.rs"]
 mod postgres_conformance;
 #[path = "postgres/postgres_delivery_view.rs"]

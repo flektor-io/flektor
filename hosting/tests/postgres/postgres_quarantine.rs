@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::var as EnvVar;
 use std::{
     sync::{
@@ -8,7 +9,6 @@ use std::{
     },
     time::Duration,
 };
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 use async_trait::async_trait;
 use flektor_contracts::domain::{
@@ -87,7 +87,9 @@ async fn quarantine_receipts_are_idempotent_and_payload_retention_is_bounded() {
         );
         return;
     }
-    let postgres = Postgres::default().start().await.expect("start PostgreSQL");
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = postgres.get_host().await.expect("PostgreSQL host");
     let port = postgres
         .get_host_port_ipv4(5432)
@@ -201,7 +203,9 @@ async fn quarantine_reprocessing_keeps_original_identity_and_does_not_repeat_com
         );
         return;
     }
-    let postgres = Postgres::default().start().await.expect("start PostgreSQL");
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = postgres.get_host().await.expect("PostgreSQL host");
     let port = postgres
         .get_host_port_ipv4(5432)

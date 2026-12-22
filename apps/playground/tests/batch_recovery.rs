@@ -48,6 +48,7 @@ use flektor_host::storage_postgres_implementation::{
     PostgresOptions, PostgresStorage, PostgresTls, PostgresVisibilityIndexer,
     PostgresVisibilityQuery, TlsMode, VisibilityCursorKeys, VisibilityOptions,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::SecretHandleResolver;
 use flektor_runtime::composition::internal::{EngineRuntimeConfig, StartOptions};
 use flektor_sdk::{
@@ -60,10 +61,7 @@ use flektor_sdk::{
 use futures::StreamExt;
 use serde_json::json;
 use sqlx::Row;
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{ImageExt, runners::AsyncRunner},
-};
+use testcontainers_modules::{postgres::Postgres, testcontainers::ImageExt};
 use tokio::{
     sync::{Barrier, Mutex, Semaphore, mpsc},
     task::yield_now,
@@ -596,11 +594,12 @@ async fn thousand_failed_executions_trip_control_submit_failures_resume_and_do_n
     }
 
     // Arrange
-    let container = Postgres::default()
-        .with_cmd(["-c", "max_connections=256", "-c", "fsync=off"])
-        .start()
-        .await
-        .expect("start PostgreSQL with capacity for the bounded recovery wave");
+    let container = FixturePort::start(
+        Postgres::default().with_cmd(["-c", "max_connections=256", "-c", "fsync=off"]),
+        5432,
+    )
+    .await
+    .expect("start PostgreSQL with capacity for the bounded recovery wave");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)

@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::var as EnvVar;
 use std::process::Command as ProcessCommand;
 use std::time::Duration;
@@ -10,7 +11,6 @@ use std::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
 };
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 use tokio::sync::Notify as SyncNotify;
 use tokio::time::error::Elapsed as TimeErrorElapsed;
 use tokio::time::sleep as TimeSleep;
@@ -709,7 +709,9 @@ async fn concurrent_revision_change_and_purged_or_leased_runs_are_resolved_per_i
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -1014,7 +1016,9 @@ async fn postgres_batch_migrates_mixed_items_and_persists_each_migration_receipt
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host_address = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)

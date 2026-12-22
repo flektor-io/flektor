@@ -1,7 +1,7 @@
+use flektor_hosting_testkit::FixturePort;
 use std::collections::BTreeSet;
 use std::env::var as EnvVar;
 use std::sync::Arc;
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 use chrono::{DateTime, Duration, Utc};
 use flektor_contracts::domain::context::{Clock, NodeContext};
@@ -52,7 +52,9 @@ async fn membership_expiry_uses_postgres_time_and_stale_rejoin_allocates_a_new_e
     }
 
     // Arrange
-    let postgres = Postgres::default().start().await.expect("start PostgreSQL");
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let postgres_host = postgres.get_host().await.expect("PostgreSQL host");
     let postgres_port = postgres
         .get_host_port_ipv4(5432)

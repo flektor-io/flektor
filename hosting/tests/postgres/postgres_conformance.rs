@@ -1,10 +1,10 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::var as EnvVar;
 use std::process::Command as ProcessCommand;
 use std::time::Duration as TimeDuration;
 use std::{path::PathBuf, sync::Arc};
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 use chrono::{Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::{
@@ -1832,8 +1832,7 @@ async fn run_postgres_conformance() {
         eprintln!("SKIP postgres conformance: Docker is unavailable");
         return;
     }
-    let container = Postgres::default()
-        .start()
+    let container = FixturePort::start(Postgres::default(), 5432)
         .await
         .expect("start PostgreSQL test container");
     let host = container.get_host().await.expect("container host");

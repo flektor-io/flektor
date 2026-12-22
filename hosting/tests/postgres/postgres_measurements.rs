@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::consts::ARCH as EnvConstsARCH;
 use std::env::consts::OS as EnvConstsOS;
 use std::env::var as EnvVar;
@@ -7,7 +8,6 @@ use std::hint::black_box;
 use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 use chrono::{Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::context::DefinitionHash;
@@ -54,17 +54,18 @@ impl SecretHandleResolver for TestSecretResolver {
 }
 
 async fn start_storage() -> (ContainerAsync<Postgres>, PostgresStorage) {
-    let container = Postgres::default()
-        .with_cmd([
+    let container = FixturePort::start(
+        Postgres::default().with_cmd([
             "postgres",
             "-c",
             "shared_preload_libraries=pg_stat_statements",
             "-c",
             "pg_stat_statements.track=all",
-        ])
-        .start()
-        .await
-        .expect("start PostgreSQL benchmark service");
+        ]),
+        5432,
+    )
+    .await
+    .expect("start PostgreSQL benchmark service");
     let host = container.get_host().await.expect("PostgreSQL host");
     let port = container
         .get_host_port_ipv4(5432)

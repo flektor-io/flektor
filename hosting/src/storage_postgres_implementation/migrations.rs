@@ -561,8 +561,8 @@ impl PostgresMigrator {
 
 #[cfg(all(test, not(flektor_embedded)))]
 mod tests {
+    use flektor_hosting_testkit::FixturePort;
     use std::env;
-    use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
     use testcontainers_modules::postgres::Postgres;
 
@@ -596,7 +596,9 @@ mod tests {
             return;
         }
 
-        let container = Postgres::default().start().await.expect("start PostgreSQL");
+        let container = FixturePort::start(Postgres::default(), 5432)
+            .await
+            .expect("start PostgreSQL");
         let host = container.get_host().await.expect("container host");
         let port = container
             .get_host_port_ipv4(5432)

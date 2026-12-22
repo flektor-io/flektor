@@ -1,6 +1,6 @@
+use flektor_hosting_testkit::FixturePort;
 use std::env::var as EnvVar;
 use std::process::Command;
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 use flektor_contracts::domain::{
     context::{ExecutionContext, ExecutionRef, NodeContext, ProductScope},
@@ -47,7 +47,9 @@ async fn external_execution_journal_claims_once_and_survives_pool_reopen() {
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)

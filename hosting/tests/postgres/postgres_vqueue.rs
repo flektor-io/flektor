@@ -16,11 +16,9 @@ use flektor_contracts::{
 use flektor_host::storage_postgres_implementation::{
     PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, PostgresVQueue, TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{ContainerAsync, runners::AsyncRunner},
-};
+use testcontainers_modules::{postgres::Postgres, testcontainers::ContainerAsync};
 
 struct TestSecretResolver(String);
 
@@ -51,8 +49,7 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
         eprintln!("SKIP PostgreSQL virtual queue tests: Docker is unavailable");
         return None;
     }
-    let container = Postgres::default()
-        .start()
+    let container = FixturePort::start(Postgres::default(), 5432)
         .await
         .expect("start PostgreSQL test container");
     let host = container.get_host().await.expect("container host");

@@ -42,13 +42,11 @@ use flektor_host::storage_postgres_implementation::{
     PostgresOptions, PostgresScheduler, PostgresStateStore, PostgresStorage, PostgresTimer,
     PostgresTls, TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use flektor_sdk::host::{AdapterBundle, HostBuilder, PersistenceBundle, QueueBundle};
 use flektor_sdk::runtime::FlektorRuntime;
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{ContainerAsync, runners::AsyncRunner},
-};
+use testcontainers_modules::{postgres::Postgres, testcontainers::ContainerAsync};
 
 const WORKFLOW_ID: &str = "http-ingress-recovery";
 const BINDING_ID: &str = "orders-http";
@@ -182,8 +180,7 @@ impl PostgresDatabase {
             eprintln!("SKIP HTTP ingress PostgreSQL recovery: Docker is unavailable");
             return None;
         }
-        let container = Postgres::default()
-            .start()
+        let container = FixturePort::start(Postgres::default(), 5432)
             .await
             .expect("start PostgreSQL test service");
         let host = container.get_host().await.expect("PostgreSQL host");
