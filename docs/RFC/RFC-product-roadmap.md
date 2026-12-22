@@ -8,6 +8,8 @@ verified release records determine what works today. Each linked RFC carries its
 problem statement, source evidence, first task, inputs, scope, tests and rollback.
 The [performance series](RFC-PERF-second-round.md) tracks CPU, memory and storage
 experiments separately.
+The [release roadmap](RFC-release-roadmap.md) details the first public release with
+zero additional spending, including personal and disconnected enterprise installations.
 
 ## Start here
 
