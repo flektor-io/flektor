@@ -76,3 +76,6 @@ The change is adopted for large retained outputs. B39 pays about 1 % of its thro
 pair, although its sequential store-commit stage falls from 90 ms to 64 ms at 320 nodes; the cause
 of that regression is not isolated. Peak RSS in the large cell rises about 9 % (1.26 GB to
 1.40 GB) while it completes three times as many executions.
+
+A leftover profiling process used about half of one of the 18 cores during these runs. It affected
+both versions of each pair.

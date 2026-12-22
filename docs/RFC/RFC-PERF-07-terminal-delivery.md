@@ -81,3 +81,20 @@ samples each; concurrent values are three alternating 30-second runs with 160 no
 
 Concurrent throughput rises from 6.12 to 6.20 executions per second (+1 %). Allocated bytes do not
 change measurably in the sequential lane.
+
+The public Host `stateless_load` lane shows the effect on short executions: 10 nodes, 1 KiB per node,
+8 seconds, three runs per version, against the commit before the fix.
+
+| Clients | Throughput per second | p50 | p99 |
+| ---: | ---: | ---: | ---: |
+| 1 | 74 → 281 (3.8 times) | 12.2 ms → 2.4 ms | 13.9 ms → 2.6 ms |
+| 4 | 294 → 973 (3.3 times) | 12.5 ms → 3.4 ms | 13.8 ms → 3.9 ms |
+| 16 | 1,089 → 1,008 (−7 %) | 12.7 ms → 15.2 ms | 24.8 ms → 16.2 ms |
+
+Every version reaches a ceiling near 1,000 executions per second in this lane. The polling delay used
+to space out requests; without it, four clients already approach the ceiling, and 16 clients queue
+behind it. The cause of the ceiling is open. Separately, 60 % of requests fail with 256 clients and
+about 90 % with 512, before and after this change.
+
+A leftover profiling process used about half of one of the 18 cores during the B39 runs above. It
+affected both versions of each pair; the runs in this section followed its removal.

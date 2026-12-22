@@ -1,6 +1,6 @@
 # RFC PERF-08 · Make volatile cleanup local to the execution and root
 
-**Proposed · Runtime and Host · Sustained stateless throughput**
+**Root index measured and not adopted · Runtime and Host · Sustained stateless throughput**
 
 ## Why a completed request still matters
 
@@ -58,3 +58,23 @@ checks independent of unrelated entries on indexed hits. Include the cost of mai
 index at admission and commit, report post-drain memory and p99 start latency across multiple
 retention windows. Revert independently of [retention](RFC-PERF-07-terminal-delivery.md)
 if synchronization or memory costs exceed savings.
+
+## Measurements
+
+### Root membership index: not adopted
+
+A prototype kept executions grouped by root, updated membership under each entry lock, and checked
+only the root and its members instead of locking every stored view. Tests compared each lookup with
+the full scan and passed. The public Host `stateless_load` lane did not show a benefit: 10 nodes,
+1 KiB per node, saturated for 8 seconds, five alternating rounds against commit `c492f64ac`.
+
+| Clients | Scan | Index | Change |
+| ---: | ---: | ---: | ---: |
+| 1 | 281 per second | 283 per second | +0.5 % |
+| 4 | 961 per second | 941 per second | −2.1 % |
+| 16 | 1,016 per second | 1,041 per second | +2.5 % |
+| 64 | 936 per second | 924 per second | −1.4 % |
+
+The changes have no consistent direction, so the scan stays. The scan locks each entry, so its cost
+also depends on how long commits hold those locks, which PERF-03 shortened for large payloads. These
+cells keep few executions resident; reopen the index with a workload that retains thousands.
