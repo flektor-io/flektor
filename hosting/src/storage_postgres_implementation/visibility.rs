@@ -536,58 +536,83 @@ impl<'a> VisibilityPublication<'a> {
 
     /// Rejects a value that would exceed the cardinality limit. The caller holds the scope row, so
     /// no other publication can add a value at the same time.
+    ///
+    /// A value that another execution already has needs no count, and the attribute index finds it.
+    /// One scan then counts the values of every attribute that gets a value nobody has.
+    ///
+    /// `LIMIT 16` removes no value, because a scope accepts at most 16 attributes. PostgreSQL would
+    /// otherwise plan for 100, and sort the scanned rows on disk instead of hashing them.
     async fn check_cardinality_on(&self, connection: &mut PgConnection) -> Result<(), CoreError> {
+        let (names, values): (Vec<_>, Vec<_>) = self
+            .new_values()
+            .map(|(name, value)| (name, Json(value)))
+            .unzip();
+        if names.is_empty() {
+            return Ok(());
+        }
         let scope = &self.view.metadata.scope;
-        for (name, value) in self.new_values() {
-            let (cardinality, contains_value): (i64, bool) = sqlx::query_as(
-                "WITH current_values AS (
-                         SELECT idx.attributes -> $6 AS value
-                         FROM flektor_execution_index AS idx
-                         WHERE idx.organization_id = $1 AND idx.project_id = $2
-                           AND idx.environment = $3
-                           AND (idx.execution_id, idx.run_id) <> ($4, $5)
-                           AND idx.attributes ? $6
-                           AND NOT EXISTS (
-                               SELECT 1 FROM flektor_visibility_index_updates AS pending
-                               WHERE pending.organization_id = idx.organization_id
-                                 AND pending.project_id = idx.project_id
-                                 AND pending.environment = idx.environment
-                                 AND pending.execution_id = idx.execution_id
-                                 AND pending.run_id = idx.run_id
-                                 AND pending.indexed_at IS NULL
-                           )
-                         UNION ALL
-                         SELECT latest.payload -> 'attributes' -> $6 AS value
-                         FROM (
-                             SELECT DISTINCT ON (execution_id, run_id)
-                                    execution_id, run_id, payload
-                             FROM flektor_visibility_index_updates
-                             WHERE organization_id = $1 AND project_id = $2
-                               AND environment = $3 AND indexed_at IS NULL
-                               AND (execution_id, run_id) <> ($4, $5)
-                             ORDER BY execution_id, run_id, sequence DESC
-                         ) AS latest
-                         WHERE (latest.payload -> 'attributes') ? $6
-                     )
-                     SELECT COUNT(DISTINCT value)::BIGINT,
-                            COALESCE(BOOL_OR(value = $7), FALSE)
-                     FROM current_values WHERE value IS NOT NULL",
-            )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
-            .bind(self.view.execution.execution_id.as_str())
-            .bind(self.view.execution.run_id.as_str())
-            .bind(name)
-            .bind(Json(value))
-            .fetch_one(&mut *connection)
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
-            if !contains_value && cardinality >= i64::from(self.settings.max_cardinality) {
-                return Err(CoreError::InvalidCommand {
-                    reason: "visibility attribute cardinality limit exceeded".into(),
-                });
-            }
+        let exceeded = sqlx::query_scalar::<_, bool>(
+            "WITH pending AS (
+                SELECT DISTINCT ON (execution_id, run_id)
+                       execution_id, run_id, payload -> 'attributes' AS attributes
+                FROM flektor_visibility_index_updates
+                WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+                  AND indexed_at IS NULL AND (execution_id, run_id) <> ($4, $5)
+                ORDER BY execution_id, run_id, sequence DESC
+             ), added AS (
+                SELECT name, value
+                FROM (SELECT * FROM unnest($6::text[], $7::jsonb[]) AS new_values(name, value)
+                      LIMIT 16) AS changed
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM pending WHERE attributes -> name = value
+                ) AND NOT EXISTS (
+                    SELECT 1 FROM flektor_execution_index AS idx
+                    WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+                      AND (execution_id, run_id) <> ($4, $5)
+                      AND attributes @> jsonb_build_object(name, value)
+                      AND NOT EXISTS (
+                          SELECT 1 FROM pending
+                          WHERE pending.execution_id = idx.execution_id
+                            AND pending.run_id = idx.run_id
+                      )
+                )
+             ), current_values AS (
+                SELECT added.name, idx.attributes -> added.name AS value
+                FROM flektor_execution_index AS idx CROSS JOIN added
+                WHERE (SELECT EXISTS (SELECT 1 FROM added))
+                  AND organization_id = $1 AND project_id = $2 AND environment = $3
+                  AND (execution_id, run_id) <> ($4, $5)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM pending
+                      WHERE pending.execution_id = idx.execution_id
+                        AND pending.run_id = idx.run_id
+                  )
+                GROUP BY 1, 2
+                UNION ALL
+                SELECT added.name, pending.attributes -> added.name
+                FROM pending CROSS JOIN added
+             )
+             SELECT EXISTS (
+                SELECT 1 FROM added
+                WHERE (SELECT COUNT(DISTINCT value) FROM current_values
+                       WHERE current_values.name = added.name) >= $8
+             )",
+        )
+        .bind(&scope.organization_id)
+        .bind(&scope.project_id)
+        .bind(&scope.environment)
+        .bind(self.view.execution.execution_id.as_str())
+        .bind(self.view.execution.run_id.as_str())
+        .bind(names)
+        .bind(values)
+        .bind(i64::from(self.settings.max_cardinality))
+        .fetch_one(connection)
+        .await
+        .map_err(PostgresStorage::core_sqlx)?;
+        if exceeded {
+            return Err(CoreError::InvalidCommand {
+                reason: "visibility attribute cardinality limit exceeded".into(),
+            });
         }
         Ok(())
     }

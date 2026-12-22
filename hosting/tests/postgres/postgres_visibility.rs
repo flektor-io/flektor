@@ -2,6 +2,7 @@
 
 use serde_json::Value;
 use sqlx::types::Json as TypesJson;
+use std::collections::BTreeMap;
 use std::env::var as EnvVar;
 use std::process::Command as ProcessCommand;
 use std::time::Instant as TimeInstant;
@@ -14,7 +15,7 @@ use flektor_contracts::domain::{
     context::{ExecutionRef, NodeContext, ProductScope},
     error::CoreError,
     state::{ExecutionView, FeatureDecisionSnapshot},
-    utils::Version,
+    utils::{JsonMap, Version},
     workflow::{Workflow, WorkflowDocument, WorkflowStatus},
 };
 use flektor_contracts::{
@@ -1418,11 +1419,27 @@ impl PublishingScope {
     }
 
     async fn start(&self, execution_id: &str, tier: &str) -> Result<ExecutionView, CoreError> {
+        self.start_with(execution_id, Self::tier(tier)).await
+    }
+
+    async fn advance(&self, before: &ExecutionView, tier: &str) -> ExecutionView {
+        self.advance_with(before, Self::tier(tier))
+            .await
+            .expect("commit")
+    }
+
+    fn tier(tier: &str) -> JsonMap {
+        JsonMap::from_iter([("tier".to_owned(), json!(tier))])
+    }
+
+    async fn start_with(
+        &self,
+        execution_id: &str,
+        attributes: JsonMap,
+    ) -> Result<ExecutionView, CoreError> {
         let execution = ExecutionRef::new(execution_id, "run-0").expect("execution");
         let mut view = execution_view(&execution, self.scope.clone());
-        view.metadata
-            .visibility_attributes
-            .insert("tier".into(), json!(tier));
+        view.metadata.visibility_attributes = attributes;
         self.storage
             .start(
                 &test_context(&self.scope, &execution),
@@ -1432,14 +1449,15 @@ impl PublishingScope {
             .map(|started| started.view)
     }
 
-    async fn advance(&self, before: &ExecutionView, tier: &str) -> ExecutionView {
+    async fn advance_with(
+        &self,
+        before: &ExecutionView,
+        attributes: JsonMap,
+    ) -> Result<ExecutionView, CoreError> {
         let mut after = before.clone();
         after.revision += 1;
         after.metadata.now = Some(Utc::now());
-        after
-            .metadata
-            .visibility_attributes
-            .insert("tier".into(), json!(tier));
+        after.metadata.visibility_attributes = attributes;
         let delta = TransitionDelta::from_transition(
             before,
             &after,
@@ -1457,8 +1475,80 @@ impl PublishingScope {
                 Effects::default(),
             )
             .await
-            .expect("commit")
-            .view
+            .map(|commit| commit.view)
+    }
+
+    /// Decides with one complete scan for each attribute whether `attributes` fit `limit`. This is
+    /// the reference for the statement that publications use.
+    async fn fits_cardinality(&self, execution: &str, attributes: &JsonMap, limit: i64) -> bool {
+        let previous = sqlx::query_scalar::<_, Option<TypesJson<JsonMap>>>(
+            "SELECT COALESCE(
+                (SELECT payload -> 'attributes' FROM flektor_visibility_index_updates
+                 WHERE organization_id = $1 AND execution_id = $2 AND indexed_at IS NULL
+                 ORDER BY sequence DESC LIMIT 1),
+                (SELECT attributes FROM flektor_execution_index
+                 WHERE organization_id = $1 AND execution_id = $2))",
+        )
+        .bind(&self.scope.organization_id)
+        .bind(execution)
+        .fetch_one(self.storage.pool())
+        .await
+        .expect("previous attributes")
+        .map(|attributes| attributes.0)
+        .unwrap_or_default();
+        for (name, value) in attributes {
+            if previous.get(name) == Some(value) {
+                continue;
+            }
+            let (cardinality, contains_value): (i64, bool) = sqlx::query_as(
+                "WITH current_values AS (
+                         SELECT idx.attributes -> $6 AS value
+                         FROM flektor_execution_index AS idx
+                         WHERE idx.organization_id = $1 AND idx.project_id = $2
+                           AND idx.environment = $3
+                           AND (idx.execution_id, idx.run_id) <> ($4, $5)
+                           AND idx.attributes ? $6
+                           AND NOT EXISTS (
+                               SELECT 1 FROM flektor_visibility_index_updates AS pending
+                               WHERE pending.organization_id = idx.organization_id
+                                 AND pending.project_id = idx.project_id
+                                 AND pending.environment = idx.environment
+                                 AND pending.execution_id = idx.execution_id
+                                 AND pending.run_id = idx.run_id
+                                 AND pending.indexed_at IS NULL
+                           )
+                         UNION ALL
+                         SELECT latest.payload -> 'attributes' -> $6 AS value
+                         FROM (
+                             SELECT DISTINCT ON (execution_id, run_id)
+                                    execution_id, run_id, payload
+                             FROM flektor_visibility_index_updates
+                             WHERE organization_id = $1 AND project_id = $2
+                               AND environment = $3 AND indexed_at IS NULL
+                               AND (execution_id, run_id) <> ($4, $5)
+                             ORDER BY execution_id, run_id, sequence DESC
+                         ) AS latest
+                         WHERE (latest.payload -> 'attributes') ? $6
+                     )
+                     SELECT COUNT(DISTINCT value)::BIGINT,
+                            COALESCE(BOOL_OR(value = $7), FALSE)
+                     FROM current_values WHERE value IS NOT NULL",
+            )
+            .bind(&self.scope.organization_id)
+            .bind(&self.scope.project_id)
+            .bind(&self.scope.environment)
+            .bind(execution)
+            .bind("run-0")
+            .bind(name)
+            .bind(TypesJson(value))
+            .fetch_one(self.storage.pool())
+            .await
+            .expect("reference cardinality");
+            if !contains_value && cardinality >= limit {
+                return false;
+            }
+        }
+        true
     }
 
     /// Returns the sequence, the schema version, and the stored tier of each publication.
@@ -1651,6 +1741,192 @@ async fn concurrent_publishers_share_one_sequence_and_one_cardinality_cap() {
             .collect::<Vec<_>>(),
         (1..=15).collect::<Vec<_>>()
     );
+}
+
+#[tokio::test]
+async fn cardinality_decisions_match_a_complete_scan_of_each_attribute() {
+    const LIMIT: i64 = 3;
+    // Arrange
+    let Some((_container, storage)) = start_postgres_store().await else {
+        return;
+    };
+    let schema = VisibilitySchema {
+        version: 1,
+        attributes: [
+            ("tier", VisibilityAttributeType::Keyword),
+            ("level", VisibilityAttributeType::Int),
+            ("active", VisibilityAttributeType::Bool),
+        ]
+        .map(|(name, value_type)| VisibilityAttribute {
+            name: name.into(),
+            value_type,
+        })
+        .to_vec(),
+    };
+    let mut scopes = Vec::new();
+    for organization in ["left", "right"] {
+        let publishing = PublishingScope::enabled(&storage, organization, 3).await;
+        publishing
+            .indexer
+            .register_schema(
+                &publishing.scope,
+                "visibility-workflow",
+                &schema,
+                Utc::now(),
+            )
+            .await
+            .expect("register schema");
+        scopes.push((publishing, BTreeMap::<String, ExecutionView>::new()));
+    }
+    let mut state = 7_u64;
+    let mut random = |bound: u64| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (state >> 33) % bound
+    };
+    let (mut accepted, mut rejected) = (0, 0);
+
+    // Act and assert
+    for _step in 0..400 {
+        let (publishing, views) = &mut scopes[random(2) as usize];
+        if random(6) == 0 {
+            let batch = 1 + random(4) as usize;
+            publishing
+                .indexer
+                .process_batch(&publishing.scope, "owner", Utc::now(), batch)
+                .await
+                .expect("index a part of the updates");
+        }
+        let execution = format!("{}-{}", publishing.scope.organization_id, random(7));
+        let mut attributes = JsonMap::new();
+        if random(4) > 0 {
+            attributes.insert("tier".into(), json!(format!("tier-{}", random(5))));
+        }
+        if random(4) > 0 {
+            attributes.insert("level".into(), json!(random(5)));
+        }
+        if random(4) > 0 {
+            attributes.insert("active".into(), json!(random(2) == 0));
+        }
+        let fits = publishing
+            .fits_cardinality(&execution, &attributes, LIMIT)
+            .await;
+        let published = match views.get(&execution) {
+            Some(before) => publishing.advance_with(before, attributes.clone()).await,
+            None => publishing.start_with(&execution, attributes.clone()).await,
+        };
+        assert_eq!(published.is_ok(), fits, "{execution}: {attributes:?}");
+        match published {
+            Ok(view) => {
+                accepted += 1;
+                views.insert(execution, view);
+            }
+            Err(error) => {
+                rejected += 1;
+                assert!(matches!(
+                    error,
+                    CoreError::InvalidCommand { reason }
+                        if reason == "visibility attribute cardinality limit exceeded"
+                ));
+            }
+        }
+    }
+    assert!(accepted > 50 && rejected > 50, "{accepted} {rejected}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "measurement: set FLEKTOR_TEST_SERVICES=1 and run with --ignored --nocapture"]
+async fn measure_cardinality_checks() {
+    const COMMITS: usize = 60;
+    const NAMES: [&str; 5] = ["a", "b", "c", "d", "e"];
+    let Some((_container, storage)) = start_postgres_store().await else {
+        return;
+    };
+    for records in [100_i64, 10_000, 100_000] {
+        // Arrange
+        let publishing =
+            PublishingScope::enabled(&storage, &format!("cardinality-{records}"), 1000).await;
+        publishing
+            .indexer
+            .register_schema(
+                &publishing.scope,
+                "visibility-workflow",
+                &VisibilitySchema {
+                    version: 1,
+                    attributes: NAMES
+                        .map(|name| VisibilityAttribute {
+                            name: name.into(),
+                            value_type: VisibilityAttributeType::Int,
+                        })
+                        .to_vec(),
+                },
+                Utc::now(),
+            )
+            .await
+            .expect("register schema");
+        for statement in [
+            "INSERT INTO flektor_executions (
+                 execution_id, run_id, organization_id, project_id, environment, workflow_id,
+                 status, revision, view_json, definition_json, started_at, updated_at)
+             SELECT $1 || series, 'run-0', $1, 'postgres', 'integration', 'visibility-workflow',
+                    'running', 1, '{}'::jsonb, '{}'::jsonb, now(), now()
+             FROM generate_series(1, $2::bigint) AS series",
+            "INSERT INTO flektor_execution_index (
+                 organization_id, project_id, environment, execution_id, run_id, workflow_id,
+                 workflow_version, pinned_workflow_version, workflow_digest, status,
+                 source_revision, started_at, updated_at, schema_version, attributes, indexed_at)
+             SELECT $1, 'postgres', 'integration', $1 || series, 'run-0', 'visibility-workflow',
+                    '1.0.0', '1.0.0', 'digest', 'running', 1, now(), now(), 1,
+                    jsonb_build_object('a', series % 500, 'b', series % 500, 'c', series % 500,
+                                       'd', series % 500, 'e', series % 500), now()
+             FROM generate_series(1, $2::bigint) AS series",
+        ] {
+            sqlx::query(statement)
+                .bind(&publishing.scope.organization_id)
+                .bind(records)
+                .execute(storage.pool())
+                .await
+                .expect("seed records");
+        }
+        sqlx::query("ANALYZE")
+            .execute(storage.pool())
+            .await
+            .expect("analyze");
+        for (case, first_value, attributes) in [
+            ("1 attribute, value in use", 0, 1),
+            ("5 attributes, values in use", 0, 5),
+            ("1 attribute, new value", 10_000, 1),
+            ("5 attributes, new values", 10_000, 5),
+        ] {
+            // Act
+            let mut current = publishing
+                .start_with(&format!("{case}-{records}"), JsonMap::new())
+                .await
+                .expect("start");
+            let mut commits = Vec::with_capacity(COMMITS);
+            for commit in 0..COMMITS {
+                let changed = NAMES[..attributes]
+                    .iter()
+                    .map(|name| ((*name).to_owned(), json!(first_value + commit % 90)))
+                    .collect();
+                let started = TimeInstant::now();
+                current = publishing
+                    .advance_with(&current, changed)
+                    .await
+                    .expect("commit");
+                commits.push(started.elapsed());
+            }
+            commits.sort_unstable();
+
+            // Assert
+            assert_eq!(commits.len(), COMMITS);
+            println!(
+                "{records} records, {case}: commit p50 {:.2} ms",
+                commits[COMMITS / 2].as_secs_f64() * 1e3
+            );
+        }
+    }
 }
 
 #[tokio::test]
