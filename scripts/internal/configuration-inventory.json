@@ -13964,6 +13964,45 @@
       "owner": "sdk/rust/src/client/builder.rs"
     },
     {
+      "id": "sdk/rust/src/client/mod.rs::constant:CONNECT_RETRIES:0",
+      "path": "sdk/rust/src/client/mod.rs",
+      "name": "CONNECT_RETRIES",
+      "value": "6",
+      "class": "A",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Bounds SDK retries of a refused connection, which was never sent, to about 315 ms of waiting.",
+      "status": "reviewed",
+      "owner": "sdk/rust/src/client/mod.rs"
+    },
+    {
+      "id": "sdk/rust/src/client/mod.rs::constant:CONNECT_RETRY_BASE:0",
+      "path": "sdk/rust/src/client/mod.rs",
+      "name": "CONNECT_RETRY_BASE",
+      "value": "Duration::from_millis(5)",
+      "class": "A",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "First wait after a refused connection; each later wait doubles so the Host can drain its accept queue.",
+      "status": "reviewed",
+      "owner": "sdk/rust/src/client/mod.rs"
+    },
+    {
+      "id": "sdk/rust/src/client/mod.rs::inline:Duration::from_millis:0",
+      "path": "sdk/rust/src/client/mod.rs",
+      "name": "Duration::from_millis",
+      "value": "5",
+      "class": "A",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Value of CONNECT_RETRY_BASE.",
+      "status": "reviewed",
+      "owner": "sdk/rust/src/client/mod.rs"
+    },
+    {
       "id": "sdk/rust/src/client/mod.rs::constant:MAX_EVENT_FRAME_BYTES:0",
       "path": "sdk/rust/src/client/mod.rs",
       "name": "MAX_EVENT_FRAME_BYTES",

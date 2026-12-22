@@ -125,9 +125,40 @@ Public Host `stateless_load`, saturated for 7 seconds, three alternating runs ag
 CPU per execution rises because steps now overlap, which suggests a further source of contention.
 The p99 at 16 clients also rises. Neither cause is isolated.
 
-### Requests fail above about 128 concurrent clients
+### Requests failed above about 128 concurrent clients
 
-In the same lane, about 1 % of requests fail with 128 clients, 60 % with 256, and 90 % with 512. The
-failures predate this work. Each `run` holds a result request while its start request waits up to
-15 seconds for that result request to register, so the two can starve each other once connections or
-streams run out. The limit that is reached first is not confirmed.
+With 256 clients about 65 % of the requests failed, and throughput fell from about 1,500 to 50 per
+second. Two independent causes were confirmed.
+
+**The gateway shared one gRPC connection.** The Connect JSON gateway forwarded every request to the
+engine listener of the same process through one HTTP/2 connection, which allows 64 concurrent
+streams. `TakeExecutionResult` keeps its stream until the execution ends, and `StartExecution` waits
+up to 15 seconds for that result request to register. Once pending results used every stream, the
+start requests that would complete them could not be sent. Raising only the stream limit removed the
+collapse. The Host and the CLI local host now call the gRPC services directly, as the in-memory Host
+already did, so the gateway has no stream limit of its own. `maxControlConnections` still bounds the
+requests. The standalone `flektor-sdk-gateway` binary connects to a remote engine and keeps the
+limit.
+
+**A burst of new connections overflows the accept queue.** Each cold client opens two connections.
+macOS caps the accept queue at 128 and refuses the excess within a few milliseconds. The SDK now
+retries a refused connection up to six times over about 315 ms, because no byte of the request was
+sent.
+
+Public Host `stateless_load`, 10 nodes, 1 KiB, saturated for 5 seconds, mean of three alternating
+runs against commit `68e99f3c4`:
+
+| Clients | Throughput per second | Failed requests |
+| ---: | ---: | ---: |
+| 1 | 282 → 286 | 0 → 0 |
+| 4 | 972 → 921 (−5 %) | 0 → 0 |
+| 16 | 1,341 → 1,230 (noisy: 1,199 to 1,606 before) | 0 → 0 |
+| 64 | 1,429 → 1,658 (+16 %) | 0 → 0 |
+| 128 | 1,345 → 1,727 (+28 %) | 1.1 % → 0.06 % |
+| 256 | 50 → 1,674 | 69 % → 0.1 % |
+| 512 | 65 → 1,609 | 87 % → 0.5 % |
+
+The remaining failures also come from the initial burst: macOS accepts the connection and then
+resets it. The SDK reports them with an unknown outcome and does not retry, because the request may
+have reached the Host. The regression with four clients repeated in all three runs and its cause is
+not isolated.

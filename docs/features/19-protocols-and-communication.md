@@ -95,7 +95,12 @@ The Connect JSON gateway validates each request against the generated protobuf d
 accepts canonical lowerCamelCase field names, standard Base64 for `bytes`, enum names, and 64-bit
 integers as decimal strings or safe JSON integers. It rejects unknown fields, alternate casing,
 implicit or incomplete scopes, malformed scalar values, and out-of-range numbers with
-`invalid_argument`. The gateway reuses its authenticated gRPC channel for requests. Host identity,
+`invalid_argument`. In `HostServer` and the CLI local host, the gateway calls the gRPC services of
+its process directly, so pending result requests do not use streams of the gRPC listener. The
+standalone `flektor-sdk-gateway` reuses one authenticated gRPC channel, and the stream limit of the
+remote engine applies to all of its requests, including pending results. The Rust SDK retries a
+refused connection up to six times over about 315 ms; it does not retry a request that may have
+reached the Host. Host identity,
 authorization, and scope policy remain in the Host service. Sources and focused tests are
 `hosting/src/transport_impl/connect_json/proto_json.rs`, `hosting/src/transport_impl/connect_json.rs`, and
 `hosting/src/transport_impl/connect_json/control_handlers.rs`.

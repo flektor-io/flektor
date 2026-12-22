@@ -56,7 +56,9 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, BufReader};
 use tokio::sync::watch;
 use tokio_stream::StreamExt;
+use tonic::service::Routes;
 use tonic::transport::{Server, server::TcpIncoming};
+use tower::ServiceBuilder;
 use uuid::Uuid;
 
 use crate::operations::OperationError;
@@ -363,15 +365,6 @@ impl LocalHostRunner {
         let transport_limits = ServerTransportLimits::default()
             .normalize(&LimitSet::default())
             .map_err(|error| error.to_string())?;
-        let connect_json_router = ConnectJsonOptions {
-            grpc_endpoint: endpoint.clone(),
-            bearer_token: Some(token.clone()),
-            max_request_bytes: MAX_REQUEST_BYTES,
-            probes: None,
-        }
-        .into_router_with_transport_limits(transport_limits)
-        .map_err(|error| error.to_string())?;
-        let control_router = control_router(host.clone(), discovery).merge(connect_json_router);
         let host_for_shutdown = host.clone();
         let worker_broker = host.worker_broker();
         let dispatcher: SyncArc<dyn EngineDispatcher> = SyncArc::new(LocalEngineDispatcher);
@@ -382,30 +375,47 @@ impl LocalHostRunner {
         if let Some(worker_broker) = worker_broker {
             engine_service = engine_service.with_worker_broker(worker_broker);
         }
+        let routes = Routes::new(
+            flektor_engine_v1::engine_service_server::EngineServiceServer::new(engine_service)
+                .max_decoding_message_size(transport_limits.max_message_bytes)
+                .max_encoding_message_size(transport_limits.max_message_bytes),
+        )
+        .add_service(
+            flektor_control_v1::control_service_server::ControlServiceServer::new(
+                ControlGrpcService::new(host.clone()),
+            )
+            .max_decoding_message_size(transport_limits.max_message_bytes)
+            .max_encoding_message_size(transport_limits.max_message_bytes),
+        );
+        #[cfg(feature = "code")]
+        let routes = routes.add_service(
+            CodeServiceServer::new(CodeGrpcService::new(host.clone()))
+                .max_decoding_message_size(transport_limits.max_message_bytes)
+                .max_encoding_message_size(transport_limits.max_message_bytes),
+        );
+        // Result requests stay open until their execution ends, so the gateway calls the services
+        // directly instead of sharing the streams of one connection to the gRPC listener.
+        let connect_json_router = ConnectJsonOptions {
+            grpc_endpoint: endpoint.clone(),
+            bearer_token: Some(token.clone()),
+            max_request_bytes: MAX_REQUEST_BYTES,
+            probes: None,
+        }
+        .into_in_process_router_with_transport_limits(
+            transport_limits,
+            ServiceBuilder::new()
+                .layer(PanicContainmentLayer::new())
+                .service(routes.clone()),
+        )
+        .map_err(|error| error.to_string())?;
+        let control_router = control_router(host, discovery).merge(connect_json_router);
         let server = Server::builder()
             .layer(PanicContainmentLayer::new())
             .concurrency_limit_per_connection(transport_limits.concurrency_per_connection)
             .max_concurrent_streams(Some(transport_limits.http2_max_concurrent_streams))
             .http2_keepalive_interval(Some(transport_limits.http2_keepalive_interval))
             .http2_keepalive_timeout(Some(transport_limits.http2_keepalive_timeout))
-            .add_service(
-                flektor_engine_v1::engine_service_server::EngineServiceServer::new(engine_service)
-                    .max_decoding_message_size(transport_limits.max_message_bytes)
-                    .max_encoding_message_size(transport_limits.max_message_bytes),
-            )
-            .add_service(
-                flektor_control_v1::control_service_server::ControlServiceServer::new(
-                    ControlGrpcService::new(host.clone()),
-                )
-                .max_decoding_message_size(transport_limits.max_message_bytes)
-                .max_encoding_message_size(transport_limits.max_message_bytes),
-            );
-        #[cfg(feature = "code")]
-        let server = server.add_service(
-            CodeServiceServer::new(CodeGrpcService::new(host))
-                .max_decoding_message_size(transport_limits.max_message_bytes)
-                .max_encoding_message_size(transport_limits.max_message_bytes),
-        );
+            .add_routes(routes);
         let (shutdown_tx, shutdown_rx) = watch::channel(false);
         let mut command_task = tokio::spawn(async move {
             loop {

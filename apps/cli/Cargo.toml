@@ -59,6 +59,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "time", "macros", "io-std", "io-util", "net", "process", "signal", "sync"] }
 tokio-stream.workspace = true
 tonic.workspace = true
+tower.workspace = true
 uuid.workspace = true
 url.workspace = true
 
