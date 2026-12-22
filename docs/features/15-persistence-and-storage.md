@@ -68,6 +68,10 @@ Runtime, and verifies that the remaining child is cancelled. The test injects a 
 not a hard process kill at every instruction boundary; recovery depends on the parent transition and
 outbox job having committed.
 
+A PostgreSQL commit locks the execution row before it reads anything else, and it stores the view and
+its event in one statement. A repeated transition returns the stored result, after it waits for any
+writer that holds the row.
+
 `PostgresJobOutbox::lease_pending` assigns the accepted jobs in one set-based `UPDATE` within the
 lease transaction. Invalid payloads and rows at the attempt limit retain their individual
 quarantine updates; concurrent relays still use `FOR UPDATE SKIP LOCKED`.

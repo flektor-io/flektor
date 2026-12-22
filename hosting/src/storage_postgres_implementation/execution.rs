@@ -38,7 +38,7 @@ use flektor_contracts::ports::{
 use flektor_contracts::telemetry::Metrics;
 use futures::stream::BoxStream;
 use serde_json::Value;
-use sqlx::{PgConnection, Postgres, QueryBuilder, Row, postgres::PgRow, types::Json};
+use sqlx::{PgConnection, Postgres, QueryBuilder, Row, ValueRef, postgres::PgRow, types::Json};
 
 use crate::storage_postgres_implementation::storage::{
     MAX_CONTROL_RECEIPTS_PER_SCOPE, MAX_OUTBOX_BATCH,
@@ -138,16 +138,17 @@ impl PostgresStorage {
         if let Some(state_migration) = &delta.state_migration {
             state_migration.validate(&delta)?;
         }
-        if let Some(commit) = Self::duplicate_commit_on(&mut *tx, &delta).await? {
-            return Ok(commit);
-        }
-        let before = self
-            .load_view_on(&mut *tx, &delta.execution, true)
+        let locked = Self::execution_row_on(&mut *tx, &delta.execution, true)
             .await?
             .ok_or(CoreError::ExecutionNotFound)?;
-        if let Some(commit) = Self::duplicate_commit_on(&mut *tx, &delta).await? {
+        // Only a statement that starts after the lock sees the events of the writers it waited for.
+        let position = Self::journal_position_on(&mut *tx, &delta).await?;
+        if let Some(commit) =
+            Self::duplicate_commit_on(&mut *tx, &delta, &position, &locked).await?
+        {
             return Ok(commit);
         }
+        let before = self.restore_row(&locked)?;
         if before.revision != delta.expected_revision {
             return Err(CoreError::ExecutionConflict);
         }
@@ -262,46 +263,33 @@ impl PostgresStorage {
         if let Some(state_migration) = &delta.state_migration {
             view.definition = Arc::clone(&state_migration.target_definition);
         }
-        let update = if delta.state_migration.is_some() {
-            sqlx::query(
-                "UPDATE flektor_executions
-                 SET revision = $1, view_json = $2, definition_json = $3,
-                     workflow_id = $4, status = $5, finished_at = $6, updated_at = $7
-                 WHERE execution_id = $8 AND run_id = $9 AND revision = $10",
-            )
-            .bind(view.revision)
-            .bind(Json(&view))
-            .bind(Json(&*view.definition))
-            .bind(&view.metadata.workflow_id)
-            .bind(view.status.as_str())
-            .bind(view.finished_at)
-            .bind(delta.projection.now)
-            .bind(delta.execution.execution_id.as_str())
-            .bind(delta.execution.run_id.as_str())
-            .bind(delta.expected_revision)
-        } else {
-            sqlx::query(
-                "UPDATE flektor_executions
-                 SET revision = $1, view_json = $2,
-                     workflow_id = $3, status = $4, finished_at = $5, updated_at = $6
-                 WHERE execution_id = $7 AND run_id = $8 AND revision = $9",
-            )
-            .bind(view.revision)
-            .bind(Json(&view))
-            .bind(&view.metadata.workflow_id)
-            .bind(view.status.as_str())
-            .bind(view.finished_at)
-            .bind(delta.projection.now)
-            .bind(delta.execution.execution_id.as_str())
-            .bind(delta.execution.run_id.as_str())
-            .bind(delta.expected_revision)
-        }
-        .execute(&mut *tx)
-        .await
-        .map_err(Self::core_sqlx)?;
-        if update.rows_affected() != 1 {
-            return Err(CoreError::ExecutionConflict);
-        }
+        let sequence: i64 = position.try_get("next_sequence").map_err(Self::core_sqlx)?;
+        let migration = delta
+            .state_migration
+            .as_ref()
+            .map(|state_migration| state_migration.event());
+        let event = ExecutionEvent {
+            event_schema_version: EVENT_SCHEMA_VERSION,
+            sequence: u64::try_from(sequence).map_err(|_| CoreError::ExecutionConflict)?,
+            transition_id: delta.transition_id.clone(),
+            execution: delta.execution.clone(),
+            generation: view.generation,
+            revision: view.revision,
+            kind: if migration.is_some() {
+                "execution.migrated"
+            } else {
+                "transition"
+            }
+            .into(),
+            at: delta.projection.now,
+            before: None,
+            after: Arc::new(view),
+            cause: None,
+            error: None,
+            migration,
+        };
+        Self::store_transition_on(&mut *tx, &delta, &event).await?;
+        let view = Arc::unwrap_or_clone(event.after);
         if let Some(control_receipt) = &delta.control_receipt {
             let claim = &control_receipt.claim;
             let persisted = sqlx::query(
@@ -374,40 +362,6 @@ impl PostgresStorage {
                 return Err(CoreError::MigrationCommandConflict);
             }
         }
-        let sequence = sqlx::query_scalar::<_, i64>(
-            "SELECT COALESCE(MAX(sequence) + 1, 0) FROM flektor_execution_events
-             WHERE execution_id = $1 AND run_id = $2",
-        )
-        .bind(delta.execution.execution_id.as_str())
-        .bind(delta.execution.run_id.as_str())
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(Self::core_sqlx)?;
-        let migration = delta
-            .state_migration
-            .as_ref()
-            .map(|state_migration| state_migration.event());
-        let event = ExecutionEvent {
-            event_schema_version: EVENT_SCHEMA_VERSION,
-            sequence: u64::try_from(sequence).map_err(|_| CoreError::ExecutionConflict)?,
-            transition_id: delta.transition_id.clone(),
-            execution: delta.execution.clone(),
-            generation: view.generation,
-            revision: view.revision,
-            kind: if migration.is_some() {
-                "execution.migrated"
-            } else {
-                "transition"
-            }
-            .into(),
-            at: delta.projection.now,
-            before: None,
-            after: Arc::new(view.clone()),
-            cause: None,
-            error: None,
-            migration,
-        };
-        Self::append_event(&mut *tx, &event).await?;
         Self::append_outbox(
             &mut *tx,
             &delta.execution,
@@ -421,6 +375,71 @@ impl PostgresStorage {
             view,
             committed: true,
         })
+    }
+
+    /// Reads the next event sequence and the event that already holds this transition, if any.
+    async fn journal_position_on(
+        connection: &mut PgConnection,
+        delta: &TransitionDelta,
+    ) -> Result<PgRow, CoreError> {
+        sqlx::query(
+            "SELECT (SELECT COALESCE(MAX(sequence) + 1, 0) FROM flektor_execution_events
+                     WHERE execution_id = $1 AND run_id = $2) AS next_sequence,
+                    (SELECT event_json FROM flektor_execution_events
+                     WHERE execution_id = $1 AND run_id = $2 AND transition_id = $3) AS event_json",
+        )
+        .bind(delta.execution.execution_id.as_str())
+        .bind(delta.execution.run_id.as_str())
+        .bind(&delta.transition_id)
+        .fetch_one(connection)
+        .await
+        .map_err(Self::core_sqlx)
+    }
+
+    /// Replaces the view with the one in `event` and appends the event. The view travels once: the
+    /// server takes it from the event.
+    async fn store_transition_on(
+        connection: &mut PgConnection,
+        delta: &TransitionDelta,
+        event: &ExecutionEvent,
+    ) -> Result<(), CoreError> {
+        let view = &event.after;
+        let definition = delta
+            .state_migration
+            .as_ref()
+            .map(|state_migration| Json(&*state_migration.target_definition));
+        let stored = sqlx::query(
+            "WITH updated AS (
+                UPDATE flektor_executions
+                SET revision = $1, view_json = $2::jsonb -> 'after',
+                    definition_json = COALESCE($3::jsonb, definition_json),
+                    workflow_id = $4, status = $5, finished_at = $6, updated_at = $7
+                WHERE execution_id = $8 AND run_id = $9 AND revision = $10
+                RETURNING execution_id, run_id
+             )
+             INSERT INTO flektor_execution_events
+                (execution_id, run_id, sequence, transition_id, revision, event_json, created_at)
+             SELECT execution_id, run_id, $11, $12, $1, $2::jsonb, $7 FROM updated",
+        )
+        .bind(view.revision)
+        .bind(Json(event))
+        .bind(definition)
+        .bind(&view.metadata.workflow_id)
+        .bind(view.status.as_str())
+        .bind(view.finished_at)
+        .bind(event.at)
+        .bind(event.execution.execution_id.as_str())
+        .bind(event.execution.run_id.as_str())
+        .bind(delta.expected_revision)
+        .bind(i64::try_from(event.sequence).map_err(|_| CoreError::ExecutionConflict)?)
+        .bind(&event.transition_id)
+        .execute(connection)
+        .await
+        .map_err(Self::core_sqlx)?;
+        if stored.rows_affected() != 1 {
+            return Err(CoreError::ExecutionConflict);
+        }
+        Ok(())
     }
 
     async fn append_event(
@@ -637,24 +656,22 @@ impl PostgresStorage {
         Ok(())
     }
 
+    /// Returns the commit that already stored this transition, read from its journal `position` and
+    /// the `locked` execution row.
     async fn duplicate_commit_on(
         connection: &mut PgConnection,
         delta: &TransitionDelta,
+        position: &PgRow,
+        locked: &PgRow,
     ) -> Result<Option<TransitionCommit>, CoreError> {
-        let Some(row) = sqlx::query(
-            "SELECT event_json FROM flektor_execution_events
-             WHERE execution_id = $1 AND run_id = $2 AND transition_id = $3",
-        )
-        .bind(delta.execution.execution_id.as_str())
-        .bind(delta.execution.run_id.as_str())
-        .bind(&delta.transition_id)
-        .fetch_optional(&mut *connection)
-        .await
-        .map_err(Self::core_sqlx)?
-        else {
+        if position
+            .try_get_raw("event_json")
+            .map_err(Self::core_sqlx)?
+            .is_null()
+        {
             return Ok(None);
-        };
-        let stored: ExecutionEvent = Self::decode_column(&row, "event_json")?;
+        }
+        let stored: ExecutionEvent = Self::decode_column(position, "event_json")?;
         if stored.revision != delta.revision {
             return Err(CoreError::ExecutionConflict);
         }
@@ -690,18 +707,8 @@ impl PostgresStorage {
                 return Err(CoreError::ExecutionConflict);
             }
         }
-        let definition = sqlx::query(
-            "SELECT definition_json FROM flektor_executions
-             WHERE execution_id = $1 AND run_id = $2",
-        )
-        .bind(delta.execution.execution_id.as_str())
-        .bind(delta.execution.run_id.as_str())
-        .fetch_optional(&mut *connection)
-        .await
-        .map_err(Self::core_sqlx)?
-        .ok_or(CoreError::ExecutionNotFound)?;
-        let mut view = (*stored.after).clone();
-        view.definition = Arc::new(Self::decode_column(&definition, "definition_json")?);
+        let mut view = Arc::unwrap_or_clone(stored.after);
+        view.definition = Arc::new(Self::decode_column(locked, "definition_json")?);
         Ok(Some(TransitionCommit {
             view,
             committed: false,
