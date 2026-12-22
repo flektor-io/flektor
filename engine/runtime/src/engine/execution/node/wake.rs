@@ -15,10 +15,7 @@ use crate::domain::utils::JsonMap;
 use crate::domain::utils::Version;
 use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus};
 use crate::engine::control::control_wake_for;
-use crate::engine::core::{
-    RuntimeJobExt, append_node_starts, apply_node_statuses, clear_claim, next_batch_index,
-    node_batch_index, node_start_time, node_trigger, node_trigger_rule_index,
-};
+use crate::engine::core::{RuntimeJobExt, RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::execution::node::{
     WakeCommitValue, WakeTransitionInput, append_control_failures, append_wake_failure,
     event_wake_matches, human_task_event_kind, normalize_timer_wake_reason, post_gate_config,
@@ -456,9 +453,9 @@ impl Engine {
             node_id: job.node.id.to_string(),
             output: output.clone(),
             error: run_err.clone(),
-            scheduling_batch_index: node_batch_index(&current, &job.node.id),
-            matched_trigger_rule_index: node_trigger_rule_index(&current, &job.node.id),
-            matched_trigger: node_trigger(&current, &job.node.id),
+            scheduling_batch_index: current.node_batch_index(&job.node.id),
+            matched_trigger_rule_index: current.node_trigger_rule_index(&job.node.id),
+            matched_trigger: current.node_trigger(&job.node.id),
             finished_at,
             variables: Default::default(),
         };
@@ -605,23 +602,21 @@ impl Engine {
             error_code,
             finished_at,
         );
-        append_node_starts(
-            final_snapshot.timeline_mut(),
+        final_snapshot.timeline_mut().append_node_starts(
             &ready,
             finished_at,
-            next_batch_index(&current.timeline),
+            current.timeline.next_scheduling_batch_index(),
         );
         final_snapshot.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
-        apply_node_statuses(&mut final_snapshot, &statuses);
+        final_snapshot.apply_node_statuses(&statuses);
         final_snapshot.state.insert(
             "saga".into(),
             serde_json::to_value(&saga_stack).unwrap_or(Value::Array(Vec::new())),
         );
         put_subscriptions(&mut final_snapshot.state, &subscriptions);
-        final_snapshot.state.insert(
-            "claims".into(),
-            clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
-        );
+        final_snapshot
+            .state
+            .insert("claims".into(), current.claims_without(&job.invocation_id));
         final_snapshot.nodes_mut().insert(
             job.node.id.to_string(),
             NodeState {
@@ -647,7 +642,7 @@ impl Engine {
                 skip_reason,
                 repeat_state: current.repeat_state(&job.node.id).cloned(),
                 provenance: None,
-                started_at: node_start_time(&current, &job.node.id).unwrap_or(finished_at),
+                started_at: current.node_start_time(&job.node.id).unwrap_or(finished_at),
                 finished_at,
             },
         );
@@ -758,10 +753,10 @@ impl Engine {
                     let mut next = current.clone();
                     next.state =
                         StateKeys::state_map_preserving(&current.state, &next_statuses).into();
-                    apply_node_statuses(&mut next, &next_statuses);
+                    next.apply_node_statuses(&next_statuses);
                     next.state.insert(
                         STATE_CLAIMS.into(),
-                        clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
+                        current.claims_without(&job.invocation_id),
                     );
                     let mut subscriptions =
                         StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
@@ -793,7 +788,7 @@ impl Engine {
                         kind: EventKind::NodeStarted,
                         node_id: job.node.id.to_string(),
                         at: now,
-                        scheduling_batch_index: next_batch_index(&current.timeline),
+                        scheduling_batch_index: current.timeline.next_scheduling_batch_index(),
                         ..TimelineEntry::default()
                     });
                     next.status = WorkflowStatus::Running;

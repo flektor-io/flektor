@@ -20,10 +20,7 @@ use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{
     AttemptStatus, EventKind, LimitMode, LimitSet, NodeStatus, SkipReason, WorkflowStatus,
 };
-use crate::engine::transition::{
-    CompletionOutcome, PersistSnapshotInput, PureTransition, apply_pure_transition,
-    persist_snapshot_and_timeline,
-};
+use crate::engine::transition::{CompletionOutcome, PersistSnapshotInput, PureTransition};
 
 #[derive(Clone)]
 pub struct ExecutionState {
@@ -127,24 +124,20 @@ fn reduce_completion(
     let node_id = command.job.node.id.to_string();
     let planner_options = command_planner_options(state, &command);
     let function_resolver = Arc::clone(&planner_options.function_resolver);
-    let mut pure = apply_pure_transition(
-        &state.view,
-        CompletionOutcome {
-            node_id: node_id.clone(),
-            output: command.output.clone(),
-            error: command.error.clone(),
-            scheduling_batch_index: command.scheduling_batch_index,
-            matched_trigger_rule_index: command.matched_trigger_rule_index,
-            matched_trigger: command.matched_trigger.clone(),
-            finished_at: command.finished_at,
-            pause_requested: command.pause_requested,
-            terminate_requested: command.terminate_requested,
-            variables: command.variables.clone(),
-            skip_reason: command.skip_reason.clone(),
-        },
-        &state.compiled,
-        planner_options,
-    )?;
+    let mut pure = CompletionOutcome {
+        node_id: node_id.clone(),
+        output: command.output.clone(),
+        error: command.error.clone(),
+        scheduling_batch_index: command.scheduling_batch_index,
+        matched_trigger_rule_index: command.matched_trigger_rule_index,
+        matched_trigger: command.matched_trigger.clone(),
+        finished_at: command.finished_at,
+        pause_requested: command.pause_requested,
+        terminate_requested: command.terminate_requested,
+        variables: command.variables.clone(),
+        skip_reason: command.skip_reason.clone(),
+    }
+    .apply(&state.view, &state.compiled, planner_options)?;
     let function_results = merge_expression_function_results(
         command.expression_function_results.clone(),
         function_resolver.recorded_results(),
@@ -220,7 +213,7 @@ fn reduce_completion(
             ),
         );
     }
-    let after = persist_snapshot_and_timeline(PersistSnapshotInput {
+    let after = PersistSnapshotInput {
         current: &state.view,
         job: &command.job,
         kernel: &pure.kernel,
@@ -238,7 +231,8 @@ fn reduce_completion(
         failure: command.failure,
         finished_at: command.finished_at,
         history_warning,
-    });
+    }
+    .into_snapshot();
     let delta = TransitionDelta::from_transition(
         &state.view,
         &after,

@@ -5,7 +5,7 @@ use crate::control::BreakpointResumeMode;
 use crate::domain::context::{InvocationId, TransitionId};
 use crate::domain::node::RequestedWake;
 use crate::domain::state::JobNodeRef;
-use crate::engine::core::{append_node_starts, apply_node_statuses, next_batch_index};
+use crate::engine::core::{RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::{
     CoreError, Engine, EventKind, ExecutionRef, ExecutionView, Job, JobKind, JsonMap, JsonOps,
     NORMALIZED_SCHEMA_VERSION, NodeContext, NodeStatus, STATE_CLAIMS, STATE_SUBSCRIPTIONS,
@@ -124,7 +124,7 @@ impl Engine {
                         .collect();
                     let mut next = current.clone();
                     next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
-                    apply_node_statuses(&mut next, &statuses);
+                    next.apply_node_statuses(&statuses);
                     for (node_id, status) in &statuses {
                         let is_restarted =
                             matches!(status, NodeStatus::Pending | NodeStatus::Running)
@@ -161,11 +161,10 @@ impl Engine {
                             field: "now".into(),
                         }
                     })?;
-                    append_node_starts(
-                        next.timeline_mut(),
+                    next.timeline_mut().append_node_starts(
                         &ready,
                         now,
-                        next_batch_index(&current.timeline),
+                        current.timeline.next_scheduling_batch_index(),
                     );
                     next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::WorkflowRerun,

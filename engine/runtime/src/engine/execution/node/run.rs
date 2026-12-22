@@ -33,7 +33,7 @@ use crate::domain::workflow::{
     AttemptStatus, NodeStatus, SkipReason, TraceCaptureSelection, TraceValuePolicy,
     VersionSelector, WorkflowStatus,
 };
-use crate::engine::core::{RuntimeJobExt, recorded_expression_function_results};
+use crate::engine::core::{RuntimeJobExt, RuntimeTimelineExt};
 use crate::engine::execution::node::{
     FinishStage, JobHandlingStage, PrepareStage, RunAttempt, RunJob, retry_inputs_for,
 };
@@ -784,8 +784,10 @@ impl<'engine, 'context> GraphExecution<'engine, 'context> {
             .ports
             .connector::<ExpressionFunctionConnectorKey>()
             .ok();
-        let recorded_function_results =
-            recorded_expression_function_results(&self.claimed.timeline, &self.node.id);
+        let recorded_function_results = self
+            .claimed
+            .timeline
+            .recorded_expression_function_results(&self.node.id);
         let function_memo_engine = self.engine;
         let function_memo_job = self.job.clone();
         let resolver_context = self.node_context.clone();

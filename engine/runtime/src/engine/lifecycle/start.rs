@@ -12,7 +12,7 @@ use crate::domain::state::NodeProvenance;
 use crate::domain::state::{STATE_OUTPUTS, STATE_PROMISES};
 use crate::engine::Engine;
 use crate::engine::claims::HookJobScope;
-use crate::engine::core::{RuntimeJobExt, hook_pending_key};
+use crate::engine::core::{HookMomentExt, RuntimeJobExt};
 use crate::engine::{
     BTreeMap, BTreeSet, CoreError, EventKind, ExecutionRef, ExecutionView, HashMap, HookMoment,
     Job, JsonMap, NodeClaimRequest, NodeContext, NodeStatus, STATE_CLAIMS, STATE_SAGA,
@@ -405,7 +405,7 @@ impl Engine {
                     hook,
                 )?;
                 next.pending_invocations
-                    .insert(hook_pending_key(moment), invocation_id);
+                    .insert(moment.pending_key(), invocation_id);
                 jobs.push(job);
                 lifecycle_status = WorkflowStatus::Running;
                 next.finished_at = None;

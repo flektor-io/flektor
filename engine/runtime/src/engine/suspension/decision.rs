@@ -1,8 +1,5 @@
 use crate::domain::node::{PromiseRef, WaitTimeout};
-use crate::engine::core::{
-    RuntimeJobExt, apply_node_statuses, clear_claim, hook_node_id, node_start_time,
-    same_registration,
-};
+use crate::engine::core::{HookMomentExt, RuntimeJobExt, RuntimeViewExt, same_registration};
 use crate::engine::{Engine, ExecutionView, WorkflowStatus, put_subscriptions, subscription_from};
 use crate::execute as node_exec;
 use crate::execute::retry::AttemptResult;
@@ -233,17 +230,15 @@ impl Engine {
                     put_subscriptions(&mut next.state, &subs);
                     next.state.insert(
                         STATE_CLAIMS.into(),
-                        clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
+                        current.claims_without(&job.invocation_id),
                     );
                     next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::ExecutionSuspended,
-                        node_id: hook_node_id(
-                            match &job.kind {
-                                JobKind::Hook { moment } => *moment,
-                                _ => unreachable!("hook suspension requires a hook job"),
-                            },
-                            &job.node.id,
-                        ),
+                        node_id: match &job.kind {
+                            JobKind::Hook { moment } => *moment,
+                            _ => unreachable!("hook suspension requires a hook job"),
+                        }
+                        .node_id(&job.node.id),
                         at: now,
                         cause: suspension_cause(&schedule_meta),
                         ..TimelineEntry::default()
@@ -275,7 +270,7 @@ impl Engine {
             return Ok(());
         }
         let hook_name = match &job.kind {
-            JobKind::Hook { moment } => hook_node_id(*moment, &job.node.id),
+            JobKind::Hook { moment } => moment.node_id(&job.node.id),
             _ => job.node.id.to_string(),
         };
         self.emit_event_for_view(
@@ -390,7 +385,7 @@ impl Engine {
                     )?;
                     final_snapshot.state =
                         StateKeys::state_map_preserving(&current.state, &new_statuses).into();
-                    apply_node_statuses(&mut final_snapshot, &new_statuses);
+                    final_snapshot.apply_node_statuses(&new_statuses);
                     StateKeys::put_extensions_state(
                         &mut final_snapshot.state,
                         &final_snapshot.extensions_state,
@@ -405,10 +400,9 @@ impl Engine {
                     let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
                     subs.register(subscription_from(&job, &schedule_meta, now));
                     put_subscriptions(&mut final_snapshot.state, &subs);
-                    final_snapshot.state.insert(
-                        "claims".into(),
-                        clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
-                    );
+                    final_snapshot
+                        .state
+                        .insert("claims".into(), current.claims_without(&job.invocation_id));
                     final_snapshot.status = current_planner.workflow_status_public();
                     final_snapshot.revision = current.revision + 1;
                     let finished_at = now;
@@ -427,7 +421,8 @@ impl Engine {
                                 .get(job.node.id.as_ref())
                                 .map_or(1, |item| item.max_attempts),
                             repeat_state: repeat_state.clone(),
-                            started_at: node_start_time(&current, &job.node.id)
+                            started_at: current
+                                .node_start_time(&job.node.id)
                                 .unwrap_or_else(|| current.started_at.unwrap_or(finished_at)),
                             finished_at,
                             ..NodeState::default()
@@ -578,14 +573,14 @@ impl Engine {
                     next.variables = planner.variables().into();
                     next.state =
                         StateKeys::state_map_preserving(&current.state, &next_statuses).into();
-                    apply_node_statuses(&mut next, &next_statuses);
+                    next.apply_node_statuses(&next_statuses);
                     cancel_budget_on_suspension(&mut next, now);
                     let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
                     subs.register(subscription_from(&job, &schedule_meta, now));
                     put_subscriptions(&mut next.state, &subs);
                     next.state.insert(
                         STATE_CLAIMS.into(),
-                        clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
+                        current.claims_without(&job.invocation_id),
                     );
                     next.status = planner.workflow_status_public();
                     next.nodes_mut().insert(
@@ -604,7 +599,8 @@ impl Engine {
                             attempt_history: attempt.history.clone(),
                             retry_deadline_at: attempt.retry_deadline_at,
                             repeat_state: current.repeat_state(&job.node.id).cloned(),
-                            started_at: node_start_time(&current, &job.node.id)
+                            started_at: current
+                                .node_start_time(&job.node.id)
                                 .unwrap_or_else(|| current.started_at.unwrap_or(now)),
                             finished_at: now,
                             ..NodeState::default()
@@ -744,11 +740,11 @@ impl Engine {
                     let mut next = current.clone();
                     next.state =
                         StateKeys::state_map_preserving(&current.state, &next_statuses).into();
-                    apply_node_statuses(&mut next, &next_statuses);
+                    next.apply_node_statuses(&next_statuses);
                     cancel_budget_on_suspension(&mut next, now);
                     next.state.insert(
                         STATE_CLAIMS.into(),
-                        clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
+                        current.claims_without(&job.invocation_id),
                     );
                     next.status = WorkflowStatus::Paused;
                     next.finished_at = None;
@@ -765,7 +761,8 @@ impl Engine {
                             attempt_history: history,
                             retry_deadline_at: None,
                             repeat_state: current.repeat_state(&job.node.id).cloned(),
-                            started_at: node_start_time(&current, &job.node.id)
+                            started_at: current
+                                .node_start_time(&job.node.id)
                                 .unwrap_or_else(|| current.started_at.unwrap_or(now)),
                             finished_at: now,
                             ..NodeState::default()

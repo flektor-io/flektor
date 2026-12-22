@@ -52,8 +52,8 @@
     "flektor-infrastructure-telemetry": 1,
     "flektor-operation-catalog-exporter": 0,
     "flektor-plugin-sdk": 43,
-    "flektor-runtime": 647,
-    "flektor-sdk": 191,
+    "flektor-runtime": 606,
+    "flektor-sdk": 188,
     "flektor-sdk-wasm-authoring": 13
   },
   "allowlist": {}

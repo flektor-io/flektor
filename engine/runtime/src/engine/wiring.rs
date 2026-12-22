@@ -7,9 +7,7 @@ use crate::domain::context::{ProfileSelector, RunId};
 use crate::domain::state::{AssetRef, FeatureDecisionCatalogDigest, Timeline};
 
 use crate::contracts::telemetry::WorkflowMetricsBudgets;
-use crate::engine::core::{
-    RuntimeJobExt, append_node_starts, hook_moment_for_invocation, hook_node_id, hook_pending_key,
-};
+use crate::engine::core::{HookMomentExt, RuntimeJobExt, RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::execution::event_wake_matches;
 use crate::engine::flow_control;
 use crate::telemetry::{Metrics, SamplingState, WorkflowMetricsState, record_node_skipped};
@@ -2515,7 +2513,7 @@ impl Engine {
             )?;
             Ok((
                 vec![job],
-                BTreeMap::from([(hook_pending_key(HookMoment::Init), invocation_id)]),
+                BTreeMap::from([(HookMoment::Init.pending_key(), invocation_id)]),
                 true,
             ))
         } else {
@@ -2769,7 +2767,7 @@ impl Engine {
         if let Some(init) = committed_snapshot.definition.hooks.init.as_deref()
             && let Some(invocation_id) = committed_snapshot
                 .pending_invocations
-                .get(&hook_pending_key(HookMoment::Init))
+                .get(&HookMoment::Init.pending_key())
         {
             let node_context = start_context.with_execution(
                 &committed_snapshot.metadata.execution,
@@ -2781,7 +2779,7 @@ impl Engine {
                 &committed_snapshot.metadata.execution,
                 EventLocation {
                     revision: committed_snapshot.revision,
-                    node_id: Some(&hook_node_id(HookMoment::Init, &init.id)),
+                    node_id: Some(&HookMoment::Init.node_id(&init.id)),
                 },
                 EventKind::NodeStarted,
                 JsonMap::from_iter([("hook".into(), Value::String("init".into()))]),
@@ -2874,13 +2872,13 @@ impl Engine {
         match kind {
             JobKind::Wake { reason, payload } => {
                 let moment = match &preloaded {
-                    Some(snapshot) => hook_moment_for_invocation(snapshot, &job.invocation_id),
+                    Some(snapshot) => snapshot.hook_moment_for_invocation(&job.invocation_id),
                     None => self
                         .store
                         .load(context, &job.execution)
                         .await?
                         .and_then(|snapshot| {
-                            hook_moment_for_invocation(&snapshot, &job.invocation_id)
+                            snapshot.hook_moment_for_invocation(&job.invocation_id)
                         }),
                 };
                 if let Some(moment) = moment {
@@ -3007,11 +3005,11 @@ pub(crate) fn build_start_timeline(
         ..TimelineEntry::default()
     }));
     if definition.hooks.init.is_none() {
-        append_node_starts(&mut timeline, initial, started_at, 0);
+        timeline.append_node_starts(initial, started_at, 0);
     } else if let Some(init) = definition.hooks.init.as_deref() {
         timeline.push(TimelineEntry {
             kind: EventKind::NodeStarted,
-            node_id: hook_node_id(HookMoment::Init, &init.id),
+            node_id: HookMoment::Init.node_id(&init.id),
             at: started_at,
             ..TimelineEntry::default()
         });

@@ -12,7 +12,8 @@ use crate::domain::state::{ControlStepPhase, ExpressionFunctionMemoEntry, TrySte
 use crate::domain::workflow::WorkflowStatus;
 use crate::engine::{
     DateTime, EventKind, ExecutionView, HashMap, HookMoment, Job, JobKind, JsonMap, JsonOps,
-    NodeDefinition, NodeState, NodeStatus, StateKeys, TimelineEntry, Utc, Value,
+    NodeDefinition, NodeState, NodeStatus, STATE_CLAIMS, STATE_SUBSCRIPTIONS, StateKeys,
+    TimelineEntry, Utc, Value,
 };
 
 pub(crate) trait RuntimeJobExt {
@@ -248,7 +249,7 @@ impl RuntimeJobExt for Job {
 
     fn current_pending_invocation(&self, snapshot: &ExecutionView) -> bool {
         let key = match &self.kind {
-            JobKind::Hook { moment } => hook_pending_key(*moment),
+            JobKind::Hook { moment } => (moment).pending_key(),
             _ => self.node.id.to_string(),
         };
         let Some(invocation_id) = snapshot.pending_invocations.get(&key) else {
@@ -287,26 +288,6 @@ impl RuntimeJobExt for Job {
     }
 }
 
-pub(crate) fn hook_pending_key(moment: HookMoment) -> String {
-    format!("__flektor_hook:{moment:?}").to_ascii_lowercase()
-}
-
-pub(crate) fn hook_node_id(moment: HookMoment, name: &str) -> String {
-    format!("__flektor_hook:{moment:?}:{name}").to_ascii_lowercase()
-}
-
-pub(crate) fn hook_moment_for_invocation(
-    snapshot: &ExecutionView,
-    invocation_id: &str,
-) -> Option<HookMoment> {
-    HookMoment::ALL.into_iter().find(|moment| {
-        snapshot
-            .pending_invocations
-            .get(&hook_pending_key(*moment))
-            .is_some_and(|current| current == invocation_id)
-    })
-}
-
 pub(crate) fn same_registration(existing: Option<&Value>, candidate: &Value, key: &str) -> bool {
     existing
         .and_then(|value| value.get("registrationKey"))
@@ -315,136 +296,199 @@ pub(crate) fn same_registration(existing: Option<&Value>, candidate: &Value, key
         && existing == Some(candidate)
 }
 
-/// Applies planner statuses to the typed node map, the only status source read back by claims,
-/// currentness checks, and planner restoration. A pending node without a record stays absent,
-/// which reads the same as pending.
-pub(crate) fn apply_node_statuses(
-    view: &mut ExecutionView,
-    statuses: &HashMap<String, NodeStatus>,
-) {
-    for (name, status) in statuses {
-        match view.nodes_mut().get_mut(name) {
-            Some(node) => node.status = *status,
-            None if *status != NodeStatus::Pending => {
-                view.nodes_mut().insert(
-                    name.clone(),
-                    NodeState {
-                        name: name.clone(),
-                        status: *status,
-                        ..NodeState::default()
-                    },
-                );
-            }
-            None => {}
+/// Reserved keys of a lifecycle hook in an execution's pending invocations and node names.
+pub(crate) trait HookMomentExt {
+    fn pending_key(self) -> String;
+    fn node_id(self, name: &str) -> String;
+}
+
+impl HookMomentExt for HookMoment {
+    fn pending_key(self) -> String {
+        format!("__flektor_hook:{self:?}").to_ascii_lowercase()
+    }
+
+    fn node_id(self, name: &str) -> String {
+        format!("__flektor_hook:{self:?}:{name}").to_ascii_lowercase()
+    }
+}
+
+pub(crate) trait RuntimeTimelineExt {
+    /// Returns the expression function results recorded for the current start of `node_id`: the
+    /// latest `ExpressionFunctionResultsRecorded` entry appended after its last `NodeStarted`
+    /// entry, or the results carried by that start entry when none was appended.
+    fn recorded_expression_function_results(
+        &self,
+        node_id: &str,
+    ) -> Vec<ExpressionFunctionMemoEntry>;
+    fn append_node_starts(
+        &mut self,
+        nodes: &[planner::ScheduledNode],
+        at: DateTime<Utc>,
+        scheduling_batch_index: i32,
+    );
+}
+
+impl RuntimeTimelineExt for Timeline {
+    fn recorded_expression_function_results(
+        &self,
+        node_id: &str,
+    ) -> Vec<ExpressionFunctionMemoEntry> {
+        self.iter()
+            .rev()
+            .filter(|entry| entry.node_id == node_id)
+            .find(|entry| {
+                matches!(
+                    entry.kind,
+                    EventKind::ExpressionFunctionResultsRecorded | EventKind::NodeStarted
+                )
+            })
+            .map(|entry| entry.expression_function_results.clone())
+            .unwrap_or_default()
+    }
+
+    fn append_node_starts(
+        &mut self,
+        nodes: &[planner::ScheduledNode],
+        at: DateTime<Utc>,
+        scheduling_batch_index: i32,
+    ) {
+        for item in nodes {
+            self.push(TimelineEntry {
+                kind: EventKind::NodeStarted,
+                node_id: item.spec.id.clone(),
+                at,
+                scheduling_batch_index,
+                matched_trigger_rule_index: item.matched_trigger_rule_index,
+                matched_trigger: item.matched_trigger.clone().into(),
+                ..TimelineEntry::default()
+            });
         }
     }
 }
 
-/// Returns the expression function results recorded for the current start of `node_id`: the
-/// latest `ExpressionFunctionResultsRecorded` entry appended after its last `NodeStarted` entry, or
-/// the results carried by that start entry when none was appended.
-pub(crate) fn recorded_expression_function_results(
-    timeline: &[TimelineEntry],
-    node_id: &str,
-) -> Vec<ExpressionFunctionMemoEntry> {
-    timeline
-        .iter()
-        .rev()
-        .filter(|entry| entry.node_id == node_id)
-        .find(|entry| {
-            matches!(
-                entry.kind,
-                EventKind::ExpressionFunctionResultsRecorded | EventKind::NodeStarted
-            )
+pub(crate) trait RuntimeViewExt {
+    fn hook_moment_for_invocation(&self, invocation_id: &str) -> Option<HookMoment>;
+    /// Applies planner statuses to the typed node map, the only status source read back by claims,
+    /// currentness checks, and planner restoration. A pending node without a record stays absent,
+    /// which reads the same as pending.
+    fn apply_node_statuses(&mut self, statuses: &HashMap<String, NodeStatus>);
+    /// The recorded claims without the claim of `invocation_id`.
+    fn claims_without(&self, invocation_id: &str) -> Value;
+    fn node_start_time(&self, name: &str) -> Option<DateTime<Utc>>;
+    fn node_started_at(&self, name: &str) -> Option<DateTime<Utc>>;
+    fn node_start_entry(&self, node_id: &str) -> Option<&TimelineEntry>;
+    fn node_batch_index(&self, node_id: &str) -> i32;
+    fn node_trigger_rule_index(&self, node_id: &str) -> i32;
+    fn node_trigger(&self, node_id: &str) -> JsonMap;
+    /// Batch index, trigger rule index, and trigger of the latest start, read in one scan.
+    fn completion_batch_index(&self, node_id: &str) -> (i32, i32, JsonMap);
+    /// Keeps an execution running while a subscription is active.
+    fn settled_status(&self, status: WorkflowStatus) -> WorkflowStatus;
+}
+
+impl RuntimeViewExt for ExecutionView {
+    fn hook_moment_for_invocation(&self, invocation_id: &str) -> Option<HookMoment> {
+        HookMoment::ALL.into_iter().find(|moment| {
+            self.pending_invocations
+                .get(&moment.pending_key())
+                .is_some_and(|current| current == invocation_id)
         })
-        .map(|entry| entry.expression_function_results.clone())
-        .unwrap_or_default()
-}
-
-pub(crate) fn clear_claim(raw: Option<&Value>, invocation_id: &str) -> Value {
-    let mut claims = JsonOps::object_map(raw);
-    claims.remove(invocation_id);
-    Value::Object(claims)
-}
-
-pub(crate) fn node_start_time(snapshot: &ExecutionView, name: &str) -> Option<DateTime<Utc>> {
-    if let Some(started_at) = snapshot
-        .nodes
-        .get(name)
-        .map(|node| node.started_at)
-        .filter(|started_at| *started_at != DateTime::<Utc>::default())
-    {
-        return Some(started_at);
     }
-    node_started_at(snapshot, name)
-}
 
-pub(crate) fn node_started_at(snapshot: &ExecutionView, name: &str) -> Option<DateTime<Utc>> {
-    let mut scanned = 0usize;
-    let found = snapshot
-        .timeline
-        .iter()
-        .inspect(|_| scanned += 1)
-        .find(|entry| entry.node_id == name && entry.kind == EventKind::NodeStarted)
-        .map(|entry| entry.at);
-    Metrics::timeline_scanned(scanned);
-    found
-}
-
-pub(crate) fn append_node_starts(
-    timeline: &mut Timeline,
-    nodes: &[planner::ScheduledNode],
-    at: DateTime<Utc>,
-    scheduling_batch_index: i32,
-) {
-    for item in nodes {
-        timeline.push(TimelineEntry {
-            kind: EventKind::NodeStarted,
-            node_id: item.spec.id.clone(),
-            at,
-            scheduling_batch_index,
-            matched_trigger_rule_index: item.matched_trigger_rule_index,
-            matched_trigger: item.matched_trigger.clone().into(),
-            ..TimelineEntry::default()
-        });
+    fn apply_node_statuses(&mut self, statuses: &HashMap<String, NodeStatus>) {
+        for (name, status) in statuses {
+            match self.nodes_mut().get_mut(name) {
+                Some(node) => node.status = *status,
+                None if *status != NodeStatus::Pending => {
+                    self.nodes_mut().insert(
+                        name.clone(),
+                        NodeState {
+                            name: name.clone(),
+                            status: *status,
+                            ..NodeState::default()
+                        },
+                    );
+                }
+                None => {}
+            }
+        }
     }
-}
 
-pub(crate) fn node_start_entry<'a>(
-    snapshot: &'a ExecutionView,
-    node_id: &str,
-) -> Option<&'a TimelineEntry> {
-    let mut scanned = 0usize;
-    let found = snapshot
-        .timeline
-        .iter()
-        .rev()
-        .inspect(|_| scanned += 1)
-        .find(|entry| entry.kind == EventKind::NodeStarted && entry.node_id == node_id);
-    Metrics::timeline_scanned(scanned);
-    found
-}
+    fn claims_without(&self, invocation_id: &str) -> Value {
+        let mut claims = JsonOps::object_map(self.state.get(STATE_CLAIMS));
+        claims.remove(invocation_id);
+        Value::Object(claims)
+    }
 
-pub(crate) fn node_batch_index(snapshot: &ExecutionView, node_id: &str) -> i32 {
-    node_start_entry(snapshot, node_id)
-        .map(|entry| entry.scheduling_batch_index)
-        .unwrap_or_default()
-}
+    fn node_start_time(&self, name: &str) -> Option<DateTime<Utc>> {
+        self.nodes
+            .get(name)
+            .map(|node| node.started_at)
+            .filter(|started_at| *started_at != DateTime::<Utc>::default())
+            .or_else(|| self.node_started_at(name))
+    }
 
-pub(crate) fn node_trigger_rule_index(snapshot: &ExecutionView, node_id: &str) -> i32 {
-    node_start_entry(snapshot, node_id)
-        .map(|entry| entry.matched_trigger_rule_index)
-        .unwrap_or_default()
-}
+    fn node_started_at(&self, name: &str) -> Option<DateTime<Utc>> {
+        let mut scanned = 0usize;
+        let found = self
+            .timeline
+            .iter()
+            .inspect(|_| scanned += 1)
+            .find(|entry| entry.node_id == name && entry.kind == EventKind::NodeStarted)
+            .map(|entry| entry.at);
+        Metrics::timeline_scanned(scanned);
+        found
+    }
 
-pub(crate) fn node_trigger(snapshot: &ExecutionView, node_id: &str) -> JsonMap {
-    node_start_entry(snapshot, node_id)
-        .map(|entry| (*entry.matched_trigger).clone())
-        .unwrap_or_default()
-}
+    fn node_start_entry(&self, node_id: &str) -> Option<&TimelineEntry> {
+        let mut scanned = 0usize;
+        let found = self
+            .timeline
+            .iter()
+            .rev()
+            .inspect(|_| scanned += 1)
+            .find(|entry| entry.kind == EventKind::NodeStarted && entry.node_id == node_id);
+        Metrics::timeline_scanned(scanned);
+        found
+    }
 
-pub(crate) fn next_batch_index(timeline: &Timeline) -> i32 {
-    timeline.next_scheduling_batch_index()
+    fn node_batch_index(&self, node_id: &str) -> i32 {
+        self.node_start_entry(node_id)
+            .map(|entry| entry.scheduling_batch_index)
+            .unwrap_or_default()
+    }
+
+    fn node_trigger_rule_index(&self, node_id: &str) -> i32 {
+        self.node_start_entry(node_id)
+            .map(|entry| entry.matched_trigger_rule_index)
+            .unwrap_or_default()
+    }
+
+    fn node_trigger(&self, node_id: &str) -> JsonMap {
+        self.node_start_entry(node_id)
+            .map(|entry| (*entry.matched_trigger).clone())
+            .unwrap_or_default()
+    }
+
+    fn completion_batch_index(&self, node_id: &str) -> (i32, i32, JsonMap) {
+        self.node_start_entry(node_id)
+            .map(|entry| {
+                (
+                    entry.scheduling_batch_index,
+                    entry.matched_trigger_rule_index,
+                    (*entry.matched_trigger).clone(),
+                )
+            })
+            .unwrap_or_default()
+    }
+
+    fn settled_status(&self, status: WorkflowStatus) -> WorkflowStatus {
+        let subscriptions = StateKeys::subscriptions(self.state.get(STATE_SUBSCRIPTIONS));
+        if status.is_terminal() && subscriptions.active_count() > 0 {
+            return WorkflowStatus::Running;
+        }
+        status
+    }
 }
 
 #[cfg(test)]
@@ -468,9 +512,8 @@ mod tests {
     };
     use crate::engine::core::{
         DateTime, EventKind, ExecutionView, HookMoment, Job, JobKind, JsonMap, NodeDefinition,
-        NodeStatus, RuntimeJobExt, TimelineEntry, Utc, clear_claim, next_batch_index,
-        node_batch_index, node_start_time, node_started_at, node_trigger, node_trigger_rule_index,
-        recorded_expression_function_results, same_registration,
+        NodeStatus, RuntimeJobExt, RuntimeTimelineExt, RuntimeViewExt, STATE_CLAIMS, Timeline,
+        TimelineEntry, Utc, same_registration,
     };
     use serde_json::json;
 
@@ -696,7 +739,10 @@ mod tests {
             &json!({"registrationKey": "k"}),
             "k"
         ));
-        let cleared = clear_claim(Some(&json!({"inv-0": true, "other": true})), "inv-0");
+        snapshot
+            .state
+            .insert(STATE_CLAIMS.into(), json!({"inv-0": true, "other": true}));
+        let cleared = snapshot.claims_without("inv-0");
         assert_eq!(cleared["other"], json!(true));
         assert!(cleared.get("inv-0").is_none());
 
@@ -707,7 +753,7 @@ mod tests {
                 ..NodeState::default()
             },
         );
-        assert_eq!(node_start_time(&snapshot, "node"), Some(now));
+        assert_eq!(snapshot.node_start_time("node"), Some(now));
         snapshot
             .nodes_mut()
             .get_mut("node")
@@ -722,11 +768,11 @@ mod tests {
             matched_trigger: JsonMap::from_iter([("x".into(), json!(1))]).into(),
             ..TimelineEntry::default()
         });
-        assert_eq!(node_started_at(&snapshot, "node"), Some(now));
-        assert_eq!(node_batch_index(&snapshot, "node"), 4);
-        assert_eq!(node_trigger_rule_index(&snapshot, "node"), 3);
-        assert_eq!(node_trigger(&snapshot, "node")["x"], json!(1));
-        assert_eq!(next_batch_index(&snapshot.timeline), 5);
+        assert_eq!(snapshot.node_started_at("node"), Some(now));
+        assert_eq!(snapshot.node_batch_index("node"), 4);
+        assert_eq!(snapshot.node_trigger_rule_index("node"), 3);
+        assert_eq!(snapshot.node_trigger("node")["x"], json!(1));
+        assert_eq!(snapshot.timeline.next_scheduling_batch_index(), 5);
     }
 
     #[test]
@@ -805,7 +851,7 @@ mod tests {
                 ..TimelineEntry::default()
             }
         };
-        let appended = vec![
+        let appended = Timeline::from(vec![
             entry(EventKind::NodeStarted, "a", Vec::new()),
             entry(
                 EventKind::ExpressionFunctionResultsRecorded,
@@ -817,20 +863,20 @@ mod tests {
                 "b",
                 vec![memo(2)],
             ),
-        ];
-        let carried = vec![
+        ]);
+        let carried = Timeline::from(vec![
             entry(
                 EventKind::ExpressionFunctionResultsRecorded,
                 "a",
                 vec![memo(1)],
             ),
             entry(EventKind::NodeStarted, "a", vec![memo(3)]),
-        ];
+        ]);
 
         // Act
-        let from_appended = recorded_expression_function_results(&appended, "a");
-        let from_start = recorded_expression_function_results(&carried, "a");
-        let missing = recorded_expression_function_results(&appended, "c");
+        let from_appended = appended.recorded_expression_function_results("a");
+        let from_start = carried.recorded_expression_function_results("a");
+        let missing = appended.recorded_expression_function_results("c");
 
         // Assert
         assert_eq!(from_appended, vec![memo(1)]);

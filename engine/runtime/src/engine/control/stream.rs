@@ -18,7 +18,7 @@ use crate::domain::state::{
     StreamWindowState, StreamWindowStatus,
 };
 use crate::domain::utils::JsonMap;
-use crate::engine::core::{RuntimeJobExt, apply_node_statuses, clear_claim};
+use crate::engine::core::{RuntimeJobExt, RuntimeViewExt};
 use crate::engine::{
     CoreError, Engine, EventKind, EventSubscription, ExecutionView, Job, JobKind,
     NORMALIZED_SCHEMA_VERSION, NodeContext, NodeDefinition, NodeStatus, STATE_CLAIMS,
@@ -216,10 +216,10 @@ impl Engine {
                     let mut statuses = StateKeys::status_map(&current.nodes);
                     statuses.insert(parent_node.clone(), NodeStatus::Waiting);
                     next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
-                    apply_node_statuses(&mut next, &statuses);
+                    next.apply_node_statuses(&statuses);
                     next.state.insert(
                         STATE_CLAIMS.into(),
-                        clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
+                        current.claims_without(&job.invocation_id),
                     );
                     if let Some(node) = next.nodes_mut().get_mut(&parent_node) {
                         node.status = NodeStatus::Waiting;

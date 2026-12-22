@@ -24,14 +24,9 @@ use crate::domain::workflow::{AttemptStatus, WorkflowDocument};
 use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus};
 use crate::engine::chain::{ChainState, DeferredCompletion};
 use crate::engine::claims::{HookJobBase, HookJobScope};
-use crate::engine::core::{
-    RuntimeJobExt, append_node_starts, apply_node_statuses, hook_node_id, hook_pending_key,
-    next_batch_index,
-};
+use crate::engine::core::{HookMomentExt, RuntimeJobExt, RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::events::attempt_history_value;
-use crate::engine::transition::{
-    completion_batch_index, enqueue_compensation_jobs, evaluate_terminal_state,
-};
+use crate::engine::transition::enqueue_compensation_jobs;
 use crate::engine::{Arc, CompiledRedaction, Engine, OnceLock, put_subscriptions};
 use crate::engine_api::WorkflowOwnerKey;
 use crate::execute::FunctionMemoResolver;
@@ -359,7 +354,7 @@ fn append_hook_timeline(
         ErrorAttribution::from_failure(
             &format!("hook:{moment:?}:{}:{}", node.id, snapshot.timeline.len()),
             &node.operation.to_string(),
-            &hook_node_id(moment, &node.id),
+            &moment.node_id(&node.id),
             failure,
             snapshot
                 .timeline
@@ -370,7 +365,7 @@ fn append_hook_timeline(
     });
     snapshot.timeline_mut().push(TimelineEntry {
         kind: EventKind::NodeFinished,
-        node_id: hook_node_id(moment, &node.id),
+        node_id: moment.node_id(&node.id),
         at,
         terminal_status: status.to_string(),
         error_message: error.unwrap_or_default().to_string(),
@@ -429,7 +424,7 @@ impl Engine {
         )?;
         let statuses = planner.statuses();
         ctx.next.state = StateKeys::state_map_preserving(&ctx.next.state, &statuses).into();
-        apply_node_statuses(ctx.next, &statuses);
+        ctx.next.apply_node_statuses(&statuses);
         for skipped in initial_skips {
             ctx.next.nodes_mut().insert(
                 skipped.name.clone(),
@@ -448,8 +443,10 @@ impl Engine {
                 ..TimelineEntry::default()
             });
         }
-        let batch_index = next_batch_index(&ctx.next.timeline);
-        append_node_starts(ctx.next.timeline_mut(), &initial, ctx.now, batch_index);
+        let batch_index = ctx.next.timeline.next_scheduling_batch_index();
+        ctx.next
+            .timeline_mut()
+            .append_node_starts(&initial, ctx.now, batch_index);
         clear_lifecycle_status_keys(&mut ctx.next.state);
         let mut next_status = WorkflowStatus::Running;
         if jobs.is_empty() {
@@ -477,7 +474,7 @@ impl Engine {
             let (job, invocation_id) =
                 self.hook_job_for(&HookJobScope::of(ctx.current), HookMoment::Exit, exit)?;
             jobs.push(job);
-            pending.insert(hook_pending_key(HookMoment::Exit), invocation_id);
+            pending.insert(HookMoment::Exit.pending_key(), invocation_id);
         } else {
             *next_status = fallback;
         }
@@ -546,7 +543,7 @@ impl Engine {
                 let run_err = run_err.clone();
                 let attempt_history = attempt_history.clone();
                 async move {
-                    let key = hook_pending_key(moment);
+                    let key = moment.pending_key();
                     if !job.is_current_in(&current) {
                         return Ok(TxnOutcome::Noop {
                             snapshot: Box::new(current),
@@ -677,7 +674,7 @@ impl Engine {
                 &self.ports,
                 &self.sampling,
                 context,
-                &hook_node_id(moment, &job.node.id),
+                &moment.node_id(&job.node.id),
                 record,
                 started_at,
             )
@@ -698,7 +695,7 @@ impl Engine {
         self.emit_event_for_view(
             context,
             &result.snapshot,
-            Some(&hook_node_id(moment, &job.node.id)),
+            Some(&moment.node_id(&job.node.id)),
             EventKind::NodeFinished,
             finished_attributes,
         )
@@ -723,7 +720,7 @@ impl Engine {
                 self.emit_event_for_view(
                     context,
                     view,
-                    Some(&hook_node_id(moment, &job.node.id)),
+                    Some(&moment.node_id(&job.node.id)),
                     EventKind::NodeRetrying,
                     JsonMap::from_iter([
                         (
@@ -876,7 +873,7 @@ impl Engine {
                 let (hook_job, invocation_id) = self.hook_job_for(scope, moment, node)?;
                 final_snapshot
                     .pending_invocations
-                    .insert(hook_pending_key(moment), invocation_id);
+                    .insert(moment.pending_key(), invocation_id);
                 new_jobs.push(hook_job);
                 status = WorkflowStatus::Running;
                 final_snapshot.status = status;
@@ -1176,7 +1173,7 @@ impl Engine {
                         }));
                         let compiled = self.compiled_workflow_for_view(&current)?;
                         let (batch, trigger_rule_index, matched_trigger) =
-                            completion_batch_index(&current, &job.node.id);
+                            current.completion_batch_index(&job.node.id);
                         let mut pending = current.pending_invocations.clone();
                         pending.remove(job.node.id.as_ref());
                         let mut planner_options = self.planner.clone();
@@ -1292,7 +1289,7 @@ impl Engine {
                             &mut final_snapshot,
                             &extension_state,
                         )?;
-                        evaluate_terminal_state(&final_snapshot, &mut status);
+                        status = final_snapshot.settled_status(status);
                         if status == WorkflowStatus::Compensated && base.terminal_cancelled {
                             status = if base.try_run_cancel_pending {
                                 WorkflowStatus::Compensating
@@ -1585,7 +1582,7 @@ impl Engine {
                 let mut next = current.clone();
                 let statuses = planner.statuses();
                 next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
-                apply_node_statuses(&mut next, &statuses);
+                next.apply_node_statuses(&statuses);
                 next.state.insert(
                     STATE_SAGA.into(),
                     serde_json::to_value(&saga).unwrap_or(Value::Array(Vec::new())),
@@ -1604,11 +1601,10 @@ impl Engine {
                     at,
                     ..TimelineEntry::default()
                 });
-                append_node_starts(
-                    next.timeline_mut(),
+                next.timeline_mut().append_node_starts(
                     SliceFromRef(&scheduled),
                     at,
-                    next_batch_index(&current.timeline),
+                    current.timeline.next_scheduling_batch_index(),
                 );
 
                 Ok(TxnOutcome::commit(TxnMutation {

@@ -635,3 +635,21 @@ Validation: `cargo test --locked -p flektor-core --lib --quiet` passed 806 tests
 `cargo clippy --locked --no-deps -p flektor-core --all-targets --message-format=short`,
 `cargo fmt --all -- --check`, and `git diff --check` passed. Clippy reported existing warnings in
 unrelated Core files.
+
+### WP5 — managed session startup and timer selection
+
+The SDK session builder no longer has free functions for startup. `RuntimeAdapters`,
+`PortBridgeEndpoint`, `StorageMode`, `SecurityOptions`, and `Scope` own the steps that use their
+data. `PluginProcesses` owns the optional plugin supervisor and stops it when a startup step fails,
+which replaces six repeated feature-gated blocks. In the volatile queue, `SmallestCandidates` names
+the selected timers and the number of candidates read. The recorded SDK count falls from 191 to 188.
+
+### WP2 and WP5 — runtime redaction, transition, and view helpers
+
+`RedactionPlan`, `SensitivePath`, `SensitiveFieldNames`, and `Policy` own the redaction steps; the
+published redaction functions keep their signatures. Collecting sensitive names no longer clones
+the definition. `SnapshotUpdate` owns the steps that change the next snapshot of a transition, and
+`PersistSnapshotInput` and `CompletionOutcome` own the operations that consume them. Helpers over
+types from Contracts are methods of the extension traits `RuntimeViewExt`, `RuntimeTimelineExt`,
+and `HookMomentExt`, next to the existing `RuntimeJobExt`. The recorded Runtime count falls from 647
+to 606. Tests changed only where they called a moved private function; their assertions are the same.

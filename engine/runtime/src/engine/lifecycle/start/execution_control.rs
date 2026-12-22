@@ -5,7 +5,7 @@ use crate::domain::error::{ErrorPhase, FlektorError};
 use crate::domain::state::ErrorEvent;
 use crate::domain::state::{JobNodeRef, STATE_LIFECYCLE_TERMINAL_STATUS, SagaOp, StreamRunPhase};
 use crate::engine::control::prepare_cancelled_try_job;
-use crate::engine::core::{append_node_starts, apply_node_statuses, next_batch_index};
+use crate::engine::core::{RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::lifecycle::start::put_control_lifecycle_keys;
 use crate::engine::{
     CoreError, Engine, EventKind, ExecutionRef, ExecutionView, Job, JobKind, JsonMap, JsonOps,
@@ -151,7 +151,7 @@ impl Engine {
                         let statuses = planner.statuses();
                         next.state =
                             StateKeys::state_map_preserving(&current.state, &statuses).into();
-                        apply_node_statuses(&mut next, &statuses);
+                        next.apply_node_statuses(&statuses);
                         next.state.insert(
                             STATE_SAGA.into(),
                             serde_json::to_value(&saga_stack).unwrap_or(Value::Array(Vec::new())),
@@ -166,11 +166,10 @@ impl Engine {
                             at: now,
                             ..TimelineEntry::default()
                         });
-                        append_node_starts(
-                            next.timeline_mut(),
+                        next.timeline_mut().append_node_starts(
                             SliceFromRef(&scheduled),
                             now,
-                            next_batch_index(&current.timeline),
+                            current.timeline.next_scheduling_batch_index(),
                         );
                         jobs.append(&mut compensation_jobs);
                         compensation_started = true;
@@ -179,7 +178,7 @@ impl Engine {
                         let statuses = planner.statuses();
                         next.state =
                             StateKeys::state_map_preserving(&current.state, &statuses).into();
-                        apply_node_statuses(&mut next, &statuses);
+                        next.apply_node_statuses(&statuses);
                         next.state.insert(
                             STATE_SAGA.into(),
                             serde_json::to_value(&saga_stack).unwrap_or(Value::Array(Vec::new())),
@@ -190,7 +189,7 @@ impl Engine {
                         let statuses = planner.statuses();
                         next.state =
                             StateKeys::state_map_preserving(&current.state, &statuses).into();
-                        apply_node_statuses(&mut next, &statuses);
+                        next.apply_node_statuses(&statuses);
                         put_control_lifecycle_keys(&mut next.state, status, &reason);
                         next.status = WorkflowStatus::Compensating;
                         next.finished_at = None;
@@ -536,14 +535,13 @@ impl Engine {
                     subs.enqueue(&node_id);
                 }
                 let mut next = current.clone();
-                append_node_starts(
-                    next.timeline_mut(),
+                next.timeline_mut().append_node_starts(
                     &ready,
                     now,
-                    next_batch_index(&current.timeline),
+                    current.timeline.next_scheduling_batch_index(),
                 );
                 next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
-                apply_node_statuses(&mut next, &statuses);
+                next.apply_node_statuses(&statuses);
                 put_subscriptions(&mut next.state, &subs);
                 next.control.pause_requested = false;
                 next.control.pause_reason.clear();

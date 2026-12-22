@@ -14,7 +14,7 @@ use crate::domain::node::NodeDefinition;
 use crate::domain::state::FencingToken;
 use crate::domain::state::{ExecutionView, Job, JobKind};
 use crate::engine::Engine;
-use crate::engine::core::hook_pending_key;
+use crate::engine::core::HookMomentExt;
 use crate::sync::{AtomicBool, Ordering};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -99,7 +99,7 @@ impl Engine {
         let invocation_id = ExecutionView::invocation_id(
             &execution.execution_id,
             generation,
-            &hook_pending_key(moment),
+            &moment.pending_key(),
         );
         let job = Job {
             schema_version: NORMALIZED_SCHEMA_VERSION,

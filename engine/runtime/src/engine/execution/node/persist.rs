@@ -9,7 +9,7 @@ use crate::domain::state::{ExecutionView, ExpressionFunctionMemoEntry, Job, Time
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{EventKind, NodeStatus};
 use crate::engine::completion::CompletionInput;
-use crate::engine::core::{RuntimeJobExt, recorded_expression_function_results};
+use crate::engine::core::{RuntimeJobExt, RuntimeTimelineExt};
 use crate::engine::execution::node::{
     RepeatSuspendInput, RunAttempt, RunJob, RunPayload, repeat_limit_failure_behavior,
     run_outcome_parts,
@@ -64,7 +64,9 @@ impl Engine {
                             message: "FLEKTOR.EXPR.FUNCTION_REPLAY_DIVERGED".into(),
                         });
                     };
-                    let recorded = recorded_expression_function_results(&current.timeline, node_id);
+                    let recorded = current
+                        .timeline
+                        .recorded_expression_function_results(node_id);
                     if !recorded.is_empty() {
                         if recorded == results {
                             return Ok(TxnOutcome::Noop {

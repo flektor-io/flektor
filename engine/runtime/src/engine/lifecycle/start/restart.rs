@@ -5,7 +5,7 @@ use crate::domain::context::{DefinitionHash, InvocationTarget, ProfileSelector};
 use crate::domain::state::{STATE_PROMISES, TimelineBoundary};
 use crate::domain::utils::Version;
 use crate::domain::workflow::{DocumentHash, LimitMode, SuspensionCause};
-use crate::engine::core::{append_node_starts, apply_node_statuses};
+use crate::engine::core::{RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::lifecycle::start::{
     apply_reuse_plan, derive_restart_as_new_seed, has_unconfirmed_effects, planner_seed,
 };
@@ -683,7 +683,7 @@ impl Engine {
 
         let statuses = planner.statuses();
         state.state = StateKeys::state_map_preserving(&state.state, &statuses).into();
-        apply_node_statuses(&mut state, &statuses);
+        state.apply_node_statuses(&statuses);
         for (name, node) in state.nodes_mut().iter_mut() {
             if let Some(status) = statuses.get(name) {
                 node.status = *status;
@@ -695,7 +695,9 @@ impl Engine {
             at: restarted_at,
             ..Default::default()
         });
-        append_node_starts(state.timeline_mut(), &scheduled, restarted_at, 0);
+        state
+            .timeline_mut()
+            .append_node_starts(&scheduled, restarted_at, 0);
         state.timeline_boundary = Some(TimelineBoundary::from_timeline(&state.timeline));
 
         let fingerprint = RequestFingerprint::of(
