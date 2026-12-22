@@ -59,3 +59,24 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Discovery record
+
+2026-12-22, source revision `018a058`: the ownership map and the split documentation lanes exist,
+but both prerequisite RFCs still have pending full validation. This discovery does not change an
+enforced policy or reset a baseline.
+
+| Gate | Owner, source of truth, and diagnostic | Evidence and limitation |
+| --- | --- | --- |
+| Free-function ratchet | Repository tooling; [`check_architecture.py`](../../scripts/internal/check_architecture.py) compares production counts with [`free-function-inventory.json`](../../scripts/internal/free-function-inventory.json) and reports the owner, count, and baseline. | The focused fixture checks an increase, reviewed allowance, and stale allowance. A count does not determine whether an individual helper belongs on a type; review its behavior and owner. |
+| Unsafe ownership | Repository tooling; the architecture check compares code and lint declarations with its explicit source allowlist and reports a path. | Positive and negative fixtures cover allowed owners, new unsafe code, and comments. Keep the gate enforced. |
+| Dependency direction | Repository tooling; [`check_layers.py`](../../scripts/internal/check_layers.py) applies [`layers.toml`](../../architecture/layers.toml) and reports undeclared owner edges. | Fixtures exercise forbidden Core-to-Runtime and Runtime-to-connector edges, as well as aliases, comments, and test-only imports. |
+| Internal public exports | Repository tooling; the architecture check reports unreviewed facade and cross-crate reexport paths. | Focused negative fixtures demonstrate detection; public API compatibility remains a separate gate. |
+| Generated output | Repository tooling; generators and [`generated-manifest.json`](../../sdk/metadata/generated/generated-manifest.json) own their inputs and recorded digests. | Generated-file mismatch detection is separate from source ownership and still needs a focused injected-drift run for this RFC. |
+
+Six focused Python fixtures passed: two free-function cases, a reexport rejection, an unsafe-owner
+rejection, and positive and negative layer cases. The full script suite and timing comparison remain
+pending; the previous complete architecture check took 102 seconds on this Windows checkout, but
+that observation is from an earlier revision and is not a controlled before-and-after comparison.
+No advisory prototype has been adopted. Continue only after prerequisite evidence and disk headroom
+are available; preserve every current safety and compatibility gate in the meantime.
