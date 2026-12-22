@@ -41,6 +41,11 @@ directly from the workspace.
 
 ### Inventory build output
 
+`python3 scripts/internal/evidence_id.py --preflight` reports source identity, branch, Cargo and
+documentation target paths, timing output, worktrees, and available disk space. It does not create
+or clean worktrees or prove that other processes and generated outputs are isolated. See the
+[concurrent development guide](../docs/development/concurrent-worktrees.md) before parallel work.
+
 `./scripts/check.sh disk` inventories repository, configured, and worktree Cargo targets without following symbolic links or Windows reparse points. It reports logical bytes, files, modification-time ranges, profile subtotals, volume free space, output classes, and fixed-path outputs that bypass `CARGO_TARGET_DIR`; on Windows it reports logical bytes only. Use `--json` for machine-readable output, `--refresh` to bypass the hourly snapshot, and `--time-budget <seconds>` to change the scan limit. `./scripts/check.sh disk --enforce` returns status 3 only when a configured project budget or free-space reserve is breached. Budgets default to `null`, so the guard in stable, affected, and all suites remains silent until an owner configures one. The `disk guard` reads the cached snapshot and current volume free space without scanning.
 
 `./scripts/check.sh disk --clean-preview` lists only registered, expired paths under

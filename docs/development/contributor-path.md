@@ -25,6 +25,7 @@ Read these three documents before editing:
 Keep the change in the owner. Preserve contracts and update the nearest current guide when behavior
 changes. Do not edit generated output by hand; use the source and generation command listed in the
 owner README or [scripts guide](../../scripts/README.md).
+For concurrent work, review the [worktree and output guidance](concurrent-worktrees.md).
 
 ## Use five commands
 

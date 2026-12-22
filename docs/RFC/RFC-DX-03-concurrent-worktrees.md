@@ -56,3 +56,22 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record
+
+2026-12-22, source revision `aebdaff`: the read-only `evidence_id.py --preflight` diagnostic
+reports source identity, branch, worktrees, Cargo's offline metadata target, the documentation
+verifier's checkout target, timing output, and free space. Unknown Cargo or disk data stays unknown;
+the report warns that it does not inspect other processes or all fixed outputs. The
+[concurrent development guide](../development/concurrent-worktrees.md) records isolation and
+cleanup boundaries. Neither component creates worktrees, terminates processes, or removes caches.
+
+The first audit found that documentation snippets override `CARGO_TARGET_DIR`, while timing defaults
+to one `target/timings.json` per checkout. Concurrent checks in this session overwrote each other's
+timing summaries. The read-only preflight reported less than 50 MB free on the local C volume;
+concurrent builds were stopped. Two new preflight tests passed together, and a third low-space case
+passed separately. A wider eight-test run failed three temporary Git initializations; it did not
+establish a passing suite. The two-worktree concurrency experiment, cancellation and restart,
+cleanup boundary tests, full scripts suite, and stable validation remain pending adequate space.
+Adoption is partial. Revert the preflight, its tests, guide, and generated inventory together to
+roll back this change.
