@@ -1,5 +1,15 @@
 # RFC CQ-3: Rust duplication and dead code
 
+**Current audit, 2026-12-22:** At `46f1cee`, the SQL provider still has separate MySQL and
+PostgreSQL implementations; no shared `SqlDialect` or `SqlEngine` implementation was found in
+their source. The Connect JSON route consolidation overlaps CQ-2 WP3, whose remaining explicit
+transformations and SSE paths are recorded in that RFC. AMQP and SQS provider implementations
+remain separate. The SQL, transport, PostgreSQL, and messaging changes need their owner-specific
+tests and, where applicable, service and API evidence before adoption. No implementation or test
+was run for this audit. Local build validation is blocked by insufficient free space on C, and
+Docker is unavailable for service-backed checks. Earlier test counts below belong to their recorded
+revisions and do not establish a current passing suite.
+
 **Status:** in progress. WP3 now shares Host product read queries and control dispatch across the
 writable and read-only facades. WP4 removed SDK and Host facade suppressions and alias layers; its
 SDK suite passes 323 tests, and the Host suite passes 254 tests with the product feature set. The
