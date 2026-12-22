@@ -184,5 +184,13 @@ runs against commit `68e99f3c4`:
 
 The remaining failures also come from the initial burst: macOS accepts the connection and then
 resets it. The SDK reports them with an unknown outcome and does not retry, because the request may
-have reached the Host. The regression with four clients repeated in all three runs and its cause is
-not isolated.
+have reached the Host.
+
+### Four clients: no regression
+
+Both tables above show a small loss with four clients (3 % and 5 %). Those runs always measured the
+new version last. Nine more rounds with the order reversed gave 866 executions per second for commit
+`6d1369fd2`, 887 for `68e99f3c4`, and 874 with the direct gateway, with a standard deviation of 35 to
+47 per version. CPU per execution was 3.89 ms, 3.87 ms, and 3.76 ms. With 3, 5, and 6 clients the
+current version completed 5 %, 3 %, and 2 % more than `6d1369fd2`. The loss was run order and noise.
+Later comparisons should alternate which version runs first.
