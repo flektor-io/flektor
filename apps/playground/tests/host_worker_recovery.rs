@@ -1,9 +1,9 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use futures::stream::pending as StreamPending;
 use std::env::var as EnvVar;
 use std::{collections::BTreeSet, net::SocketAddr, process::Command, sync::Arc, time::Duration};
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 use tokio::task::yield_now as TaskYieldNow;
 
 use async_trait::async_trait;
@@ -405,7 +405,9 @@ async fn a_to_b_host_restart_reclaims_the_pinned_activation_without_changing_its
     }
 
     // Arrange
-    let postgres = Postgres::default().start().await.expect("start PostgreSQL");
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = postgres.get_host().await.expect("PostgreSQL host");
     let port = postgres
         .get_host_port_ipv4(5432)

@@ -30,6 +30,7 @@ use flektor_host::storage_postgres_implementation::{
     PostgresScheduleDispatcher, PostgresScheduler, PostgresStorage, PostgresTimer, PostgresTls,
     TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_infrastructure_telemetry::{ExportProfile, OtlpOptions, TelemetryProfile};
 use flektor_plugin_sdk::{
     ConnectorErrorKind, Invocation, OperatorDescriptor, OperatorError, OperatorHandler,
@@ -42,7 +43,7 @@ use flektor_runtime::local::volatile::{VolatileExecutionStore, VolatileJobQueue}
 use serde::Serialize;
 use serde_json::{Value, json};
 use testcontainers_modules::postgres::Postgres;
-use testcontainers_modules::testcontainers::{ContainerAsync, runners::AsyncRunner};
+use testcontainers_modules::testcontainers::ContainerAsync;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::{sleep as TimeSleep, timeout as TimeTimeout};
@@ -658,8 +659,7 @@ impl PostgresFixture {
             eprintln!("SKIP OPS-02 PostgreSQL measurement: Docker is unavailable");
             return None;
         }
-        let container = Postgres::default()
-            .start()
+        let container = FixturePort::start(Postgres::default(), 5432)
             .await
             .expect("start OPS-02 PostgreSQL service");
         let host = container.get_host().await.expect("PostgreSQL host");

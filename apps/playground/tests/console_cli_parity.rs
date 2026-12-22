@@ -29,6 +29,7 @@ use flektor_host::storage_postgres_implementation::{
     PostgresJobQueue, PostgresMigrator, PostgresOptions, PostgresStateStore, PostgresStorage,
     PostgresTls, TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use flektor_sdk::{
     host::PersistenceBundle,
@@ -36,10 +37,7 @@ use flektor_sdk::{
 };
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicBool, Ordering};
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{ContainerAsync, runners::AsyncRunner},
-};
+use testcontainers_modules::{postgres::Postgres, testcontainers::ContainerAsync};
 use tokio::{
     net::TcpListener,
     task::JoinHandle,
@@ -108,8 +106,7 @@ impl PostgresDatabase {
             eprintln!("SKIP PostgreSQL parity: Docker is unavailable");
             return None;
         }
-        let container = Postgres::default()
-            .start()
+        let container = FixturePort::start(Postgres::default(), 5432)
             .await
             .expect("start PostgreSQL test service");
         let host = container.get_host().await.expect("PostgreSQL host");

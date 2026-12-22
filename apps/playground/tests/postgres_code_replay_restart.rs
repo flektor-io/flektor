@@ -1,8 +1,8 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::var as EnvVar;
 use std::{process::Command, sync::Arc, time::Duration};
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 use tokio::time::sleep as TimeSleep;
 use tokio::time::timeout as TimeTimeout;
 
@@ -214,7 +214,9 @@ async fn postgres_code_replay_over_300_entries_recovers_after_runtime_restart() 
         return;
     }
 
-    let postgres = Postgres::default().start().await.expect("start PostgreSQL");
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = postgres.get_host().await.expect("PostgreSQL host");
     let port = postgres
         .get_host_port_ipv4(5432)

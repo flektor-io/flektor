@@ -1,7 +1,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::{collections::BTreeSet, env, sync::Arc, time::Duration};
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 use tokio::time::timeout as TimeTimeout;
 
 use chrono::Utc;
@@ -47,7 +47,9 @@ async fn postgres_outbox_leases_confirms_retries_and_acknowledges_jobs() {
         eprintln!("SKIP PostgreSQL job outbox: set FLEKTOR_TEST_SERVICES=1 to run service tests");
         return;
     }
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -197,7 +199,9 @@ async fn postgres_outbox_batches_lease_updates_and_skips_locked_rows() {
         eprintln!("SKIP PostgreSQL outbox batch: set FLEKTOR_TEST_SERVICES=1 to run service tests");
         return;
     }
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -505,7 +509,9 @@ async fn postgres_job_queue_fences_acknowledgement_and_retries() {
         eprintln!("SKIP PostgreSQL Host queue: set FLEKTOR_TEST_SERVICES=1 to run service tests");
         return;
     }
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -619,7 +625,9 @@ async fn postgres_job_queue_quarantines_poison_and_bounds_crash_redelivery() {
         );
         return;
     }
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -811,7 +819,9 @@ async fn postgres_job_queue_receive_dropped_in_flight_can_orphan_leases() {
         return;
     }
     const JOBS: usize = 300;
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)

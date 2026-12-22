@@ -11,11 +11,9 @@ use flektor_host::storage_postgres_implementation::{
     PostgresMigrator, PostgresOptions, PostgresProcessedRowSweeper, PostgresStorage,
     PostgresStorageError, PostgresTls, TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{ContainerAsync, runners::AsyncRunner},
-};
+use testcontainers_modules::{postgres::Postgres, testcontainers::ContainerAsync};
 use tokio::task::yield_now as TaskYieldNow;
 use tokio::time::timeout as TimeTimeout;
 
@@ -46,7 +44,9 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
         eprintln!("SKIP PostgreSQL processed-row sweep: Docker is unavailable");
         return None;
     }
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)

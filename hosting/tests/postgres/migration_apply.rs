@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::{
     env,
     net::SocketAddr,
@@ -10,7 +11,6 @@ use std::{
     },
     time::Duration,
 };
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 use tokio::io::copy as IoCopy;
 use tokio::net::lookup_host as NetLookupHost;
 use tokio::task::yield_now as TaskYieldNow;
@@ -392,8 +392,7 @@ async fn normal_transition_failure_boundaries_recover_without_duplicate_durable_
         return;
     }
 
-    let container = Postgres::default()
-        .start()
+    let container = FixturePort::start(Postgres::default(), 5432)
         .await
         .expect("start PostgreSQL for ordinary transition recovery");
     let host = container.get_host().await.expect("PostgreSQL host");
@@ -738,7 +737,9 @@ async fn migration_commit_persists_target_snapshot_journal_and_receipt_together(
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)

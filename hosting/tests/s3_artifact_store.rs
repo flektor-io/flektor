@@ -50,6 +50,7 @@ use flektor_host::storage_postgres_implementation::{
     VisibilityOptions,
 };
 use flektor_host::{S3ArchiveExporter, S3SnapshotArtifactStore};
+use flektor_hosting_testkit::FixturePort;
 use flektor_hosting_testkit::{FixtureS3Server, S3FixtureCredentials};
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use flektor_runtime::adapters::snapshot::{
@@ -61,10 +62,7 @@ use metrics::{
     with_local_recorder,
 };
 use sqlx::{query, types::Json};
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{ContainerAsync, runners::AsyncRunner},
-};
+use testcontainers_modules::{postgres::Postgres, testcontainers::ContainerAsync};
 use tokio::runtime::Builder;
 use url::Url;
 
@@ -223,8 +221,7 @@ async fn start_storage() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> 
         eprintln!("SKIP S3 artifact integration: Docker is unavailable");
         return None;
     }
-    let container = Postgres::default()
-        .start()
+    let container = FixturePort::start(Postgres::default(), 5432)
         .await
         .expect("start PostgreSQL test container");
     let host = container.get_host().await.expect("container host");

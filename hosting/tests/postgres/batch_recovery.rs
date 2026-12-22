@@ -14,13 +14,13 @@ use flektor_host::storage_postgres_implementation::{
     PostgresBatchLedgerStore, PostgresBatchPreviewStore, PostgresMigrator, PostgresOptions,
     PostgresStorage, PostgresTls, TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use sqlx::Row;
 use std::env::var as EnvVar;
 use std::process::Command as ProcessCommand;
 use std::time::Duration as TimeDuration;
 use testcontainers_modules::postgres::Postgres;
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 struct TestSecretResolver(String);
 
@@ -142,7 +142,9 @@ async fn batch_recovery_ledger_persists_idempotent_receipts_controls_and_expired
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)

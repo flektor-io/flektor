@@ -13,13 +13,13 @@ use flektor_host::storage_postgres_implementation::{
     PostgresMigrator, PostgresOptions, PostgresScheduleControlStore, PostgresStorage, PostgresTls,
     TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use serde_json::json;
 use std::env::var as EnvVar;
 use std::process::Command as ProcessCommand;
 use std::time::Duration as StdDuration;
 use testcontainers_modules::postgres::Postgres;
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 struct TestSecretResolver(String);
 
@@ -51,7 +51,9 @@ async fn schedule_control_is_scoped_idempotent_and_revisioned() {
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -515,7 +517,9 @@ async fn occurrence_commands_are_idempotent_bounded_and_resumable() {
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)

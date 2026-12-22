@@ -23,6 +23,7 @@ use flektor_control_redis::{
 use flektor_host::storage_postgres_implementation::{
     PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_sdk::plugins::api::{OperatorError, SecretHandleResolver};
 use serde_json::json;
 use testcontainers_modules::{
@@ -115,8 +116,7 @@ async fn start_services() -> Option<(
         return None;
     }
 
-    let postgres = Postgres::default()
-        .start()
+    let postgres = FixturePort::start(Postgres::default(), 5432)
         .await
         .expect("start PostgreSQL test service");
     let postgres_host = postgres.get_host().await.expect("PostgreSQL host");

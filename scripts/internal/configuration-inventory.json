@@ -19903,6 +19903,71 @@
       "reason": "Reviewed startup-only Host option exposes the workflow child completion polling fallback interval.",
       "status": "reviewed",
       "owner": "engine/runtime/src/runtime_config_registry.rs"
+    },
+    {
+      "id": "hosting/testkit/src/fixture_port.rs::constant:PORT_ATTEMPTS:0",
+      "path": "hosting/testkit/src/fixture_port.rs",
+      "name": "PORT_ATTEMPTS",
+      "value": "64",
+      "class": "A",
+      "perfType": "T7",
+      "level": "L0",
+      "key": null,
+      "reason": "Caps the ports that a test fixture tries before it reports that none is free.",
+      "status": "reviewed",
+      "owner": "hosting/testkit/src/fixture_port.rs"
+    },
+    {
+      "id": "hosting/testkit/src/fixture_port.rs::constant:PUBLISH_POLL:0",
+      "path": "hosting/testkit/src/fixture_port.rs",
+      "name": "PUBLISH_POLL",
+      "value": "Duration::from_millis(50)",
+      "class": "A",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Paces the check for the published port of a test container.",
+      "status": "reviewed",
+      "owner": "hosting/testkit/src/fixture_port.rs"
+    },
+    {
+      "id": "hosting/testkit/src/fixture_port.rs::constant:PUBLISH_TIMEOUT:0",
+      "path": "hosting/testkit/src/fixture_port.rs",
+      "name": "PUBLISH_TIMEOUT",
+      "value": "Duration::from_secs(10)",
+      "class": "A",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Bounds the wait until Docker reports the published port of a test container.",
+      "status": "reviewed",
+      "owner": "hosting/testkit/src/fixture_port.rs"
+    },
+    {
+      "id": "hosting/testkit/src/fixture_port.rs::inline:Duration::from_millis:0",
+      "path": "hosting/testkit/src/fixture_port.rs",
+      "name": "Duration::from_millis",
+      "value": "50",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Paces the check for the published port of a test container.",
+      "status": "reviewed",
+      "owner": "hosting/testkit/src/fixture_port.rs"
+    },
+    {
+      "id": "hosting/testkit/src/fixture_port.rs::inline:Duration::from_secs:0",
+      "path": "hosting/testkit/src/fixture_port.rs",
+      "name": "Duration::from_secs",
+      "value": "10",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Bounds the wait until Docker reports the published port of a test container.",
+      "status": "reviewed",
+      "owner": "hosting/testkit/src/fixture_port.rs"
     }
   ]
 }

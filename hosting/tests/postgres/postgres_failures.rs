@@ -1,8 +1,8 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::var as EnvVar;
 use std::{process::Command, time::Duration};
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 use tokio::time::timeout as TimeTimeout;
 
 use flektor_contracts::domain::{
@@ -52,7 +52,9 @@ async fn postgres_timeout_and_connection_termination_are_bounded_and_recoverable
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)

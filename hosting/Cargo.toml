@@ -254,7 +254,7 @@ flektor-core.workspace = true
 flektor-contracts.workspace = true
 flektor-plugin-sdk.workspace = true
 # Keep the unpublished testkit out of Cargo's registry resolution when packaging.
-flektor-hosting-testkit = { path = "testkit", default-features = false, features = ["testing"] }
+flektor-hosting-testkit = { path = "testkit", default-features = false, features = ["containers", "testing"] }
 tokio-util.workspace = true
 tonic.workspace = true
 tempfile.workspace = true

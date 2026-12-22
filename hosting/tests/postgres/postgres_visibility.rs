@@ -24,6 +24,7 @@ use flektor_contracts::{
         ResourceLifecycle, VisibilityFilter, VisibilityOrder, VisibilityQuery,
     },
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use serde_json::json;
 use sqlx::Row;
@@ -32,7 +33,6 @@ use testcontainers_modules::{
     testcontainers::{
         ContainerAsync,
         core::{CmdWaitFor, ExecCommand},
-        runners::AsyncRunner,
     },
 };
 
@@ -121,7 +121,9 @@ async fn start_postgres_store() -> Option<(ContainerAsync<Postgres>, PostgresSto
     if !postgres_is_available().await {
         return None;
     }
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -209,7 +211,9 @@ async fn visibility_indexer_resumes_fenced_updates_and_rebuilds_from_the_journal
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)

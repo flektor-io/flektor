@@ -1,12 +1,12 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use sqlx::types::Json as TypesJson;
 use std::collections::BTreeSet as CollectionsBTreeSet;
 use std::env::var as EnvVar;
 use std::process::Command as ProcessCommand;
 use std::sync::Arc;
 use std::time::Instant;
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 use chrono::{Duration, TimeZone, Utc};
 use flektor_contracts::domain::state::FEATURE_DECISION_CATALOG_DIGEST;
@@ -192,7 +192,9 @@ async fn visibility_query_scopes_filters_pages_and_invalidates_cursors_on_schema
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -616,7 +618,9 @@ async fn visibility_query_cost_curve_and_count_cap_stay_bounded_by_page_size() {
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)

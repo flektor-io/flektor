@@ -21,13 +21,13 @@ use flektor_host::storage_postgres_implementation::{
     PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions, PostgresStorage,
     PostgresTls, TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_runtime::composition::internal::{
     ControlScope, ExecutionControlRequest, RemoteControlAction, StartOptions,
 };
 use flektor_sdk::plugins::api::{OperatorError, SecretHandleResolver};
 use serde_json::{Value, json};
 use testcontainers_modules::postgres::Postgres;
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 use tokio::time::sleep as TimeSleep;
 use tokio::time::timeout as TimeTimeout;
 
@@ -304,7 +304,9 @@ async fn an_inline_chain_commits_the_same_final_view_as_separate_activations() {
         return;
     }
     // Arrange
-    let postgres = Postgres::default().start().await.expect("start PostgreSQL");
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = postgres.get_host().await.expect("PostgreSQL host");
     let port = postgres
         .get_host_port_ipv4(5432)
@@ -405,7 +407,9 @@ async fn cancelling_while_a_chain_runs_still_reaches_a_terminal_state_without_st
         return;
     }
     // Arrange
-    let postgres = Postgres::default().start().await.expect("start PostgreSQL");
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = postgres.get_host().await.expect("PostgreSQL host");
     let port = postgres
         .get_host_port_ipv4(5432)
@@ -600,7 +604,9 @@ async fn storage_bytes_of_a_fan_out_with_a_join() {
         eprintln!("SKIP PostgreSQL fan-out measurement: set FLEKTOR_TEST_SERVICES=1");
         return;
     }
-    let postgres = Postgres::default().start().await.expect("start PostgreSQL");
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = postgres.get_host().await.expect("PostgreSQL host");
     let port = postgres
         .get_host_port_ipv4(5432)
