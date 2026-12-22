@@ -91,3 +91,35 @@ MacBook. Values average alternating runs (three baseline, two candidate); worklo
 
 Allocated bytes fall with graph length as expected. End-to-end latency does not improve, so output
 copies were not its limiting cost.
+
+### Blob reference collection
+
+A CPU profile showed a cost that this RFC had not listed. Before every reduction,
+`materialize_owned_view_outputs` serialized each node definition to find which outputs it references,
+so that referenced blobs could be hydrated. That work is proportional to the whole definition on
+every commit, and it ran even when no output was a blob. The Runtime now looks for the blob marker in
+the stored outputs first and collects references only when one is present. An output without the
+marker can never be a blob reference, so the result is unchanged.
+
+Sequential B39 lane, against the previous stage (two alternating runs each):
+
+| Nodes | Bytes per execution | Blocks per execution | Process CPU | p50 end to end |
+| ---: | ---: | ---: | ---: | ---: |
+| 40 | 117.5 MB → 111.2 MB (−5.4 %) | −10.2 % | 82.2 ms → 82.2 ms | 79.7 ms → 81.6 ms (+2.4 %) |
+| 80 | 277.6 MB → 253.1 MB (−8.8 %) | −15.7 % | 178.3 ms → 176.3 ms (−1.1 %) | 155.1 ms → 157.9 ms (+1.8 %) |
+| 160 | 725.3 MB → 627.6 MB (−13.5 %) | −22.6 % | 386.9 ms → 364.1 ms (−5.9 %) | 323.8 ms → 324.7 ms (+0.3 %) |
+| 320 | 2,079.3 MB → 1,706.7 MB (−17.9 %) | −28.5 % | 887.0 ms → 806.0 ms (−9.1 %) | 618.6 ms → 636.1 ms (+2.8 %) |
+
+The sequential p50 rises slightly although the transition stage falls from 290 ms to 189 ms at 320
+nodes. Stages whose code did not change also became slower in those runs. The cause was not isolated;
+a lightly loaded laptop that lowers its clock is one possible explanation.
+
+The concurrent `decision_load` lane compares both stages of this RFC with the starting point: 160
+nodes, 64 clients, 60 offers per second, 1 ms HTTP latency, 30 seconds, three alternating runs each,
+with allocation counting enabled in both binaries.
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| Throughput | 4.31–4.34 per second | 6.13–6.15 per second (+42 %) |
+| p50 end to end | 14.5–14.7 s | 10.3–10.4 s (−30 %) |
+| p99 end to end | 21.0–21.1 s | 14.2–14.8 s (−31 %) |

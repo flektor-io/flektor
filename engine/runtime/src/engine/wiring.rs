@@ -41,7 +41,7 @@ use crate::contracts::ports::{
     HostAdminStoreConnectorKey,
 };
 use crate::contracts::ports::{
-    BlobHydrationMode, BlobInput, BlobOffloadConfig, BlobRef, BlobStorePort,
+    BLOB_MARKER, BlobHydrationMode, BlobInput, BlobOffloadConfig, BlobRef, BlobStorePort,
 };
 use crate::contracts::ports::{
     DurablePorts, ExecutionPorts, InvocationOutcome, InvocationReceipt, RuntimePortSet,
@@ -1451,11 +1451,23 @@ impl Engine {
 
     /// Hydrates referenced blob outputs into an owned view, returning the view itself when no
     /// output needs hydration so the caller never pays for a full copy on the common path.
+    ///
+    /// Collecting references serializes the whole definition, so it runs only when some output
+    /// carries the blob marker.
     pub(crate) async fn materialize_owned_view_outputs(
         &self,
         context: &NodeContext,
         view: ExecutionView,
     ) -> Result<ExecutionView, CoreError> {
+        let started = self.execution_platform.monotonic_now();
+        if !view
+            .nodes
+            .values()
+            .any(|node| node.output.contains_key(BLOB_MARKER))
+        {
+            Metrics::materialize_observed(started.elapsed());
+            return Ok(view);
+        }
         let referenced_nodes = referenced_blob_nodes(&view);
         let hydrated = match self
             .materialize_view_outputs_for_references(context, &view, &referenced_nodes)
@@ -3400,7 +3412,7 @@ pub(crate) fn view_has_blob_refs(
 }
 
 fn blob_ref_from_map(values: &JsonMap) -> Result<Option<BlobRef>, CoreError> {
-    match values.get("__flektor_blob__") {
+    match values.get(BLOB_MARKER) {
         None | Some(Value::Bool(false)) => Ok(None),
         Some(Value::Bool(true)) => {
             let reference = BlobRef::deserialize(values).map_err(|_error| CoreError::Blob {
