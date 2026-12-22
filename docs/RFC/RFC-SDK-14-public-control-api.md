@@ -1,0 +1,64 @@
+# RFC SDK-14 · Specify a public cross-language workflow API
+
+**Proposed · P1 · Contracts, Host transport and SDK owners**
+
+## Context and problem
+
+Flektor applications register workflows, start executions and obtain results. The
+[versioned EngineService](../../contracts/1.0.0/proto/flektor_engine_v1.proto) includes
+invocation, negotiation, streams and worker activation. StartExecution and
+TakeExecutionResult appear in [ControlService](../../transport/proto/flektor_control_v1.proto),
+which [transport ownership](../../transport/README.md) classifies as private. Generating
+bindings from every internal service would couple external clients to unsupported behavior.
+
+## Starting point and prerequisites
+
+**First task** — Classify the lifecycle operations against current protocols.
+
+- Use the decision on engine versus management responsibilities from [PLATFORM-01](RFC-PLATFORM-01-engine-platform-boundary.md).
+- Use the tested mode and recovery matrix from [DEPLOY-04](RFC-DEPLOY-04-execution-matrix.md).
+- Use the target-specific release and availability matrix from [RELEASE-01](RFC-RELEASE-01-version-availability.md).
+
+Discovery can start immediately. Before dependent changes, verify the listed inputs
+exist in the working revision or record the missing decision explicitly.
+
+## Proposed work
+
+1. Map registration, validation, start, run, status, result, cancellation, signal and
+   watch to existing Host handlers. For each classify supported now, needs a public
+   contract, unsupported in this mode, or administrative. Keep privileged operations
+   separate. Limit the first candidate to negotiation, start, status and result.
+2. Write a decision record for one canonical versioned contract and a thin HTTP/JSON
+   mapping alongside gRPC. Propose OpenAPI generation from that mapping. Preserve field
+   numbers, operation permissions, scoped IDs, structured error codes, payload bounds,
+   deadlines and cancellation. Define absent, expired, already consumed and pending
+   results separately. Never silently convert destructive take into repeatable read.
+3. Specify identical-key retries, conflicting fingerprints and unknown outcomes after
+   disconnect. Define how a volatile result reaches its owning process. Route both
+   transports through the same owner. Keep private methods private by default.
+4. After contract review, add positive and negative fixtures before code generation.
+   Version changes follow [feature 24](../features/24-versioning-compatibility-and-contracts.md).
+
+## Acceptance criteria
+
+Run the same fixtures through Rust, TypeScript and an independent wire client. Verify
+negotiation failure, cross-scope rejection, duplicate starts, malformed data, lost
+responses, expired reservations, unsupported modes and stream cancellation. Compare
+error envelopes and side effects. Require a documented compatibility and rollout matrix.
+
+## Scope and rollback
+
+Ship the reviewed specification separately from enabling listeners. Keep existing SDKs
+functional. Defer SSE, generic administration and any endpoint whose ownership or retry
+semantics remain unresolved. Never remove a released operation by toggling a prototype.
+
+## Verification and handoff
+
+Use clean packaged consumers and the affected SDK test suites. For Rust changes run
+`bash ./scripts/check.sh fast <package>` and focused tests. Run API, contracts and
+generated suites as applicable. Verify TypeScript declarations and actual runtime use.
+Start with [repository instructions](../../AGENTS.md) and [validation commands](../../scripts/README.md).
+Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
+[contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
+Record the revision, changed owners, commands, results, unresolved risks and adoption
+decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
