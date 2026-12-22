@@ -49,7 +49,9 @@ Suites:
   msrv            Rust 1.95.0 check + test
   generated       sync_generated --check (forwards remaining args)
   cli-docs        Generated flektorctl docs drift check
-  docs            Permanent documentation language and Markdown links (forwards --paths)
+  docs            Complete documentation checks, including Rust snippets (links accept --paths)
+  docs-prose      Partial feedback: language and Markdown links (links accept --paths)
+  docs-snippets   Partial feedback: Rust documentation snippets and doctests
   env             Verify local development tools (forwards --for <suite>)
   regen           Regenerate and check generated scopes selected by the diff
   scripts         Unit/smoke tests for repository scripts
@@ -170,8 +172,16 @@ run_workspace_tests() {
 }
 
 run_docs() {
+  run_docs_prose "$@"
+  run_docs_snippets
+}
+
+run_docs_prose() {
   run_step "permanent documentation language" python3 "$internal/check_doc_language.py"
   run_step "documentation links" python3 "$internal/check_doc_links.py" "$@"
+}
+
+run_docs_snippets() {
   run_step "Rust documentation snippets" python3 "$internal/verify_rust_doc_snippets.py"
 }
 
@@ -577,6 +587,20 @@ case $suite in
   docs)
     shift
     run_docs "$@"
+    ;;
+  docs-prose)
+    shift
+    printf '%s\n' 'Partial documentation feedback: Rust snippets are not checked.'
+    run_docs_prose "$@"
+    ;;
+  docs-snippets)
+    shift
+    if [ "$#" -ne 0 ]; then
+      printf '%s\n' 'Usage: ./scripts/check.sh docs-snippets' >&2
+      exit 2
+    fi
+    printf '%s\n' 'Partial documentation feedback: language and links are not checked.'
+    run_docs_snippets
     ;;
   env)
     shift

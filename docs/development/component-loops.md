@@ -23,8 +23,12 @@ canonical contracts; their directory modules are not forwarding packages.
 | Operation catalog tooling | `flektor-operation-catalog-exporter` | `cargo check -p flektor-operation-catalog-exporter --locked` | `cargo test -p flektor-operation-catalog-exporter --lib --locked <filter>` | `./scripts/check.sh generated`, `./scripts/check.sh contracts` | generated operation catalog and contract consistency |
 | TypeScript SDK | No Cargo package | `cd sdk/typescript/packages/client && bun run typecheck` | `cd sdk/typescript/packages/client && bun run test` | `./scripts/check.sh contracts` and cross-language fixtures | wire compatibility and generated declarations |
 | Versioned contracts | No Cargo package | `./scripts/check.sh contracts` | `./scripts/check.sh contracts` | `./scripts/check.sh proto-breaking`, cross-language fixtures | serialized values, schema and protobuf compatibility |
-| Documentation | No Cargo package | `./scripts/check.sh docs` | `./scripts/check.sh docs` | Run the relevant generator when generated prose is affected | public behavior and source links |
+| Documentation | No Cargo package | `./scripts/check.sh docs-prose` | `./scripts/check.sh docs-snippets` for executable examples; `./scripts/check.sh docs` for complete documentation checks | Run the relevant generator when generated prose is affected | public behavior and source links |
 
 Package boundaries and allowed dependency direction are defined in
 [repository architecture](../../ARCHITECTURE.md). Use the
 [repository scripts](../../scripts/README.md) for supported commands.
+
+The two partial documentation lanes do not replace `./scripts/check.sh docs` for permanent
+Markdown. `docs-prose --paths` selects link inputs only; the language check still scans its full
+configured scope. `docs-snippets` checks all configured Rust examples and accepts no path filter.

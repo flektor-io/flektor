@@ -54,3 +54,22 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record
+
+2026-12-22, source revision `fd62cec`: `docs-prose` runs the global language check and the link
+checker, while `docs-snippets` runs the existing Rust snippet and doctest verifier. Both identify
+themselves as partial. The aggregate `docs` command invokes both in their original order; path
+selection reaches only the link checker. The planner suggests `docs-prose` for first feedback and
+retains `docs` as the complete documentation lane.
+
+Three warm Windows observations of the underlying language check were 7.25, 9.14, and 9.17 seconds;
+link checks took 1.00, 1.30, and 1.13 seconds. These were not cold measurements and do not establish
+a portable timing guarantee. The lane fixtures, planner, and a broken-link test passed 22 tests,
+including failure propagation and paths containing spaces. A wider run executed 31 tests and failed
+one external SDK example because its lockfile could not be updated under `--locked`. Rust snippet
+compilation, a cold baseline, the
+full script suite, generated-file injection, and a zero-test filter exercise remain pending. The
+local C drive has insufficient free space for build validation. Adoption is partial until those
+checks and the repository-wide suite pass. Revert the lane, planner, test, and documentation changes
+together to restore the previous interface.

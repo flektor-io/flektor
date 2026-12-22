@@ -74,7 +74,9 @@ an artifact was built, validated, or published.
 | `./scripts/check.sh` | Complete stable workspace validation |
 | `./scripts/check.sh fast <package>` | Compile one Rust library during iteration |
 | `./scripts/check.sh affected <package>...` | Validate selected packages and reverse dependencies |
-| `./scripts/check.sh docs` | Check permanent Markdown prose and links |
+| `./scripts/check.sh docs` | Complete documentation checks: language, links, Rust snippets, and doctests |
+| `./scripts/check.sh docs-prose [--paths <path>...]` | Partial feedback: global language check and selected links; does not check snippets |
+| `./scripts/check.sh docs-snippets` | Partial feedback: Rust documentation snippets and doctests; does not check language or links |
 | `./scripts/check.sh scripts` | Run repository-tool tests and policy gates |
 | `./scripts/check.sh kernel-suite [isolation] [--wasm]` | Local kernel isolation gate and short suite (about 10 s warm; never in CI or `all`) |
 | `./scripts/check.sh perf-gates` | Local allocation-count and slope gate of the B39 lane (about 23 minutes; never in CI or `all`) |

@@ -186,7 +186,7 @@ class PlannerTests(unittest.TestCase):
 
         self.assertFalse(plan["full_suite"])
         self.assertEqual(plan["packages"], [])
-        self.assertEqual(plan["tiers"]["tier1_edit"], [])
+        self.assertEqual(plan["tiers"]["tier1_edit"], ["./scripts/check.sh docs-prose"])
         self.assertEqual(plan["tiers"]["tier2_change"], ["./scripts/check.sh docs"])
 
     def test_connector_change_includes_both_packages_and_public_api_lane(self) -> None:

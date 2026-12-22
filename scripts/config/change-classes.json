@@ -8,6 +8,9 @@
         "*.md"
       ],
       "commands": {
+        "tier1": [
+          "./scripts/check.sh docs-prose"
+        ],
         "tier2": [
           "./scripts/check.sh docs"
         ]
