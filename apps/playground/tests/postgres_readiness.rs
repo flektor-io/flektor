@@ -11,11 +11,9 @@ use std::{
     time::Duration,
 };
 use tokio::sync::Notify as SyncNotify;
-use tokio::task::JoinHandle as TaskJoinHandle;
 use tokio::task::yield_now as TaskYieldNow;
 use tokio::time::sleep as TimeSleep;
 use tokio::time::timeout as TimeTimeout;
-use tokio_util::sync::CancellationToken as SyncCancellationToken;
 
 use async_trait::async_trait;
 use flektor_contracts::domain::context::ExecutionContext;
@@ -27,23 +25,22 @@ use flektor_contracts::domain::workflow::{
     WorkflowRegistration, WorkflowRegistryRecord, WorkflowStatus,
 };
 use flektor_contracts::domain::{
-    context::{
-        DefinitionHash, ExecutionRef, InvocationId, NodeContext, ProductScope, TransitionId,
-    },
+    context::{ExecutionRef, NodeContext, ProductScope},
     error::CoreError,
-    node::{PromiseRef, WakeReason},
-    state::{Job, JobKind, JobNodeRef, NORMALIZED_SCHEMA_VERSION, PromiseToken, WakePayload},
+    node::PromiseRef,
+    state::PromiseToken,
 };
 use flektor_contracts::ports::{
     DurablePromisePort, EventDeliveryPolicy, EventEnvelope, EventIngressPort, EventIngressRequest,
     EventIngressScope, EventPort, ExecutionJournalStore, ExecutionWorkflowRegistryStore, JobQueue,
-    PublicationSink, PublishEventIntent, ResourceLifecycle, SchedulerAdapter, TimerPort,
+    PublicationSink, PublishEventIntent, SchedulerAdapter, TimerPort,
 };
 use flektor_host::host::HostBuilder;
 use flektor_host::host::{FlektorRuntime, QueueBundle, WorkflowSource};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobOutbox, PostgresMigrator, PostgresOptions, PostgresPromiseStore, PostgresScheduler,
-    PostgresStorage, PostgresStorageError, PostgresTimer, PostgresTls, PromiseEscrowKey, TlsMode,
+    PostgresJobOutbox, PostgresMigrator, PostgresOptions, PostgresPromiseStore,
+    PostgresScheduleDispatcher, PostgresScheduler, PostgresStorage, PostgresStorageError,
+    PostgresTimer, PostgresTls, PromiseEscrowKey, TlsMode,
 };
 use flektor_queue_kafka::{KafkaOptions, KafkaQueueBundle};
 use flektor_runtime::composition::internal::{
@@ -569,10 +566,7 @@ async fn connect_postgres_runtime(
     host_builder = host_builder
         .port("scheduler", scheduler_port)
         .expect("install PostgreSQL scheduler");
-    host_builder = host_builder.resource(Arc::new(PostgresScheduleDispatchResource::new(
-        scheduler,
-        kafka_bundle.job_queue.clone(),
-    )));
+    host_builder = host_builder.resource(Arc::new(PostgresScheduleDispatcher::new(scheduler)));
     if start_relay_with_host {
         host_builder = host_builder.resource(kafka_bundle.relay_resource());
     }
@@ -616,138 +610,6 @@ async fn connect_postgres_runtime(
     }
     runtime.serve().expect("serve restarted Runtime");
     (storage, kafka_bundle, runtime)
-}
-
-struct PostgresScheduleDispatchResource {
-    scheduler: PostgresScheduler,
-    queue: Arc<dyn JobQueue>,
-    cancellation: SyncCancellationToken,
-    task: Mutex<Option<TaskJoinHandle<()>>>,
-}
-
-impl PostgresScheduleDispatchResource {
-    fn new(scheduler: PostgresScheduler, queue: Arc<dyn JobQueue>) -> Self {
-        Self {
-            scheduler,
-            queue,
-            cancellation: SyncCancellationToken::new(),
-            task: Mutex::new(None),
-        }
-    }
-
-    async fn run(
-        scheduler: PostgresScheduler,
-        queue: Arc<dyn JobQueue>,
-        cancellation: SyncCancellationToken,
-    ) {
-        const HOLDER: &str = "postgres-readiness-restart-schedule-dispatcher";
-        loop {
-            tokio::select! {
-                () = cancellation.cancelled() => break,
-                () = TimeSleep(Duration::from_millis(20)) => {}
-            }
-            let context = NodeContext::new();
-            let leases = match scheduler
-                .claim_due(&context, HOLDER, Duration::from_secs(30), 64)
-                .await
-            {
-                Ok(leases) => leases,
-                Err(_) => continue,
-            };
-            for lease in leases {
-                let schedule_id = lease.schedule_id.clone();
-                let fencing_token = lease.fencing_token;
-                let request = lease.request;
-                let job = Job {
-                    schema_version: NORMALIZED_SCHEMA_VERSION,
-                    execution: request.execution,
-                    invocation_id: InvocationId::new(request.invocation_id)
-                        .expect("scheduled invocation id"),
-                    namespace: "local".into(),
-                    environment: "local".into(),
-                    enqueued_at: Some(context.now()),
-                    generation: 0,
-                    definition_hash: DefinitionHash::legacy_empty(),
-                    transition_id: TransitionId::new(schedule_id.clone())
-                        .expect("scheduled transition id"),
-                    node: JobNodeRef::named(request.node.id).expect("scheduled node id"),
-                    kind: JobKind::Wake {
-                        reason: WakeReason::Timer,
-                        payload: WakePayload {
-                            event: request.payload,
-                            ..WakePayload::default()
-                        },
-                    },
-                };
-                if queue.enqueue(&context, job).await.is_ok() {
-                    let _ = scheduler
-                        .complete(&schedule_id, HOLDER, fencing_token)
-                        .await;
-                } else {
-                    let _ = scheduler.release(&schedule_id, HOLDER, fencing_token).await;
-                }
-            }
-        }
-    }
-}
-
-#[async_trait]
-impl ResourceLifecycle for PostgresScheduleDispatchResource {
-    fn start(&self) -> Result<(), CoreError> {
-        let mut task = self.task.lock().map_err(|_| CoreError::Message {
-            message: "schedule dispatcher lock poisoned".into(),
-        })?;
-        if task.is_none() {
-            *task = Some(tokio::spawn(Self::run(
-                self.scheduler.clone(),
-                Arc::clone(&self.queue),
-                self.cancellation.child_token(),
-            )));
-        }
-        Ok(())
-    }
-
-    fn name(&self) -> &str {
-        "postgres-schedule-dispatcher"
-    }
-
-    fn quiesce(&self) {
-        self.cancellation.cancel();
-    }
-
-    async fn health(&self) -> Result<(), CoreError> {
-        let task = self.task.lock().map_err(|_| CoreError::Message {
-            message: "schedule dispatcher lock poisoned".into(),
-        })?;
-        if task.as_ref().is_some_and(TaskJoinHandle::is_finished) {
-            return Err(CoreError::Message {
-                message: "PostgreSQL schedule dispatcher stopped unexpectedly".into(),
-            });
-        }
-        Ok(())
-    }
-
-    async fn shutdown(&self, deadline: Duration) -> Result<(), CoreError> {
-        self.cancellation.cancel();
-        let task = self
-            .task
-            .lock()
-            .map_err(|_| CoreError::Message {
-                message: "schedule dispatcher lock poisoned".into(),
-            })?
-            .take();
-        if let Some(task) = task {
-            TimeTimeout(deadline, task)
-                .await
-                .map_err(|_| CoreError::Message {
-                    message: "schedule dispatcher shutdown timed out".into(),
-                })?
-                .map_err(|_| CoreError::Message {
-                    message: "schedule dispatcher task failed".into(),
-                })?;
-        }
-        Ok(())
-    }
 }
 
 fn postgres_workflow_registration(

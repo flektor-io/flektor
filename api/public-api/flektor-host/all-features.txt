@@ -14789,6 +14789,24 @@ impl core::marker::Unpin for flektor_host::storage_postgres_implementation::Post
 impl core::marker::UnsafeUnpin for flektor_host::storage_postgres_implementation::PostgresScheduleControlStore
 impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_implementation::PostgresScheduleControlStore
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresScheduleControlStore
+pub struct flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher
+impl flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher
+pub fn flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher::new(flektor_host::storage_postgres_implementation::PostgresScheduler) -> Self
+impl core::ops::drop::Drop for flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher
+pub fn flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher::drop(&mut self)
+impl flektor_contracts::ports::runtime::ResourceLifecycle for flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher
+pub fn flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher::health<'life0, 'async_trait>(&'life0 self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher::name(&self) -> &str
+pub fn flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher::quiesce(&self)
+pub fn flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher::shutdown<'life0, 'async_trait>(&'life0 self, core::time::Duration) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher::start(&self) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+impl !core::marker::Freeze for flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher
+impl core::marker::Send for flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher
+impl core::marker::Sync for flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher
+impl core::marker::Unpin for flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher
+impl core::marker::UnsafeUnpin for flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresScheduleDispatcher
 pub struct flektor_host::storage_postgres_implementation::PostgresScheduleLease
 pub flektor_host::storage_postgres_implementation::PostgresScheduleLease::fencing_token: u64
 pub flektor_host::storage_postgres_implementation::PostgresScheduleLease::lease_expires_at: chrono::datetime::DateTime<chrono::offset::utc::Utc>
@@ -14809,6 +14827,7 @@ pub struct flektor_host::storage_postgres_implementation::PostgresScheduler
 impl flektor_host::storage_postgres_implementation::PostgresScheduler
 pub async fn flektor_host::storage_postgres_implementation::PostgresScheduler::claim_due(&self, &flektor_contracts::domain::context::node::NodeContext, &str, core::time::Duration, usize) -> core::result::Result<alloc::vec::Vec<flektor_host::storage_postgres_implementation::PostgresScheduleLease>, flektor_contracts::domain::error::core::CoreError>
 pub async fn flektor_host::storage_postgres_implementation::PostgresScheduler::complete(&self, &str, &str, u64) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+pub async fn flektor_host::storage_postgres_implementation::PostgresScheduler::dispatch_due(&self, usize) -> core::result::Result<usize, flektor_contracts::domain::error::core::CoreError>
 pub fn flektor_host::storage_postgres_implementation::PostgresScheduler::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
 pub async fn flektor_host::storage_postgres_implementation::PostgresScheduler::release(&self, &str, &str, u64) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresScheduler

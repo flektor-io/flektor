@@ -122,6 +122,12 @@ the execution and state contracts; the package also provides `PostgresJobQueue`,
 `PostgresScheduler`, `PostgresTimer`, `PostgresMembership`, and `PostgresDurableActivationStore`.
 Other providers such as Redis, Kafka, and S3 remain separately configured integrations.
 
+`PostgresScheduler` only stores the wakes of delays, retries with a backoff, and timeouts.
+`PostgresScheduleDispatcher` resumes them: one transaction marks a due wake as fired and stores its
+job. The SDK PostgreSQL durability option installs both. A Host that composes its own adapters must
+install the dispatcher as a resource, with a clone of the scheduler that it installs as the
+`scheduler` port. Any Host with a dispatcher can resume the executions of a stopped one.
+
 A Host that waits for execution results opens one PostgreSQL connection outside its pool and listens
 on the channel `flektor_execution_terminal`. The notifications carry only a digest and are hints: the
 Host reads the execution before it returns a result, and it also checks once per second. When

@@ -9,14 +9,11 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use flektor_contracts::domain::context::{
-    DefinitionHash, ExecutionContext, ExecutionRef, InvocationId, NodeContext, ProductScope,
-    TransitionId,
+    ExecutionContext, ExecutionRef, NodeContext, ProductScope,
 };
 use flektor_contracts::domain::error::CoreError;
-use flektor_contracts::domain::node::{NodeDefinition, Operation, WakeReason};
-use flektor_contracts::domain::state::{
-    ExecutionView, Job, JobKind, JobNodeRef, NORMALIZED_SCHEMA_VERSION, WakePayload,
-};
+use flektor_contracts::domain::node::{NodeDefinition, Operation};
+use flektor_contracts::domain::state::ExecutionView;
 use flektor_contracts::domain::utils::Version;
 use flektor_contracts::domain::workflow::{
     DefinitionArtifact, DefinitionProvenance, Edge, Endpoint, EventKind, NodeStatus, Workflow,
@@ -25,12 +22,13 @@ use flektor_contracts::domain::workflow::{
 use flektor_contracts::ports::{
     EffectClass, EffectDeclaration, EngineMembershipConfig, EventDeliveryPolicy, EventEnvelope,
     EventIngressRequest, EventIngressScope, EventPort, ExecutionStore, JobQueue, LogRecord,
-    LogSink, ResourceLifecycle, RuntimeEvent, RuntimeEventSink, SchedulerAdapter, TimerPort,
+    LogSink, RuntimeEvent, RuntimeEventSink, SchedulerAdapter, TimerPort,
 };
 use flektor_host::host::{FlektorRuntime, HostBuilder, ObservabilityBundle, QueueBundle};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions, PostgresScheduler,
-    PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
+    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions,
+    PostgresScheduleDispatcher, PostgresScheduler, PostgresStorage, PostgresTimer, PostgresTls,
+    TlsMode,
 };
 use flektor_infrastructure_telemetry::{ExportProfile, OtlpOptions, TelemetryProfile};
 use flektor_plugin_sdk::{
@@ -47,7 +45,6 @@ use testcontainers_modules::postgres::Postgres;
 use testcontainers_modules::testcontainers::{ContainerAsync, runners::AsyncRunner};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::task::JoinHandle;
 use tokio::time::{sleep as TimeSleep, timeout as TimeTimeout};
 
 const OPERATOR_KIND: &str = "FLEKTOR.OPS_02_VOLUME:STEP";
@@ -192,10 +189,7 @@ impl RuntimeFixture {
             ))
             .queue_bundle(QueueBundle::new(queue.clone(), queue.clone()))
             .resource(Arc::new(storage.readiness_resource()))
-            .resource(Arc::new(PostgresScheduleDispatchResource::new(
-                scheduler.clone(),
-                job_queue,
-            )))
+            .resource(Arc::new(PostgresScheduleDispatcher::new(scheduler.clone())))
             .observability(Self::observability(&events, &logs))
             .port("events", Arc::clone(&broker) as Arc<dyn EventPort>)
             .expect("install PostgreSQL event port")
@@ -627,101 +621,6 @@ async fn wait_for_captured_terminal(
             .map(|event| event.event_type)
             .collect::<Vec<_>>();
         panic!("terminal event was not delivered for {scenario}; received {kinds:?}");
-    }
-}
-
-struct PostgresScheduleDispatchResource {
-    scheduler: PostgresScheduler,
-    queue: Arc<dyn JobQueue>,
-    task: Mutex<Option<JoinHandle<()>>>,
-}
-
-impl PostgresScheduleDispatchResource {
-    fn new(scheduler: PostgresScheduler, queue: Arc<dyn JobQueue>) -> Self {
-        Self {
-            scheduler,
-            queue,
-            task: Mutex::new(None),
-        }
-    }
-
-    async fn run(scheduler: PostgresScheduler, queue: Arc<dyn JobQueue>) {
-        const HOLDER: &str = "ops-02-telemetry-volume-scheduler";
-        loop {
-            TimeSleep(Duration::from_millis(10)).await;
-            let context = NodeContext::new();
-            let leases = match scheduler
-                .claim_due(&context, HOLDER, Duration::from_secs(30), 64)
-                .await
-            {
-                Ok(leases) => leases,
-                Err(_) => continue,
-            };
-            for lease in leases {
-                let schedule_id = lease.schedule_id.clone();
-                let fencing_token = lease.fencing_token;
-                let request = lease.request;
-                let job = Job {
-                    schema_version: NORMALIZED_SCHEMA_VERSION,
-                    execution: request.execution,
-                    invocation_id: InvocationId::new(request.invocation_id)
-                        .expect("scheduled invocation id"),
-                    namespace: "local".into(),
-                    environment: "local".into(),
-                    enqueued_at: Some(context.now()),
-                    generation: 0,
-                    definition_hash: DefinitionHash::legacy_empty(),
-                    transition_id: TransitionId::new(schedule_id.clone())
-                        .expect("scheduled transition id"),
-                    node: JobNodeRef::named(request.node.id).expect("scheduled node id"),
-                    kind: JobKind::Wake {
-                        reason: WakeReason::Timer,
-                        payload: WakePayload {
-                            event: request.payload,
-                            ..WakePayload::default()
-                        },
-                    },
-                };
-                if queue.enqueue(&context, job).await.is_ok() {
-                    let _ = scheduler
-                        .complete(&schedule_id, HOLDER, fencing_token)
-                        .await;
-                } else {
-                    let _ = scheduler.release(&schedule_id, HOLDER, fencing_token).await;
-                }
-            }
-        }
-    }
-}
-
-#[async_trait]
-impl ResourceLifecycle for PostgresScheduleDispatchResource {
-    fn start(&self) -> Result<(), CoreError> {
-        let mut task = self.task.lock().expect("schedule task lock");
-        if task.is_none() {
-            *task = Some(tokio::spawn(Self::run(
-                self.scheduler.clone(),
-                Arc::clone(&self.queue),
-            )));
-        }
-        Ok(())
-    }
-
-    fn name(&self) -> &str {
-        "ops-02-telemetry-volume-scheduler"
-    }
-
-    async fn health(&self) -> Result<(), CoreError> {
-        Ok(())
-    }
-
-    fn quiesce(&self) {}
-
-    async fn shutdown(&self, _deadline: Duration) -> Result<(), CoreError> {
-        if let Some(task) = self.task.lock().expect("schedule task lock").take() {
-            task.abort();
-        }
-        Ok(())
     }
 }
 

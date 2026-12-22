@@ -44,6 +44,8 @@ mod postgres_promises;
 mod postgres_quarantine;
 #[path = "postgres/postgres_schedule_control.rs"]
 mod postgres_schedule_control;
+#[path = "postgres/postgres_schedule_dispatch.rs"]
+mod postgres_schedule_dispatch;
 #[path = "postgres/postgres_scheduling.rs"]
 mod postgres_scheduling;
 #[path = "postgres/postgres_state_conformance.rs"]

@@ -369,6 +369,25 @@ async fn configured_postgres_host_migrates_and_recovers_interrupted_work() {
         .run(registration.workflow_id, json!({}))
         .await
         .expect("complete PostgreSQL durable workflow");
+    let delayed = host
+        .register(json!({
+            "apiVersion": "1.0.0",
+            "workflow": {"id": "postgres-host-options-delay", "entry": ["pause"]},
+            "nodes": [
+                {"id": "pause", "operation": "core.delay", "input": {"durationMs": 100}},
+                {"id": "finish", "operation": "core.end", "input": {"answer": 42}}
+            ],
+            "edges": [{"from": "pause", "to": "finish"}]
+        }))
+        .await
+        .expect("register PostgreSQL delay workflow");
+    let delayed = TimeTimeout(
+        Duration::from_secs(20),
+        host.run(delayed.workflow_id, json!({})),
+    )
+    .await
+    .expect("the durable Host resumes the delay")
+    .expect("complete PostgreSQL delay workflow");
     let workflow_id = register_recoverable_wait_workflow(
         &host,
         "postgres-host-options-recovery",
@@ -442,6 +461,7 @@ async fn configured_postgres_host_migrates_and_recovers_interrupted_work() {
     assert!(installed.pending_versions.is_empty());
     assert!(installed.checksums_valid);
     assert_eq!(result.status.as_str(), "succeeded");
+    assert_eq!(delayed.status.as_str(), "succeeded");
     assert_eq!(recovered.status.as_str(), "succeeded");
     assert_eq!(recovered.output, Some(json!({"answer": 42})));
     assert_eq!(continued.status.as_str(), "succeeded");

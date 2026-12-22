@@ -3,7 +3,7 @@
   "entries": [
     {
       "path": "apps/playground/tests/telemetry_volume.rs",
-      "count": 4,
+      "count": 3,
       "reason": "The telemetry integration matrix polls asynchronous Host delivery and PostgreSQL execution and schedule state; virtual Tokio time cannot advance the database clock or external transactions."
     },
     {
@@ -33,7 +33,7 @@
     },
     {
       "path": "apps/playground/tests/postgres_code_replay_restart.rs",
-      "count": 3,
+      "count": 2,
       "reason": "The Code replay scenario polls PostgreSQL-backed schedules and execution recovery against the database clock; virtual time cannot advance the external scheduler clock."
     },
     {
@@ -58,18 +58,13 @@
     },
     {
       "path": "apps/playground/tests/postgres_readiness.rs",
-      "count": 5,
+      "count": 4,
       "reason": "The service tests poll real PostgreSQL and Kafka state, and the timer dispatcher follows PostgreSQL's server clock. Tokio virtual time cannot advance those external services; short waits bound polling and do not model workflow time."
     },
     {
       "path": "apps/tests/cluster-tests/tests/cluster_harness.rs",
       "count": 3,
       "reason": "The capacity drain polls PostgreSQL-backed terminal and claim-release state, and its soak paces real-time load and samples across external services. Tokio virtual time cannot advance those service clocks or provide a valid wall-clock campaign measurement."
-    },
-    {
-      "path": "apps/tests/cluster-tests/src/bin/cluster_host_fixture.rs",
-      "count": 1,
-      "reason": "The fixture waits in real time while polling PostgreSQL-backed due schedule state; virtual time cannot advance the database scheduler clock."
     },
     {
       "path": "apps/playground/tests/postgres_s3_blob_recovery.rs",

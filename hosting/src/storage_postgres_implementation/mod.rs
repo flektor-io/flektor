@@ -84,7 +84,8 @@ pub use quarantine::{
 pub use queue::PostgresJobQueue;
 pub use schedule_control::PostgresScheduleControlStore;
 pub use scheduling::{
-    MAX_DUE_SCHEDULE_BATCH, PostgresScheduleLease, PostgresScheduler, PostgresTimer,
+    MAX_DUE_SCHEDULE_BATCH, PostgresScheduleDispatcher, PostgresScheduleLease, PostgresScheduler,
+    PostgresTimer,
 };
 pub use state::PostgresStateStore;
 pub use storage::{PostgresStorage, PostgresStorageResource};

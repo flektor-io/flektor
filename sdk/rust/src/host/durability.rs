@@ -22,7 +22,8 @@ use flektor_host::host::{PersistenceBundle, QueueBundle};
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::storage_postgres_implementation::{
     PostgresDurableActivationStore, PostgresJobQueue, PostgresMembership, PostgresOptions,
-    PostgresScheduler, PostgresStateStore, PostgresStorage, PostgresTimer,
+    PostgresScheduleDispatcher, PostgresScheduler, PostgresStateStore, PostgresStorage,
+    PostgresTimer,
 };
 
 /// Builds the storage and scheduling adapters selected by Host durability options.
@@ -90,8 +91,10 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                     .map_err(|_| DurabilityComposer::storage_error())?;
                 drop(default_secrets);
                 let job_queue = Arc::new(PostgresJobQueue::new(storage.clone()));
-                let scheduler: Arc<dyn SchedulerAdapter> =
-                    Arc::new(PostgresScheduler::new(storage.clone()));
+                let durable_scheduler = PostgresScheduler::new(storage.clone());
+                let schedule_dispatcher =
+                    Arc::new(PostgresScheduleDispatcher::new(durable_scheduler.clone()));
+                let scheduler: Arc<dyn SchedulerAdapter> = Arc::new(durable_scheduler);
                 let timer: Arc<dyn TimerPort> = Arc::new(PostgresTimer::new(storage.clone()));
                 let membership: Arc<dyn EngineMembershipPort> = Arc::new(
                     PostgresMembership::new(storage.clone(), EngineMembershipConfig::default())
@@ -109,7 +112,8 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                     .port("timer", timer)
                     .port("engine_membership", membership)
                     .port(DURABLE_ACTIVATION_PORT_NAME, activation)
-                    .resource(Arc::new(storage.readiness_resource()));
+                    .resource(Arc::new(storage.readiness_resource()))
+                    .resource(schedule_dispatcher);
                 Ok(Some(adapters))
             }
             #[cfg(not(all(feature = "postgres", not(target_arch = "wasm32"))))]

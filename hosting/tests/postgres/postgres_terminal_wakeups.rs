@@ -6,21 +6,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use flektor_contracts::domain::context::{
-    DefinitionHash, ExecutionRef, InvocationId, NodeContext, ProductScope, TransitionId,
-};
-use flektor_contracts::domain::node::WakeReason;
-use flektor_contracts::domain::state::{
-    FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot, Job, JobKind, JobNodeRef,
-    NORMALIZED_SCHEMA_VERSION, WakePayload,
-};
+use flektor_contracts::domain::context::{ExecutionRef, ProductScope};
+use flektor_contracts::domain::state::{FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot};
 use flektor_contracts::domain::utils::Version;
 use flektor_contracts::domain::workflow::{
     DefinitionArtifact, DefinitionProvenance, WorkflowDocument, WorkflowProgram,
     WorkflowRegistration,
 };
 use flektor_contracts::ports::{
-    AdminRole, EngineMembershipConfig, EngineMembershipPort, ExecutionJournalStore, JobQueue,
+    AdminRole, EngineMembershipConfig, EngineMembershipPort, ExecutionJournalStore,
     SchedulerAdapter, ScopeGrant, TerminalWakeId, TerminalWakeup, TimerPort,
 };
 use flektor_host::embedded_host::ScopedControlCredential;
@@ -30,8 +24,9 @@ use flektor_host::host::{
 use flektor_host::protocol_impl::control::ControlRequestContext;
 use flektor_host::protocol_impl::{ControlHost, EmbeddedControlHost, flektor_control_v1 as pb};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions, PostgresScheduler,
-    PostgresStateStore, PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
+    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions,
+    PostgresScheduleDispatcher, PostgresScheduler, PostgresStateStore, PostgresStorage,
+    PostgresTimer, PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use futures::StreamExt;
@@ -61,7 +56,7 @@ impl SecretHandleResolver for TestSecretResolver {
     }
 }
 
-async fn start_database() -> Option<(ContainerAsync<Postgres>, String)> {
+pub(crate) async fn start_database() -> Option<(ContainerAsync<Postgres>, String)> {
     if EnvVar("FLEKTOR_TEST_SERVICES").as_deref() != Ok("1") {
         eprintln!(
             "SKIP PostgreSQL terminal wake-up tests: set FLEKTOR_TEST_SERVICES=1 to run services"
@@ -95,7 +90,7 @@ async fn start_database() -> Option<(ContainerAsync<Postgres>, String)> {
 }
 
 /// Opens a storage with its own pool, as another process would.
-async fn connect(dsn: &str) -> PostgresStorage {
+pub(crate) async fn connect(dsn: &str) -> PostgresStorage {
     let options = PostgresOptions::new("postgres/test-dsn")
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
@@ -117,21 +112,33 @@ async fn next(hints: &mut BoxStream<'static, TerminalWakeup>) -> TerminalWakeup 
 }
 
 /// One Host over the shared database. Every Host can run the steps of any execution.
-struct SharedHost {
-    control: Arc<EmbeddedControlHost>,
+pub(crate) struct SharedHost {
+    pub(crate) control: Arc<EmbeddedControlHost>,
     token: String,
     /// Bounds concurrent starts, which contend for one quota row of the organization.
     starts: Semaphore,
 }
 
 impl SharedHost {
-    const SCOPE: [&'static str; 3] = ["wake", "terminal", "integration"];
+    pub(crate) const SCOPE: [&'static str; 3] = ["local", "terminal", "integration"];
 
+    /// Starts a Host that stores delays but never resumes them.
     async fn start(dsn: &str) -> Self {
+        Self::compose(dsn, HostBuilder::new().builtins_all(), false, Vec::new()).await
+    }
+
+    /// Starts a Host from `builder`. With `dispatches`, it also resumes stored delays.
+    pub(crate) async fn compose(
+        dsn: &str,
+        builder: HostBuilder,
+        dispatches: bool,
+        workflows: Vec<WorkflowRegistration>,
+    ) -> Self {
         let storage = Arc::new(connect(dsn).await);
         let queue = Arc::new(PostgresJobQueue::new(storage.as_ref().clone()));
         let state = Arc::new(PostgresStateStore::new(storage.as_ref().clone()));
-        let adapters = AdapterBundle::new()
+        let scheduler = PostgresScheduler::new(storage.as_ref().clone());
+        let mut adapters = AdapterBundle::new()
             .persistence(PersistenceBundle::new(storage.clone()).with_state_store(state))
             .queue(QueueBundle::new(queue.clone(), queue))
             .port(
@@ -150,12 +157,13 @@ impl SharedHost {
             )
             .port(
                 "scheduler",
-                Arc::new(PostgresScheduler::new(storage.as_ref().clone()))
-                    as Arc<dyn SchedulerAdapter>,
+                Arc::new(scheduler.clone()) as Arc<dyn SchedulerAdapter>,
             )
             .resource(Arc::new(storage.readiness_resource()));
-        let host = HostBuilder::new()
-            .builtins_all()
+        if dispatches {
+            adapters = adapters.resource(Arc::new(PostgresScheduleDispatcher::new(scheduler)));
+        }
+        let host = builder
             .adapters(adapters)
             .expect("compose durable Host")
             .build()
@@ -173,6 +181,13 @@ impl SharedHost {
             ))
             .await
             .expect("register idle workflow");
+        for workflow in workflows {
+            runtime
+                .register_workflow(workflow)
+                .await
+                .expect("register workflow");
+        }
+        runtime.serve().expect("start worker and resources");
         let token = "t".repeat(64);
         let control =
             EmbeddedControlHost::from_runtime(token.clone(), runtime).expect("embedded Host");
@@ -198,11 +213,18 @@ impl SharedHost {
     }
 
     fn registration(id: &str, operation: &str, input: &Value) -> WorkflowRegistration {
+        Self::node_registration(id, &json!({"operation": operation, "input": input}))
+    }
+
+    /// Registers a workflow with one node, whose fields come from `node`.
+    pub(crate) fn node_registration(id: &str, node: &Value) -> WorkflowRegistration {
+        let mut node = node.clone();
+        node["id"] = json!("only");
         let document = WorkflowDocument::from_json_str(
             &json!({
                 "api_version": "1.0.0",
                 "workflow": {"id": id, "entry": ["only"], "event_schema": {"type": "object"}},
-                "nodes": [{"id": "only", "operation": operation, "input": input}]
+                "nodes": [node]
             })
             .to_string(),
         )
@@ -240,7 +262,11 @@ impl SharedHost {
     }
 
     /// Starts an execution and waits for its result. Returns its status and when it arrived.
-    async fn run(&self, workflow: &str, execution_id: String) -> (String, DateTime<Utc>) {
+    pub(crate) async fn run(
+        &self,
+        workflow: &str,
+        execution_id: String,
+    ) -> (String, DateTime<Utc>) {
         let permit = self.starts.acquire().await.expect("start permit");
         let result = self.control.take_execution_result(
             self.context(),
@@ -287,39 +313,7 @@ impl SharedHost {
 /// Resumes every delayed execution. No Host does it, so idle executions wait for this call.
 async fn resume_idle(storage: &PostgresStorage) {
     let scheduler = PostgresScheduler::new(storage.clone());
-    let queue = PostgresJobQueue::new(storage.clone());
-    let context = NodeContext::new();
-    loop {
-        let leases = scheduler
-            .claim_due(&context, "measurement", Duration::from_secs(30), 64)
-            .await
-            .expect("claim due delays");
-        if leases.is_empty() {
-            return;
-        }
-        for lease in leases {
-            let job = Job {
-                schema_version: NORMALIZED_SCHEMA_VERSION,
-                execution: lease.request.execution,
-                invocation_id: InvocationId::new(lease.request.invocation_id).expect("invocation"),
-                namespace: SharedHost::SCOPE[1].into(),
-                environment: SharedHost::SCOPE[2].into(),
-                enqueued_at: Some(context.now()),
-                generation: 0,
-                definition_hash: DefinitionHash::legacy_empty(),
-                transition_id: TransitionId::new(lease.schedule_id).expect("transition"),
-                node: JobNodeRef::named(lease.request.node.id).expect("node"),
-                kind: JobKind::Wake {
-                    reason: WakeReason::Timer,
-                    payload: WakePayload {
-                        event: lease.request.payload,
-                        ..WakePayload::default()
-                    },
-                },
-            };
-            queue.enqueue(&context, job).await.expect("enqueue wake");
-        }
-    }
+    while scheduler.dispatch_due(256).await.expect("resume delays") > 0 {}
 }
 
 #[tokio::test]

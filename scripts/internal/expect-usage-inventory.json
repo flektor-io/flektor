@@ -356,10 +356,6 @@
       "expect": 2,
       "unwrap": 0
     },
-    "apps/tests/cluster-tests/src/bin/cluster_host_fixture.rs::run": {
-      "expect": 3,
-      "unwrap": 0
-    },
     "connectors/cache/provider/tests/promotion.rs::key_for_cluster_port": {
       "expect": 2,
       "unwrap": 0
