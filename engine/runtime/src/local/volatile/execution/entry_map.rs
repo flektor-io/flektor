@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 #[cfg(test)]
 use chrono::{DateTime, Utc};
 
+use super::super::retained_payload::RetainedViewSizes;
 use crate::domain::context::ExecutionRef;
 use crate::domain::state::ExecutionView;
 use crate::domain::state::NodeClaim;
@@ -18,6 +19,7 @@ type ExecutionShard = Mutex<BTreeMap<ExecutionRef, Arc<Mutex<ExecutionEntry>>>>;
 struct ExecutionEntry {
     view: Option<ExecutionView>,
     accounted_payload_bytes: usize,
+    accounted_sizes: Option<RetainedViewSizes>,
     removed: bool,
 }
 
@@ -27,6 +29,7 @@ struct ExecutionEntry {
 /// budget to exactly what was charged even when the view changed in place after the charge.
 pub(super) struct AccountedPayload<'a> {
     bytes: &'a mut usize,
+    sizes: &'a mut Option<RetainedViewSizes>,
 }
 
 impl AccountedPayload<'_> {
@@ -34,8 +37,18 @@ impl AccountedPayload<'_> {
         *self.bytes
     }
 
+    pub(super) fn sizes(&self) -> Option<RetainedViewSizes> {
+        *self.sizes
+    }
+
+    /// Charges a view whose field sizes are unknown; its next commit measures every field.
     pub(super) fn set(&mut self, bytes: usize) {
+        self.set_with_sizes(bytes, None);
+    }
+
+    pub(super) fn set_with_sizes(&mut self, bytes: usize, sizes: Option<RetainedViewSizes>) {
         *self.bytes = bytes;
+        *self.sizes = sizes;
     }
 }
 
@@ -68,6 +81,7 @@ impl ShardedExecutionViews {
                     Arc::new(Mutex::new(ExecutionEntry {
                         view: None,
                         accounted_payload_bytes: 0,
+                        accounted_sizes: None,
                         removed: false,
                     }))
                 },
@@ -106,12 +120,14 @@ impl ShardedExecutionViews {
             let ExecutionEntry {
                 view,
                 accounted_payload_bytes,
+                accounted_sizes,
                 ..
             } = &mut *entry;
             return Some(operation.take().expect("entry operation")(
                 view,
                 AccountedPayload {
                     bytes: accounted_payload_bytes,
+                    sizes: accounted_sizes,
                 },
             ));
         }

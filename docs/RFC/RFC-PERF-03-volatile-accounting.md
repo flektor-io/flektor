@@ -1,6 +1,6 @@
 # RFC PERF-03 · Account for changed payloads in the volatile journal
 
-**Proposed · Runtime local storage · First priority for large retained outputs**
+**Implemented · Runtime local storage · First priority for large retained outputs**
 
 ## Evidence
 
@@ -50,3 +50,29 @@ Hold the changed node fixed while growing unrelated input and previous outputs. 
 commits should stop revisiting unchanged fields and nodes. Report fallback frequency and
 separate job serialization. Reject on any byte mismatch, altered admission decision or
 leaked charge. Keep full recomputation as the rollback path.
+
+## Implementation and measurements
+
+Each volatile entry keeps the serialized sizes of its event, context, configuration, and node
+entries beside the charged total. A commit reuses the first three when the projection holds the same
+allocation, and adjusts the node sum only for the nodes named in the delta. Variables, state, KV
+state, and extension state are measured on every commit, because claims and pending gates change the
+stored state in place without charging it. A start, a restore, an arithmetic overflow, or a
+serialization failure drops the sizes, and the next commit measures the whole view. Debug builds
+compare every commit with the full writer, so the existing store, Runtime, and Host tests check each
+result byte for byte.
+
+Three alternating pairs per cell on the owner's M5 MacBook, against commit `abfbe070a`. The public
+Host cells use the `stateless_load` lane with 64 clients for 15 seconds under saturation; the B39
+cell uses `decision_load` with 160 nodes and 64 clients.
+
+| Workload | Throughput per second | p50 | p99 | CPU per execution |
+| --- | ---: | ---: | ---: | ---: |
+| Public Host, 40 nodes, 64 KiB per node | 59.2 → 175.5 (+196 %) | 1,131 ms → 371 ms | 1,371 ms → 398 ms | 31.2 ms → 20.9 ms |
+| Public Host, 10 nodes, 1 KiB per node | 889 → 915 (+3 %) | 71.0 ms → 68.9 ms | 77.8 ms → 74.2 ms | 4.36 ms → 4.21 ms |
+| B39, 160 nodes, small outputs | 6.23 → 6.15 (−1 %) | 10.1 s → 10.3 s | 14.4 s → 14.6 s | 882 ms → 946 ms |
+
+The change is adopted for large retained outputs. B39 pays about 1 % of its throughput in every
+pair, although its sequential store-commit stage falls from 90 ms to 64 ms at 320 nodes; the cause
+of that regression is not isolated. Peak RSS in the large cell rises about 9 % (1.26 GB to
+1.40 GB) while it completes three times as many executions.

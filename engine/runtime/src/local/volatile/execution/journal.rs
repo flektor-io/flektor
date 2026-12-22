@@ -1,6 +1,6 @@
 #[cfg(any(test, feature = "testing"))]
 use super::super::super::fault_injection::FaultBarrier;
-use super::super::retained_payload::{JobPayloadBytes, execution_payload_bytes};
+use super::super::retained_payload::{CommitSizes, JobPayloadBytes, execution_payload_bytes};
 use super::entry_map::AccountedPayload;
 use super::*;
 #[cfg(any(test, feature = "testing"))]
@@ -500,6 +500,7 @@ impl ExecutionJournalStore for VolatileExecutionStore {
             #[cfg(any(test, feature = "testing"))]
             let before_for_event = before.clone();
             let before = stored.take().ok_or(CoreError::ExecutionNotFound)?;
+            let commit_sizes = CommitSizes::before(accounted.sizes(), &before, &delta.projection);
             let view = match delta.materialize_owned_recoverable_move(before) {
                 Ok(view) => view,
                 Err((before, error)) => {
@@ -507,11 +508,11 @@ impl ExecutionJournalStore for VolatileExecutionStore {
                     return Err(error);
                 }
             };
-            let next_payload_bytes = execution_payload_bytes(&view);
+            let (next_payload_bytes, next_sizes) = commit_sizes.after(&view);
             *stored = Some(view.clone());
             self.retained_payloads
                 .replace(accounted.bytes(), next_payload_bytes);
-            accounted.set(next_payload_bytes);
+            accounted.set_with_sizes(next_payload_bytes, next_sizes);
             #[cfg(any(test, feature = "testing"))]
             {
                 let mut events = self.events.lock().unwrap_or_else(PoisonError::into_inner);
