@@ -24,6 +24,8 @@ use crate::storage_postgres_implementation::PostgresStorage;
 
 pub const MAX_POSTGRES_JOB_OUTBOX_BATCH: usize = MAX_JOB_DELIVERY_BATCH;
 pub const MAX_POSTGRES_JOB_OUTBOX_LEASE: Duration = Duration::from_secs(60);
+const MAX_TRANSITION_JOB_ROWS: usize = 128;
+const MAX_TRANSITION_JOB_BYTES: usize = 1024 * 1024;
 
 #[derive(Clone)]
 pub struct PostgresJobOutbox {
@@ -50,6 +52,77 @@ pub struct PostgresJobOutboxStats {
     pub unpublished_oldest_age_seconds: Option<u64>,
 }
 
+/// Jobs of one transition that a single statement stores.
+#[derive(Default)]
+struct TransitionJobBatch {
+    job_ids: Vec<String>,
+    item_indexes: Vec<i32>,
+    payloads: Vec<String>,
+    payload_bytes: usize,
+}
+
+impl TransitionJobBatch {
+    fn is_full_for(&self, payload: &str) -> bool {
+        !self.payloads.is_empty()
+            && (self.payloads.len() == MAX_TRANSITION_JOB_ROWS
+                || self.payload_bytes.saturating_add(payload.len()) > MAX_TRANSITION_JOB_BYTES)
+    }
+
+    fn push(&mut self, job_id: String, item_index: i32, payload: String) {
+        self.payload_bytes = self.payload_bytes.saturating_add(payload.len());
+        self.job_ids.push(job_id);
+        self.item_indexes.push(item_index);
+        self.payloads.push(payload);
+    }
+
+    fn clear(&mut self) {
+        self.job_ids.clear();
+        self.item_indexes.clear();
+        self.payloads.clear();
+        self.payload_bytes = 0;
+    }
+
+    /// Stores the jobs with the scope of `execution`, whose row the transition already holds.
+    async fn insert_on(
+        &self,
+        connection: &mut PgConnection,
+        execution: &ExecutionRef,
+        transition_id: &str,
+        created_at: DateTime<Utc>,
+    ) -> Result<(), CoreError> {
+        if self.payloads.is_empty() {
+            return Ok(());
+        }
+        sqlx::query(
+            "INSERT INTO flektor_internal_job_outbox
+             (job_id, execution_id, run_id, organization_id, project_id, environment,
+              transition_id, item_index, job_json, available_at, created_at)
+             SELECT items.job_id, executions.execution_id, executions.run_id,
+                    executions.organization_id, executions.project_id, executions.environment,
+                    $3, items.item_index, items.job_json::jsonb,
+                    LEAST($4, clock_timestamp()), $4
+             FROM flektor_executions AS executions
+             CROSS JOIN unnest($5::text[], $6::integer[], $7::text[])
+                 AS items(job_id, item_index, job_json)
+             WHERE executions.execution_id = $1 AND executions.run_id = $2
+             ON CONFLICT (job_id) DO NOTHING",
+        )
+        .bind(execution.execution_id.as_str())
+        .bind(execution.run_id.as_str())
+        .bind(transition_id)
+        .bind(created_at)
+        .bind(&self.job_ids)
+        .bind(&self.item_indexes)
+        .bind(&self.payloads)
+        .execute(connection)
+        .await
+        .map(|_| ())
+        .map_err(|_| PostgresJobOutbox::database_error())
+    }
+}
+
+/// One job outside a transition batch. A job without a delay is available at once: the client clock
+/// can be ahead of the server clock that decides which jobs are due.
 struct JobOutboxInsert<'a> {
     job_id: &'a str,
     scope: &'a ProductScope,
@@ -211,7 +284,8 @@ impl PostgresJobOutbox {
         let row = sqlx::query(
             "UPDATE flektor_internal_job_outbox
              SET available_at = CASE
-                     WHEN $4 OR attempts >= $3 THEN available_at ELSE $5 END,
+                     WHEN $4 OR attempts >= $3 THEN available_at
+                     WHEN $6 THEN LEAST($5, clock_timestamp()) ELSE $5 END,
                  quarantined_at = CASE
                      WHEN $4 OR attempts >= $3 THEN clock_timestamp() ELSE NULL END,
                  quarantine_reason = CASE
@@ -228,6 +302,7 @@ impl PostgresJobOutbox {
         .bind(i32::try_from(MAX_JOB_DELIVERY_ATTEMPTS).unwrap_or(i32::MAX))
         .bind(permanent_failure)
         .bind(available_at)
+        .bind(delay.is_zero())
         .fetch_optional(&mut *transaction)
         .await
         .map_err(|_| Self::database_error())?;
@@ -646,91 +721,34 @@ impl PostgresJobOutbox {
         if effects.jobs.is_empty() && effects.outbox.is_empty() {
             return Ok(());
         }
-        let scope = sqlx::query(
-            "SELECT organization_id, project_id, environment FROM flektor_executions
-             WHERE execution_id = $1 AND run_id = $2",
-        )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
-        .fetch_one(&mut *connection)
-        .await
-        .map_err(|_| Self::database_error())?;
-        let scope = ProductScope {
-            organization_id: scope
-                .try_get("organization_id")
-                .map_err(|_| Self::database_error())?,
-            project_id: scope
-                .try_get("project_id")
-                .map_err(|_| Self::database_error())?,
-            environment: scope
-                .try_get("environment")
-                .map_err(|_| Self::database_error())?,
-        };
-        let mut index = 0_usize;
-        for job in &effects.jobs {
-            Self::append_transition_job_on(
-                connection,
-                execution,
-                &scope,
+        let converted = effects
+            .outbox
+            .iter()
+            .map(|message| message.clone().into_job())
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut batch = TransitionJobBatch::default();
+        for (index, job) in effects.jobs.iter().chain(&converted).enumerate() {
+            let item_index = i32::try_from(index).map_err(|_| CoreError::ExecutionConflict)?;
+            let identity = serde_json::to_vec(&(
+                "transition-v1",
+                &execution.execution_id,
+                &execution.run_id,
                 transition_id,
-                index,
-                job,
-                created_at,
-            )
-            .await?;
-            index += 1;
+                item_index,
+            ))
+            .map_err(|_| Self::serialization_error())?;
+            let payload = serde_json::to_string(job).map_err(|_| Self::serialization_error())?;
+            if batch.is_full_for(&payload) {
+                batch
+                    .insert_on(connection, execution, transition_id, created_at)
+                    .await?;
+                batch.clear();
+            }
+            batch.push(Self::hashed_job_id(&identity), item_index, payload);
         }
-        for message in &effects.outbox {
-            let job = message.clone().into_job()?;
-            Self::append_transition_job_on(
-                connection,
-                execution,
-                &scope,
-                transition_id,
-                index,
-                &job,
-                created_at,
-            )
-            .await?;
-            index += 1;
-        }
-        Ok(())
-    }
-
-    async fn append_transition_job_on(
-        connection: &mut PgConnection,
-        execution: &ExecutionRef,
-        scope: &ProductScope,
-        transition_id: &str,
-        item_index: usize,
-        job: &Job,
-        created_at: DateTime<Utc>,
-    ) -> Result<(), CoreError> {
-        let index = i32::try_from(item_index).map_err(|_| CoreError::ExecutionConflict)?;
-        let identity = serde_json::to_vec(&(
-            "transition-v1",
-            &execution.execution_id,
-            &execution.run_id,
-            transition_id,
-            index,
-        ))
-        .map_err(|_| Self::serialization_error())?;
-        let job_id = Self::hashed_job_id(&identity);
-        let payload = PostgresStorage::encode(job)?;
-        Self::insert_on(
-            connection,
-            JobOutboxInsert {
-                job_id: &job_id,
-                scope,
-                execution,
-                transition_id,
-                item_index: index,
-                payload: &payload,
-                available_at: created_at,
-                created_at,
-            },
-        )
-        .await
+        batch
+            .insert_on(connection, execution, transition_id, created_at)
+            .await
     }
 
     async fn insert_on(
@@ -741,7 +759,8 @@ impl PostgresJobOutbox {
             "INSERT INTO flektor_internal_job_outbox
              (job_id, execution_id, run_id, organization_id, project_id, environment,
               transition_id, item_index, job_json, available_at, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+                     CASE WHEN $12 THEN LEAST($10, clock_timestamp()) ELSE $10 END, $11)
              ON CONFLICT (job_id) DO NOTHING",
         )
         .bind(row.job_id)
@@ -752,9 +771,10 @@ impl PostgresJobOutbox {
         .bind(&row.scope.environment)
         .bind(row.transition_id)
         .bind(row.item_index)
-        .bind(Json(row.payload.clone()))
+        .bind(Json(row.payload))
         .bind(row.available_at)
         .bind(row.created_at)
+        .bind(row.available_at <= row.created_at)
         .execute(&mut *connection)
         .await
         .map_err(|_| Self::database_error())?;

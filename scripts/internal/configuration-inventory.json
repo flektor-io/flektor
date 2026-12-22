@@ -10363,6 +10363,32 @@
       "owner": "hosting/src/storage_postgres_implementation/definition_cache.rs"
     },
     {
+      "id": "hosting/src/storage_postgres_implementation/job_outbox.rs::constant:MAX_TRANSITION_JOB_BYTES:0",
+      "path": "hosting/src/storage_postgres_implementation/job_outbox.rs",
+      "name": "MAX_TRANSITION_JOB_BYTES",
+      "value": "1024 * 1024",
+      "class": "A",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Bounds the job payloads that one insert statement of a transition carries; a larger job travels alone.",
+      "status": "reviewed",
+      "owner": "hosting/src/storage_postgres_implementation/job_outbox.rs"
+    },
+    {
+      "id": "hosting/src/storage_postgres_implementation/job_outbox.rs::constant:MAX_TRANSITION_JOB_ROWS:0",
+      "path": "hosting/src/storage_postgres_implementation/job_outbox.rs",
+      "name": "MAX_TRANSITION_JOB_ROWS",
+      "value": "128",
+      "class": "A",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Bounds the jobs that one insert statement of a transition stores.",
+      "status": "reviewed",
+      "owner": "hosting/src/storage_postgres_implementation/job_outbox.rs"
+    },
+    {
       "id": "hosting/src/storage_postgres_implementation/scheduling.rs::constant:SCHEDULE_CONTENTION_PAUSE:0",
       "path": "hosting/src/storage_postgres_implementation/scheduling.rs",
       "name": "SCHEDULE_CONTENTION_PAUSE",

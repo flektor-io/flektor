@@ -36,6 +36,8 @@ mod postgres_locks;
 mod postgres_measurements;
 #[path = "postgres/postgres_membership_clock.rs"]
 mod postgres_membership_clock;
+#[path = "postgres/postgres_outbox_batches.rs"]
+mod postgres_outbox_batches;
 #[path = "postgres/postgres_processed_row_sweep.rs"]
 mod postgres_processed_row_sweep;
 #[path = "postgres/postgres_promises.rs"]
