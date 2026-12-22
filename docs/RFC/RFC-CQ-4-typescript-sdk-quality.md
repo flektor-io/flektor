@@ -1,5 +1,13 @@
 # RFC CQ-4: TypeScript SDK quality
 
+**Current audit, 2026-12-22:** At `11fbb1b`, the worker frame encoder and shared queue remain in the
+client package, and the workspace check still includes declaration, package, architecture, unused
+code, and engine-backed conformance gates. `node scripts/check-sdk-facade-exports.mjs` passed for
+all three curated facades. The workspace TypeScript dependency is absent and local C storage is
+almost full, so no workspace install, build, packaged Host, or engine-backed conformance was run
+for this audit. Complete those gates against the final candidate before closing this RFC; the
+historical results below belong to their recorded revisions.
+
 **Status:** in progress. WP1 now uses generated protobuf message-init types through the RPC input
 boundary; the client typecheck and focused worker suites pass. The engine-backed conformance suite
 must be rerun after packaging artifacts for the final source commit. WP2 checks the curated SDK
