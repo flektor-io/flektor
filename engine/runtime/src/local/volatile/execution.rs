@@ -1,4 +1,6 @@
 use serde::Deserialize;
+#[cfg(test)]
+use std::array::from_fn as array_from_fn;
 
 #[cfg(any(test, feature = "testing"))]
 use super::super::fault_injection::FaultInjector;
@@ -84,8 +86,8 @@ impl StartAdmissionLockSamples {
 
     fn new() -> Self {
         Self {
-            wait_ns: std::array::from_fn(|_| AtomicU64::new(0)),
-            hold_ns: std::array::from_fn(|_| AtomicU64::new(0)),
+            wait_ns: array_from_fn(|_| AtomicU64::new(0)),
+            hold_ns: array_from_fn(|_| AtomicU64::new(0)),
         }
     }
 

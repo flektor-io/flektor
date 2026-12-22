@@ -1,12 +1,15 @@
 use futures::future::join_all as FutureJoinAll;
+use std::array::from_fn as array_from_fn;
 use std::collections::BTreeMap;
 use std::future::pending as FuturePending;
+use std::io::{Write, stdout};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::slice::from_ref as SliceFromRef;
 use std::sync::PoisonError;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread::scope as ThreadScope;
 use tokio::sync::oneshot::channel as SyncOneshotChannel;
+use tokio::task::{JoinSet, yield_now as TaskYieldNow};
 
 use super::node::VolatileNode;
 use super::retained_payload::execution_payload_bytes;
@@ -123,7 +126,7 @@ fn view() -> ExecutionView {
 #[ignore = "manual PERF-15 start admission lock distribution benchmark"]
 async fn report_volatile_start_admission_lock_distributions() {
     fn buckets(values: &[AtomicU64; 11]) -> [u64; 11] {
-        std::array::from_fn(|index| values[index].load(Ordering::Relaxed))
+        array_from_fn(|index| values[index].load(Ordering::Relaxed))
     }
 
     let fingerprint =
@@ -145,7 +148,7 @@ async fn report_volatile_start_admission_lock_distributions() {
                         );
                         view
                     };
-                    let mut starts = tokio::task::JoinSet::new();
+                    let mut starts = JoinSet::new();
 
                     for index in 0..request_count {
                         let group = index / 2;
@@ -187,9 +190,7 @@ async fn report_volatile_start_admission_lock_distributions() {
                     while starts.join_next().await.is_some() {}
                     let wait = buckets(&store.start_admission_lock_samples.wait_ns);
                     let hold = buckets(&store.start_admission_lock_samples.hold_ns);
-                    println!(
-                        "pattern={pattern} clients={clients} payload_bytes={payload_bytes} initial_jobs={initial_jobs} wait_ns={wait:?} hold_ns={hold:?}"
-                    );
+                    writeln!(stdout().lock(), "pattern={pattern} clients={clients} payload_bytes={payload_bytes} initial_jobs={initial_jobs} wait_ns={wait:?} hold_ns={hold:?}").expect("write the benchmark row");
                 }
             }
         }
@@ -625,7 +626,7 @@ async fn concurrent_duplicate_starts_count_wasted_view_premeasurement() {
             .expect("event object"),
     );
     let expected_wasted_bytes = execution_payload_bytes(&large_view);
-    let mut starts = tokio::task::JoinSet::new();
+    let mut starts = JoinSet::new();
 
     for label in ["first-start", "second-start"] {
         let store = store.clone();
@@ -640,8 +641,8 @@ async fn concurrent_duplicate_starts_count_wasted_view_premeasurement() {
                 .expect("start request")
         });
     }
-    tokio::task::yield_now().await;
-    tokio::task::yield_now().await;
+    TaskYieldNow().await;
+    TaskYieldNow().await;
 
     let filling = queue
         .receive_batch(&context(), 1)
