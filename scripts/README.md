@@ -63,6 +63,12 @@ contains them.
 
 ## Validation
 
+`python3 scripts/internal/check_first_release_scope.py --availability-json` derives a per-artifact
+view from the checked first-release scope, manifests, and target inventory. `scope` records planned,
+deferred, or excluded selection; `availability` remains `unknown` and digest and evidence remain
+null because this command does not verify publication receipts. The output does not establish that
+an artifact was built, validated, or published.
+
 | Command | Use |
 | --- | --- |
 | `./scripts/check.sh` | Complete stable workspace validation |

@@ -14,6 +14,10 @@ workflow-based guides below are for a later release when GitHub Actions is avail
 
 Run `python3 scripts/internal/check_first_release_scope.py --json` before freezing a candidate.
 The checked scope below reconciles the registry allowlist, native inventory and plugin catalog.
+For a per-artifact view, use `python3 scripts/internal/check_first_release_scope.py --availability-json`;
+its scope labels are planned selections, and availability remains unknown until independent
+publication evidence is verified. See the [reconciliation](../RFC/RFC-RELEASE-01-version-availability.md#initial-reconciliation-at-52df2b4)
+for the currently identified resolver mismatch and evidence gaps.
 The same six targets apply to CLI, Host and npm runtimes. Intel macOS and Windows ARM64
 remain outside local support. Each target needs an independent Bun consumer check first
 and a separate Node.js check. A mixed build counts for neither standalone installation.

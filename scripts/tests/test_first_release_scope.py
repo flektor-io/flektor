@@ -5,12 +5,45 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from check_first_release_scope import ReleaseScopeChecker, cargo_rows, check_archives, expected_archives, runtime_manifests
+from check_first_release_scope import (
+    ReleaseScopeChecker,
+    availability_inventory,
+    cargo_rows,
+    check_archives,
+    expected_archives,
+    runtime_manifests,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 class FirstReleaseScopeTests(unittest.TestCase):
+    def test_availability_distinguishes_scope_from_observed_publication(self) -> None:
+        checker = ReleaseScopeChecker(ROOT)
+        self.assertEqual(checker.check(), [])
+        host = checker._read_json("sdk/metadata/inventory/native-host-support.json")
+        self.assertIsNotNone(host)
+        report = availability_inventory(checker.inventory, host, cargo_rows(ROOT))
+        self.assertEqual(report, availability_inventory(checker.inventory, host, cargo_rows(ROOT)))
+        artifacts = report["artifacts"]
+        self.assertEqual(sum(row["scope"] == "planned" for row in artifacts), 193)
+        self.assertEqual(sum(row["scope"] == "deferred" for row in artifacts), 6)
+        self.assertEqual(sum(row["scope"] == "excluded" for row in artifacts), 2)
+        self.assertTrue(all(row["availability"] == "unknown" for row in artifacts))
+        self.assertTrue(all(row["digest"] is None and row["evidence"] is None for row in artifacts))
+        identities = [(row["kind"], row["name"], row["target"]) for row in artifacts]
+        self.assertEqual(len(identities), len(set(identities)))
+        npm = [row for row in artifacts if row["kind"] == "npm"]
+        self.assertIsNone(next(row["target"] for row in npm if row["name"] == "@flektor-io/sdk"))
+        self.assertEqual(
+            {row["target"] for row in npm if row["target"] is not None},
+            set(checker.inventory["hostTargets"]),
+        )
+        self.assertEqual(
+            {row["target"] for row in artifacts if row["scope"] == "excluded"},
+            {"x86_64-apple-darwin", "aarch64-pc-windows-msvc"},
+        )
+
     def test_public_inventory_is_exact_for_both_staging_layouts(self) -> None:
         checker = ReleaseScopeChecker(ROOT)
         self.assertEqual(checker.check(), [])

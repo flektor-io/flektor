@@ -277,6 +277,47 @@ def expected_archives(inventory: dict[str, Any]) -> dict[str, set[str]]:
     }
 
 
+def availability_inventory(
+    inventory: dict[str, Any], host: dict[str, Any], cargo: list[str]
+) -> dict[str, Any]:
+    """Describe declared scope without inferring availability from source or filenames."""
+    records: list[dict[str, Any]] = []
+
+    def add(kind: str, name: str, version: str, target: str | None, scope: str) -> None:
+        records.append({
+            "kind": kind,
+            "name": name,
+            "version": version,
+            "target": target,
+            "scope": scope,
+            "availability": "unknown",
+            "digest": None,
+            "evidence": None,
+        })
+
+    version = inventory["version"]
+    targets = {row["npmPackage"]: row["triple"] for row in host["targets"]
+               if row.get("release", True)}
+    for name in inventory["npm"]:
+        add("npm", name, version, targets.get(name), "planned")
+    for row in cargo:
+        name, _manifest, package_version = row.split("\t")
+        add("cargo", name, package_version, None,
+            "planned" if name in inventory["cargo"] else "deferred")
+    for target in inventory["cliTargets"]:
+        add("cli", inventory["cli"][0], version, target, "planned")
+    for target in inventory["hostTargets"]:
+        add("native-host", "flektor-native-host", version, target, "planned")
+    for name, package_version, target in inventory["connectorVariants"]:
+        add("connector", name, package_version, target, "planned")
+        add("connector-sbom", name, package_version, target, "planned")
+    for row in host["targets"]:
+        if row.get("release", True) is False:
+            add("native-host", "flektor-native-host", version, row["triple"], "excluded")
+    records.sort(key=lambda row: (row["kind"], row["name"], row["target"] or ""))
+    return {"schemaVersion": 1, "candidate": version, "artifacts": records}
+
+
 def check_archives(inventory: dict[str, Any], root: Path, *, flat: bool) -> list[str]:
     """Compare exact public filenames before signing. Metadata is verified separately."""
     errors = []
@@ -347,6 +388,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--json", action="store_true")
+    mode.add_argument("--availability-json", action="store_true", help="show declared scope and unverified availability")
     mode.add_argument("--stage-cargo", action="store_true")
     mode.add_argument("--runtime-manifests", action="store_true")
     mode.add_argument("--published-cargo", metavar="TAG")
@@ -371,6 +413,15 @@ def main() -> int:
         return 1
     if args.json:
         print(json.dumps(checker.inventory, indent=2, sort_keys=True))
+        return 0
+    if args.availability_json:
+        host = checker._read_json("sdk/metadata/inventory/native-host-support.json")
+        if host is None:
+            for error in checker.errors:
+                print(f"ERROR: {error}", file=sys.stderr)
+            return 1
+        print(json.dumps(availability_inventory(checker.inventory, host, cargo_rows(root)),
+                         indent=2, sort_keys=True))
         return 0
     print("PASS: documented first-release scope matches release manifests")
     print("PASS: user guides do not announce deferred capabilities")

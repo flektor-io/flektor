@@ -286,6 +286,31 @@ fn adapter_project() -> ComponentProject {
 }
 
 #[test]
+fn resolver_rejects_candidate_engine_before_required_major_version() {
+    // Arrange
+    let directory = tempdir().expect("temporary consent store");
+    let project = component_project();
+    let index = verified_index();
+    let consent_store = PluginConsentStore::new(directory.path());
+
+    // Act
+    let result = ComponentResolver::resolve(
+        &project,
+        &[TARGET.into()],
+        &[index],
+        &consent_store,
+        "0.1.0",
+        "1.0.0",
+    );
+
+    // Assert
+    assert!(matches!(
+        result,
+        Err(PluginError::PackageUnavailable { .. })
+    ));
+}
+
+#[test]
 fn resolver_selects_a_version_satisfying_all_transitive_constraints() {
     // Arrange
     let directory = tempdir().expect("temporary consent store");
