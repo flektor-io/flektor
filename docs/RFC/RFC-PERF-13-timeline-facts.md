@@ -1,6 +1,6 @@
 # RFC PERF-13 · Derive planner facts from history once
 
-**Proposed · Core and Runtime · Both modes · [Shared measurement and rollout plan](RFC-PERF-second-round.md)**
+**Steps 1 and 2 implemented · Core and Runtime · Both modes · [Shared measurement and rollout plan](RFC-PERF-second-round.md)**
 
 ## Evidence and cost model
 
@@ -36,3 +36,30 @@ four collections, ordered jobs and replay after each generated append, including
 choices, skipped nodes, timeouts and reruns. Require four scans or fewer after step 1 and
 one after step 2. For step 3 require work proportional to appended history on hits, report
 misses and retained bytes, and keep the single pass if caching loses under short runs.
+
+## Implementation record
+
+`TimelineFacts` in `engine/core/src/application/plan/timeline_facts.rs` reads weighted choices,
+failure routes, timeouts, and errors in one forward pass. `Planner::resume_from_timeline` builds a
+planner from that pass, and both the reducer and `Engine::new_planner_for_view` use it. The reducer
+goes from five passes per completion to one, and the other planner setups from four to one. The
+public accessors keep their signatures. Step 3, an execution-local projection, is not started: the
+remaining cost of one pass has not been measured.
+
+| Field | Record |
+| --- | --- |
+| Decision | Adopted. CPU falls in long workflows and no workload regresses beyond noise |
+| Reproduction | macOS 27, Apple M5 Pro, commit `84954b416` against the candidate built from it; B39 lane `decision_stages`, 10 KiB responses, 30 samples, three pairs in alternating order; public lane `stateless_load`, 10 nodes, 1 KiB, three rounds in each order |
+| Correctness | A property test compares the pass with four separate scans over random histories with repeated nodes, malformed leaves, later entries without an error, and timeouts; 2,167 Core and Runtime tests pass |
+| Performance | See the table. The public lane stays within ±3 % and the sign follows the run order |
+| Deployment | No persisted or wire change. Revert the commit to roll back |
+
+| Nodes | CPU per execution | p50 | Allocated |
+| ---: | ---: | ---: | ---: |
+| 40 | 81.8 → 80.4 ms (−1.7 %) | 69.8 → 69.6 ms | 110.8 → 110.8 MB |
+| 80 | 179.0 → 174.8 ms (−2.4 %) | 142.5 → 140.9 ms | 251.9 → 251.8 MB |
+| 160 | 384.9 → 375.7 ms (−2.4 %) | 301.7 → 300.8 ms | 627.5 → 627.2 MB |
+| 320 | 894.0 → 862.2 ms (−3.6 %) | 603.8 → 605.1 ms | 1,697.6 → 1,697.7 MB |
+
+These runs also include the assignment cleanup of [PERF-14](RFC-PERF-14-planner-inputs.md). The two
+effects were not separated. Three pairs are fewer than the five that the shared protocol asks for.

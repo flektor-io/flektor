@@ -1,6 +1,6 @@
 # RFC PERF-14 · Prepare graph inputs once per reduction
 
-**Proposed · Runtime and Core · Both modes · [Shared measurement and rollout plan](RFC-PERF-second-round.md)**
+**Partial · Duplicate assignments removed · Runtime and Core · Both modes · [Shared measurement and rollout plan](RFC-PERF-second-round.md)**
 
 ## Evidence and cost model
 
@@ -34,3 +34,17 @@ Compare read-only expressions, repeated writes, command overrides, retries and f
 memoization. Require one preparation of each view-derived option and identical deltas,
 errors and resolver results. Report bytes allocated, CPU and post-drain memory. Keep the
 assignment cleanup independently if borrowing changes API shape or extends lifetimes.
+
+## Implementation record
+
+`CompletionOutcome::apply` is now the only place that fills the view-derived options of a reduction.
+`command_planner_options`, which filled the same values first, is gone. The planner moves variables,
+configuration, and execution metadata out of its options instead of keeping a second copy that
+nothing read. The reducer no longer copies variables into the options, because
+`restore_sharing_outputs` replaces them before the first use. One reduction now copies variables
+once and configuration once.
+
+Event and context are still copied for each planner, because `PlanState` stores them as owned JSON
+values. Sharing them is open and needs a workload with large inputs. The measurements are in
+[PERF-13](RFC-PERF-13-timeline-facts.md); that workload has small variables and configuration, so
+it does not show the effect of this cleanup.

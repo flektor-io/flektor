@@ -49,22 +49,18 @@ impl CompletionOutcome {
     pub(crate) fn apply(
         self,
         current: &ExecutionView,
-        compiled: &PlannedWorkflow,
+        compiled: &Arc<PlannedWorkflow>,
         mut planner_options: planner::Options,
     ) -> Result<PureTransition, CoreError> {
-        planner_options.variables.clone_from(&(*current.variables));
         planner_options.config.clone_from(current.config.as_ref());
         planner_options.execution = current.metadata.clone();
-        planner_options.failure_route_choices =
-            planner::failure_route_choices_from_timeline(&current.timeline);
-        let mut current_planner = planner::Planner::new_with_compiled(
-            Arc::new(compiled.clone()),
+        let mut current_planner = planner::Planner::resume_from_timeline(
+            compiled,
             current.event.as_ref().clone(),
             current.context.as_ref().clone(),
             planner_options,
+            &current.timeline,
         )?;
-        current_planner.restore_timeline_errors(&current.timeline);
-        current_planner.restore_timed_out_nodes(&current.timeline);
 
         let restore_started = MonotonicInstant::now();
         current_planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());

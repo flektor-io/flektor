@@ -11,7 +11,7 @@ use crate::domain::node::{
 };
 use crate::domain::runtime::SecretMode;
 use crate::domain::state::NodeCacheRecord;
-use crate::domain::state::SagaOp;
+use crate::domain::state::{SagaOp, TimelineEntry};
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::graph::ReadinessGraph;
 use crate::domain::workflow::{
@@ -24,6 +24,7 @@ use crate::expressions::{
 use crate::plan::compiler::WorkflowCompiler;
 use crate::plan::node_outputs::NodeOutputs;
 use crate::plan::plan_state::{PlanState, PlannerIndex};
+use crate::plan::timeline_facts::TimelineFacts;
 use crate::plan::types::{
     CompiledWorkflow, Node, Options, PlanGraph, PlannerResolutionError, ScheduledNode,
 };
@@ -131,9 +132,24 @@ impl Planner {
         Self::from_compiled(&compiled, event, context, options)
     }
 
+    /// Builds the planner of an execution that already has history. The recorded choices, timeouts,
+    /// and errors come from one pass over `timeline` and replace those of `options`.
+    #[doc(hidden)]
+    pub fn resume_from_timeline(
+        compiled: &Arc<CompiledWorkflow>,
+        event: JsonMap,
+        context: JsonMap,
+        mut options: Options,
+        timeline: &[TimelineEntry],
+    ) -> Result<Self, CoreError> {
+        let errors = TimelineFacts::from_timeline(timeline).restore_into(&mut options);
+        let mut planner = Self::from_compiled(compiled, event, context, options)?;
+        planner.state.errors = errors;
+        Ok(planner)
+    }
+
     pub fn set_execution_context(&mut self, execution: ExecutionContext) {
-        self.state.execution = execution.clone();
-        self.state.options.execution = execution;
+        self.state.execution = execution;
     }
 
     /// Makes one completed node's journaled cache metadata available to later expressions.
@@ -152,14 +168,13 @@ impl Planner {
             .execution
             .metadata
             .insert(NODE_CACHE_METADATA_KEY.into(), Value::Object(cache));
-        self.state.options.execution = self.state.execution.clone();
     }
 
     fn from_compiled(
         compiled: &Arc<CompiledWorkflow>,
         event: JsonMap,
         context: JsonMap,
-        options: Options,
+        mut options: Options,
     ) -> Result<Self, CoreError> {
         let graph = compiled.graph();
         let node_count = graph.nodes.len();
@@ -175,12 +190,12 @@ impl Planner {
                 errors: HashMap::new(),
                 event: Value::Object(event),
                 context: Value::Object(context),
-                variables: options.variables.clone(),
-                config: options.config.clone(),
+                variables: take(&mut options.variables),
+                config: take(&mut options.config),
                 consts: compiled_document.resolved_consts().shared_map(),
                 skip_reasons: HashMap::new(),
                 skipped_events: Vec::new(),
-                execution: options.execution.clone(),
+                execution: take(&mut options.execution),
                 started: false,
                 completed_order: Vec::new(),
                 saga_ops: SmallVec::new(),

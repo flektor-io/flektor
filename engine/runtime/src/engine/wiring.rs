@@ -1399,18 +1399,14 @@ impl Engine {
         options.extensions_state = view.extensions_state.clone();
         options.config.clone_from(view.config.as_ref());
         options.execution = view.metadata.clone();
-        options.weighted_choices = planner::weighted_choices_from_timeline(&view.timeline);
-        options.failure_route_choices =
-            planner::failure_route_choices_from_timeline(&view.timeline);
         let planner_started = self.execution_platform.monotonic_now();
-        let mut planner = Planner::new_with_compiled(
-            compiled,
+        let mut planner = Planner::resume_from_timeline(
+            &compiled,
             view.event.as_ref().clone(),
             view.context.as_ref().clone(),
             options,
+            &view.timeline,
         )?;
-        planner.restore_timeline_errors(&view.timeline);
-        planner.restore_timed_out_nodes(&view.timeline);
         Metrics::planner_observed(planner_started.elapsed());
         planner.restore_skip_reasons(view.nodes.iter().filter_map(|(name, node)| {
             (node.status == NodeStatus::Skipped)

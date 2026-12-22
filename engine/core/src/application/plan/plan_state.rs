@@ -12,6 +12,7 @@ use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus}
 use crate::expressions::{Env, StatusLookup};
 use crate::plan::Planner;
 use crate::plan::node_outputs::NodeOutputs;
+use crate::plan::timeline_facts::TimelineFacts;
 use crate::plan::types::{NodeId, Options, StatusCounts};
 use serde_json::Value;
 use smallvec::SmallVec;
@@ -285,14 +286,9 @@ impl Planner {
             let Some(error) = entry.error.as_ref() else {
                 continue;
             };
-            self.state.errors.insert(
-                entry.node_id.clone(),
-                Value::Object(JsonMap::from_iter([
-                    ("code".into(), Value::String(error.code.as_str().into())),
-                    ("details".into(), Value::Object(error.details.clone())),
-                    ("attempt".into(), Value::from(error.attempt)),
-                ])),
-            );
+            self.state
+                .errors
+                .insert(entry.node_id.clone(), TimelineFacts::error_value(error));
         }
     }
 

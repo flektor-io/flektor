@@ -122,7 +122,7 @@ fn reduce_completion(
     mut command: CompletionCommand,
 ) -> Result<ReducedTransition, CoreError> {
     let node_id = command.job.node.id.to_string();
-    let planner_options = command_planner_options(state, &command);
+    let planner_options = state.planner_options.clone();
     let function_resolver = Arc::clone(&planner_options.function_resolver);
     let mut pure = CompletionOutcome {
         node_id: node_id.clone(),
@@ -370,17 +370,6 @@ fn project_timeline_entries(
         warning,
         projected_total: current_entries.saturating_add(append_entries),
     }
-}
-
-fn command_planner_options(state: &ExecutionState, command: &CompletionCommand) -> plan::Options {
-    let mut options = state.planner_options.clone();
-    options.variables.clone_from(&(*state.view.variables));
-    options.config.clone_from(state.view.config.as_ref());
-    options.execution = state.view.metadata.clone();
-    options.weighted_choices = plan::weighted_choices_from_timeline(&state.view.timeline);
-    options.failure_route_choices = plan::failure_route_choices_from_timeline(&state.view.timeline);
-    let _ = command;
-    options
 }
 
 #[cfg(test)]
