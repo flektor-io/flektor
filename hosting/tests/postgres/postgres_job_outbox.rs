@@ -22,6 +22,7 @@ use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use sqlx::Row;
 use testcontainers_modules::postgres::Postgres;
 use tokio::sync::Barrier;
+use tokio::task::yield_now;
 
 struct TestSecretResolver {
     dsn: String,
@@ -755,13 +756,22 @@ async fn postgres_job_queue_quarantines_poison_and_bounds_crash_redelivery() {
         .await
         .expect("enqueue retry-cap job");
     for _ in 0..MAX_JOB_DELIVERY_ATTEMPTS {
-        let delivery = queue
-            .receive_batch(&context, 1)
-            .await
-            .expect("receive bounded retry")
-            .into_iter()
-            .next()
-            .expect("job is claimable until its final attempt");
+        // The retry time comes from the client clock and PostgreSQL compares it with its own, so a
+        // server clock that is slightly behind makes the job claimable a moment later.
+        let delivery = TimeTimeout(Duration::from_secs(5), async {
+            loop {
+                let received = queue
+                    .receive_batch(&context, 1)
+                    .await
+                    .expect("receive bounded retry");
+                if let Some(delivery) = received.into_iter().next() {
+                    return delivery;
+                }
+                yield_now().await;
+            }
+        })
+        .await
+        .expect("job is claimable until its final attempt");
         delivery
             .control
             .retry(
