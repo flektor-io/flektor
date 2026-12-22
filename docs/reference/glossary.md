@@ -9,7 +9,7 @@ and the [repository structure map](../../ARCHITECTURE.md).
 | Term | Meaning |
 |---|---|
 | **Engine** | The normative Rust implementation that validates and plans workflow definitions and coordinates their execution semantics. |
-| **Core** | The private engine and runtime implementation as a whole. Core owns workflow semantics, durable state transitions, journals, replay, scheduling, and activation. It is not a separately published crate. |
+| **Core** | The `flektor-core` package, which owns workflow validation, planning, expressions, and host-free interpretation. Runtime owns durable transitions, journals, replay, scheduling, and activation. |
 | **Runtime** | The engine component that advances durable executions, coordinates persistence and effects through ports, and schedules work. A runtime is not a Host or a separate process by definition. |
 | **Host** | The in-process lifecycle and composition boundary that configures the engine/runtime with storage, queues, providers, authentication, egress, and deployment policy. A Host can serve local or remote SDK clients. |
 | **Worker** | A client that receives an admitted activation from a Host, runs the assigned handler, and reports its result. A Worker does not own durable workflow semantics or persisted state. |
@@ -29,7 +29,7 @@ and the [repository structure map](../../ARCHITECTURE.md).
 | **Provider** | A concrete Host-side implementation that performs external I/O for a connector or other integration. Provider configuration and credentials belong to the Host composition. |
 | **Plugin** | A package conforming to the neutral plugin API and package lifecycle, including verification and installation metadata. Do not use *plugin* as a synonym for connector or workflow extension. |
 | **Adapter** | A concrete implementation of a Core port or integration contract, composed by a Host to supply infrastructure behavior. |
-| **Port** | A typed boundary owned by Core through which infrastructure or integration behavior is supplied. Ports describe the contract; adapters and providers implement it. |
+| **Port** | A typed boundary through which infrastructure or integration behavior is supplied. Canonical domain and infrastructure ports are owned by Contracts; adapters and providers implement them. |
 | **Artifact** | A distributable package file, in the workflow extension seam, opaque bytes registered and executed by an owning module. Use *package artifact* or *workflow artifact* when the context is not clear. |
 | **Owner key** | A private registry key that identifies the workflow module responsible for validating and executing an opaque workflow artifact. It is not part of the public `WorkflowRef`. |
 
@@ -54,7 +54,7 @@ package paths are recorded there.
 | `hosting` | In-process Host lifecycle composition, egress, and provider support. |
 | `transport` | Authenticated engine transport and worker streams. |
 | `infrastructure` | Concrete storage, secrets, audit, and telemetry implementations. |
-| `sdk_rust` | The public Rust SDK facade assembled from private owner packages. |
+| `sdk_rust` | The public Rust SDK facade, compiled as a Cargo package with dependencies on the owner packages. |
 | `repository_tools` | Build, generation, validation, and release tooling. |
 
 Use the specific layer name when discussing package ownership. Do not call the Host *the runtime*,

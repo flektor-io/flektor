@@ -1,28 +1,19 @@
 # Telemetry exporters
 
-This private infrastructure crate supplies optional Rust SDK sinks for stdout JSON and OTLP/HTTP
-JSON. The package is embedded into the published `flektor-sdk` by the SDK assembler.
+This private workspace package implements optional stdout JSON and OTLP/HTTP JSON sinks against
+the ports owned by `flektor-contracts`. Its `telemetry-stdout` and `telemetry-otlp` features are
+disabled by default. The package is a separate Cargo dependency; it is not assembled into the
+Rust SDK. The loopback application composes OTLP export in
+[`apps/loopback/src/otlp.rs`](../../apps/loopback/src/otlp.rs).
 
-The `telemetry-stdout` and `telemetry-otlp` Cargo features are disabled by default. Stdout uses
-only existing dependencies. OTLP reuses the optional `reqwest` dependency and the existing
-`metrics` feature. Queues are bounded, exporter tasks are registered as Host lifecycle resources,
-and sensitive fields are redacted before output.
-
-The implementation and its unit tests are in `src/{lib,stdout,otlp,metrics}.rs`. The crate depends
-on `flektor-domain` and `flektor-ports`; SDK composition remains in the SDK package. The public
-surface is `flektor_sdk::telemetry_export` and `HostComposition::telemetry`. The stdout
-example is `examples/telemetry_stdout.rs`; the Docker collector integration and its configuration
-are `tests/otlp_collector.rs` and `tests/fixtures/otlp-collector.yaml`. The integration test is
-ignored by default and still requires a successful Docker daemon run.
-
-Focused validation:
+Implementation and unit tests live under [`src/`](src/). The OTLP fixture is
+[`tests/fixtures/otlp-traces-v1.json`](tests/fixtures/otlp-traces-v1.json). For package validation,
+run from the repository root:
 
 ```sh
-./scripts/check.sh fast flektor-sdk --no-default-features --features telemetry-stdout
-./scripts/check.sh fast flektor-sdk --features telemetry-otlp,protocol,http
+./scripts/check.sh fast flektor-infrastructure-telemetry
 cargo test -p flektor-infrastructure-telemetry --all-features --locked
-./scripts/check.sh api
-./scripts/check.sh dependencies
-./scripts/check.sh generated
-./scripts/check.sh
 ```
+
+See the [operations guide](../../docs/operations/telemetry-export.md) for exporter behavior. Its
+SDK composition and test commands require reconciliation with the current package ownership.

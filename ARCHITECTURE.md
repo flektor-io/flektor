@@ -34,14 +34,14 @@ interpreter owned by `flektor-core`.
 
 | Area | Verified entry point | Composition |
 | --- | --- | --- |
-| Rust SDK | `sdk/rust/Cargo.toml`, `sdk/rust/src/lib.rs` | Published `flektor-sdk` facade. It exposes the curated authoring, runtime, protocol, plugin, Code, and optional kernel APIs while depending directly on the owner packages. |
+| Rust SDK | `sdk/rust/Cargo.toml`, `sdk/rust/src/lib.rs` | Publishable `flektor-sdk` facade. It exposes the curated authoring, runtime, protocol, plugin, Code, and optional kernel APIs while depending directly on the owner packages. |
 | SDK authoring Wasm bindings | `sdk/wasm-authoring/Cargo.toml`, `sdk/wasm-authoring/src/lib.rs` | Private TypeScript authoring composition root. It packages the public Rust SDK comparison API to keep TypeScript behavior identical, and calls the decision-table connector directly without adding connector implementation to the published Rust SDK. |
-| Contracts | `engine/host-api/Cargo.toml`, `engine/host-api/src/domain/`, and root contract modules | Published `flektor-contracts` owns canonical domain and port source types directly; migration-only owner wrappers were removed. |
-| Plugin SDK | `plugins/api/Cargo.toml`, `plugins/api/src/` | Published `flektor-plugin-sdk` owns neutral plugin contracts, JSON Schema, plugin protocol types, and the private Linux sandbox module. The Rust SDK reexports its public contract as `flektor_sdk::plugins::api`. |
-| Core | `engine/core/Cargo.toml`, `engine/core/src/` | Published `flektor-core` owns expressions, application validation and planning, the extension seam, and host-free kernel interpretation. |
-| Runtime | `engine/runtime/Cargo.toml`, `engine/runtime/src/` | Published `flektor-runtime` owns deterministic execution, adapters, composition, and durable coordination. |
+| Contracts | `engine/host-api/Cargo.toml`, `engine/host-api/src/domain/`, and root contract modules | Publishable `flektor-contracts` owns canonical domain and port source types directly; migration-only owner wrappers were removed. |
+| Plugin SDK | `plugins/api/Cargo.toml`, `plugins/api/src/` | Publishable `flektor-plugin-sdk` owns neutral plugin contracts, JSON Schema, plugin protocol types, and the private Linux sandbox module. The Rust SDK reexports its public contract as `flektor_sdk::plugins::api`. |
+| Core | `engine/core/Cargo.toml`, `engine/core/src/` | Publishable `flektor-core` owns expressions, application validation and planning, the extension seam, and host-free kernel interpretation. |
+| Runtime | `engine/runtime/Cargo.toml`, `engine/runtime/src/` | Publishable `flektor-runtime` owns deterministic execution, adapters, composition, and durable coordination. |
 | Plugin hosting and management | `hosting/src/plugin_{runtime,host,manager}/` | Private Host modules provide invocation dispatch, sidecar/Wasm hosting, and package verification and installation; they are not separate facade packages. |
-| Host composition | `hosting/Cargo.toml`, `hosting/src/` | Published `flektor-host` owns Host lifecycle, transport, PostgreSQL storage, S3 archive integration, plugin hosting, and runtime composition; it does not own connector contracts. |
+| Host composition | `hosting/Cargo.toml`, `hosting/src/` | Publishable `flektor-host` owns Host lifecycle, transport, PostgreSQL storage, S3 archive integration, plugin hosting, and runtime composition; it does not own connector contracts. |
 | Host support | `hosting/src/support/` | Host-owned capability bindings, external execution contracts, admin audit, and shared Host/provider coordination. |
 | Provider testkit | `hosting/testkit/Cargo.toml`, `hosting/testkit/src/` | Private `flektor-hosting-testkit` package for deterministic provider fault fixtures; providers use it as a dev dependency. |
 | Engine transport | `transport/proto/`, `hosting/src/transport_impl/`, `hosting/proto/` | `transport/proto/` contains protobuf source contracts; `flektor-host` owns generated bindings, worker streams, and remote port bridges. There is no `flektor-transport` package. |
@@ -54,12 +54,52 @@ interpreter owned by `flektor-core`.
 | Benchmarks and service test harnesses | `apps/benchmarks/`, `apps/tests/{cluster-tests,runtime-loom-tests}/` | Benchmarks and each service test harness have private workspace manifests. |
 | PostgreSQL storage | `hosting/src/storage_postgres_implementation/`, `hosting/src/migrations/`, `hosting/tests/postgres/` | Host-owned PostgreSQL implementation, migrations, and integration tests. PostgreSQL is the only durable execution backend in Flektor 1.0. |
 | Playground | `apps/playground/Cargo.toml`, `src/main.rs` | Private `flektor-app-playground` package for education and cross-layer conformance. |
-| TypeScript SDK | `sdk/typescript/` | Published TypeScript client and local Host bootstrap; workflow semantics remain owned by Rust. |
+| TypeScript SDK | `sdk/typescript/` | TypeScript client and local Host bootstrap; workflow semantics remain owned by Rust. |
 
 Core, Runtime, Host, Contracts, and Plugin SDK compile as ordinary Cargo dependencies. SDK feature
 profiles select owner-package capabilities; connector and infrastructure implementations remain
 separate private packages and are not copied into the SDK. Package manifests and
 `sdk/rust/src/lib.rs` remain authoritative when this map and the tree diverge.
+
+The following checks compile each owner library; they do not run its tests. Availability from a
+registry is a release question and is not established by a workspace manifest.
+
+| Package | Allowed owner dependencies | Boundary example | Smallest library check |
+| --- | --- | --- | --- |
+| `flektor-plugin-sdk` | None of the other five owners | No engine implementation dependency | `./scripts/check.sh fast flektor-plugin-sdk` |
+| `flektor-contracts` | Plugin SDK | No Runtime or Host dependency | `./scripts/check.sh fast flektor-contracts` |
+| `flektor-core` | Contracts | No connector or Host implementation dependency | `./scripts/check.sh fast flektor-core` |
+| `flektor-runtime` | Core, Contracts, Plugin SDK | No Host or concrete connector dependency | `./scripts/check.sh fast flektor-runtime` |
+| `flektor-host` | Runtime, Core, Contracts, Plugin SDK | No connector contracts owned by Host | `./scripts/check.sh fast flektor-host` |
+| `flektor-sdk` | Host, Runtime, Core, Contracts, Plugin SDK | No lower layer depends on the SDK facade | `./scripts/check.sh fast flektor-sdk` |
+
+### Finding an owner
+
+| Task | Primary owner and source | Test entry point |
+| --- | --- | --- |
+| Graph readiness | `flektor-core`: [`application/plan`](engine/core/src/application/plan/mod.rs) | [`readiness.rs`](engine/core/src/application/plan/readiness.rs) compares incremental readiness with a graph oracle. |
+| PostgreSQL execution writes | `flektor-host`: [`storage_postgres_implementation`](hosting/src/storage_postgres_implementation/) | [`hosting/tests/postgres.rs`](hosting/tests/postgres.rs) and its `postgres/` suite. |
+| Plugin secret permission decision | `flektor-host`: [`supervisor/authorization.rs`](hosting/src/plugin_host/supervisor/authorization.rs) | [`supervisor/tests.rs`](hosting/src/plugin_host/supervisor/tests.rs) checks token, handle, and permission requirements. |
+| Public Rust SDK export | `flektor-sdk`: [`src/lib.rs`](sdk/rust/src/lib.rs) | [`public_surface.rs`](sdk/rust/tests/public_surface.rs) and the public API baselines. |
+
+### Execution path
+
+The package arrows above describe compile-time dependencies. A managed execution crosses these
+owners at runtime in the other direction when an injected port calls an implementation:
+
+```text
+Application -> SDK session -> Host control -> Runtime execution
+                                             |-> Core planner
+                                             |-> Contracts execution-store port -> Host adapter
+```
+
+[`Flektor::run`](sdk/rust/src/client/session.rs) starts an execution and waits for its result.
+Host [`dispatch_start_execution`](hosting/src/embedded_host/control/execution.rs) verifies the
+identity and scope, resolves the registered workflow, and starts it. Runtime coordinates execution;
+its [`reduce`](engine/runtime/src/transition.rs) applies a completion transition with the Core
+planner. Persistence goes through the [`ExecutionStore` port](engine/host-api/src/ports/execution/store.rs),
+which the Host can implement with PostgreSQL. The call to a Host-provided adapter is runtime
+injection through the contract; it does not introduce a Runtime dependency on Host.
 
 ## Crate responsibilities
 
@@ -176,22 +216,22 @@ packages. The architecture check enforces the current boundary.
   plugin API is reexported from `flektor-plugin-sdk` as `flektor_sdk::plugins::api`; Graph is
   available by default, and Code is compiled when the `code`
   feature is enabled.
-  `Flektor::create(HostOptions)` owns local Host startup; low-level runtime builders and servers
-  remain implementation details.
+  `Flektor::create(scope)` starts a stateless local session; `Flektor::builder(scope)` configures
+  managed startup. Low-level runtime builders and servers remain implementation details.
 - `flektor-app-cli` composes `flektorctl dev` with a stateless local runtime worker and loopback
   gRPC/HTTP control endpoints. Durable Host execution uses the PostgreSQL adapter when explicitly
   configured. The CLI remains a headless development host, not a product UI host.
 - The portable Code VM lives in `hosting/src/code/shared_core`. The private kernel Wasm binding
   lives in `engine/core/src/kernel/wasm_binding.rs`; the unpublished Code C ABI was removed before
   1.0.
-- `sdk/typescript` is the published TypeScript SDK. It exposes local Host creation and a remote
+- `sdk/typescript` is the TypeScript SDK package. It exposes local Host creation and a remote
   client while Rust remains the owner of workflow semantics. The local Host bootstrap downloads a
   target-specific native library and verifies its release manifest. Supported targets and runners
   are recorded in `sdk/metadata/inventory/native-host-support.json`.
-- The workspace package at `sdk/rust` is the published `flektor-sdk` owner. Runtime, plugin
+- The workspace package at `sdk/rust` owns the publishable `flektor-sdk` facade. Runtime, plugin
   hosting, protocol, Core, and selected local support remain in their owning packages and are
-  selected through SDK features; `flektor-contracts` and `flektor-plugin-sdk` are separate published
-  contracts. External connector and infrastructure implementation sources stay out of the base SDK
+  selected through SDK features; `flektor-contracts` and `flektor-plugin-sdk` are separate
+  publishable contracts. External connector and infrastructure implementation sources stay out of the base SDK
   package. `apps/playground` is the private conformance and educational composition root; domain or
   reusable runtime behavior does not belong there.
 
@@ -323,7 +363,7 @@ and checked by `scripts/internal/hidden_bridges.py`.
 
 ## Public and internal APIs
 
-The published Rust crates are:
+The publishable Rust crates are:
 
 - `flektor-contracts`
 - `flektor-plugin-sdk`
@@ -331,6 +371,9 @@ The published Rust crates are:
 - `flektor-runtime`
 - `flektor-host`
 - `flektor-sdk`
+
+Their presence in the workspace does not establish registry availability; see the
+[release checklist](docs/releasing/README.md).
 
 Removing or changing a public item, trait requirement, generic bound, feature default, serialized
 representation, or documented behavior requires compatibility review. Additive Rust APIs can also
@@ -476,9 +519,9 @@ Production unsafe code has three owners: `apps/loopback/src/ffi.rs` (the Core br
 `flektor.core-bridge`, loaded in-process by the TypeScript SDK; see
 `docs/features/33-native-core-bridge.md`), `apps/process-launcher/src/loader.rs` (the absolute-path
 dynamic loader for the process-mode bridge), and `plugins/api/src/sandbox_linux.rs` (Linux
-sidecar cgroups and Landlock enforcement). The sandbox module is private and is absorbed into the
-published SDK through the `plugin_sandbox_linux` path module. `scripts/internal/check_architecture.py`
-checks these source owners and the narrow `unsafe_code` allowances on their SDK module declarations
+sidecar cgroups and Landlock enforcement). The sandbox module is private to the Plugin SDK.
+`scripts/internal/check_architecture.py` checks these source owners and the narrow `unsafe_code`
+allowances
 across production and test sources. Only the standalone Wasm guest allocator fixture is allowlisted
 outside those owners with an explicit reason; `plugins/host` itself contains no unsafe code. The
 benchmark harness owns one diagnostic counting allocator,
