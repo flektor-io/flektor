@@ -1,10 +1,10 @@
-# RFC REL-03 · Build six targets on two computers
+# RFC REL-03 · Recover six target builds on two computers
 
-**Proposed · P0 · [Release roadmap](RFC-release-roadmap.md)**
+**Proposed · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
-The [initial matrix](../releasing/0.1.0-manual-runbook.md) builds both Linux architectures on Apple Silicon. The existing x64 Windows machine can also build Linux x64 when a suitable local Linux environment is available. Each builder receives the same frozen plan and a detached clean checkout of its source commit.
+The [initial matrix](../releasing/0.1.0-manual-runbook.md) builds both Linux architectures on Apple Silicon. The existing x64 Windows machine can also build Linux x64 when a suitable local Linux environment is available. This optional recovery path automates the existing manual route when standard hosted runners are unavailable. Each builder receives the same frozen plan and a detached clean checkout of its source commit.
 
 ## Starting point
 
@@ -23,7 +23,7 @@ The [initial matrix](../releasing/0.1.0-manual-runbook.md) builds both Linux arc
 2. Pin the GNU and Alpine environments by digest, bound parallelism and isolate target directories. If WSL2 is unavailable, schedule x64 Linux on the Mac under emulation and record that fact. Verify architecture and libc inside each environment.
 3. Build the Host, CLI, runtime payloads and supported providers per target. Preserve both declared runtime profiles. Try grouped Cargo builds only after checking feature and output equivalence. Keep six targets until a separate compatibility decision changes the matrix.
 4. Transfer the PC archive, inventory, logs and build records over existing media. Authenticate its digest independently with the builder. Reject traversal, links, collisions, mismatched targets and unexpected files before import. Keep logs private.
-5. Assemble npm tarballs on the coordinator. Return the exact SDK and Windows runtime tarballs to the PC for consumer tests. Run macOS and four matching Linux tests, then collect receipts tied to those digests.
+5. Assemble npm tarballs on the coordinator. Return the exact SDK and Windows runtime tarballs to the PC for consumer tests. Run Bun first and Node.js separately on Windows, macOS and four matching Linux environments, then collect receipts tied to those digests.
 
 ## Acceptance and evidence
 

@@ -8,8 +8,10 @@ verified release records determine what works today. Each linked RFC carries its
 problem statement, source evidence, first task, inputs, scope, tests and rollback.
 The [performance series](RFC-PERF-second-round.md) tracks CPU, memory and storage
 experiments separately.
-The [release roadmap](RFC-release-roadmap.md) details the first public release with
-zero additional spending, including personal and disconnected enterprise installations.
+The [open source and release roadmap](RFC-release-roadmap.md) coordinates 35 tasks
+for the public launch with zero additional spending. It covers Bun as the primary
+TypeScript runtime, independent Node.js support, Rust availability and enterprise
+installations with restricted or disconnected networks.
 
 ## Start here
 

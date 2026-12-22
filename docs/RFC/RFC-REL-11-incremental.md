@@ -1,6 +1,6 @@
 # RFC REL-11 · Release only affected connector variants
 
-**Proposed · P1 · [Release roadmap](RFC-release-roadmap.md)**
+**Proposed · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -14,7 +14,7 @@ The [publication catalog](../../plugins/manager/publication-catalog.json) descri
 
 ## Proposed work
 
-1. First record a clean baseline per target. Enumerate each provider's transitive sources, build scripts, generated inputs, resolved dependencies, feature set, target and libc, compiler, linker, flags, image digest and plugin contract versions. Treat missing or nondeterministic inputs as a cache miss.
+1. Treat changes to Bun and Node.js consumer fixtures as independent of provider builds unless the resolved provider inputs also change. Keep both consumer suites active. First record a clean baseline per target. Enumerate each provider's transitive sources, build scripts, generated inputs, resolved dependencies, feature set, target and libc, compiler, linker, flags, image digest and plugin contract versions. Treat missing or nondeterministic inputs as a cache miss.
 2. Derive a stable per-variant build identity from those inputs. Compare against a verified record from the previous publication. An SDK-only change may leave provider inputs unchanged. A shared ABI or toolchain change invalidates every affected combination.
 3. Retain a prior immutable version only if its compatibility range, security review, signatures, hashes, notices, SBOM and provenance remain acceptable. Preserve the original source revision. Changing bytes requires a new provider version. Never relabel old bytes as built from a new source.
 4. Merge selected updates into the complete prior catalog using the generation and revocation rules. Revalidate the entire index, cross-version locks and clean installation. Protect old packages referenced by existing applications.

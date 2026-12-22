@@ -1,6 +1,6 @@
 # RFC REL-14 · Prepare offline application images for Kubernetes
 
-**Proposed · P1 · [Release roadmap](RFC-release-roadmap.md)**
+**Proposed · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -15,7 +15,7 @@ The [deployment example](../../examples/deployment/typescript-service/deployment
 ## Proposed work
 
 1. Use an existing free local OCI builder and local container runtime. A local cluster is optional for development. Require real cluster evidence for Kubernetes claims. Do not create a hosted registry, paid cluster or mandatory Docker Desktop installation.
-2. Prepare the application lock, target-specific npm dependencies, verified native payload and project bundle in a connected stage. Match CPU and libc to the final base image. Record base digest and package inventory. Exclude tokens, developer credentials, broad approvals and private build logs.
+2. Build the Bun-based service first and a separate Node.js service where claimed. Verify interpreter identity in the final image. Prepare the application lock, target-specific npm dependencies, verified native payload and project bundle in a connected stage. Match CPU and libc to the final base image. Record base digest and package inventory. Exclude tokens, developer credentials, broad approvals and private build logs.
 3. Transfer the image by local archive or an existing approved registry. Supply organization-specific consent, secrets and writable runtime paths separately. Start offline with distribution egress denied. Permit only declared service endpoints. Verify native sidecar execution and isolation prerequisites on the target kernel.
 4. For stateless execution, test fresh replicas and cancellation during shutdown. For durable execution, require shared supported persistence and activation authority. Test recovery, fencing and pending work during a rolling restart. A cached component directory cannot serve as durable workflow storage.
 5. Include readiness after component verification, graceful termination and versioned image rollback. Document how to update the verified layer for revoked packages without enabling runtime downloads.

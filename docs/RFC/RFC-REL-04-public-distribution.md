@@ -1,28 +1,28 @@
-# RFC REL-04 · Publish binaries while keeping source private
+# RFC REL-04 · Distribute public binaries from flektor-io/flektor
 
-**Proposed · P0 · [Release roadmap](RFC-release-roadmap.md)**
+**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
-The [first release guide](../releasing/0.1.0-manual-runbook.md) expects a public source repository. Both the [CLI](../../apps/cli/src/commands/components.rs) and [previous-index fetcher](../../scripts/internal/fetch_plugin_registry.py) name the source repository and Pages. Anonymous consumers need an independent distribution channel.
+The project is now public. The [CLI](../../apps/cli/src/commands/components.rs) and [previous-index reader](../../scripts/internal/fetch_plugin_registry.py) try GitHub latest before Pages. A permanently signed release snapshot may expire while a refreshed Pages generation is valid. Source availability alone cannot establish package availability.
 
 ## Starting point
 
 - **First task** — Audit anonymous URLs and public file contents.
-- **Required inputs** — None.
+- **Required inputs** — [OSS-17](RFC-OSS-17-scope.md).
 - **Budget** — Zero additional charges. Use existing resources and local fixtures. Do not enable billing or perform live publication during implementation.
 
 ## Proposed work
 
-1. Propose a public, artifacts-only repository such as `flektor-io/flektor-releases` on the existing free account. Require owner authorization before creation. Keep private Git history, branches, Actions artifacts and credentials out. Review redistribution rights, notices, source maps, debug paths, SBOM contents and generated source archives before upload.
-2. Publish immutable product assets under versioned tags. Bind public manifest commit, private build SHA, inventory digest and version as separate identities. Use a public README with install, verification, platform and support instructions because consumers cannot open private guides.
-3. Give registry generations a separate public release namespace, preferably a second free metadata repository. Reserve its latest stable release exclusively for the signed index pair. Keep product tags independent. Document the exact repositories in one reviewed configuration shared by clients and publishing scripts.
-4. Set the [publisher](../../scripts/internal/publish_plugin_packages.py) asset base to versioned HTTPS URLs. Audit redirect checks, generated fixtures, SDK metadata, scripted upload destinations and both previous-index URLs. Do not rely on Pages, Actions, private tokens, a purchased domain or a metered bucket.
-5. Count all assets and enforce [GitHub release limits](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) before staging. The baseline includes 87 archives and 87 SBOMs. At six targets, 84 fully supported providers would already require 1,008 files for those two categories. Split future releases by immutable provider version before reaching the cap.
+1. Keep the public repository as the single product origin. Use immutable versioned assets under `https://github.com/flektor-io/flektor/releases/download/<tag>/`. Retain the SDK and six selected runtime packages on public npm. No extra repository, paid bucket or domain is required.
+2. Reserve `https://flektor-io.github.io/flektor/plugin-registry/first-party/index.json` and its detached signature for current metadata. Use signed generations under the same Pages tree for renewal. Keep immutable release snapshots for audit. Never assume GitHub latest points at the newest trust generation.
+3. Update both readers together. Prefer the verified current Pages pair for fresh resolution. For online recovery allow only explicitly approved, unexpired pairs at or above the accepted floor. A signer must reconcile published and protected local state before advancing. Reject conflicting generations, partial pairs and unexpected redirects. Keep historical locks and explicit offline reuse separate.
+4. Audit the [publisher](../../scripts/internal/publish_plugin_packages.py), SDK metadata, CLI manifest, checklists and public verification guide. Verify notices, SBOMs, debug paths and source maps before staging. The maintainer must supply redacted public evidence independent of private logs.
+5. Count all assets and enforce [GitHub release limits](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) before staging. The baseline includes 87 archives and 87 SBOMs. With six targets and 84 fully supported providers these alone would require 1,008 files. Partition future releases by immutable provider versions before reaching the cap.
 
 ## Acceptance and evidence
 
-Use local HTTP test doubles behind test TLS for private-source denial, anonymous downloads, missing signatures and unexpected redirects. In an authorized launch verify all public URLs without cookies. Test VPN denial with a prepared offline kit. Expose neither private source nor private repository credentials.
+Use fixtures for a fresh Pages generation with a stale latest release, mixed signatures, denied redirects, zero published generations and a disconnected site. Verify anonymous read-back of every required URL during an authorized launch. Do not require public consumers to obtain a GitHub token.
 
 ## Failure and recovery
 

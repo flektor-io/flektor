@@ -1,24 +1,24 @@
-# RFC REL-12 · Keep release validation independent of Actions quotas
+# RFC REL-12 · Validate on standard GitHub runners with local fallback
 
-**Proposed · P1 · [Release roadmap](RFC-release-roadmap.md)**
+**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
-The [release workflow](../../.github/workflows/release.yml) splits validation and publication. Other [workflows](../../.github/workflows) run on different events. Counting YAML files cannot establish billed minutes. A private repository with exhausted quota must retain a complete, verifiable local path.
+The public [release workflow](../../.github/workflows/release.yml) splits validation and publication. Historical billing failures before public availability do not prove current build failures. Establish fresh evidence on standard hosted runners, with a complete local contingency for an outage.
 
 ## Starting point
 
 - **First task** — Trace duplicated checks and denied runner minutes.
-- **Required inputs** — [REL-01](RFC-REL-01-local-orchestrator.md).
+- **Required inputs** — [REL-01](RFC-REL-01-local-orchestrator.md), [OSS-14](RFC-OSS-14-actions.md).
 - **Budget** — Zero additional charges. Use existing resources and local fixtures. Do not enable billing or perform live publication during implementation.
 
 ## Proposed work
 
 1. Inventory triggers, matrix expansions, required branch checks, external dependencies, retries, duration, artifact retention and caches. Identify duplicates by command, inputs and evidence. Read the [billing rules](https://docs.github.com/en/billing/concepts/product-billing/github-actions) and actual account settings before enabling any hosted task. Do not activate overage billing.
 2. Map developer loops to [existing validation commands](../../scripts/README.md). Use the planner for diagnostics, focused checks for iteration and complete required checks at release. Keep security, compatibility, generated files, platform tests and package consumers visible in the gate table.
-3. Invoke the same local gates from any optional workflow. Keep GitHub validation proof and local evidence as separately labeled routes. Never invent a run ID or report a skipped job as passed. Required branch policies must be satisfied or explicitly resolved by the owner.
+3. Make standard hosted jobs the default. Run a fresh validation on the exact candidate. Distinguish scheduling, dependency and executed-test failures. Reuse local commands in hosted jobs. Include Bun-only and Node.js-only consumer fixtures. Keep GitHub validation proof and local evidence as separately labeled routes. Never invent a run ID or report a skipped job as passed. Required branch policies must be satisfied or explicitly resolved by the owner.
 4. Keep expensive optional work on demand or on already available local machines. Avoid unattended self-hosted runners on personal desktops. Never run unreviewed pull request code with signing credentials. Avoid paid caches and hosted artifact retention as prerequisites.
-5. Report total job minutes as the sum of expanded job durations, plus separate billing estimates by runner and storage. Compare against measured local elapsed time, operator time, disk and power use. The acceptance target is zero required hosted minutes and zero new charges.
+5. Report total job minutes as the sum of expanded job durations, plus separate billing estimates by runner and storage. Compare against measured local elapsed time, operator time, disk and power use. The acceptance target is zero new charges and zero required hosted minutes for local recovery.
 
 ## Acceptance and evidence
 

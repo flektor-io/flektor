@@ -1,6 +1,6 @@
 # RFC REL-10 · Use approved mirrors without changing trust
 
-**Proposed · P1 · [Release roadmap](RFC-release-roadmap.md)**
+**Proposed · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -15,7 +15,7 @@ The [CLI](../../apps/cli/src/commands/components.rs) supports registry sources a
 ## Proposed work
 
 1. Document three routes in order of organizational policy. Use public versioned assets for personal installations, an approved existing replica when available and the prepared offline route when all origins are blocked. Do not automatically contact a forbidden public endpoint after an internal failure.
-2. Distinguish registry discovery from package transfer. Replicate exact signed index bytes and detached signatures as a pair. For a transparent replica preserve registry ID, trusted roots, signed archive URL, size and digest. Use signed mirror entries or an approved transport mapping without editing the authenticated payload.
+2. Verify Bun and npm package-manager access independently of plugin downloads. Distinguish registry discovery from package transfer. Replicate exact signed index bytes and detached signatures as a pair. For a transparent replica preserve registry ID, trusted roots, signed archive URL, size and digest. Use signed mirror entries or an approved transport mapping without editing the authenticated payload.
 3. If an enterprise curates and signs different contents, assign a distinct registry identity, explicit keys, fresh locks and consent. Never silently grant official status to an internal signing key.
 4. Apply the existing HTTPS, redirect, size and URL-count checks on every hop. Bound attempts and total time. Retry availability failures only at policy-approved sources. Stop and report integrity failures. Keep the highest observed sequence and known revocations across sources.
 5. Audit the release-side [previous-generation reader](../../scripts/internal/fetch_plugin_registry.py) alongside the client. A stale replica cannot become authoritative for signing. Never interpret blocked public access as initial bootstrap.

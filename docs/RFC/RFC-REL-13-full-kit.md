@@ -1,6 +1,6 @@
 # RFC REL-13 · Offer an optional full kit for each target
 
-**Proposed · P1 · [Release roadmap](RFC-release-roadmap.md)**
+**Proposed · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -14,7 +14,7 @@ The [footprint measurements](SDK-12-connector-footprint-measurements.md) and [as
 
 ## Proposed work
 
-1. Keep the standard SDK and matching runtime lean. Offer an optional archive per supported target containing verified CLI, Host, compatible providers, index pair, notices, SBOMs, inventory and verification instructions. Describe exactly whether it also contains SDK dependencies. Avoid implying that arbitrary npm applications are included.
+1. Keep the standard SDK and matching runtime lean. Offer an optional archive per supported target containing verified CLI, Host, compatible providers, index pair, notices, SBOMs, inventory and verification instructions. List SDK dependency coverage separately for Bun and Node.js. Never assume the archive includes either interpreter. Avoid implying that arbitrary npm applications are included.
 2. Assemble from the same immutable artifacts as the standard release. Preserve individual package signatures and hashes. Include target, profiles, source versions, registry sequence and preparation time. Label an unprepared full catalog separately from a project-specific offline bundle.
 3. Prefer local assembly on demand when hosting duplicates would exceed limits. No additional paid storage or mandatory npm package per connector. Check free disk, extraction bounds, archive paths and target identity before installation.
 4. Let the user select a project subset. Verify the selected artifacts and obtain destination-specific consent before activation. Having an executable in the archive never authorizes its code or permissions. Preserve separate sidecar execution.
