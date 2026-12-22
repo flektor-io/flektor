@@ -9,7 +9,7 @@ cd "$repository_root"
 mode=""
 only=""
 changed=0
-required_bun_version="1.4.5"
+required_bun_version="1.5.0"
 
 usage() {
   cat <<'EOF'

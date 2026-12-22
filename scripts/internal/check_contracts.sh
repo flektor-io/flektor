@@ -10,7 +10,7 @@ if ! command -v bun >/dev/null 2>&1; then
   printf '%s\n' "Bun is required for the TypeScript contract checks." >&2
   exit 1
 fi
-required_bun_version="1.4.5"
+required_bun_version="1.5.0"
 installed_bun_version=$(bun --version)
 if [ "$installed_bun_version" != "$required_bun_version" ]; then
   printf '%s\n' "Bun $required_bun_version is required; found $installed_bun_version." >&2

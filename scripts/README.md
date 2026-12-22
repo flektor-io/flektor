@@ -148,7 +148,7 @@ The MSRV suite also assembles both published Rust packages and runs an external 
 
 ## Service profile integration
 
-Run `./scripts/tests/run_service_profile_e2e.sh` with Bun 1.4.5 and Docker to build the local
+Run `./scripts/tests/run_service_profile_e2e.sh` with Bun 1.5.0 and Docker to build the local
 optimized service profile, start a temporary TLS Redis fixture, and exercise the managed TypeScript
 Host with a local HTTP server and OTLP collector. The script removes its temporary container and
 assets. When Docker is unavailable it reports an explicit skip. Set `FLEKTOR_SERVICE_E2E_SKIP_BUILD=1`

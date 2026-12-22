@@ -7,7 +7,7 @@ one delayed workflow so the shutdown smoke can observe an accepted run drain.
 ## Build the image
 
 Build on Linux with glibc on the architecture you want to run. The repository toolchain requires
-Rust 1.95 or newer, the pinned workspace toolchain, Bun 1.4.5, Node 22.13 or newer, `protoc`,
+Rust 1.95 or newer, the pinned workspace toolchain, Bun 1.5.0, Node 22.13 or newer, `protoc`,
 `wasm-bindgen-cli` 0.2.130, Binaryen 133, and Docker. The artifact helper runs the repository's
 source-to-package flow; it does not hand-edit SDK outputs.
 

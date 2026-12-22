@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     && cargo build --release --locked -p flektor-app-benchmarks --bin host_public_benchmark \
     && cp /workspace/target/release/host_public_benchmark /tmp/perf11-rust-benchmark
 
-FROM oven/bun:1.4.5 AS typescript-build
+FROM oven/bun:1.5.0 AS typescript-build
 RUN apt-get update \
     && apt-get install --no-install-recommends -y protobuf-compiler libprotobuf-dev python3 procps \
     && rm -rf /var/lib/apt/lists/*
@@ -35,7 +35,7 @@ RUN bun scripts/generate-schema.ts \
       --filter=@flektor-io/types... \
       --concurrency=1
 
-FROM oven/bun:1.4.5 AS benchmark
+FROM oven/bun:1.5.0 AS benchmark
 RUN apt-get update \
     && apt-get install --no-install-recommends -y procps \
     && rm -rf /var/lib/apt/lists/*

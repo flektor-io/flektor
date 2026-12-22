@@ -398,7 +398,7 @@ compilation, and reference resolution. Use `FLEKTOR_BENCH_ALLOC_LANE` with each 
 operator allocation totals.
 
 Run the managed Host Code workflow comparison from `sdk/typescript` with the workspace-pinned Bun
-1.4.5 on `PATH` and the target-specific native runtime archive staged locally. Check `bun --version`
+1.5.0 on `PATH` and the target-specific native runtime archive staged locally. Check `bun --version`
 from this directory first; a shell that selects another Bun installation can produce a different
 lane runtime:
 

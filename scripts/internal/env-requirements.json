@@ -144,10 +144,10 @@
       "commands": [["bun", "--version"]],
       "mode": "version",
       "comparison": "exact",
-      "expected": "1.4.5",
+      "expected": "1.5.0",
       "versionPattern": "(?P<version>\\d+\\.\\d+\\.\\d+)",
       "suites": ["all", "contracts", "generated"],
-      "installation": {"macos": "Install Bun 1.4.5 with the official installer.", "linux": "Install Bun 1.4.5 with the official installer.", "windows": "Use Bun inside WSL2."}
+      "installation": {"macos": "Install Bun 1.5.0 with the official installer.", "linux": "Install Bun 1.5.0 with the official installer.", "windows": "Use Bun inside WSL2."}
     },
     {
       "name": "Brotli encoder module",
