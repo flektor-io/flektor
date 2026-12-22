@@ -93,3 +93,41 @@ throughput or memory benefit to exceed measured baseline variation. Report all f
 and fallback rates. If a gain disappears under realistic load or shifts cost to another
 phase, retain the existing implementation. No RFC here authorizes changing public APIs,
 persisted formats, security checks or durability guarantees.
+
+## Findings outside the companion RFCs
+
+### Membership lease lock convoy
+
+The public Host lane stopped near 1,000 executions per second from four clients up, with worker
+threads mostly idle. Two threads completed only 6 % more than one, and two separate processes
+together completed about 50 % more than one process. Timing each segment of a node step isolated the
+wait: with 16 clients a step took 1,360 µs instead of 175 µs, and nearly all of the increase was in
+claiming (4.5 µs to 562 µs) and committing (27 µs to 590 µs).
+
+Both paths check that the engine still holds its membership lease. The check reads a few fields, but
+a Tokio mutex guarded the lease. That mutex is fair, so under contention each check waited for the
+previous waiter to be woken and scheduled, and every execution in the process shared the queue. The
+lease now sits behind a standard read-write lock whose access is limited to closures, so checks run
+in parallel and no caller can hold the lock across an await.
+
+Public Host `stateless_load`, saturated for 7 seconds, three alternating runs against commit
+`6d1369fd2`:
+
+| Workload | Clients | Throughput per second | p50 | p99 | CPU per execution |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10 nodes, 1 KiB | 1 | 283 → 282 | 2.4 ms → 2.4 ms | 2.5 ms → 2.6 ms | 3.1 ms → 3.1 ms |
+| 10 nodes, 1 KiB | 4 | 969 → 941 (−3 %) | 3.3 ms → 3.4 ms | 3.9 ms → 4.2 ms | 3.6 ms → 3.8 ms |
+| 10 nodes, 1 KiB | 16 | 1,007 → 1,255 (+25 %) | 15.3 ms → 11.0 ms | 17.3 ms → 39.5 ms | 3.9 ms → 7.6 ms |
+| 10 nodes, 1 KiB | 64 | 936 → 1,486 (+59 %) | 68.1 ms → 42.4 ms | 72.6 ms → 65.7 ms | 4.2 ms → 6.7 ms |
+| 10 nodes, 1 KiB | 128 | 925 → 1,642 (+77 %) | 115 ms → 64 ms | 124 ms → 86 ms | 4.4 ms → 6.4 ms |
+| 40 nodes, 64 KiB | 64 | 183 → 413 (+125 %) | 361 ms → 153 ms | 452 ms → 182 ms | 20.5 ms → 32.6 ms |
+
+CPU per execution rises because steps now overlap, which suggests a further source of contention.
+The p99 at 16 clients also rises. Neither cause is isolated.
+
+### Requests fail above about 128 concurrent clients
+
+In the same lane, about 1 % of requests fail with 128 clients, 60 % with 256, and 90 % with 512. The
+failures predate this work. Each `run` holds a result request while its start request waits up to
+15 seconds for that result request to register, so the two can starve each other once connections or
+streams run out. The limit that is reached first is not confirmed.

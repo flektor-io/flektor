@@ -5194,7 +5194,7 @@ async fn failed_membership_renewal_marks_active_lease_unready_and_rejects_commit
     let guard = MembershipLeaseGuard::from_authority(lease, TimeInstant::now(), 20)
         .expect("current authority lease");
     engine.membership.epoch.store(4, Ordering::Release);
-    *engine.membership.lease.lock().await = Some(guard);
+    engine.membership.lease.replace(Some(guard));
     engine.membership.ready.store(false, Ordering::Release);
 
     // Act
@@ -5249,7 +5249,7 @@ async fn expired_membership_lease_marks_host_unready_and_rejects_commits() {
     )
     .expect("expired local lease deadline");
     engine.membership.epoch.store(5, Ordering::Release);
-    *engine.membership.lease.lock().await = Some(guard);
+    engine.membership.lease.replace(Some(guard));
     engine.membership.ready.store(true, Ordering::Release);
 
     // Act
