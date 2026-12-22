@@ -12,7 +12,7 @@ use tokio::time::timeout_at as TimeTimeoutAt;
 
 #[cfg(feature = "protocol")]
 use async_trait::async_trait;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "protocol")]
 use axum::Router;
 #[cfg(feature = "protocol")]
 use chrono::Utc;
@@ -31,7 +31,7 @@ use tokio::sync::watch;
 use tonic::service::Routes;
 #[cfg(feature = "protocol")]
 use tonic::transport::{Server, server::TcpIncoming};
-#[cfg(feature = "runtime")]
+#[cfg(feature = "protocol")]
 use tower::ServiceBuilder;
 
 pub(crate) use crate::EgressAuthorizer;
@@ -503,22 +503,20 @@ impl HostServer {
         let admin_endpoint = admin_address.map(|address| format!("http://{address}"));
         let discovery = ControlDiscovery::new(&http_endpoint, &grpc_endpoint);
         let control: Arc<dyn ControlHost> = self.control.clone();
-        let connect_router = ConnectJsonOptions {
-            grpc_endpoint: grpc_endpoint.clone(),
-            bearer_token: Some(self.token.clone()),
-            max_request_bytes: usize::try_from(self.control.server_limits().max_request_bytes)
-                .unwrap_or(usize::MAX),
-            probes: self
-                .options
-                .probe_endpoints_enabled()
-                .then(|| Arc::clone(&probes)),
-        }
-        .into_router_with_transport_limits(transport_limits)
-        .map_err(|error| HostServerError::ControlTransportConfiguration(error.to_string()))?;
+        let gateway_probes = self
+            .options
+            .probe_endpoints_enabled()
+            .then(|| Arc::clone(&probes));
+        let routes = self.grpc_routes(transport_limits, &engine_accepted_tokens, probes)?;
+        let connect_router = self.gateway_router(
+            &grpc_endpoint,
+            transport_limits,
+            routes.clone(),
+            gateway_probes,
+        )?;
         let router = control_router(Arc::clone(&control), discovery)
             .merge(connect_router)
             .layer(PanicContainmentLayer::new());
-        let routes = self.grpc_routes(transport_limits, &engine_accepted_tokens, probes)?;
         let grpc_server = Server::builder()
             .layer(PanicContainmentLayer::new())
             .concurrency_limit_per_connection(transport_limits.concurrency_per_connection)
@@ -678,20 +676,8 @@ impl HostServer {
         let control: Arc<dyn ControlHost> = self.control.clone();
         let discovery = ControlDiscovery::new(IN_MEMORY_ENDPOINT, IN_MEMORY_ENDPOINT);
         let routes = self.grpc_routes(transport_limits, &engine_accepted_tokens, probes)?;
-        let connect_router = ConnectJsonOptions {
-            grpc_endpoint: IN_MEMORY_ENDPOINT.into(),
-            bearer_token: Some(self.token.clone()),
-            max_request_bytes: usize::try_from(self.control.server_limits().max_request_bytes)
-                .unwrap_or(usize::MAX),
-            probes: None,
-        }
-        .into_in_process_router_with_transport_limits(
-            transport_limits,
-            ServiceBuilder::new()
-                .layer(PanicContainmentLayer::new())
-                .service(routes),
-        )
-        .map_err(|error| HostServerError::ControlTransportConfiguration(error.to_string()))?;
+        let connect_router =
+            self.gateway_router(IN_MEMORY_ENDPOINT, transport_limits, routes, None)?;
         let router = control_router(control, discovery)
             .merge(connect_router)
             .layer(PanicContainmentLayer::new());
@@ -700,6 +686,34 @@ impl HostServer {
             token: self.token,
             control: self.control,
         })
+    }
+
+    /// Builds the Connect JSON gateway over the gRPC services of this process.
+    ///
+    /// Result requests stay open until their execution ends. Forwarding them through one HTTP/2
+    /// connection to the engine listener would let them use every stream and block the start
+    /// requests that they wait for. The listener connection budget still bounds the requests.
+    fn gateway_router(
+        &self,
+        grpc_endpoint: &str,
+        transport_limits: ServerTransportLimits,
+        routes: Routes,
+        probes: Option<Arc<HostProbes>>,
+    ) -> Result<Router, HostServerError> {
+        ConnectJsonOptions {
+            grpc_endpoint: grpc_endpoint.into(),
+            bearer_token: Some(self.token.clone()),
+            max_request_bytes: usize::try_from(self.control.server_limits().max_request_bytes)
+                .unwrap_or(usize::MAX),
+            probes,
+        }
+        .into_in_process_router_with_transport_limits(
+            transport_limits,
+            ServiceBuilder::new()
+                .layer(PanicContainmentLayer::new())
+                .service(routes),
+        )
+        .map_err(|error| HostServerError::ControlTransportConfiguration(error.to_string()))
     }
 
     fn grpc_routes(
@@ -1117,8 +1131,9 @@ mod tests {
     use axum::http::Request as HttpRequest;
     use futures::StreamExt;
     use reqwest::StatusCode;
-    use serde_json::Value;
+    use serde_json::{Value, json};
     use tokio::sync::mpsc;
+    use tokio::task::JoinSet;
     use tokio_stream::wrappers::ReceiverStream;
     use tonic::{Request, metadata::MetadataValue};
     use tower::ServiceExt;
@@ -1154,8 +1169,8 @@ mod tests {
     };
     use flektor_host::protocol_impl::flektor_admin_v1::host_admin_service_server::HostAdminService;
     use flektor_host::protocol_impl::{
-        CONTRACT_DIGEST, ControlHost, HostAdminGrpcService, flektor_admin_v1, flektor_control_v1,
-        flektor_engine_v1,
+        CONTRACT_DIGEST, ControlHost, HostAdminGrpcService, ServerTransportLimits,
+        flektor_admin_v1, flektor_control_v1, flektor_engine_v1,
     };
 
     struct UnavailableHostResource;
@@ -1359,6 +1374,81 @@ mod tests {
         assert!(!listener_answers[1].0.is_success());
         assert!(!listener_answers[2].0.is_success());
         assert_eq!(in_memory_answers[1..], listener_answers[1..]);
+    }
+
+    #[tokio::test]
+    async fn pending_results_do_not_block_other_gateway_requests() {
+        // Arrange
+        let token = "t".repeat(64);
+        let host = HostServer::new(
+            runtime::FlektorRuntime::in_memory().expect("runtime"),
+            token.clone(),
+        )
+        .expect("host")
+        .with_scope_credentials(vec![
+            ScopedControlCredential::static_token(
+                token.clone(),
+                vec![ScopeGrant {
+                    organization: "test-org".into(),
+                    project: None,
+                    environment: None,
+                    role: AdminRole::WorkflowUser,
+                }],
+            )
+            .expect("workflow user credential"),
+        ])
+        .expect("scope credentials")
+        .with_transport_limits(ServerTransportLimits {
+            concurrency_per_connection: 2,
+            http2_max_concurrent_streams: 2,
+            ..ServerTransportLimits::default()
+        })
+        .start()
+        .await
+        .expect("start listeners");
+        let probe = NegotiateProbe {
+            token: Some(&token),
+        };
+        probe
+            .over_listener(host.connect_endpoint())
+            .await
+            .expect("negotiation before the results");
+        let http = reqwest::Client::new();
+        let mut pending = JoinSet::new();
+        for index in 0..8 {
+            let request = http
+                .post(format!(
+                    "{}/flektor.control.v1.ControlService/TakeExecutionResult",
+                    host.connect_endpoint()
+                ))
+                .bearer_auth(&token)
+                .json(&json!({
+                    "scope": {
+                        "organization": "test-org",
+                        "project": "gateway",
+                        "environment": "local",
+                    },
+                    "execution": {"executionId": format!("pending-{index}"), "runId": "run-0"},
+                }));
+            pending.spawn(request.send());
+        }
+        let early = TimeTimeout(Duration::from_millis(200), pending.join_next()).await;
+
+        // Act
+        let answer = TimeTimeout(
+            Duration::from_secs(5),
+            probe.over_listener(host.connect_endpoint()),
+        )
+        .await;
+        pending.shutdown().await;
+        host.stop().await.expect("stop listeners");
+
+        // Assert
+        assert!(early.is_err(), "every result request must still be waiting");
+        let (status, _) = answer
+            .expect("a pending result must not hold the gateway")
+            .expect("negotiation");
+        assert_eq!(status, StatusCode::OK);
     }
 
     #[tokio::test]

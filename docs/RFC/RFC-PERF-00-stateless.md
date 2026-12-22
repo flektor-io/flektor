@@ -117,3 +117,72 @@ throughput or memory benefit to exceed measured baseline variation. Report all f
 and fallback rates. If a gain disappears under realistic load or shifts cost to another
 phase, retain the existing implementation. No RFC here authorizes changing public APIs,
 persisted formats, security checks or durability guarantees.
+
+## Findings outside the companion RFCs
+
+### Membership lease lock convoy
+
+The public Host lane stopped near 1,000 executions per second from four clients up, with worker
+threads mostly idle. Two threads completed only 6 % more than one, and two separate processes
+together completed about 50 % more than one process. Timing each segment of a node step isolated the
+wait: with 16 clients a step took 1,360 µs instead of 175 µs, and nearly all of the increase was in
+claiming (4.5 µs to 562 µs) and committing (27 µs to 590 µs).
+
+Both paths check that the engine still holds its membership lease. The check reads a few fields, but
+a Tokio mutex guarded the lease. That mutex is fair, so under contention each check waited for the
+previous waiter to be woken and scheduled, and every execution in the process shared the queue. The
+lease now sits behind a standard read-write lock whose access is limited to closures, so checks run
+in parallel and no caller can hold the lock across an await.
+
+Public Host `stateless_load`, saturated for 7 seconds, three alternating runs against commit
+`6d1369fd2`:
+
+| Workload | Clients | Throughput per second | p50 | p99 | CPU per execution |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10 nodes, 1 KiB | 1 | 283 → 282 | 2.4 ms → 2.4 ms | 2.5 ms → 2.6 ms | 3.1 ms → 3.1 ms |
+| 10 nodes, 1 KiB | 4 | 969 → 941 (−3 %) | 3.3 ms → 3.4 ms | 3.9 ms → 4.2 ms | 3.6 ms → 3.8 ms |
+| 10 nodes, 1 KiB | 16 | 1,007 → 1,255 (+25 %) | 15.3 ms → 11.0 ms | 17.3 ms → 39.5 ms | 3.9 ms → 7.6 ms |
+| 10 nodes, 1 KiB | 64 | 936 → 1,486 (+59 %) | 68.1 ms → 42.4 ms | 72.6 ms → 65.7 ms | 4.2 ms → 6.7 ms |
+| 10 nodes, 1 KiB | 128 | 925 → 1,642 (+77 %) | 115 ms → 64 ms | 124 ms → 86 ms | 4.4 ms → 6.4 ms |
+| 40 nodes, 64 KiB | 64 | 183 → 413 (+125 %) | 361 ms → 153 ms | 452 ms → 182 ms | 20.5 ms → 32.6 ms |
+
+CPU per execution rises because steps now overlap, which suggests a further source of contention.
+The p99 at 16 clients also rises. Neither cause is isolated.
+
+### Requests failed above about 128 concurrent clients
+
+With 256 clients about 65 % of the requests failed, and throughput fell from about 1,500 to 50 per
+second. Two independent causes were confirmed.
+
+**The gateway shared one gRPC connection.** The Connect JSON gateway forwarded every request to the
+engine listener of the same process through one HTTP/2 connection, which allows 64 concurrent
+streams. `TakeExecutionResult` keeps its stream until the execution ends, and `StartExecution` waits
+up to 15 seconds for that result request to register. Once pending results used every stream, the
+start requests that would complete them could not be sent. Raising only the stream limit removed the
+collapse. The Host and the CLI local host now call the gRPC services directly, as the in-memory Host
+already did, so the gateway has no stream limit of its own. `maxControlConnections` still bounds the
+requests. The standalone `flektor-sdk-gateway` binary connects to a remote engine and keeps the
+limit.
+
+**A burst of new connections overflows the accept queue.** Each cold client opens two connections.
+macOS caps the accept queue at 128 and refuses the excess within a few milliseconds. The SDK now
+retries a refused connection up to six times over about 315 ms, because no byte of the request was
+sent.
+
+Public Host `stateless_load`, 10 nodes, 1 KiB, saturated for 5 seconds, mean of three alternating
+runs against commit `68e99f3c4`:
+
+| Clients | Throughput per second | Failed requests |
+| ---: | ---: | ---: |
+| 1 | 282 → 286 | 0 → 0 |
+| 4 | 972 → 921 (−5 %) | 0 → 0 |
+| 16 | 1,341 → 1,230 (noisy: 1,199 to 1,606 before) | 0 → 0 |
+| 64 | 1,429 → 1,658 (+16 %) | 0 → 0 |
+| 128 | 1,345 → 1,727 (+28 %) | 1.1 % → 0.06 % |
+| 256 | 50 → 1,674 | 69 % → 0.1 % |
+| 512 | 65 → 1,609 | 87 % → 0.5 % |
+
+The remaining failures also come from the initial burst: macOS accepts the connection and then
+resets it. The SDK reports them with an unknown outcome and does not retry, because the request may
+have reached the Host. The regression with four clients repeated in all three runs and its cause is
+not isolated.

@@ -1676,7 +1676,7 @@ impl Engine {
                 epoch: Arc::new(AtomicU64::new(0)),
                 ready: Arc::new(AtomicBool::new(false)),
                 authority_unavailable: Arc::new(AtomicBool::new(false)),
-                lease: Arc::new(AsyncMutex::new(None)),
+                lease: Arc::default(),
                 drain_started: Arc::new(AsyncMutex::new(None)),
                 start: Arc::new(AsyncMutex::new(())),
                 heartbeat_started: Arc::new(AtomicBool::new(false)),
