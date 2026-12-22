@@ -653,3 +653,20 @@ the definition. `SnapshotUpdate` owns the steps that change the next snapshot of
 types from Contracts are methods of the extension traits `RuntimeViewExt`, `RuntimeTimelineExt`,
 and `HookMomentExt`, next to the existing `RuntimeJobExt`. The recorded Runtime count falls from 647
 to 606. Tests changed only where they called a moved private function; their assertions are the same.
+
+### Current worktree audit — 2026-12-22
+
+At `bdc20b0`, WP3 still has explicit Connect JSON transformations in
+`hosting/src/transport_impl/connect_json/control_handlers.rs`, the REST event stream in
+`hosting/src/transport_impl/engine_service/control/rest.rs`, and Host Admin dispatch in
+`hosting/src/transport_impl/engine_service/admin.rs`. These paths share scope with CQ-3 WP2;
+coordinate them as one change and retain route-specific decoding, authorization, and stream
+cancellation. `ControlRoute` and its route macro already exist and should be reused where their
+semantics apply.
+
+WP5's `StateKeys` remains a public Contracts API in `engine/host-api/src/domain/state/keys.rs` and
+appears in the `flektor-contracts` public API snapshot. A move requires compatibility review and
+the applicable API and serialization checks. No behavior change or test was made in this audit.
+Local build validation is blocked by insufficient free space on C; resume the implementation when
+the required package checks can run. The earlier implementation records describe their own source
+revisions and do not establish a current passing result.
