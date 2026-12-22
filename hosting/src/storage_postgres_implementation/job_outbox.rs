@@ -15,7 +15,6 @@ use flektor_contracts::{
     },
     telemetry::metrics::Metrics,
 };
-use serde_json::Value;
 use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, Row, types::Json};
 use uuid::Uuid;
@@ -129,7 +128,7 @@ struct JobOutboxInsert<'a> {
     execution: &'a ExecutionRef,
     transition_id: &'a str,
     item_index: i32,
-    payload: &'a Value,
+    job: &'a Job,
     available_at: DateTime<Utc>,
     created_at: DateTime<Utc>,
 }
@@ -173,7 +172,6 @@ impl PostgresJobOutbox {
         scope.validate()?;
         let available_at = Self::available_at(now, delay)?;
         let job_id = Self::direct_job_id(scope, job, None)?;
-        let payload = PostgresStorage::encode(job)?;
         Self::insert_on(
             connection,
             JobOutboxInsert {
@@ -182,7 +180,7 @@ impl PostgresJobOutbox {
                 execution: &job.execution,
                 transition_id: &job.transition_id,
                 item_index: 0,
-                payload: &payload,
+                job,
                 available_at,
                 created_at: now,
             },
@@ -208,7 +206,6 @@ impl PostgresJobOutbox {
         let now = context.now();
         let available_at = Self::available_at(now, delay)?;
         let job_id = Self::direct_job_id(&context.execution.scope, &job, Some(source_job_id))?;
-        let payload = PostgresStorage::encode(&job)?;
         let mut transaction = self
             .storage
             .pool
@@ -223,7 +220,7 @@ impl PostgresJobOutbox {
                 execution: &job.execution,
                 transition_id: &job.transition_id,
                 item_index: 0,
-                payload: &payload,
+                job: &job,
                 available_at,
                 created_at: now,
             },
@@ -392,9 +389,6 @@ impl PostgresJobOutbox {
         let mut attempt_limit_count = 0_usize;
         for row in rows {
             let job_id: String = row.try_get("job_id").map_err(|_| Self::database_error())?;
-            let job_json: Json<Value> = row
-                .try_get("job_json")
-                .map_err(|_| Self::database_error())?;
             let organization_id: String = row
                 .try_get("organization_id")
                 .map_err(|_| Self::database_error())?;
@@ -404,7 +398,7 @@ impl PostgresJobOutbox {
             let environment: String = row
                 .try_get("environment")
                 .map_err(|_| Self::database_error())?;
-            let job = match PostgresStorage::decode::<Job>(job_json.0) {
+            let job = match PostgresStorage::decode_column::<Job>(&row, "job_json") {
                 Ok(job) if job.validate().is_ok() => job,
                 Ok(_) | Err(CoreError::StorageFailure(StorageFailureKind::Permanent)) => {
                     let quarantined = sqlx::query(
@@ -771,13 +765,16 @@ impl PostgresJobOutbox {
         .bind(&row.scope.environment)
         .bind(row.transition_id)
         .bind(row.item_index)
-        .bind(Json(row.payload))
+        .bind(Json(row.job))
         .bind(row.available_at)
         .bind(row.created_at)
         .bind(row.available_at <= row.created_at)
         .execute(&mut *connection)
         .await
-        .map_err(|_| Self::database_error())?;
+        .map_err(|error| match error {
+            sqlx::Error::Encode(_) => PostgresStorage::serialization_error(),
+            _ => Self::database_error(),
+        })?;
         Ok(())
     }
 

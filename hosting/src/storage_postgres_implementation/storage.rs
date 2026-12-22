@@ -290,13 +290,13 @@ impl PostgresStorage {
         connection: &mut PgConnection,
         request: &NodeClaimRequest,
     ) -> Result<bool, CoreError> {
-        let facts = sqlx::query_scalar::<_, Json<Value>>(
+        let row = sqlx::query(
             "SELECT (
                  SELECT jsonb_build_object(
                      'node', facts.nodes -> $3,
                      'pending', facts.pending_invocations)
                  FROM jsonb_to_record(executions.view_json)
-                     AS facts(nodes JSONB, pending_invocations JSONB))
+                     AS facts(nodes JSONB, pending_invocations JSONB)) AS facts
              FROM flektor_executions AS executions
              WHERE executions.execution_id = $1 AND executions.run_id = $2
              FOR UPDATE",
@@ -307,10 +307,10 @@ impl PostgresStorage {
         .fetch_optional(connection)
         .await
         .map_err(Self::core_sqlx)?;
-        let Some(Json(facts)) = facts else {
+        let Some(row) = row else {
             return Ok(false);
         };
-        let facts: ClaimFacts = Self::decode(facts)?;
+        let facts: ClaimFacts = Self::decode_column(&row, "facts")?;
         Ok(facts
             .node
             .is_some_and(|node| matches!(node.status, NodeStatus::Pending | NodeStatus::Running))
@@ -334,12 +334,12 @@ impl PostgresStorage {
     /// Restores a view from its `view_json` and `definition_json` columns. The definition is
     /// shared through the parsed-definition cache when its stored bytes are unchanged.
     pub(crate) fn restore_row(&self, row: &PgRow) -> Result<ExecutionView, CoreError> {
-        let view = row
-            .try_get::<Json<Value>, _>("view_json")
-            .map_err(Self::core_sqlx)?
-            .0;
-        validate_node_statuses(&view)?;
-        let mut view: ExecutionView = Self::decode(view)?;
+        let text = Self::json_text(row, "view_json")?;
+        let mut view = Self::decode_text::<ExecutionView>(text).or_else(|error| {
+            // Only a rejected view needs the tree, to tell an unknown node status apart.
+            validate_node_statuses(&Self::decode_text::<Value>(text)?)?;
+            Err(error)
+        })?;
         view.definition = self.restore_definition(&view.definition_hash, row)?;
         Ok(view)
     }
@@ -349,22 +349,18 @@ impl PostgresStorage {
         hash: &DefinitionHash,
         row: &PgRow,
     ) -> Result<Arc<WorkflowDocument>, CoreError> {
-        self.definitions
-            .resolve(hash, Self::definition_bytes(row)?, |bytes| {
-                Self::decode::<WorkflowDocument>(
-                    serde_json::from_slice(bytes)
-                        .map_err(|_| CoreError::StorageFailure(StorageFailureKind::Permanent))?,
-                )
-            })
+        self.definitions.resolve(
+            hash,
+            Self::json_text(row, "definition_json")?,
+            Self::decode_text,
+        )
     }
 
-    /// Returns the JSON text of `definition_json`, without the JSONB version byte of the binary
-    /// format; the checks match the JSONB decoding of `sqlx`.
-    fn definition_bytes(row: &PgRow) -> Result<&[u8], CoreError> {
+    /// Returns the JSON text of a JSONB column, without the version byte of the binary format; the
+    /// checks match the JSONB decoding of `sqlx`.
+    pub(crate) fn json_text<'row>(row: &'row PgRow, column: &str) -> Result<&'row [u8], CoreError> {
         let permanent = || CoreError::StorageFailure(StorageFailureKind::Permanent);
-        let value = row
-            .try_get_raw("definition_json")
-            .map_err(Self::core_sqlx)?;
+        let value = row.try_get_raw(column).map_err(Self::core_sqlx)?;
         if value.is_null() {
             return Err(permanent());
         }
@@ -379,9 +375,26 @@ impl PostgresStorage {
     }
 
     pub(crate) fn encode<T: Serialize>(value: &T) -> Result<Value, CoreError> {
-        serde_json::to_value(value).map_err(|_| CoreError::Store {
+        serde_json::to_value(value).map_err(|_| Self::serialization_error())
+    }
+
+    pub(crate) fn serialization_error() -> CoreError {
+        CoreError::Store {
             reason: "PostgreSQL serialization failed".into(),
-        })
+        }
+    }
+
+    /// Decodes a JSONB column without an intermediate JSON tree.
+    pub(crate) fn decode_column<T: DeserializeOwned>(
+        row: &PgRow,
+        column: &str,
+    ) -> Result<T, CoreError> {
+        Self::decode_text(Self::json_text(row, column)?)
+    }
+
+    pub(crate) fn decode_text<T: DeserializeOwned>(text: &[u8]) -> Result<T, CoreError> {
+        serde_json::from_slice(text)
+            .map_err(|_| CoreError::StorageFailure(StorageFailureKind::Permanent))
     }
 
     pub(crate) fn decode<T: DeserializeOwned>(value: Value) -> Result<T, CoreError> {
@@ -389,7 +402,12 @@ impl PostgresStorage {
             .map_err(|_| CoreError::StorageFailure(StorageFailureKind::Permanent))
     }
 
+    /// Classifies a database error. A value bound with `Json` is encoded by the driver, so its
+    /// failure arrives here and keeps the error of `encode`.
     pub(crate) fn core_sqlx(error: sqlx::Error) -> CoreError {
+        if matches!(error, sqlx::Error::Encode(_)) {
+            return Self::serialization_error();
+        }
         match PostgresStorageError::from_sqlx(error) {
             PostgresStorageError::RevisionConflict => CoreError::ExecutionConflict,
             PostgresStorageError::StaleFence => CoreError::InvalidFencing,
@@ -478,8 +496,10 @@ impl ResourceLifecycle for PostgresStorageResource {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use flektor_contracts::ports::DurableActivationError;
-    use sqlx::postgres::PgSslMode;
+    use sqlx::{Postgres, postgres::PgSslMode, types::Json};
 
     use crate::storage_postgres_implementation::storage::validate_node_statuses;
     use crate::storage_postgres_implementation::{PostgresStorage, TlsMode};
@@ -504,6 +524,23 @@ mod tests {
         assert!(matches!(mapped[1], PgSslMode::Require));
         assert!(matches!(mapped[2], PgSslMode::VerifyCa));
         assert!(matches!(mapped[3], PgSslMode::VerifyFull));
+    }
+
+    #[test]
+    fn a_value_that_the_driver_cannot_encode_keeps_the_serialization_error() {
+        // Arrange
+        let unsupported = BTreeMap::from([(vec![1_u8], "a JSON key must be a string")]);
+        let mut query = sqlx::query::<Postgres>("SELECT $1");
+
+        // Act
+        let bound = query.try_bind(Json(&unsupported));
+        let direct = PostgresStorage::core_sqlx(sqlx::Error::Encode(
+            bound.expect_err("the driver reports the failure"),
+        ));
+        let tree = PostgresStorage::encode(&unsupported).expect_err("the tree is rejected");
+
+        // Assert
+        assert_eq!(format!("{direct:?}"), format!("{tree:?}"));
     }
 
     #[test]

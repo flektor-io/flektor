@@ -30,6 +30,8 @@ mod postgres_human_tasks;
 mod postgres_ingress;
 #[path = "postgres/postgres_job_outbox.rs"]
 mod postgres_job_outbox;
+#[path = "postgres/postgres_json_documents.rs"]
+mod postgres_json_documents;
 #[path = "postgres/postgres_locks.rs"]
 mod postgres_locks;
 #[path = "postgres/postgres_measurements.rs"]

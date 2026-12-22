@@ -270,8 +270,8 @@ impl PostgresStorage {
                  WHERE execution_id = $8 AND run_id = $9 AND revision = $10",
             )
             .bind(view.revision)
-            .bind(Json(Self::encode(&view)?))
-            .bind(Json(Self::encode(&*view.definition)?))
+            .bind(Json(&view))
+            .bind(Json(&*view.definition))
             .bind(&view.metadata.workflow_id)
             .bind(view.status.as_str())
             .bind(view.finished_at)
@@ -287,7 +287,7 @@ impl PostgresStorage {
                  WHERE execution_id = $7 AND run_id = $8 AND revision = $9",
             )
             .bind(view.revision)
-            .bind(Json(Self::encode(&view)?))
+            .bind(Json(&view))
             .bind(&view.metadata.workflow_id)
             .bind(view.status.as_str())
             .bind(view.finished_at)
@@ -437,7 +437,7 @@ impl PostgresStorage {
         .bind(i64::try_from(event.sequence).map_err(|_| CoreError::ExecutionConflict)?)
         .bind(&event.transition_id)
         .bind(event.revision)
-        .bind(Json(Self::encode(event)?))
+        .bind(Json(event))
         .bind(event.at)
         .execute(connection)
         .await
@@ -541,12 +541,12 @@ impl PostgresStorage {
             .transpose()
             .map_err(|_| CoreError::ExecutionConflict)?
             .unwrap_or(-1);
-        let events_json = match limit {
+        let events_row = match limit {
             Some(limit) => {
                 let limit = i64::try_from(limit.min(MAX_REPLAY_PAGE_SIZE))
                     .map_err(|_| CoreError::ExecutionConflict)?;
-                sqlx::query_scalar::<_, Json<Value>>(
-                    "SELECT COALESCE(jsonb_agg(event_json ORDER BY sequence), '[]'::jsonb)
+                sqlx::query(
+                    "SELECT COALESCE(jsonb_agg(event_json ORDER BY sequence), '[]'::jsonb) AS events
                      FROM (
                         SELECT sequence, event_json FROM flektor_execution_events
                         WHERE execution_id = $1 AND run_id = $2 AND sequence > $3
@@ -560,26 +560,22 @@ impl PostgresStorage {
                 .fetch_one(&self.pool)
                 .await
                 .map_err(Self::core_sqlx)?
-                .0
             }
-            None => {
-                sqlx::query_scalar::<_, Json<Value>>(
-                    "SELECT COALESCE(jsonb_agg(event_json ORDER BY sequence), '[]'::jsonb)
+            None => sqlx::query(
+                "SELECT COALESCE(jsonb_agg(event_json ORDER BY sequence), '[]'::jsonb) AS events
                  FROM flektor_execution_events
                  WHERE execution_id = $1 AND run_id = $2 AND sequence > $3",
-                )
-                .bind(execution.execution_id.as_str())
-                .bind(execution.run_id.as_str())
-                .bind(after_sequence)
-                .fetch_one(&self.pool)
-                .await
-                .map_err(Self::core_sqlx)?
-                .0
-            }
+            )
+            .bind(execution.execution_id.as_str())
+            .bind(execution.run_id.as_str())
+            .bind(after_sequence)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(Self::core_sqlx)?,
         };
-        let mut events: Vec<ExecutionEvent> = Self::decode(events_json)?;
+        let mut events: Vec<ExecutionEvent> = Self::decode_column(&events_row, "events")?;
         if !events.is_empty() {
-            let definition = sqlx::query_scalar::<_, Json<Value>>(
+            let definition = sqlx::query(
                 "SELECT definition_json FROM flektor_executions
                  WHERE execution_id = $1 AND run_id = $2",
             )
@@ -588,9 +584,8 @@ impl PostgresStorage {
             .fetch_optional(&self.pool)
             .await
             .map_err(Self::core_sqlx)?
-            .ok_or(CoreError::ExecutionNotFound)?
-            .0;
-            let definition = Arc::new(Self::decode(definition)?);
+            .ok_or(CoreError::ExecutionNotFound)?;
+            let definition = Arc::new(Self::decode_column(&definition, "definition_json")?);
             for event in &mut events {
                 Arc::make_mut(&mut event.after).definition = Arc::clone(&definition);
                 if let Some(before) = &mut event.before {
@@ -659,11 +654,7 @@ impl PostgresStorage {
         else {
             return Ok(None);
         };
-        let stored: ExecutionEvent = Self::decode(
-            row.try_get::<Json<Value>, _>("event_json")
-                .map_err(Self::core_sqlx)?
-                .0,
-        )?;
+        let stored: ExecutionEvent = Self::decode_column(&row, "event_json")?;
         if stored.revision != delta.revision {
             return Err(CoreError::ExecutionConflict);
         }
@@ -699,7 +690,7 @@ impl PostgresStorage {
                 return Err(CoreError::ExecutionConflict);
             }
         }
-        let definition = sqlx::query_scalar::<_, Json<Value>>(
+        let definition = sqlx::query(
             "SELECT definition_json FROM flektor_executions
              WHERE execution_id = $1 AND run_id = $2",
         )
@@ -708,10 +699,9 @@ impl PostgresStorage {
         .fetch_optional(&mut *connection)
         .await
         .map_err(Self::core_sqlx)?
-        .ok_or(CoreError::ExecutionNotFound)?
-        .0;
+        .ok_or(CoreError::ExecutionNotFound)?;
         let mut view = (*stored.after).clone();
-        view.definition = Arc::new(Self::decode(definition)?);
+        view.definition = Arc::new(Self::decode_column(&definition, "definition_json")?);
         Ok(Some(TransitionCommit {
             view,
             committed: false,
@@ -1957,8 +1947,6 @@ impl ExecutionJournalStore for PostgresStorage {
         }
         let scope = &request.view.metadata.scope;
         let now = request.view.metadata.now.unwrap_or_else(|| context.now());
-        let view_json = Self::encode(&request.view)?;
-        let definition_json = Self::encode(&*request.view.definition)?;
         let idempotency_key = request.idempotency.key().map(|key| key.as_str().to_owned());
         if idempotency_key.is_some() && request.fingerprint.is_none() {
             return Err(CoreError::IdempotencyRequired);
@@ -2074,8 +2062,8 @@ impl ExecutionJournalStore for PostgresStorage {
         .bind(&request.view.metadata.workflow_id)
         .bind(request.view.status.as_str())
         .bind(request.view.revision)
-        .bind(Json(view_json))
-        .bind(Json(definition_json))
+        .bind(Json(&request.view))
+        .bind(Json(&*request.view.definition))
         .bind(request.view.started_at)
         .bind(request.view.finished_at)
         .bind(now)
@@ -3353,7 +3341,7 @@ impl ExecutionRetentionStore for PostgresStorage {
                 "UPDATE flektor_executions SET view_json = $1, updated_at = clock_timestamp()
                  WHERE execution_id = $2 AND run_id = $3",
             )
-            .bind(Json(Self::encode(&view)?))
+            .bind(Json(&view))
             .bind(execution.execution_id.as_str())
             .bind(execution.run_id.as_str())
             .execute(&mut *tx)
