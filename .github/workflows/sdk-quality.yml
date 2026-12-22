@@ -291,21 +291,15 @@ jobs:
           release_root="$GITHUB_WORKSPACE/target/release-artifacts"
           mkdir -p "$release_root/rust" "$release_root/typescript"
           export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
-          for package_entry in \
-            flektor-plugin-sdk:plugins/api/Cargo.toml \
-            flektor-contracts:engine/host-api/Cargo.toml \
-            flektor-core:engine/core/Cargo.toml \
-            flektor-runtime:engine/runtime/Cargo.toml \
-            flektor-host:hosting/Cargo.toml \
-            flektor-sdk:sdk/rust/Cargo.toml; do
-            package_name="${package_entry%%:*}"
-            manifest="${package_entry#*:}"
-            package_version="$(python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["package"]["version"])' "$manifest")"
-            cargo +1.100.1 package \
-              --manifest-path "$manifest" \
-              --locked --no-verify --allow-dirty
+          python3 scripts/internal/check_first_release_scope.py --stage-cargo > "$RUNNER_TEMP/cargo-owners.tsv"
+          package_args=()
+          while IFS=$'\t' read -r package_name manifest package_version; do
+            package_args+=(--package "$package_name")
+          done < "$RUNNER_TEMP/cargo-owners.tsv"
+          cargo +1.100.1 package "${package_args[@]}" --locked --no-verify --allow-dirty
+          while IFS=$'\t' read -r package_name manifest package_version; do
             cp "target/package/${package_name}-${package_version}.crate" "$release_root/rust/"
-          done
+          done < "$RUNNER_TEMP/cargo-owners.tsv"
           (cd sdk/typescript/packages/sdk && npm pack --pack-destination "$release_root/typescript")
           (cd sdk/typescript/packages/kernel && npm pack --pack-destination "$release_root/typescript")
       - name: Publish size and composition reports

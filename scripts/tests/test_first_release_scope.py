@@ -5,12 +5,45 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from check_first_release_scope import ReleaseScopeChecker
+from check_first_release_scope import ReleaseScopeChecker, cargo_rows, check_archives, expected_archives, runtime_manifests
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 class FirstReleaseScopeTests(unittest.TestCase):
+    def test_public_inventory_is_exact_for_both_staging_layouts(self) -> None:
+        checker = ReleaseScopeChecker(ROOT)
+        self.assertEqual(checker.check(), [])
+        plan = checker.inventory
+        self.assertEqual(plan["productCount"], 193)
+        self.assertEqual(plan["connectorSboms"], 87)
+        self.assertEqual(plan["hostTargets"], plan["cliTargets"])
+        self.assertEqual(len(plan["consumerChecks"]), 12)
+        self.assertEqual(plan["consumerChecks"][0][0], "bun")
+        self.assertEqual(plan["cargo"], [])
+        self.assertEqual(len(runtime_manifests(ROOT)), 6)
+        for flat in (False, True):
+            with self.subTest(flat=flat), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                for group, files in expected_archives(plan).items():
+                    folder = root if flat else root / group
+                    folder.mkdir(exist_ok=True)
+                    for name in files:
+                        (folder / name).write_bytes(b"fixture")
+                self.assertEqual(check_archives(plan, root, flat=flat), [])
+                (folder / name).rename(folder / "stale.cdx.json")
+                errors = check_archives(plan, root, flat=flat)
+                self.assertEqual(len(errors), 2)
+                self.assertIn("missing", errors[0])
+                self.assertIn("unexpected", errors[1])
+
+    def test_public_readback_and_internal_owner_archives_are_distinct(self) -> None:
+        self.assertEqual(cargo_rows(ROOT, "v0.1.0"), [])
+        staged = cargo_rows(ROOT)
+        self.assertEqual(len(staged), 6)
+        self.assertEqual(staged, cargo_rows(ROOT, "v0.2.0"))
+        self.assertTrue(all(row.split("\t")[2] == "0.1.0" for row in staged))
+
     def test_release_scope_matches_prd_and_source_manifests(self) -> None:
         # Arrange
         checker = ReleaseScopeChecker(ROOT)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import tempfile
 import unittest
@@ -64,7 +65,25 @@ class GovernanceDocumentationTests(unittest.TestCase):
         self.assertEqual(feature_form["name"], "Feature request")
         self.assertEqual(issue_config["blank_issues_enabled"], "false")
         self.assertIn("private", public_bug_warning)
-        self.assertIn("security/advisories/new", security_contact["url"])
+        self.assertTrue(security_contact["url"].endswith("/main/SECURITY.md"))
+        policy = (ROOT / "SECURITY.md").read_text(encoding="utf-8")
+        self.assertIn("security/advisories/new", policy)
+        self.assertNotIn("This repository is private", policy)
+        package = json.loads((ROOT / "sdk/typescript/packages/sdk/package.json").read_text(encoding="utf-8"))
+        self.assertIn("mailto:" + package["bugs"]["email"], policy)
+
+    def test_product_readme_takes_precedence_over_internal_notes(self) -> None:
+        self.assertFalse(any(path.name.lower().startswith("readme") for path in (ROOT / ".github").iterdir()))
+        self.assertTrue((ROOT / ".github/WORKFLOWS.md").is_file())
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertLess(readme.index("Bun"), readme.index("Node.js"))
+        self.assertIn("Pre-release", readme)
+
+    def test_release_requires_fallback_even_when_github_is_configured(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "SECURITY.md"
+            path.write_text("Use GitHub private reporting.", encoding="utf-8")
+            self.assertTrue(ReleasePlaceholderChecker(path).errors(for_release=True))
 
     def test_contribution_guide_and_pull_request_template_cover_the_required_flow(self) -> None:
         # Arrange

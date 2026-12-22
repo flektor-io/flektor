@@ -24,6 +24,17 @@ Counts and availability describe that snapshot. Recheck the actual candidate and
 account settings before making decisions. Local work continued during review.
 Keep evidence tied to immutable inputs and distinguish checked-in behavior from proposals.
 
+## First implementation handoff
+
+| RFC | Repository result | Evidence still needed outside this checkout |
+|---|---|---|
+| OSS-01 | [Product entry page](../../README.md) and internal workflow notes separated | Confirm anonymous selection after merge to main |
+| OSS-06 | [Pinned review procedure](../development/integration.md) and stale range detection | Actual owner reviews, DCO reconciliation and merge decision |
+| OSS-11 | [Private reporting policy](../../SECURITY.md) with email fallback | Confirm notification delivery and backup coverage privately |
+| OSS-16 | [Consolidated checkpoint](../../api/compatibility-baseline.json) selected for both surfaces | Candidate API and protocol evidence on CI |
+| OSS-17 | [Checked product inventory](../releasing/README.md) and archive verification | Signed candidate artifacts and anonymous read-back |
+| OSS-18 | [Shared version resolution](../../scripts/internal/release_version_schema.py) for staging and SBOMs | Rehearsal on each supported builder |
+
 ## Non-negotiable launch requirements
 
 - **Zero additional spending.** Use existing hardware and free standard runners only.

@@ -1,5 +1,10 @@
 # Release and publication
 
+For **0.1.0**, follow the [checked first-release scope](docs/releasing/README.md).
+Only the TypeScript SDK and six runtime packages are selected for registry publication.
+Bun is the primary TypeScript consumer. Test Node.js independently. Rust archives remain
+internal validation inputs until the Cargo channel is explicitly approved.
+
 This guide describes the supported release products and the guarded publication workflow. The
 release owner must review the generated inventory and complete the manual steps before publishing.
 The [versioning policy](docs/reference/versioning-policy.md) defines the compatibility rules for published

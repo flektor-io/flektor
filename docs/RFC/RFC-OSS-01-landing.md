@@ -4,7 +4,7 @@
 
 ## Problem and source evidence
 
-The public repository README endpoint selected [the GitHub maintenance notes](../../.github/README.md) during review. [GitHub's precedence rules](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes) put that directory ahead of the [product README](../../README.md). The latter links to registry-dependent examples without explaining pre-release availability.
+The public repository README endpoint selected `.github/README.md` during review. Its [maintenance notes](../../.github/WORKFLOWS.md) have since moved. [GitHub's precedence rules](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes) put that directory ahead of the [product README](../../README.md).
 
 ## Starting point
 

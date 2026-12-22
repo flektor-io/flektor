@@ -75,6 +75,7 @@ jobs:
           cli_targets = [
               {"target": item["triple"], "runner": item["runner"], "suffix": ".exe" if item["triple"].endswith("-msvc") else ""}
               for item in support["targets"]
+              if item.get("release", True)
           ]
           print("cli_targets=" + json.dumps(cli_targets, separators=(",", ":")))
           PY
@@ -465,6 +466,7 @@ jobs:
         run: |
           if [[ "$RELEASE_TAG" == "v0.1.0" ]]; then
             python3 scripts/internal/release_version.py --check --tag "$RELEASE_TAG" --first-release
+            python3 scripts/internal/check_first_release_scope.py --json
           else
             python3 scripts/internal/release_version.py --check --tag "$RELEASE_TAG"
           fi
@@ -588,26 +590,21 @@ jobs:
           release_root="$GITHUB_WORKSPACE/target/release-artifacts"
           mkdir -p "$release_root"/{native,rust,typescript}
           export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
-          for package_entry in \
-            flektor-plugin-sdk:plugins/api/Cargo.toml \
-            flektor-contracts:engine/host-api/Cargo.toml \
-            flektor-core:engine/core/Cargo.toml \
-            flektor-runtime:engine/runtime/Cargo.toml \
-            flektor-host:hosting/Cargo.toml \
-            flektor-sdk:sdk/rust/Cargo.toml; do
-            package_name="${package_entry%%:*}"
-            manifest="${package_entry#*:}"
-            package_version="$(python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["package"]["version"])' "$manifest")"
-            cargo +1.100.1 package \
-              --manifest-path "$manifest" \
-              --locked --no-verify --allow-dirty
+          python3 scripts/internal/check_first_release_scope.py --stage-cargo > "$RUNNER_TEMP/cargo-owners.tsv"
+          package_args=()
+          while IFS=$'\t' read -r package_name manifest package_version; do
+            package_args+=(--package "$package_name")
+          done < "$RUNNER_TEMP/cargo-owners.tsv"
+          cargo +1.100.1 package "${package_args[@]}" --locked --no-verify --allow-dirty
+          while IFS=$'\t' read -r package_name manifest package_version; do
             cp "target/package/${package_name}-${package_version}.crate" "$release_root/rust/"
-          done
+          done < "$RUNNER_TEMP/cargo-owners.tsv"
           (cd sdk/typescript/packages/sdk && npm pack --pack-destination "$release_root/typescript")
-          for runtime_manifest in sdk/typescript/packages/runtime-*/package.json; do
+          python3 scripts/internal/check_first_release_scope.py --runtime-manifests > "$RUNNER_TEMP/runtimes.txt"
+          while IFS= read -r runtime_manifest; do
             runtime_directory="${runtime_manifest%/package.json}"
             (cd "$runtime_directory" && npm pack --pack-destination "$release_root/typescript")
-          done
+          done < "$RUNNER_TEMP/runtimes.txt"
           mkdir -p target/size-inputs/sdk/typescript/packages/sdk/dist
           cp -R sdk/typescript/packages/sdk/dist/wasm target/size-inputs/sdk/typescript/packages/sdk/dist/
           mkdir -p target/size-inputs/sdk/typescript/packages/kernel/dist
@@ -891,6 +888,9 @@ jobs:
           expected="$(python3 -c 'import json; d=json.load(open("plugins/manager/publication-catalog.json", encoding="utf-8")); print(sum(len(v["targets"]) for p in d["packages"] for v in p["variants"]))')"
           actual="$(find target/release-artifacts/plugins -maxdepth 1 -type f -name '*.tar.zst' | wc -l | tr -d ' ')"
           test "$actual" = "$expected"
+          if [[ "$RELEASE_TAG" == "v0.1.0" ]]; then
+            python3 scripts/internal/check_first_release_scope.py --staged target/release-artifacts
+          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15.2"
@@ -1525,9 +1525,10 @@ jobs:
           set -euo pipefail
           sdk_version="$(python3 -c 'import json; print(json.load(open("sdk/metadata/inventory/native-host-support.json", encoding="utf-8"))["sdkVersion"])')"
           mkdir -p target/published/npm/unpacked target/published/rust target/published/native
-          for package_name in flektor-plugin-sdk flektor-contracts flektor-core flektor-runtime flektor-host flektor-sdk; do
-            crate_path="$(find target/release-artifacts/rust -maxdepth 1 -name "${package_name}-*.crate" -print -quit)"
-            if [[ -z "$crate_path" ]]; then
+          python3 scripts/internal/check_first_release_scope.py --published-cargo "$RELEASE_TAG" > "$RUNNER_TEMP/public-cargo.tsv"
+          while IFS=$'\t' read -r package_name manifest package_version; do
+            crate_path="target/release-artifacts/rust/${package_name}-${package_version}.crate"
+            if [[ ! -f "$crate_path" ]]; then
               echo "::error::Staged crate is missing: ${package_name}"
               exit 1
             fi
@@ -1536,7 +1537,7 @@ jobs:
               "https://static.crates.io/crates/${package_name}/${crate}" \
               --output "target/published/rust/${crate}"
             cmp "$crate_path" "target/published/rust/${crate}"
-          done
+          done < "$RUNNER_TEMP/public-cargo.tsv"
           npm_metadata=target/published/npm/metadata.json
           curl --fail --silent --show-error --location \
             "https://registry.npmjs.org/%40flektor-io%2Fsdk/${sdk_version}" \
@@ -1674,7 +1675,9 @@ jobs:
           set -euo pipefail
           release_root="$GITHUB_WORKSPACE/target/release-artifacts/typescript"
           missing=()
-          for package_manifest in sdk/typescript/packages/runtime-*/package.json sdk/typescript/packages/sdk/package.json; do
+          python3 scripts/internal/check_first_release_scope.py --runtime-manifests > "$RUNNER_TEMP/npm-products.txt"
+          echo sdk/typescript/packages/sdk/package.json >> "$RUNNER_TEMP/npm-products.txt"
+          while IFS= read -r package_manifest; do
             package="$(node -e 'const fs=require("fs"); console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).name)' "$package_manifest")"
             version="$(node -e 'const fs=require("fs"); console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).version)' "$package_manifest")"
             filename="${package#@}"
@@ -1706,7 +1709,7 @@ jobs:
                 ;;
             esac
             rm -f "$npm_metadata"
-          done
+          done < "$RUNNER_TEMP/npm-products.txt"
           {
             echo 'publish_tarballs<<EOF'
             printf '%s\n' "${missing[@]}"

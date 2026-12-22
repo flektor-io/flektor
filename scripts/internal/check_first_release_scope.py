@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
 import tomllib
 from pathlib import Path
 from typing import Any
+
+from check_published_packages import PUBLIC_PACKAGES
+from release_version_schema import ReleaseManifest, ReleaseVersionError, VersionMapping
 
 
 SCOPE_BEGIN = "<!-- BEGIN FIRST RELEASE SCOPE -->"
@@ -32,6 +36,7 @@ class ReleaseScopeChecker:
         self.root = root
         self.errors: list[str] = []
         self.notes: list[str] = []
+        self.inventory: dict[str, Any] = {}
 
     def check(self) -> list[str]:
         plan = self._load_plan()
@@ -86,7 +91,7 @@ class ReleaseScopeChecker:
         if not isinstance(plan, dict):
             self.errors.append("The marked first-release scope must be a JSON object")
             return None
-        required = {"sdkPackages", "runtimeTargets", "cli", "connectors"}
+        required = {"sdkPackages", "runtimeTargets", "cli", "connectors", "consumers", "variantCounts"}
         if set(plan) != required:
             self.errors.append(
                 "The marked first-release scope must contain exactly: "
@@ -94,6 +99,12 @@ class ReleaseScopeChecker:
             )
             return None
         for key, values in plan.items():
+            if key == "variantCounts":
+                if not isinstance(values, dict) or not all(
+                    type(count) is int and count > 0 for count in values.values()
+                ):
+                    self.errors.append("variantCounts must map targets to positive counts")
+                continue
             if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
                 self.errors.append(f"The first-release scope field {key} must be a string list")
             elif len(values) != len(set(values)):
@@ -191,12 +202,55 @@ class ReleaseScopeChecker:
         published = sorted(
             item["packageId"] for item in catalog.get("packages", []) if isinstance(item.get("packageId"), str)
         )
-        missing = sorted(set(plan["connectors"]) - set(published))
-        if missing:
-            self.notes.append(
-                f"signed publication catalog currently contains {len(published)}/"
-                f"{len(plan['connectors'])} planned connectors; missing {', '.join(missing)}"
-            )
+        self._compare("connectors", plan, published, "publication catalog")
+        self._compare("consumers", plan, ["bun", "node"], "TypeScript runtimes")
+        targets = plan["runtimeTargets"]
+        if sorted(item["triple"] for item in catalog["targets"]) != targets:
+            self.errors.append("plugin targets differ from native release targets")
+        host = self._read_json("sdk/metadata/inventory/native-host-support.json")
+        registry = self._read_json("scripts/internal/release-manifests.json")
+        if host is None or registry is None:
+            return
+        selected = [item for item in host["targets"] if item.get("release", True)]
+        rows = registry["manifests"]
+        npm = sorted(row["product"] for row in rows if row.get("firstRelease") and row["ecosystem"] == "npm")
+        if npm != sorted(["@flektor-io/sdk", *(item["npmPackage"] for item in selected)]):
+            self.errors.append("runtime packages differ from the npm release allowlist")
+        cargo = sorted(row["product"] for row in rows if row.get("firstRelease") and row["ecosystem"] == "cargo")
+        if cargo and cargo != sorted(PUBLIC_PACKAGES):
+            self.errors.append("Cargo publication requires the complete reviewed owner set")
+        counts = dict.fromkeys(targets, 0)
+        variants = []
+        for package in catalog["packages"]:
+            used = set()
+            for variant in package["variants"]:
+                for target in variant["targets"]:
+                    if target in used or target not in counts:
+                        self.errors.append(f"unexpected or duplicate {package['packageId']} target {target}")
+                        continue
+                    used.add(target)
+                    counts[target] += 1
+                    variants.append([package["packageId"], package["version"], target])
+            if not used:
+                self.errors.append(f"no variants for {package['packageId']}")
+        if counts != plan["variantCounts"]:
+            self.errors.append(f"connector variant counts differ from the reviewed scope: {counts}")
+        self.inventory = {
+            "version": host["sdkVersion"],
+            "npm": npm,
+            "cargo": cargo,
+            "cli": plan["cli"],
+            "cliTargets": targets,
+            "hostTargets": targets,
+            "profiles": host["profiles"],
+            "artifactProfile": host["artifact"]["profile"],
+            "consumerChecks": [[runtime, target] for runtime in plan["consumers"] for target in targets],
+            "connectorVariants": sorted(variants),
+            "connectorSboms": len(variants),
+            "productCount": len(npm) + len(cargo) + 2 * len(targets) + 2 * len(variants),
+        }
+        if host["sdkVersion"] != "0.1.0":
+            self.errors.append("the first release must use SDK version 0.1.0")
         workflow_path = self.root / ".github/workflows/release.yml"
         try:
             workflow = workflow_path.read_text(encoding="utf-8")
@@ -207,14 +261,117 @@ class ReleaseScopeChecker:
             self.notes.append("release workflow currently has no flektorctl build or upload job")
 
 
+def expected_archives(inventory: dict[str, Any]) -> dict[str, set[str]]:
+    version = inventory["version"]
+    profile = inventory["artifactProfile"]
+    providers = {f"{name}-{release}-{target}.tar.zst"
+                 for name, release, target in inventory["connectorVariants"]}
+    return {
+        "typescript": {f"{name.removeprefix('@').replace('/', '-')}-{version}.tgz"
+                       for name in inventory["npm"]},
+        "cli": {f"flektorctl-{version}-{target}.{'zip' if target.endswith('-msvc') else 'tar.gz'}"
+                for target in inventory["cliTargets"]},
+        "native": {f"flektor-native-host-{target}-{profile}.zip" for target in inventory["hostTargets"]},
+        "plugins": providers,
+        "plugin-sboms": {f"{archive}.cdx.json" for archive in providers},
+    }
+
+
+def check_archives(inventory: dict[str, Any], root: Path, *, flat: bool) -> list[str]:
+    """Compare exact public filenames before signing. Metadata is verified separately."""
+    errors = []
+    expected = expected_archives(inventory)
+    if flat:
+        expected = {".": set().union(*expected.values())}
+    for folder, names in expected.items():
+        directory = root / folder
+        if not directory.is_dir():
+            errors.append(f"missing staging directory: {directory}")
+            continue
+        actual = set()
+        for path in directory.iterdir():
+            if not path.name.endswith((".tgz", ".zip", ".tar.gz", ".tar.zst", ".cdx.json", ".crate")):
+                continue
+            if path.is_symlink() or not path.is_file() or not path.stat().st_size:
+                errors.append(f"invalid release file: {path.name}")
+            actual.add(path.name)
+        for name in sorted(names - actual):
+            errors.append(f"missing {folder} artifact: {name}")
+        for name in sorted(actual - names):
+            errors.append(f"unexpected {folder} artifact: {name}")
+    return errors
+
+
+def runtime_manifests(root: Path) -> list[str]:
+    """Only selected platform packages may be staged or sent to npm."""
+    support = json.loads((root / "sdk/metadata/inventory/native-host-support.json").read_text(encoding="utf-8"))
+    names = [target["npmPackage"] for target in support["targets"] if target.get("release", True)]
+    if not names or len(names) != len(set(names)):
+        raise ReleaseVersionError("missing or duplicate runtime packages")
+    paths = []
+    for name in sorted(names):
+        if not re.fullmatch(r"@flektor-io/runtime-[a-z0-9-]+", name):
+            raise ReleaseVersionError("unexpected runtime package name")
+        path = f"sdk/typescript/packages/{name.split('/')[1]}/package.json"
+        manifest = json.loads((root / path).read_text(encoding="utf-8"))
+        if manifest["name"] != name or manifest["version"] != support["sdkVersion"] or manifest.get("private"):
+            raise ReleaseVersionError(f"runtime package identity mismatch: {path}")
+        paths.append(path)
+    return paths
+
+
+def cargo_rows(root: Path, public_tag: str | None = None) -> list[str]:
+    """Stage owner archives internally. Read back only authorized public versions."""
+    if public_tag is not None:
+        if not public_tag.startswith("v"):
+            raise ReleaseVersionError("expected a v-prefixed tag")
+        VersionMapping.parts(public_tag[1:])
+    registry = json.loads((root / "scripts/internal/release-manifests.json").read_text(encoding="utf-8"))
+    rows = []
+    for name, relative in PUBLIC_PACKAGES.items():
+        owners = [entry for entry in registry["manifests"]
+                  if entry.get("artifact") == name and entry.get("ecosystem") == "cargo"
+                  and entry.get("publishedPath") == relative]
+        if len(owners) != 1:
+            raise ReleaseVersionError(f"expected exactly one release owner for {name}")
+        if public_tag == "v0.1.0" and owners[0].get("firstRelease") is not True:
+            continue
+        version = ReleaseManifest.package_version(root, relative, name)
+        rows.append(f"{name}\t{relative}\t{version}")
+    if rows and len(rows) != len(PUBLIC_PACKAGES):
+        raise ReleaseVersionError("partial Cargo release scope")
+    return rows
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--json", action="store_true")
+    mode.add_argument("--stage-cargo", action="store_true")
+    mode.add_argument("--runtime-manifests", action="store_true")
+    mode.add_argument("--published-cargo", metavar="TAG")
+    mode.add_argument("--staged", type=Path, help="verify structured candidate archives")
+    mode.add_argument("--flat", type=Path, help="verify manual release archives")
+    args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
+    if args.runtime_manifests:
+        print("\n".join(runtime_manifests(root)))
+        return 0
+    if args.stage_cargo or args.published_cargo is not None:
+        for row in cargo_rows(root, args.published_cargo):
+            print(row)
+        return 0
     checker = ReleaseScopeChecker(root)
     errors = checker.check()
+    if not errors and (args.staged or args.flat):
+        errors.extend(check_archives(checker.inventory, args.staged or args.flat, flat=bool(args.flat)))
     if errors:
         for error in errors:
             print(f"ERROR: {error}", file=sys.stderr)
         return 1
+    if args.json:
+        print(json.dumps(checker.inventory, indent=2, sort_keys=True))
+        return 0
     print("PASS: documented first-release scope matches release manifests")
     print("PASS: user guides do not announce deferred capabilities")
     for note in checker.notes:

@@ -12,6 +12,18 @@ catalog without GitHub Actions. Cargo publication is deferred. The detailed
 [connector signing procedure](manual-plugin-publication.md) is an appendix to that runbook; the
 workflow-based guides below are for a later release when GitHub Actions is available.
 
+Run `python3 scripts/internal/check_first_release_scope.py --json` before freezing a candidate.
+The checked scope below reconciles the registry allowlist, native inventory and plugin catalog.
+The same six targets apply to CLI, Host and npm runtimes. Intel macOS and Windows ARM64
+remain outside local support. Each target needs an independent Bun consumer check first
+and a separate Node.js check. A mixed build counts for neither standalone installation.
+
+The 193 public items comprise seven npm packages, six CLI and six Host archives, 87
+connector packages and 87 connector SBOMs. Inventory signatures, registry metadata
+and internal Rust packaging evidence are separate. Cargo source checks, size limits
+and internal SBOMs still apply while public crate downloads are deferred. Reopening
+Cargo requires a reviewed complete set of owners and public read-back evidence.
+
 <!-- BEGIN FIRST RELEASE SCOPE -->
 ```json
 {
@@ -33,6 +45,15 @@ workflow-based guides below are for a later release when GitHub Actions is avail
     "x86_64-unknown-linux-musl"
   ],
   "cli": ["flektorctl"],
+  "consumers": ["bun", "node"],
+  "variantCounts": {
+    "aarch64-apple-darwin": 14,
+    "aarch64-unknown-linux-gnu": 15,
+    "aarch64-unknown-linux-musl": 15,
+    "x86_64-pc-windows-msvc": 13,
+    "x86_64-unknown-linux-gnu": 15,
+    "x86_64-unknown-linux-musl": 15
+  },
   "connectors": [
     "flektor-cache",
     "flektor-data-plane",

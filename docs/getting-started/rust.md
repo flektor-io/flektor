@@ -1,5 +1,8 @@
 # Get started with Rust
 
+**Availability.** Cargo publication is deferred for 0.1.0. The steps below describe the
+registry path once published. For now use the [source setup](../development/contributor-path.md).
+
 ## Requirements and installation
 
 Install Rust 1.95 or newer, then add the published `flektor-sdk` crate. The SDK packages its generated Protocol Buffers code, so a consumer build does not need `protoc`.

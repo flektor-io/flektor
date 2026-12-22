@@ -1,17 +1,46 @@
 # Flektor
 
-Flektor runs workflows from Rust and TypeScript. Start with an embedded Host, then add remote
-workers, connectors, or PostgreSQL durability as your deployment needs them.
+Flektor is an embeddable workflow engine for TypeScript and Rust. Register a workflow
+once and run it with different inputs. Start in memory for a request or a transformation.
+Use PostgreSQL when executions must survive restarts.
 
-## Run your first workflow
+**Pre-release · 0.1.0 is a candidate.** The source is public under the [MIT License](LICENSE).
+Public packages, signed downloads and their supported targets are pending verification.
+Check the [release checklist](docs/releasing/README.md) before relying on registry installs.
 
-Choose the [Rust quickstart](docs/getting-started/rust.md) or the
-[TypeScript quickstart](docs/getting-started/typescript.md). Both run the same order workflow
-locally and print:
+## Your first order
+
+The [order workflow](examples/quickstart/workflow.yaml) takes an order ID and returns
+its processing status. The [TypeScript example](examples/quickstart/typescript/src/main.ts)
+and [Rust guide](docs/getting-started/rust.md) show registration, execution and shutdown.
+For order 42 the expected result is
 
 ```json
 {"orderId":42,"status":"processed"}
 ```
+
+## Choose a runtime
+
+| Consumer | Start here | Availability |
+| --- | --- | --- |
+| TypeScript with Bun | [Bun SDK guide](sdk/typescript/README.md) | Primary route. Standalone installation is pending verification. |
+| Node.js with npm | [TypeScript example](docs/getting-started/typescript.md) | The current example uses Bun to build and Node.js to run. Independent Node.js installation is pending. |
+| Rust | [SDK source](sdk/rust/) | The first release defers crates.io. The registry quickstart requires a published crate. |
+
+To work from this checkout, follow the [local setup guide](docs/development/contributor-path.md).
+The [target inventory](sdk/metadata/inventory/native-host-support.json) distinguishes local
+release targets from development platforms. A remote client connects to a running Host.
+
+## From a local workflow to production
+
+- **Stateless** keeps execution state in memory. A process restart loses that state.
+- **Durable** uses PostgreSQL for recovery. Make external effects idempotent and test restore procedures.
+- **Connectors** run as separate components with explicit permissions. For restricted networks,
+  [prepare the required components](docs/reference/cli.md#flektorctl-components-prepare)
+  and transfer the application dependencies and matching runtime before offline startup.
+- **Isolation** requires separate Hosts for mutually untrusted tenants. See the [security policy](SECURITY.md).
+
+## Learn and contribute
 
 - [Write and test workflows](docs/guides/write-and-test-a-workflow.md)
 - [Deploy and operate Flektor](docs/guides/production.md)

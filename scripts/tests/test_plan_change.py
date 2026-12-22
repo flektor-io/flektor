@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
@@ -8,7 +10,39 @@ from pathlib import Path
 from unittest.mock import patch
 
 from ci_affected import CargoGraph, ROOT
-from plan_change import ChangePlanner, PlanError, load_change_classes, main, parse_porcelain_v1, worktree_paths
+from plan_change import ChangePlanner, PlanError, integration_snapshot, load_change_classes, main, parse_porcelain_v1, worktree_paths
+
+
+class IntegrationTests(unittest.TestCase):
+    def test_review_range_survives_local_edits_but_rejects_changed_refs(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args: str) -> None:
+                subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                                *args], cwd=root, check=True, capture_output=True)
+
+            git("init", "-b", "main")
+            git("commit", "--allow-empty", "-m", "initial")
+            git("switch", "-c", "dev")
+            path = root / "shared.md"
+            path.write_text("reviewed", encoding="utf-8")
+            git("add", "shared.md")
+            git("commit", "-m", "candidate")
+            path.write_text("parallel edit", encoding="utf-8")
+            before = integration_snapshot(root, "main", "dev")
+            self.assertEqual(before["paths"], ["shared.md"])
+            self.assertTrue(before["fastForward"])
+            command = ["plan", "--integration", "--repository", directory,
+                       "--base", "main", "--head", "dev",
+                       "--expect-base", before["base"], "--expect-head", before["head"]]
+            with patch("sys.argv", command), redirect_stdout(StringIO()):
+                self.assertEqual(main(), 0)
+                git("commit", "--allow-empty", "-m", "parallel commit")
+                self.assertEqual(main(), 1)
+                git("branch", "-f", "main", "dev")
+                self.assertEqual(main(), 1)
+            self.assertEqual(path.read_text(encoding="utf-8"), "parallel edit")
 
 
 def graph_fixture() -> CargoGraph:

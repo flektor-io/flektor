@@ -2,6 +2,9 @@
 
 Describe the change and the user-visible behavior.
 
+For a dev integration, attach the [review record](../docs/development/integration.md)
+including the pinned base, head, tree, affected owners and outstanding checks.
+
 ## Change type
 
 - [ ] Bug fix

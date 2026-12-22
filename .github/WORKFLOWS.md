@@ -1,4 +1,4 @@
-# GitHub configuration
+# GitHub workflows and repository configuration
 
 ## Owns
 

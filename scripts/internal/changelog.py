@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -22,14 +23,14 @@ CHANGELOG_HEADER = (
 FIRST_RELEASE_VERSION = "0.1.0"
 FIRST_RELEASE_HISTORY_TAG = "baseline/changelog-v0.1.0"
 SQUASHED_HISTORY_COMMIT_SUBJECT = "chore(release): prepare Flektor v0.1.0 snapshot"
-FIRST_RELEASE_RUNTIME_TARGETS = (
-    "aarch64-apple-darwin",
-    "aarch64-pc-windows-msvc",
-    "aarch64-unknown-linux-gnu",
-    "x86_64-apple-darwin",
-    "x86_64-pc-windows-msvc",
-    "x86_64-unknown-linux-gnu",
-)
+
+
+def first_release_targets() -> list[str]:
+    inventory = REPOSITORY_ROOT / "sdk/metadata/inventory/native-host-support.json"
+    support = json.loads(inventory.read_text(encoding="utf-8"))
+    return sorted(item["triple"] for item in support["targets"] if item.get("release", True))
+
+
 VERSION = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-.][0-9A-Za-z.-]+)?$")
 SECTION = re.compile(r"^## (?P<title>[^\n]+)\s*$", re.MULTILINE)
 TYPE_ORDER = ("feat", "fix", "perf", "refactor", "docs", "build", "ci", "test", "chore")
@@ -70,7 +71,7 @@ class ChangelogBuilder:
             lines.extend(("", f"### {TYPE_TITLES[commit_type]}", ""))
             lines.extend(self._entry(commit) for commit in self._ordered(typed))
         if version == FIRST_RELEASE_VERSION:
-            targets = ", ".join(f"`{target}`" for target in FIRST_RELEASE_RUNTIME_TARGETS)
+            targets = ", ".join(f"`{target}`" for target in first_release_targets())
             lines.extend(
                 (
                     "",

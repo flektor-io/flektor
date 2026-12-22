@@ -1,5 +1,9 @@
 # Get started with TypeScript
 
+**Availability.** Bun is the primary consumer. Public npm installation is pending release.
+This example currently uses a mixed toolchain. It does not demonstrate independent Bun-only
+or Node.js-only installation. See the [SDK guide](../../sdk/typescript/README.md).
+
 ## Requirements and installation
 
 Install Node.js 22.13 or newer and Bun 1.4 or newer. Bun builds the example and Node.js runs it.

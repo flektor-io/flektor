@@ -251,7 +251,25 @@ External Rust package and quickstart checks select that pinned channel explicitl
 `cargo --version`, passes the selected toolchain to every Cargo and rustc child, and fails when the
 requested toolchain is unavailable instead of using the machine's global default.
 
+### First release tools
+
+Use Python 3.11 or newer for the repository checks and the pinned release toolchain for
+publication. On Windows choose a Git Bash shell with a working Python interpreter.
+Shell scripts use LF on checkout. Do not rewrite other contributors' worktrees.
+PowerShell can invoke the Python checks directly with `python` instead of `python3`.
+
+- `python3 scripts/internal/check_first_release_scope.py --json` lists the approved targets,
+  package identities, Bun and Node.js checks, profiles and required provider combinations.
+- Use `--staged target/release-artifacts` for the CI layout and `--flat target/release-assets`
+  for the manual layout. Verify file names before signing and use the separate digest and
+  signature checks for integrity.
+- `--stage-cargo` emits tab-separated internal owner, manifest and resolved version rows.
+  `--published-cargo v0.1.0` emits no rows while Cargo is deferred.
+
 ### Advisory change plan
+
+See [the integration procedure](../docs/development/integration.md) for
+`--integration`, ref movement checks and owner review before merging dev.
 
 `./scripts/check.sh plan` reads staged, unstaged, untracked, deleted, and renamed paths from the
 current worktree and prints owners, compiling owners, risk classes, reasons, and validation tiers.

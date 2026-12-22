@@ -152,12 +152,6 @@
         "tarballBytes": 20971520
       }
     },
-    "cli/x86_64-apple-darwin": {
-      "mode": "hard-ceiling",
-      "limitsBytes": {
-        "archiveBytes": 268435456
-      }
-    },
     "cli/aarch64-apple-darwin": {
       "mode": "hard-ceiling",
       "limitsBytes": {
@@ -177,12 +171,6 @@
       }
     },
     "cli/x86_64-pc-windows-msvc": {
-      "mode": "hard-ceiling",
-      "limitsBytes": {
-        "archiveBytes": 268435456
-      }
-    },
-    "cli/aarch64-pc-windows-msvc": {
       "mode": "hard-ceiling",
       "limitsBytes": {
         "archiveBytes": 268435456

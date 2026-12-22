@@ -11,6 +11,11 @@ are written in English. Preserve stable contract strings and fixtures when editi
 
 ## Contribute from a fork
 
+Use a short-lived branch for one change. Target `main` for independent work.
+Coordinate changes that depend on the temporary `dev` integration line with its
+maintainer first. Follow the [integration checklist](docs/development/integration.md)
+when moving a reviewed candidate to main.
+
 1. Fork the repository and create a branch for one focused change.
 2. Make the change in the owning crate or package, with tests and documentation where needed.
 3. Run `./scripts/check.sh`, `./scripts/check.sh security-static`, and the relevant API, contract,

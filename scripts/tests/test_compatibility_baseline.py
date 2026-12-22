@@ -48,36 +48,31 @@ class CompatibilityBaselineTests(unittest.TestCase):
 
         self.assertEqual(actual, baseline.INITIAL_BASELINE)
 
-    def test_missing_protocol_baseline_is_fetched_from_its_pinned_tag(self) -> None:
+    def test_missing_checkpoint_never_updates_refs_or_accepts_head(self) -> None:
+        missing = subprocess.CompletedProcess([], 1, "", "")
+        with patch.object(baseline, "_git", return_value=missing) as git:
+            with self.assertRaisesRegex(baseline.CompatibilityBaselineError, "unavailable"):
+                baseline._require_commit(Path("."), baseline.INITIAL_BASELINE)
+        self.assertEqual(git.call_count, 1)
+
+    def test_initial_checkpoint_must_be_in_history_for_both_surfaces(self) -> None:
         root = self.write_repository(self.initial_manifest(), baseline.INITIAL_BASELINE)
-        calls: list[tuple[str, ...]] = []
-        success = subprocess.CompletedProcess([], 0, "", "")
-        unavailable = subprocess.CompletedProcess([], 1, "", "missing commit")
+        found = subprocess.CompletedProcess([], 0, "", "")
+        missing = subprocess.CompletedProcess([], 1, "", "")
+        for surface in baseline.SURFACES:
+            with self.subTest(surface=surface), patch.object(
+                baseline, "_git", side_effect=[found, missing]
+            ), self.assertRaisesRegex(baseline.CompatibilityBaselineError, "not an ancestor"):
+                baseline.validate_baseline(root, surface=surface)
 
-        def fake_git(_root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
-            calls.append(arguments)
-            if arguments[:2] == ("cat-file", "-e"):
-                if sum(call[:2] == ("cat-file", "-e") for call in calls) == 1:
-                    return unavailable
-            return success
-
-        with patch.object(baseline, "_git", side_effect=fake_git):
-            baseline._require_commit(
-                root,
-                baseline.INITIAL_PROTOCOL_BASELINE,
-                require_ancestor=False,
-            )
-
-        self.assertIn(
-            (
-                "fetch",
-                "--no-tags",
-                "--depth=1",
-                "origin",
-                "refs/tags/baseline/protocol-v0.1.0:refs/tags/baseline/protocol-v0.1.0",
-            ),
-            calls,
-        )
+    def test_protocol_ref_cannot_drift_from_reviewed_initial_commit(self) -> None:
+        manifest = self.initial_manifest()
+        manifest["protocolBaseline"]["ref"] = "a" * 40
+        root = self.write_repository(manifest, baseline.INITIAL_BASELINE)
+        with patch.object(baseline, "_require_commit"), self.assertRaisesRegex(
+            baseline.CompatibilityBaselineError, "protobuf"
+        ):
+            baseline.validate_baseline(root)
 
     def test_prepublication_baseline_must_be_the_reviewed_initial_sha(self) -> None:
         manifest = self.initial_manifest()
@@ -160,7 +155,7 @@ class CompatibilityBaselineTests(unittest.TestCase):
 
         self.assertEqual(actual, baseline.INITIAL_PROTOCOL_BASELINE)
 
-    def test_repository_keeps_rust_and_protocol_baselines_separate(self) -> None:
+    def test_repository_selects_the_consolidated_checkpoint_for_both_surfaces(self) -> None:
         self.assertEqual(baseline.validate_baseline(), baseline.INITIAL_BASELINE)
         self.assertEqual(
             baseline.validate_baseline(surface="protobuf"),

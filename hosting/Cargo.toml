@@ -253,7 +253,8 @@ flektor-runtime = { workspace = true, features = ["testing"] }
 flektor-core.workspace = true
 flektor-contracts.workspace = true
 flektor-plugin-sdk.workspace = true
-flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+# Keep the unpublished testkit out of Cargo's registry resolution when packaging.
+flektor-hosting-testkit = { path = "testkit", default-features = false, features = ["testing"] }
 tokio-util.workspace = true
 tonic.workspace = true
 tempfile.workspace = true

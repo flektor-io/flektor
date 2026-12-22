@@ -253,17 +253,25 @@ released API. API checks compare snapshots without updating them; use the docume
 when an intentional API change is reviewed. Run the full workspace checks before completing a
 contract change.
 
-The v0.1.0 Rust API and protobuf checkpoints are pinned historical commits from before the
-pre-release squash. They remain separate from the two-commit `main`/`dev` history: the validator
-fetches each missing checkpoint through its pinned baseline tag and verifies the exact commit ID.
-Later published baselines must remain ancestors of the checkout. The reviewed pre-publication
-protobuf checkpoint is `6be0817a9d3f933423812c21e854c5c5801128e7`.
-It accepts the current Control protocol changes to schedule targets, the explicit organization and
+The owner selected the consolidated main commit `9986c0e620de6d4097f93bc5b175d41b7fe45f23`
+as the common pre-publication checkpoint for Rust and Protobuf. Each surface still
+has its own selector and check. This explicitly replaces historical Rust checkpoint
+`1c435cbad62ee2afcb9c312cd5705bae3d877520` and protocol checkpoint
+`6be0817a9d3f933423812c21e854c5c5801128e7`. The old objects predate the consolidation.
+The current gates cannot establish compatibility across changes between those snapshots
+and the consolidated tree. Preserve that distinction in release evidence.
+
+Use full history for both checks. In a shallow clone run `git fetch --unshallow origin`
+before retrying. A missing or unrelated checkpoint blocks validation. Never move the
+baseline to the candidate automatically. After publication both selectors must reference
+the actual immutable release tag.
+
+The consolidated tree includes the current Control protocol changes to schedule targets, the explicit organization and
 project scope fields, and `BatchSelector.pinned_workflow_version`. In particular, `ScheduleRecord`,
 `CreateScheduleRequest`, and `UpdateScheduleRequest` use `ScheduleTarget`; `Scope` uses
 `organization` and `project` with `environment`; and `BatchSelector` uses
 `pinned_workflow_version`. These draft fields have no legacy aliases or dual-read guarantee before
-the first publication. The Rust API baseline remains at `1c435cbad62ee2afcb9c312cd5705bae3d877520`.
+the first publication.
 
 Offline authoring validation adds public Rust report fields for `levels_run`, diagnostic
 `suggestions` and `docs`, plus `AuthoringProfile` and `ValidationLevel`. These additions are

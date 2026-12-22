@@ -290,7 +290,7 @@ class ReleaseVersions:
             if path.as_posix() in experimental_paths:
                 continue
             if path.as_posix() not in published_paths:
-                errors.append(f"published {ecosystem} product {product} is not registered: {path}")
+                errors.append(f"published {ecosystem} product {product} is not registered: {path.as_posix()}")
         for manifest in manifests:
             if manifest.published_path and manifest.published_path not in discovered_paths:
                 if manifest.ecosystem != "cargo":
@@ -342,7 +342,7 @@ class ReleaseVersions:
     @staticmethod
     def _toml_field(section: str, name: str) -> str | None:
         match = re.search(
-            rf'(?m)^[ \t]*{re.escape(name)}[ \t]*=[ \t]*(?:"([^"]+)"|(true|false))[ \t]*$',
+            rf'(?m)^[ \t]*{re.escape(name)}[ \t]*=[ \t]*(?:"([^"]+)"|(true|false))[ \t]*(?=\r?$)',
             section,
         )
         if match is None:

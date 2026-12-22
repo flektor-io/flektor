@@ -11,7 +11,7 @@ import yaml
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DOWNLOAD_ARTIFACT_REF = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
-UPLOAD_ARTIFACT_REF = "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
+UPLOAD_ARTIFACT_REF = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
 PLUGIN_BUILD_SPEC = importlib.util.spec_from_file_location(
     "flektor_build_plugin_sidecars",
     Path(__file__).resolve().parents[1] / "release/build_plugin_sidecars.py",
@@ -211,6 +211,9 @@ class ReleaseWorkflowTests(unittest.TestCase):
             self.assertIn(package_name, sbom_source)
         self.assertIn("sdk/typescript/packages/sdk && npm pack", validate_script)
         self.assertNotIn("packages/kernel && npm pack", validate_script)
+        self.assertIn("check_first_release_scope.py --published-cargo", verify_script)
+        self.assertIn('done < "$RUNNER_TEMP/public-cargo.tsv"', verify_script)
+        self.assertIn("check_first_release_scope.py --stage-cargo", validate_script)
         self.assertNotIn("publish-rust", workflow["jobs"])
         self.assertNotIn("rust-sdk-installed-smokes", workflow["jobs"])
         self.assertNotIn("publish_crate_artifact.py", npm_script)
@@ -347,16 +350,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertLess(stage_index, check_index)
         self.assertIn("CARGO_TARGET_DIR", staging)
         self.assertIn("cargo +1.100.1 package", staging)
-        for package in (
-            "flektor-plugin-sdk",
-            "flektor-contracts",
-            "flektor-core",
-            "flektor-runtime",
-            "flektor-host",
-            "flektor-sdk",
-        ):
-            with self.subTest(package=package):
-                self.assertIn(package, staging)
+        self.assertIn("check_first_release_scope.py --stage-cargo", staging)
+        self.assertNotIn("tomllib.load", staging)
         self.assertNotIn("flektor-assemble", staging)
         self.assertIn("npm pack", staging)
 
@@ -652,12 +647,12 @@ class ReleaseWorkflowTests(unittest.TestCase):
         released_native_targets = sum(target.get("release", True) for target in support["targets"])
         matrix_count = (
             released_native_targets
-            + len(support["targets"])
+            + released_native_targets
             + released_native_targets
             + len(catalog["targets"])
         )
         estimated_validation_jobs = len(jobs) - 4 + matrix_count
-        self.assertEqual(estimated_validation_jobs, 44)
+        self.assertEqual(estimated_validation_jobs, 42)
         self.assertNotIn("for profile in support[\"profiles\"]", "\n".join(step.get("run", "") for step in jobs["prepare-native-matrix"]["steps"]))
 
         smoke_job = jobs["native-sdk-smokes"]

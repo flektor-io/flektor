@@ -583,10 +583,40 @@ def _selection_paths(arguments: argparse.Namespace, repository: Path) -> tuple[t
     return worktree_paths(repository), "worktree", None, None, None
 
 
+def integration_snapshot(repository: Path, base: str, head: str) -> dict[str, Any]:
+    """Pin both sides of a fast-forward review without touching any worktree."""
+    def git(*args: str) -> str:
+        return subprocess.check_output(
+            ["git", *args], cwd=repository, text=True, encoding="utf-8", timeout=60
+        ).rstrip("\n")
+
+    def resolve(ref: str) -> str:
+        return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
+
+    start, end = resolve(base), resolve(head)
+    common = git("merge-base", start, end)
+    paths = git("diff", "--name-only", "--no-renames", "-z", common, end).split("\0")
+    record = {
+        "base": start,
+        "head": end,
+        "mergeBase": common,
+        "headTree": git("rev-parse", end + "^{tree}"),
+        "commits": int(git("rev-list", "--count", common + ".." + end)),
+        "paths": [path for path in paths if path],
+        "fastForward": common == start,
+    }
+    if (start, end) != (resolve(base), resolve(head)):
+        raise PlanError("integration refs moved during review")
+    return record
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", help="base Git revision; requires --head")
     parser.add_argument("--head", help="head Git revision; requires --base")
+    parser.add_argument("--integration", action="store_true", help="print a pinned PR range as JSON")
+    parser.add_argument("--expect-base", help="previously reviewed full base SHA")
+    parser.add_argument("--expect-head", help="previously reviewed full head SHA")
     parser.add_argument("--worktree", action="store_true", help="plan current worktree changes")
     parser.add_argument("--json", action="store_true", help="print machine-readable JSON")
     parser.add_argument("--paths", nargs="*", help="plan this explicit list of repository-relative paths")
@@ -606,6 +636,23 @@ def main() -> int:
         parser.error("--worktree cannot be combined with --paths")
 
     repository = Path(arguments.repository).resolve() if arguments.repository else ROOT
+    if arguments.integration:
+        if not arguments.base or bool(arguments.expect_base) != bool(arguments.expect_head):
+            parser.error("integration requires --base and --head and accepts both expected SHAs together")
+        try:
+            snapshot = integration_snapshot(repository, arguments.base, arguments.head)
+        except (OSError, subprocess.SubprocessError, PlanError, ValueError) as error:
+            print(f"integration pending: {error}", file=sys.stderr)
+            return 2
+        print(json.dumps(snapshot, indent=2))
+        if not snapshot["fastForward"] or (arguments.expect_base and (
+            arguments.expect_base != snapshot["base"] or arguments.expect_head != snapshot["head"]
+        )):
+            print("integration pending: divergent or stale range, refresh review", file=sys.stderr)
+            return 1
+        return 0
+    if arguments.expect_base or arguments.expect_head:
+        parser.error("expected SHAs require --integration")
     try:
         paths, mode, base, head, input_error = _selection_paths(arguments, repository)
     except (PlanError, OSError, subprocess.SubprocessError, ValueError) as error:
