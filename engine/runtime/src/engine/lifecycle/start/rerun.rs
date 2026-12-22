@@ -47,11 +47,7 @@ impl Engine {
         from_node: &str,
     ) -> Result<(Planner, Vec<ScheduledNode>), CoreError> {
         let mut planner = self.new_planner_for_view(current)?;
-        planner.restore_with_variables(
-            &StateKeys::status_map(&current.nodes),
-            current.node_outputs(),
-            (*current.variables).clone(),
-        );
+        planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
         let ready = planner.rerun_from_node(from_node)?;
         Ok((planner, ready))
     }
@@ -91,9 +87,8 @@ impl Engine {
                     let (planner, ready) = match breakpoint_mode {
                         Some(BreakpointResumeMode::Prefix) => {
                             let mut planner = self.new_planner_for_view(&current)?;
-                            planner.restore_with_variables(
-                                &StateKeys::status_map(&current.nodes),
-                                current.node_outputs(),
+                            planner.restore_sharing_outputs(
+                                &current.nodes,
                                 (*current.variables).clone(),
                             );
                             let ready = planner.rerun_from_prefix(
@@ -115,7 +110,7 @@ impl Engine {
                         &current.metadata.namespace,
                         &current.metadata.environment,
                     )?;
-                    let (statuses, _) = planner.snapshot();
+                    let statuses = planner.statuses();
                     let previous_statuses = StateKeys::status_map(&current.nodes);
                     let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
                     let waits: Vec<Value> = subs
@@ -286,11 +281,7 @@ impl Engine {
                         }
                     })?;
                     let mut planner = self.new_planner_for_view(&current)?;
-                    planner.restore_with_variables(
-                        &StateKeys::status_map(&current.nodes),
-                        current.node_outputs(),
-                        (*current.variables).clone(),
-                    );
+                    planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
                     let spec = planner
                         .nodes()
                         .iter()

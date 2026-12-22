@@ -22,6 +22,7 @@ use crate::expressions::{
     ReferenceSet,
 };
 use crate::plan::compiler::WorkflowCompiler;
+use crate::plan::node_outputs::NodeOutputs;
 use crate::plan::plan_state::{PlanState, PlannerIndex};
 use crate::plan::types::{
     CompiledWorkflow, Node, Options, PlanGraph, PlannerResolutionError, ScheduledNode,
@@ -170,7 +171,7 @@ impl Planner {
                 strict_null_comparisons: compiled_document.workflow.null_comparison_mode
                     == Some(NullComparisonMode::Strict),
                 statuses: vec![NodeStatus::Pending; node_count],
-                outputs: HashMap::new(),
+                outputs: NodeOutputs::default(),
                 errors: HashMap::new(),
                 event: Value::Object(event),
                 context: Value::Object(context),
@@ -461,13 +462,13 @@ impl Planner {
         function_resolver: &dyn FunctionResolver,
     ) -> Result<JsonMap, PlannerResolutionError> {
         let (output_references, error_references) = self.dependency_names(spec);
-        self.observe_referenced_values(&output_references, &self.state.outputs);
+        let _ = self.observe_referenced_outputs(&output_references);
         let errors = self.referenced_values(&error_references, &self.state.errors);
 
         let environment = Env {
             event: &self.state.event,
             context: &self.state.context,
-            outputs: &self.state.outputs,
+            outputs: self.state.outputs.values(),
             errors: &errors,
             statuses: self,
             secrets: SecretMode::Deny,
@@ -677,9 +678,12 @@ impl Planner {
             variables: self.state.variables.clone(),
             extensions_state: self.state.options.extensions_state.clone(),
             node_outputs: self
-                .referenced_values(&references, &self.state.outputs)
-                .into_iter()
-                .filter_map(|(name, value)| value.as_object().cloned().map(|object| (name, object)))
+                .observe_referenced_outputs(&references)
+                .filter_map(|(name, value)| {
+                    value
+                        .as_object()
+                        .map(|object| (name.clone(), object.clone()))
+                })
                 .collect(),
             node_statuses: self
                 .graph
@@ -776,18 +780,24 @@ impl Planner {
         hydrated
     }
 
-    fn observe_referenced_values(
-        &self,
-        references: &BTreeSet<String>,
-        values: &HashMap<String, Value>,
-    ) {
-        let mut count = 0;
-        let mut entries = 0;
-        for value in references.iter().filter_map(|name| values.get(name)) {
-            count += 1;
-            entries += value.as_object().map_or(1, serde_json::Map::len);
-        }
+    /// Records and returns the referenced outputs that exist.
+    fn observe_referenced_outputs<'a>(
+        &'a self,
+        references: &'a BTreeSet<String>,
+    ) -> impl Iterator<Item = (&'a String, &'a Value)> {
+        let outputs = references
+            .iter()
+            .filter_map(|name| self.state.outputs.get(name).map(|value| (name, value)));
+        let (count, entries) = outputs
+            .clone()
+            .fold((0, 0), |(count, entries), (_, value)| {
+                (
+                    count + 1,
+                    entries + value.as_object().map_or(1, serde_json::Map::len),
+                )
+            });
         Metrics::outputs_hydrated(count, entries);
+        outputs
     }
 
     fn dependency_names(&self, spec: &NodeDefinition) -> (BTreeSet<String>, BTreeSet<String>) {

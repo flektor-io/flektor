@@ -114,11 +114,7 @@ pub(crate) fn apply_pure_transition(
     current_planner.restore_timed_out_nodes(&current.timeline);
 
     let restore_started = MonotonicInstant::now();
-    current_planner.restore_from_nodes(
-        &current.nodes,
-        current.node_outputs(),
-        (*current.variables).clone(),
-    );
+    current_planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
     Metrics::restore_observed(restore_started.elapsed());
     current_planner.restore_skip_reasons(current.nodes.iter().filter_map(|(name, node)| {
         (node.status == NodeStatus::Skipped)
@@ -129,7 +125,7 @@ pub(crate) fn apply_pure_transition(
             })
             .flatten()
     }));
-    let mut kernel = TransitionKernel::new(current_planner);
+    let mut kernel = TransitionKernel::new(current_planner).with_changed_outputs_only();
 
     let completion = TransitionInput::at_completion(NodeCompletion {
         node_id: outcome.node_id.clone(),

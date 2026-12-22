@@ -12,6 +12,7 @@ mod control_flow;
 pub(crate) mod fixtures;
 mod headless;
 mod inline;
+mod node_outputs;
 mod oracle;
 mod plan_state;
 mod planner;

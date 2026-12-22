@@ -491,7 +491,7 @@ impl KernelRun {
             planner_options,
         )
         .map_err(|_| KernelError::InvalidDefinition)?;
-        let mut transition = TransitionKernel::new(planner);
+        let mut transition = TransitionKernel::new(planner).with_changed_outputs_only();
         let ready = transition.planner_mut().initial_scheduled().into();
         execution.attempt = 1;
         Ok(Self {

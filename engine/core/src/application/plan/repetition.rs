@@ -24,7 +24,7 @@ impl Planner {
         let environment = Env {
             event: &self.state.event,
             context: &self.state.context,
-            outputs: &self.state.outputs,
+            outputs: self.state.outputs.values(),
             errors: &self.state.errors,
             statuses: self,
             secrets: SecretMode::Deny,

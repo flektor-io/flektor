@@ -374,16 +374,12 @@ impl Engine {
                     let current = self
                         .materialize_owned_view_outputs(context, current)
                         .await?;
-                    let current_statuses = StateKeys::status_map(&current.nodes);
                     let mut current_planner = self.new_planner_for_view(&current)?;
-                    current_planner.restore_with_variables(
-                        &current_statuses,
-                        current.node_outputs(),
-                        (*current.variables).clone(),
-                    );
+                    current_planner
+                        .restore_sharing_outputs(&current.nodes, (*current.variables).clone());
                     current_planner.apply_variables(&variables);
                     current_planner.mark_waiting(&job.node.id)?;
-                    let (new_statuses, _) = current_planner.snapshot();
+                    let new_statuses = current_planner.statuses();
                     let mut final_snapshot = current.clone();
                     final_snapshot.variables = current_planner.variables().into();
                     StateKeys::apply_extension_state_patches(
@@ -555,21 +551,21 @@ impl Engine {
                     let current = self
                         .materialize_owned_view_outputs(context, current)
                         .await?;
-                    let statuses = StateKeys::status_map(&current.nodes);
-                    if statuses.get(job.node.id.as_ref()) != Some(&NodeStatus::Running) {
+                    if current
+                        .nodes
+                        .get(job.node.id.as_ref())
+                        .map(|node| node.status)
+                        != Some(NodeStatus::Running)
+                    {
                         return Ok(TxnOutcome::Noop {
                             snapshot: Box::new(current),
                             value: false,
                         });
                     }
                     let mut planner = self.new_planner_for_view(&current)?;
-                    planner.restore_with_variables(
-                        &statuses,
-                        current.node_outputs(),
-                        (*current.variables).clone(),
-                    );
+                    planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
                     planner.mark_waiting(&job.node.id)?;
-                    let (next_statuses, _) = planner.snapshot();
+                    let next_statuses = planner.statuses();
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
                             node: job.node.id.to_string(),
@@ -707,9 +703,12 @@ impl Engine {
                 let job = job_for_update.clone();
                 let attempt = attempt_for_update.clone();
                 async move {
-                    let statuses = StateKeys::status_map(&current.nodes);
                     if !job.is_current_in(&current)
-                        || statuses.get(job.node.id.as_ref()) != Some(&NodeStatus::Running)
+                        || current
+                            .nodes
+                            .get(job.node.id.as_ref())
+                            .map(|node| node.status)
+                            != Some(NodeStatus::Running)
                     {
                         return Ok(TxnOutcome::Noop {
                             snapshot: Box::new(current),
@@ -729,13 +728,9 @@ impl Engine {
                         redact_debug_failure(resolution.persisted_failure(), &definition)
                     });
                     let mut planner = self.new_planner_for_view(&current)?;
-                    planner.restore_with_variables(
-                        &statuses,
-                        current.node_outputs(),
-                        (*current.variables).clone(),
-                    );
+                    planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
                     planner.mark_waiting(&job.node.id)?;
-                    let (next_statuses, _) = planner.snapshot();
+                    let next_statuses = planner.statuses();
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
                             node: job.node.id.to_string(),

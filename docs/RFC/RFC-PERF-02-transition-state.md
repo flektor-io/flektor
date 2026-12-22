@@ -1,6 +1,6 @@
 # RFC PERF-02 · Bound repeated work in graph completion
 
-**Proposed · Runtime and Core · First priority for long stateless graphs**
+**In progress · Runtime and Core · Output copies removed; status export and touched-node sync open**
 
 ## What one completion reads
 
@@ -68,3 +68,26 @@ tail. Require zero copies of unchanged JSON during the optimized restore and syn
 visits proportional to touched entries on eligible steps. Report residual full scans explicitly.
 Keep each stage independently reversible. A faster chain with different replay or growing
 resident state fails acceptance.
+
+## Measurements
+
+### Output materialization
+
+`TransitionKernel::with_changed_outputs_only` reports only the outputs written since the previous
+transition, and `Planner::restore_sharing_outputs` shares the snapshot's outputs and copies one only
+when an expression reads it. Callers that discarded the outputs of `Planner::snapshot` now export
+statuses alone. A property test drives the complete and changed-only kernels over the same generated
+graphs and compares outputs, statuses, terminal status, and timeline entries after every step.
+
+B39 `decision_stages`, 10,240 response bytes, 25 samples, 5 warmup executions, on the owner's M5
+MacBook. Values average alternating runs (three baseline, two candidate); workload digests match.
+
+| Nodes | Bytes per execution | Blocks per execution | Process CPU | p50 end to end |
+| ---: | ---: | ---: | ---: | ---: |
+| 40 | 120.3 MB → 117.6 MB (−2.3 %) | 613,845 → 603,310 (−1.7 %) | 81.7 ms → 82.5 ms | 78.9 ms → 79.2 ms |
+| 80 | 288.9 MB → 278.2 MB (−3.7 %) | 1,554,704 → 1,517,052 (−2.4 %) | 178.6 ms → 178.2 ms | 151.7 ms → 154.6 ms |
+| 160 | 770.3 MB → 722.9 MB (−6.2 %) | 4,402,607 → 4,212,188 (−4.3 %) | 387.3 ms → 384.3 ms | 319.4 ms → 324.4 ms |
+| 320 | 2,291.4 MB → 2,080.6 MB (−9.2 %) | 13,450,979 → 12,805,250 (−4.8 %) | 909.1 ms → 888.7 ms (−2.2 %) | 614.5 ms → 617.0 ms |
+
+Allocated bytes fall with graph length as expected. End-to-end latency does not improve, so output
+copies were not its limiting cost.

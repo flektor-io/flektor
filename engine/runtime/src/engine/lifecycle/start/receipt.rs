@@ -558,7 +558,7 @@ impl Engine {
             &initial,
             &prepared.definition,
         )?;
-        let (mut statuses, _) = planner.snapshot();
+        let mut statuses = planner.statuses();
         apply_pending_statuses(&mut statuses, &initial, has_init_hook);
         let started_at = prepared.execution_metadata.now.ok_or_else(|| {
             CoreError::MissingTransitionTimestamp {

@@ -11,6 +11,7 @@ use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus};
 use crate::expressions::{Env, StatusLookup};
 use crate::plan::Planner;
+use crate::plan::node_outputs::NodeOutputs;
 use crate::plan::types::{NodeId, Options, StatusCounts};
 use serde_json::Value;
 use smallvec::SmallVec;
@@ -18,7 +19,7 @@ use smallvec::SmallVec;
 pub struct PlanState {
     pub(crate) strict_null_comparisons: bool,
     pub(crate) statuses: Vec<NodeStatus>,
-    pub(crate) outputs: HashMap<String, Value>,
+    pub(crate) outputs: NodeOutputs,
     pub(crate) errors: HashMap<String, Value>,
     pub(crate) event: Value,
     pub(crate) context: Value,
@@ -155,15 +156,11 @@ impl Planner {
     }
 
     pub fn outputs(&self) -> HashMap<String, JsonMap> {
-        self.state
-            .outputs
-            .iter()
-            .filter_map(|(name, value)| {
-                value
-                    .as_object()
-                    .map(|object| (name.clone(), object.clone()))
-            })
-            .collect()
+        self.state.outputs.objects()
+    }
+
+    pub(crate) fn take_written_outputs(&mut self) -> HashMap<String, JsonMap> {
+        self.state.outputs.take_written_objects()
     }
 
     pub fn workflow_status_public(&self) -> WorkflowStatus {
@@ -196,10 +193,7 @@ impl Planner {
             self.set_status(name, *value);
         }
         self.rebuild_index();
-        self.state.outputs = outputs
-            .into_iter()
-            .map(|(name, value)| (name, Value::Object(value)))
-            .collect();
+        self.state.outputs = NodeOutputs::restored(outputs);
         self.state.started = true;
     }
 
@@ -262,10 +256,22 @@ impl Planner {
             self.set_status(name, node.status);
         }
         self.rebuild_index();
-        self.state.outputs = outputs
-            .into_iter()
-            .map(|(name, value)| (name, Value::Object(value)))
-            .collect();
+        self.state.outputs = NodeOutputs::restored(outputs);
+        self.state.started = true;
+        self.state.variables = variables;
+    }
+
+    /// Restores node statuses and shares node outputs with the snapshot instead of copying them.
+    pub fn restore_sharing_outputs(
+        &mut self,
+        nodes: &BTreeMap<String, NodeState>,
+        variables: JsonMap,
+    ) {
+        for (name, node) in nodes {
+            self.set_status(name, node.status);
+        }
+        self.rebuild_index();
+        self.state.outputs = NodeOutputs::sharing(nodes);
         self.state.started = true;
         self.state.variables = variables;
     }
@@ -332,7 +338,7 @@ impl Planner {
         Env {
             event: &self.state.event,
             context: &self.state.context,
-            outputs: &self.state.outputs,
+            outputs: self.state.outputs.values(),
             errors: &self.state.errors,
             statuses: self,
             secrets: SecretMode::Deny,
@@ -375,6 +381,10 @@ impl Planner {
 impl StatusLookup for Planner {
     fn status(&self, name: &str) -> String {
         Planner::status(self, name).map_or_else(String::new, |status| status.to_string())
+    }
+
+    fn node_output(&self, name: &str) -> Option<&Value> {
+        self.state.outputs.get(name)
     }
 }
 

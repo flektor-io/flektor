@@ -443,20 +443,15 @@ impl Engine {
             finished_at,
         } = prepared;
         let rejection = apply_post_gate(&mut current, job, &output, &mut run_err, timed_out)?;
-        let current_statuses = StateKeys::status_map(&current.nodes);
         let mut current_planner = self.new_planner_for_view(&current)?;
         if let Some(function_resolver) = &function_resolver {
             current_planner.set_function_resolver(function_resolver.clone());
         }
-        current_planner.restore_with_variables(
-            &current_statuses,
-            current.node_outputs(),
-            (*current.variables).clone(),
-        );
+        current_planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
         if let Some(PostGateRejection::Skip { step }) = &rejection {
             current_planner.skip_succeeded(step, SkipReason::PostApprovalRejected)?;
         }
-        let mut kernel = TransitionKernel::new(current_planner);
+        let mut kernel = TransitionKernel::new(current_planner).with_changed_outputs_only();
         let completion = NodeCompletion {
             node_id: job.node.id.to_string(),
             output: output.clone(),
@@ -510,7 +505,7 @@ impl Engine {
             );
             status = WorkflowStatus::Compensating;
         }
-        let (statuses, _) = kernel.planner().snapshot();
+        let statuses = kernel.planner().statuses();
         let (mut new_jobs, ready_pending) = self.jobs_for(
             &current.execution,
             current.generation,

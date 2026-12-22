@@ -350,7 +350,7 @@ impl Runner {
                 record_node_skipped(&node.operation, registry.as_ref());
             }
         }
-        let mut kernel = TransitionKernel::new(planner);
+        let mut kernel = TransitionKernel::new(planner).with_changed_outputs_only();
         let mut saga = SagaStack::default();
         let mut hook_results = Vec::new();
         let (init_failed, lifecycle_error, initial_after_init) = self

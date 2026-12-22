@@ -681,7 +681,7 @@ impl Engine {
         )?;
         state.pending_invocations = pending;
 
-        let (statuses, _) = planner.snapshot();
+        let statuses = planner.statuses();
         state.state = StateKeys::state_map_preserving(&state.state, &statuses).into();
         apply_node_statuses(&mut state, &statuses);
         for (name, node) in &mut state.nodes {

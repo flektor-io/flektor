@@ -411,11 +411,7 @@ impl Engine {
 
     fn plan_init_hook_success(&self, ctx: &mut HookPlanCtx<'_>) -> HookPlanResult {
         let mut planner = self.new_planner_for_view(ctx.current)?;
-        planner.restore_with_variables(
-            &StateKeys::status_map(&ctx.current.nodes),
-            ctx.current.node_outputs(),
-            (*ctx.next.variables).clone(),
-        );
+        planner.restore_sharing_outputs(&ctx.current.nodes, (*ctx.next.variables).clone());
         let initial = planner.plan_initial_after_hook();
         let initial_skips = planner.take_skipped_events();
         if let Some(error) = planner.last_error() {
@@ -431,7 +427,7 @@ impl Engine {
             &ctx.current.metadata.namespace,
             &ctx.current.metadata.environment,
         )?;
-        let (statuses, _) = planner.snapshot();
+        let statuses = planner.statuses();
         ctx.next.state = StateKeys::state_map_preserving(&ctx.next.state, &statuses).into();
         apply_node_statuses(ctx.next, &statuses);
         for skipped in initial_skips {
@@ -1540,13 +1536,8 @@ impl Engine {
                 let current = self
                     .materialize_owned_view_outputs(context, current)
                     .await?;
-                let current_statuses = StateKeys::status_map(&current.nodes);
                 let mut planner = self.new_planner_for_view(&current)?;
-                planner.restore_with_variables(
-                    &current_statuses,
-                    current.node_outputs(),
-                    (*current.variables).clone(),
-                );
+                planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
 
                 let Some(step) = saga.next_pending().map(|step| step.node.clone()) else {
                     return Ok(TxnOutcome::Noop {
@@ -1592,7 +1583,7 @@ impl Engine {
 
                 let at = saga_now;
                 let mut next = current.clone();
-                let (statuses, _) = planner.snapshot();
+                let statuses = planner.statuses();
                 next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
                 apply_node_statuses(&mut next, &statuses);
                 next.state.insert(

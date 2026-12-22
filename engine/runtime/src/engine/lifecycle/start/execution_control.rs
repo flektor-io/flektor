@@ -58,11 +58,7 @@ impl Engine {
                         .materialize_owned_view_outputs(context, current)
                         .await?;
                     let mut planner = self.new_planner_for_view(&current)?;
-                    planner.restore_with_variables(
-                        &StateKeys::status_map(&current.nodes),
-                        current.node_outputs(),
-                        (*current.variables).clone(),
-                    );
+                    planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
                     planner.force_terminate();
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
@@ -152,7 +148,7 @@ impl Engine {
                         for (name, invocation_id) in ready_pending {
                             next.pending_invocations.insert(name, invocation_id);
                         }
-                        let (statuses, _) = planner.snapshot();
+                        let statuses = planner.statuses();
                         next.state =
                             StateKeys::state_map_preserving(&current.state, &statuses).into();
                         apply_node_statuses(&mut next, &statuses);
@@ -180,7 +176,7 @@ impl Engine {
                         compensation_started = true;
                     }
                     if !compensation_started && !try_cleanup_started {
-                        let (statuses, _) = planner.snapshot();
+                        let statuses = planner.statuses();
                         next.state =
                             StateKeys::state_map_preserving(&current.state, &statuses).into();
                         apply_node_statuses(&mut next, &statuses);
@@ -191,7 +187,7 @@ impl Engine {
                         jobs =
                             self.apply_control_terminal(&current, &mut next, status, &reason, now)?;
                     } else if try_cleanup_started && !compensation_started {
-                        let (statuses, _) = planner.snapshot();
+                        let statuses = planner.statuses();
                         next.state =
                             StateKeys::state_map_preserving(&current.state, &statuses).into();
                         apply_node_statuses(&mut next, &statuses);
@@ -467,11 +463,7 @@ impl Engine {
                     .materialize_owned_view_outputs(context, current)
                     .await?;
                 let mut planner = self.new_planner_for_view(&current)?;
-                planner.restore_with_variables(
-                    &StateKeys::status_map(&current.nodes),
-                    current.node_outputs(),
-                    (*current.variables).clone(),
-                );
+                planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
                 let ready = planner.plan_pending();
                 let (mut jobs, ready_pending) = self.jobs_for(
                     execution,
@@ -481,7 +473,7 @@ impl Engine {
                     &current.metadata.namespace,
                     &current.metadata.environment,
                 )?;
-                let (statuses, _) = planner.snapshot();
+                let statuses = planner.statuses();
                 let mut pending = current.pending_invocations.clone();
                 for (name, invocation_id) in &ready_pending {
                     pending.insert(name.clone(), invocation_id.clone());

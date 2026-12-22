@@ -15,6 +15,11 @@ static UNREGISTERED_FUNCTIONS: UnregisteredFunctionResolver = UnregisteredFuncti
 pub trait StatusLookup {
     /// Returns the node status, or an empty string when it is unknown.
     fn status(&self, name: &str) -> String;
+
+    /// Returns an output that the lookup holds itself, outside the environment's output table.
+    fn node_output(&self, _name: &str) -> Option<&Value> {
+        None
+    }
 }
 
 impl<T> StatusLookup for HashMap<String, T>
@@ -105,7 +110,10 @@ impl<'a> Env<'a> {
     pub fn output(&self, node: &str) -> Option<&'a Value> {
         match self.current_output {
             Some((name, value)) if name == node => Some(value),
-            _ => self.outputs.get(node),
+            _ => self
+                .outputs
+                .get(node)
+                .or_else(|| self.statuses.node_output(node)),
         }
     }
 
