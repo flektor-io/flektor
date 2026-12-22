@@ -83,6 +83,7 @@ pub(crate) mod engine_core {
     pub use flektor_runtime::composition::core_package;
 
     pub(crate) mod internal {
+        #[cfg(feature = "protocol")]
         pub use super::host::{
             FlektorRuntime, FlektorRuntimeReadHandle, HostBuilder, HostLifecycleState,
             RemotePortBridgeConfig, WorkflowSource,

@@ -10,7 +10,7 @@ use std::env::var as EnvVar;
 use std::fs;
 use std::io::ErrorKind as IoErrorKind;
 use std::io::Result as IoResult;
-use std::net::SocketAddr;
+use std::net::{Ipv4Addr, SocketAddr, TcpListener as StdTcpListener};
 use std::path::{Path, PathBuf};
 use std::process::{Command as ProcessCommand, Stdio};
 use std::sync::{
@@ -43,7 +43,7 @@ use testcontainers_modules::{
     postgres::Postgres,
     redis::Redis,
     testcontainers::{
-        ContainerAsync, Image, ImageExt,
+        ContainerAsync, ContainerRequest, Image, ImageExt,
         core::{ContainerPort, ContainerState, ExecCommand, WaitFor},
         runners::AsyncRunner,
     },
@@ -358,6 +358,15 @@ impl ClusterKafka {
             exposed_ports,
         }
     }
+
+    fn request(self) -> Result<ContainerRequest<Self>, String> {
+        let ports = self.exposed_ports.clone();
+        ports
+            .into_iter()
+            .try_fold(ContainerRequest::from(self), |request, port| {
+                Ok(request.with_mapped_port(FixturePort::free()?.0, port))
+            })
+    }
 }
 
 impl Image for ClusterKafka {
@@ -597,6 +606,21 @@ pub struct ClusterHarness {
     effect_destination: FixtureEffectDestination,
 }
 
+/// A host port for a fixture container that no local process already serves on loopback.
+///
+/// Docker publishes on the wildcard address and does not see loopback listeners, so a port that it
+/// assigns can belong to another program, which then receives the fixture's connections.
+struct FixturePort(u16);
+
+impl FixturePort {
+    fn free() -> Result<Self, String> {
+        StdTcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .and_then(|listener| listener.local_addr())
+            .map(|address| Self(address.port()))
+            .map_err(|_| "fixture host port could not be reserved".to_owned())
+    }
+}
+
 impl ClusterHarness {
     pub async fn start(host_count: usize) -> Result<Self, String> {
         if host_count == 0 {
@@ -604,11 +628,13 @@ impl ClusterHarness {
         }
         let effect_destination = FixtureEffectDestination::start().await?;
         let postgres = Postgres::default()
+            .with_mapped_port(FixturePort::free()?.0, ContainerPort::Tcp(5432))
             .start()
             .await
             .map_err(|_| "PostgreSQL fixture could not start".to_owned())?;
         let redis = Redis::default()
             .with_tag("7.4")
+            .with_mapped_port(FixturePort::free()?.0, ContainerPort::Tcp(6379))
             .start()
             .await
             .map_err(|_| "Redis fixture could not start".to_owned())?;
@@ -646,6 +672,7 @@ impl ClusterHarness {
             );
         }
         let kafka = ClusterKafka::new(kafka_proxies.iter().map(FaultProxy::address).collect())
+            .request()?
             .start()
             .await
             .map_err(|_| "Kafka fixture could not start".to_owned())?;
