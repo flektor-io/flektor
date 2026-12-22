@@ -83,7 +83,40 @@ network is a TCP proxy that delays each direction by 1 ms:
 The new write statement costs the server the same as the two it replaces: 393 and 402 ms per
 execution with 160 nodes. Total statement time rose by 5 %, and by 29 % on the slow network. The
 increase is in the statement that locks the shared row of `flektor_state_scopes`, whose time includes
-the wait for that lock. With 160 nodes it adds up to 3.6 to 4.3 s per execution, and it is now the
-largest part.
+the wait for that lock. With 160 nodes it adds up to 3.6 to 4.3 s per execution. The next section
+removes it.
 
 Transaction p99, chain length, server CPU, and lock waits were not measured on their own.
+
+### State writes
+
+A write to workflow state sent nine exchanges, and seven of them ran while the transaction held the
+row of its scope in `flektor_state_scopes`. All writers of one scope wait for that row. A write now
+sends four: `BEGIN`, the lock, one statement, and `COMMIT`. A patch sends one more, to read the value
+that it changes.
+
+The statement checks the expected revision, advances the scope and the key, stores the value, and
+returns it. It starts after the lock, so it sees the last committed revision. `apply_touched` returns
+those entries instead of reading them again. Clearing a key or a namespace is also one statement.
+
+| Field | Record |
+| --- | --- |
+| Decision | Adopted |
+| Correctness | Three PostgreSQL tests passed on the previous code and pass on this one: concurrent writers get consecutive revisions and one guarded write wins, one mutation applies its operations in order and returns what it stored, and a rejected operation undoes the mutation. The shared state conformance also passes |
+| Reproduction | `FLEKTOR_TEST_SERVICES=1 cargo test -p flektor-host --all-features --test postgres -- --ignored --nocapture measure_concurrent_writes` |
+| Deployment | No migration or format change. Mixed versions can share a database |
+
+Writes to one scope, development build, PostgreSQL 11 in Docker on the same Mac, mean of three rounds
+of 640 writes for the previous code and of six for the new one:
+
+| Writers | Writes per second | p50 | p99 |
+| ---: | ---: | ---: | ---: |
+| 1 | 876 → 1,631 (1.9 times) | 1.1 → 0.6 ms | 1.4 → 0.9 ms |
+| 8 | 1,075 → 2,844 (2.6 times) | 5.2 → 2.0 ms | 30.5 → 11.1 ms |
+| 32 | 913 → 2,050 (2.2 times) | 22.2 → 7.8 ms | 117.4 → 73.0 ms |
+
+In the durable B39 workflow, the wait for the scope row fell from 4,330 to 16 ms per execution with
+160 nodes, and total statement time fell by 56 %. One execution at a time did not finish sooner: p50
+went from 404 to 403 ms with 40 nodes and from 3,057 to 3,039 ms with 160. The removed waits
+overlapped each other: before the change, total statement time was more than twice the p50. On the
+slow network, p50 with 40 nodes went from 2,276 to 2,168 ms (−5 %) in two rounds.
