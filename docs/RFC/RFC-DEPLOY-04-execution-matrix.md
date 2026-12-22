@@ -59,8 +59,9 @@ decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e
 ## Implementation record
 
 2026-12-22, source revision `2050c659c590f252d2b1b79e299f3fa404afaade`: the
-[production guide](../guides/production.md#choose-an-execution-profile) now compares managed
-stateless and PostgreSQL Hosts, process isolation, remote sessions, and the host-free kernel. It
+[production guide](../guides/production.md#choose-an-execution-profile) links an
+[execution profile matrix](../operations/execution-profiles.md) comparing managed stateless and
+PostgreSQL Hosts, process isolation, remote sessions, and the host-free kernel. The matrix
 links the SDK defaults, storage composition, service-dependent recovery fixtures, target inventory,
 and rejection paths. The guide describes the Host-local result reservation and distinguishes the
 existing cross-Host execution test from a cross-replica subscription claim. No runtime default,
@@ -75,3 +76,6 @@ checks and 21 configuration tests, then stopped at the first-party license check
 Windows checkout has a CRLF root license and an LF SDK copy. The guide's test references identify repository coverage,
 not a claim that those tests were executed locally. Adoption remains partial until the required
 validation and evidence are complete.
+
+The matrix was moved out of the production guide after the guide-length check failed. The focused
+guide test passed one test after the move; the full suite remains blocked as recorded above.
