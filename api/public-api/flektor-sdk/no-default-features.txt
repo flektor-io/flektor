@@ -99,19 +99,17 @@ pub flektor_sdk::authoring::Condition::All(alloc::vec::Vec<flektor_sdk::authorin
 pub flektor_sdk::authoring::Condition::Any(alloc::vec::Vec<flektor_sdk::authoring::Condition>)
 pub flektor_sdk::authoring::Condition::Status
 pub flektor_sdk::authoring::Condition::Status::builder: u64
-pub flektor_sdk::authoring::Condition::Status::id: alloc::rcs::arc::Arc<str>
+pub flektor_sdk::authoring::Condition::Status::id: alloc::sync::Arc<str>
 pub flektor_sdk::authoring::Condition::Status::status: flektor_sdk::authoring::StatusKind
 impl core::clone::Clone for flektor_sdk::authoring::Condition
-pub fn flektor_sdk::authoring::Condition::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Condition::clone(&self) -> flektor_sdk::authoring::Condition
 impl core::cmp::Eq for flektor_sdk::authoring::Condition
 impl core::cmp::PartialEq for flektor_sdk::authoring::Condition
-pub fn flektor_sdk::authoring::Condition::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Condition::eq(&self, &flektor_sdk::authoring::Condition) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::Condition
 pub fn flektor_sdk::authoring::Condition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::Condition
-impl core::marker::Forget for flektor_sdk::authoring::Condition
 impl core::marker::Freeze for flektor_sdk::authoring::Condition
-impl core::marker::Move for flektor_sdk::authoring::Condition
 impl core::marker::Send for flektor_sdk::authoring::Condition
 impl core::marker::Sync for flektor_sdk::authoring::Condition
 impl core::marker::Unpin for flektor_sdk::authoring::Condition
@@ -122,10 +120,10 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::authoring::Condition
 pub flektor_sdk::authoring::DeferBuildError::InvalidScope
 pub flektor_sdk::authoring::DeferBuildError::InvalidVersion
 impl core::clone::Clone for flektor_sdk::authoring::DeferBuildError
-pub fn flektor_sdk::authoring::DeferBuildError::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DeferBuildError::clone(&self) -> flektor_sdk::authoring::DeferBuildError
 impl core::cmp::Eq for flektor_sdk::authoring::DeferBuildError
 impl core::cmp::PartialEq for flektor_sdk::authoring::DeferBuildError
-pub fn flektor_sdk::authoring::DeferBuildError::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DeferBuildError::eq(&self, &flektor_sdk::authoring::DeferBuildError) -> bool
 impl core::error::Error for flektor_sdk::authoring::DeferBuildError
 impl core::fmt::Debug for flektor_sdk::authoring::DeferBuildError
 pub fn flektor_sdk::authoring::DeferBuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -133,9 +131,7 @@ impl core::fmt::Display for flektor_sdk::authoring::DeferBuildError
 pub fn flektor_sdk::authoring::DeferBuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::authoring::DeferBuildError
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DeferBuildError
-impl core::marker::Forget for flektor_sdk::authoring::DeferBuildError
 impl core::marker::Freeze for flektor_sdk::authoring::DeferBuildError
-impl core::marker::Move for flektor_sdk::authoring::DeferBuildError
 impl core::marker::Send for flektor_sdk::authoring::DeferBuildError
 impl core::marker::Sync for flektor_sdk::authoring::DeferBuildError
 impl core::marker::Unpin for flektor_sdk::authoring::DeferBuildError
@@ -149,15 +145,13 @@ impl flektor_sdk::authoring::DeferExpression
 pub fn flektor_sdk::authoring::DeferExpression::literal(serde_json::value::Value) -> Self
 pub fn flektor_sdk::authoring::DeferExpression::path(impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::DeferExpression
-pub fn flektor_sdk::authoring::DeferExpression::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DeferExpression::clone(&self) -> flektor_sdk::authoring::DeferExpression
 impl core::cmp::PartialEq for flektor_sdk::authoring::DeferExpression
-pub fn flektor_sdk::authoring::DeferExpression::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DeferExpression::eq(&self, &flektor_sdk::authoring::DeferExpression) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::DeferExpression
 pub fn flektor_sdk::authoring::DeferExpression::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DeferExpression
-impl core::marker::Forget for flektor_sdk::authoring::DeferExpression
 impl core::marker::Freeze for flektor_sdk::authoring::DeferExpression
-impl core::marker::Move for flektor_sdk::authoring::DeferExpression
 impl core::marker::Send for flektor_sdk::authoring::DeferExpression
 impl core::marker::Sync for flektor_sdk::authoring::DeferExpression
 impl core::marker::Unpin for flektor_sdk::authoring::DeferExpression
@@ -169,21 +163,19 @@ pub flektor_sdk::authoring::DeferRunOn::Cancelled
 pub flektor_sdk::authoring::DeferRunOn::Failure
 pub flektor_sdk::authoring::DeferRunOn::Success
 impl core::clone::Clone for flektor_sdk::authoring::DeferRunOn
-pub fn flektor_sdk::authoring::DeferRunOn::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DeferRunOn::clone(&self) -> flektor_sdk::authoring::DeferRunOn
 impl core::cmp::Eq for flektor_sdk::authoring::DeferRunOn
 impl core::cmp::Ord for flektor_sdk::authoring::DeferRunOn
-pub fn flektor_sdk::authoring::DeferRunOn::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn flektor_sdk::authoring::DeferRunOn::cmp(&self, &flektor_sdk::authoring::DeferRunOn) -> core::cmp::Ordering
 impl core::cmp::PartialEq for flektor_sdk::authoring::DeferRunOn
-pub fn flektor_sdk::authoring::DeferRunOn::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DeferRunOn::eq(&self, &flektor_sdk::authoring::DeferRunOn) -> bool
 impl core::cmp::PartialOrd for flektor_sdk::authoring::DeferRunOn
-pub fn flektor_sdk::authoring::DeferRunOn::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn flektor_sdk::authoring::DeferRunOn::partial_cmp(&self, &flektor_sdk::authoring::DeferRunOn) -> core::option::Option<core::cmp::Ordering>
 impl core::fmt::Debug for flektor_sdk::authoring::DeferRunOn
 pub fn flektor_sdk::authoring::DeferRunOn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::authoring::DeferRunOn
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DeferRunOn
-impl core::marker::Forget for flektor_sdk::authoring::DeferRunOn
 impl core::marker::Freeze for flektor_sdk::authoring::DeferRunOn
-impl core::marker::Move for flektor_sdk::authoring::DeferRunOn
 impl core::marker::Send for flektor_sdk::authoring::DeferRunOn
 impl core::marker::Sync for flektor_sdk::authoring::DeferRunOn
 impl core::marker::Unpin for flektor_sdk::authoring::DeferRunOn
@@ -195,10 +187,10 @@ pub flektor_sdk::authoring::DiagnosticSeverity::Error
 pub flektor_sdk::authoring::DiagnosticSeverity::Info
 pub flektor_sdk::authoring::DiagnosticSeverity::Warning
 impl core::clone::Clone for flektor_sdk::authoring::DiagnosticSeverity
-pub fn flektor_sdk::authoring::DiagnosticSeverity::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DiagnosticSeverity::clone(&self) -> flektor_sdk::authoring::DiagnosticSeverity
 impl core::cmp::Eq for flektor_sdk::authoring::DiagnosticSeverity
 impl core::cmp::PartialEq for flektor_sdk::authoring::DiagnosticSeverity
-pub fn flektor_sdk::authoring::DiagnosticSeverity::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DiagnosticSeverity::eq(&self, &flektor_sdk::authoring::DiagnosticSeverity) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::DiagnosticSeverity
 pub fn flektor_sdk::authoring::DiagnosticSeverity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::authoring::DiagnosticSeverity
@@ -207,9 +199,7 @@ impl serde_core::ser::Serialize for flektor_sdk::authoring::DiagnosticSeverity
 pub fn flektor_sdk::authoring::DiagnosticSeverity::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::authoring::DiagnosticSeverity
 pub fn flektor_sdk::authoring::DiagnosticSeverity::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::authoring::DiagnosticSeverity
 impl core::marker::Freeze for flektor_sdk::authoring::DiagnosticSeverity
-impl core::marker::Move for flektor_sdk::authoring::DiagnosticSeverity
 impl core::marker::Send for flektor_sdk::authoring::DiagnosticSeverity
 impl core::marker::Sync for flektor_sdk::authoring::DiagnosticSeverity
 impl core::marker::Unpin for flektor_sdk::authoring::DiagnosticSeverity
@@ -222,17 +212,15 @@ pub flektor_sdk::authoring::StatusKind::Skipped
 pub flektor_sdk::authoring::StatusKind::Succeeded
 pub flektor_sdk::authoring::StatusKind::TimedOut
 impl core::clone::Clone for flektor_sdk::authoring::StatusKind
-pub fn flektor_sdk::authoring::StatusKind::clone(&self) -> Self
+pub fn flektor_sdk::authoring::StatusKind::clone(&self) -> flektor_sdk::authoring::StatusKind
 impl core::cmp::Eq for flektor_sdk::authoring::StatusKind
 impl core::cmp::PartialEq for flektor_sdk::authoring::StatusKind
-pub fn flektor_sdk::authoring::StatusKind::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::StatusKind::eq(&self, &flektor_sdk::authoring::StatusKind) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::StatusKind
 pub fn flektor_sdk::authoring::StatusKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::authoring::StatusKind
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::StatusKind
-impl core::marker::Forget for flektor_sdk::authoring::StatusKind
 impl core::marker::Freeze for flektor_sdk::authoring::StatusKind
-impl core::marker::Move for flektor_sdk::authoring::StatusKind
 impl core::marker::Send for flektor_sdk::authoring::StatusKind
 impl core::marker::Sync for flektor_sdk::authoring::StatusKind
 impl core::marker::Unpin for flektor_sdk::authoring::StatusKind
@@ -244,10 +232,10 @@ pub flektor_sdk::authoring::ValidationLevel::Catalog
 pub flektor_sdk::authoring::ValidationLevel::Semantic
 pub flektor_sdk::authoring::ValidationLevel::Structural
 impl core::clone::Clone for flektor_sdk::ValidationLevel
-pub fn flektor_sdk::ValidationLevel::clone(&self) -> Self
+pub fn flektor_sdk::ValidationLevel::clone(&self) -> flektor_sdk::ValidationLevel
 impl core::cmp::Eq for flektor_sdk::ValidationLevel
 impl core::cmp::PartialEq for flektor_sdk::ValidationLevel
-pub fn flektor_sdk::ValidationLevel::eq(&self, &Self) -> bool
+pub fn flektor_sdk::ValidationLevel::eq(&self, &flektor_sdk::ValidationLevel) -> bool
 impl core::fmt::Debug for flektor_sdk::ValidationLevel
 pub fn flektor_sdk::ValidationLevel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::ValidationLevel
@@ -256,9 +244,7 @@ impl serde_core::ser::Serialize for flektor_sdk::ValidationLevel
 pub fn flektor_sdk::ValidationLevel::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::ValidationLevel
 pub fn flektor_sdk::ValidationLevel::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::ValidationLevel
 impl core::marker::Freeze for flektor_sdk::ValidationLevel
-impl core::marker::Move for flektor_sdk::ValidationLevel
 impl core::marker::Send for flektor_sdk::ValidationLevel
 impl core::marker::Sync for flektor_sdk::ValidationLevel
 impl core::marker::Unpin for flektor_sdk::ValidationLevel
@@ -271,10 +257,10 @@ pub fn flektor_sdk::AuthoringEgressProfile::allowed_origins(&self) -> &alloc::co
 pub fn flektor_sdk::AuthoringEgressProfile::origin_count(&self) -> usize
 pub fn flektor_sdk::AuthoringEgressProfile::origins_included(&self) -> bool
 impl core::clone::Clone for flektor_sdk::AuthoringEgressProfile
-pub fn flektor_sdk::AuthoringEgressProfile::clone(&self) -> Self
+pub fn flektor_sdk::AuthoringEgressProfile::clone(&self) -> flektor_sdk::AuthoringEgressProfile
 impl core::cmp::Eq for flektor_sdk::AuthoringEgressProfile
 impl core::cmp::PartialEq for flektor_sdk::AuthoringEgressProfile
-pub fn flektor_sdk::AuthoringEgressProfile::eq(&self, &Self) -> bool
+pub fn flektor_sdk::AuthoringEgressProfile::eq(&self, &flektor_sdk::AuthoringEgressProfile) -> bool
 impl core::fmt::Debug for flektor_sdk::AuthoringEgressProfile
 pub fn flektor_sdk::AuthoringEgressProfile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::AuthoringEgressProfile
@@ -282,9 +268,7 @@ impl serde_core::ser::Serialize for flektor_sdk::AuthoringEgressProfile
 pub fn flektor_sdk::AuthoringEgressProfile::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::AuthoringEgressProfile
 pub fn flektor_sdk::AuthoringEgressProfile::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::AuthoringEgressProfile
 impl core::marker::Freeze for flektor_sdk::AuthoringEgressProfile
-impl core::marker::Move for flektor_sdk::AuthoringEgressProfile
 impl core::marker::Send for flektor_sdk::AuthoringEgressProfile
 impl core::marker::Sync for flektor_sdk::AuthoringEgressProfile
 impl core::marker::Unpin for flektor_sdk::AuthoringEgressProfile
@@ -296,12 +280,12 @@ impl flektor_sdk::AuthoringMessagingProfile
 pub fn flektor_sdk::AuthoringMessagingProfile::resources(&self) -> &alloc::collections::btree::set::BTreeSet<alloc::string::String>
 pub fn flektor_sdk::AuthoringMessagingProfile::subscriptions(&self) -> &alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::collections::btree::set::BTreeSet<alloc::string::String>>
 impl core::clone::Clone for flektor_sdk::AuthoringMessagingProfile
-pub fn flektor_sdk::AuthoringMessagingProfile::clone(&self) -> Self
+pub fn flektor_sdk::AuthoringMessagingProfile::clone(&self) -> flektor_sdk::AuthoringMessagingProfile
 impl core::cmp::Eq for flektor_sdk::AuthoringMessagingProfile
 impl core::cmp::PartialEq for flektor_sdk::AuthoringMessagingProfile
-pub fn flektor_sdk::AuthoringMessagingProfile::eq(&self, &Self) -> bool
+pub fn flektor_sdk::AuthoringMessagingProfile::eq(&self, &flektor_sdk::AuthoringMessagingProfile) -> bool
 impl core::default::Default for flektor_sdk::AuthoringMessagingProfile
-pub fn flektor_sdk::AuthoringMessagingProfile::default() -> Self
+pub fn flektor_sdk::AuthoringMessagingProfile::default() -> flektor_sdk::AuthoringMessagingProfile
 impl core::fmt::Debug for flektor_sdk::AuthoringMessagingProfile
 pub fn flektor_sdk::AuthoringMessagingProfile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::AuthoringMessagingProfile
@@ -309,9 +293,7 @@ impl serde_core::ser::Serialize for flektor_sdk::AuthoringMessagingProfile
 pub fn flektor_sdk::AuthoringMessagingProfile::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::AuthoringMessagingProfile
 pub fn flektor_sdk::AuthoringMessagingProfile::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::AuthoringMessagingProfile
 impl core::marker::Freeze for flektor_sdk::AuthoringMessagingProfile
-impl core::marker::Move for flektor_sdk::AuthoringMessagingProfile
 impl core::marker::Send for flektor_sdk::AuthoringMessagingProfile
 impl core::marker::Sync for flektor_sdk::AuthoringMessagingProfile
 impl core::marker::Unpin for flektor_sdk::AuthoringMessagingProfile
@@ -336,10 +318,10 @@ pub fn flektor_sdk::AuthoringProfile::operations(&self) -> core::option::Option<
 pub fn flektor_sdk::AuthoringProfile::secret_names(&self) -> &alloc::collections::btree::set::BTreeSet<alloc::string::String>
 pub fn flektor_sdk::AuthoringProfile::version(&self) -> core::option::Option<&str>
 impl core::clone::Clone for flektor_sdk::AuthoringProfile
-pub fn flektor_sdk::AuthoringProfile::clone(&self) -> Self
+pub fn flektor_sdk::AuthoringProfile::clone(&self) -> flektor_sdk::AuthoringProfile
 impl core::cmp::Eq for flektor_sdk::AuthoringProfile
 impl core::cmp::PartialEq for flektor_sdk::AuthoringProfile
-pub fn flektor_sdk::AuthoringProfile::eq(&self, &Self) -> bool
+pub fn flektor_sdk::AuthoringProfile::eq(&self, &flektor_sdk::AuthoringProfile) -> bool
 impl core::default::Default for flektor_sdk::AuthoringProfile
 pub fn flektor_sdk::AuthoringProfile::default() -> flektor_sdk::AuthoringProfile
 impl core::fmt::Debug for flektor_sdk::AuthoringProfile
@@ -349,9 +331,7 @@ impl serde_core::ser::Serialize for flektor_sdk::AuthoringProfile
 pub fn flektor_sdk::AuthoringProfile::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::AuthoringProfile
 pub fn flektor_sdk::AuthoringProfile::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::AuthoringProfile
 impl core::marker::Freeze for flektor_sdk::AuthoringProfile
-impl core::marker::Move for flektor_sdk::AuthoringProfile
 impl core::marker::Send for flektor_sdk::AuthoringProfile
 impl core::marker::Sync for flektor_sdk::AuthoringProfile
 impl core::marker::Unpin for flektor_sdk::AuthoringProfile
@@ -360,10 +340,10 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::AuthoringProfile
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::AuthoringProfile
 #[non_exhaustive] pub struct flektor_sdk::authoring::AuthoringProfileBuildError
 impl core::clone::Clone for flektor_sdk::AuthoringProfileBuildError
-pub fn flektor_sdk::AuthoringProfileBuildError::clone(&self) -> Self
+pub fn flektor_sdk::AuthoringProfileBuildError::clone(&self) -> flektor_sdk::AuthoringProfileBuildError
 impl core::cmp::Eq for flektor_sdk::AuthoringProfileBuildError
 impl core::cmp::PartialEq for flektor_sdk::AuthoringProfileBuildError
-pub fn flektor_sdk::AuthoringProfileBuildError::eq(&self, &Self) -> bool
+pub fn flektor_sdk::AuthoringProfileBuildError::eq(&self, &flektor_sdk::AuthoringProfileBuildError) -> bool
 impl core::error::Error for flektor_sdk::AuthoringProfileBuildError
 impl core::fmt::Debug for flektor_sdk::AuthoringProfileBuildError
 pub fn flektor_sdk::AuthoringProfileBuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -371,9 +351,7 @@ impl core::fmt::Display for flektor_sdk::AuthoringProfileBuildError
 pub fn flektor_sdk::AuthoringProfileBuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::AuthoringProfileBuildError
 impl core::marker::StructuralPartialEq for flektor_sdk::AuthoringProfileBuildError
-impl core::marker::Forget for flektor_sdk::AuthoringProfileBuildError
 impl core::marker::Freeze for flektor_sdk::AuthoringProfileBuildError
-impl core::marker::Move for flektor_sdk::AuthoringProfileBuildError
 impl core::marker::Send for flektor_sdk::AuthoringProfileBuildError
 impl core::marker::Sync for flektor_sdk::AuthoringProfileBuildError
 impl core::marker::Unpin for flektor_sdk::AuthoringProfileBuildError
@@ -395,12 +373,10 @@ pub fn flektor_sdk::AuthoringProfileBuilder::operations<I, S>(self, I) -> Self w
 pub fn flektor_sdk::AuthoringProfileBuilder::secret_alias(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn flektor_sdk::AuthoringProfileBuilder::secret_aliases<I, S>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = S>, S: core::convert::Into<alloc::string::String>
 impl core::clone::Clone for flektor_sdk::AuthoringProfileBuilder
-pub fn flektor_sdk::AuthoringProfileBuilder::clone(&self) -> Self
+pub fn flektor_sdk::AuthoringProfileBuilder::clone(&self) -> flektor_sdk::AuthoringProfileBuilder
 impl core::fmt::Debug for flektor_sdk::AuthoringProfileBuilder
 pub fn flektor_sdk::AuthoringProfileBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Forget for flektor_sdk::AuthoringProfileBuilder
 impl core::marker::Freeze for flektor_sdk::AuthoringProfileBuilder
-impl core::marker::Move for flektor_sdk::AuthoringProfileBuilder
 impl core::marker::Send for flektor_sdk::AuthoringProfileBuilder
 impl core::marker::Sync for flektor_sdk::AuthoringProfileBuilder
 impl core::marker::Unpin for flektor_sdk::AuthoringProfileBuilder
@@ -413,12 +389,12 @@ pub fn flektor_sdk::AuthoringProfileLimits::depth(&self) -> core::option::Option
 pub fn flektor_sdk::AuthoringProfileLimits::document_bytes(&self) -> core::option::Option<u64>
 pub fn flektor_sdk::AuthoringProfileLimits::nodes(&self) -> core::option::Option<u64>
 impl core::clone::Clone for flektor_sdk::AuthoringProfileLimits
-pub fn flektor_sdk::AuthoringProfileLimits::clone(&self) -> Self
+pub fn flektor_sdk::AuthoringProfileLimits::clone(&self) -> flektor_sdk::AuthoringProfileLimits
 impl core::cmp::Eq for flektor_sdk::AuthoringProfileLimits
 impl core::cmp::PartialEq for flektor_sdk::AuthoringProfileLimits
-pub fn flektor_sdk::AuthoringProfileLimits::eq(&self, &Self) -> bool
+pub fn flektor_sdk::AuthoringProfileLimits::eq(&self, &flektor_sdk::AuthoringProfileLimits) -> bool
 impl core::default::Default for flektor_sdk::AuthoringProfileLimits
-pub fn flektor_sdk::AuthoringProfileLimits::default() -> Self
+pub fn flektor_sdk::AuthoringProfileLimits::default() -> flektor_sdk::AuthoringProfileLimits
 impl core::fmt::Debug for flektor_sdk::AuthoringProfileLimits
 pub fn flektor_sdk::AuthoringProfileLimits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::AuthoringProfileLimits
@@ -426,9 +402,7 @@ impl serde_core::ser::Serialize for flektor_sdk::AuthoringProfileLimits
 pub fn flektor_sdk::AuthoringProfileLimits::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::AuthoringProfileLimits
 pub fn flektor_sdk::AuthoringProfileLimits::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::AuthoringProfileLimits
 impl core::marker::Freeze for flektor_sdk::AuthoringProfileLimits
-impl core::marker::Move for flektor_sdk::AuthoringProfileLimits
 impl core::marker::Send for flektor_sdk::AuthoringProfileLimits
 impl core::marker::Sync for flektor_sdk::AuthoringProfileLimits
 impl core::marker::Unpin for flektor_sdk::AuthoringProfileLimits
@@ -438,18 +412,16 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::AuthoringProfileLimit
 #[non_exhaustive] pub struct flektor_sdk::authoring::AuthoringValidationOptions
 pub flektor_sdk::authoring::AuthoringValidationOptions::allow: alloc::vec::Vec<alloc::string::String>
 impl core::clone::Clone for flektor_sdk::authoring::AuthoringValidationOptions
-pub fn flektor_sdk::authoring::AuthoringValidationOptions::clone(&self) -> Self
+pub fn flektor_sdk::authoring::AuthoringValidationOptions::clone(&self) -> flektor_sdk::authoring::AuthoringValidationOptions
 impl core::cmp::Eq for flektor_sdk::authoring::AuthoringValidationOptions
 impl core::cmp::PartialEq for flektor_sdk::authoring::AuthoringValidationOptions
-pub fn flektor_sdk::authoring::AuthoringValidationOptions::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::AuthoringValidationOptions::eq(&self, &flektor_sdk::authoring::AuthoringValidationOptions) -> bool
 impl core::default::Default for flektor_sdk::authoring::AuthoringValidationOptions
-pub fn flektor_sdk::authoring::AuthoringValidationOptions::default() -> Self
+pub fn flektor_sdk::authoring::AuthoringValidationOptions::default() -> flektor_sdk::authoring::AuthoringValidationOptions
 impl core::fmt::Debug for flektor_sdk::authoring::AuthoringValidationOptions
 pub fn flektor_sdk::authoring::AuthoringValidationOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::AuthoringValidationOptions
-impl core::marker::Forget for flektor_sdk::authoring::AuthoringValidationOptions
 impl core::marker::Freeze for flektor_sdk::authoring::AuthoringValidationOptions
-impl core::marker::Move for flektor_sdk::authoring::AuthoringValidationOptions
 impl core::marker::Send for flektor_sdk::authoring::AuthoringValidationOptions
 impl core::marker::Sync for flektor_sdk::authoring::AuthoringValidationOptions
 impl core::marker::Unpin for flektor_sdk::authoring::AuthoringValidationOptions
@@ -461,10 +433,10 @@ pub flektor_sdk::authoring::CompactionSummary::chains: usize
 pub flektor_sdk::authoring::CompactionSummary::foldable_nodes: usize
 pub flektor_sdk::authoring::CompactionSummary::nodes_after_folding: usize
 impl core::clone::Clone for flektor_sdk::authoring::CompactionSummary
-pub fn flektor_sdk::authoring::CompactionSummary::clone(&self) -> Self
+pub fn flektor_sdk::authoring::CompactionSummary::clone(&self) -> flektor_sdk::authoring::CompactionSummary
 impl core::cmp::Eq for flektor_sdk::authoring::CompactionSummary
 impl core::cmp::PartialEq for flektor_sdk::authoring::CompactionSummary
-pub fn flektor_sdk::authoring::CompactionSummary::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::CompactionSummary::eq(&self, &flektor_sdk::authoring::CompactionSummary) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::CompactionSummary
 pub fn flektor_sdk::authoring::CompactionSummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::CompactionSummary
@@ -472,9 +444,7 @@ impl serde_core::ser::Serialize for flektor_sdk::authoring::CompactionSummary
 pub fn flektor_sdk::authoring::CompactionSummary::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::authoring::CompactionSummary
 pub fn flektor_sdk::authoring::CompactionSummary::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::authoring::CompactionSummary
 impl core::marker::Freeze for flektor_sdk::authoring::CompactionSummary
-impl core::marker::Move for flektor_sdk::authoring::CompactionSummary
 impl core::marker::Send for flektor_sdk::authoring::CompactionSummary
 impl core::marker::Sync for flektor_sdk::authoring::CompactionSummary
 impl core::marker::Unpin for flektor_sdk::authoring::CompactionSummary
@@ -487,10 +457,10 @@ pub flektor_sdk::authoring::ComparisonRequestOptions::include_values: bool
 pub flektor_sdk::authoring::ComparisonRequestOptions::max_changes: usize
 pub flektor_sdk::authoring::ComparisonRequestOptions::sensitive_paths: alloc::collections::btree::set::BTreeSet<alloc::string::String>
 impl core::clone::Clone for flektor_sdk::authoring::ComparisonRequestOptions
-pub fn flektor_sdk::authoring::ComparisonRequestOptions::clone(&self) -> Self
+pub fn flektor_sdk::authoring::ComparisonRequestOptions::clone(&self) -> flektor_sdk::authoring::ComparisonRequestOptions
 impl core::cmp::Eq for flektor_sdk::authoring::ComparisonRequestOptions
 impl core::cmp::PartialEq for flektor_sdk::authoring::ComparisonRequestOptions
-pub fn flektor_sdk::authoring::ComparisonRequestOptions::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::ComparisonRequestOptions::eq(&self, &flektor_sdk::authoring::ComparisonRequestOptions) -> bool
 impl core::default::Default for flektor_sdk::authoring::ComparisonRequestOptions
 pub fn flektor_sdk::authoring::ComparisonRequestOptions::default() -> Self
 impl core::fmt::Debug for flektor_sdk::authoring::ComparisonRequestOptions
@@ -500,9 +470,7 @@ impl serde_core::ser::Serialize for flektor_sdk::authoring::ComparisonRequestOpt
 pub fn flektor_sdk::authoring::ComparisonRequestOptions::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::authoring::ComparisonRequestOptions where flektor_sdk::authoring::ComparisonRequestOptions: core::default::Default
 pub fn flektor_sdk::authoring::ComparisonRequestOptions::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::authoring::ComparisonRequestOptions
 impl core::marker::Freeze for flektor_sdk::authoring::ComparisonRequestOptions
-impl core::marker::Move for flektor_sdk::authoring::ComparisonRequestOptions
 impl core::marker::Send for flektor_sdk::authoring::ComparisonRequestOptions
 impl core::marker::Sync for flektor_sdk::authoring::ComparisonRequestOptions
 impl core::marker::Unpin for flektor_sdk::authoring::ComparisonRequestOptions
@@ -519,15 +487,13 @@ pub flektor_sdk::authoring::DeferSpec::target: flektor_sdk::authoring::DeferTarg
 impl flektor_sdk::authoring::DeferSpec
 pub fn flektor_sdk::authoring::DeferSpec::new(impl core::convert::Into<alloc::string::String>, flektor_sdk::authoring::DeferTarget, impl core::iter::traits::collect::IntoIterator<Item = flektor_sdk::authoring::DeferRunOn>, flektor_sdk::authoring::DeferExpression, flektor_sdk::authoring::DeferExpression, u32) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::DeferSpec
-pub fn flektor_sdk::authoring::DeferSpec::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DeferSpec::clone(&self) -> flektor_sdk::authoring::DeferSpec
 impl core::cmp::PartialEq for flektor_sdk::authoring::DeferSpec
-pub fn flektor_sdk::authoring::DeferSpec::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DeferSpec::eq(&self, &flektor_sdk::authoring::DeferSpec) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::DeferSpec
 pub fn flektor_sdk::authoring::DeferSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DeferSpec
-impl core::marker::Forget for flektor_sdk::authoring::DeferSpec
 impl core::marker::Freeze for flektor_sdk::authoring::DeferSpec
-impl core::marker::Move for flektor_sdk::authoring::DeferSpec
 impl core::marker::Send for flektor_sdk::authoring::DeferSpec
 impl core::marker::Sync for flektor_sdk::authoring::DeferSpec
 impl core::marker::Unpin for flektor_sdk::authoring::DeferSpec
@@ -542,16 +508,14 @@ impl flektor_sdk::authoring::DeferTarget
 pub fn flektor_sdk::authoring::DeferTarget::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn flektor_sdk::authoring::DeferTarget::scope(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::DeferTarget
-pub fn flektor_sdk::authoring::DeferTarget::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DeferTarget::clone(&self) -> flektor_sdk::authoring::DeferTarget
 impl core::cmp::Eq for flektor_sdk::authoring::DeferTarget
 impl core::cmp::PartialEq for flektor_sdk::authoring::DeferTarget
-pub fn flektor_sdk::authoring::DeferTarget::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DeferTarget::eq(&self, &flektor_sdk::authoring::DeferTarget) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::DeferTarget
 pub fn flektor_sdk::authoring::DeferTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DeferTarget
-impl core::marker::Forget for flektor_sdk::authoring::DeferTarget
 impl core::marker::Freeze for flektor_sdk::authoring::DeferTarget
-impl core::marker::Move for flektor_sdk::authoring::DeferTarget
 impl core::marker::Send for flektor_sdk::authoring::DeferTarget
 impl core::marker::Sync for flektor_sdk::authoring::DeferTarget
 impl core::marker::Unpin for flektor_sdk::authoring::DeferTarget
@@ -563,9 +527,9 @@ pub flektor_sdk::authoring::DefinitionComparison::diff: serde_json::value::Value
 pub flektor_sdk::authoring::DefinitionComparison::schema_version: alloc::string::String
 pub flektor_sdk::authoring::DefinitionComparison::truncated: bool
 impl core::clone::Clone for flektor_sdk::authoring::DefinitionComparison
-pub fn flektor_sdk::authoring::DefinitionComparison::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DefinitionComparison::clone(&self) -> flektor_sdk::authoring::DefinitionComparison
 impl core::cmp::PartialEq for flektor_sdk::authoring::DefinitionComparison
-pub fn flektor_sdk::authoring::DefinitionComparison::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DefinitionComparison::eq(&self, &flektor_sdk::authoring::DefinitionComparison) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::DefinitionComparison
 pub fn flektor_sdk::authoring::DefinitionComparison::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DefinitionComparison
@@ -573,9 +537,7 @@ impl serde_core::ser::Serialize for flektor_sdk::authoring::DefinitionComparison
 pub fn flektor_sdk::authoring::DefinitionComparison::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::authoring::DefinitionComparison
 pub fn flektor_sdk::authoring::DefinitionComparison::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::authoring::DefinitionComparison
 impl core::marker::Freeze for flektor_sdk::authoring::DefinitionComparison
-impl core::marker::Move for flektor_sdk::authoring::DefinitionComparison
 impl core::marker::Send for flektor_sdk::authoring::DefinitionComparison
 impl core::marker::Sync for flektor_sdk::authoring::DefinitionComparison
 impl core::marker::Unpin for flektor_sdk::authoring::DefinitionComparison
@@ -588,19 +550,17 @@ pub fn flektor_sdk::authoring::DefinitionComparisonError::code(&self) -> &'stati
 pub fn flektor_sdk::authoring::DefinitionComparisonError::message(&self) -> &'static str
 pub fn flektor_sdk::authoring::DefinitionComparisonError::report(&self) -> core::option::Option<&flektor_sdk::authoring::Report>
 impl core::clone::Clone for flektor_sdk::authoring::DefinitionComparisonError
-pub fn flektor_sdk::authoring::DefinitionComparisonError::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DefinitionComparisonError::clone(&self) -> flektor_sdk::authoring::DefinitionComparisonError
 impl core::cmp::Eq for flektor_sdk::authoring::DefinitionComparisonError
 impl core::cmp::PartialEq for flektor_sdk::authoring::DefinitionComparisonError
-pub fn flektor_sdk::authoring::DefinitionComparisonError::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DefinitionComparisonError::eq(&self, &flektor_sdk::authoring::DefinitionComparisonError) -> bool
 impl core::error::Error for flektor_sdk::authoring::DefinitionComparisonError
 impl core::fmt::Debug for flektor_sdk::authoring::DefinitionComparisonError
 pub fn flektor_sdk::authoring::DefinitionComparisonError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for flektor_sdk::authoring::DefinitionComparisonError
 pub fn flektor_sdk::authoring::DefinitionComparisonError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DefinitionComparisonError
-impl core::marker::Forget for flektor_sdk::authoring::DefinitionComparisonError
 impl core::marker::Freeze for flektor_sdk::authoring::DefinitionComparisonError
-impl core::marker::Move for flektor_sdk::authoring::DefinitionComparisonError
 impl core::marker::Send for flektor_sdk::authoring::DefinitionComparisonError
 impl core::marker::Sync for flektor_sdk::authoring::DefinitionComparisonError
 impl core::marker::Unpin for flektor_sdk::authoring::DefinitionComparisonError
@@ -619,10 +579,10 @@ pub flektor_sdk::authoring::Diagnostic::severity: core::option::Option<flektor_s
 pub flektor_sdk::authoring::Diagnostic::subject: core::option::Option<alloc::string::String>
 pub flektor_sdk::authoring::Diagnostic::suggestions: alloc::vec::Vec<alloc::string::String>
 impl core::clone::Clone for flektor_sdk::authoring::Diagnostic
-pub fn flektor_sdk::authoring::Diagnostic::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Diagnostic::clone(&self) -> flektor_sdk::authoring::Diagnostic
 impl core::cmp::Eq for flektor_sdk::authoring::Diagnostic
 impl core::cmp::PartialEq for flektor_sdk::authoring::Diagnostic
-pub fn flektor_sdk::authoring::Diagnostic::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Diagnostic::eq(&self, &flektor_sdk::authoring::Diagnostic) -> bool
 impl core::convert::From<flektor_core::application::semantic::authoring::AuthoringDiagnostic> for flektor_sdk::authoring::Diagnostic
 pub fn flektor_sdk::authoring::Diagnostic::from(flektor_core::application::semantic::authoring::AuthoringDiagnostic) -> Self
 impl core::fmt::Debug for flektor_sdk::authoring::Diagnostic
@@ -632,9 +592,7 @@ impl serde_core::ser::Serialize for flektor_sdk::authoring::Diagnostic
 pub fn flektor_sdk::authoring::Diagnostic::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::authoring::Diagnostic
 pub fn flektor_sdk::authoring::Diagnostic::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::authoring::Diagnostic
 impl core::marker::Freeze for flektor_sdk::authoring::Diagnostic
-impl core::marker::Move for flektor_sdk::authoring::Diagnostic
 impl core::marker::Send for flektor_sdk::authoring::Diagnostic
 impl core::marker::Sync for flektor_sdk::authoring::Diagnostic
 impl core::marker::Unpin for flektor_sdk::authoring::Diagnostic
@@ -646,10 +604,10 @@ pub flektor_sdk::authoring::DiagnosticOrigin::file: alloc::string::String
 pub flektor_sdk::authoring::DiagnosticOrigin::line: u32
 pub flektor_sdk::authoring::DiagnosticOrigin::symbol: core::option::Option<alloc::string::String>
 impl core::clone::Clone for flektor_sdk::authoring::DiagnosticOrigin
-pub fn flektor_sdk::authoring::DiagnosticOrigin::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DiagnosticOrigin::clone(&self) -> flektor_sdk::authoring::DiagnosticOrigin
 impl core::cmp::Eq for flektor_sdk::authoring::DiagnosticOrigin
 impl core::cmp::PartialEq for flektor_sdk::authoring::DiagnosticOrigin
-pub fn flektor_sdk::authoring::DiagnosticOrigin::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DiagnosticOrigin::eq(&self, &flektor_sdk::authoring::DiagnosticOrigin) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::DiagnosticOrigin
 pub fn flektor_sdk::authoring::DiagnosticOrigin::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DiagnosticOrigin
@@ -657,9 +615,7 @@ impl serde_core::ser::Serialize for flektor_sdk::authoring::DiagnosticOrigin
 pub fn flektor_sdk::authoring::DiagnosticOrigin::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::authoring::DiagnosticOrigin
 pub fn flektor_sdk::authoring::DiagnosticOrigin::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::authoring::DiagnosticOrigin
 impl core::marker::Freeze for flektor_sdk::authoring::DiagnosticOrigin
-impl core::marker::Move for flektor_sdk::authoring::DiagnosticOrigin
 impl core::marker::Send for flektor_sdk::authoring::DiagnosticOrigin
 impl core::marker::Sync for flektor_sdk::authoring::DiagnosticOrigin
 impl core::marker::Unpin for flektor_sdk::authoring::DiagnosticOrigin
@@ -671,15 +627,13 @@ impl flektor_sdk::authoring::EntityCommandBindingBuilder
 pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::key(self, flektor_contracts::domain::workflow::trigger::ValueExpression) -> Self
 pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::EntityCommandBindingBuilder
-pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::clone(&self) -> Self
+pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::clone(&self) -> flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::cmp::PartialEq for flektor_sdk::authoring::EntityCommandBindingBuilder
-pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::eq(&self, &flektor_sdk::authoring::EntityCommandBindingBuilder) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::EntityCommandBindingBuilder
 pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::EntityCommandBindingBuilder
-impl core::marker::Forget for flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::EntityCommandBindingBuilder
-impl core::marker::Move for flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::marker::Send for flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::marker::Sync for flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::EntityCommandBindingBuilder
@@ -696,15 +650,13 @@ pub fn flektor_sdk::authoring::EntityDefinitionBuilder::query(self, impl core::c
 pub fn flektor_sdk::authoring::EntityDefinitionBuilder::registration(self, flektor_contracts::domain::context::scope::ProductScope, flektor_contracts::domain::workflow::definition::DefinitionProvenance) -> core::result::Result<flektor_contracts::domain::entity::EntityRegistration, flektor_contracts::domain::entity::EntityDefinitionError>
 pub fn flektor_sdk::authoring::EntityDefinitionBuilder::state_schema(self, serde_json::value::Value) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::EntityDefinitionBuilder
-pub fn flektor_sdk::authoring::EntityDefinitionBuilder::clone(&self) -> Self
+pub fn flektor_sdk::authoring::EntityDefinitionBuilder::clone(&self) -> flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::cmp::PartialEq for flektor_sdk::authoring::EntityDefinitionBuilder
-pub fn flektor_sdk::authoring::EntityDefinitionBuilder::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::EntityDefinitionBuilder::eq(&self, &flektor_sdk::authoring::EntityDefinitionBuilder) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::EntityDefinitionBuilder
 pub fn flektor_sdk::authoring::EntityDefinitionBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::EntityDefinitionBuilder
-impl core::marker::Forget for flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::EntityDefinitionBuilder
-impl core::marker::Move for flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::marker::Send for flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::marker::Sync for flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::EntityDefinitionBuilder
@@ -719,16 +671,14 @@ pub fn flektor_sdk::authoring::EntityTargetBuilder::query(impl core::convert::In
 pub fn flektor_sdk::authoring::EntityTargetBuilder::scope(self, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_contracts::domain::error::core::CoreError>
 pub fn flektor_sdk::authoring::EntityTargetBuilder::shared(self) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::EntityTargetBuilder
-pub fn flektor_sdk::authoring::EntityTargetBuilder::clone(&self) -> Self
+pub fn flektor_sdk::authoring::EntityTargetBuilder::clone(&self) -> flektor_sdk::authoring::EntityTargetBuilder
 impl core::cmp::Eq for flektor_sdk::authoring::EntityTargetBuilder
 impl core::cmp::PartialEq for flektor_sdk::authoring::EntityTargetBuilder
-pub fn flektor_sdk::authoring::EntityTargetBuilder::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::EntityTargetBuilder::eq(&self, &flektor_sdk::authoring::EntityTargetBuilder) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::EntityTargetBuilder
 pub fn flektor_sdk::authoring::EntityTargetBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::EntityTargetBuilder
-impl core::marker::Forget for flektor_sdk::authoring::EntityTargetBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::EntityTargetBuilder
-impl core::marker::Move for flektor_sdk::authoring::EntityTargetBuilder
 impl core::marker::Send for flektor_sdk::authoring::EntityTargetBuilder
 impl core::marker::Sync for flektor_sdk::authoring::EntityTargetBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::EntityTargetBuilder
@@ -762,9 +712,7 @@ pub fn flektor_sdk::authoring::NodeBuilder<'w>::simulation(self, flektor_contrac
 pub fn flektor_sdk::authoring::NodeBuilder<'w>::span(self, flektor_sdk::authoring::Span) -> core::result::Result<Self, flektor_core::expressions::value::ValueExprError>
 pub fn flektor_sdk::authoring::NodeBuilder<'w>::timeout(self, u64) -> Self
 pub fn flektor_sdk::authoring::NodeBuilder<'w>::trace(self, flektor_contracts::domain::workflow::trace_policy::NodeTracePolicy) -> Self
-impl<'w> core::marker::Forget for flektor_sdk::authoring::NodeBuilder<'w>
 impl<'w> core::marker::Freeze for flektor_sdk::authoring::NodeBuilder<'w>
-impl<'w> core::marker::Move for flektor_sdk::authoring::NodeBuilder<'w>
 impl<'w> core::marker::Send for flektor_sdk::authoring::NodeBuilder<'w>
 impl<'w> core::marker::Sync for flektor_sdk::authoring::NodeBuilder<'w>
 impl<'w> core::marker::Unpin for flektor_sdk::authoring::NodeBuilder<'w>
@@ -779,16 +727,14 @@ pub fn flektor_sdk::authoring::NodeHandle::skipped(&self) -> flektor_sdk::author
 pub fn flektor_sdk::authoring::NodeHandle::succeeded(&self) -> flektor_sdk::authoring::Condition
 pub fn flektor_sdk::authoring::NodeHandle::timed_out(&self) -> flektor_sdk::authoring::Condition
 impl core::clone::Clone for flektor_sdk::authoring::NodeHandle
-pub fn flektor_sdk::authoring::NodeHandle::clone(&self) -> Self
+pub fn flektor_sdk::authoring::NodeHandle::clone(&self) -> flektor_sdk::authoring::NodeHandle
 impl core::cmp::Eq for flektor_sdk::authoring::NodeHandle
 impl core::cmp::PartialEq for flektor_sdk::authoring::NodeHandle
-pub fn flektor_sdk::authoring::NodeHandle::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::NodeHandle::eq(&self, &flektor_sdk::authoring::NodeHandle) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::NodeHandle
 pub fn flektor_sdk::authoring::NodeHandle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::NodeHandle
-impl core::marker::Forget for flektor_sdk::authoring::NodeHandle
 impl core::marker::Freeze for flektor_sdk::authoring::NodeHandle
-impl core::marker::Move for flektor_sdk::authoring::NodeHandle
 impl core::marker::Send for flektor_sdk::authoring::NodeHandle
 impl core::marker::Sync for flektor_sdk::authoring::NodeHandle
 impl core::marker::Unpin for flektor_sdk::authoring::NodeHandle
@@ -803,19 +749,17 @@ pub flektor_sdk::authoring::Report::structural_only: bool
 impl flektor_sdk::authoring::Report
 pub fn flektor_sdk::authoring::Report::valid(&self) -> bool
 impl core::clone::Clone for flektor_sdk::authoring::Report
-pub fn flektor_sdk::authoring::Report::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Report::clone(&self) -> flektor_sdk::authoring::Report
 impl core::cmp::Eq for flektor_sdk::authoring::Report
 impl core::cmp::PartialEq for flektor_sdk::authoring::Report
-pub fn flektor_sdk::authoring::Report::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Report::eq(&self, &flektor_sdk::authoring::Report) -> bool
 impl core::error::Error for flektor_sdk::authoring::Report
 impl core::fmt::Debug for flektor_sdk::authoring::Report
 pub fn flektor_sdk::authoring::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for flektor_sdk::authoring::Report
 pub fn flektor_sdk::authoring::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::Report
-impl core::marker::Forget for flektor_sdk::authoring::Report
 impl core::marker::Freeze for flektor_sdk::authoring::Report
-impl core::marker::Move for flektor_sdk::authoring::Report
 impl core::marker::Send for flektor_sdk::authoring::Report
 impl core::marker::Sync for flektor_sdk::authoring::Report
 impl core::marker::Unpin for flektor_sdk::authoring::Report
@@ -832,15 +776,13 @@ pub fn flektor_sdk::authoring::SourceBindingBuilder::new(flektor_contracts::doma
 pub fn flektor_sdk::authoring::SourceBindingBuilder::revision(self, u64) -> Self
 pub fn flektor_sdk::authoring::SourceBindingBuilder::workflow_trigger(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::SourceBindingBuilder
-pub fn flektor_sdk::authoring::SourceBindingBuilder::clone(&self) -> Self
+pub fn flektor_sdk::authoring::SourceBindingBuilder::clone(&self) -> flektor_sdk::authoring::SourceBindingBuilder
 impl core::cmp::PartialEq for flektor_sdk::authoring::SourceBindingBuilder
-pub fn flektor_sdk::authoring::SourceBindingBuilder::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::SourceBindingBuilder::eq(&self, &flektor_sdk::authoring::SourceBindingBuilder) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::SourceBindingBuilder
 pub fn flektor_sdk::authoring::SourceBindingBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::SourceBindingBuilder
-impl core::marker::Forget for flektor_sdk::authoring::SourceBindingBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::SourceBindingBuilder
-impl core::marker::Move for flektor_sdk::authoring::SourceBindingBuilder
 impl core::marker::Send for flektor_sdk::authoring::SourceBindingBuilder
 impl core::marker::Sync for flektor_sdk::authoring::SourceBindingBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::SourceBindingBuilder
@@ -856,17 +798,15 @@ pub fn flektor_sdk::authoring::Span::attribute(self, impl core::convert::Into<al
 pub fn flektor_sdk::authoring::Span::new(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn flektor_sdk::authoring::Span::record_input(self, bool) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::Span
-pub fn flektor_sdk::authoring::Span::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Span::clone(&self) -> flektor_sdk::authoring::Span
 impl core::cmp::PartialEq for flektor_sdk::authoring::Span
-pub fn flektor_sdk::authoring::Span::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Span::eq(&self, &flektor_sdk::authoring::Span) -> bool
 impl core::default::Default for flektor_sdk::authoring::Span
-pub fn flektor_sdk::authoring::Span::default() -> Self
+pub fn flektor_sdk::authoring::Span::default() -> flektor_sdk::authoring::Span
 impl core::fmt::Debug for flektor_sdk::authoring::Span
 pub fn flektor_sdk::authoring::Span::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::Span
-impl core::marker::Forget for flektor_sdk::authoring::Span
 impl core::marker::Freeze for flektor_sdk::authoring::Span
-impl core::marker::Move for flektor_sdk::authoring::Span
 impl core::marker::Send for flektor_sdk::authoring::Span
 impl core::marker::Sync for flektor_sdk::authoring::Span
 impl core::marker::Unpin for flektor_sdk::authoring::Span
@@ -879,17 +819,15 @@ impl flektor_sdk::authoring::Trace
 pub fn flektor_sdk::authoring::Trace::attribute(self, impl core::convert::Into<alloc::string::String>, flektor_core::expressions::value::ValueExpr) -> Self
 pub fn flektor_sdk::authoring::Trace::new() -> Self
 impl core::clone::Clone for flektor_sdk::authoring::Trace
-pub fn flektor_sdk::authoring::Trace::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Trace::clone(&self) -> flektor_sdk::authoring::Trace
 impl core::cmp::PartialEq for flektor_sdk::authoring::Trace
-pub fn flektor_sdk::authoring::Trace::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Trace::eq(&self, &flektor_sdk::authoring::Trace) -> bool
 impl core::default::Default for flektor_sdk::authoring::Trace
-pub fn flektor_sdk::authoring::Trace::default() -> Self
+pub fn flektor_sdk::authoring::Trace::default() -> flektor_sdk::authoring::Trace
 impl core::fmt::Debug for flektor_sdk::authoring::Trace
 pub fn flektor_sdk::authoring::Trace::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::Trace
-impl core::marker::Forget for flektor_sdk::authoring::Trace
 impl core::marker::Freeze for flektor_sdk::authoring::Trace
-impl core::marker::Move for flektor_sdk::authoring::Trace
 impl core::marker::Send for flektor_sdk::authoring::Trace
 impl core::marker::Sync for flektor_sdk::authoring::Trace
 impl core::marker::Unpin for flektor_sdk::authoring::Trace
@@ -919,15 +857,13 @@ pub fn flektor_sdk::authoring::Workflow::validate_semantic_with_profile_and_opti
 pub fn flektor_sdk::authoring::Workflow::validate_with(&self, &flektor_core::application::semantic::catalog::OperationCatalog) -> flektor_sdk::authoring::Report
 pub fn flektor_sdk::authoring::Workflow::workflow(&self) -> &flektor_core::application::semantic::authoring::AuthoringWorkflow
 impl core::clone::Clone for flektor_sdk::authoring::Workflow
-pub fn flektor_sdk::authoring::Workflow::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Workflow::clone(&self) -> flektor_sdk::authoring::Workflow
 impl core::cmp::PartialEq for flektor_sdk::authoring::Workflow
-pub fn flektor_sdk::authoring::Workflow::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Workflow::eq(&self, &flektor_sdk::authoring::Workflow) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::Workflow
 pub fn flektor_sdk::authoring::Workflow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::Workflow
-impl core::marker::Forget for flektor_sdk::authoring::Workflow
 impl core::marker::Freeze for flektor_sdk::authoring::Workflow
-impl core::marker::Move for flektor_sdk::authoring::Workflow
 impl core::marker::Send for flektor_sdk::authoring::Workflow
 impl core::marker::Sync for flektor_sdk::authoring::Workflow
 impl core::marker::Unpin for flektor_sdk::authoring::Workflow
@@ -990,9 +926,7 @@ pub fn flektor_sdk::authoring::WorkflowBuilder::edge_all(&mut self, flektor_sdk:
 pub fn flektor_sdk::authoring::WorkflowBuilder::edge_any(&mut self, flektor_sdk::authoring::Condition, impl core::iter::traits::collect::IntoIterator<Item = flektor_sdk::authoring::NodeHandle>) -> &mut Self
 pub fn flektor_sdk::authoring::WorkflowBuilder::edge_on_error(&mut self, flektor_sdk::authoring::NodeHandle, flektor_sdk::authoring::NodeHandle, flektor_contracts::domain::workflow::document::edges::EdgeErrorFilter) -> &mut Self
 pub fn flektor_sdk::authoring::WorkflowBuilder::edge_weighted(&mut self, flektor_sdk::authoring::Condition, impl core::iter::traits::collect::IntoIterator<Item = (flektor_sdk::authoring::NodeHandle, u64)>) -> &mut Self
-impl core::marker::Forget for flektor_sdk::authoring::WorkflowBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::WorkflowBuilder
-impl core::marker::Move for flektor_sdk::authoring::WorkflowBuilder
 impl core::marker::Send for flektor_sdk::authoring::WorkflowBuilder
 impl core::marker::Sync for flektor_sdk::authoring::WorkflowBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::WorkflowBuilder
@@ -1023,10 +957,10 @@ pub mod flektor_sdk::prelude::explain
 pub flektor_sdk::prelude::explain::ExplainLevel::Semantic
 pub flektor_sdk::prelude::explain::ExplainLevel::Structural
 impl core::clone::Clone for flektor_sdk::ExplainLevel
-pub fn flektor_sdk::ExplainLevel::clone(&self) -> Self
+pub fn flektor_sdk::ExplainLevel::clone(&self) -> flektor_sdk::ExplainLevel
 impl core::cmp::Eq for flektor_sdk::ExplainLevel
 impl core::cmp::PartialEq for flektor_sdk::ExplainLevel
-pub fn flektor_sdk::ExplainLevel::eq(&self, &Self) -> bool
+pub fn flektor_sdk::ExplainLevel::eq(&self, &flektor_sdk::ExplainLevel) -> bool
 impl core::fmt::Debug for flektor_sdk::ExplainLevel
 pub fn flektor_sdk::ExplainLevel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::ExplainLevel
@@ -1035,9 +969,7 @@ impl serde_core::ser::Serialize for flektor_sdk::ExplainLevel
 pub fn flektor_sdk::ExplainLevel::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::ExplainLevel
 pub fn flektor_sdk::ExplainLevel::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::ExplainLevel
 impl core::marker::Freeze for flektor_sdk::ExplainLevel
-impl core::marker::Move for flektor_sdk::ExplainLevel
 impl core::marker::Send for flektor_sdk::ExplainLevel
 impl core::marker::Sync for flektor_sdk::ExplainLevel
 impl core::marker::Unpin for flektor_sdk::ExplainLevel
@@ -1053,9 +985,9 @@ pub flektor_sdk::prelude::explain::Explain::nodes: alloc::vec::Vec<flektor_sdk::
 pub flektor_sdk::prelude::explain::Explain::schema_version: u64
 pub flektor_sdk::prelude::explain::Explain::valid: bool
 impl core::clone::Clone for flektor_sdk::Explain
-pub fn flektor_sdk::Explain::clone(&self) -> Self
+pub fn flektor_sdk::Explain::clone(&self) -> flektor_sdk::Explain
 impl core::cmp::PartialEq for flektor_sdk::Explain
-pub fn flektor_sdk::Explain::eq(&self, &Self) -> bool
+pub fn flektor_sdk::Explain::eq(&self, &flektor_sdk::Explain) -> bool
 impl core::fmt::Debug for flektor_sdk::Explain
 pub fn flektor_sdk::Explain::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::Explain
@@ -1063,9 +995,7 @@ impl serde_core::ser::Serialize for flektor_sdk::Explain
 pub fn flektor_sdk::Explain::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::Explain
 pub fn flektor_sdk::Explain::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::Explain
 impl core::marker::Freeze for flektor_sdk::Explain
-impl core::marker::Move for flektor_sdk::Explain
 impl core::marker::Send for flektor_sdk::Explain
 impl core::marker::Sync for flektor_sdk::Explain
 impl core::marker::Unpin for flektor_sdk::Explain
@@ -1078,9 +1008,9 @@ pub flektor_sdk::prelude::explain::ExplainNode::effect_class: alloc::string::Str
 pub flektor_sdk::prelude::explain::ExplainNode::id: alloc::string::String
 pub flektor_sdk::prelude::explain::ExplainNode::operation: alloc::string::String
 impl core::clone::Clone for flektor_sdk::ExplainNode
-pub fn flektor_sdk::ExplainNode::clone(&self) -> Self
+pub fn flektor_sdk::ExplainNode::clone(&self) -> flektor_sdk::ExplainNode
 impl core::cmp::PartialEq for flektor_sdk::ExplainNode
-pub fn flektor_sdk::ExplainNode::eq(&self, &Self) -> bool
+pub fn flektor_sdk::ExplainNode::eq(&self, &flektor_sdk::ExplainNode) -> bool
 impl core::fmt::Debug for flektor_sdk::ExplainNode
 pub fn flektor_sdk::ExplainNode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::ExplainNode
@@ -1088,9 +1018,7 @@ impl serde_core::ser::Serialize for flektor_sdk::ExplainNode
 pub fn flektor_sdk::ExplainNode::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::ExplainNode
 pub fn flektor_sdk::ExplainNode::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::ExplainNode
 impl core::marker::Freeze for flektor_sdk::ExplainNode
-impl core::marker::Move for flektor_sdk::ExplainNode
 impl core::marker::Send for flektor_sdk::ExplainNode
 impl core::marker::Sync for flektor_sdk::ExplainNode
 impl core::marker::Unpin for flektor_sdk::ExplainNode
@@ -1103,19 +1031,17 @@ pub flektor_sdk::prelude::Condition::All(alloc::vec::Vec<flektor_sdk::authoring:
 pub flektor_sdk::prelude::Condition::Any(alloc::vec::Vec<flektor_sdk::authoring::Condition>)
 pub flektor_sdk::prelude::Condition::Status
 pub flektor_sdk::prelude::Condition::Status::builder: u64
-pub flektor_sdk::prelude::Condition::Status::id: alloc::rcs::arc::Arc<str>
+pub flektor_sdk::prelude::Condition::Status::id: alloc::sync::Arc<str>
 pub flektor_sdk::prelude::Condition::Status::status: flektor_sdk::authoring::StatusKind
 impl core::clone::Clone for flektor_sdk::authoring::Condition
-pub fn flektor_sdk::authoring::Condition::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Condition::clone(&self) -> flektor_sdk::authoring::Condition
 impl core::cmp::Eq for flektor_sdk::authoring::Condition
 impl core::cmp::PartialEq for flektor_sdk::authoring::Condition
-pub fn flektor_sdk::authoring::Condition::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Condition::eq(&self, &flektor_sdk::authoring::Condition) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::Condition
 pub fn flektor_sdk::authoring::Condition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::Condition
-impl core::marker::Forget for flektor_sdk::authoring::Condition
 impl core::marker::Freeze for flektor_sdk::authoring::Condition
-impl core::marker::Move for flektor_sdk::authoring::Condition
 impl core::marker::Send for flektor_sdk::authoring::Condition
 impl core::marker::Sync for flektor_sdk::authoring::Condition
 impl core::marker::Unpin for flektor_sdk::authoring::Condition
@@ -1129,15 +1055,13 @@ impl flektor_sdk::authoring::DeferExpression
 pub fn flektor_sdk::authoring::DeferExpression::literal(serde_json::value::Value) -> Self
 pub fn flektor_sdk::authoring::DeferExpression::path(impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::DeferExpression
-pub fn flektor_sdk::authoring::DeferExpression::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DeferExpression::clone(&self) -> flektor_sdk::authoring::DeferExpression
 impl core::cmp::PartialEq for flektor_sdk::authoring::DeferExpression
-pub fn flektor_sdk::authoring::DeferExpression::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DeferExpression::eq(&self, &flektor_sdk::authoring::DeferExpression) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::DeferExpression
 pub fn flektor_sdk::authoring::DeferExpression::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DeferExpression
-impl core::marker::Forget for flektor_sdk::authoring::DeferExpression
 impl core::marker::Freeze for flektor_sdk::authoring::DeferExpression
-impl core::marker::Move for flektor_sdk::authoring::DeferExpression
 impl core::marker::Send for flektor_sdk::authoring::DeferExpression
 impl core::marker::Sync for flektor_sdk::authoring::DeferExpression
 impl core::marker::Unpin for flektor_sdk::authoring::DeferExpression
@@ -1149,21 +1073,19 @@ pub flektor_sdk::prelude::DeferRunOn::Cancelled
 pub flektor_sdk::prelude::DeferRunOn::Failure
 pub flektor_sdk::prelude::DeferRunOn::Success
 impl core::clone::Clone for flektor_sdk::authoring::DeferRunOn
-pub fn flektor_sdk::authoring::DeferRunOn::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DeferRunOn::clone(&self) -> flektor_sdk::authoring::DeferRunOn
 impl core::cmp::Eq for flektor_sdk::authoring::DeferRunOn
 impl core::cmp::Ord for flektor_sdk::authoring::DeferRunOn
-pub fn flektor_sdk::authoring::DeferRunOn::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn flektor_sdk::authoring::DeferRunOn::cmp(&self, &flektor_sdk::authoring::DeferRunOn) -> core::cmp::Ordering
 impl core::cmp::PartialEq for flektor_sdk::authoring::DeferRunOn
-pub fn flektor_sdk::authoring::DeferRunOn::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DeferRunOn::eq(&self, &flektor_sdk::authoring::DeferRunOn) -> bool
 impl core::cmp::PartialOrd for flektor_sdk::authoring::DeferRunOn
-pub fn flektor_sdk::authoring::DeferRunOn::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn flektor_sdk::authoring::DeferRunOn::partial_cmp(&self, &flektor_sdk::authoring::DeferRunOn) -> core::option::Option<core::cmp::Ordering>
 impl core::fmt::Debug for flektor_sdk::authoring::DeferRunOn
 pub fn flektor_sdk::authoring::DeferRunOn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::authoring::DeferRunOn
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DeferRunOn
-impl core::marker::Forget for flektor_sdk::authoring::DeferRunOn
 impl core::marker::Freeze for flektor_sdk::authoring::DeferRunOn
-impl core::marker::Move for flektor_sdk::authoring::DeferRunOn
 impl core::marker::Send for flektor_sdk::authoring::DeferRunOn
 impl core::marker::Sync for flektor_sdk::authoring::DeferRunOn
 impl core::marker::Unpin for flektor_sdk::authoring::DeferRunOn
@@ -1176,17 +1098,15 @@ pub flektor_sdk::prelude::StatusKind::Skipped
 pub flektor_sdk::prelude::StatusKind::Succeeded
 pub flektor_sdk::prelude::StatusKind::TimedOut
 impl core::clone::Clone for flektor_sdk::authoring::StatusKind
-pub fn flektor_sdk::authoring::StatusKind::clone(&self) -> Self
+pub fn flektor_sdk::authoring::StatusKind::clone(&self) -> flektor_sdk::authoring::StatusKind
 impl core::cmp::Eq for flektor_sdk::authoring::StatusKind
 impl core::cmp::PartialEq for flektor_sdk::authoring::StatusKind
-pub fn flektor_sdk::authoring::StatusKind::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::StatusKind::eq(&self, &flektor_sdk::authoring::StatusKind) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::StatusKind
 pub fn flektor_sdk::authoring::StatusKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::authoring::StatusKind
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::StatusKind
-impl core::marker::Forget for flektor_sdk::authoring::StatusKind
 impl core::marker::Freeze for flektor_sdk::authoring::StatusKind
-impl core::marker::Move for flektor_sdk::authoring::StatusKind
 impl core::marker::Send for flektor_sdk::authoring::StatusKind
 impl core::marker::Sync for flektor_sdk::authoring::StatusKind
 impl core::marker::Unpin for flektor_sdk::authoring::StatusKind
@@ -1203,15 +1123,13 @@ pub flektor_sdk::prelude::DeferSpec::target: flektor_sdk::authoring::DeferTarget
 impl flektor_sdk::authoring::DeferSpec
 pub fn flektor_sdk::authoring::DeferSpec::new(impl core::convert::Into<alloc::string::String>, flektor_sdk::authoring::DeferTarget, impl core::iter::traits::collect::IntoIterator<Item = flektor_sdk::authoring::DeferRunOn>, flektor_sdk::authoring::DeferExpression, flektor_sdk::authoring::DeferExpression, u32) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::DeferSpec
-pub fn flektor_sdk::authoring::DeferSpec::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DeferSpec::clone(&self) -> flektor_sdk::authoring::DeferSpec
 impl core::cmp::PartialEq for flektor_sdk::authoring::DeferSpec
-pub fn flektor_sdk::authoring::DeferSpec::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DeferSpec::eq(&self, &flektor_sdk::authoring::DeferSpec) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::DeferSpec
 pub fn flektor_sdk::authoring::DeferSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DeferSpec
-impl core::marker::Forget for flektor_sdk::authoring::DeferSpec
 impl core::marker::Freeze for flektor_sdk::authoring::DeferSpec
-impl core::marker::Move for flektor_sdk::authoring::DeferSpec
 impl core::marker::Send for flektor_sdk::authoring::DeferSpec
 impl core::marker::Sync for flektor_sdk::authoring::DeferSpec
 impl core::marker::Unpin for flektor_sdk::authoring::DeferSpec
@@ -1226,16 +1144,14 @@ impl flektor_sdk::authoring::DeferTarget
 pub fn flektor_sdk::authoring::DeferTarget::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn flektor_sdk::authoring::DeferTarget::scope(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::DeferTarget
-pub fn flektor_sdk::authoring::DeferTarget::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DeferTarget::clone(&self) -> flektor_sdk::authoring::DeferTarget
 impl core::cmp::Eq for flektor_sdk::authoring::DeferTarget
 impl core::cmp::PartialEq for flektor_sdk::authoring::DeferTarget
-pub fn flektor_sdk::authoring::DeferTarget::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DeferTarget::eq(&self, &flektor_sdk::authoring::DeferTarget) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::DeferTarget
 pub fn flektor_sdk::authoring::DeferTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DeferTarget
-impl core::marker::Forget for flektor_sdk::authoring::DeferTarget
 impl core::marker::Freeze for flektor_sdk::authoring::DeferTarget
-impl core::marker::Move for flektor_sdk::authoring::DeferTarget
 impl core::marker::Send for flektor_sdk::authoring::DeferTarget
 impl core::marker::Sync for flektor_sdk::authoring::DeferTarget
 impl core::marker::Unpin for flektor_sdk::authoring::DeferTarget
@@ -1247,15 +1163,13 @@ impl flektor_sdk::authoring::EntityCommandBindingBuilder
 pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::key(self, flektor_contracts::domain::workflow::trigger::ValueExpression) -> Self
 pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::EntityCommandBindingBuilder
-pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::clone(&self) -> Self
+pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::clone(&self) -> flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::cmp::PartialEq for flektor_sdk::authoring::EntityCommandBindingBuilder
-pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::eq(&self, &flektor_sdk::authoring::EntityCommandBindingBuilder) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::EntityCommandBindingBuilder
 pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::EntityCommandBindingBuilder
-impl core::marker::Forget for flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::EntityCommandBindingBuilder
-impl core::marker::Move for flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::marker::Send for flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::marker::Sync for flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::EntityCommandBindingBuilder
@@ -1272,15 +1186,13 @@ pub fn flektor_sdk::authoring::EntityDefinitionBuilder::query(self, impl core::c
 pub fn flektor_sdk::authoring::EntityDefinitionBuilder::registration(self, flektor_contracts::domain::context::scope::ProductScope, flektor_contracts::domain::workflow::definition::DefinitionProvenance) -> core::result::Result<flektor_contracts::domain::entity::EntityRegistration, flektor_contracts::domain::entity::EntityDefinitionError>
 pub fn flektor_sdk::authoring::EntityDefinitionBuilder::state_schema(self, serde_json::value::Value) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::EntityDefinitionBuilder
-pub fn flektor_sdk::authoring::EntityDefinitionBuilder::clone(&self) -> Self
+pub fn flektor_sdk::authoring::EntityDefinitionBuilder::clone(&self) -> flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::cmp::PartialEq for flektor_sdk::authoring::EntityDefinitionBuilder
-pub fn flektor_sdk::authoring::EntityDefinitionBuilder::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::EntityDefinitionBuilder::eq(&self, &flektor_sdk::authoring::EntityDefinitionBuilder) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::EntityDefinitionBuilder
 pub fn flektor_sdk::authoring::EntityDefinitionBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::EntityDefinitionBuilder
-impl core::marker::Forget for flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::EntityDefinitionBuilder
-impl core::marker::Move for flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::marker::Send for flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::marker::Sync for flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::EntityDefinitionBuilder
@@ -1295,16 +1207,14 @@ pub fn flektor_sdk::authoring::EntityTargetBuilder::query(impl core::convert::In
 pub fn flektor_sdk::authoring::EntityTargetBuilder::scope(self, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_contracts::domain::error::core::CoreError>
 pub fn flektor_sdk::authoring::EntityTargetBuilder::shared(self) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::EntityTargetBuilder
-pub fn flektor_sdk::authoring::EntityTargetBuilder::clone(&self) -> Self
+pub fn flektor_sdk::authoring::EntityTargetBuilder::clone(&self) -> flektor_sdk::authoring::EntityTargetBuilder
 impl core::cmp::Eq for flektor_sdk::authoring::EntityTargetBuilder
 impl core::cmp::PartialEq for flektor_sdk::authoring::EntityTargetBuilder
-pub fn flektor_sdk::authoring::EntityTargetBuilder::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::EntityTargetBuilder::eq(&self, &flektor_sdk::authoring::EntityTargetBuilder) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::EntityTargetBuilder
 pub fn flektor_sdk::authoring::EntityTargetBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::EntityTargetBuilder
-impl core::marker::Forget for flektor_sdk::authoring::EntityTargetBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::EntityTargetBuilder
-impl core::marker::Move for flektor_sdk::authoring::EntityTargetBuilder
 impl core::marker::Send for flektor_sdk::authoring::EntityTargetBuilder
 impl core::marker::Sync for flektor_sdk::authoring::EntityTargetBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::EntityTargetBuilder
@@ -1338,9 +1248,7 @@ pub fn flektor_sdk::authoring::NodeBuilder<'w>::simulation(self, flektor_contrac
 pub fn flektor_sdk::authoring::NodeBuilder<'w>::span(self, flektor_sdk::authoring::Span) -> core::result::Result<Self, flektor_core::expressions::value::ValueExprError>
 pub fn flektor_sdk::authoring::NodeBuilder<'w>::timeout(self, u64) -> Self
 pub fn flektor_sdk::authoring::NodeBuilder<'w>::trace(self, flektor_contracts::domain::workflow::trace_policy::NodeTracePolicy) -> Self
-impl<'w> core::marker::Forget for flektor_sdk::authoring::NodeBuilder<'w>
 impl<'w> core::marker::Freeze for flektor_sdk::authoring::NodeBuilder<'w>
-impl<'w> core::marker::Move for flektor_sdk::authoring::NodeBuilder<'w>
 impl<'w> core::marker::Send for flektor_sdk::authoring::NodeBuilder<'w>
 impl<'w> core::marker::Sync for flektor_sdk::authoring::NodeBuilder<'w>
 impl<'w> core::marker::Unpin for flektor_sdk::authoring::NodeBuilder<'w>
@@ -1355,16 +1263,14 @@ pub fn flektor_sdk::authoring::NodeHandle::skipped(&self) -> flektor_sdk::author
 pub fn flektor_sdk::authoring::NodeHandle::succeeded(&self) -> flektor_sdk::authoring::Condition
 pub fn flektor_sdk::authoring::NodeHandle::timed_out(&self) -> flektor_sdk::authoring::Condition
 impl core::clone::Clone for flektor_sdk::authoring::NodeHandle
-pub fn flektor_sdk::authoring::NodeHandle::clone(&self) -> Self
+pub fn flektor_sdk::authoring::NodeHandle::clone(&self) -> flektor_sdk::authoring::NodeHandle
 impl core::cmp::Eq for flektor_sdk::authoring::NodeHandle
 impl core::cmp::PartialEq for flektor_sdk::authoring::NodeHandle
-pub fn flektor_sdk::authoring::NodeHandle::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::NodeHandle::eq(&self, &flektor_sdk::authoring::NodeHandle) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::NodeHandle
 pub fn flektor_sdk::authoring::NodeHandle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::NodeHandle
-impl core::marker::Forget for flektor_sdk::authoring::NodeHandle
 impl core::marker::Freeze for flektor_sdk::authoring::NodeHandle
-impl core::marker::Move for flektor_sdk::authoring::NodeHandle
 impl core::marker::Send for flektor_sdk::authoring::NodeHandle
 impl core::marker::Sync for flektor_sdk::authoring::NodeHandle
 impl core::marker::Unpin for flektor_sdk::authoring::NodeHandle
@@ -1379,19 +1285,17 @@ pub flektor_sdk::prelude::Report::structural_only: bool
 impl flektor_sdk::authoring::Report
 pub fn flektor_sdk::authoring::Report::valid(&self) -> bool
 impl core::clone::Clone for flektor_sdk::authoring::Report
-pub fn flektor_sdk::authoring::Report::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Report::clone(&self) -> flektor_sdk::authoring::Report
 impl core::cmp::Eq for flektor_sdk::authoring::Report
 impl core::cmp::PartialEq for flektor_sdk::authoring::Report
-pub fn flektor_sdk::authoring::Report::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Report::eq(&self, &flektor_sdk::authoring::Report) -> bool
 impl core::error::Error for flektor_sdk::authoring::Report
 impl core::fmt::Debug for flektor_sdk::authoring::Report
 pub fn flektor_sdk::authoring::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for flektor_sdk::authoring::Report
 pub fn flektor_sdk::authoring::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::Report
-impl core::marker::Forget for flektor_sdk::authoring::Report
 impl core::marker::Freeze for flektor_sdk::authoring::Report
-impl core::marker::Move for flektor_sdk::authoring::Report
 impl core::marker::Send for flektor_sdk::authoring::Report
 impl core::marker::Sync for flektor_sdk::authoring::Report
 impl core::marker::Unpin for flektor_sdk::authoring::Report
@@ -1408,15 +1312,13 @@ pub fn flektor_sdk::authoring::SourceBindingBuilder::new(flektor_contracts::doma
 pub fn flektor_sdk::authoring::SourceBindingBuilder::revision(self, u64) -> Self
 pub fn flektor_sdk::authoring::SourceBindingBuilder::workflow_trigger(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::SourceBindingBuilder
-pub fn flektor_sdk::authoring::SourceBindingBuilder::clone(&self) -> Self
+pub fn flektor_sdk::authoring::SourceBindingBuilder::clone(&self) -> flektor_sdk::authoring::SourceBindingBuilder
 impl core::cmp::PartialEq for flektor_sdk::authoring::SourceBindingBuilder
-pub fn flektor_sdk::authoring::SourceBindingBuilder::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::SourceBindingBuilder::eq(&self, &flektor_sdk::authoring::SourceBindingBuilder) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::SourceBindingBuilder
 pub fn flektor_sdk::authoring::SourceBindingBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::SourceBindingBuilder
-impl core::marker::Forget for flektor_sdk::authoring::SourceBindingBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::SourceBindingBuilder
-impl core::marker::Move for flektor_sdk::authoring::SourceBindingBuilder
 impl core::marker::Send for flektor_sdk::authoring::SourceBindingBuilder
 impl core::marker::Sync for flektor_sdk::authoring::SourceBindingBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::SourceBindingBuilder
@@ -1446,15 +1348,13 @@ pub fn flektor_sdk::authoring::Workflow::validate_semantic_with_profile_and_opti
 pub fn flektor_sdk::authoring::Workflow::validate_with(&self, &flektor_core::application::semantic::catalog::OperationCatalog) -> flektor_sdk::authoring::Report
 pub fn flektor_sdk::authoring::Workflow::workflow(&self) -> &flektor_core::application::semantic::authoring::AuthoringWorkflow
 impl core::clone::Clone for flektor_sdk::authoring::Workflow
-pub fn flektor_sdk::authoring::Workflow::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Workflow::clone(&self) -> flektor_sdk::authoring::Workflow
 impl core::cmp::PartialEq for flektor_sdk::authoring::Workflow
-pub fn flektor_sdk::authoring::Workflow::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Workflow::eq(&self, &flektor_sdk::authoring::Workflow) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::Workflow
 pub fn flektor_sdk::authoring::Workflow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::Workflow
-impl core::marker::Forget for flektor_sdk::authoring::Workflow
 impl core::marker::Freeze for flektor_sdk::authoring::Workflow
-impl core::marker::Move for flektor_sdk::authoring::Workflow
 impl core::marker::Send for flektor_sdk::authoring::Workflow
 impl core::marker::Sync for flektor_sdk::authoring::Workflow
 impl core::marker::Unpin for flektor_sdk::authoring::Workflow
@@ -1517,9 +1417,7 @@ pub fn flektor_sdk::authoring::WorkflowBuilder::edge_all(&mut self, flektor_sdk:
 pub fn flektor_sdk::authoring::WorkflowBuilder::edge_any(&mut self, flektor_sdk::authoring::Condition, impl core::iter::traits::collect::IntoIterator<Item = flektor_sdk::authoring::NodeHandle>) -> &mut Self
 pub fn flektor_sdk::authoring::WorkflowBuilder::edge_on_error(&mut self, flektor_sdk::authoring::NodeHandle, flektor_sdk::authoring::NodeHandle, flektor_contracts::domain::workflow::document::edges::EdgeErrorFilter) -> &mut Self
 pub fn flektor_sdk::authoring::WorkflowBuilder::edge_weighted(&mut self, flektor_sdk::authoring::Condition, impl core::iter::traits::collect::IntoIterator<Item = (flektor_sdk::authoring::NodeHandle, u64)>) -> &mut Self
-impl core::marker::Forget for flektor_sdk::authoring::WorkflowBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::WorkflowBuilder
-impl core::marker::Move for flektor_sdk::authoring::WorkflowBuilder
 impl core::marker::Send for flektor_sdk::authoring::WorkflowBuilder
 impl core::marker::Sync for flektor_sdk::authoring::WorkflowBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::WorkflowBuilder
@@ -1534,19 +1432,17 @@ pub flektor_sdk::Condition::All(alloc::vec::Vec<flektor_sdk::authoring::Conditio
 pub flektor_sdk::Condition::Any(alloc::vec::Vec<flektor_sdk::authoring::Condition>)
 pub flektor_sdk::Condition::Status
 pub flektor_sdk::Condition::Status::builder: u64
-pub flektor_sdk::Condition::Status::id: alloc::rcs::arc::Arc<str>
+pub flektor_sdk::Condition::Status::id: alloc::sync::Arc<str>
 pub flektor_sdk::Condition::Status::status: flektor_sdk::authoring::StatusKind
 impl core::clone::Clone for flektor_sdk::authoring::Condition
-pub fn flektor_sdk::authoring::Condition::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Condition::clone(&self) -> flektor_sdk::authoring::Condition
 impl core::cmp::Eq for flektor_sdk::authoring::Condition
 impl core::cmp::PartialEq for flektor_sdk::authoring::Condition
-pub fn flektor_sdk::authoring::Condition::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Condition::eq(&self, &flektor_sdk::authoring::Condition) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::Condition
 pub fn flektor_sdk::authoring::Condition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::Condition
-impl core::marker::Forget for flektor_sdk::authoring::Condition
 impl core::marker::Freeze for flektor_sdk::authoring::Condition
-impl core::marker::Move for flektor_sdk::authoring::Condition
 impl core::marker::Send for flektor_sdk::authoring::Condition
 impl core::marker::Sync for flektor_sdk::authoring::Condition
 impl core::marker::Unpin for flektor_sdk::authoring::Condition
@@ -1560,15 +1456,13 @@ impl flektor_sdk::authoring::DeferExpression
 pub fn flektor_sdk::authoring::DeferExpression::literal(serde_json::value::Value) -> Self
 pub fn flektor_sdk::authoring::DeferExpression::path(impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::DeferExpression
-pub fn flektor_sdk::authoring::DeferExpression::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DeferExpression::clone(&self) -> flektor_sdk::authoring::DeferExpression
 impl core::cmp::PartialEq for flektor_sdk::authoring::DeferExpression
-pub fn flektor_sdk::authoring::DeferExpression::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DeferExpression::eq(&self, &flektor_sdk::authoring::DeferExpression) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::DeferExpression
 pub fn flektor_sdk::authoring::DeferExpression::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DeferExpression
-impl core::marker::Forget for flektor_sdk::authoring::DeferExpression
 impl core::marker::Freeze for flektor_sdk::authoring::DeferExpression
-impl core::marker::Move for flektor_sdk::authoring::DeferExpression
 impl core::marker::Send for flektor_sdk::authoring::DeferExpression
 impl core::marker::Sync for flektor_sdk::authoring::DeferExpression
 impl core::marker::Unpin for flektor_sdk::authoring::DeferExpression
@@ -1580,21 +1474,19 @@ pub flektor_sdk::DeferRunOn::Cancelled
 pub flektor_sdk::DeferRunOn::Failure
 pub flektor_sdk::DeferRunOn::Success
 impl core::clone::Clone for flektor_sdk::authoring::DeferRunOn
-pub fn flektor_sdk::authoring::DeferRunOn::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DeferRunOn::clone(&self) -> flektor_sdk::authoring::DeferRunOn
 impl core::cmp::Eq for flektor_sdk::authoring::DeferRunOn
 impl core::cmp::Ord for flektor_sdk::authoring::DeferRunOn
-pub fn flektor_sdk::authoring::DeferRunOn::cmp(&self, &Self) -> core::cmp::Ordering
+pub fn flektor_sdk::authoring::DeferRunOn::cmp(&self, &flektor_sdk::authoring::DeferRunOn) -> core::cmp::Ordering
 impl core::cmp::PartialEq for flektor_sdk::authoring::DeferRunOn
-pub fn flektor_sdk::authoring::DeferRunOn::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DeferRunOn::eq(&self, &flektor_sdk::authoring::DeferRunOn) -> bool
 impl core::cmp::PartialOrd for flektor_sdk::authoring::DeferRunOn
-pub fn flektor_sdk::authoring::DeferRunOn::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+pub fn flektor_sdk::authoring::DeferRunOn::partial_cmp(&self, &flektor_sdk::authoring::DeferRunOn) -> core::option::Option<core::cmp::Ordering>
 impl core::fmt::Debug for flektor_sdk::authoring::DeferRunOn
 pub fn flektor_sdk::authoring::DeferRunOn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::authoring::DeferRunOn
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DeferRunOn
-impl core::marker::Forget for flektor_sdk::authoring::DeferRunOn
 impl core::marker::Freeze for flektor_sdk::authoring::DeferRunOn
-impl core::marker::Move for flektor_sdk::authoring::DeferRunOn
 impl core::marker::Send for flektor_sdk::authoring::DeferRunOn
 impl core::marker::Sync for flektor_sdk::authoring::DeferRunOn
 impl core::marker::Unpin for flektor_sdk::authoring::DeferRunOn
@@ -1605,10 +1497,10 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::authoring::DeferRunOn
 pub flektor_sdk::ExplainLevel::Semantic
 pub flektor_sdk::ExplainLevel::Structural
 impl core::clone::Clone for flektor_sdk::ExplainLevel
-pub fn flektor_sdk::ExplainLevel::clone(&self) -> Self
+pub fn flektor_sdk::ExplainLevel::clone(&self) -> flektor_sdk::ExplainLevel
 impl core::cmp::Eq for flektor_sdk::ExplainLevel
 impl core::cmp::PartialEq for flektor_sdk::ExplainLevel
-pub fn flektor_sdk::ExplainLevel::eq(&self, &Self) -> bool
+pub fn flektor_sdk::ExplainLevel::eq(&self, &flektor_sdk::ExplainLevel) -> bool
 impl core::fmt::Debug for flektor_sdk::ExplainLevel
 pub fn flektor_sdk::ExplainLevel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::ExplainLevel
@@ -1617,9 +1509,7 @@ impl serde_core::ser::Serialize for flektor_sdk::ExplainLevel
 pub fn flektor_sdk::ExplainLevel::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::ExplainLevel
 pub fn flektor_sdk::ExplainLevel::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::ExplainLevel
 impl core::marker::Freeze for flektor_sdk::ExplainLevel
-impl core::marker::Move for flektor_sdk::ExplainLevel
 impl core::marker::Send for flektor_sdk::ExplainLevel
 impl core::marker::Sync for flektor_sdk::ExplainLevel
 impl core::marker::Unpin for flektor_sdk::ExplainLevel
@@ -1632,17 +1522,15 @@ pub flektor_sdk::StatusKind::Skipped
 pub flektor_sdk::StatusKind::Succeeded
 pub flektor_sdk::StatusKind::TimedOut
 impl core::clone::Clone for flektor_sdk::authoring::StatusKind
-pub fn flektor_sdk::authoring::StatusKind::clone(&self) -> Self
+pub fn flektor_sdk::authoring::StatusKind::clone(&self) -> flektor_sdk::authoring::StatusKind
 impl core::cmp::Eq for flektor_sdk::authoring::StatusKind
 impl core::cmp::PartialEq for flektor_sdk::authoring::StatusKind
-pub fn flektor_sdk::authoring::StatusKind::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::StatusKind::eq(&self, &flektor_sdk::authoring::StatusKind) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::StatusKind
 pub fn flektor_sdk::authoring::StatusKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::authoring::StatusKind
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::StatusKind
-impl core::marker::Forget for flektor_sdk::authoring::StatusKind
 impl core::marker::Freeze for flektor_sdk::authoring::StatusKind
-impl core::marker::Move for flektor_sdk::authoring::StatusKind
 impl core::marker::Send for flektor_sdk::authoring::StatusKind
 impl core::marker::Sync for flektor_sdk::authoring::StatusKind
 impl core::marker::Unpin for flektor_sdk::authoring::StatusKind
@@ -1654,10 +1542,10 @@ pub flektor_sdk::ValidationLevel::Catalog
 pub flektor_sdk::ValidationLevel::Semantic
 pub flektor_sdk::ValidationLevel::Structural
 impl core::clone::Clone for flektor_sdk::ValidationLevel
-pub fn flektor_sdk::ValidationLevel::clone(&self) -> Self
+pub fn flektor_sdk::ValidationLevel::clone(&self) -> flektor_sdk::ValidationLevel
 impl core::cmp::Eq for flektor_sdk::ValidationLevel
 impl core::cmp::PartialEq for flektor_sdk::ValidationLevel
-pub fn flektor_sdk::ValidationLevel::eq(&self, &Self) -> bool
+pub fn flektor_sdk::ValidationLevel::eq(&self, &flektor_sdk::ValidationLevel) -> bool
 impl core::fmt::Debug for flektor_sdk::ValidationLevel
 pub fn flektor_sdk::ValidationLevel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::ValidationLevel
@@ -1666,9 +1554,7 @@ impl serde_core::ser::Serialize for flektor_sdk::ValidationLevel
 pub fn flektor_sdk::ValidationLevel::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::ValidationLevel
 pub fn flektor_sdk::ValidationLevel::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::ValidationLevel
 impl core::marker::Freeze for flektor_sdk::ValidationLevel
-impl core::marker::Move for flektor_sdk::ValidationLevel
 impl core::marker::Send for flektor_sdk::ValidationLevel
 impl core::marker::Sync for flektor_sdk::ValidationLevel
 impl core::marker::Unpin for flektor_sdk::ValidationLevel
@@ -1681,10 +1567,10 @@ pub fn flektor_sdk::AuthoringEgressProfile::allowed_origins(&self) -> &alloc::co
 pub fn flektor_sdk::AuthoringEgressProfile::origin_count(&self) -> usize
 pub fn flektor_sdk::AuthoringEgressProfile::origins_included(&self) -> bool
 impl core::clone::Clone for flektor_sdk::AuthoringEgressProfile
-pub fn flektor_sdk::AuthoringEgressProfile::clone(&self) -> Self
+pub fn flektor_sdk::AuthoringEgressProfile::clone(&self) -> flektor_sdk::AuthoringEgressProfile
 impl core::cmp::Eq for flektor_sdk::AuthoringEgressProfile
 impl core::cmp::PartialEq for flektor_sdk::AuthoringEgressProfile
-pub fn flektor_sdk::AuthoringEgressProfile::eq(&self, &Self) -> bool
+pub fn flektor_sdk::AuthoringEgressProfile::eq(&self, &flektor_sdk::AuthoringEgressProfile) -> bool
 impl core::fmt::Debug for flektor_sdk::AuthoringEgressProfile
 pub fn flektor_sdk::AuthoringEgressProfile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::AuthoringEgressProfile
@@ -1692,9 +1578,7 @@ impl serde_core::ser::Serialize for flektor_sdk::AuthoringEgressProfile
 pub fn flektor_sdk::AuthoringEgressProfile::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::AuthoringEgressProfile
 pub fn flektor_sdk::AuthoringEgressProfile::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::AuthoringEgressProfile
 impl core::marker::Freeze for flektor_sdk::AuthoringEgressProfile
-impl core::marker::Move for flektor_sdk::AuthoringEgressProfile
 impl core::marker::Send for flektor_sdk::AuthoringEgressProfile
 impl core::marker::Sync for flektor_sdk::AuthoringEgressProfile
 impl core::marker::Unpin for flektor_sdk::AuthoringEgressProfile
@@ -1706,12 +1590,12 @@ impl flektor_sdk::AuthoringMessagingProfile
 pub fn flektor_sdk::AuthoringMessagingProfile::resources(&self) -> &alloc::collections::btree::set::BTreeSet<alloc::string::String>
 pub fn flektor_sdk::AuthoringMessagingProfile::subscriptions(&self) -> &alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::collections::btree::set::BTreeSet<alloc::string::String>>
 impl core::clone::Clone for flektor_sdk::AuthoringMessagingProfile
-pub fn flektor_sdk::AuthoringMessagingProfile::clone(&self) -> Self
+pub fn flektor_sdk::AuthoringMessagingProfile::clone(&self) -> flektor_sdk::AuthoringMessagingProfile
 impl core::cmp::Eq for flektor_sdk::AuthoringMessagingProfile
 impl core::cmp::PartialEq for flektor_sdk::AuthoringMessagingProfile
-pub fn flektor_sdk::AuthoringMessagingProfile::eq(&self, &Self) -> bool
+pub fn flektor_sdk::AuthoringMessagingProfile::eq(&self, &flektor_sdk::AuthoringMessagingProfile) -> bool
 impl core::default::Default for flektor_sdk::AuthoringMessagingProfile
-pub fn flektor_sdk::AuthoringMessagingProfile::default() -> Self
+pub fn flektor_sdk::AuthoringMessagingProfile::default() -> flektor_sdk::AuthoringMessagingProfile
 impl core::fmt::Debug for flektor_sdk::AuthoringMessagingProfile
 pub fn flektor_sdk::AuthoringMessagingProfile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::AuthoringMessagingProfile
@@ -1719,9 +1603,7 @@ impl serde_core::ser::Serialize for flektor_sdk::AuthoringMessagingProfile
 pub fn flektor_sdk::AuthoringMessagingProfile::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::AuthoringMessagingProfile
 pub fn flektor_sdk::AuthoringMessagingProfile::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::AuthoringMessagingProfile
 impl core::marker::Freeze for flektor_sdk::AuthoringMessagingProfile
-impl core::marker::Move for flektor_sdk::AuthoringMessagingProfile
 impl core::marker::Send for flektor_sdk::AuthoringMessagingProfile
 impl core::marker::Sync for flektor_sdk::AuthoringMessagingProfile
 impl core::marker::Unpin for flektor_sdk::AuthoringMessagingProfile
@@ -1746,10 +1628,10 @@ pub fn flektor_sdk::AuthoringProfile::operations(&self) -> core::option::Option<
 pub fn flektor_sdk::AuthoringProfile::secret_names(&self) -> &alloc::collections::btree::set::BTreeSet<alloc::string::String>
 pub fn flektor_sdk::AuthoringProfile::version(&self) -> core::option::Option<&str>
 impl core::clone::Clone for flektor_sdk::AuthoringProfile
-pub fn flektor_sdk::AuthoringProfile::clone(&self) -> Self
+pub fn flektor_sdk::AuthoringProfile::clone(&self) -> flektor_sdk::AuthoringProfile
 impl core::cmp::Eq for flektor_sdk::AuthoringProfile
 impl core::cmp::PartialEq for flektor_sdk::AuthoringProfile
-pub fn flektor_sdk::AuthoringProfile::eq(&self, &Self) -> bool
+pub fn flektor_sdk::AuthoringProfile::eq(&self, &flektor_sdk::AuthoringProfile) -> bool
 impl core::default::Default for flektor_sdk::AuthoringProfile
 pub fn flektor_sdk::AuthoringProfile::default() -> flektor_sdk::AuthoringProfile
 impl core::fmt::Debug for flektor_sdk::AuthoringProfile
@@ -1759,9 +1641,7 @@ impl serde_core::ser::Serialize for flektor_sdk::AuthoringProfile
 pub fn flektor_sdk::AuthoringProfile::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::AuthoringProfile
 pub fn flektor_sdk::AuthoringProfile::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::AuthoringProfile
 impl core::marker::Freeze for flektor_sdk::AuthoringProfile
-impl core::marker::Move for flektor_sdk::AuthoringProfile
 impl core::marker::Send for flektor_sdk::AuthoringProfile
 impl core::marker::Sync for flektor_sdk::AuthoringProfile
 impl core::marker::Unpin for flektor_sdk::AuthoringProfile
@@ -1770,10 +1650,10 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::AuthoringProfile
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::AuthoringProfile
 #[non_exhaustive] pub struct flektor_sdk::AuthoringProfileBuildError
 impl core::clone::Clone for flektor_sdk::AuthoringProfileBuildError
-pub fn flektor_sdk::AuthoringProfileBuildError::clone(&self) -> Self
+pub fn flektor_sdk::AuthoringProfileBuildError::clone(&self) -> flektor_sdk::AuthoringProfileBuildError
 impl core::cmp::Eq for flektor_sdk::AuthoringProfileBuildError
 impl core::cmp::PartialEq for flektor_sdk::AuthoringProfileBuildError
-pub fn flektor_sdk::AuthoringProfileBuildError::eq(&self, &Self) -> bool
+pub fn flektor_sdk::AuthoringProfileBuildError::eq(&self, &flektor_sdk::AuthoringProfileBuildError) -> bool
 impl core::error::Error for flektor_sdk::AuthoringProfileBuildError
 impl core::fmt::Debug for flektor_sdk::AuthoringProfileBuildError
 pub fn flektor_sdk::AuthoringProfileBuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -1781,9 +1661,7 @@ impl core::fmt::Display for flektor_sdk::AuthoringProfileBuildError
 pub fn flektor_sdk::AuthoringProfileBuildError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_sdk::AuthoringProfileBuildError
 impl core::marker::StructuralPartialEq for flektor_sdk::AuthoringProfileBuildError
-impl core::marker::Forget for flektor_sdk::AuthoringProfileBuildError
 impl core::marker::Freeze for flektor_sdk::AuthoringProfileBuildError
-impl core::marker::Move for flektor_sdk::AuthoringProfileBuildError
 impl core::marker::Send for flektor_sdk::AuthoringProfileBuildError
 impl core::marker::Sync for flektor_sdk::AuthoringProfileBuildError
 impl core::marker::Unpin for flektor_sdk::AuthoringProfileBuildError
@@ -1805,12 +1683,10 @@ pub fn flektor_sdk::AuthoringProfileBuilder::operations<I, S>(self, I) -> Self w
 pub fn flektor_sdk::AuthoringProfileBuilder::secret_alias(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn flektor_sdk::AuthoringProfileBuilder::secret_aliases<I, S>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = S>, S: core::convert::Into<alloc::string::String>
 impl core::clone::Clone for flektor_sdk::AuthoringProfileBuilder
-pub fn flektor_sdk::AuthoringProfileBuilder::clone(&self) -> Self
+pub fn flektor_sdk::AuthoringProfileBuilder::clone(&self) -> flektor_sdk::AuthoringProfileBuilder
 impl core::fmt::Debug for flektor_sdk::AuthoringProfileBuilder
 pub fn flektor_sdk::AuthoringProfileBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Forget for flektor_sdk::AuthoringProfileBuilder
 impl core::marker::Freeze for flektor_sdk::AuthoringProfileBuilder
-impl core::marker::Move for flektor_sdk::AuthoringProfileBuilder
 impl core::marker::Send for flektor_sdk::AuthoringProfileBuilder
 impl core::marker::Sync for flektor_sdk::AuthoringProfileBuilder
 impl core::marker::Unpin for flektor_sdk::AuthoringProfileBuilder
@@ -1823,12 +1699,12 @@ pub fn flektor_sdk::AuthoringProfileLimits::depth(&self) -> core::option::Option
 pub fn flektor_sdk::AuthoringProfileLimits::document_bytes(&self) -> core::option::Option<u64>
 pub fn flektor_sdk::AuthoringProfileLimits::nodes(&self) -> core::option::Option<u64>
 impl core::clone::Clone for flektor_sdk::AuthoringProfileLimits
-pub fn flektor_sdk::AuthoringProfileLimits::clone(&self) -> Self
+pub fn flektor_sdk::AuthoringProfileLimits::clone(&self) -> flektor_sdk::AuthoringProfileLimits
 impl core::cmp::Eq for flektor_sdk::AuthoringProfileLimits
 impl core::cmp::PartialEq for flektor_sdk::AuthoringProfileLimits
-pub fn flektor_sdk::AuthoringProfileLimits::eq(&self, &Self) -> bool
+pub fn flektor_sdk::AuthoringProfileLimits::eq(&self, &flektor_sdk::AuthoringProfileLimits) -> bool
 impl core::default::Default for flektor_sdk::AuthoringProfileLimits
-pub fn flektor_sdk::AuthoringProfileLimits::default() -> Self
+pub fn flektor_sdk::AuthoringProfileLimits::default() -> flektor_sdk::AuthoringProfileLimits
 impl core::fmt::Debug for flektor_sdk::AuthoringProfileLimits
 pub fn flektor_sdk::AuthoringProfileLimits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::AuthoringProfileLimits
@@ -1836,9 +1712,7 @@ impl serde_core::ser::Serialize for flektor_sdk::AuthoringProfileLimits
 pub fn flektor_sdk::AuthoringProfileLimits::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::AuthoringProfileLimits
 pub fn flektor_sdk::AuthoringProfileLimits::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::AuthoringProfileLimits
 impl core::marker::Freeze for flektor_sdk::AuthoringProfileLimits
-impl core::marker::Move for flektor_sdk::AuthoringProfileLimits
 impl core::marker::Send for flektor_sdk::AuthoringProfileLimits
 impl core::marker::Sync for flektor_sdk::AuthoringProfileLimits
 impl core::marker::Unpin for flektor_sdk::AuthoringProfileLimits
@@ -1848,18 +1722,16 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::AuthoringProfileLimit
 #[non_exhaustive] pub struct flektor_sdk::AuthoringValidationOptions
 pub flektor_sdk::AuthoringValidationOptions::allow: alloc::vec::Vec<alloc::string::String>
 impl core::clone::Clone for flektor_sdk::authoring::AuthoringValidationOptions
-pub fn flektor_sdk::authoring::AuthoringValidationOptions::clone(&self) -> Self
+pub fn flektor_sdk::authoring::AuthoringValidationOptions::clone(&self) -> flektor_sdk::authoring::AuthoringValidationOptions
 impl core::cmp::Eq for flektor_sdk::authoring::AuthoringValidationOptions
 impl core::cmp::PartialEq for flektor_sdk::authoring::AuthoringValidationOptions
-pub fn flektor_sdk::authoring::AuthoringValidationOptions::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::AuthoringValidationOptions::eq(&self, &flektor_sdk::authoring::AuthoringValidationOptions) -> bool
 impl core::default::Default for flektor_sdk::authoring::AuthoringValidationOptions
-pub fn flektor_sdk::authoring::AuthoringValidationOptions::default() -> Self
+pub fn flektor_sdk::authoring::AuthoringValidationOptions::default() -> flektor_sdk::authoring::AuthoringValidationOptions
 impl core::fmt::Debug for flektor_sdk::authoring::AuthoringValidationOptions
 pub fn flektor_sdk::authoring::AuthoringValidationOptions::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::AuthoringValidationOptions
-impl core::marker::Forget for flektor_sdk::authoring::AuthoringValidationOptions
 impl core::marker::Freeze for flektor_sdk::authoring::AuthoringValidationOptions
-impl core::marker::Move for flektor_sdk::authoring::AuthoringValidationOptions
 impl core::marker::Send for flektor_sdk::authoring::AuthoringValidationOptions
 impl core::marker::Sync for flektor_sdk::authoring::AuthoringValidationOptions
 impl core::marker::Unpin for flektor_sdk::authoring::AuthoringValidationOptions
@@ -1871,10 +1743,10 @@ pub flektor_sdk::CompactionSummary::chains: usize
 pub flektor_sdk::CompactionSummary::foldable_nodes: usize
 pub flektor_sdk::CompactionSummary::nodes_after_folding: usize
 impl core::clone::Clone for flektor_sdk::authoring::CompactionSummary
-pub fn flektor_sdk::authoring::CompactionSummary::clone(&self) -> Self
+pub fn flektor_sdk::authoring::CompactionSummary::clone(&self) -> flektor_sdk::authoring::CompactionSummary
 impl core::cmp::Eq for flektor_sdk::authoring::CompactionSummary
 impl core::cmp::PartialEq for flektor_sdk::authoring::CompactionSummary
-pub fn flektor_sdk::authoring::CompactionSummary::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::CompactionSummary::eq(&self, &flektor_sdk::authoring::CompactionSummary) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::CompactionSummary
 pub fn flektor_sdk::authoring::CompactionSummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::CompactionSummary
@@ -1882,9 +1754,7 @@ impl serde_core::ser::Serialize for flektor_sdk::authoring::CompactionSummary
 pub fn flektor_sdk::authoring::CompactionSummary::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::authoring::CompactionSummary
 pub fn flektor_sdk::authoring::CompactionSummary::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::authoring::CompactionSummary
 impl core::marker::Freeze for flektor_sdk::authoring::CompactionSummary
-impl core::marker::Move for flektor_sdk::authoring::CompactionSummary
 impl core::marker::Send for flektor_sdk::authoring::CompactionSummary
 impl core::marker::Sync for flektor_sdk::authoring::CompactionSummary
 impl core::marker::Unpin for flektor_sdk::authoring::CompactionSummary
@@ -1901,15 +1771,13 @@ pub flektor_sdk::DeferSpec::target: flektor_sdk::authoring::DeferTarget
 impl flektor_sdk::authoring::DeferSpec
 pub fn flektor_sdk::authoring::DeferSpec::new(impl core::convert::Into<alloc::string::String>, flektor_sdk::authoring::DeferTarget, impl core::iter::traits::collect::IntoIterator<Item = flektor_sdk::authoring::DeferRunOn>, flektor_sdk::authoring::DeferExpression, flektor_sdk::authoring::DeferExpression, u32) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::DeferSpec
-pub fn flektor_sdk::authoring::DeferSpec::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DeferSpec::clone(&self) -> flektor_sdk::authoring::DeferSpec
 impl core::cmp::PartialEq for flektor_sdk::authoring::DeferSpec
-pub fn flektor_sdk::authoring::DeferSpec::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DeferSpec::eq(&self, &flektor_sdk::authoring::DeferSpec) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::DeferSpec
 pub fn flektor_sdk::authoring::DeferSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DeferSpec
-impl core::marker::Forget for flektor_sdk::authoring::DeferSpec
 impl core::marker::Freeze for flektor_sdk::authoring::DeferSpec
-impl core::marker::Move for flektor_sdk::authoring::DeferSpec
 impl core::marker::Send for flektor_sdk::authoring::DeferSpec
 impl core::marker::Sync for flektor_sdk::authoring::DeferSpec
 impl core::marker::Unpin for flektor_sdk::authoring::DeferSpec
@@ -1924,16 +1792,14 @@ impl flektor_sdk::authoring::DeferTarget
 pub fn flektor_sdk::authoring::DeferTarget::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn flektor_sdk::authoring::DeferTarget::scope(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::DeferTarget
-pub fn flektor_sdk::authoring::DeferTarget::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DeferTarget::clone(&self) -> flektor_sdk::authoring::DeferTarget
 impl core::cmp::Eq for flektor_sdk::authoring::DeferTarget
 impl core::cmp::PartialEq for flektor_sdk::authoring::DeferTarget
-pub fn flektor_sdk::authoring::DeferTarget::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DeferTarget::eq(&self, &flektor_sdk::authoring::DeferTarget) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::DeferTarget
 pub fn flektor_sdk::authoring::DeferTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DeferTarget
-impl core::marker::Forget for flektor_sdk::authoring::DeferTarget
 impl core::marker::Freeze for flektor_sdk::authoring::DeferTarget
-impl core::marker::Move for flektor_sdk::authoring::DeferTarget
 impl core::marker::Send for flektor_sdk::authoring::DeferTarget
 impl core::marker::Sync for flektor_sdk::authoring::DeferTarget
 impl core::marker::Unpin for flektor_sdk::authoring::DeferTarget
@@ -1952,10 +1818,10 @@ pub flektor_sdk::Diagnostic::severity: core::option::Option<flektor_sdk::authori
 pub flektor_sdk::Diagnostic::subject: core::option::Option<alloc::string::String>
 pub flektor_sdk::Diagnostic::suggestions: alloc::vec::Vec<alloc::string::String>
 impl core::clone::Clone for flektor_sdk::authoring::Diagnostic
-pub fn flektor_sdk::authoring::Diagnostic::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Diagnostic::clone(&self) -> flektor_sdk::authoring::Diagnostic
 impl core::cmp::Eq for flektor_sdk::authoring::Diagnostic
 impl core::cmp::PartialEq for flektor_sdk::authoring::Diagnostic
-pub fn flektor_sdk::authoring::Diagnostic::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Diagnostic::eq(&self, &flektor_sdk::authoring::Diagnostic) -> bool
 impl core::convert::From<flektor_core::application::semantic::authoring::AuthoringDiagnostic> for flektor_sdk::authoring::Diagnostic
 pub fn flektor_sdk::authoring::Diagnostic::from(flektor_core::application::semantic::authoring::AuthoringDiagnostic) -> Self
 impl core::fmt::Debug for flektor_sdk::authoring::Diagnostic
@@ -1965,9 +1831,7 @@ impl serde_core::ser::Serialize for flektor_sdk::authoring::Diagnostic
 pub fn flektor_sdk::authoring::Diagnostic::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::authoring::Diagnostic
 pub fn flektor_sdk::authoring::Diagnostic::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::authoring::Diagnostic
 impl core::marker::Freeze for flektor_sdk::authoring::Diagnostic
-impl core::marker::Move for flektor_sdk::authoring::Diagnostic
 impl core::marker::Send for flektor_sdk::authoring::Diagnostic
 impl core::marker::Sync for flektor_sdk::authoring::Diagnostic
 impl core::marker::Unpin for flektor_sdk::authoring::Diagnostic
@@ -1979,10 +1843,10 @@ pub flektor_sdk::DiagnosticOrigin::file: alloc::string::String
 pub flektor_sdk::DiagnosticOrigin::line: u32
 pub flektor_sdk::DiagnosticOrigin::symbol: core::option::Option<alloc::string::String>
 impl core::clone::Clone for flektor_sdk::authoring::DiagnosticOrigin
-pub fn flektor_sdk::authoring::DiagnosticOrigin::clone(&self) -> Self
+pub fn flektor_sdk::authoring::DiagnosticOrigin::clone(&self) -> flektor_sdk::authoring::DiagnosticOrigin
 impl core::cmp::Eq for flektor_sdk::authoring::DiagnosticOrigin
 impl core::cmp::PartialEq for flektor_sdk::authoring::DiagnosticOrigin
-pub fn flektor_sdk::authoring::DiagnosticOrigin::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::DiagnosticOrigin::eq(&self, &flektor_sdk::authoring::DiagnosticOrigin) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::DiagnosticOrigin
 pub fn flektor_sdk::authoring::DiagnosticOrigin::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::DiagnosticOrigin
@@ -1990,9 +1854,7 @@ impl serde_core::ser::Serialize for flektor_sdk::authoring::DiagnosticOrigin
 pub fn flektor_sdk::authoring::DiagnosticOrigin::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::authoring::DiagnosticOrigin
 pub fn flektor_sdk::authoring::DiagnosticOrigin::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::authoring::DiagnosticOrigin
 impl core::marker::Freeze for flektor_sdk::authoring::DiagnosticOrigin
-impl core::marker::Move for flektor_sdk::authoring::DiagnosticOrigin
 impl core::marker::Send for flektor_sdk::authoring::DiagnosticOrigin
 impl core::marker::Sync for flektor_sdk::authoring::DiagnosticOrigin
 impl core::marker::Unpin for flektor_sdk::authoring::DiagnosticOrigin
@@ -2004,15 +1866,13 @@ impl flektor_sdk::authoring::EntityCommandBindingBuilder
 pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::key(self, flektor_contracts::domain::workflow::trigger::ValueExpression) -> Self
 pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::EntityCommandBindingBuilder
-pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::clone(&self) -> Self
+pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::clone(&self) -> flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::cmp::PartialEq for flektor_sdk::authoring::EntityCommandBindingBuilder
-pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::eq(&self, &flektor_sdk::authoring::EntityCommandBindingBuilder) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::EntityCommandBindingBuilder
 pub fn flektor_sdk::authoring::EntityCommandBindingBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::EntityCommandBindingBuilder
-impl core::marker::Forget for flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::EntityCommandBindingBuilder
-impl core::marker::Move for flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::marker::Send for flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::marker::Sync for flektor_sdk::authoring::EntityCommandBindingBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::EntityCommandBindingBuilder
@@ -2029,15 +1889,13 @@ pub fn flektor_sdk::authoring::EntityDefinitionBuilder::query(self, impl core::c
 pub fn flektor_sdk::authoring::EntityDefinitionBuilder::registration(self, flektor_contracts::domain::context::scope::ProductScope, flektor_contracts::domain::workflow::definition::DefinitionProvenance) -> core::result::Result<flektor_contracts::domain::entity::EntityRegistration, flektor_contracts::domain::entity::EntityDefinitionError>
 pub fn flektor_sdk::authoring::EntityDefinitionBuilder::state_schema(self, serde_json::value::Value) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::EntityDefinitionBuilder
-pub fn flektor_sdk::authoring::EntityDefinitionBuilder::clone(&self) -> Self
+pub fn flektor_sdk::authoring::EntityDefinitionBuilder::clone(&self) -> flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::cmp::PartialEq for flektor_sdk::authoring::EntityDefinitionBuilder
-pub fn flektor_sdk::authoring::EntityDefinitionBuilder::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::EntityDefinitionBuilder::eq(&self, &flektor_sdk::authoring::EntityDefinitionBuilder) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::EntityDefinitionBuilder
 pub fn flektor_sdk::authoring::EntityDefinitionBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::EntityDefinitionBuilder
-impl core::marker::Forget for flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::EntityDefinitionBuilder
-impl core::marker::Move for flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::marker::Send for flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::marker::Sync for flektor_sdk::authoring::EntityDefinitionBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::EntityDefinitionBuilder
@@ -2052,16 +1910,14 @@ pub fn flektor_sdk::authoring::EntityTargetBuilder::query(impl core::convert::In
 pub fn flektor_sdk::authoring::EntityTargetBuilder::scope(self, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_contracts::domain::error::core::CoreError>
 pub fn flektor_sdk::authoring::EntityTargetBuilder::shared(self) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::EntityTargetBuilder
-pub fn flektor_sdk::authoring::EntityTargetBuilder::clone(&self) -> Self
+pub fn flektor_sdk::authoring::EntityTargetBuilder::clone(&self) -> flektor_sdk::authoring::EntityTargetBuilder
 impl core::cmp::Eq for flektor_sdk::authoring::EntityTargetBuilder
 impl core::cmp::PartialEq for flektor_sdk::authoring::EntityTargetBuilder
-pub fn flektor_sdk::authoring::EntityTargetBuilder::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::EntityTargetBuilder::eq(&self, &flektor_sdk::authoring::EntityTargetBuilder) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::EntityTargetBuilder
 pub fn flektor_sdk::authoring::EntityTargetBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::EntityTargetBuilder
-impl core::marker::Forget for flektor_sdk::authoring::EntityTargetBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::EntityTargetBuilder
-impl core::marker::Move for flektor_sdk::authoring::EntityTargetBuilder
 impl core::marker::Send for flektor_sdk::authoring::EntityTargetBuilder
 impl core::marker::Sync for flektor_sdk::authoring::EntityTargetBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::EntityTargetBuilder
@@ -2077,9 +1933,9 @@ pub flektor_sdk::Explain::nodes: alloc::vec::Vec<flektor_sdk::ExplainNode>
 pub flektor_sdk::Explain::schema_version: u64
 pub flektor_sdk::Explain::valid: bool
 impl core::clone::Clone for flektor_sdk::Explain
-pub fn flektor_sdk::Explain::clone(&self) -> Self
+pub fn flektor_sdk::Explain::clone(&self) -> flektor_sdk::Explain
 impl core::cmp::PartialEq for flektor_sdk::Explain
-pub fn flektor_sdk::Explain::eq(&self, &Self) -> bool
+pub fn flektor_sdk::Explain::eq(&self, &flektor_sdk::Explain) -> bool
 impl core::fmt::Debug for flektor_sdk::Explain
 pub fn flektor_sdk::Explain::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::Explain
@@ -2087,9 +1943,7 @@ impl serde_core::ser::Serialize for flektor_sdk::Explain
 pub fn flektor_sdk::Explain::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::Explain
 pub fn flektor_sdk::Explain::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::Explain
 impl core::marker::Freeze for flektor_sdk::Explain
-impl core::marker::Move for flektor_sdk::Explain
 impl core::marker::Send for flektor_sdk::Explain
 impl core::marker::Sync for flektor_sdk::Explain
 impl core::marker::Unpin for flektor_sdk::Explain
@@ -2102,9 +1956,9 @@ pub flektor_sdk::ExplainNode::effect_class: alloc::string::String
 pub flektor_sdk::ExplainNode::id: alloc::string::String
 pub flektor_sdk::ExplainNode::operation: alloc::string::String
 impl core::clone::Clone for flektor_sdk::ExplainNode
-pub fn flektor_sdk::ExplainNode::clone(&self) -> Self
+pub fn flektor_sdk::ExplainNode::clone(&self) -> flektor_sdk::ExplainNode
 impl core::cmp::PartialEq for flektor_sdk::ExplainNode
-pub fn flektor_sdk::ExplainNode::eq(&self, &Self) -> bool
+pub fn flektor_sdk::ExplainNode::eq(&self, &flektor_sdk::ExplainNode) -> bool
 impl core::fmt::Debug for flektor_sdk::ExplainNode
 pub fn flektor_sdk::ExplainNode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::ExplainNode
@@ -2112,9 +1966,7 @@ impl serde_core::ser::Serialize for flektor_sdk::ExplainNode
 pub fn flektor_sdk::ExplainNode::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_sdk::ExplainNode
 pub fn flektor_sdk::ExplainNode::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_sdk::ExplainNode
 impl core::marker::Freeze for flektor_sdk::ExplainNode
-impl core::marker::Move for flektor_sdk::ExplainNode
 impl core::marker::Send for flektor_sdk::ExplainNode
 impl core::marker::Sync for flektor_sdk::ExplainNode
 impl core::marker::Unpin for flektor_sdk::ExplainNode
@@ -2148,9 +2000,7 @@ pub fn flektor_sdk::authoring::NodeBuilder<'w>::simulation(self, flektor_contrac
 pub fn flektor_sdk::authoring::NodeBuilder<'w>::span(self, flektor_sdk::authoring::Span) -> core::result::Result<Self, flektor_core::expressions::value::ValueExprError>
 pub fn flektor_sdk::authoring::NodeBuilder<'w>::timeout(self, u64) -> Self
 pub fn flektor_sdk::authoring::NodeBuilder<'w>::trace(self, flektor_contracts::domain::workflow::trace_policy::NodeTracePolicy) -> Self
-impl<'w> core::marker::Forget for flektor_sdk::authoring::NodeBuilder<'w>
 impl<'w> core::marker::Freeze for flektor_sdk::authoring::NodeBuilder<'w>
-impl<'w> core::marker::Move for flektor_sdk::authoring::NodeBuilder<'w>
 impl<'w> core::marker::Send for flektor_sdk::authoring::NodeBuilder<'w>
 impl<'w> core::marker::Sync for flektor_sdk::authoring::NodeBuilder<'w>
 impl<'w> core::marker::Unpin for flektor_sdk::authoring::NodeBuilder<'w>
@@ -2165,16 +2015,14 @@ pub fn flektor_sdk::authoring::NodeHandle::skipped(&self) -> flektor_sdk::author
 pub fn flektor_sdk::authoring::NodeHandle::succeeded(&self) -> flektor_sdk::authoring::Condition
 pub fn flektor_sdk::authoring::NodeHandle::timed_out(&self) -> flektor_sdk::authoring::Condition
 impl core::clone::Clone for flektor_sdk::authoring::NodeHandle
-pub fn flektor_sdk::authoring::NodeHandle::clone(&self) -> Self
+pub fn flektor_sdk::authoring::NodeHandle::clone(&self) -> flektor_sdk::authoring::NodeHandle
 impl core::cmp::Eq for flektor_sdk::authoring::NodeHandle
 impl core::cmp::PartialEq for flektor_sdk::authoring::NodeHandle
-pub fn flektor_sdk::authoring::NodeHandle::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::NodeHandle::eq(&self, &flektor_sdk::authoring::NodeHandle) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::NodeHandle
 pub fn flektor_sdk::authoring::NodeHandle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::NodeHandle
-impl core::marker::Forget for flektor_sdk::authoring::NodeHandle
 impl core::marker::Freeze for flektor_sdk::authoring::NodeHandle
-impl core::marker::Move for flektor_sdk::authoring::NodeHandle
 impl core::marker::Send for flektor_sdk::authoring::NodeHandle
 impl core::marker::Sync for flektor_sdk::authoring::NodeHandle
 impl core::marker::Unpin for flektor_sdk::authoring::NodeHandle
@@ -2189,19 +2037,17 @@ pub flektor_sdk::Report::structural_only: bool
 impl flektor_sdk::authoring::Report
 pub fn flektor_sdk::authoring::Report::valid(&self) -> bool
 impl core::clone::Clone for flektor_sdk::authoring::Report
-pub fn flektor_sdk::authoring::Report::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Report::clone(&self) -> flektor_sdk::authoring::Report
 impl core::cmp::Eq for flektor_sdk::authoring::Report
 impl core::cmp::PartialEq for flektor_sdk::authoring::Report
-pub fn flektor_sdk::authoring::Report::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Report::eq(&self, &flektor_sdk::authoring::Report) -> bool
 impl core::error::Error for flektor_sdk::authoring::Report
 impl core::fmt::Debug for flektor_sdk::authoring::Report
 pub fn flektor_sdk::authoring::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for flektor_sdk::authoring::Report
 pub fn flektor_sdk::authoring::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::Report
-impl core::marker::Forget for flektor_sdk::authoring::Report
 impl core::marker::Freeze for flektor_sdk::authoring::Report
-impl core::marker::Move for flektor_sdk::authoring::Report
 impl core::marker::Send for flektor_sdk::authoring::Report
 impl core::marker::Sync for flektor_sdk::authoring::Report
 impl core::marker::Unpin for flektor_sdk::authoring::Report
@@ -2218,15 +2064,13 @@ pub fn flektor_sdk::authoring::SourceBindingBuilder::new(flektor_contracts::doma
 pub fn flektor_sdk::authoring::SourceBindingBuilder::revision(self, u64) -> Self
 pub fn flektor_sdk::authoring::SourceBindingBuilder::workflow_trigger(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::SourceBindingBuilder
-pub fn flektor_sdk::authoring::SourceBindingBuilder::clone(&self) -> Self
+pub fn flektor_sdk::authoring::SourceBindingBuilder::clone(&self) -> flektor_sdk::authoring::SourceBindingBuilder
 impl core::cmp::PartialEq for flektor_sdk::authoring::SourceBindingBuilder
-pub fn flektor_sdk::authoring::SourceBindingBuilder::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::SourceBindingBuilder::eq(&self, &flektor_sdk::authoring::SourceBindingBuilder) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::SourceBindingBuilder
 pub fn flektor_sdk::authoring::SourceBindingBuilder::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::SourceBindingBuilder
-impl core::marker::Forget for flektor_sdk::authoring::SourceBindingBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::SourceBindingBuilder
-impl core::marker::Move for flektor_sdk::authoring::SourceBindingBuilder
 impl core::marker::Send for flektor_sdk::authoring::SourceBindingBuilder
 impl core::marker::Sync for flektor_sdk::authoring::SourceBindingBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::SourceBindingBuilder
@@ -2242,17 +2086,15 @@ pub fn flektor_sdk::authoring::Span::attribute(self, impl core::convert::Into<al
 pub fn flektor_sdk::authoring::Span::new(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn flektor_sdk::authoring::Span::record_input(self, bool) -> Self
 impl core::clone::Clone for flektor_sdk::authoring::Span
-pub fn flektor_sdk::authoring::Span::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Span::clone(&self) -> flektor_sdk::authoring::Span
 impl core::cmp::PartialEq for flektor_sdk::authoring::Span
-pub fn flektor_sdk::authoring::Span::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Span::eq(&self, &flektor_sdk::authoring::Span) -> bool
 impl core::default::Default for flektor_sdk::authoring::Span
-pub fn flektor_sdk::authoring::Span::default() -> Self
+pub fn flektor_sdk::authoring::Span::default() -> flektor_sdk::authoring::Span
 impl core::fmt::Debug for flektor_sdk::authoring::Span
 pub fn flektor_sdk::authoring::Span::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::Span
-impl core::marker::Forget for flektor_sdk::authoring::Span
 impl core::marker::Freeze for flektor_sdk::authoring::Span
-impl core::marker::Move for flektor_sdk::authoring::Span
 impl core::marker::Send for flektor_sdk::authoring::Span
 impl core::marker::Sync for flektor_sdk::authoring::Span
 impl core::marker::Unpin for flektor_sdk::authoring::Span
@@ -2265,17 +2107,15 @@ impl flektor_sdk::authoring::Trace
 pub fn flektor_sdk::authoring::Trace::attribute(self, impl core::convert::Into<alloc::string::String>, flektor_core::expressions::value::ValueExpr) -> Self
 pub fn flektor_sdk::authoring::Trace::new() -> Self
 impl core::clone::Clone for flektor_sdk::authoring::Trace
-pub fn flektor_sdk::authoring::Trace::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Trace::clone(&self) -> flektor_sdk::authoring::Trace
 impl core::cmp::PartialEq for flektor_sdk::authoring::Trace
-pub fn flektor_sdk::authoring::Trace::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Trace::eq(&self, &flektor_sdk::authoring::Trace) -> bool
 impl core::default::Default for flektor_sdk::authoring::Trace
-pub fn flektor_sdk::authoring::Trace::default() -> Self
+pub fn flektor_sdk::authoring::Trace::default() -> flektor_sdk::authoring::Trace
 impl core::fmt::Debug for flektor_sdk::authoring::Trace
 pub fn flektor_sdk::authoring::Trace::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::Trace
-impl core::marker::Forget for flektor_sdk::authoring::Trace
 impl core::marker::Freeze for flektor_sdk::authoring::Trace
-impl core::marker::Move for flektor_sdk::authoring::Trace
 impl core::marker::Send for flektor_sdk::authoring::Trace
 impl core::marker::Sync for flektor_sdk::authoring::Trace
 impl core::marker::Unpin for flektor_sdk::authoring::Trace
@@ -2305,15 +2145,13 @@ pub fn flektor_sdk::authoring::Workflow::validate_semantic_with_profile_and_opti
 pub fn flektor_sdk::authoring::Workflow::validate_with(&self, &flektor_core::application::semantic::catalog::OperationCatalog) -> flektor_sdk::authoring::Report
 pub fn flektor_sdk::authoring::Workflow::workflow(&self) -> &flektor_core::application::semantic::authoring::AuthoringWorkflow
 impl core::clone::Clone for flektor_sdk::authoring::Workflow
-pub fn flektor_sdk::authoring::Workflow::clone(&self) -> Self
+pub fn flektor_sdk::authoring::Workflow::clone(&self) -> flektor_sdk::authoring::Workflow
 impl core::cmp::PartialEq for flektor_sdk::authoring::Workflow
-pub fn flektor_sdk::authoring::Workflow::eq(&self, &Self) -> bool
+pub fn flektor_sdk::authoring::Workflow::eq(&self, &flektor_sdk::authoring::Workflow) -> bool
 impl core::fmt::Debug for flektor_sdk::authoring::Workflow
 pub fn flektor_sdk::authoring::Workflow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_sdk::authoring::Workflow
-impl core::marker::Forget for flektor_sdk::authoring::Workflow
 impl core::marker::Freeze for flektor_sdk::authoring::Workflow
-impl core::marker::Move for flektor_sdk::authoring::Workflow
 impl core::marker::Send for flektor_sdk::authoring::Workflow
 impl core::marker::Sync for flektor_sdk::authoring::Workflow
 impl core::marker::Unpin for flektor_sdk::authoring::Workflow
@@ -2376,9 +2214,7 @@ pub fn flektor_sdk::authoring::WorkflowBuilder::edge_all(&mut self, flektor_sdk:
 pub fn flektor_sdk::authoring::WorkflowBuilder::edge_any(&mut self, flektor_sdk::authoring::Condition, impl core::iter::traits::collect::IntoIterator<Item = flektor_sdk::authoring::NodeHandle>) -> &mut Self
 pub fn flektor_sdk::authoring::WorkflowBuilder::edge_on_error(&mut self, flektor_sdk::authoring::NodeHandle, flektor_sdk::authoring::NodeHandle, flektor_contracts::domain::workflow::document::edges::EdgeErrorFilter) -> &mut Self
 pub fn flektor_sdk::authoring::WorkflowBuilder::edge_weighted(&mut self, flektor_sdk::authoring::Condition, impl core::iter::traits::collect::IntoIterator<Item = (flektor_sdk::authoring::NodeHandle, u64)>) -> &mut Self
-impl core::marker::Forget for flektor_sdk::authoring::WorkflowBuilder
 impl core::marker::Freeze for flektor_sdk::authoring::WorkflowBuilder
-impl core::marker::Move for flektor_sdk::authoring::WorkflowBuilder
 impl core::marker::Send for flektor_sdk::authoring::WorkflowBuilder
 impl core::marker::Sync for flektor_sdk::authoring::WorkflowBuilder
 impl core::marker::Unpin for flektor_sdk::authoring::WorkflowBuilder

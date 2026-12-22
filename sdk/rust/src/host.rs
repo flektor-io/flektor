@@ -41,6 +41,8 @@ pub use capacity::{
 pub use composition::{ConnectorProviderContext, HostComposition, HostCompositionError};
 #[cfg(feature = "runtime")]
 pub(crate) use composition::{ConnectorProviderFactory, HostCompositionParts, StorageMode};
+#[cfg(feature = "runtime")]
+pub(crate) use config::PortBridgeEndpoint;
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use config::{

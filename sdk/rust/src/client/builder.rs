@@ -34,8 +34,8 @@ use crate::host::internal::{
 use crate::host::{
     AdapterBundle, CapabilityBinding, CapacityFinding, ConnectorProviderContext,
     ConnectorProviderFactory, HostComposition, HostCompositionError, HostCompositionParts,
-    HostConfigError, HostProfile, NormalizedHostConfig, PortBridgeProtocol, SecurityOptions,
-    StorageMode, connector_profile_startup_error,
+    HostConfigError, HostProfile, NormalizedHostConfig, PortBridgeEndpoint, PortBridgeProtocol,
+    SecurityOptions, StorageMode, connector_profile_startup_error,
 };
 use crate::plugins::api::{
     CapabilityProvider, ConnectorPackage, ConnectorProfile, SecretHandleResolver,
@@ -52,7 +52,6 @@ use flektor_contracts::ports::{
 };
 #[cfg(not(feature = "egress"))]
 use flektor_contracts::ports::{EgressError, EgressResolver};
-use flektor_core::engine_api::WorkflowExtension;
 use flektor_host::embedded_host::{
     EmbeddedControlOptions, ResultReservationWindow, ScopedControlCredential,
 };
@@ -197,138 +196,164 @@ struct ManagedSessionReady {
     server_options: HostServerOptions,
     transport_limits: ServerTransportLimits,
     egress_control: Arc<dyn EgressPolicyControlPort>,
-    #[cfg(all(
-        feature = "plugin-host",
-        feature = "plugin-manager",
-        not(target_arch = "wasm32")
-    ))]
-    plugin_supervisor: Option<Arc<PluginProcessSupervisor>>,
+    plugin_processes: PluginProcesses,
 }
 
-fn install_runtime_adapters(
-    mut builder: RuntimeBuilder,
+/// Extensions and connectors that one managed runtime installs before it is built.
+struct RuntimeAdapters {
     storage: StorageMode,
     extensions: Option<AdapterBundle>,
     connector_profile: Option<ConnectorProfile>,
     packages: Vec<Box<dyn ConnectorPackage>>,
     capabilities: Vec<CapabilityBinding>,
-) -> RuntimeBuilder {
-    match storage {
-        StorageMode::Stateless => {
-            if let Some(extensions) = extensions {
-                builder = builder.with_stateless_extensions(extensions);
+}
+
+impl RuntimeAdapters {
+    fn install_into(self, mut builder: RuntimeBuilder) -> RuntimeBuilder {
+        match self.storage {
+            StorageMode::Stateless => {
+                if let Some(extensions) = self.extensions {
+                    builder = builder.with_stateless_extensions(extensions);
+                }
+            }
+            StorageMode::Durable(adapters) => {
+                builder = builder.with_in_process_adapters(*adapters);
             }
         }
-        StorageMode::Durable(adapters) => {
-            builder = builder.with_in_process_adapters(*adapters);
+        if let Some(profile) = self.connector_profile {
+            builder = builder.with_connector_profile(profile);
         }
+        for package in self.packages {
+            builder = builder.install_boxed_connector(package);
+        }
+        for binding in self.capabilities {
+            builder = builder.provide_capability(binding);
+        }
+        builder
     }
-    if let Some(profile) = connector_profile {
-        builder = builder.with_connector_profile(profile);
-    }
-    for package in packages {
-        builder = builder.install_boxed_connector(package);
-    }
-    for binding in capabilities {
-        builder = builder.provide_capability(binding);
-    }
-    builder
 }
 
-fn install_remote_port_bridge(
-    builder: RuntimeBuilder,
-    endpoint: String,
-    token: Option<String>,
-    protocol: PortBridgeProtocol,
-    max_body_bytes: u64,
-) -> Result<RuntimeBuilder, FlektorError> {
-    let transport: Arc<dyn PortBridgeTransport> = match protocol {
-        PortBridgeProtocol::Json => Arc::new(
-            JsonPortBridgeClient::connect(endpoint.clone())
-                .map_err(|error| FlektorError::Host(error.to_string()))?
-                .with_max_body_bytes(max_body_bytes)
-                .with_optional_authorization(token.clone()),
-        ),
-        PortBridgeProtocol::Connect => Arc::new(
-            ConnectPortBridgeClient::connect(endpoint.clone())
-                .map_err(|error| FlektorError::Host(error.to_string()))?
-                .with_optional_authorization(token.clone()),
-        ),
-    };
-    let config = RemotePortBridgeConfig::new(endpoint, 10_000)
-        .with_optional_authorization(token)
-        .with_transport(transport);
-    Ok(builder.with_remote_ports(config))
+impl PortBridgeEndpoint {
+    fn install_into(
+        self,
+        builder: RuntimeBuilder,
+        max_body_bytes: u64,
+    ) -> Result<RuntimeBuilder, FlektorError> {
+        let Self {
+            endpoint,
+            token,
+            protocol,
+        } = self;
+        let transport: Arc<dyn PortBridgeTransport> = match protocol {
+            PortBridgeProtocol::Json => Arc::new(
+                JsonPortBridgeClient::connect(endpoint.clone())
+                    .map_err(|error| FlektorError::Host(error.to_string()))?
+                    .with_max_body_bytes(max_body_bytes)
+                    .with_optional_authorization(token.clone()),
+            ),
+            PortBridgeProtocol::Connect => Arc::new(
+                ConnectPortBridgeClient::connect(endpoint.clone())
+                    .map_err(|error| FlektorError::Host(error.to_string()))?
+                    .with_optional_authorization(token.clone()),
+            ),
+        };
+        let config = RemotePortBridgeConfig::new(endpoint, 10_000)
+            .with_optional_authorization(token)
+            .with_transport(transport);
+        Ok(builder.with_remote_ports(config))
+    }
 }
 
-async fn register_connector_providers(
-    mut builder: RuntimeBuilder,
-    factories: Vec<ConnectorProviderFactory>,
-    context: &ConnectorProviderContext,
+/// The plugin processes that a managed session starts. A startup step that fails stops them.
+#[derive(Default)]
+struct PluginProcesses {
     #[cfg(all(
         feature = "plugin-host",
         feature = "plugin-manager",
         not(target_arch = "wasm32")
     ))]
-    plugin_supervisor: Option<&Arc<PluginProcessSupervisor>>,
-) -> Result<RuntimeBuilder, FlektorError> {
-    let providers = FlektorBuilder::build_connector_providers(factories, context);
-    let providers = match providers {
-        Ok(providers) => providers,
-        Err(error) => {
-            #[cfg(all(
-                feature = "plugin-host",
-                feature = "plugin-manager",
-                not(target_arch = "wasm32")
-            ))]
-            FlektorBuilder::stop_plugin_supervisor(plugin_supervisor).await;
-            return Err(error);
-        }
-    };
-    for provider in providers {
-        builder = builder.register_connector_provider(provider);
-    }
-    Ok(builder)
+    supervisor: Option<Arc<PluginProcessSupervisor>>,
 }
 
-async fn mount_workflow_extensions(
-    runtime: &mut FlektorRuntime,
-    extensions: Vec<WorkflowExtension>,
-    #[cfg(all(
-        feature = "plugin-host",
-        feature = "plugin-manager",
-        not(target_arch = "wasm32")
-    ))]
-    plugin_supervisor: Option<&Arc<PluginProcessSupervisor>>,
-) -> Result<(), FlektorError> {
-    for extension in extensions {
-        if let Err(error) = runtime.mount_workflow_extension(extension) {
-            #[cfg(all(
-                feature = "plugin-host",
-                feature = "plugin-manager",
-                not(target_arch = "wasm32")
-            ))]
-            FlektorBuilder::stop_plugin_supervisor(plugin_supervisor).await;
-            return Err(FlektorError::Host(error.to_string()));
+impl PluginProcesses {
+    async fn stop(&self) {
+        #[cfg(all(
+            feature = "plugin-host",
+            feature = "plugin-manager",
+            not(target_arch = "wasm32")
+        ))]
+        if let Some(supervisor) = &self.supervisor {
+            let _ = supervisor.stop(Duration::from_secs(5)).await;
         }
     }
-    Ok(())
+
+    async fn stop_on_error<T>(&self, outcome: Result<T, FlektorError>) -> Result<T, FlektorError> {
+        if outcome.is_err() {
+            self.stop().await;
+        }
+        outcome
+    }
 }
 
-fn validate_port_bridge_mode(
-    storage: &StorageMode,
-    has_remote_bridge: bool,
-    has_project_adapters: bool,
-) -> Result<(), FlektorError> {
-    if matches!(storage, StorageMode::Durable(_)) && (has_remote_bridge || has_project_adapters) {
-        return Err(HostCompositionError::DurableWithRemotePortBridge.into());
+impl Scope {
+    /// Grants the credential that a managed session uses for its own organization.
+    fn managed_credential(
+        &self,
+        host_token: String,
+    ) -> Result<ScopedControlCredential, FlektorError> {
+        let grant = |role| ScopeGrant {
+            organization: self.organization.clone(),
+            project: None,
+            environment: None,
+            role,
+        };
+        ScopedControlCredential::static_token(
+            host_token,
+            vec![
+                grant(AdminRole::WorkflowUser),
+                grant(AdminRole::HostAdministrator),
+            ],
+        )
+        .map_err(FlektorError::Host)
     }
-    if has_remote_bridge && has_project_adapters {
-        return Err(FlektorError::Host(
-            "HostOptions and component project cannot both configure a remote PortBridge".into(),
-        ));
+}
+
+impl SecurityOptions {
+    fn resolve_credentials(
+        &self,
+        resolver: Option<&dyn SecretHandleResolver>,
+    ) -> Result<Vec<ScopedControlCredential>, FlektorError> {
+        let mut credentials = Vec::with_capacity(self.credentials.len());
+        for configured in &self.credentials {
+            configured.validate().map_err(|_| {
+                FlektorError::Host("scope credential configuration is invalid".into())
+            })?;
+            if let Some(token) = configured.token.as_ref() {
+                let resolver = resolver.ok_or_else(|| {
+                    FlektorError::Host("scope credential secret resolver is not configured".into())
+                })?;
+                let resolved = resolver.resolve(&token.reference).map_err(|_| {
+                    FlektorError::Host("scope credential secret is unavailable".into())
+                })?;
+                let resolved = String::from_utf8(resolved)
+                    .map_err(|_| FlektorError::Host("scope credential secret is invalid".into()))?;
+                credentials.push(
+                    ScopedControlCredential::static_token(resolved, configured.grants.clone())
+                        .map_err(FlektorError::Host)?,
+                );
+            } else if let Some(identity) = configured.identity.as_ref() {
+                credentials.push(
+                    ScopedControlCredential::verified_identity(
+                        identity.issuer.clone(),
+                        identity.subject.clone(),
+                        configured.grants.clone(),
+                    )
+                    .map_err(FlektorError::Host)?,
+                );
+            }
+        }
+        Ok(credentials)
     }
-    Ok(())
 }
 
 /// Selects where the managed Host runs relative to the application.
@@ -356,74 +381,6 @@ pub enum SessionTransport {
     /// Binds the Host's loopback engine and control listeners, which external workers and tools
     /// reach through the session's `connection`.
     Loopback,
-}
-
-fn resolve_scope_credentials(
-    security: &SecurityOptions,
-    secret_handle_resolver: Option<&dyn SecretHandleResolver>,
-) -> Result<Vec<ScopedControlCredential>, FlektorError> {
-    let mut credentials = Vec::with_capacity(security.credentials.len());
-    for configured in &security.credentials {
-        configured
-            .validate()
-            .map_err(|_| FlektorError::Host("scope credential configuration is invalid".into()))?;
-        if let Some(token) = configured.token.as_ref() {
-            let resolved =
-                resolve_scope_credential_token(&token.reference, secret_handle_resolver)?;
-            credentials.push(
-                ScopedControlCredential::static_token(resolved, configured.grants.clone())
-                    .map_err(FlektorError::Host)?,
-            );
-        } else if let Some(identity) = configured.identity.as_ref() {
-            credentials.push(
-                ScopedControlCredential::verified_identity(
-                    identity.issuer.clone(),
-                    identity.subject.clone(),
-                    configured.grants.clone(),
-                )
-                .map_err(FlektorError::Host)?,
-            );
-        }
-    }
-    Ok(credentials)
-}
-
-fn managed_scope_credential(
-    scope: &Scope,
-    host_token: String,
-) -> Result<ScopedControlCredential, FlektorError> {
-    ScopedControlCredential::static_token(
-        host_token,
-        vec![
-            ScopeGrant {
-                organization: scope.organization.clone(),
-                project: None,
-                environment: None,
-                role: AdminRole::WorkflowUser,
-            },
-            ScopeGrant {
-                organization: scope.organization.clone(),
-                project: None,
-                environment: None,
-                role: AdminRole::HostAdministrator,
-            },
-        ],
-    )
-    .map_err(FlektorError::Host)
-}
-
-fn resolve_scope_credential_token(
-    handle: &str,
-    secret_handle_resolver: Option<&dyn SecretHandleResolver>,
-) -> Result<String, FlektorError> {
-    let resolver = secret_handle_resolver.ok_or_else(|| {
-        FlektorError::Host("scope credential secret resolver is not configured".into())
-    })?;
-    let resolved = resolver
-        .resolve(handle)
-        .map_err(|_| FlektorError::Host("scope credential secret is unavailable".into()))?;
-    String::from_utf8(resolved)
-        .map_err(|_| FlektorError::Host("scope credential secret is invalid".into()))
 }
 
 impl FlektorBuilder {
@@ -576,8 +533,9 @@ impl FlektorBuilder {
                     ErrorPhase::Planning,
                 ))
             })?;
-        let scope_credentials =
-            resolve_scope_credentials(&normalized.security, secret_handle_resolver.as_deref())?;
+        let scope_credentials = normalized
+            .security
+            .resolve_credentials(secret_handle_resolver.as_deref())?;
         if normalized
             .security
             .credentials
@@ -750,17 +708,6 @@ impl FlektorBuilder {
         }
         context.ensure_provider_settings_consumed()?;
         Ok(providers)
-    }
-
-    #[cfg(all(
-        feature = "plugin-host",
-        feature = "plugin-manager",
-        not(target_arch = "wasm32")
-    ))]
-    async fn stop_plugin_supervisor(supervisor: Option<&Arc<PluginProcessSupervisor>>) {
-        if let Some(supervisor) = supervisor {
-            let _ = supervisor.stop(Duration::from_secs(5)).await;
-        }
     }
 
     #[cfg(all(feature = "plugin-manager", not(target_arch = "wasm32")))]
@@ -1032,7 +979,7 @@ impl ManagedRuntimeBuild {
                 false
             }
         };
-        validate_port_bridge_mode(&storage, remote_bridge.is_some(), managed_project_adapters)?;
+        storage.validate_port_bridge(remote_bridge.is_some(), managed_project_adapters)?;
         #[cfg(all(feature = "plugin-manager", not(target_arch = "wasm32")))]
         let project_adapter_router = FlektorBuilder::remote_project_adapter_router(
             normalized_project.as_ref(),
@@ -1082,22 +1029,16 @@ impl ManagedRuntimeBuild {
             install_recorder();
             builder = builder.with_observability(bundle);
         }
-        builder = install_runtime_adapters(
-            builder,
+        builder = RuntimeAdapters {
             storage,
             extensions,
             connector_profile,
             packages,
             capabilities,
-        );
+        }
+        .install_into(builder);
         if let Some(bridge) = remote_bridge {
-            builder = install_remote_port_bridge(
-                builder,
-                bridge.endpoint,
-                bridge.token,
-                bridge.protocol,
-                server_limits.max_request_bytes,
-            )?;
+            builder = bridge.install_into(builder, server_limits.max_request_bytes)?;
         }
         #[cfg(all(feature = "plugin-manager", not(target_arch = "wasm32")))]
         if let Some(router) = project_adapter_router {
@@ -1119,12 +1060,15 @@ impl ManagedRuntimeBuild {
             egress_resolver,
         ));
         let egress_authorizer: Arc<dyn EgressAuthorizer> = egress_control.clone();
-        #[cfg(all(
-            feature = "plugin-host",
-            feature = "plugin-manager",
-            not(target_arch = "wasm32")
-        ))]
-        let mut plugin_supervisor: Option<Arc<PluginProcessSupervisor>> = None;
+        #[cfg_attr(
+            not(all(
+                feature = "plugin-host",
+                feature = "plugin-manager",
+                not(target_arch = "wasm32")
+            )),
+            expect(unused_mut, reason = "only plugin builds start processes")
+        )]
+        let mut plugin_processes = PluginProcesses::default();
         #[cfg(all(
             feature = "plugin-host",
             feature = "plugin-manager",
@@ -1141,23 +1085,20 @@ impl ManagedRuntimeBuild {
             for (installed, package) in packages {
                 builder = builder.install_verified_plugin_connector(installed, Box::new(package));
             }
-            plugin_supervisor = Some(Arc::clone(&supervisor));
+            plugin_processes.supervisor = Some(Arc::clone(&supervisor));
             builder = builder.plugin_supervisor(supervisor);
         }
         let provider_context =
             ConnectorProviderContext::new(Arc::clone(&egress_authorizer), provider_settings);
-        builder = register_connector_providers(
-            builder,
-            connector_providers,
-            &provider_context,
-            #[cfg(all(
-                feature = "plugin-host",
-                feature = "plugin-manager",
-                not(target_arch = "wasm32")
-            ))]
-            plugin_supervisor.as_ref(),
-        )
-        .await?;
+        let providers = plugin_processes
+            .stop_on_error(FlektorBuilder::build_connector_providers(
+                connector_providers,
+                &provider_context,
+            ))
+            .await?;
+        for provider in providers {
+            builder = builder.register_connector_provider(provider);
+        }
         if let Some(limit) = inline_chain_limit {
             builder = builder.inline_chain_limit(limit);
         }
@@ -1165,12 +1106,7 @@ impl ManagedRuntimeBuild {
         let mut runtime = match runtime {
             Ok(runtime) => runtime,
             Err(error) => {
-                #[cfg(all(
-                    feature = "plugin-host",
-                    feature = "plugin-manager",
-                    not(target_arch = "wasm32")
-                ))]
-                FlektorBuilder::stop_plugin_supervisor(plugin_supervisor.as_ref()).await;
+                plugin_processes.stop().await;
                 return Err(if has_connector_profile {
                     FlektorError::from(ErrorEnvelope::from_core(&error, ErrorPhase::Planning))
                 } else {
@@ -1178,17 +1114,12 @@ impl ManagedRuntimeBuild {
                 });
             }
         };
-        mount_workflow_extensions(
-            &mut runtime,
-            workflow_extensions,
-            #[cfg(all(
-                feature = "plugin-host",
-                feature = "plugin-manager",
-                not(target_arch = "wasm32")
-            ))]
-            plugin_supervisor.as_ref(),
-        )
-        .await?;
+        for extension in workflow_extensions {
+            let mounted = runtime
+                .mount_workflow_extension(extension)
+                .map_err(|error| FlektorError::Host(error.to_string()));
+            plugin_processes.stop_on_error(mounted).await?;
+        }
 
         let token = options
             .security
@@ -1196,7 +1127,7 @@ impl ManagedRuntimeBuild {
             .clone()
             .unwrap_or_else(random_host_token);
         let mut scope_credentials = scope_credentials;
-        scope_credentials.push(managed_scope_credential(&scope, token.clone())?);
+        scope_credentials.push(scope.managed_credential(token.clone())?);
         let profile_identity =
             composed_profile.map(|profile| (profile.id().to_owned(), profile.version()));
         let control_options = EmbeddedControlOptions {
@@ -1225,12 +1156,7 @@ impl ManagedRuntimeBuild {
             server_options,
             transport_limits,
             egress_control,
-            #[cfg(all(
-                feature = "plugin-host",
-                feature = "plugin-manager",
-                not(target_arch = "wasm32")
-            ))]
-            plugin_supervisor,
+            plugin_processes,
         })
     }
 }
@@ -1251,12 +1177,7 @@ impl ManagedSessionReady {
             server_options,
             transport_limits,
             egress_control,
-            #[cfg(all(
-                feature = "plugin-host",
-                feature = "plugin-manager",
-                not(target_arch = "wasm32")
-            ))]
-            plugin_supervisor,
+            plugin_processes,
         } = self;
         let server = HostServer::new_with_control_options_and_profile(
             runtime,
@@ -1271,12 +1192,7 @@ impl ManagedSessionReady {
         let server = match server {
             Ok(server) => server,
             Err(error) => {
-                #[cfg(all(
-                    feature = "plugin-host",
-                    feature = "plugin-manager",
-                    not(target_arch = "wasm32")
-                ))]
-                FlektorBuilder::stop_plugin_supervisor(plugin_supervisor.as_ref()).await;
+                plugin_processes.stop().await;
                 return Err(FlektorError::Host(error.to_string()));
             }
         };
@@ -1298,12 +1214,7 @@ impl ManagedSessionReady {
         let started = match started {
             Ok(started) => started,
             Err(error) => {
-                #[cfg(all(
-                    feature = "plugin-host",
-                    feature = "plugin-manager",
-                    not(target_arch = "wasm32")
-                ))]
-                FlektorBuilder::stop_plugin_supervisor(plugin_supervisor.as_ref()).await;
+                plugin_processes.stop().await;
                 return Err(FlektorError::Host(error.to_string()));
             }
         };
@@ -1327,12 +1238,7 @@ impl ManagedSessionReady {
             Ok(worker) => worker,
             Err(error) => {
                 let _ = started.stop().await;
-                #[cfg(all(
-                    feature = "plugin-host",
-                    feature = "plugin-manager",
-                    not(target_arch = "wasm32")
-                ))]
-                FlektorBuilder::stop_plugin_supervisor(plugin_supervisor.as_ref()).await;
+                plugin_processes.stop().await;
                 return Err(error);
             }
         };

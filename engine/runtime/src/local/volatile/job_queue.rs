@@ -92,7 +92,10 @@ impl ExecutionJobs {
 
     /// Returns up to `limit` sequences of deliverable jobs in arrival order.
     fn due_sequences(&self, now: DateTime<Utc>, limit: usize) -> (Vec<u64>, usize) {
-        let (due_scheduled, scheduled_examined) = smallest_candidates(
+        let SmallestCandidates {
+            selected: due_scheduled,
+            examined: scheduled_examined,
+        } = SmallestCandidates::select(
             self.scheduled
                 .iter()
                 .take_while(|(due_at, _)| *due_at <= now)
@@ -147,51 +150,54 @@ impl ExecutionJobs {
     }
 }
 
-fn smallest_candidates<T: Ord>(
-    candidates: impl Iterator<Item = T>,
-    limit: usize,
-) -> (Vec<T>, usize) {
-    if limit == 0 {
-        return (Vec::new(), 0);
-    }
-    if limit >= 64 {
-        let mut selected = candidates.collect::<Vec<_>>();
-        let examined = selected.len();
-        selected.sort_unstable();
-        selected.truncate(limit);
-        return (selected, examined);
-    }
-    if limit == 1 {
-        let mut selected = None;
+/// The smallest candidates in ascending order and the number of candidates read to find them.
+struct SmallestCandidates<T> {
+    selected: Vec<T>,
+    examined: usize,
+}
+
+impl<T: Ord> SmallestCandidates<T> {
+    fn select(candidates: impl Iterator<Item = T>, limit: usize) -> Self {
+        if limit == 0 {
+            return Self {
+                selected: Vec::new(),
+                examined: 0,
+            };
+        }
+        if limit >= 64 {
+            let mut selected = candidates.collect::<Vec<_>>();
+            let examined = selected.len();
+            selected.sort_unstable();
+            selected.truncate(limit);
+            return Self { selected, examined };
+        }
+        if limit == 1 {
+            let mut examined = 0usize;
+            let smallest = candidates
+                .inspect(|_| examined = examined.saturating_add(1))
+                .min();
+            return Self {
+                selected: smallest.into_iter().collect(),
+                examined,
+            };
+        }
+        let mut largest_first = CollectionsBinaryHeap::with_capacity(limit);
         let mut examined = 0usize;
         for candidate in candidates {
             examined = examined.saturating_add(1);
-            if selected
-                .as_ref()
-                .is_none_or(|current: &T| candidate.cmp(current).is_lt())
+            if largest_first.len() < limit {
+                largest_first.push(candidate);
+            } else if let Some(mut largest) = largest_first.peek_mut()
+                && candidate < *largest
             {
-                selected = Some(candidate);
+                *largest = candidate;
             }
         }
-        return (selected.into_iter().collect(), examined);
-    }
-    let mut selected = CollectionsBinaryHeap::new();
-    let mut examined = 0usize;
-    for candidate in candidates {
-        examined = examined.saturating_add(1);
-        if selected.len() < limit {
-            selected.push(candidate);
-        } else if selected
-            .peek()
-            .is_some_and(|largest| candidate.cmp(largest).is_lt())
-        {
-            selected.pop();
-            selected.push(candidate);
+        Self {
+            selected: largest_first.into_sorted_vec(),
+            examined,
         }
     }
-    let mut selected = selected.into_vec();
-    selected.sort_unstable();
-    (selected, examined)
 }
 
 #[derive(Default)]
@@ -422,7 +428,10 @@ impl QueueState {
 
         if selected.len() < limit {
             let remaining = limit.saturating_sub(selected.len());
-            let (due_timers, _due_keys_examined) = smallest_candidates(
+            let SmallestCandidates {
+                selected: due_timers,
+                examined: _due_keys_examined,
+            } = SmallestCandidates::select(
                 self.scheduled_executions
                     .iter()
                     .take_while(|(due_at, _)| *due_at <= now)

@@ -109,6 +109,25 @@ pub(crate) enum StorageMode {
     Durable(Box<AdapterBundle>),
 }
 
+impl StorageMode {
+    pub(crate) fn validate_port_bridge(
+        &self,
+        has_remote_bridge: bool,
+        has_project_adapters: bool,
+    ) -> Result<(), FlektorError> {
+        if matches!(self, Self::Durable(_)) && (has_remote_bridge || has_project_adapters) {
+            return Err(HostCompositionError::DurableWithRemotePortBridge.into());
+        }
+        if has_remote_bridge && has_project_adapters {
+            return Err(FlektorError::Host(
+                "HostOptions and component project cannot both configure a remote PortBridge"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 pub(crate) struct HostCompositionParts {
     #[cfg(feature = "metrics")]
     pub(crate) telemetry: Option<(ObservabilityBundle, Box<dyn FnOnce() + Send>)>,

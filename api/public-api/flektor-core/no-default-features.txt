@@ -16,19 +16,17 @@ pub flektor_core::expressions::LiteExpressionError::OperatorUnsupported
 pub flektor_core::expressions::LiteExpressionError::RegexOperatorUnsupported
 pub flektor_core::expressions::LiteExpressionError::SecretReferenceUnsupported
 impl core::clone::Clone for flektor_core::LiteExpressionError
-pub fn flektor_core::LiteExpressionError::clone(&self) -> Self
+pub fn flektor_core::LiteExpressionError::clone(&self) -> flektor_core::LiteExpressionError
 impl core::cmp::Eq for flektor_core::LiteExpressionError
 impl core::cmp::PartialEq for flektor_core::LiteExpressionError
-pub fn flektor_core::LiteExpressionError::eq(&self, &Self) -> bool
+pub fn flektor_core::LiteExpressionError::eq(&self, &flektor_core::LiteExpressionError) -> bool
 impl core::error::Error for flektor_core::LiteExpressionError
 impl core::fmt::Debug for flektor_core::LiteExpressionError
 pub fn flektor_core::LiteExpressionError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for flektor_core::LiteExpressionError
 pub fn flektor_core::LiteExpressionError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_core::LiteExpressionError
-impl core::marker::Forget for flektor_core::LiteExpressionError
 impl core::marker::Freeze for flektor_core::LiteExpressionError
-impl core::marker::Move for flektor_core::LiteExpressionError
 impl core::marker::Send for flektor_core::LiteExpressionError
 impl core::marker::Sync for flektor_core::LiteExpressionError
 impl core::marker::Unpin for flektor_core::LiteExpressionError
@@ -45,14 +43,12 @@ pub flektor_core::expressions::LiteValue::String(alloc::string::String)
 impl core::cmp::PartialEq for flektor_core::LiteValue
 pub fn flektor_core::LiteValue::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_core::LiteValue
-pub fn flektor_core::LiteValue::default() -> Self
+pub fn flektor_core::LiteValue::default() -> flektor_core::LiteValue
 impl core::fmt::Debug for flektor_core::LiteValue
 pub fn flektor_core::LiteValue::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'de> serde_core::de::Deserialize<'de> for flektor_core::LiteValue
 pub fn flektor_core::LiteValue::deserialize<D>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error> where D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_core::LiteValue
 impl core::marker::Freeze for flektor_core::LiteValue
-impl core::marker::Move for flektor_core::LiteValue
 impl core::marker::Send for flektor_core::LiteValue
 impl core::marker::Sync for flektor_core::LiteValue
 impl core::marker::Unpin for flektor_core::LiteValue
@@ -65,9 +61,7 @@ pub fn flektor_core::LiteExpression::evaluate(&self, &flektor_core::LiteValue, &
 pub fn flektor_core::LiteExpression::parse(flektor_core::LiteValue) -> core::result::Result<Self, flektor_core::LiteExpressionError>
 impl core::fmt::Debug for flektor_core::LiteExpression
 pub fn flektor_core::LiteExpression::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Forget for flektor_core::LiteExpression
 impl core::marker::Freeze for flektor_core::LiteExpression
-impl core::marker::Move for flektor_core::LiteExpression
 impl core::marker::Send for flektor_core::LiteExpression
 impl core::marker::Sync for flektor_core::LiteExpression
 impl core::marker::Unpin for flektor_core::LiteExpression
@@ -90,19 +84,17 @@ pub flektor_core::LiteExpressionError::OperatorUnsupported
 pub flektor_core::LiteExpressionError::RegexOperatorUnsupported
 pub flektor_core::LiteExpressionError::SecretReferenceUnsupported
 impl core::clone::Clone for flektor_core::LiteExpressionError
-pub fn flektor_core::LiteExpressionError::clone(&self) -> Self
+pub fn flektor_core::LiteExpressionError::clone(&self) -> flektor_core::LiteExpressionError
 impl core::cmp::Eq for flektor_core::LiteExpressionError
 impl core::cmp::PartialEq for flektor_core::LiteExpressionError
-pub fn flektor_core::LiteExpressionError::eq(&self, &Self) -> bool
+pub fn flektor_core::LiteExpressionError::eq(&self, &flektor_core::LiteExpressionError) -> bool
 impl core::error::Error for flektor_core::LiteExpressionError
 impl core::fmt::Debug for flektor_core::LiteExpressionError
 pub fn flektor_core::LiteExpressionError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for flektor_core::LiteExpressionError
 pub fn flektor_core::LiteExpressionError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_core::LiteExpressionError
-impl core::marker::Forget for flektor_core::LiteExpressionError
 impl core::marker::Freeze for flektor_core::LiteExpressionError
-impl core::marker::Move for flektor_core::LiteExpressionError
 impl core::marker::Send for flektor_core::LiteExpressionError
 impl core::marker::Sync for flektor_core::LiteExpressionError
 impl core::marker::Unpin for flektor_core::LiteExpressionError
@@ -119,14 +111,12 @@ pub flektor_core::LiteValue::String(alloc::string::String)
 impl core::cmp::PartialEq for flektor_core::LiteValue
 pub fn flektor_core::LiteValue::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_core::LiteValue
-pub fn flektor_core::LiteValue::default() -> Self
+pub fn flektor_core::LiteValue::default() -> flektor_core::LiteValue
 impl core::fmt::Debug for flektor_core::LiteValue
 pub fn flektor_core::LiteValue::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'de> serde_core::de::Deserialize<'de> for flektor_core::LiteValue
 pub fn flektor_core::LiteValue::deserialize<D>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error> where D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for flektor_core::LiteValue
 impl core::marker::Freeze for flektor_core::LiteValue
-impl core::marker::Move for flektor_core::LiteValue
 impl core::marker::Send for flektor_core::LiteValue
 impl core::marker::Sync for flektor_core::LiteValue
 impl core::marker::Unpin for flektor_core::LiteValue
@@ -139,9 +129,7 @@ pub fn flektor_core::LiteExpression::evaluate(&self, &flektor_core::LiteValue, &
 pub fn flektor_core::LiteExpression::parse(flektor_core::LiteValue) -> core::result::Result<Self, flektor_core::LiteExpressionError>
 impl core::fmt::Debug for flektor_core::LiteExpression
 pub fn flektor_core::LiteExpression::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Forget for flektor_core::LiteExpression
 impl core::marker::Freeze for flektor_core::LiteExpression
-impl core::marker::Move for flektor_core::LiteExpression
 impl core::marker::Send for flektor_core::LiteExpression
 impl core::marker::Sync for flektor_core::LiteExpression
 impl core::marker::Unpin for flektor_core::LiteExpression
