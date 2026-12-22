@@ -11,18 +11,18 @@ use flektor_contracts::domain::state::{
 };
 use flektor_contracts::domain::utils::{Component, EVENT_SCHEMA_VERSION};
 use flektor_contracts::domain::workflow::{
-    MAX_WORKFLOW_TAG_HISTORY, MAX_WORKFLOW_VERSION_PAGE_SIZE, NodeStatus, ReceiptOutcome,
-    RegistrationDecision, SourceBindingRecord, SourceBindingRef, SourceBindingStatus,
-    TagHistoryEntry, TagUpdate, VersionDisableUpdate, VersionSelector, VersionStatus,
-    WorkflowRegistryRecord, WorkflowStatus, WorkflowTagMutation, WorkflowVersionMutation,
-    WorkflowVersionPage, WorkflowVersionSummary, WorkflowVersionsQuery, validate_version_tag,
+    MAX_WORKFLOW_TAG_HISTORY, MAX_WORKFLOW_VERSION_PAGE_SIZE, ReceiptOutcome, RegistrationDecision,
+    SourceBindingRecord, SourceBindingRef, SourceBindingStatus, TagHistoryEntry, TagUpdate,
+    VersionDisableUpdate, VersionSelector, VersionStatus, WorkflowRegistryRecord, WorkflowStatus,
+    WorkflowTagMutation, WorkflowVersionMutation, WorkflowVersionPage, WorkflowVersionSummary,
+    WorkflowVersionsQuery, validate_version_tag,
 };
 use flektor_contracts::ports::{
     BatchCommitResult, ChainedTransition, ControlReceiptClaim, ControlReceiptClaimOutcome,
     ControlReceiptClaimRequest, ControlReceiptIdentity, ControlReceiptRecord, Effects,
     EventIngressPlan, EventIngressRequest, EventIngressWake, EventWaitRequest,
-    ExecutionClaimsAndGatesStore, ExecutionControlReceiptStore, ExecutionEvent,
-    ExecutionEventIngressStore, ExecutionEventPage, ExecutionFlowControlStore,
+    ExecutionClaimsAndGatesStore, ExecutionControlReceiptStore, ExecutionDeliveryView,
+    ExecutionEvent, ExecutionEventIngressStore, ExecutionEventPage, ExecutionFlowControlStore,
     ExecutionJournalStore, ExecutionMessageUpdateStore, ExecutionRetentionStore,
     ExecutionScanCursor, ExecutionScanPage, ExecutionWorkflowRegistryStore,
     ExternalExecutionJournalClaim, ExternalExecutionJournalClaimOutcome,
@@ -1908,6 +1908,33 @@ impl ExecutionJournalStore for PostgresStorage {
         self.load_view(execution).await
     }
 
+    async fn load_delivery_view(
+        &self,
+        _context: &NodeContext,
+        execution: &ExecutionRef,
+    ) -> Result<Option<ExecutionDeliveryView>, CoreError> {
+        self.load_delivery_facts(execution).await
+    }
+
+    async fn view_revision_matches(
+        &self,
+        _context: &NodeContext,
+        execution: &ExecutionRef,
+        revision: i64,
+    ) -> Result<bool, CoreError> {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT revision = $3 FROM flektor_executions
+             WHERE execution_id = $1 AND run_id = $2",
+        )
+        .bind(execution.execution_id.as_str())
+        .bind(execution.run_id.as_str())
+        .bind(revision)
+        .fetch_optional(&self.pool)
+        .await
+        .map(|matches| matches.unwrap_or(false))
+        .map_err(Self::core_sqlx)
+    }
+
     async fn start(
         &self,
         context: &NodeContext,
@@ -2728,18 +2755,7 @@ impl ExecutionClaimsAndGatesStore for PostgresStorage {
         request: NodeClaimRequest,
     ) -> Result<Option<NodeClaim>, CoreError> {
         let mut tx = self.pool.begin().await.map_err(Self::core_sqlx)?;
-        let Some(view) = self.load_view_on(&mut tx, &request.execution, true).await? else {
-            tx.commit().await.map_err(Self::core_sqlx)?;
-            return Ok(None);
-        };
-        let eligible =
-            view.nodes.get(&request.node).is_some_and(|node| {
-                matches!(node.status, NodeStatus::Pending | NodeStatus::Running)
-            }) || view
-                .pending_invocations
-                .values()
-                .any(|invocation_id| invocation_id == &request.invocation_id);
-        if !eligible {
+        if !Self::lock_claimable_on(&mut tx, &request).await? {
             tx.commit().await.map_err(Self::core_sqlx)?;
             return Ok(None);
         }

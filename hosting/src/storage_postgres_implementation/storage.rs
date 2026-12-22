@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::time::Duration as TimeDuration;
 use std::{
     str::FromStr,
@@ -9,14 +10,13 @@ use std::{
 
 use async_trait::async_trait;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
-use flektor_contracts::domain::context::ExecutionRef;
+use flektor_contracts::domain::context::{DefinitionHash, ExecutionRef};
 use flektor_contracts::domain::error::{CoreError, StorageFailureKind};
-use flektor_contracts::domain::state::ExecutionView;
-use flektor_contracts::domain::workflow::NodeStatus;
-use flektor_contracts::domain::workflow::WorkflowDocument;
-use flektor_contracts::ports::ResourceLifecycle;
+use flektor_contracts::domain::state::{ExecutionView, Incident};
+use flektor_contracts::domain::workflow::{NodeStatus, WorkflowDocument, WorkflowStatus};
+use flektor_contracts::ports::{ExecutionDeliveryView, NodeClaimRequest, ResourceLifecycle};
 use flektor_plugin_sdk::SecretHandleResolver;
-use serde::{Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use sqlx::{
     PgConnection, PgPool, Row, ValueRef,
@@ -44,6 +44,18 @@ pub struct PostgresStorage {
     options: PostgresOptions,
     readiness_verified: Arc<AtomicBool>,
     definitions: Arc<ParsedDefinitionCache>,
+}
+
+/// The part of a stored view that decides whether a node can be claimed.
+#[derive(Deserialize)]
+struct ClaimFacts {
+    node: Option<ClaimedNodeFacts>,
+    pending: Option<BTreeMap<String, String>>,
+}
+
+#[derive(Deserialize)]
+struct ClaimedNodeFacts {
+    status: NodeStatus,
 }
 
 /// Host lifecycle resource that verifies PostgreSQL readiness and keeps its pool alive.
@@ -223,6 +235,102 @@ impl PostgresStorage {
         row.map(|row| self.restore_row(&row)).transpose()
     }
 
+    /// Reads the delivery facts of an execution without transferring its complete view.
+    ///
+    /// One `jsonb_to_record` call reads every field, because each separate `->` operator would
+    /// decompress the whole stored view again. A row without a status or a definition hash predates
+    /// this layout and takes the complete read.
+    pub(crate) async fn load_delivery_facts(
+        &self,
+        execution: &ExecutionRef,
+    ) -> Result<Option<ExecutionDeliveryView>, CoreError> {
+        let Some(row) = sqlx::query(
+            "SELECT facts.status, facts.definition_hash, facts.pins -> 'deployment' AS deployment,
+                    facts.incidents, executions.definition_json
+             FROM flektor_executions AS executions
+             CROSS JOIN LATERAL jsonb_to_record(executions.view_json)
+                 AS facts(status JSONB, definition_hash JSONB, pins JSONB, incidents JSONB)
+             WHERE executions.execution_id = $1 AND executions.run_id = $2",
+        )
+        .bind(execution.execution_id.as_str())
+        .bind(execution.run_id.as_str())
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(Self::core_sqlx)?
+        else {
+            return Ok(None);
+        };
+        let (Some(status), Some(definition_hash)) = (
+            Self::optional_json::<WorkflowStatus>(&row, "status")?,
+            Self::optional_json::<DefinitionHash>(&row, "definition_hash")?,
+        ) else {
+            return self
+                .load_view(execution)
+                .await?
+                .as_ref()
+                .map(ExecutionDeliveryView::from_view)
+                .transpose();
+        };
+        ExecutionDeliveryView::from_facts(
+            execution,
+            status,
+            self.restore_definition(&definition_hash, &row)?,
+            Self::optional_json(&row, "deployment")?,
+            &Self::optional_json::<Vec<Incident>>(&row, "incidents")?.unwrap_or_default(),
+        )
+        .map(Some)
+    }
+
+    /// Locks the execution of a claim and returns whether its node or invocation can still run.
+    ///
+    /// The facts come from a subquery in the select list, not from a joined function. When this
+    /// statement waits for another transaction, PostgreSQL evaluates the select list again for the
+    /// row version that it locks, but it would keep the joined rows of the version it saw first.
+    pub(crate) async fn lock_claimable_on(
+        connection: &mut PgConnection,
+        request: &NodeClaimRequest,
+    ) -> Result<bool, CoreError> {
+        let facts = sqlx::query_scalar::<_, Json<Value>>(
+            "SELECT (
+                 SELECT jsonb_build_object(
+                     'node', facts.nodes -> $3,
+                     'pending', facts.pending_invocations)
+                 FROM jsonb_to_record(executions.view_json)
+                     AS facts(nodes JSONB, pending_invocations JSONB))
+             FROM flektor_executions AS executions
+             WHERE executions.execution_id = $1 AND executions.run_id = $2
+             FOR UPDATE",
+        )
+        .bind(request.execution.execution_id.as_str())
+        .bind(request.execution.run_id.as_str())
+        .bind(&request.node)
+        .fetch_optional(connection)
+        .await
+        .map_err(Self::core_sqlx)?;
+        let Some(Json(facts)) = facts else {
+            return Ok(false);
+        };
+        let facts: ClaimFacts = Self::decode(facts)?;
+        Ok(facts
+            .node
+            .is_some_and(|node| matches!(node.status, NodeStatus::Pending | NodeStatus::Running))
+            || facts.pending.is_some_and(|pending| {
+                pending
+                    .values()
+                    .any(|invocation_id| invocation_id == &request.invocation_id)
+            }))
+    }
+
+    /// Decodes a nullable JSONB column. SQL `NULL` and JSON `null` both mean that it is absent.
+    fn optional_json<T: DeserializeOwned>(
+        row: &PgRow,
+        column: &str,
+    ) -> Result<Option<T>, CoreError> {
+        row.try_get::<Option<Json<Value>>, _>(column)
+            .map_err(Self::core_sqlx)?
+            .map_or(Ok(None), |Json(value)| Self::decode(value))
+    }
+
     /// Restores a view from its `view_json` and `definition_json` columns. The definition is
     /// shared through the parsed-definition cache when its stored bytes are unchanged.
     pub(crate) fn restore_row(&self, row: &PgRow) -> Result<ExecutionView, CoreError> {
@@ -232,17 +340,22 @@ impl PostgresStorage {
             .0;
         validate_node_statuses(&view)?;
         let mut view: ExecutionView = Self::decode(view)?;
-        view.definition = self.definitions.resolve(
-            &view.definition_hash,
-            Self::definition_bytes(row)?,
-            |bytes| {
+        view.definition = self.restore_definition(&view.definition_hash, row)?;
+        Ok(view)
+    }
+
+    fn restore_definition(
+        &self,
+        hash: &DefinitionHash,
+        row: &PgRow,
+    ) -> Result<Arc<WorkflowDocument>, CoreError> {
+        self.definitions
+            .resolve(hash, Self::definition_bytes(row)?, |bytes| {
                 Self::decode::<WorkflowDocument>(
                     serde_json::from_slice(bytes)
                         .map_err(|_| CoreError::StorageFailure(StorageFailureKind::Permanent))?,
                 )
-            },
-        )?;
-        Ok(view)
+            })
     }
 
     /// Returns the JSON text of `definition_json`, without the JSONB version byte of the binary

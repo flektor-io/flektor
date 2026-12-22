@@ -897,31 +897,7 @@ impl ExecutionView {
 
     /// Validates that persisted incidents belong to this execution and are unique.
     pub fn validate_incidents(&self) -> Result<(), CoreError> {
-        let mut keys = BTreeSet::new();
-        let mut ids = BTreeSet::new();
-        for incident in &self.incidents {
-            incident
-                .validate()
-                .map_err(|error| CoreError::InvalidCommand {
-                    reason: error.into(),
-                })?;
-            if incident.execution_id.as_str() != self.execution.execution_id.as_ref() {
-                return Err(CoreError::InvalidCommand {
-                    reason: "incident execution_id does not match the snapshot".into(),
-                });
-            }
-            if !keys.insert(incident.key()) {
-                return Err(CoreError::InvalidCommand {
-                    reason: "duplicate incident key in the snapshot".into(),
-                });
-            }
-            if !ids.insert(incident.incident_id) {
-                return Err(CoreError::InvalidCommand {
-                    reason: "duplicate incident id in the snapshot".into(),
-                });
-            }
-        }
-        Ok(())
+        Incident::validate_all(&self.incidents, &self.execution)
     }
 
     /// Returns each node's output keyed by its node identifier.

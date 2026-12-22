@@ -5,7 +5,7 @@ use crate::domain::deployment::RolloutDecision;
 use crate::domain::entity::{EntityRegistrationDecision, EntityRegistryRecord};
 use crate::domain::error::CoreError;
 use crate::domain::state::{
-    ExecutionView, NodeClaim, PendingGate, RetentionMarks, SafePoint, StateKeys,
+    ExecutionView, Incident, NodeClaim, PendingGate, RetentionMarks, SafePoint, StateKeys,
 };
 use crate::domain::workflow::{
     RegistrationDecision, SourceBindingRecord, SourceBindingRef, SourceBindingStatus,
@@ -593,6 +593,23 @@ impl ExecutionDeliveryView {
             status: view.status,
             definition: Arc::clone(&view.definition),
             deployment: view.pins.deployment.clone(),
+        })
+    }
+
+    /// Builds the delivery facts of `execution` from a store that read only these fields, with the
+    /// same incident validation as [`ExecutionDeliveryView::from_view`].
+    pub fn from_facts(
+        execution: &ExecutionRef,
+        status: WorkflowStatus,
+        definition: Arc<WorkflowDocument>,
+        deployment: Option<RolloutDecision>,
+        incidents: &[Incident],
+    ) -> Result<Self, CoreError> {
+        Incident::validate_all(incidents, execution)?;
+        Ok(Self {
+            status,
+            definition,
+            deployment,
         })
     }
 }

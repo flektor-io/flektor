@@ -14,6 +14,8 @@ mod postgres_archive;
 mod postgres_blob_refs;
 #[path = "postgres/postgres_conformance.rs"]
 mod postgres_conformance;
+#[path = "postgres/postgres_delivery_view.rs"]
+mod postgres_delivery_view;
 #[path = "postgres/postgres_delta_chain.rs"]
 mod postgres_delta_chain;
 #[path = "postgres/postgres_entities.rs"]
