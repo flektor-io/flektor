@@ -323,3 +323,55 @@ async fn concurrent_dispatchers_hand_off_each_wake_once_with_the_scope_of_its_ex
     assert_eq!(status(future).await, "pending");
     assert_eq!(status(broken).await, "cancelled");
 }
+
+#[tokio::test]
+async fn a_due_wake_waits_until_the_step_that_stored_it_has_been_suspended() {
+    // Arrange
+    let Some((_container, dsn)) = start_database().await else {
+        return;
+    };
+    let storage = connect(&dsn).await;
+    let scheduler = PostgresScheduler::new(storage.clone());
+    let execution = ExecutionRef::new("short", "run-0").expect("execution");
+    insert_execution(&storage, &execution, 1).await;
+    let past = chrono::Duration::seconds(-1);
+    for (node, claim_ends_in) in [("running", "1 minute"), ("abandoned", "-1 minute")] {
+        store_wake(&scheduler, &execution, node, past).await;
+        sqlx::query(
+            "INSERT INTO flektor_node_claims
+             (execution_id, run_id, invocation_id, node, generation, owner_id, fencing_token,
+              expires_at)
+             VALUES ('short', 'run-0', 'invocation-' || $1, $1, 1, 'worker', 1,
+                     now() + $2::text::interval)",
+        )
+        .bind(node)
+        .bind(claim_ends_in)
+        .execute(storage.pool())
+        .await
+        .expect("claim step");
+    }
+    let resumed = || async {
+        sqlx::query_scalar::<_, String>(
+            "SELECT node_id FROM flektor_durable_schedules
+             WHERE status = 'fired' ORDER BY node_id",
+        )
+        .fetch_all(storage.pool())
+        .await
+        .expect("read resumed steps")
+    };
+
+    // Act
+    let while_running = scheduler.dispatch_due(10).await.expect("dispatch wakes");
+    let resumed_while_running = resumed().await;
+    sqlx::query("DELETE FROM flektor_node_claims WHERE node = 'running'")
+        .execute(storage.pool())
+        .await
+        .expect("release claim");
+    let once_suspended = scheduler.dispatch_due(10).await.expect("dispatch wakes");
+
+    // Assert
+    assert_eq!(while_running, 1);
+    assert_eq!(resumed_while_running, ["abandoned"]);
+    assert_eq!(once_suspended, 1);
+    assert_eq!(resumed().await, ["abandoned", "running"]);
+}

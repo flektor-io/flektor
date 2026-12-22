@@ -70,6 +70,10 @@ impl PostgresScheduler {
     ///
     /// One transaction marks each wake as fired and stores its job, so a crash neither loses a wake
     /// nor delivers it twice. Other dispatchers skip the rows that this one holds.
+    ///
+    /// A step stores its wake before it commits its suspension, and holds its claim until then. The
+    /// engine drops a wake for a step that is not suspended yet, so a due wake stays stored while
+    /// that claim is live.
     pub async fn dispatch_due(&self, limit: usize) -> Result<usize, CoreError> {
         if limit == 0 || limit > MAX_DUE_SCHEDULE_BATCH {
             return Err(CoreError::InvalidCommand {
@@ -97,6 +101,12 @@ impl PostgresScheduler {
              WHERE schedules.next_fire_at <= $1
                AND (schedules.status = 'pending'
                  OR (schedules.status = 'leased' AND schedules.lease_expires_at <= $1))
+               AND NOT EXISTS (
+                 SELECT 1 FROM flektor_node_claims AS claims
+                 WHERE claims.execution_id = schedules.execution_id
+                   AND claims.run_id = schedules.run_id
+                   AND claims.invocation_id = schedules.invocation_id
+                   AND claims.expires_at > $1)
              ORDER BY schedules.next_fire_at, schedules.schedule_id
              LIMIT $2
              FOR UPDATE OF schedules SKIP LOCKED",
@@ -504,7 +514,7 @@ impl PostgresScheduleDispatcher {
             return Ok(pause.min(SCHEDULE_POLL_INTERVAL));
         }
         let read = scheduler.dispatch_due(SCHEDULE_DISPATCH_BATCH).await?;
-        // Nothing to read means that another dispatcher holds the due rows.
+        // Nothing to read means that another dispatcher or a step that still runs holds the wakes.
         Ok(if read == 0 {
             SCHEDULE_CONTENTION_PAUSE
         } else {
