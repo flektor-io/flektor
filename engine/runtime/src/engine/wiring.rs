@@ -1673,6 +1673,7 @@ impl Engine {
                 lease: Arc::default(),
                 drain_started: Arc::new(AsyncMutex::new(None)),
                 start: Arc::new(AsyncMutex::new(())),
+                lease_change: Arc::new(AsyncMutex::new(())),
                 heartbeat_started: Arc::new(AtomicBool::new(false)),
                 stop: CancellationToken::new(),
             },

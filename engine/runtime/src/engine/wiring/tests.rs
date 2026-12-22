@@ -3,6 +3,9 @@
     reason = "Ignored benchmark tests read their documented tuning environment variables."
 )]
 
+use crate::adapters::engine_membership::InMemoryEngineMembership;
+use crate::clock::SystemClock;
+use crate::contracts::ports::EngineMembershipConfig;
 use futures::future::join_all as FutureJoinAll;
 use futures::stream::iter as StreamIter;
 use std::env;
@@ -12,6 +15,7 @@ use std::slice::from_ref as SliceFromRef;
 use std::sync::Mutex as SyncMutex;
 use std::time::Duration as TimeDuration;
 use std::time::Instant as TimeInstant;
+use tokio::sync::Notify;
 use tokio::sync::RwLock as SyncRwLock;
 use tokio::task::yield_now as TaskYieldNow;
 
@@ -245,6 +249,75 @@ impl EngineMembershipPort for UnavailableEngineMembership {
         _limit: usize,
     ) -> Result<Vec<ExpiredEngineLease>, EngineMembershipError> {
         Err(EngineMembershipError::Unavailable)
+    }
+}
+
+/// Applies heartbeats at once and returns their answer only when the test allows it.
+struct LateHeartbeatMembership {
+    inner: InMemoryEngineMembership,
+    applied: Notify,
+    answer: Notify,
+}
+
+#[async_trait::async_trait]
+impl EngineMembershipPort for LateHeartbeatMembership {
+    async fn register(
+        &self,
+        context: &NodeContext,
+        registration: EngineRegistration,
+    ) -> Result<EngineLease, EngineMembershipError> {
+        self.inner.register(context, registration).await
+    }
+
+    async fn activate(
+        &self,
+        context: &NodeContext,
+        activation: EngineActivation,
+    ) -> Result<EngineLease, EngineMembershipError> {
+        self.inner.activate(context, activation).await
+    }
+
+    async fn heartbeat(
+        &self,
+        context: &NodeContext,
+        heartbeat: EngineHeartbeat,
+    ) -> Result<EngineLease, EngineMembershipError> {
+        let lease = self.inner.heartbeat(context, heartbeat).await;
+        self.applied.notify_one();
+        self.answer.notified().await;
+        lease
+    }
+
+    async fn begin_drain(
+        &self,
+        context: &NodeContext,
+        request: EngineDrainRequest,
+    ) -> Result<EngineLease, EngineMembershipError> {
+        self.inner.begin_drain(context, request).await
+    }
+
+    async fn terminate(
+        &self,
+        context: &NodeContext,
+        termination: EngineTermination,
+    ) -> Result<EngineLease, EngineMembershipError> {
+        self.inner.terminate(context, termination).await
+    }
+
+    async fn list(
+        &self,
+        context: &NodeContext,
+        query: EngineMembershipQuery,
+    ) -> Result<Vec<EngineDescriptor>, EngineMembershipError> {
+        self.inner.list(context, query).await
+    }
+
+    async fn recover_stale(
+        &self,
+        context: &NodeContext,
+        limit: usize,
+    ) -> Result<Vec<ExpiredEngineLease>, EngineMembershipError> {
+        self.inner.recover_stale(context, limit).await
     }
 }
 
@@ -5159,6 +5232,57 @@ async fn unavailable_membership_authority_fails_engine_start_closed() {
     assert!(
         matches!(error, CoreError::Store { reason: message } if message == "engine membership: <redacted>")
     );
+}
+
+#[tokio::test]
+async fn shutdown_waits_for_a_heartbeat_that_already_changed_the_membership_revision() {
+    // Arrange
+    let queue = VolatileJobQueue::new(1);
+    let mut ports = RuntimePorts::default();
+    let membership = Arc::new(LateHeartbeatMembership {
+        inner: InMemoryEngineMembership::new(
+            Arc::new(SystemClock),
+            EngineMembershipConfig::default(),
+        )
+        .expect("membership"),
+        applied: Notify::new(),
+        answer: Notify::new(),
+    });
+    let port: Arc<dyn EngineMembershipPort> = membership.clone();
+    ports.insert_connector::<EngineMembershipConnectorKey>(port);
+    let engine = Engine::new(Options {
+        store: VolatileExecutionStore::new(Some(queue.clone())),
+        queue,
+        registry: Arc::new(BuiltinOperators::with_builtins().unwrap()),
+        cache: None,
+        clock: None,
+        id_gen: None,
+        ports,
+        claim_lease: Duration::from_secs(30),
+        owner_id: "late-heartbeat".into(),
+        planner: Default::default(),
+    })
+    .unwrap();
+    let context = NodeContext::new();
+    engine
+        .ensure_membership(&context)
+        .await
+        .expect("active membership");
+    membership.applied.notified().await;
+
+    // Act
+    let shutdown = async {
+        engine.begin_membership_drain(&context, None).await?;
+        engine.terminate_membership(&context).await
+    };
+    let answer = async {
+        TaskYieldNow().await;
+        membership.answer.notify_one();
+    };
+    let (outcome, ()) = tokio::join!(shutdown, answer);
+
+    // Assert
+    outcome.expect("the late answer must not fail the shutdown");
 }
 
 #[tokio::test]

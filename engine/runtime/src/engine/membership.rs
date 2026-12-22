@@ -140,6 +140,9 @@ pub(super) struct EngineMembership {
     pub(super) lease: Arc<MembershipLease>,
     pub(super) drain_started: Arc<AsyncMutex<Option<Instant>>>,
     pub(super) start: Arc<AsyncMutex<()>>,
+    /// Held while the lease changes at the authority. Each change bumps the revision that a drain
+    /// or a termination must name, so one that overlapped a heartbeat would be rejected.
+    pub(super) lease_change: Arc<AsyncMutex<()>>,
     pub(super) heartbeat_started: Arc<AtomicBool>,
     pub(super) stop: CancellationToken,
 }
@@ -410,6 +413,7 @@ impl Engine {
         let started = self.membership.heartbeat_started.clone();
         let membership_safety_margin_percent = self.membership.safety_margin_percent;
         let stop = self.membership.stop.clone();
+        let lease_change = Arc::clone(&self.membership.lease_change);
         let active_claims = self.active_claims.clone();
         let claim_capacity = 1u32;
         let cancellation = context.cancellation.clone();
@@ -428,6 +432,10 @@ impl Engine {
                             break;
                         }
                         let in_flight = active_claims.len().unwrap_or_default() as u32;
+                        let _change = lease_change.lock().await;
+                        if stop.is_cancelled() {
+                            break;
+                        }
                         let request_started = Instant::now();
                         let result = port.heartbeat(
                             &heartbeat_context,
@@ -491,6 +499,7 @@ impl Engine {
         let Some(port) = self.membership.port.as_ref() else {
             return Ok(());
         };
+        let _change = self.membership.lease_change.lock().await;
         let lease = self
             .membership
             .lease
@@ -540,6 +549,7 @@ impl Engine {
             return Ok(());
         };
         self.membership.stop.cancel();
+        let _change = self.membership.lease_change.lock().await;
         let lease = self
             .membership
             .lease
