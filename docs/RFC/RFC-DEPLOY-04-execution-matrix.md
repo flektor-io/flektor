@@ -55,3 +55,23 @@ reference and any command or availability claim against the selected revision.
 Start with [repository instructions](../../AGENTS.md) and [validation commands](../../scripts/README.md).
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record
+
+2026-12-22, source revision `2050c659c590f252d2b1b79e299f3fa404afaade`: the
+[production guide](../guides/production.md#choose-an-execution-profile) now compares managed
+stateless and PostgreSQL Hosts, process isolation, remote sessions, and the host-free kernel. It
+links the SDK defaults, storage composition, service-dependent recovery fixtures, target inventory,
+and rejection paths. The guide describes the Host-local result reservation and distinguishes the
+existing cross-Host execution test from a cross-replica subscription claim. No runtime default,
+protocol, or configuration contract changed; revert the guide change to roll it back.
+
+The documentation lane passed with 11 compiled snippets, one explicitly ignored snippet, and five
+doctests. With the `runtime` feature, the focused SDK tests for incomplete in-process durable
+adapters and invalid durability options each passed one test. The PostgreSQL service fixtures and
+cross-replica result subscription behavior remain pending operational evidence. Docker was
+unavailable in the local environment. The stable run passed the architecture and contract ownership
+checks and 21 configuration tests, then stopped at the first-party license check because this
+Windows checkout has a CRLF root license and an LF SDK copy. The guide's test references identify repository coverage,
+not a claim that those tests were executed locally. Adoption remains partial until the required
+validation and evidence are complete.
