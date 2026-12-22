@@ -601,7 +601,7 @@ async fn a_cas_retry_reuses_the_same_transition_timestamp() {
             observed.push(current.metadata.now);
             clock.set(later_now);
             current.revision += 1;
-            current.timeline.push(Default::default());
+            current.timeline_mut().push(Default::default());
             async move {
                 Ok(TxnOutcome::commit(TxnMutation {
                     expected_revision: current.revision - 1,
@@ -732,7 +732,7 @@ fn keys_only_hydration_rejects_a_referenced_blob_without_fetching() {
         "nodes": {}
     });
     let mut view: ExecutionView = serde_json::from_value(raw_view.take()).expect("keys-only view");
-    view.nodes.insert(
+    view.nodes_mut().insert(
         "upstream".into(),
         NodeState {
             name: "upstream".into(),
@@ -916,7 +916,7 @@ fn artifact_refs_in_snapshot_discovers_only_valid_nested_references() {
         "nodes": {}
     }))
     .expect("snapshot");
-    snapshot.nodes.insert(
+    snapshot.nodes_mut().insert(
         "producer".into(),
         NodeState {
             output: JsonMap::from_iter([("artifact".into(), json!({"nested": reference}))]).into(),
@@ -2130,7 +2130,7 @@ async fn cancellation_unwinds_the_saga_once_before_running_cancel_hooks() {
     let now = view.metadata.now.expect("transition time");
     let mut saga = SagaStack::default();
     saga.push("start".into(), "undo".into(), now);
-    view.nodes.insert(
+    view.nodes_mut().insert(
         "start".into(),
         NodeState {
             name: "start".into(),
@@ -2139,7 +2139,7 @@ async fn cancellation_unwinds_the_saga_once_before_running_cancel_hooks() {
             ..NodeState::default()
         },
     );
-    view.nodes.insert(
+    view.nodes_mut().insert(
         "undo".into(),
         NodeState {
             name: "undo".into(),
@@ -2727,7 +2727,7 @@ async fn engine_blob_offload_and_materialization_round_trip_node_outputs() {
         "nodes": {}
     }))
     .expect("snapshot");
-    snapshot.nodes.insert(
+    snapshot.nodes_mut().insert(
         "mapping".into(),
         NodeState {
             name: "mapping".into(),
@@ -4906,7 +4906,7 @@ async fn wiring_guards_reject_invalid_pins_profiles_and_blob_provider_states() {
         schema_version: 1,
     };
     let mut blob_view = valid.clone();
-    blob_view.nodes.insert(
+    blob_view.nodes_mut().insert(
         "mapping".into(),
         NodeState {
             name: "mapping".into(),
@@ -5707,7 +5707,7 @@ async fn terminal_defer_persists_a_receipt_and_starts_one_child() {
             current.status = WorkflowStatus::Succeeded;
             current.finished_at = Some(finished_at);
             current.revision += 1;
-            current.timeline.push(TimelineEntry {
+            current.timeline_mut().push(TimelineEntry {
                 kind: EventKind::WorkflowFinished,
                 at: finished_at,
                 ..super::TimelineEntry::default()

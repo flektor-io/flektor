@@ -3309,7 +3309,7 @@ impl ExecutionRetentionStore for PostgresStorage {
         let mut snapshots_removed = 0;
         let mut receipts_removed = external_execution_receipts_removed;
         if matches!(scope, PurgeScope::ResultAndJournal) {
-            view.nodes.clear();
+            view.nodes_mut().clear();
             view.variables.clear();
             Arc::make_mut(&mut view.event).clear();
             Arc::make_mut(&mut view.context).clear();

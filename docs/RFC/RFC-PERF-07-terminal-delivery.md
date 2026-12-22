@@ -1,6 +1,6 @@
 # RFC PERF-07 · Avoid repeated terminal resolution and retention scans
 
-**Proposed · Embedded Host · Result delivery and bounded history**
+**Implemented; performance measurements pending · Embedded Host**
 
 ## Branches to measure
 
@@ -98,3 +98,28 @@ about 90 % with 512, before and after this change.
 
 A leftover profiling process used about half of one of the 18 cores during the B39 runs above. It
 affected both versions of each pair; the runs in this section followed its removal.
+
+## Implementation record
+
+For audited success, completion and short-circuit responses, the monitor now resolves terminal
+output once, serializes the response bytes from it, computes the canonical audit digest from
+the same map, and drops the map before awaiting the audit connector. Error and other terminal
+statuses retain the existing digest attempt. The no-audit response path does not pay for
+canonical digest serialization.
+
+`cargo test --locked -p flektor-host --features protocol,testing --lib
+audited_terminal_response_reuses_output_without_changing_its_digest -- --nocapture` passed,
+1 test. The test compares response JSON and digest against the prior independent-resolution
+helpers. Resolver-call counting and a large-output latency benchmark have not been added. Part
+B's retention store now keeps indexes by generation, key and expiry. The retained key is shared
+between the generation and key indexes so the index does not duplicate its string storage.
+Retain removes expired
+generations from the deadline index, sorts that expired subset by admission generation before
+returning keys, removes a renewal in O(log R), and evicts the earliest live generation at
+capacity. Expiry lookup verifies key, generation and deadline through the indexes.
+
+`cargo test --locked -p flektor-host --features protocol,testing --lib terminal_retention::tests
+-- --nocapture` passed, 5 tests covering expiry, replacement, stale leases, admission-order
+eviction and capacity. Resolver-call counting and the capacity/renewal latency and memory
+benchmark matrix have not been run, so the implementation has semantic evidence but no
+quantified performance claim.

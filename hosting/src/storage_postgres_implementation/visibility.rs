@@ -1999,7 +1999,7 @@ mod tests {
         view.status = WorkflowStatus::Failed;
         let earlier_finish = Utc::now();
         let later_finish = earlier_finish + chrono::Duration::seconds(1);
-        view.nodes.insert(
+        view.nodes_mut().insert(
             "z-earlier".into(),
             NodeState {
                 name: "recovery provider".into(),
@@ -2008,7 +2008,7 @@ mod tests {
                 ..NodeState::default()
             },
         );
-        view.nodes.insert(
+        view.nodes_mut().insert(
             "a-later".into(),
             NodeState {
                 name: "recovery provider".into(),
@@ -2030,7 +2030,7 @@ mod tests {
         // Arrange
         let mut view = execution_view();
         view.status = WorkflowStatus::Failed;
-        view.nodes.insert(
+        view.nodes_mut().insert(
             "node-state".into(),
             NodeState {
                 name: "recovery provider".into(),
@@ -2039,7 +2039,7 @@ mod tests {
                 ..NodeState::default()
             },
         );
-        view.timeline.push(TimelineEntry {
+        view.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeFailedTerminal,
             node_id: "timeline-terminal".into(),
             ..TimelineEntry::default()

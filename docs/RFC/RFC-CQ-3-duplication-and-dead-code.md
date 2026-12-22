@@ -309,9 +309,10 @@ and commit order remain unchanged.
 Validation: `cargo check --locked -p flektor-host --features "protocol plugin-manager postgres"
 --lib` and Clippy for the same package and features with `--all-targets` passed. The Host library
 suite ran 654 tests: 653 passed and one pre-existing embedded remote-content projection test failed
-in `embedded_host_tests.rs` with `remote content is invalid`. The Postgres service integration suite
-could not run because the Docker daemon was unavailable. Formatting, `git diff --check`, and the
-documentation language and link checks passed.
+in `embedded_host_tests.rs` with `remote content is invalid`. After Docker became available,
+`cargo test --locked -p flektor-host --features "protocol plugin-manager postgres" --test postgres
+-- --test-threads=1` passed 71 tests with 3 ignored and no failures. Formatting, `git diff --check`,
+and the documentation language and link checks passed.
 
 ### WP6 — visibility scope validation
 

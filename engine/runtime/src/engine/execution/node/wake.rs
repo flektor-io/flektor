@@ -96,7 +96,7 @@ fn apply_post_gate(
                     rejection = Some(PostGateRejection::Compensate { step: config.step });
                 }
                 RejectPolicy::Skip => {
-                    let node = current.nodes.get_mut(&config.step).ok_or_else(|| {
+                    let node = current.nodes_mut().get_mut(&config.step).ok_or_else(|| {
                         CoreError::InvalidCommand {
                             reason: format!("held post-gate step {:?} is missing", config.step),
                         }
@@ -582,21 +582,21 @@ impl Engine {
             skip_reason,
         } = plan;
         let mut final_snapshot = current.clone();
-        final_snapshot.timeline.push(TimelineEntry {
+        final_snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::WaitWoken,
             node_id: job.node.id.to_string(),
             at: finished_at,
             ..TimelineEntry::default()
         });
         if let Some(kind) = human_task_event {
-            final_snapshot.timeline.push(TimelineEntry {
+            final_snapshot.timeline_mut().push(TimelineEntry {
                 kind,
                 node_id: job.node.id.to_string(),
                 at: finished_at,
                 ..TimelineEntry::default()
             });
         }
-        final_snapshot.timeline.extend(timeline_delta);
+        final_snapshot.timeline_mut().extend(timeline_delta);
         append_control_failures(&mut final_snapshot, &control_failures, finished_at);
         append_wake_failure(
             &mut final_snapshot,
@@ -606,7 +606,7 @@ impl Engine {
             finished_at,
         );
         append_node_starts(
-            &mut final_snapshot.timeline,
+            final_snapshot.timeline_mut(),
             &ready,
             finished_at,
             next_batch_index(&current.timeline),
@@ -622,7 +622,7 @@ impl Engine {
             "claims".into(),
             clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
         );
-        final_snapshot.nodes.insert(
+        final_snapshot.nodes_mut().insert(
             job.node.id.to_string(),
             NodeState {
                 name: job.node.id.to_string(),
@@ -652,7 +652,7 @@ impl Engine {
             },
         );
         if let Some(PostGateRejection::Skip { step }) = &rejection
-            && let Some(node) = final_snapshot.nodes.get_mut(step)
+            && let Some(node) = final_snapshot.nodes_mut().get_mut(step)
         {
             node.status = NodeStatus::Skipped;
             node.output = JsonMap::new().into();
@@ -661,7 +661,7 @@ impl Engine {
             node.finished_at = finished_at;
         }
         if let Some(PostGateRejection::Compensate { step }) = &rejection
-            && let Some(node) = final_snapshot.nodes.get_mut(step)
+            && let Some(node) = final_snapshot.nodes_mut().get_mut(step)
         {
             node.status = NodeStatus::Compensating;
             node.held_output = None;
@@ -670,7 +670,7 @@ impl Engine {
         for scheduled in &ready {
             let name = scheduled.spec.id.clone();
             let node = final_snapshot
-                .nodes
+                .nodes_mut()
                 .entry(name.clone())
                 .or_insert_with(|| NodeState {
                     name,
@@ -770,7 +770,7 @@ impl Engine {
                         .map(|entry| entry.registration.clone());
                     subscriptions.settle(&job.node.id, SubscriptionState::Resolved);
                     put_subscriptions(&mut next.state, &subscriptions);
-                    next.nodes
+                    next.nodes_mut()
                         .entry(job.node.id.to_string())
                         .and_modify(|node| {
                             node.status = NodeStatus::Running;
@@ -783,13 +783,13 @@ impl Engine {
                             finished_at: now,
                             ..NodeState::default()
                         });
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::WaitWoken,
                         node_id: job.node.id.to_string(),
                         at: now,
                         ..TimelineEntry::default()
                     });
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::NodeStarted,
                         node_id: job.node.id.to_string(),
                         at: now,

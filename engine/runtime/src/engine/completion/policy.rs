@@ -208,7 +208,7 @@ fn push_terminal_timeline(
 ) {
     snapshot.finished_at = Some(at);
     snapshot.termination_error = desired_error.map(str::to_string);
-    snapshot.timeline.push(TimelineEntry {
+    snapshot.timeline_mut().push(TimelineEntry {
         kind: match next_status {
             WorkflowStatus::Cancelled => EventKind::ExecutionCancelled,
             WorkflowStatus::Failed => EventKind::ExecutionTerminated,
@@ -368,7 +368,7 @@ fn append_hook_timeline(
                 .find_map(|entry| entry.attribution.as_ref().map(|item| item.id.clone())),
         )
     });
-    snapshot.timeline.push(TimelineEntry {
+    snapshot.timeline_mut().push(TimelineEntry {
         kind: EventKind::NodeFinished,
         node_id: hook_node_id(moment, &node.id),
         at,
@@ -431,7 +431,7 @@ impl Engine {
         ctx.next.state = StateKeys::state_map_preserving(&ctx.next.state, &statuses).into();
         apply_node_statuses(ctx.next, &statuses);
         for skipped in initial_skips {
-            ctx.next.nodes.insert(
+            ctx.next.nodes_mut().insert(
                 skipped.name.clone(),
                 NodeState {
                     name: skipped.name.clone(),
@@ -440,7 +440,7 @@ impl Engine {
                     ..NodeState::default()
                 },
             );
-            ctx.next.timeline.push(TimelineEntry {
+            ctx.next.timeline_mut().push(TimelineEntry {
                 kind: EventKind::NodeSkipped,
                 node_id: skipped.name,
                 at: ctx.now,
@@ -449,7 +449,7 @@ impl Engine {
             });
         }
         let batch_index = next_batch_index(&ctx.next.timeline);
-        append_node_starts(&mut ctx.next.timeline, &initial, ctx.now, batch_index);
+        append_node_starts(ctx.next.timeline_mut(), &initial, ctx.now, batch_index);
         clear_lifecycle_status_keys(&mut ctx.next.state);
         let mut next_status = WorkflowStatus::Running;
         if jobs.is_empty() {
@@ -1598,14 +1598,14 @@ impl Engine {
                     next.pending_invocations
                         .insert(name.clone(), invocation_id.clone());
                 }
-                next.timeline.push(TimelineEntry {
+                next.timeline_mut().push(TimelineEntry {
                     kind: EventKind::NodeCompensating,
                     node_id: step,
                     at,
                     ..TimelineEntry::default()
                 });
                 append_node_starts(
-                    &mut next.timeline,
+                    next.timeline_mut(),
                     SliceFromRef(&scheduled),
                     at,
                     next_batch_index(&current.timeline),

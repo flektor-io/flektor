@@ -74,7 +74,7 @@ impl Engine {
                     subs.settle(&job.node.id, SubscriptionState::Resolved);
                     put_subscriptions(&mut next.state, &subs);
                     let at = transition_now;
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::WaitWoken,
                         node_id: job.node.id.to_string(),
                         at,
@@ -85,14 +85,14 @@ impl Engine {
                         }),
                         ..TimelineEntry::default()
                     });
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::NodeStarted,
                         node_id: job.node.id.to_string(),
                         at,
                         scheduling_batch_index: next_batch_index(&current.timeline),
                         ..TimelineEntry::default()
                     });
-                    next.nodes
+                    next.nodes_mut()
                         .entry(job.node.id.to_string())
                         .and_modify(|node| {
                             node.status = NodeStatus::Running;
@@ -217,7 +217,7 @@ impl Engine {
                         .map(|entry| entry.registration.clone());
                     subs.settle(&job.node.id, SubscriptionState::Resolved);
                     put_subscriptions(&mut next.state, &subs);
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::WaitWoken,
                         node_id: job.node.id.to_string(),
                         at: transition_now,
@@ -226,7 +226,7 @@ impl Engine {
                     });
                     let expression_function_results =
                         recorded_expression_function_results(&current.timeline, &job.node.id);
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::NodeStarted,
                         node_id: job.node.id.to_string(),
                         at: transition_now,
@@ -234,7 +234,7 @@ impl Engine {
                         expression_function_results,
                         ..TimelineEntry::default()
                     });
-                    if let Some(node) = next.nodes.get_mut(job.node.id.as_ref()) {
+                    if let Some(node) = next.nodes_mut().get_mut(job.node.id.as_ref()) {
                         node.status = NodeStatus::Running;
                         node.finished_at = transition_now;
                         if reset_attempt {

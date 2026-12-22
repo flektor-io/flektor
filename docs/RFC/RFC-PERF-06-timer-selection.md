@@ -1,6 +1,6 @@
 # RFC PERF-06 · Limit sorting during volatile timer bursts
 
-**Proposed · Runtime volatile queue · Scheduled work only**
+**Implemented; latency evidence pending · Runtime volatile queue · Scheduled work only**
 
 ## Existing ordering
 
@@ -47,3 +47,20 @@ Use one execution with many timers and many executions with one timer, with limi
 read, comparisons, temporary bytes and lock duration separately from delivered jobs.
 Require improved small-batch burst latency with unchanged credits, capacity and starvation
 behavior. Reject any material slowdown in immediate-only or full-batch controls.
+
+## Implementation record
+
+After the age phase, the queue now retains at most the remaining batch size of due execution
+keys and due sequence numbers. For limits below 64 it uses a bounded max-heap and sorts the
+retained prefix; for larger limits it collects and sorts the full due set. Immediate jobs are
+merged with the retained scheduled prefix in arrival order. This preserves the first `L`
+eligible execution keys and each queue's first `L` eligible sequences while using O(L)
+temporary selection state for small batches. The existing age-first path is unchanged.
+
+`entries_examined` now counts all due timer keys scanned and due sequences considered, in
+addition to aged-ready candidates. A deterministic probe with 128 due executions and limit 1
+reports 129 candidates: the 128-key scan plus the one selected execution's timer scan.
+The 600-seed differential test (240 queue operations per seed) matches the pre-index reference;
+an additional 1/8/64/200-limit differential covers both 180 executions with one timer each and
+180 timers on one execution. Future-timer and queue-shape probes also pass. The heap cutoff of 64 is an implementation
+threshold without a dedicated before/after latency benchmark yet; no latency gain is claimed.

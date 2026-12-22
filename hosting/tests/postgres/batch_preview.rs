@@ -11,6 +11,7 @@ use flektor_host::storage_postgres_implementation::{
     TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
+use sqlx::query as SqlxQuery;
 use std::env::var as EnvVar;
 use std::process::Command as ProcessCommand;
 use testcontainers_modules::postgres::Postgres;
@@ -77,6 +78,7 @@ async fn batch_preview_store_persists_scope_revision_digest_expiry_and_pages() {
         .migrate()
         .await
         .expect("migrate PostgreSQL");
+    let pool = storage.pool().clone();
     let store = PostgresBatchPreviewStore::new(storage);
     let scope = ProductScope::new("batch-test", "orders", "prod").expect("scope");
     let expires_at = Utc::now() + Duration::minutes(5);
@@ -146,6 +148,18 @@ async fn batch_preview_store_persists_scope_revision_digest_expiry_and_pages() {
         })
         .await
         .expect("complete preview");
+    SqlxQuery(
+        "UPDATE flektor_batch_recovery_preview_items SET ordinal = 2
+         WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+           AND preview_id = $4 AND ordinal = 1",
+    )
+    .bind(&scope.organization_id)
+    .bind(&scope.project_id)
+    .bind(&scope.environment)
+    .bind(preview_id)
+    .execute(&pool)
+    .await
+    .expect("create a sparse ordinal fixture");
     let first_page = store
         .load_preview_page(&scope, preview_id, 0, 1, Utc::now())
         .await
@@ -154,6 +168,10 @@ async fn batch_preview_store_persists_scope_revision_digest_expiry_and_pages() {
         .load_preview_page(&scope, preview_id, 1, 1, Utc::now())
         .await
         .expect("load second page");
+    let beyond_sparse_rows = store
+        .load_preview_page(&scope, preview_id, 2, 1, Utc::now())
+        .await
+        .expect("load page beyond sparse rows");
     let expired = store
         .load_preview(&scope, preview_id, expires_at + Duration::seconds(1))
         .await
@@ -174,7 +192,15 @@ async fn batch_preview_store_persists_scope_revision_digest_expiry_and_pages() {
         first_page.summary.digest,
         format!("sha256:{}", "a".repeat(64))
     );
-    assert_eq!(first_page.summary.consistency, consistency);
+    assert_eq!(
+        first_page.summary.consistency.indexed_through,
+        consistency.indexed_through
+    );
+    assert_eq!(
+        first_page.summary.consistency.read_at.timestamp_micros(),
+        consistency.read_at.timestamp_micros()
+    );
+    assert_eq!(first_page.summary.consistency.lag_ms, consistency.lag_ms);
     assert_eq!(
         first_page.summary.by_plan_class.get("requires_transform"),
         Some(&1)
@@ -191,6 +217,8 @@ async fn batch_preview_store_persists_scope_revision_digest_expiry_and_pages() {
     assert_eq!(second_page.items[0].blocker_codes, ["active_lease"]);
     assert_eq!(second_page.items[0].unblocks_at, Some(unblocks_at));
     assert_eq!(second_page.next_offset, None);
+    assert!(beyond_sparse_rows.items.is_empty());
+    assert_eq!(beyond_sparse_rows.next_offset, None);
     assert_eq!(expired, None);
     assert_eq!(capacity, Err(BatchStoreError::Capacity));
 }

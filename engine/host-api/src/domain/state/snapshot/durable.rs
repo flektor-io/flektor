@@ -771,7 +771,7 @@ pub struct ExecutionView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retention: Option<RetentionMarks>,
     #[serde(default)]
-    pub timeline: Timeline,
+    pub timeline: Arc<Timeline>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeline_boundary: Option<TimelineBoundary>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -885,6 +885,16 @@ impl Serialize for ExecutionView {
 }
 
 impl ExecutionView {
+    /// Returns unique mutable access to node state, copying the map only when shared.
+    pub fn nodes_mut(&mut self) -> &mut BTreeMap<String, NodeState> {
+        &mut self.nodes
+    }
+
+    /// Returns unique mutable access to the timeline, copying it only when shared.
+    pub fn timeline_mut(&mut self) -> &mut Timeline {
+        Arc::make_mut(&mut self.timeline)
+    }
+
     /// Validates that persisted incidents belong to this execution and are unique.
     pub fn validate_incidents(&self) -> Result<(), CoreError> {
         let mut keys = BTreeSet::new();

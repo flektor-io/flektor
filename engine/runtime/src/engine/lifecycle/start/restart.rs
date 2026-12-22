@@ -684,18 +684,18 @@ impl Engine {
         let statuses = planner.statuses();
         state.state = StateKeys::state_map_preserving(&state.state, &statuses).into();
         apply_node_statuses(&mut state, &statuses);
-        for (name, node) in &mut state.nodes {
+        for (name, node) in state.nodes_mut().iter_mut() {
             if let Some(status) = statuses.get(name) {
                 node.status = *status;
             }
         }
 
-        state.timeline.push(TimelineEntry {
+        state.timeline_mut().push(TimelineEntry {
             kind: EventKind::ExecutionRestarted,
             at: restarted_at,
             ..Default::default()
         });
-        append_node_starts(&mut state.timeline, &scheduled, restarted_at, 0);
+        append_node_starts(state.timeline_mut(), &scheduled, restarted_at, 0);
         state.timeline_boundary = Some(TimelineBoundary::from_timeline(&state.timeline));
 
         let fingerprint = RequestFingerprint::of(

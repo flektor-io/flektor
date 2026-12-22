@@ -221,7 +221,7 @@ impl Engine {
                         STATE_CLAIMS.into(),
                         clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
                     );
-                    if let Some(node) = next.nodes.get_mut(&parent_node) {
+                    if let Some(node) = next.nodes_mut().get_mut(&parent_node) {
                         node.status = NodeStatus::Waiting;
                     }
                     next.control.stream_runs.insert(

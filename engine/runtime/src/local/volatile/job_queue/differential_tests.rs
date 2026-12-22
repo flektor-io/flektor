@@ -157,6 +157,48 @@ fn indexed_selection_matches_the_pre_index_algorithm_on_random_schedules() {
 }
 
 #[test]
+fn bounded_due_selection_matches_reference_for_small_and_large_batches() {
+    for limit in [1, 8, 64, 200] {
+        for shared_execution in [false, true] {
+            let mut models = Models::new();
+            let due_at = models.now + ChronoDuration::milliseconds(500);
+            for index in 0..180 {
+                let execution = if shared_execution { 0 } else { index };
+                let job = models.job(execution, false);
+                models.due.insert(job.transition_id.to_string(), due_at);
+                models.legacy.push(job.clone(), 0, models.now, Some(due_at));
+                models.indexed.push(job, 0, models.now, Some(due_at));
+            }
+            models.now += ChronoDuration::seconds(1);
+
+            let legacy =
+                models
+                    .legacy
+                    .select_due(limit, models.now, Duration::from_secs(1), &models.due);
+            let indexed = models
+                .indexed
+                .select_due(limit, models.now, Duration::from_secs(1));
+            let legacy_ids = legacy
+                .selected
+                .iter()
+                .map(|queued| queued.job.transition_id.to_string())
+                .collect::<Vec<_>>();
+            let indexed_ids = indexed
+                .selected
+                .iter()
+                .map(|queued| queued.job.transition_id.to_string())
+                .collect::<Vec<_>>();
+            for id in legacy_ids.iter() {
+                models.due.remove(id);
+            }
+
+            assert_eq!(indexed_ids, legacy_ids);
+            models.assert_same_state();
+        }
+    }
+}
+
+#[test]
 fn a_receive_does_not_examine_delayed_jobs_that_are_not_due() {
     // Arrange
     let mut models = Models::new();

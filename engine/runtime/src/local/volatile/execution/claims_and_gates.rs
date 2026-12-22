@@ -243,7 +243,7 @@ impl ExecutionClaimsAndGatesStore for VolatileExecutionStore {
                         view.revision =
                             i64::try_from(revision).map_err(|_| CoreError::ExecutionConflict)?;
                         StateKeys::put_pending_gate(&mut view.state, Some(&gate));
-                        view.timeline.push(TimelineEntry {
+                        view.timeline_mut().push(TimelineEntry {
                             kind: EventKind::PendingGateHeld,
                             node_id: "__flektor_pending_gate".into(),
                             at: request.now,
@@ -348,7 +348,7 @@ impl ExecutionClaimsAndGatesStore for VolatileExecutionStore {
                 view.revision =
                     i64::try_from(revision).map_err(|_| CoreError::ExecutionConflict)?;
                 StateKeys::put_pending_gate(&mut view.state, Some(&gate));
-                view.timeline.push(TimelineEntry {
+                view.timeline_mut().push(TimelineEntry {
                     kind: EventKind::PendingGateReleased,
                     node_id: "__flektor_pending_gate".into(),
                     at: request.now,

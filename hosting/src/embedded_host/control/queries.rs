@@ -1012,12 +1012,14 @@ mod runtime_read_lock_tests {
 
     fn execution_event(execution: &ExecutionRef, view: &ExecutionView) -> ExecutionEvent {
         let mut after = view.clone();
-        after.timeline = vec![TimelineEntry {
-            kind: EventKind::NodeStarted,
-            node_id: "selected".into(),
-            ..TimelineEntry::default()
-        }]
-        .into();
+        after.timeline = Arc::new(
+            vec![TimelineEntry {
+                kind: EventKind::NodeStarted,
+                node_id: "selected".into(),
+                ..TimelineEntry::default()
+            }]
+            .into(),
+        );
         ExecutionEvent {
             event_schema_version: 1,
             sequence: 9,

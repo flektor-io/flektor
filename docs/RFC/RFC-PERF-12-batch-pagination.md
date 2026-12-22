@@ -1,6 +1,6 @@
 # RFC PERF-12 · Seek into ordered PostgreSQL recovery pages
 
-**Proposed · PostgreSQL Host adapter · Administrative recovery only**
+**Decision: retain numeric OFFSET pages · PostgreSQL Host adapter · Administrative recovery only**
 
 ## Evidence
 
@@ -43,3 +43,20 @@ Capture EXPLAIN ANALYZE with buffers on disposable fixtures for both queries and
 receipt and pruning time. Require rows visited per deep page to remain close to page size
 under the new plan, with no extra writes or first-page regression. Retain the old query
 when density, plan quality or measured administrative demand is insufficient.
+
+## Implementation decision
+
+No query or schema change is adopted. `append_preview_items` assigns ordinals from the locked
+preview row's item count and appends the new items in one transaction. `begin_batch` copies those
+ordinals into the batch ledger, and item outcome updates do not change them. Retention deletes the
+parent preview or terminal batch and cascades its items; it does not remove individual rows. Those
+application paths produce dense, immutable ordinals.
+
+The database schema only enforces nonnegative, unique ordinals. It does not prevent a privileged
+writer from creating a gap, while these APIs accept arbitrary numeric offsets and derive the next
+offset by row count. A direct `ordinal >= offset` replacement would change page contents after a
+gap, and detecting a gap in the prefix would require work proportional to that prefix. Keep
+`OFFSET` for both public page methods. A future internal sequential reader can use a last-seen
+ordinal cursor if it owns the cursor and snapshot semantics. The requested deep-page query-plan
+comparison is deferred because the semantic gate rejects the public-page optimization before a
+candidate query is eligible.

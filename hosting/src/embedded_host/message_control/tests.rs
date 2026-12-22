@@ -93,7 +93,7 @@ pub(super) fn graph_view(owner_key: &str) -> ExecutionView {
         finished_at: None,
         termination_error: None,
         retention: None,
-        timeline: Timeline::default(),
+        timeline: Timeline::default().into(),
         timeline_boundary: None,
         incidents: Vec::new(),
         nodes: BTreeMap::new().into(),

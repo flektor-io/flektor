@@ -323,10 +323,10 @@ pub(crate) fn apply_node_statuses(
     statuses: &HashMap<String, NodeStatus>,
 ) {
     for (name, status) in statuses {
-        match view.nodes.get_mut(name) {
+        match view.nodes_mut().get_mut(name) {
             Some(node) => node.status = *status,
             None if *status != NodeStatus::Pending => {
-                view.nodes.insert(
+                view.nodes_mut().insert(
                     name.clone(),
                     NodeState {
                         name: name.clone(),
@@ -586,7 +586,7 @@ mod tests {
         snapshot
             .pending_invocations
             .insert("node".into(), "inv-0".into());
-        snapshot.nodes.insert(
+        snapshot.nodes_mut().insert(
             "node".into(),
             NodeState {
                 name: "node".into(),
@@ -605,7 +605,11 @@ mod tests {
             reason: WakeReason::Timer,
             payload: WakePayload::default(),
         });
-        snapshot.nodes.get_mut("node").expect("node state").status = NodeStatus::Waiting;
+        snapshot
+            .nodes_mut()
+            .get_mut("node")
+            .expect("node state")
+            .status = NodeStatus::Waiting;
         assert!(wake.is_current_in(&snapshot));
         snapshot
             .pending_invocations
@@ -696,7 +700,7 @@ mod tests {
         assert_eq!(cleared["other"], json!(true));
         assert!(cleared.get("inv-0").is_none());
 
-        snapshot.nodes.insert(
+        snapshot.nodes_mut().insert(
             "node".into(),
             NodeState {
                 started_at: now,
@@ -704,8 +708,12 @@ mod tests {
             },
         );
         assert_eq!(node_start_time(&snapshot, "node"), Some(now));
-        snapshot.nodes.get_mut("node").expect("node").started_at = DateTime::default();
-        snapshot.timeline.push(TimelineEntry {
+        snapshot
+            .nodes_mut()
+            .get_mut("node")
+            .expect("node")
+            .started_at = DateTime::default();
+        snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeStarted,
             node_id: "node".into(),
             at: now,

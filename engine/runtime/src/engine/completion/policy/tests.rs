@@ -233,14 +233,15 @@ async fn start_timeline_limited_mapping(
     let padding_entries = initial_history_entries - usize::from(warning_already_recorded);
     assert!(current.timeline.len() <= padding_entries);
     while current.timeline.len() < padding_entries {
-        current.timeline.push(TimelineEntry {
+        let history_index = current.timeline.len();
+        current.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeStarted,
-            node_id: format!("history-{}", current.timeline.len()),
+            node_id: format!("history-{history_index}"),
             ..TimelineEntry::default()
         });
     }
     if warning_already_recorded {
-        current.timeline.push(TimelineEntry {
+        current.timeline_mut().push(TimelineEntry {
             kind: EventKind::HistoryLimitWarning,
             ..TimelineEntry::default()
         });
@@ -563,7 +564,7 @@ fn lifecycle_state_helpers_use_safe_defaults_and_detect_real_work() {
     snapshot
         .state
         .insert(STATE_LIFECYCLE_TERMINAL_STATUS.into(), json!("succeeded"));
-    snapshot.nodes.insert(
+    snapshot.nodes_mut().insert(
         "done".into(),
         NodeState {
             status: NodeStatus::Succeeded,
@@ -574,7 +575,7 @@ fn lifecycle_state_helpers_use_safe_defaults_and_detect_real_work() {
     // Act
     let status = lifecycle_status_from_state(&snapshot);
     let has_work = lifecycle_has_real_work(&snapshot);
-    snapshot.nodes.clear();
+    snapshot.nodes_mut().clear();
     let has_no_work = lifecycle_has_real_work(&snapshot);
     let fallback = lifecycle_status_from_state(&view());
 
@@ -1079,7 +1080,7 @@ async fn resuming_a_failed_saga_schedules_the_next_compensation_job() {
     let mut failed = view.clone();
     failed.status = WorkflowStatus::Failed;
     failed.pending_invocations.clear();
-    failed.nodes.get_mut("mapping").unwrap().status = NodeStatus::Failed;
+    failed.nodes_mut().get_mut("mapping").unwrap().status = NodeStatus::Failed;
     failed.state.insert(
         STATE_STATUSES.into(),
         json!({"mapping": "failed", "undo": "pending"}),
@@ -1513,7 +1514,7 @@ fn terminal_finalization_pushes_terminal_events_and_schedules_specific_hooks() {
         },
         ..WorkflowDocument::default()
     });
-    hooked.nodes.insert(
+    hooked.nodes_mut().insert(
         "done".into(),
         NodeState {
             name: "done".into(),

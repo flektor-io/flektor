@@ -737,7 +737,7 @@ mod tests {
     fn snapshot_serialization_derives_statuses_and_rejects_unknown_typed_statuses() {
         // Arrange
         let mut snapshot = view();
-        snapshot.nodes.insert(
+        snapshot.nodes_mut().insert(
             "start".into(),
             NodeState {
                 name: "start".into(),
@@ -775,7 +775,7 @@ mod tests {
             })
         ) {
             let mut snapshot = view();
-            snapshot.nodes.insert(
+            snapshot.nodes_mut().insert(
                 "node".into(),
                 NodeState {
                     name: "node".into(),

@@ -26,6 +26,7 @@ import {
 import {
   type CallOptions,
   RpcClientError,
+  type RpcInput,
   type RpcTransport,
 } from './transport.js';
 
@@ -179,7 +180,7 @@ export class ConnectRpcTransport implements RpcTransport {
 
   stream<TResponse extends JsonValue>(
     path: string,
-    request: JsonValue | AsyncIterable<JsonValue>,
+    request: RpcInput | AsyncIterable<RpcInput>,
     options?: CallOptions,
   ): AsyncIterable<TResponse> {
     if (this.retryTransport)
@@ -189,7 +190,7 @@ export class ConnectRpcTransport implements RpcTransport {
 
   private streamOnce<TResponse extends JsonValue>(
     path: string,
-    request: JsonValue | AsyncIterable<JsonValue>,
+    request: RpcInput | AsyncIterable<RpcInput>,
     options?: CallOptions,
   ): AsyncIterable<TResponse> {
     const method = methodFor(path);
@@ -217,7 +218,7 @@ export class ConnectRpcTransport implements RpcTransport {
 
   private async *readStream<TResponse extends JsonValue>(
     method: DescMethodStreaming,
-    input: AsyncIterable<JsonValue>,
+    input: AsyncIterable<RpcInput>,
     options: CallOptions | undefined,
   ): AsyncIterable<TResponse> {
     try {
@@ -255,7 +256,7 @@ export class ConnectRpcTransport implements RpcTransport {
   }
 
   private async *mapInput(
-    input: AsyncIterable<JsonValue>,
+    input: AsyncIterable<RpcInput>,
     descriptor: DescMessage,
   ): AsyncIterable<Record<string, unknown>> {
     for await (const value of input) yield inputMessage(value, descriptor);

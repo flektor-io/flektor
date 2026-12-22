@@ -34,10 +34,11 @@ class KernelSuite:
             "branch-join",
             "expressions-json",
             "application-operations",
+            "pending-input-accounting",
             "concurrent-runs",
         }
     )
-    WORKLOAD_REVISION = 1
+    WORKLOAD_REVISION = 2
     MINIMUM_BATCHES = 5
 
     def graph_command(self, features: str, wasm: bool) -> list[str]:

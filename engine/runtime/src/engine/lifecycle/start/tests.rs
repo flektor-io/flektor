@@ -35,7 +35,7 @@ use crate::domain::node::{HookMoment, LifecycleHooks, NodeDefinition, Operation}
 use crate::domain::state::{
     AttemptRecord, ExecutionControl, ExecutionPins, Incident, IncidentState, IncidentType, JobKind,
     JobNodeRef, NORMALIZED_SCHEMA_VERSION, NodeState, RetentionMarks, StreamRunPhase,
-    StreamRunState, StreamWindowState, StreamWindowStatus, TryRunState, TryStepState,
+    StreamRunState, StreamWindowState, StreamWindowStatus, Timeline, TryRunState, TryStepState,
     TryStepStatus, WakePayload,
 };
 use crate::domain::state::{STATE_LIFECYCLE_TERMINAL_STATUS, STATE_STATUSES};
@@ -207,7 +207,7 @@ fn view_with(
         finished_at: None,
         termination_error: None,
         retention: None,
-        timeline: Vec::new().into(),
+        timeline: Arc::new(Timeline::default()),
         timeline_boundary: None,
         incidents: Vec::new(),
         nodes: nodes.into(),
@@ -557,12 +557,12 @@ fn reused_nodes_keep_provenance_and_non_reused_nodes_are_reset() {
             node("rerun", NodeStatus::Failed),
         ]),
     );
-    Arc::make_mut(&mut state.nodes.get_mut("kept").unwrap().output)
+    Arc::make_mut(&mut state.nodes_mut().get_mut("kept").unwrap().output)
         .insert("value".into(), json!(true));
-    Arc::make_mut(&mut state.nodes.get_mut("rerun").unwrap().output)
+    Arc::make_mut(&mut state.nodes_mut().get_mut("rerun").unwrap().output)
         .insert("stale".into(), json!(true));
-    state.nodes.get_mut("rerun").unwrap().error = "old error".into();
-    state.nodes.get_mut("rerun").unwrap().attempts = 3;
+    state.nodes_mut().get_mut("rerun").unwrap().error = "old error".into();
+    state.nodes_mut().get_mut("rerun").unwrap().attempts = 3;
     let plan = ReusePlan {
         source_execution: source.clone(),
         source_definition_fingerprint: "source".into(),
@@ -969,8 +969,14 @@ async fn restart_as_new_derives_selected_state_and_outputs_idempotently() {
     let mut original = seed_terminal_execution(&harness).await;
     original.state.insert("customer".into(), json!("acme"));
     original.state.insert("not-selected".into(), json!(true));
-    Arc::make_mut(&mut original.nodes.get_mut("start").expect("start node").output)
-        .insert("answer".into(), json!(42));
+    Arc::make_mut(
+        &mut original
+            .nodes_mut()
+            .get_mut("start")
+            .expect("start node")
+            .output,
+    )
+    .insert("answer".into(), json!(42));
     harness
         .store
         .restore_view(original.clone())
@@ -1662,7 +1668,7 @@ async fn pausing_with_an_active_claim_enters_the_pausing_state() {
     // Arrange
     let harness = harness();
     let mut view = persisted_view(&harness, WorkflowStatus::Running, &["start"]);
-    view.nodes.get_mut("start").unwrap().status = NodeStatus::Running;
+    view.nodes_mut().get_mut("start").unwrap().status = NodeStatus::Running;
     view.state
         .insert(STATE_STATUSES.into(), json!({"start": "running"}));
     view.pending_invocations
@@ -1879,7 +1885,7 @@ async fn rerunning_a_failed_node_resets_its_attempt_budget_and_schedules_it_agai
     // Arrange
     let harness = harness();
     let mut view = persisted_view(&harness, WorkflowStatus::Failed, &["start"]);
-    let failed = view.nodes.get_mut("start").unwrap();
+    let failed = view.nodes_mut().get_mut("start").unwrap();
     failed.status = NodeStatus::Failed;
     failed.attempts = 1;
     failed.attempt_history.push(AttemptRecord {
@@ -1960,29 +1966,31 @@ async fn resuming_a_debug_breakpoint_restarts_only_the_failed_node_by_default() 
     );
     view.pending_invocations
         .insert("mapping".into(), mapping_invocation.into());
-    view.timeline = vec![
-        EventKind::NodeStarted,
-        EventKind::NodeFinished,
-        EventKind::NodeStarted,
-        EventKind::ExecutionSuspended,
-    ]
-    .into_iter()
-    .enumerate()
-    .map(|(index, kind)| TimelineEntry {
-        kind,
-        node_id: if index < 2 {
-            "start".into()
-        } else {
-            "mapping".into()
-        },
-        cause: (index == 3).then_some(SuspensionCause::Debug {
-            node_id: "mapping".into(),
-            attempt: 1,
-            resumed: false,
-        }),
-        ..TimelineEntry::default()
-    })
-    .collect();
+    view.timeline = Arc::new(
+        vec![
+            EventKind::NodeStarted,
+            EventKind::NodeFinished,
+            EventKind::NodeStarted,
+            EventKind::ExecutionSuspended,
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(index, kind)| TimelineEntry {
+            kind,
+            node_id: if index < 2 {
+                "start".into()
+            } else {
+                "mapping".into()
+            },
+            cause: (index == 3).then_some(SuspensionCause::Debug {
+                node_id: "mapping".into(),
+                attempt: 1,
+                resumed: false,
+            }),
+            ..TimelineEntry::default()
+        })
+        .collect::<Timeline>(),
+    );
     view.state.insert(
         STATE_STATUSES.into(),
         json!({"start": "succeeded", "mapping": "waiting"}),
@@ -2108,7 +2116,7 @@ async fn claiming_a_current_job_returns_the_reloaded_execution_view() {
 
 fn current_start_job(harness: &Harness) -> (ExecutionView, Job) {
     let mut view = persisted_view(harness, WorkflowStatus::Running, &["start"]);
-    view.nodes.get_mut("start").unwrap().status = NodeStatus::Running;
+    view.nodes_mut().get_mut("start").unwrap().status = NodeStatus::Running;
     view.state
         .insert(STATE_STATUSES.into(), json!({"start": "running"}));
     view.pending_invocations
@@ -2716,7 +2724,7 @@ async fn waking_a_non_waiting_node_is_rejected_even_with_a_pending_invocation() 
     // Arrange
     let harness = harness();
     let mut view = waiting_view(&harness, false);
-    view.nodes.get_mut("wait").unwrap().status = NodeStatus::Pending;
+    view.nodes_mut().get_mut("wait").unwrap().status = NodeStatus::Pending;
     view.state
         .insert(STATE_STATUSES.into(), json!({"wait": "pending"}));
     harness

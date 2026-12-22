@@ -1050,7 +1050,7 @@ impl Engine {
                     }
                     let mut next = current.clone();
                     next.pins = refreshed_pins;
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::PinsRefreshed,
                         at: now,
                         pin_digests,
@@ -1232,7 +1232,7 @@ impl Engine {
                     }
                     let mut next = current.clone();
                     next.pins = refreshed_pins;
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::PinsRefreshed,
                         at: now,
                         pin_digests,
@@ -1516,7 +1516,7 @@ impl Engine {
         })?;
         let mut materialized = view.clone();
         let mut hydration = HydrationSession::default();
-        for (name, node) in &mut materialized.nodes {
+        for (name, node) in materialized.nodes_mut().iter_mut() {
             if !referenced_nodes.contains(name) {
                 continue;
             }
@@ -1547,7 +1547,7 @@ impl Engine {
             }
         })?;
 
-        for node in snapshot.nodes.values_mut() {
+        for node in snapshot.nodes_mut().values_mut() {
             let value = Value::Object(node.output.as_ref().clone());
             node.output =
                 BlobRef::json_object(&offload_output_value(store, context, &value, config).await?)?
@@ -2363,54 +2363,58 @@ impl Engine {
         mut options: StartOptions,
     ) -> Result<InvocationReceipt, CoreError> {
         registration.validate()?;
-        match &registration.program {
-            WorkflowProgram::Graph { document } => {
-                options.workflow_registration = None;
-                options.graph_registration_binding = Some(registration.binding().map_err(
-                    |error| CoreError::PolicyRejected {
-                        reason: error.to_string(),
-                    },
-                )?);
-                self.start_receipt_with_options(
-                    context,
-                    document.clone(),
-                    input,
-                    workflow_context,
-                    options,
-                )
-                .await
-            }
-            WorkflowProgram::Extension { owner_key } => {
-                self.workflow_extensions
-                    .validate_if_mounted(&registration)?;
-                let owner = WorkflowOwnerKey::new(owner_key.clone()).map_err(|error| {
-                    CoreError::InvalidCommand {
-                        reason: error.to_string(),
-                    }
-                })?;
-                if self.workflow_extensions.get(&owner).is_none() {
-                    return Err(CoreError::ExtensionUnavailable {
-                        owner_key: owner.to_string(),
-                    });
-                }
-                options.workflow_registration = Some(registration.clone());
-                options.metadata.workflow_id = registration.definition_id.clone();
-                options.metadata.version = registration.version.to_string();
-                options.target = Some(InvocationTarget::WorkflowRun {
-                    workflow_id: registration.definition_id.clone(),
-                    version: registration.version,
-                    scope: None,
+        if matches!(&registration.program, WorkflowProgram::Graph { .. }) {
+            options.workflow_registration = None;
+            options.graph_registration_binding =
+                Some(
+                    registration
+                        .binding()
+                        .map_err(|error| CoreError::PolicyRejected {
+                            reason: error.to_string(),
+                        })?,
+                );
+            let WorkflowProgram::Graph { document } = registration.program else {
+                return Err(CoreError::InvalidCommand {
+                    reason: "validated graph registration program changed during start".into(),
                 });
-                self.start_receipt_with_options(
-                    context,
-                    workflow_extension_runtime_document(&registration),
-                    input,
-                    workflow_context,
-                    options,
-                )
-                .await
-            }
+            };
+            return self
+                .start_receipt_with_options(context, document, input, workflow_context, options)
+                .await;
         }
+        let WorkflowProgram::Extension { owner_key } = &registration.program else {
+            return Err(CoreError::InvalidCommand {
+                reason: "validated workflow registration program was not selected".into(),
+            });
+        };
+        self.workflow_extensions
+            .validate_if_mounted(&registration)?;
+        let owner = WorkflowOwnerKey::new(owner_key.clone()).map_err(|error| {
+            CoreError::InvalidCommand {
+                reason: error.to_string(),
+            }
+        })?;
+        if self.workflow_extensions.get(&owner).is_none() {
+            return Err(CoreError::ExtensionUnavailable {
+                owner_key: owner.to_string(),
+            });
+        }
+        options.workflow_registration = Some(registration.clone());
+        options.metadata.workflow_id = registration.definition_id.clone();
+        options.metadata.version = registration.version.to_string();
+        options.target = Some(InvocationTarget::WorkflowRun {
+            workflow_id: registration.definition_id.clone(),
+            version: registration.version,
+            scope: None,
+        });
+        self.start_receipt_with_options(
+            context,
+            workflow_extension_runtime_document(&registration),
+            input,
+            workflow_context,
+            options,
+        )
+        .await
     }
 
     pub(crate) async fn load_existing_start_snapshot(
@@ -3327,7 +3331,7 @@ pub(crate) async fn attach_artifact_provenance(
         })
         .collect::<Result<BTreeMap<_, _>, CoreError>>()?;
     let mut records = BTreeMap::new();
-    for (node_id, node) in &snapshot.nodes {
+    for (node_id, node) in snapshot.nodes.iter() {
         let activity = ActivityRef {
             execution: snapshot.execution.clone(),
             node_id: node_id.clone(),
@@ -3400,7 +3404,7 @@ pub(crate) fn view_has_blob_refs(
     view: &ExecutionView,
     referenced_nodes: &BTreeSet<String>,
 ) -> Result<bool, CoreError> {
-    for (name, node) in &view.nodes {
+    for (name, node) in view.nodes.iter() {
         if !referenced_nodes.contains(name) {
             continue;
         }

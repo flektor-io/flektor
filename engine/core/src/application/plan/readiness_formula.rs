@@ -12,9 +12,16 @@ use crate::plan::ScheduledNode;
 use crate::plan::types::{NodeId, ReadyNodeSet};
 use serde_json::Value;
 use std::collections::{HashSet, VecDeque};
+use std::iter::{empty as IterEmpty, once as IterOnce};
+use std::ptr::eq as PtrEq;
 use std::sync::Arc;
 
 pub(crate) const MATCHED_TRIGGER_SCHEMA: u32 = 1;
+
+struct AnyChoice<'a> {
+    formula: &'a ReadinessFormula,
+    child_index: usize,
+}
 
 impl Planner {
     #[doc(hidden)]
@@ -148,14 +155,18 @@ impl Planner {
     }
 
     pub(crate) fn ready_scheduled_from(&mut self, source: &str) -> Vec<ScheduledNode> {
-        let candidates: Vec<NodeId> = self
-            .graph
-            .id_of(source)
-            .map(|id| self.graph.dependents_of(id).to_vec())
-            .unwrap_or_default();
-
-        Metrics::readiness_observed(0, candidates.len());
-        self.ready_scheduled_for(candidates)
+        let Some(id) = self.graph.id_of(source) else {
+            Metrics::readiness_observed(0, 0);
+            return self.ready_scheduled_for(IterEmpty());
+        };
+        let dependents = self.graph.dependents_of(id);
+        let dependent_count = dependents.len();
+        Metrics::readiness_observed(0, dependent_count);
+        match dependent_count {
+            0 => self.ready_scheduled_for(IterEmpty()),
+            1 => self.ready_scheduled_for(IterOnce(dependents[0])),
+            _ => self.ready_scheduled_for(dependents.to_vec()),
+        }
     }
 
     pub(crate) fn ready_scheduled_for(
@@ -404,7 +415,8 @@ impl Planner {
             return Ok(None);
         };
 
-        if !self.trigger_satisfied(trigger, environment)? {
+        let mut any_choices = Some(Vec::new());
+        if !self.trigger_satisfied_with_choices(trigger, environment, &mut any_choices)? {
             return Ok(None);
         }
 
@@ -413,7 +425,14 @@ impl Planner {
         })?;
 
         let mut leaves = Vec::new();
-        self.collect_satisfied_leaves(trigger, environment, "$", &mut leaves)?;
+        let mut choice_index = 0;
+        self.collect_satisfied_leaves(
+            trigger,
+            "$",
+            any_choices.as_deref().unwrap_or_default(),
+            &mut choice_index,
+            &mut leaves,
+        )?;
 
         let mut record = JsonMap::with_capacity(3);
         record.insert("schemaVersion".into(), Value::from(MATCHED_TRIGGER_SCHEMA));
@@ -426,8 +445,9 @@ impl Planner {
     fn collect_satisfied_leaves(
         &self,
         trigger: &ReadinessFormula,
-        environment: &Env<'_>,
         path: &str,
+        any_choices: &[AnyChoice<'_>],
+        choice_index: &mut usize,
         out: &mut Vec<Value>,
     ) -> Result<(), CoreError> {
         match trigger {
@@ -468,25 +488,33 @@ impl Planner {
                 for (index, child) in children.iter().enumerate() {
                     self.collect_satisfied_leaves(
                         child,
-                        environment,
                         &format!("{path}.$and[{index}]"),
+                        any_choices,
+                        choice_index,
                         out,
                     )?;
                 }
                 Ok(())
             }
             ReadinessFormula::Any(children) => {
-                for (index, child) in children.iter().enumerate() {
-                    if self.trigger_satisfied(child, environment)? {
-                        return self.collect_satisfied_leaves(
-                            child,
-                            environment,
-                            &format!("{path}.$or[{index}]"),
-                            out,
-                        );
-                    }
-                }
-                Ok(())
+                let choice = any_choices
+                    .get(*choice_index)
+                    .filter(|choice| PtrEq(choice.formula, trigger))
+                    .ok_or_else(|| CoreError::Message {
+                        message: "satisfied trigger choice is unavailable".into(),
+                    })?;
+                *choice_index += 1;
+                let index = choice.child_index;
+                let child = children.get(index).ok_or_else(|| CoreError::Message {
+                    message: "satisfied trigger choice is invalid".into(),
+                })?;
+                self.collect_satisfied_leaves(
+                    child,
+                    &format!("{path}.$or[{index}]"),
+                    any_choices,
+                    choice_index,
+                    out,
+                )
             }
         }
     }
@@ -496,9 +524,65 @@ impl Planner {
         trigger: &ReadinessFormula,
         environment: &Env<'_>,
     ) -> Result<bool, CoreError> {
+        self.trigger_satisfied_with_choices(trigger, environment, &mut None)
+    }
+
+    fn trigger_satisfied_with_choices<'a>(
+        &self,
+        trigger: &'a ReadinessFormula,
+        environment: &Env<'_>,
+        any_choices: &mut Option<Vec<AnyChoice<'a>>>,
+    ) -> Result<bool, CoreError> {
         match trigger {
-            ReadinessFormula::All(children) => self.all_satisfied(children, environment),
-            ReadinessFormula::Any(children) => self.any_satisfied(children, environment),
+            ReadinessFormula::All(children) => {
+                if children.is_empty() {
+                    return Err(CoreError::Message {
+                        message: "trigger '$and' must be a non-empty array".into(),
+                    });
+                }
+                let choice_start = any_choices.as_ref().map_or(0, Vec::len);
+                for child in children {
+                    if !self.trigger_satisfied_with_choices(child, environment, any_choices)? {
+                        if let Some(choices) = any_choices {
+                            choices.truncate(choice_start);
+                        }
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
+            ReadinessFormula::Any(children) => {
+                if children.is_empty() {
+                    return Err(CoreError::Message {
+                        message: "trigger '$or' must be a non-empty array".into(),
+                    });
+                }
+                let choice_start = any_choices.as_ref().map_or(0, Vec::len);
+                let own_choice = any_choices.as_mut().map(|choices| {
+                    let choice_index = choices.len();
+                    choices.push(AnyChoice {
+                        formula: trigger,
+                        child_index: usize::MAX,
+                    });
+                    choice_index
+                });
+                for (index, child) in children.iter().enumerate() {
+                    let child_choice_start = any_choices.as_ref().map_or(0, Vec::len);
+                    if self.trigger_satisfied_with_choices(child, environment, any_choices)? {
+                        if let (Some(choices), Some(choice_index)) = (any_choices, own_choice) {
+                            choices[choice_index].child_index = index;
+                        }
+                        return Ok(true);
+                    }
+                    if let Some(choices) = any_choices {
+                        choices.truncate(child_choice_start);
+                    }
+                }
+                if let Some(choices) = any_choices {
+                    choices.truncate(choice_start);
+                }
+                Ok(false)
+            }
             ReadinessFormula::Event { event, r#match, .. } => {
                 if !self.event_satisfied(event)? {
                     return Ok(false);
@@ -598,42 +682,6 @@ impl Planner {
             selected
         };
         Ok(selected == Some(selected_edge))
-    }
-
-    fn all_satisfied(
-        &self,
-        children: &[ReadinessFormula],
-        environment: &Env<'_>,
-    ) -> Result<bool, CoreError> {
-        if children.is_empty() {
-            return Err(CoreError::Message {
-                message: "trigger '$and' must be a non-empty array".into(),
-            });
-        }
-        for child in children {
-            if !self.trigger_satisfied(child, environment)? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    }
-
-    fn any_satisfied(
-        &self,
-        children: &[ReadinessFormula],
-        environment: &Env<'_>,
-    ) -> Result<bool, CoreError> {
-        if children.is_empty() {
-            return Err(CoreError::Message {
-                message: "trigger '$or' must be a non-empty array".into(),
-            });
-        }
-        for child in children {
-            if self.trigger_satisfied(child, environment)? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
     }
 
     fn predicate_satisfied(

@@ -256,7 +256,7 @@ pub(crate) fn persist_snapshot_and_timeline(input: PersistSnapshotInput<'_>) -> 
     snapshot.extensions_state = current.extensions_state.clone();
     snapshot.variables = kernel.planner().variables().into();
     append_node_starts(
-        &mut snapshot.timeline,
+        snapshot.timeline_mut(),
         ready,
         finished_at,
         next_batch_index(&current.timeline),
@@ -299,7 +299,7 @@ pub(crate) fn persist_snapshot_and_timeline(input: PersistSnapshotInput<'_>) -> 
         .as_ref()
         .filter(|(node, _)| node == job.node.id.as_ref())
         .map(|(_, output)| output.clone());
-    snapshot.nodes.insert(
+    snapshot.nodes_mut().insert(
         job.node.id.to_string(),
         NodeState {
             name: job.node.id.to_string(),
@@ -326,7 +326,7 @@ pub(crate) fn persist_snapshot_and_timeline(input: PersistSnapshotInput<'_>) -> 
         && name != job.node.id.as_ref()
     {
         let node = snapshot
-            .nodes
+            .nodes_mut()
             .entry(name.clone())
             .or_insert_with(|| NodeState {
                 name: name.clone(),
@@ -354,7 +354,9 @@ pub(crate) fn persist_snapshot_and_timeline(input: PersistSnapshotInput<'_>) -> 
         &current.execution.execution_id,
         current.revision + 1,
     );
-    snapshot.timeline.extend(transition.timeline_delta.clone());
+    snapshot
+        .timeline_mut()
+        .extend(transition.timeline_delta.clone());
     let activity = job.node.as_node_def().operation.to_string();
     apply_timeline_tail(
         &mut snapshot,
@@ -375,7 +377,7 @@ pub(crate) fn persist_snapshot_and_timeline(input: PersistSnapshotInput<'_>) -> 
             STATE_HISTORY_LIMIT_WARNING.into(),
             serde_json::Value::Bool(true),
         );
-        snapshot.timeline.push(TimelineEntry {
+        snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::HistoryLimitWarning,
             at: finished_at,
             error_message: "execution history is approaching its configured limit".into(),
@@ -413,7 +415,7 @@ fn rebalance_trace_capture_inputs(snapshot: &mut ExecutionView) {
     }
 
     let mut candidates = Vec::new();
-    for (node_id, state) in &snapshot.nodes {
+    for (node_id, state) in snapshot.nodes.iter() {
         let definition = snapshot
             .definition
             .nodes
@@ -468,7 +470,7 @@ fn rebalance_trace_capture_inputs(snapshot: &mut ExecutionView) {
             continue;
         }
         if let Some(attempt) = snapshot
-            .nodes
+            .nodes_mut()
             .get_mut(&candidate.node_id)
             .and_then(|node| node.attempt_history.get_mut(candidate.attempt_index))
         {
@@ -487,7 +489,7 @@ fn register_ready_nodes(
     for scheduled in ready {
         let name = scheduled.spec.id.clone();
         let node = snapshot
-            .nodes
+            .nodes_mut()
             .entry(name.clone())
             .or_insert_with(|| NodeState {
                 name,
@@ -509,7 +511,7 @@ fn sync_node_statuses(
         if name == current_node {
             continue;
         }
-        if let Some(node) = snapshot.nodes.get_mut(name)
+        if let Some(node) = snapshot.nodes_mut().get_mut(name)
             && node.status != *status
         {
             node.status = *status;
@@ -528,11 +530,11 @@ fn sync_node_outputs(
         if name == current_node {
             continue;
         }
-        match snapshot.nodes.get_mut(name) {
+        match snapshot.nodes_mut().get_mut(name) {
             Some(node) if node.output.as_ref() != output => node.output = output.clone().into(),
             Some(_) => {}
             None => {
-                snapshot.nodes.insert(
+                snapshot.nodes_mut().insert(
                     name.clone(),
                     NodeState {
                         name: name.clone(),
@@ -554,7 +556,7 @@ fn register_skipped_nodes(snapshot: &mut ExecutionView, planner: &planner::Plann
             continue;
         }
         let entry = snapshot
-            .nodes
+            .nodes_mut()
             .entry(name.clone())
             .or_insert_with(|| NodeState {
                 name: name.clone(),
@@ -586,7 +588,7 @@ fn push_retrying_events(
                     latest_error_id_for_node(&snapshot.timeline, node_id),
                 )
             });
-            snapshot.timeline.push(TimelineEntry {
+            snapshot.timeline_mut().push(TimelineEntry {
                 kind: EventKind::NodeRetrying,
                 node_id: node_id.to_string(),
                 at: attempt.at,
@@ -621,7 +623,7 @@ fn apply_timeline_tail(
             &failure,
             latest_error_id(&snapshot.timeline),
         );
-        let updated = snapshot.timeline.update_last(
+        let updated = snapshot.timeline_mut().update_last(
             |entry| entry.kind == EventKind::NodeFinished && entry.node_id == context.node_id,
             |entry| {
                 entry.failure = Some(failure.clone());
@@ -630,7 +632,7 @@ fn apply_timeline_tail(
             },
         );
         if !updated {
-            snapshot.timeline.push(TimelineEntry {
+            snapshot.timeline_mut().push(TimelineEntry {
                 kind: EventKind::NodeFinished,
                 node_id: context.node_id.to_string(),
                 at: context.finished_at,
@@ -645,7 +647,7 @@ fn apply_timeline_tail(
         let SagaOp::MarkCompensated { node } = op else {
             continue;
         };
-        snapshot.timeline.push(TimelineEntry {
+        snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeCompensated,
             node_id: node.clone(),
             at: context.finished_at,
@@ -653,7 +655,7 @@ fn apply_timeline_tail(
         });
     }
     if let Some(node) = context.compensating {
-        snapshot.timeline.push(TimelineEntry {
+        snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeCompensating,
             node_id: node.to_string(),
             at: context.finished_at,
@@ -767,9 +769,9 @@ mod tests {
         let at = Utc::now();
         let mut snapshot = view();
         snapshot
-            .nodes
+            .nodes_mut()
             .insert("existing".into(), NodeState::default());
-        snapshot.nodes.insert(
+        snapshot.nodes_mut().insert(
             "same".into(),
             NodeState {
                 output: JsonMap::from_iter([(String::from("value"), json!(1))]).into(),
@@ -777,7 +779,7 @@ mod tests {
             },
         );
         snapshot
-            .nodes
+            .nodes_mut()
             .insert("current".into(), NodeState::default());
         let statuses = HashMap::from([
             ("existing".into(), NodeStatus::Succeeded),
@@ -806,7 +808,7 @@ mod tests {
         ]);
         sync_node_outputs(&mut snapshot, &outputs, &statuses, "current", at);
 
-        snapshot.timeline.push(TimelineEntry {
+        snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeStarted,
             node_id: "mapping".into(),
             scheduling_batch_index: 3,
@@ -814,7 +816,7 @@ mod tests {
             matched_trigger: JsonMap::from_iter([(String::from("route"), json!("yes"))]).into(),
             ..TimelineEntry::default()
         });
-        snapshot.timeline.push(TimelineEntry {
+        snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeFinished,
             node_id: "mapping".into(),
             ..TimelineEntry::default()
@@ -839,7 +841,7 @@ mod tests {
             ],
             ..KernelTransition::default()
         };
-        snapshot.timeline.push(TimelineEntry {
+        snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeFinished,
             node_id: "mapping".into(),
             ..TimelineEntry::default()
@@ -999,7 +1001,7 @@ mod tests {
             ],
             ..WorkflowDocument::default()
         });
-        snapshot.nodes.insert(
+        snapshot.nodes_mut().insert(
             "a_all".into(),
             NodeState {
                 attempt_history: vec![AttemptRecord {
@@ -1016,7 +1018,7 @@ mod tests {
                 ..NodeState::default()
             },
         );
-        snapshot.nodes.insert(
+        snapshot.nodes_mut().insert(
             "z_declared".into(),
             NodeState {
                 attempt_history: vec![AttemptRecord {

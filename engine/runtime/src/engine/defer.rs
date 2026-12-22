@@ -287,16 +287,17 @@ impl Engine {
                     receipts.insert(defer_id.clone(), receipt.clone());
                     store_defer_receipts(&mut current.state, &receipts)?;
                     current.revision += 1;
+                    let terminal_status = current.status.to_string();
                     let event_kind = match receipt.status {
                         DeferReceiptStatus::Pending => EventKind::DeferRequested,
                         DeferReceiptStatus::Scheduled => EventKind::DeferScheduled,
                         DeferReceiptStatus::Failed => EventKind::DeferFailed,
                     };
-                    current.timeline.push(TimelineEntry {
+                    current.timeline_mut().push(TimelineEntry {
                         kind: event_kind,
                         node_id: format!("{DEFER_NODE_PREFIX}{defer_id}"),
                         at: now,
-                        terminal_status: current.status.to_string(),
+                        terminal_status,
                         error_message: receipt.error_message.clone().unwrap_or_default(),
                         matched_trigger: JsonMap::from_iter([
                             ("deferId".into(), Value::String(defer_id)),

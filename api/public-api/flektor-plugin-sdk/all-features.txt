@@ -4,17 +4,19 @@ pub enum flektor_plugin_sdk::json_schema::SchemaMode
 pub flektor_plugin_sdk::json_schema::SchemaMode::Enforce
 pub flektor_plugin_sdk::json_schema::SchemaMode::Observe
 impl core::clone::Clone for flektor_plugin_sdk::json_schema::SchemaMode
-pub fn flektor_plugin_sdk::json_schema::SchemaMode::clone(&self) -> flektor_plugin_sdk::json_schema::SchemaMode
+pub fn flektor_plugin_sdk::json_schema::SchemaMode::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::json_schema::SchemaMode
 impl core::cmp::PartialEq for flektor_plugin_sdk::json_schema::SchemaMode
-pub fn flektor_plugin_sdk::json_schema::SchemaMode::eq(&self, &flektor_plugin_sdk::json_schema::SchemaMode) -> bool
+pub fn flektor_plugin_sdk::json_schema::SchemaMode::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::json_schema::SchemaMode
-pub fn flektor_plugin_sdk::json_schema::SchemaMode::default() -> flektor_plugin_sdk::json_schema::SchemaMode
+pub fn flektor_plugin_sdk::json_schema::SchemaMode::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::json_schema::SchemaMode
 pub fn flektor_plugin_sdk::json_schema::SchemaMode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_plugin_sdk::json_schema::SchemaMode
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::json_schema::SchemaMode
+impl core::marker::Forget for flektor_plugin_sdk::json_schema::SchemaMode
 impl core::marker::Freeze for flektor_plugin_sdk::json_schema::SchemaMode
+impl core::marker::Move for flektor_plugin_sdk::json_schema::SchemaMode
 impl core::marker::Send for flektor_plugin_sdk::json_schema::SchemaMode
 impl core::marker::Sync for flektor_plugin_sdk::json_schema::SchemaMode
 impl core::marker::Unpin for flektor_plugin_sdk::json_schema::SchemaMode
@@ -27,15 +29,17 @@ pub flektor_plugin_sdk::json_schema::SchemaValidationError::DeadlineExceeded
 pub flektor_plugin_sdk::json_schema::SchemaValidationError::InstanceTooLarge
 pub flektor_plugin_sdk::json_schema::SchemaValidationError::StepBudgetExceeded
 impl core::clone::Clone for flektor_plugin_sdk::json_schema::SchemaValidationError
-pub fn flektor_plugin_sdk::json_schema::SchemaValidationError::clone(&self) -> flektor_plugin_sdk::json_schema::SchemaValidationError
+pub fn flektor_plugin_sdk::json_schema::SchemaValidationError::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::json_schema::SchemaValidationError
 impl core::cmp::PartialEq for flektor_plugin_sdk::json_schema::SchemaValidationError
-pub fn flektor_plugin_sdk::json_schema::SchemaValidationError::eq(&self, &flektor_plugin_sdk::json_schema::SchemaValidationError) -> bool
+pub fn flektor_plugin_sdk::json_schema::SchemaValidationError::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::json_schema::SchemaValidationError
 pub fn flektor_plugin_sdk::json_schema::SchemaValidationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_plugin_sdk::json_schema::SchemaValidationError
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::json_schema::SchemaValidationError
+impl core::marker::Forget for flektor_plugin_sdk::json_schema::SchemaValidationError
 impl core::marker::Freeze for flektor_plugin_sdk::json_schema::SchemaValidationError
+impl core::marker::Move for flektor_plugin_sdk::json_schema::SchemaValidationError
 impl core::marker::Send for flektor_plugin_sdk::json_schema::SchemaValidationError
 impl core::marker::Sync for flektor_plugin_sdk::json_schema::SchemaValidationError
 impl core::marker::Unpin for flektor_plugin_sdk::json_schema::SchemaValidationError
@@ -45,7 +49,9 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::json_schema::S
 pub struct flektor_plugin_sdk::json_schema::SchemaInstance
 impl flektor_plugin_sdk::json_schema::SchemaInstance
 pub fn flektor_plugin_sdk::json_schema::SchemaInstance::validate(&serde_json::map::Map<alloc::string::String, serde_json::value::Value>, &serde_json::value::Value, &str) -> alloc::vec::Vec<flektor_plugin_sdk::json_schema::SchemaIssue>
+impl core::marker::Forget for flektor_plugin_sdk::json_schema::SchemaInstance
 impl core::marker::Freeze for flektor_plugin_sdk::json_schema::SchemaInstance
+impl core::marker::Move for flektor_plugin_sdk::json_schema::SchemaInstance
 impl core::marker::Send for flektor_plugin_sdk::json_schema::SchemaInstance
 impl core::marker::Sync for flektor_plugin_sdk::json_schema::SchemaInstance
 impl core::marker::Unpin for flektor_plugin_sdk::json_schema::SchemaInstance
@@ -59,14 +65,16 @@ pub flektor_plugin_sdk::json_schema::SchemaIssue::pointer: alloc::string::String
 impl flektor_plugin_sdk::json_schema::SchemaIssue
 pub fn flektor_plugin_sdk::json_schema::SchemaIssue::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_plugin_sdk::json_schema::SchemaIssue
-pub fn flektor_plugin_sdk::json_schema::SchemaIssue::clone(&self) -> flektor_plugin_sdk::json_schema::SchemaIssue
+pub fn flektor_plugin_sdk::json_schema::SchemaIssue::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::json_schema::SchemaIssue
 impl core::cmp::PartialEq for flektor_plugin_sdk::json_schema::SchemaIssue
-pub fn flektor_plugin_sdk::json_schema::SchemaIssue::eq(&self, &flektor_plugin_sdk::json_schema::SchemaIssue) -> bool
+pub fn flektor_plugin_sdk::json_schema::SchemaIssue::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::json_schema::SchemaIssue
 pub fn flektor_plugin_sdk::json_schema::SchemaIssue::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::json_schema::SchemaIssue
+impl core::marker::Forget for flektor_plugin_sdk::json_schema::SchemaIssue
 impl core::marker::Freeze for flektor_plugin_sdk::json_schema::SchemaIssue
+impl core::marker::Move for flektor_plugin_sdk::json_schema::SchemaIssue
 impl core::marker::Send for flektor_plugin_sdk::json_schema::SchemaIssue
 impl core::marker::Sync for flektor_plugin_sdk::json_schema::SchemaIssue
 impl core::marker::Unpin for flektor_plugin_sdk::json_schema::SchemaIssue
@@ -81,12 +89,14 @@ pub fn flektor_plugin_sdk::json_schema::SchemaIssueCollector::is_empty(&self) ->
 pub fn flektor_plugin_sdk::json_schema::SchemaIssueCollector::new() -> Self
 pub fn flektor_plugin_sdk::json_schema::SchemaIssueCollector::with_limit(usize) -> Self
 impl core::clone::Clone for flektor_plugin_sdk::json_schema::SchemaIssueCollector
-pub fn flektor_plugin_sdk::json_schema::SchemaIssueCollector::clone(&self) -> flektor_plugin_sdk::json_schema::SchemaIssueCollector
+pub fn flektor_plugin_sdk::json_schema::SchemaIssueCollector::clone(&self) -> Self
 impl core::default::Default for flektor_plugin_sdk::json_schema::SchemaIssueCollector
 pub fn flektor_plugin_sdk::json_schema::SchemaIssueCollector::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::json_schema::SchemaIssueCollector
 pub fn flektor_plugin_sdk::json_schema::SchemaIssueCollector::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for flektor_plugin_sdk::json_schema::SchemaIssueCollector
 impl core::marker::Freeze for flektor_plugin_sdk::json_schema::SchemaIssueCollector
+impl core::marker::Move for flektor_plugin_sdk::json_schema::SchemaIssueCollector
 impl core::marker::Send for flektor_plugin_sdk::json_schema::SchemaIssueCollector
 impl core::marker::Sync for flektor_plugin_sdk::json_schema::SchemaIssueCollector
 impl core::marker::Unpin for flektor_plugin_sdk::json_schema::SchemaIssueCollector
@@ -104,17 +114,19 @@ pub flektor_plugin_sdk::json_schema::SchemaLimits::max_ref_depth: usize
 pub flektor_plugin_sdk::json_schema::SchemaLimits::max_schema_bytes: usize
 pub flektor_plugin_sdk::json_schema::SchemaLimits::max_validation_steps: usize
 impl core::clone::Clone for flektor_plugin_sdk::json_schema::SchemaLimits
-pub fn flektor_plugin_sdk::json_schema::SchemaLimits::clone(&self) -> flektor_plugin_sdk::json_schema::SchemaLimits
+pub fn flektor_plugin_sdk::json_schema::SchemaLimits::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::json_schema::SchemaLimits
 impl core::cmp::PartialEq for flektor_plugin_sdk::json_schema::SchemaLimits
-pub fn flektor_plugin_sdk::json_schema::SchemaLimits::eq(&self, &flektor_plugin_sdk::json_schema::SchemaLimits) -> bool
+pub fn flektor_plugin_sdk::json_schema::SchemaLimits::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::json_schema::SchemaLimits
 pub fn flektor_plugin_sdk::json_schema::SchemaLimits::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::json_schema::SchemaLimits
 pub fn flektor_plugin_sdk::json_schema::SchemaLimits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_plugin_sdk::json_schema::SchemaLimits
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::json_schema::SchemaLimits
+impl core::marker::Forget for flektor_plugin_sdk::json_schema::SchemaLimits
 impl core::marker::Freeze for flektor_plugin_sdk::json_schema::SchemaLimits
+impl core::marker::Move for flektor_plugin_sdk::json_schema::SchemaLimits
 impl core::marker::Send for flektor_plugin_sdk::json_schema::SchemaLimits
 impl core::marker::Sync for flektor_plugin_sdk::json_schema::SchemaLimits
 impl core::marker::Unpin for flektor_plugin_sdk::json_schema::SchemaLimits
@@ -126,7 +138,9 @@ impl flektor_plugin_sdk::json_schema::SchemaShape
 pub const flektor_plugin_sdk::json_schema::SchemaShape::ALLOWED_KEYWORDS: [&'static str; 41]
 pub fn flektor_plugin_sdk::json_schema::SchemaShape::allowed_keywords() -> &'static [&'static str]
 pub fn flektor_plugin_sdk::json_schema::SchemaShape::validate_document(&serde_json::map::Map<alloc::string::String, serde_json::value::Value>) -> core::result::Result<(), alloc::vec::Vec<flektor_plugin_sdk::json_schema::SchemaIssue>>
+impl core::marker::Forget for flektor_plugin_sdk::json_schema::SchemaShape
 impl core::marker::Freeze for flektor_plugin_sdk::json_schema::SchemaShape
+impl core::marker::Move for flektor_plugin_sdk::json_schema::SchemaShape
 impl core::marker::Send for flektor_plugin_sdk::json_schema::SchemaShape
 impl core::marker::Sync for flektor_plugin_sdk::json_schema::SchemaShape
 impl core::marker::Unpin for flektor_plugin_sdk::json_schema::SchemaShape
@@ -139,16 +153,18 @@ pub flektor_plugin_sdk::json_schema::SchemaValidationReport::violations: alloc::
 impl flektor_plugin_sdk::json_schema::SchemaValidationReport
 pub fn flektor_plugin_sdk::json_schema::SchemaValidationReport::is_valid(&self) -> bool
 impl core::clone::Clone for flektor_plugin_sdk::json_schema::SchemaValidationReport
-pub fn flektor_plugin_sdk::json_schema::SchemaValidationReport::clone(&self) -> flektor_plugin_sdk::json_schema::SchemaValidationReport
+pub fn flektor_plugin_sdk::json_schema::SchemaValidationReport::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::json_schema::SchemaValidationReport
 impl core::cmp::PartialEq for flektor_plugin_sdk::json_schema::SchemaValidationReport
-pub fn flektor_plugin_sdk::json_schema::SchemaValidationReport::eq(&self, &flektor_plugin_sdk::json_schema::SchemaValidationReport) -> bool
+pub fn flektor_plugin_sdk::json_schema::SchemaValidationReport::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::json_schema::SchemaValidationReport
-pub fn flektor_plugin_sdk::json_schema::SchemaValidationReport::default() -> flektor_plugin_sdk::json_schema::SchemaValidationReport
+pub fn flektor_plugin_sdk::json_schema::SchemaValidationReport::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::json_schema::SchemaValidationReport
 pub fn flektor_plugin_sdk::json_schema::SchemaValidationReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::json_schema::SchemaValidationReport
+impl core::marker::Forget for flektor_plugin_sdk::json_schema::SchemaValidationReport
 impl core::marker::Freeze for flektor_plugin_sdk::json_schema::SchemaValidationReport
+impl core::marker::Move for flektor_plugin_sdk::json_schema::SchemaValidationReport
 impl core::marker::Send for flektor_plugin_sdk::json_schema::SchemaValidationReport
 impl core::marker::Sync for flektor_plugin_sdk::json_schema::SchemaValidationReport
 impl core::marker::Unpin for flektor_plugin_sdk::json_schema::SchemaValidationReport
@@ -172,12 +188,14 @@ impl flektor_plugin_sdk::json_schema::SchemaValidator
 pub fn flektor_plugin_sdk::json_schema::SchemaValidator::validate_instance(&serde_json::map::Map<alloc::string::String, serde_json::value::Value>, &serde_json::value::Value, &str) -> alloc::vec::Vec<flektor_plugin_sdk::json_schema::SchemaIssue>
 pub fn flektor_plugin_sdk::json_schema::SchemaValidator::validate_schema_document(&serde_json::map::Map<alloc::string::String, serde_json::value::Value>) -> core::result::Result<(), alloc::vec::Vec<flektor_plugin_sdk::json_schema::SchemaIssue>>
 impl core::clone::Clone for flektor_plugin_sdk::json_schema::SchemaValidator
-pub fn flektor_plugin_sdk::json_schema::SchemaValidator::clone(&self) -> flektor_plugin_sdk::json_schema::SchemaValidator
+pub fn flektor_plugin_sdk::json_schema::SchemaValidator::clone(&self) -> Self
 impl core::cmp::PartialEq for flektor_plugin_sdk::json_schema::SchemaValidator
 pub fn flektor_plugin_sdk::json_schema::SchemaValidator::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::json_schema::SchemaValidator
 pub fn flektor_plugin_sdk::json_schema::SchemaValidator::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for flektor_plugin_sdk::json_schema::SchemaValidator
 impl core::marker::Freeze for flektor_plugin_sdk::json_schema::SchemaValidator
+impl core::marker::Move for flektor_plugin_sdk::json_schema::SchemaValidator
 impl core::marker::Send for flektor_plugin_sdk::json_schema::SchemaValidator
 impl core::marker::Sync for flektor_plugin_sdk::json_schema::SchemaValidator
 impl core::marker::Unpin for flektor_plugin_sdk::json_schema::SchemaValidator
@@ -189,14 +207,16 @@ pub flektor_plugin_sdk::json_schema::SchemaViolation::detail: alloc::string::Str
 pub flektor_plugin_sdk::json_schema::SchemaViolation::pointer: alloc::string::String
 pub flektor_plugin_sdk::json_schema::SchemaViolation::rule: &'static str
 impl core::clone::Clone for flektor_plugin_sdk::json_schema::SchemaViolation
-pub fn flektor_plugin_sdk::json_schema::SchemaViolation::clone(&self) -> flektor_plugin_sdk::json_schema::SchemaViolation
+pub fn flektor_plugin_sdk::json_schema::SchemaViolation::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::json_schema::SchemaViolation
 impl core::cmp::PartialEq for flektor_plugin_sdk::json_schema::SchemaViolation
-pub fn flektor_plugin_sdk::json_schema::SchemaViolation::eq(&self, &flektor_plugin_sdk::json_schema::SchemaViolation) -> bool
+pub fn flektor_plugin_sdk::json_schema::SchemaViolation::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::json_schema::SchemaViolation
 pub fn flektor_plugin_sdk::json_schema::SchemaViolation::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::json_schema::SchemaViolation
+impl core::marker::Forget for flektor_plugin_sdk::json_schema::SchemaViolation
 impl core::marker::Freeze for flektor_plugin_sdk::json_schema::SchemaViolation
+impl core::marker::Move for flektor_plugin_sdk::json_schema::SchemaViolation
 impl core::marker::Send for flektor_plugin_sdk::json_schema::SchemaViolation
 impl core::marker::Sync for flektor_plugin_sdk::json_schema::SchemaViolation
 impl core::marker::Unpin for flektor_plugin_sdk::json_schema::SchemaViolation
@@ -218,12 +238,12 @@ impl flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::validate(&self) -> core::result::Result<(), alloc::string::String>
 impl core::clone::Clone for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
-pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::clone(&self) -> flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
+pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 impl core::cmp::PartialEq for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
-pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::eq(&self, &flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity) -> bool
+pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
-pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::default() -> flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
+pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
@@ -231,7 +251,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::plugin_protocol::Connect
 pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 impl core::marker::Freeze for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
+impl core::marker::Move for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 impl core::marker::Send for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 impl core::marker::Sync for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 impl core::marker::Unpin for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
@@ -250,12 +272,12 @@ pub flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::required_servic
 impl flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::validate(&self) -> core::result::Result<(), alloc::string::String>
 impl core::clone::Clone for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
-pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::clone(&self) -> flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
+pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 impl core::cmp::PartialEq for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
-pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::eq(&self, &flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest) -> bool
+pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
-pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::default() -> flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
+pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
@@ -263,7 +285,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::plugin_protocol::Sidecar
 pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 impl core::marker::Freeze for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
+impl core::marker::Move for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 impl core::marker::Send for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 impl core::marker::Sync for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 impl core::marker::Unpin for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
@@ -280,14 +304,14 @@ pub flektor_plugin_sdk::BackendDescriptor::InProcess
 pub flektor_plugin_sdk::BackendDescriptor::Wasm
 pub flektor_plugin_sdk::BackendDescriptor::Wasm::component: alloc::string::String
 impl core::clone::Clone for flektor_plugin_sdk::BackendDescriptor
-pub fn flektor_plugin_sdk::BackendDescriptor::clone(&self) -> flektor_plugin_sdk::BackendDescriptor
+pub fn flektor_plugin_sdk::BackendDescriptor::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::BackendDescriptor
 impl core::cmp::Ord for flektor_plugin_sdk::BackendDescriptor
-pub fn flektor_plugin_sdk::BackendDescriptor::cmp(&self, &flektor_plugin_sdk::BackendDescriptor) -> core::cmp::Ordering
+pub fn flektor_plugin_sdk::BackendDescriptor::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for flektor_plugin_sdk::BackendDescriptor
-pub fn flektor_plugin_sdk::BackendDescriptor::eq(&self, &flektor_plugin_sdk::BackendDescriptor) -> bool
+pub fn flektor_plugin_sdk::BackendDescriptor::eq(&self, &Self) -> bool
 impl core::cmp::PartialOrd for flektor_plugin_sdk::BackendDescriptor
-pub fn flektor_plugin_sdk::BackendDescriptor::partial_cmp(&self, &flektor_plugin_sdk::BackendDescriptor) -> core::option::Option<core::cmp::Ordering>
+pub fn flektor_plugin_sdk::BackendDescriptor::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
 impl core::fmt::Debug for flektor_plugin_sdk::BackendDescriptor
 pub fn flektor_plugin_sdk::BackendDescriptor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::BackendDescriptor
@@ -295,7 +319,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::BackendDescriptor
 pub fn flektor_plugin_sdk::BackendDescriptor::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::BackendDescriptor
 pub fn flektor_plugin_sdk::BackendDescriptor::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::BackendDescriptor
 impl core::marker::Freeze for flektor_plugin_sdk::BackendDescriptor
+impl core::marker::Move for flektor_plugin_sdk::BackendDescriptor
 impl core::marker::Send for flektor_plugin_sdk::BackendDescriptor
 impl core::marker::Sync for flektor_plugin_sdk::BackendDescriptor
 impl core::marker::Unpin for flektor_plugin_sdk::BackendDescriptor
@@ -306,14 +332,14 @@ pub enum flektor_plugin_sdk::CapabilitySecretMode
 pub flektor_plugin_sdk::CapabilitySecretMode::Handles
 pub flektor_plugin_sdk::CapabilitySecretMode::None
 impl core::clone::Clone for flektor_plugin_sdk::CapabilitySecretMode
-pub fn flektor_plugin_sdk::CapabilitySecretMode::clone(&self) -> flektor_plugin_sdk::CapabilitySecretMode
+pub fn flektor_plugin_sdk::CapabilitySecretMode::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::CapabilitySecretMode
 impl core::cmp::Ord for flektor_plugin_sdk::CapabilitySecretMode
-pub fn flektor_plugin_sdk::CapabilitySecretMode::cmp(&self, &flektor_plugin_sdk::CapabilitySecretMode) -> core::cmp::Ordering
+pub fn flektor_plugin_sdk::CapabilitySecretMode::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for flektor_plugin_sdk::CapabilitySecretMode
-pub fn flektor_plugin_sdk::CapabilitySecretMode::eq(&self, &flektor_plugin_sdk::CapabilitySecretMode) -> bool
+pub fn flektor_plugin_sdk::CapabilitySecretMode::eq(&self, &Self) -> bool
 impl core::cmp::PartialOrd for flektor_plugin_sdk::CapabilitySecretMode
-pub fn flektor_plugin_sdk::CapabilitySecretMode::partial_cmp(&self, &flektor_plugin_sdk::CapabilitySecretMode) -> core::option::Option<core::cmp::Ordering>
+pub fn flektor_plugin_sdk::CapabilitySecretMode::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
 impl core::fmt::Debug for flektor_plugin_sdk::CapabilitySecretMode
 pub fn flektor_plugin_sdk::CapabilitySecretMode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::CapabilitySecretMode
@@ -321,7 +347,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::CapabilitySecretMode
 pub fn flektor_plugin_sdk::CapabilitySecretMode::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::CapabilitySecretMode
 pub fn flektor_plugin_sdk::CapabilitySecretMode::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::CapabilitySecretMode
 impl core::marker::Freeze for flektor_plugin_sdk::CapabilitySecretMode
+impl core::marker::Move for flektor_plugin_sdk::CapabilitySecretMode
 impl core::marker::Send for flektor_plugin_sdk::CapabilitySecretMode
 impl core::marker::Sync for flektor_plugin_sdk::CapabilitySecretMode
 impl core::marker::Unpin for flektor_plugin_sdk::CapabilitySecretMode
@@ -332,10 +360,10 @@ pub enum flektor_plugin_sdk::ComponentExecutionPolicy
 pub flektor_plugin_sdk::ComponentExecutionPolicy::Isolated
 pub flektor_plugin_sdk::ComponentExecutionPolicy::TrustedNative
 impl core::clone::Clone for flektor_plugin_sdk::ComponentExecutionPolicy
-pub fn flektor_plugin_sdk::ComponentExecutionPolicy::clone(&self) -> flektor_plugin_sdk::ComponentExecutionPolicy
+pub fn flektor_plugin_sdk::ComponentExecutionPolicy::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ComponentExecutionPolicy
 impl core::cmp::PartialEq for flektor_plugin_sdk::ComponentExecutionPolicy
-pub fn flektor_plugin_sdk::ComponentExecutionPolicy::eq(&self, &flektor_plugin_sdk::ComponentExecutionPolicy) -> bool
+pub fn flektor_plugin_sdk::ComponentExecutionPolicy::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::ComponentExecutionPolicy
 pub fn flektor_plugin_sdk::ComponentExecutionPolicy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_plugin_sdk::ComponentExecutionPolicy
@@ -344,7 +372,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ComponentExecutionPolicy
 pub fn flektor_plugin_sdk::ComponentExecutionPolicy::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ComponentExecutionPolicy
 pub fn flektor_plugin_sdk::ComponentExecutionPolicy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ComponentExecutionPolicy
 impl core::marker::Freeze for flektor_plugin_sdk::ComponentExecutionPolicy
+impl core::marker::Move for flektor_plugin_sdk::ComponentExecutionPolicy
 impl core::marker::Send for flektor_plugin_sdk::ComponentExecutionPolicy
 impl core::marker::Sync for flektor_plugin_sdk::ComponentExecutionPolicy
 impl core::marker::Unpin for flektor_plugin_sdk::ComponentExecutionPolicy
@@ -361,14 +391,16 @@ pub flektor_plugin_sdk::ConnectorError::OperatorOutsideNamespace::namespace: all
 pub flektor_plugin_sdk::ConnectorError::Service(alloc::string::String)
 impl core::cmp::Eq for flektor_plugin_sdk::ConnectorError
 impl core::cmp::PartialEq for flektor_plugin_sdk::ConnectorError
-pub fn flektor_plugin_sdk::ConnectorError::eq(&self, &flektor_plugin_sdk::ConnectorError) -> bool
+pub fn flektor_plugin_sdk::ConnectorError::eq(&self, &Self) -> bool
 impl core::error::Error for flektor_plugin_sdk::ConnectorError
 impl core::fmt::Debug for flektor_plugin_sdk::ConnectorError
 pub fn flektor_plugin_sdk::ConnectorError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for flektor_plugin_sdk::ConnectorError
 pub fn flektor_plugin_sdk::ConnectorError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::ConnectorError
+impl core::marker::Forget for flektor_plugin_sdk::ConnectorError
 impl core::marker::Freeze for flektor_plugin_sdk::ConnectorError
+impl core::marker::Move for flektor_plugin_sdk::ConnectorError
 impl core::marker::Send for flektor_plugin_sdk::ConnectorError
 impl core::marker::Sync for flektor_plugin_sdk::ConnectorError
 impl core::marker::Unpin for flektor_plugin_sdk::ConnectorError
@@ -393,10 +425,10 @@ impl flektor_plugin_sdk::ConnectorErrorKind
 pub const fn flektor_plugin_sdk::ConnectorErrorKind::as_str(&self) -> &'static str
 pub const fn flektor_plugin_sdk::ConnectorErrorKind::retryable(&self) -> bool
 impl core::clone::Clone for flektor_plugin_sdk::ConnectorErrorKind
-pub fn flektor_plugin_sdk::ConnectorErrorKind::clone(&self) -> flektor_plugin_sdk::ConnectorErrorKind
+pub fn flektor_plugin_sdk::ConnectorErrorKind::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ConnectorErrorKind
 impl core::cmp::PartialEq for flektor_plugin_sdk::ConnectorErrorKind
-pub fn flektor_plugin_sdk::ConnectorErrorKind::eq(&self, &flektor_plugin_sdk::ConnectorErrorKind) -> bool
+pub fn flektor_plugin_sdk::ConnectorErrorKind::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::ConnectorErrorKind
 pub fn flektor_plugin_sdk::ConnectorErrorKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::ConnectorErrorKind
@@ -404,7 +436,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ConnectorErrorKind
 pub fn flektor_plugin_sdk::ConnectorErrorKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ConnectorErrorKind
 pub fn flektor_plugin_sdk::ConnectorErrorKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ConnectorErrorKind
 impl core::marker::Freeze for flektor_plugin_sdk::ConnectorErrorKind
+impl core::marker::Move for flektor_plugin_sdk::ConnectorErrorKind
 impl core::marker::Send for flektor_plugin_sdk::ConnectorErrorKind
 impl core::marker::Sync for flektor_plugin_sdk::ConnectorErrorKind
 impl core::marker::Unpin for flektor_plugin_sdk::ConnectorErrorKind
@@ -430,15 +464,17 @@ pub fn flektor_plugin_sdk::DataErrorClass::from_operator_error(&flektor_plugin_s
 pub fn flektor_plugin_sdk::DataErrorClass::into_operator_error(self) -> flektor_plugin_sdk::OperatorError
 pub fn flektor_plugin_sdk::DataErrorClass::redact(flektor_plugin_sdk::OperatorError) -> flektor_plugin_sdk::OperatorError
 impl core::clone::Clone for flektor_plugin_sdk::DataErrorClass
-pub fn flektor_plugin_sdk::DataErrorClass::clone(&self) -> flektor_plugin_sdk::DataErrorClass
+pub fn flektor_plugin_sdk::DataErrorClass::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::DataErrorClass
 impl core::cmp::PartialEq for flektor_plugin_sdk::DataErrorClass
-pub fn flektor_plugin_sdk::DataErrorClass::eq(&self, &flektor_plugin_sdk::DataErrorClass) -> bool
+pub fn flektor_plugin_sdk::DataErrorClass::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::DataErrorClass
 pub fn flektor_plugin_sdk::DataErrorClass::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_plugin_sdk::DataErrorClass
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::DataErrorClass
+impl core::marker::Forget for flektor_plugin_sdk::DataErrorClass
 impl core::marker::Freeze for flektor_plugin_sdk::DataErrorClass
+impl core::marker::Move for flektor_plugin_sdk::DataErrorClass
 impl core::marker::Send for flektor_plugin_sdk::DataErrorClass
 impl core::marker::Sync for flektor_plugin_sdk::DataErrorClass
 impl core::marker::Unpin for flektor_plugin_sdk::DataErrorClass
@@ -453,10 +489,10 @@ pub flektor_plugin_sdk::EffectClass::Pure
 impl flektor_plugin_sdk::EffectClass
 pub const fn flektor_plugin_sdk::EffectClass::as_str(self) -> &'static str
 impl core::clone::Clone for flektor_plugin_sdk::EffectClass
-pub fn flektor_plugin_sdk::EffectClass::clone(&self) -> flektor_plugin_sdk::EffectClass
+pub fn flektor_plugin_sdk::EffectClass::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::EffectClass
 impl core::cmp::PartialEq for flektor_plugin_sdk::EffectClass
-pub fn flektor_plugin_sdk::EffectClass::eq(&self, &flektor_plugin_sdk::EffectClass) -> bool
+pub fn flektor_plugin_sdk::EffectClass::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::EffectClass
 pub fn flektor_plugin_sdk::EffectClass::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_plugin_sdk::EffectClass
@@ -465,7 +501,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::EffectClass
 pub fn flektor_plugin_sdk::EffectClass::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::EffectClass
 pub fn flektor_plugin_sdk::EffectClass::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::EffectClass
 impl core::marker::Freeze for flektor_plugin_sdk::EffectClass
+impl core::marker::Move for flektor_plugin_sdk::EffectClass
 impl core::marker::Send for flektor_plugin_sdk::EffectClass
 impl core::marker::Sync for flektor_plugin_sdk::EffectClass
 impl core::marker::Unpin for flektor_plugin_sdk::EffectClass
@@ -477,10 +515,10 @@ pub flektor_plugin_sdk::EffectDisposition::Created
 pub flektor_plugin_sdk::EffectDisposition::Replayed
 pub flektor_plugin_sdk::EffectDisposition::Unknown
 impl core::clone::Clone for flektor_plugin_sdk::EffectDisposition
-pub fn flektor_plugin_sdk::EffectDisposition::clone(&self) -> flektor_plugin_sdk::EffectDisposition
+pub fn flektor_plugin_sdk::EffectDisposition::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::EffectDisposition
 impl core::cmp::PartialEq for flektor_plugin_sdk::EffectDisposition
-pub fn flektor_plugin_sdk::EffectDisposition::eq(&self, &flektor_plugin_sdk::EffectDisposition) -> bool
+pub fn flektor_plugin_sdk::EffectDisposition::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::EffectDisposition
 pub fn flektor_plugin_sdk::EffectDisposition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::EffectDisposition
@@ -488,7 +526,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::EffectDisposition
 pub fn flektor_plugin_sdk::EffectDisposition::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::EffectDisposition
 pub fn flektor_plugin_sdk::EffectDisposition::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::EffectDisposition
 impl core::marker::Freeze for flektor_plugin_sdk::EffectDisposition
+impl core::marker::Move for flektor_plugin_sdk::EffectDisposition
 impl core::marker::Send for flektor_plugin_sdk::EffectDisposition
 impl core::marker::Sync for flektor_plugin_sdk::EffectDisposition
 impl core::marker::Unpin for flektor_plugin_sdk::EffectDisposition
@@ -500,16 +540,16 @@ pub flektor_plugin_sdk::ExecutionMode::Grpc
 pub flektor_plugin_sdk::ExecutionMode::InProcess
 pub flektor_plugin_sdk::ExecutionMode::Wasm
 impl core::clone::Clone for flektor_plugin_sdk::ExecutionMode
-pub fn flektor_plugin_sdk::ExecutionMode::clone(&self) -> flektor_plugin_sdk::ExecutionMode
+pub fn flektor_plugin_sdk::ExecutionMode::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ExecutionMode
 impl core::cmp::Ord for flektor_plugin_sdk::ExecutionMode
-pub fn flektor_plugin_sdk::ExecutionMode::cmp(&self, &flektor_plugin_sdk::ExecutionMode) -> core::cmp::Ordering
+pub fn flektor_plugin_sdk::ExecutionMode::cmp(&self, &Self) -> core::cmp::Ordering
 impl core::cmp::PartialEq for flektor_plugin_sdk::ExecutionMode
-pub fn flektor_plugin_sdk::ExecutionMode::eq(&self, &flektor_plugin_sdk::ExecutionMode) -> bool
+pub fn flektor_plugin_sdk::ExecutionMode::eq(&self, &Self) -> bool
 impl core::cmp::PartialOrd for flektor_plugin_sdk::ExecutionMode
-pub fn flektor_plugin_sdk::ExecutionMode::partial_cmp(&self, &flektor_plugin_sdk::ExecutionMode) -> core::option::Option<core::cmp::Ordering>
+pub fn flektor_plugin_sdk::ExecutionMode::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
 impl core::default::Default for flektor_plugin_sdk::ExecutionMode
-pub fn flektor_plugin_sdk::ExecutionMode::default() -> flektor_plugin_sdk::ExecutionMode
+pub fn flektor_plugin_sdk::ExecutionMode::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::ExecutionMode
 pub fn flektor_plugin_sdk::ExecutionMode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_plugin_sdk::ExecutionMode
@@ -518,7 +558,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ExecutionMode
 pub fn flektor_plugin_sdk::ExecutionMode::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ExecutionMode
 pub fn flektor_plugin_sdk::ExecutionMode::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ExecutionMode
 impl core::marker::Freeze for flektor_plugin_sdk::ExecutionMode
+impl core::marker::Move for flektor_plugin_sdk::ExecutionMode
 impl core::marker::Send for flektor_plugin_sdk::ExecutionMode
 impl core::marker::Sync for flektor_plugin_sdk::ExecutionMode
 impl core::marker::Unpin for flektor_plugin_sdk::ExecutionMode
@@ -531,10 +573,10 @@ pub flektor_plugin_sdk::IdempotencySupport::HostLedgered
 pub flektor_plugin_sdk::IdempotencySupport::None
 pub flektor_plugin_sdk::IdempotencySupport::ProviderDeduplicated
 impl core::clone::Clone for flektor_plugin_sdk::IdempotencySupport
-pub fn flektor_plugin_sdk::IdempotencySupport::clone(&self) -> flektor_plugin_sdk::IdempotencySupport
+pub fn flektor_plugin_sdk::IdempotencySupport::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::IdempotencySupport
 impl core::cmp::PartialEq for flektor_plugin_sdk::IdempotencySupport
-pub fn flektor_plugin_sdk::IdempotencySupport::eq(&self, &flektor_plugin_sdk::IdempotencySupport) -> bool
+pub fn flektor_plugin_sdk::IdempotencySupport::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::IdempotencySupport
 pub fn flektor_plugin_sdk::IdempotencySupport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::IdempotencySupport
@@ -542,7 +584,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::IdempotencySupport
 pub fn flektor_plugin_sdk::IdempotencySupport::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::IdempotencySupport
 pub fn flektor_plugin_sdk::IdempotencySupport::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::IdempotencySupport
 impl core::marker::Freeze for flektor_plugin_sdk::IdempotencySupport
+impl core::marker::Move for flektor_plugin_sdk::IdempotencySupport
 impl core::marker::Send for flektor_plugin_sdk::IdempotencySupport
 impl core::marker::Sync for flektor_plugin_sdk::IdempotencySupport
 impl core::marker::Unpin for flektor_plugin_sdk::IdempotencySupport
@@ -558,14 +602,16 @@ pub flektor_plugin_sdk::InvocationJournalOutcome::Conflict
 pub flektor_plugin_sdk::InvocationJournalOutcome::InProgress
 pub flektor_plugin_sdk::InvocationJournalOutcome::InProgress::claim: flektor_plugin_sdk::InvocationJournalClaim
 impl core::clone::Clone for flektor_plugin_sdk::InvocationJournalOutcome
-pub fn flektor_plugin_sdk::InvocationJournalOutcome::clone(&self) -> flektor_plugin_sdk::InvocationJournalOutcome
+pub fn flektor_plugin_sdk::InvocationJournalOutcome::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::InvocationJournalOutcome
 impl core::cmp::PartialEq for flektor_plugin_sdk::InvocationJournalOutcome
-pub fn flektor_plugin_sdk::InvocationJournalOutcome::eq(&self, &flektor_plugin_sdk::InvocationJournalOutcome) -> bool
+pub fn flektor_plugin_sdk::InvocationJournalOutcome::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::InvocationJournalOutcome
 pub fn flektor_plugin_sdk::InvocationJournalOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::InvocationJournalOutcome
+impl core::marker::Forget for flektor_plugin_sdk::InvocationJournalOutcome
 impl core::marker::Freeze for flektor_plugin_sdk::InvocationJournalOutcome
+impl core::marker::Move for flektor_plugin_sdk::InvocationJournalOutcome
 impl core::marker::Send for flektor_plugin_sdk::InvocationJournalOutcome
 impl core::marker::Sync for flektor_plugin_sdk::InvocationJournalOutcome
 impl core::marker::Unpin for flektor_plugin_sdk::InvocationJournalOutcome
@@ -584,9 +630,9 @@ impl flektor_plugin_sdk::PayloadRef
 pub fn flektor_plugin_sdk::PayloadRef::inline(serde_json::value::Value) -> core::result::Result<Self, flektor_plugin_sdk::OperatorError>
 pub fn flektor_plugin_sdk::PayloadRef::validate(&self) -> core::result::Result<(), flektor_plugin_sdk::OperatorError>
 impl core::clone::Clone for flektor_plugin_sdk::PayloadRef
-pub fn flektor_plugin_sdk::PayloadRef::clone(&self) -> flektor_plugin_sdk::PayloadRef
+pub fn flektor_plugin_sdk::PayloadRef::clone(&self) -> Self
 impl core::cmp::PartialEq for flektor_plugin_sdk::PayloadRef
-pub fn flektor_plugin_sdk::PayloadRef::eq(&self, &flektor_plugin_sdk::PayloadRef) -> bool
+pub fn flektor_plugin_sdk::PayloadRef::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::PayloadRef
 pub fn flektor_plugin_sdk::PayloadRef::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::PayloadRef
@@ -594,7 +640,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::PayloadRef
 pub fn flektor_plugin_sdk::PayloadRef::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::PayloadRef
 pub fn flektor_plugin_sdk::PayloadRef::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::PayloadRef
 impl core::marker::Freeze for flektor_plugin_sdk::PayloadRef
+impl core::marker::Move for flektor_plugin_sdk::PayloadRef
 impl core::marker::Send for flektor_plugin_sdk::PayloadRef
 impl core::marker::Sync for flektor_plugin_sdk::PayloadRef
 impl core::marker::Unpin for flektor_plugin_sdk::PayloadRef
@@ -605,10 +653,10 @@ pub enum flektor_plugin_sdk::ProviderEgressPolicy
 pub flektor_plugin_sdk::ProviderEgressPolicy::Disabled
 pub flektor_plugin_sdk::ProviderEgressPolicy::HostAuthorized
 impl core::clone::Clone for flektor_plugin_sdk::ProviderEgressPolicy
-pub fn flektor_plugin_sdk::ProviderEgressPolicy::clone(&self) -> flektor_plugin_sdk::ProviderEgressPolicy
+pub fn flektor_plugin_sdk::ProviderEgressPolicy::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ProviderEgressPolicy
 impl core::cmp::PartialEq for flektor_plugin_sdk::ProviderEgressPolicy
-pub fn flektor_plugin_sdk::ProviderEgressPolicy::eq(&self, &flektor_plugin_sdk::ProviderEgressPolicy) -> bool
+pub fn flektor_plugin_sdk::ProviderEgressPolicy::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::ProviderEgressPolicy
 pub fn flektor_plugin_sdk::ProviderEgressPolicy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::ProviderEgressPolicy
@@ -616,7 +664,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ProviderEgressPolicy
 pub fn flektor_plugin_sdk::ProviderEgressPolicy::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ProviderEgressPolicy
 pub fn flektor_plugin_sdk::ProviderEgressPolicy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ProviderEgressPolicy
 impl core::marker::Freeze for flektor_plugin_sdk::ProviderEgressPolicy
+impl core::marker::Move for flektor_plugin_sdk::ProviderEgressPolicy
 impl core::marker::Send for flektor_plugin_sdk::ProviderEgressPolicy
 impl core::marker::Sync for flektor_plugin_sdk::ProviderEgressPolicy
 impl core::marker::Unpin for flektor_plugin_sdk::ProviderEgressPolicy
@@ -627,10 +677,10 @@ pub enum flektor_plugin_sdk::ProviderPersistencePolicy
 pub flektor_plugin_sdk::ProviderPersistencePolicy::Configured
 pub flektor_plugin_sdk::ProviderPersistencePolicy::None
 impl core::clone::Clone for flektor_plugin_sdk::ProviderPersistencePolicy
-pub fn flektor_plugin_sdk::ProviderPersistencePolicy::clone(&self) -> flektor_plugin_sdk::ProviderPersistencePolicy
+pub fn flektor_plugin_sdk::ProviderPersistencePolicy::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ProviderPersistencePolicy
 impl core::cmp::PartialEq for flektor_plugin_sdk::ProviderPersistencePolicy
-pub fn flektor_plugin_sdk::ProviderPersistencePolicy::eq(&self, &flektor_plugin_sdk::ProviderPersistencePolicy) -> bool
+pub fn flektor_plugin_sdk::ProviderPersistencePolicy::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::ProviderPersistencePolicy
 pub fn flektor_plugin_sdk::ProviderPersistencePolicy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::ProviderPersistencePolicy
@@ -638,7 +688,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ProviderPersistencePolic
 pub fn flektor_plugin_sdk::ProviderPersistencePolicy::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ProviderPersistencePolicy
 pub fn flektor_plugin_sdk::ProviderPersistencePolicy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ProviderPersistencePolicy
 impl core::marker::Freeze for flektor_plugin_sdk::ProviderPersistencePolicy
+impl core::marker::Move for flektor_plugin_sdk::ProviderPersistencePolicy
 impl core::marker::Send for flektor_plugin_sdk::ProviderPersistencePolicy
 impl core::marker::Sync for flektor_plugin_sdk::ProviderPersistencePolicy
 impl core::marker::Unpin for flektor_plugin_sdk::ProviderPersistencePolicy
@@ -649,10 +701,10 @@ pub enum flektor_plugin_sdk::ProviderSecretPolicy
 pub flektor_plugin_sdk::ProviderSecretPolicy::Handles
 pub flektor_plugin_sdk::ProviderSecretPolicy::None
 impl core::clone::Clone for flektor_plugin_sdk::ProviderSecretPolicy
-pub fn flektor_plugin_sdk::ProviderSecretPolicy::clone(&self) -> flektor_plugin_sdk::ProviderSecretPolicy
+pub fn flektor_plugin_sdk::ProviderSecretPolicy::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ProviderSecretPolicy
 impl core::cmp::PartialEq for flektor_plugin_sdk::ProviderSecretPolicy
-pub fn flektor_plugin_sdk::ProviderSecretPolicy::eq(&self, &flektor_plugin_sdk::ProviderSecretPolicy) -> bool
+pub fn flektor_plugin_sdk::ProviderSecretPolicy::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::ProviderSecretPolicy
 pub fn flektor_plugin_sdk::ProviderSecretPolicy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::ProviderSecretPolicy
@@ -660,7 +712,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ProviderSecretPolicy
 pub fn flektor_plugin_sdk::ProviderSecretPolicy::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ProviderSecretPolicy
 pub fn flektor_plugin_sdk::ProviderSecretPolicy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ProviderSecretPolicy
 impl core::marker::Freeze for flektor_plugin_sdk::ProviderSecretPolicy
+impl core::marker::Move for flektor_plugin_sdk::ProviderSecretPolicy
 impl core::marker::Send for flektor_plugin_sdk::ProviderSecretPolicy
 impl core::marker::Sync for flektor_plugin_sdk::ProviderSecretPolicy
 impl core::marker::Unpin for flektor_plugin_sdk::ProviderSecretPolicy
@@ -675,10 +729,10 @@ impl flektor_plugin_sdk::RetryPolicy
 pub const fn flektor_plugin_sdk::RetryPolicy::as_str(self) -> &'static str
 pub const fn flektor_plugin_sdk::RetryPolicy::permits_automatic_retry(self) -> bool
 impl core::clone::Clone for flektor_plugin_sdk::RetryPolicy
-pub fn flektor_plugin_sdk::RetryPolicy::clone(&self) -> flektor_plugin_sdk::RetryPolicy
+pub fn flektor_plugin_sdk::RetryPolicy::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::RetryPolicy
 impl core::cmp::PartialEq for flektor_plugin_sdk::RetryPolicy
-pub fn flektor_plugin_sdk::RetryPolicy::eq(&self, &flektor_plugin_sdk::RetryPolicy) -> bool
+pub fn flektor_plugin_sdk::RetryPolicy::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::RetryPolicy
 pub fn flektor_plugin_sdk::RetryPolicy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_plugin_sdk::RetryPolicy
@@ -687,7 +741,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::RetryPolicy
 pub fn flektor_plugin_sdk::RetryPolicy::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::RetryPolicy
 pub fn flektor_plugin_sdk::RetryPolicy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::RetryPolicy
 impl core::marker::Freeze for flektor_plugin_sdk::RetryPolicy
+impl core::marker::Move for flektor_plugin_sdk::RetryPolicy
 impl core::marker::Send for flektor_plugin_sdk::RetryPolicy
 impl core::marker::Sync for flektor_plugin_sdk::RetryPolicy
 impl core::marker::Unpin for flektor_plugin_sdk::RetryPolicy
@@ -699,14 +755,16 @@ pub flektor_plugin_sdk::AwsSigV4Signature::amz_date: alloc::string::String
 pub flektor_plugin_sdk::AwsSigV4Signature::authorization: alloc::string::String
 pub flektor_plugin_sdk::AwsSigV4Signature::payload_hash: alloc::string::String
 impl core::clone::Clone for flektor_plugin_sdk::AwsSigV4Signature
-pub fn flektor_plugin_sdk::AwsSigV4Signature::clone(&self) -> flektor_plugin_sdk::AwsSigV4Signature
+pub fn flektor_plugin_sdk::AwsSigV4Signature::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::AwsSigV4Signature
 impl core::cmp::PartialEq for flektor_plugin_sdk::AwsSigV4Signature
-pub fn flektor_plugin_sdk::AwsSigV4Signature::eq(&self, &flektor_plugin_sdk::AwsSigV4Signature) -> bool
+pub fn flektor_plugin_sdk::AwsSigV4Signature::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::AwsSigV4Signature
 pub fn flektor_plugin_sdk::AwsSigV4Signature::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::AwsSigV4Signature
+impl core::marker::Forget for flektor_plugin_sdk::AwsSigV4Signature
 impl core::marker::Freeze for flektor_plugin_sdk::AwsSigV4Signature
+impl core::marker::Move for flektor_plugin_sdk::AwsSigV4Signature
 impl core::marker::Send for flektor_plugin_sdk::AwsSigV4Signature
 impl core::marker::Sync for flektor_plugin_sdk::AwsSigV4Signature
 impl core::marker::Unpin for flektor_plugin_sdk::AwsSigV4Signature
@@ -723,8 +781,10 @@ pub fn flektor_plugin_sdk::BoundedResult::new(flektor_plugin_sdk::DataProviderLi
 pub async fn flektor_plugin_sdk::BoundedResult::push_row(&mut self, &dyn flektor_plugin_sdk::StreamingArtifactStore, &[u8]) -> core::result::Result<(), flektor_plugin_sdk::OperatorError>
 pub const fn flektor_plugin_sdk::BoundedResult::row_count(&self) -> usize
 impl core::default::Default for flektor_plugin_sdk::BoundedResult
-pub fn flektor_plugin_sdk::BoundedResult::default() -> flektor_plugin_sdk::BoundedResult
+pub fn flektor_plugin_sdk::BoundedResult::default() -> Self
+impl core::marker::Forget for flektor_plugin_sdk::BoundedResult
 impl core::marker::Freeze for flektor_plugin_sdk::BoundedResult
+impl core::marker::Move for flektor_plugin_sdk::BoundedResult
 impl core::marker::Send for flektor_plugin_sdk::BoundedResult
 impl core::marker::Sync for flektor_plugin_sdk::BoundedResult
 impl core::marker::Unpin for flektor_plugin_sdk::BoundedResult
@@ -739,10 +799,12 @@ pub fn flektor_plugin_sdk::CancellationContext::is_cancelled(&self) -> bool
 impl core::clone::Clone for flektor_plugin_sdk::CancellationContext
 pub fn flektor_plugin_sdk::CancellationContext::clone(&self) -> Self
 impl core::default::Default for flektor_plugin_sdk::CancellationContext
-pub fn flektor_plugin_sdk::CancellationContext::default() -> flektor_plugin_sdk::CancellationContext
+pub fn flektor_plugin_sdk::CancellationContext::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::CancellationContext
 pub fn flektor_plugin_sdk::CancellationContext::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for flektor_plugin_sdk::CancellationContext
 impl core::marker::Freeze for flektor_plugin_sdk::CancellationContext
+impl core::marker::Move for flektor_plugin_sdk::CancellationContext
 impl core::marker::Send for flektor_plugin_sdk::CancellationContext
 impl core::marker::Sync for flektor_plugin_sdk::CancellationContext
 impl core::marker::Unpin for flektor_plugin_sdk::CancellationContext
@@ -775,10 +837,10 @@ pub flektor_plugin_sdk::CapabilityDescriptor::secrets: flektor_plugin_sdk::Capab
 impl flektor_plugin_sdk::CapabilityDescriptor
 pub fn flektor_plugin_sdk::CapabilityDescriptor::validate(&self) -> core::result::Result<(), flektor_plugin_sdk::ConnectorError>
 impl core::clone::Clone for flektor_plugin_sdk::CapabilityDescriptor
-pub fn flektor_plugin_sdk::CapabilityDescriptor::clone(&self) -> flektor_plugin_sdk::CapabilityDescriptor
+pub fn flektor_plugin_sdk::CapabilityDescriptor::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::CapabilityDescriptor
 impl core::cmp::PartialEq for flektor_plugin_sdk::CapabilityDescriptor
-pub fn flektor_plugin_sdk::CapabilityDescriptor::eq(&self, &flektor_plugin_sdk::CapabilityDescriptor) -> bool
+pub fn flektor_plugin_sdk::CapabilityDescriptor::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::CapabilityDescriptor
 pub fn flektor_plugin_sdk::CapabilityDescriptor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::CapabilityDescriptor
@@ -786,7 +848,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::CapabilityDescriptor
 pub fn flektor_plugin_sdk::CapabilityDescriptor::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::CapabilityDescriptor
 pub fn flektor_plugin_sdk::CapabilityDescriptor::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::CapabilityDescriptor
 impl core::marker::Freeze for flektor_plugin_sdk::CapabilityDescriptor
+impl core::marker::Move for flektor_plugin_sdk::CapabilityDescriptor
 impl core::marker::Send for flektor_plugin_sdk::CapabilityDescriptor
 impl core::marker::Sync for flektor_plugin_sdk::CapabilityDescriptor
 impl core::marker::Unpin for flektor_plugin_sdk::CapabilityDescriptor
@@ -809,11 +873,11 @@ pub flektor_plugin_sdk::CapabilityInvocationContext::secret_handles: alloc::vec:
 pub flektor_plugin_sdk::CapabilityInvocationContext::traceparent: alloc::string::String
 pub flektor_plugin_sdk::CapabilityInvocationContext::tracestate: alloc::string::String
 impl core::clone::Clone for flektor_plugin_sdk::CapabilityInvocationContext
-pub fn flektor_plugin_sdk::CapabilityInvocationContext::clone(&self) -> flektor_plugin_sdk::CapabilityInvocationContext
+pub fn flektor_plugin_sdk::CapabilityInvocationContext::clone(&self) -> Self
 impl core::cmp::PartialEq for flektor_plugin_sdk::CapabilityInvocationContext
-pub fn flektor_plugin_sdk::CapabilityInvocationContext::eq(&self, &flektor_plugin_sdk::CapabilityInvocationContext) -> bool
+pub fn flektor_plugin_sdk::CapabilityInvocationContext::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::CapabilityInvocationContext
-pub fn flektor_plugin_sdk::CapabilityInvocationContext::default() -> flektor_plugin_sdk::CapabilityInvocationContext
+pub fn flektor_plugin_sdk::CapabilityInvocationContext::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::CapabilityInvocationContext
 pub fn flektor_plugin_sdk::CapabilityInvocationContext::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::CapabilityInvocationContext
@@ -821,7 +885,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::CapabilityInvocationCont
 pub fn flektor_plugin_sdk::CapabilityInvocationContext::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::CapabilityInvocationContext
 pub fn flektor_plugin_sdk::CapabilityInvocationContext::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::CapabilityInvocationContext
 impl core::marker::Freeze for flektor_plugin_sdk::CapabilityInvocationContext
+impl core::marker::Move for flektor_plugin_sdk::CapabilityInvocationContext
 impl core::marker::Send for flektor_plugin_sdk::CapabilityInvocationContext
 impl core::marker::Sync for flektor_plugin_sdk::CapabilityInvocationContext
 impl core::marker::Unpin for flektor_plugin_sdk::CapabilityInvocationContext
@@ -837,9 +903,9 @@ pub flektor_plugin_sdk::CapabilityInvocationRequest::operation: alloc::string::S
 pub flektor_plugin_sdk::CapabilityInvocationRequest::request_schema_digest: alloc::string::String
 pub flektor_plugin_sdk::CapabilityInvocationRequest::response_schema_digest: alloc::string::String
 impl core::clone::Clone for flektor_plugin_sdk::CapabilityInvocationRequest
-pub fn flektor_plugin_sdk::CapabilityInvocationRequest::clone(&self) -> flektor_plugin_sdk::CapabilityInvocationRequest
+pub fn flektor_plugin_sdk::CapabilityInvocationRequest::clone(&self) -> Self
 impl core::cmp::PartialEq for flektor_plugin_sdk::CapabilityInvocationRequest
-pub fn flektor_plugin_sdk::CapabilityInvocationRequest::eq(&self, &flektor_plugin_sdk::CapabilityInvocationRequest) -> bool
+pub fn flektor_plugin_sdk::CapabilityInvocationRequest::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::CapabilityInvocationRequest
 pub fn flektor_plugin_sdk::CapabilityInvocationRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::CapabilityInvocationRequest
@@ -847,7 +913,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::CapabilityInvocationRequ
 pub fn flektor_plugin_sdk::CapabilityInvocationRequest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::CapabilityInvocationRequest
 pub fn flektor_plugin_sdk::CapabilityInvocationRequest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::CapabilityInvocationRequest
 impl core::marker::Freeze for flektor_plugin_sdk::CapabilityInvocationRequest
+impl core::marker::Move for flektor_plugin_sdk::CapabilityInvocationRequest
 impl core::marker::Send for flektor_plugin_sdk::CapabilityInvocationRequest
 impl core::marker::Sync for flektor_plugin_sdk::CapabilityInvocationRequest
 impl core::marker::Unpin for flektor_plugin_sdk::CapabilityInvocationRequest
@@ -856,13 +924,15 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::CapabilityI
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::CapabilityInvocationRequest
 pub struct flektor_plugin_sdk::CapabilityInvokerProvider
 impl flektor_plugin_sdk::CapabilityInvokerProvider
-pub fn flektor_plugin_sdk::CapabilityInvokerProvider::new(flektor_plugin_sdk::CapabilityProviderCatalog, alloc::sync::Arc<dyn flektor_plugin_sdk::CapabilityInvoker>) -> core::result::Result<Self, flektor_plugin_sdk::ConnectorError>
+pub fn flektor_plugin_sdk::CapabilityInvokerProvider::new(flektor_plugin_sdk::CapabilityProviderCatalog, alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::CapabilityInvoker>) -> core::result::Result<Self, flektor_plugin_sdk::ConnectorError>
 impl flektor_plugin_sdk::CapabilityProvider for flektor_plugin_sdk::CapabilityInvokerProvider
 pub fn flektor_plugin_sdk::CapabilityInvokerProvider::catalog(&self) -> &flektor_plugin_sdk::CapabilityProviderCatalog
 pub fn flektor_plugin_sdk::CapabilityInvokerProvider::health<'life0, 'async_trait>(&'life0 self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_plugin_sdk::OperatorError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn flektor_plugin_sdk::CapabilityInvokerProvider::invoke<'life0, 'async_trait>(&'life0 self, flektor_plugin_sdk::CapabilityInvocationRequest) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<serde_json::value::Value, flektor_plugin_sdk::OperatorError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn flektor_plugin_sdk::CapabilityInvokerProvider::max_in_flight(&self, &str) -> core::option::Option<usize>
+impl core::marker::Forget for flektor_plugin_sdk::CapabilityInvokerProvider
 impl core::marker::Freeze for flektor_plugin_sdk::CapabilityInvokerProvider
+impl core::marker::Move for flektor_plugin_sdk::CapabilityInvokerProvider
 impl core::marker::Send for flektor_plugin_sdk::CapabilityInvokerProvider
 impl core::marker::Sync for flektor_plugin_sdk::CapabilityInvokerProvider
 impl core::marker::Unpin for flektor_plugin_sdk::CapabilityInvokerProvider
@@ -878,10 +948,10 @@ impl flektor_plugin_sdk::CapabilityProviderCatalog
 pub fn flektor_plugin_sdk::CapabilityProviderCatalog::capability(&self, &str) -> core::option::Option<&flektor_plugin_sdk::CapabilityDescriptor>
 pub fn flektor_plugin_sdk::CapabilityProviderCatalog::validate(&self) -> core::result::Result<(), flektor_plugin_sdk::ConnectorError>
 impl core::clone::Clone for flektor_plugin_sdk::CapabilityProviderCatalog
-pub fn flektor_plugin_sdk::CapabilityProviderCatalog::clone(&self) -> flektor_plugin_sdk::CapabilityProviderCatalog
+pub fn flektor_plugin_sdk::CapabilityProviderCatalog::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::CapabilityProviderCatalog
 impl core::cmp::PartialEq for flektor_plugin_sdk::CapabilityProviderCatalog
-pub fn flektor_plugin_sdk::CapabilityProviderCatalog::eq(&self, &flektor_plugin_sdk::CapabilityProviderCatalog) -> bool
+pub fn flektor_plugin_sdk::CapabilityProviderCatalog::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::CapabilityProviderCatalog
 pub fn flektor_plugin_sdk::CapabilityProviderCatalog::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::CapabilityProviderCatalog
@@ -889,7 +959,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::CapabilityProviderCatalo
 pub fn flektor_plugin_sdk::CapabilityProviderCatalog::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::CapabilityProviderCatalog
 pub fn flektor_plugin_sdk::CapabilityProviderCatalog::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::CapabilityProviderCatalog
 impl core::marker::Freeze for flektor_plugin_sdk::CapabilityProviderCatalog
+impl core::marker::Move for flektor_plugin_sdk::CapabilityProviderCatalog
 impl core::marker::Send for flektor_plugin_sdk::CapabilityProviderCatalog
 impl core::marker::Sync for flektor_plugin_sdk::CapabilityProviderCatalog
 impl core::marker::Unpin for flektor_plugin_sdk::CapabilityProviderCatalog
@@ -900,10 +972,10 @@ pub struct flektor_plugin_sdk::CapabilityProviderIdentity
 pub flektor_plugin_sdk::CapabilityProviderIdentity::id: alloc::string::String
 pub flektor_plugin_sdk::CapabilityProviderIdentity::version: alloc::string::String
 impl core::clone::Clone for flektor_plugin_sdk::CapabilityProviderIdentity
-pub fn flektor_plugin_sdk::CapabilityProviderIdentity::clone(&self) -> flektor_plugin_sdk::CapabilityProviderIdentity
+pub fn flektor_plugin_sdk::CapabilityProviderIdentity::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::CapabilityProviderIdentity
 impl core::cmp::PartialEq for flektor_plugin_sdk::CapabilityProviderIdentity
-pub fn flektor_plugin_sdk::CapabilityProviderIdentity::eq(&self, &flektor_plugin_sdk::CapabilityProviderIdentity) -> bool
+pub fn flektor_plugin_sdk::CapabilityProviderIdentity::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::CapabilityProviderIdentity
 pub fn flektor_plugin_sdk::CapabilityProviderIdentity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::CapabilityProviderIdentity
@@ -911,7 +983,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::CapabilityProviderIdenti
 pub fn flektor_plugin_sdk::CapabilityProviderIdentity::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::CapabilityProviderIdentity
 pub fn flektor_plugin_sdk::CapabilityProviderIdentity::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::CapabilityProviderIdentity
 impl core::marker::Freeze for flektor_plugin_sdk::CapabilityProviderIdentity
+impl core::marker::Move for flektor_plugin_sdk::CapabilityProviderIdentity
 impl core::marker::Send for flektor_plugin_sdk::CapabilityProviderIdentity
 impl core::marker::Sync for flektor_plugin_sdk::CapabilityProviderIdentity
 impl core::marker::Unpin for flektor_plugin_sdk::CapabilityProviderIdentity
@@ -928,10 +1002,10 @@ pub fn flektor_plugin_sdk::CapabilityRequirement::standard(impl core::convert::I
 pub fn flektor_plugin_sdk::CapabilityRequirement::validate(&self) -> core::result::Result<(), flektor_plugin_sdk::ConnectorError>
 pub fn flektor_plugin_sdk::CapabilityRequirement::validate_catalog_digest(&self) -> core::result::Result<(), flektor_plugin_sdk::OperatorError>
 impl core::clone::Clone for flektor_plugin_sdk::CapabilityRequirement
-pub fn flektor_plugin_sdk::CapabilityRequirement::clone(&self) -> flektor_plugin_sdk::CapabilityRequirement
+pub fn flektor_plugin_sdk::CapabilityRequirement::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::CapabilityRequirement
 impl core::cmp::PartialEq for flektor_plugin_sdk::CapabilityRequirement
-pub fn flektor_plugin_sdk::CapabilityRequirement::eq(&self, &flektor_plugin_sdk::CapabilityRequirement) -> bool
+pub fn flektor_plugin_sdk::CapabilityRequirement::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::CapabilityRequirement
 pub fn flektor_plugin_sdk::CapabilityRequirement::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::CapabilityRequirement
@@ -939,7 +1013,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::CapabilityRequirement
 pub fn flektor_plugin_sdk::CapabilityRequirement::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::CapabilityRequirement
 pub fn flektor_plugin_sdk::CapabilityRequirement::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::CapabilityRequirement
 impl core::marker::Freeze for flektor_plugin_sdk::CapabilityRequirement
+impl core::marker::Move for flektor_plugin_sdk::CapabilityRequirement
 impl core::marker::Send for flektor_plugin_sdk::CapabilityRequirement
 impl core::marker::Sync for flektor_plugin_sdk::CapabilityRequirement
 impl core::marker::Unpin for flektor_plugin_sdk::CapabilityRequirement
@@ -950,10 +1026,10 @@ pub struct flektor_plugin_sdk::CleanupPolicy
 pub flektor_plugin_sdk::CleanupPolicy::remove_recursive: bool
 pub flektor_plugin_sdk::CleanupPolicy::timeout_ms: u64
 impl core::clone::Clone for flektor_plugin_sdk::CleanupPolicy
-pub fn flektor_plugin_sdk::CleanupPolicy::clone(&self) -> flektor_plugin_sdk::CleanupPolicy
+pub fn flektor_plugin_sdk::CleanupPolicy::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::CleanupPolicy
 impl core::cmp::PartialEq for flektor_plugin_sdk::CleanupPolicy
-pub fn flektor_plugin_sdk::CleanupPolicy::eq(&self, &flektor_plugin_sdk::CleanupPolicy) -> bool
+pub fn flektor_plugin_sdk::CleanupPolicy::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::CleanupPolicy
 pub fn flektor_plugin_sdk::CleanupPolicy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::CleanupPolicy
@@ -961,7 +1037,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::CleanupPolicy
 pub fn flektor_plugin_sdk::CleanupPolicy::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::CleanupPolicy
 pub fn flektor_plugin_sdk::CleanupPolicy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::CleanupPolicy
 impl core::marker::Freeze for flektor_plugin_sdk::CleanupPolicy
+impl core::marker::Move for flektor_plugin_sdk::CleanupPolicy
 impl core::marker::Send for flektor_plugin_sdk::CleanupPolicy
 impl core::marker::Sync for flektor_plugin_sdk::CleanupPolicy
 impl core::marker::Unpin for flektor_plugin_sdk::CleanupPolicy
@@ -970,16 +1048,18 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::CleanupPoli
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::CleanupPolicy
 pub struct flektor_plugin_sdk::ConnectorHostContext
 impl flektor_plugin_sdk::ConnectorHostContext
-pub fn flektor_plugin_sdk::ConnectorHostContext::journal_provider(&self) -> core::option::Option<&alloc::sync::Arc<dyn flektor_plugin_sdk::InvocationExecutionJournalProvider>>
-pub fn flektor_plugin_sdk::ConnectorHostContext::new(impl core::convert::Into<alloc::string::String>, core::option::Option<alloc::sync::Arc<dyn flektor_plugin_sdk::InvocationReservationProvider>>) -> Self
-pub fn flektor_plugin_sdk::ConnectorHostContext::reservation_provider(&self) -> core::option::Option<&alloc::sync::Arc<dyn flektor_plugin_sdk::InvocationReservationProvider>>
+pub fn flektor_plugin_sdk::ConnectorHostContext::journal_provider(&self) -> core::option::Option<&alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::InvocationExecutionJournalProvider>>
+pub fn flektor_plugin_sdk::ConnectorHostContext::new(impl core::convert::Into<alloc::string::String>, core::option::Option<alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::InvocationReservationProvider>>) -> Self
+pub fn flektor_plugin_sdk::ConnectorHostContext::reservation_provider(&self) -> core::option::Option<&alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::InvocationReservationProvider>>
 pub fn flektor_plugin_sdk::ConnectorHostContext::scope_key(&self) -> &str
-pub fn flektor_plugin_sdk::ConnectorHostContext::with_journal_provider(self, core::option::Option<alloc::sync::Arc<dyn flektor_plugin_sdk::InvocationExecutionJournalProvider>>) -> Self
+pub fn flektor_plugin_sdk::ConnectorHostContext::with_journal_provider(self, core::option::Option<alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::InvocationExecutionJournalProvider>>) -> Self
 impl core::clone::Clone for flektor_plugin_sdk::ConnectorHostContext
-pub fn flektor_plugin_sdk::ConnectorHostContext::clone(&self) -> flektor_plugin_sdk::ConnectorHostContext
+pub fn flektor_plugin_sdk::ConnectorHostContext::clone(&self) -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::ConnectorHostContext
 pub fn flektor_plugin_sdk::ConnectorHostContext::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for flektor_plugin_sdk::ConnectorHostContext
 impl core::marker::Freeze for flektor_plugin_sdk::ConnectorHostContext
+impl core::marker::Move for flektor_plugin_sdk::ConnectorHostContext
 impl core::marker::Send for flektor_plugin_sdk::ConnectorHostContext
 impl core::marker::Sync for flektor_plugin_sdk::ConnectorHostContext
 impl core::marker::Unpin for flektor_plugin_sdk::ConnectorHostContext
@@ -990,22 +1070,24 @@ pub struct flektor_plugin_sdk::ConnectorOperatorDefinition
 pub flektor_plugin_sdk::ConnectorOperatorDefinition::backend: core::option::Option<flektor_plugin_sdk::OpaqueBackend>
 pub flektor_plugin_sdk::ConnectorOperatorDefinition::backends: alloc::vec::Vec<flektor_plugin_sdk::BackendDescriptor>
 pub flektor_plugin_sdk::ConnectorOperatorDefinition::descriptor: flektor_plugin_sdk::OperatorDescriptor
-pub flektor_plugin_sdk::ConnectorOperatorDefinition::in_process: core::option::Option<alloc::sync::Arc<dyn flektor_plugin_sdk::OperatorHandler>>
+pub flektor_plugin_sdk::ConnectorOperatorDefinition::in_process: core::option::Option<alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::OperatorHandler>>
 pub flektor_plugin_sdk::ConnectorOperatorDefinition::validator: flektor_plugin_sdk::ConfigValidator
 impl flektor_plugin_sdk::ConnectorOperatorDefinition
 pub fn flektor_plugin_sdk::ConnectorOperatorDefinition::backend(&self) -> core::option::Option<&flektor_plugin_sdk::OpaqueBackend>
 pub fn flektor_plugin_sdk::ConnectorOperatorDefinition::backends(&self) -> &[flektor_plugin_sdk::BackendDescriptor]
 pub fn flektor_plugin_sdk::ConnectorOperatorDefinition::descriptor(&self) -> &flektor_plugin_sdk::OperatorDescriptor
 pub fn flektor_plugin_sdk::ConnectorOperatorDefinition::in_process(flektor_plugin_sdk::OperatorRegistration) -> Self
-pub fn flektor_plugin_sdk::ConnectorOperatorDefinition::new(flektor_plugin_sdk::OperatorDescriptor, flektor_plugin_sdk::ConfigValidator, core::option::Option<alloc::sync::Arc<dyn flektor_plugin_sdk::OperatorHandler>>, alloc::vec::Vec<flektor_plugin_sdk::BackendDescriptor>) -> Self
+pub fn flektor_plugin_sdk::ConnectorOperatorDefinition::new(flektor_plugin_sdk::OperatorDescriptor, flektor_plugin_sdk::ConfigValidator, core::option::Option<alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::OperatorHandler>>, alloc::vec::Vec<flektor_plugin_sdk::BackendDescriptor>) -> Self
 pub fn flektor_plugin_sdk::ConnectorOperatorDefinition::operator_registration(&self) -> flektor_plugin_sdk::OperatorRegistration
 pub fn flektor_plugin_sdk::ConnectorOperatorDefinition::validate_config(&self, &serde_json::map::Map<alloc::string::String, serde_json::value::Value>) -> core::result::Result<(), flektor_plugin_sdk::ConnectorError>
 pub fn flektor_plugin_sdk::ConnectorOperatorDefinition::validator(&self) -> &flektor_plugin_sdk::ConfigValidator
 pub fn flektor_plugin_sdk::ConnectorOperatorDefinition::with_backend(self, flektor_plugin_sdk::OpaqueBackend) -> Self
 pub fn flektor_plugin_sdk::ConnectorOperatorDefinition::with_validator(self, flektor_plugin_sdk::ConfigValidator) -> Self
 impl core::clone::Clone for flektor_plugin_sdk::ConnectorOperatorDefinition
-pub fn flektor_plugin_sdk::ConnectorOperatorDefinition::clone(&self) -> flektor_plugin_sdk::ConnectorOperatorDefinition
+pub fn flektor_plugin_sdk::ConnectorOperatorDefinition::clone(&self) -> Self
+impl core::marker::Forget for flektor_plugin_sdk::ConnectorOperatorDefinition
 impl core::marker::Freeze for flektor_plugin_sdk::ConnectorOperatorDefinition
+impl core::marker::Move for flektor_plugin_sdk::ConnectorOperatorDefinition
 impl core::marker::Send for flektor_plugin_sdk::ConnectorOperatorDefinition
 impl core::marker::Sync for flektor_plugin_sdk::ConnectorOperatorDefinition
 impl core::marker::Unpin for flektor_plugin_sdk::ConnectorOperatorDefinition
@@ -1020,12 +1102,12 @@ impl flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::validate(&self) -> core::result::Result<(), alloc::string::String>
 impl core::clone::Clone for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
-pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::clone(&self) -> flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
+pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 impl core::cmp::PartialEq for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
-pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::eq(&self, &flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity) -> bool
+pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
-pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::default() -> flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
+pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
@@ -1033,7 +1115,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::plugin_protocol::Connect
 pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 pub fn flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 impl core::marker::Freeze for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
+impl core::marker::Move for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 impl core::marker::Send for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 impl core::marker::Sync for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
 impl core::marker::Unpin for flektor_plugin_sdk::plugin_protocol::ConnectorPackageIdentity
@@ -1059,10 +1143,10 @@ pub fn flektor_plugin_sdk::ConnectorPackageManifest::is_core(&self) -> bool
 pub fn flektor_plugin_sdk::ConnectorPackageManifest::new(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn flektor_plugin_sdk::ConnectorPackageManifest::validate(&self) -> core::result::Result<(), flektor_plugin_sdk::ConnectorError>
 impl core::clone::Clone for flektor_plugin_sdk::ConnectorPackageManifest
-pub fn flektor_plugin_sdk::ConnectorPackageManifest::clone(&self) -> flektor_plugin_sdk::ConnectorPackageManifest
+pub fn flektor_plugin_sdk::ConnectorPackageManifest::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ConnectorPackageManifest
 impl core::cmp::PartialEq for flektor_plugin_sdk::ConnectorPackageManifest
-pub fn flektor_plugin_sdk::ConnectorPackageManifest::eq(&self, &flektor_plugin_sdk::ConnectorPackageManifest) -> bool
+pub fn flektor_plugin_sdk::ConnectorPackageManifest::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::ConnectorPackageManifest
 pub fn flektor_plugin_sdk::ConnectorPackageManifest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::ConnectorPackageManifest
@@ -1070,7 +1154,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ConnectorPackageManifest
 pub fn flektor_plugin_sdk::ConnectorPackageManifest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ConnectorPackageManifest
 pub fn flektor_plugin_sdk::ConnectorPackageManifest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ConnectorPackageManifest
 impl core::marker::Freeze for flektor_plugin_sdk::ConnectorPackageManifest
+impl core::marker::Move for flektor_plugin_sdk::ConnectorPackageManifest
 impl core::marker::Send for flektor_plugin_sdk::ConnectorPackageManifest
 impl core::marker::Sync for flektor_plugin_sdk::ConnectorPackageManifest
 impl core::marker::Unpin for flektor_plugin_sdk::ConnectorPackageManifest
@@ -1087,10 +1173,10 @@ impl flektor_plugin_sdk::ConnectorPackagePin
 pub fn flektor_plugin_sdk::ConnectorPackagePin::from_package(&dyn flektor_plugin_sdk::ConnectorPackage) -> Self
 pub fn flektor_plugin_sdk::ConnectorPackagePin::verify(&self, &dyn flektor_plugin_sdk::ConnectorPackage) -> core::result::Result<(), flektor_plugin_sdk::OperatorError>
 impl core::clone::Clone for flektor_plugin_sdk::ConnectorPackagePin
-pub fn flektor_plugin_sdk::ConnectorPackagePin::clone(&self) -> flektor_plugin_sdk::ConnectorPackagePin
+pub fn flektor_plugin_sdk::ConnectorPackagePin::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ConnectorPackagePin
 impl core::cmp::PartialEq for flektor_plugin_sdk::ConnectorPackagePin
-pub fn flektor_plugin_sdk::ConnectorPackagePin::eq(&self, &flektor_plugin_sdk::ConnectorPackagePin) -> bool
+pub fn flektor_plugin_sdk::ConnectorPackagePin::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::ConnectorPackagePin
 pub fn flektor_plugin_sdk::ConnectorPackagePin::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::ConnectorPackagePin
@@ -1098,7 +1184,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ConnectorPackagePin
 pub fn flektor_plugin_sdk::ConnectorPackagePin::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ConnectorPackagePin
 pub fn flektor_plugin_sdk::ConnectorPackagePin::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ConnectorPackagePin
 impl core::marker::Freeze for flektor_plugin_sdk::ConnectorPackagePin
+impl core::marker::Move for flektor_plugin_sdk::ConnectorPackagePin
 impl core::marker::Send for flektor_plugin_sdk::ConnectorPackagePin
 impl core::marker::Sync for flektor_plugin_sdk::ConnectorPackagePin
 impl core::marker::Unpin for flektor_plugin_sdk::ConnectorPackagePin
@@ -1109,8 +1197,10 @@ pub struct flektor_plugin_sdk::ConnectorPackageRegistration
 pub flektor_plugin_sdk::ConnectorPackageRegistration::operators: alloc::vec::Vec<flektor_plugin_sdk::OperatorRegistration>
 pub flektor_plugin_sdk::ConnectorPackageRegistration::owner: alloc::string::String
 impl core::clone::Clone for flektor_plugin_sdk::ConnectorPackageRegistration
-pub fn flektor_plugin_sdk::ConnectorPackageRegistration::clone(&self) -> flektor_plugin_sdk::ConnectorPackageRegistration
+pub fn flektor_plugin_sdk::ConnectorPackageRegistration::clone(&self) -> Self
+impl core::marker::Forget for flektor_plugin_sdk::ConnectorPackageRegistration
 impl core::marker::Freeze for flektor_plugin_sdk::ConnectorPackageRegistration
+impl core::marker::Move for flektor_plugin_sdk::ConnectorPackageRegistration
 impl core::marker::Send for flektor_plugin_sdk::ConnectorPackageRegistration
 impl core::marker::Sync for flektor_plugin_sdk::ConnectorPackageRegistration
 impl core::marker::Unpin for flektor_plugin_sdk::ConnectorPackageRegistration
@@ -1127,10 +1217,10 @@ pub flektor_plugin_sdk::ConnectorProfile::provider_settings: alloc::collections:
 impl flektor_plugin_sdk::ConnectorProfile
 pub fn flektor_plugin_sdk::ConnectorProfile::validate(&self) -> core::result::Result<(), flektor_plugin_sdk::OperatorError>
 impl core::clone::Clone for flektor_plugin_sdk::ConnectorProfile
-pub fn flektor_plugin_sdk::ConnectorProfile::clone(&self) -> flektor_plugin_sdk::ConnectorProfile
+pub fn flektor_plugin_sdk::ConnectorProfile::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ConnectorProfile
 impl core::cmp::PartialEq for flektor_plugin_sdk::ConnectorProfile
-pub fn flektor_plugin_sdk::ConnectorProfile::eq(&self, &flektor_plugin_sdk::ConnectorProfile) -> bool
+pub fn flektor_plugin_sdk::ConnectorProfile::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::ConnectorProfile
 pub fn flektor_plugin_sdk::ConnectorProfile::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::ConnectorProfile
@@ -1140,7 +1230,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ConnectorProfile
 pub fn flektor_plugin_sdk::ConnectorProfile::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ConnectorProfile
 pub fn flektor_plugin_sdk::ConnectorProfile::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ConnectorProfile
 impl core::marker::Freeze for flektor_plugin_sdk::ConnectorProfile
+impl core::marker::Move for flektor_plugin_sdk::ConnectorProfile
 impl core::marker::Send for flektor_plugin_sdk::ConnectorProfile
 impl core::marker::Sync for flektor_plugin_sdk::ConnectorProfile
 impl core::marker::Unpin for flektor_plugin_sdk::ConnectorProfile
@@ -1158,10 +1250,10 @@ pub fn flektor_plugin_sdk::ConnectorProviderBinding::from_descriptor(flektor_plu
 pub fn flektor_plugin_sdk::ConnectorProviderBinding::requirement(&self) -> flektor_plugin_sdk::CapabilityRequirement
 pub fn flektor_plugin_sdk::ConnectorProviderBinding::verify(&self, &flektor_plugin_sdk::CapabilityDescriptor) -> core::result::Result<(), flektor_plugin_sdk::OperatorError>
 impl core::clone::Clone for flektor_plugin_sdk::ConnectorProviderBinding
-pub fn flektor_plugin_sdk::ConnectorProviderBinding::clone(&self) -> flektor_plugin_sdk::ConnectorProviderBinding
+pub fn flektor_plugin_sdk::ConnectorProviderBinding::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ConnectorProviderBinding
 impl core::cmp::PartialEq for flektor_plugin_sdk::ConnectorProviderBinding
-pub fn flektor_plugin_sdk::ConnectorProviderBinding::eq(&self, &flektor_plugin_sdk::ConnectorProviderBinding) -> bool
+pub fn flektor_plugin_sdk::ConnectorProviderBinding::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::ConnectorProviderBinding
 pub fn flektor_plugin_sdk::ConnectorProviderBinding::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::ConnectorProviderBinding
@@ -1169,7 +1261,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ConnectorProviderBinding
 pub fn flektor_plugin_sdk::ConnectorProviderBinding::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ConnectorProviderBinding
 pub fn flektor_plugin_sdk::ConnectorProviderBinding::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ConnectorProviderBinding
 impl core::marker::Freeze for flektor_plugin_sdk::ConnectorProviderBinding
+impl core::marker::Move for flektor_plugin_sdk::ConnectorProviderBinding
 impl core::marker::Send for flektor_plugin_sdk::ConnectorProviderBinding
 impl core::marker::Sync for flektor_plugin_sdk::ConnectorProviderBinding
 impl core::marker::Unpin for flektor_plugin_sdk::ConnectorProviderBinding
@@ -1177,26 +1271,28 @@ impl core::marker::UnsafeUnpin for flektor_plugin_sdk::ConnectorProviderBinding
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::ConnectorProviderBinding
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::ConnectorProviderBinding
 pub struct flektor_plugin_sdk::ConnectorServices
-pub flektor_plugin_sdk::ConnectorServices::artifacts: alloc::sync::Arc<dyn flektor_plugin_sdk::StreamingArtifactStore>
-pub flektor_plugin_sdk::ConnectorServices::cancellation: alloc::sync::Arc<flektor_plugin_sdk::CancellationContext>
-pub flektor_plugin_sdk::ConnectorServices::capabilities: alloc::sync::Arc<dyn flektor_plugin_sdk::CapabilityInvoker>
+pub flektor_plugin_sdk::ConnectorServices::artifacts: alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::StreamingArtifactStore>
+pub flektor_plugin_sdk::ConnectorServices::cancellation: alloc::rcs::arc::Arc<flektor_plugin_sdk::CancellationContext>
+pub flektor_plugin_sdk::ConnectorServices::capabilities: alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::CapabilityInvoker>
 pub flektor_plugin_sdk::ConnectorServices::deadline: core::option::Option<std::time::Instant>
 pub flektor_plugin_sdk::ConnectorServices::host_context: core::option::Option<flektor_plugin_sdk::OpaqueBackend>
 pub flektor_plugin_sdk::ConnectorServices::limits: flektor_plugin_sdk::ResourceLimits
-pub flektor_plugin_sdk::ConnectorServices::resources: alloc::sync::Arc<dyn flektor_plugin_sdk::ResourceResolver>
-pub flektor_plugin_sdk::ConnectorServices::secrets: alloc::sync::Arc<dyn flektor_plugin_sdk::SecretHandleResolver>
-pub flektor_plugin_sdk::ConnectorServices::telemetry: alloc::sync::Arc<dyn flektor_plugin_sdk::TelemetrySink>
+pub flektor_plugin_sdk::ConnectorServices::resources: alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::ResourceResolver>
+pub flektor_plugin_sdk::ConnectorServices::secrets: alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::SecretHandleResolver>
+pub flektor_plugin_sdk::ConnectorServices::telemetry: alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::TelemetrySink>
 impl flektor_plugin_sdk::ConnectorServices
 pub fn flektor_plugin_sdk::ConnectorServices::check_cancelled(&self) -> core::result::Result<(), flektor_plugin_sdk::OperatorError>
 pub fn flektor_plugin_sdk::ConnectorServices::organization_scoped_secrets<'a>(&'a self, &'a str) -> core::result::Result<flektor_plugin_sdk::OrganizationScopedSecretResolver<'a>, flektor_plugin_sdk::OperatorError>
 pub fn flektor_plugin_sdk::ConnectorServices::resolve_secret(&self, &str, &str) -> core::result::Result<alloc::vec::Vec<u8>, flektor_plugin_sdk::OperatorError>
 impl core::clone::Clone for flektor_plugin_sdk::ConnectorServices
-pub fn flektor_plugin_sdk::ConnectorServices::clone(&self) -> flektor_plugin_sdk::ConnectorServices
+pub fn flektor_plugin_sdk::ConnectorServices::clone(&self) -> Self
 impl core::default::Default for flektor_plugin_sdk::ConnectorServices
 pub fn flektor_plugin_sdk::ConnectorServices::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::ConnectorServices
 pub fn flektor_plugin_sdk::ConnectorServices::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for flektor_plugin_sdk::ConnectorServices
 impl core::marker::Freeze for flektor_plugin_sdk::ConnectorServices
+impl core::marker::Move for flektor_plugin_sdk::ConnectorServices
 impl core::marker::Send for flektor_plugin_sdk::ConnectorServices
 impl core::marker::Sync for flektor_plugin_sdk::ConnectorServices
 impl core::marker::Unpin for flektor_plugin_sdk::ConnectorServices
@@ -1209,10 +1305,12 @@ pub fn flektor_plugin_sdk::ConstantTimeToken::matches(&self, &str) -> bool
 pub fn flektor_plugin_sdk::ConstantTimeToken::matches_bearer(&self, &str) -> bool
 pub fn flektor_plugin_sdk::ConstantTimeToken::new(impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for flektor_plugin_sdk::ConstantTimeToken
-pub fn flektor_plugin_sdk::ConstantTimeToken::clone(&self) -> flektor_plugin_sdk::ConstantTimeToken
+pub fn flektor_plugin_sdk::ConstantTimeToken::clone(&self) -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::ConstantTimeToken
 pub fn flektor_plugin_sdk::ConstantTimeToken::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for flektor_plugin_sdk::ConstantTimeToken
 impl core::marker::Freeze for flektor_plugin_sdk::ConstantTimeToken
+impl core::marker::Move for flektor_plugin_sdk::ConstantTimeToken
 impl core::marker::Send for flektor_plugin_sdk::ConstantTimeToken
 impl core::marker::Sync for flektor_plugin_sdk::ConstantTimeToken
 impl core::marker::Unpin for flektor_plugin_sdk::ConstantTimeToken
@@ -1225,12 +1323,14 @@ pub fn flektor_plugin_sdk::DataProviderBudget::acquire_buffer(&self) -> core::re
 pub fn flektor_plugin_sdk::DataProviderBudget::acquire_cursor(&self) -> core::result::Result<flektor_plugin_sdk::DataProviderPermit, flektor_plugin_sdk::OperatorError>
 pub fn flektor_plugin_sdk::DataProviderBudget::new(flektor_plugin_sdk::DataProviderLimits) -> core::result::Result<Self, flektor_plugin_sdk::OperatorError>
 impl core::clone::Clone for flektor_plugin_sdk::DataProviderBudget
-pub fn flektor_plugin_sdk::DataProviderBudget::clone(&self) -> flektor_plugin_sdk::DataProviderBudget
+pub fn flektor_plugin_sdk::DataProviderBudget::clone(&self) -> Self
 impl core::default::Default for flektor_plugin_sdk::DataProviderBudget
-pub fn flektor_plugin_sdk::DataProviderBudget::default() -> flektor_plugin_sdk::DataProviderBudget
+pub fn flektor_plugin_sdk::DataProviderBudget::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::DataProviderBudget
 pub fn flektor_plugin_sdk::DataProviderBudget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for flektor_plugin_sdk::DataProviderBudget
 impl core::marker::Freeze for flektor_plugin_sdk::DataProviderBudget
+impl core::marker::Move for flektor_plugin_sdk::DataProviderBudget
 impl core::marker::Send for flektor_plugin_sdk::DataProviderBudget
 impl core::marker::Sync for flektor_plugin_sdk::DataProviderBudget
 impl core::marker::Unpin for flektor_plugin_sdk::DataProviderBudget
@@ -1240,7 +1340,9 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::DataProviderBu
 pub struct flektor_plugin_sdk::DataProviderCall
 impl flektor_plugin_sdk::DataProviderCall
 pub async fn flektor_plugin_sdk::DataProviderCall::run<F, D, T>(&flektor_plugin_sdk::CancellationContext, D, F) -> core::result::Result<T, flektor_plugin_sdk::OperatorError> where F: core::future::future::Future<Output = core::result::Result<T, flektor_plugin_sdk::OperatorError>>, D: core::future::future::Future<Output = ()>
+impl core::marker::Forget for flektor_plugin_sdk::DataProviderCall
 impl core::marker::Freeze for flektor_plugin_sdk::DataProviderCall
+impl core::marker::Move for flektor_plugin_sdk::DataProviderCall
 impl core::marker::Send for flektor_plugin_sdk::DataProviderCall
 impl core::marker::Sync for flektor_plugin_sdk::DataProviderCall
 impl core::marker::Unpin for flektor_plugin_sdk::DataProviderCall
@@ -1257,17 +1359,19 @@ pub const flektor_plugin_sdk::DataProviderLimits::DEFAULT: Self
 pub fn flektor_plugin_sdk::DataProviderLimits::validate(self) -> core::result::Result<Self, flektor_plugin_sdk::OperatorError>
 pub fn flektor_plugin_sdk::DataProviderLimits::validate_payload(&serde_json::value::Value, usize) -> core::result::Result<usize, flektor_plugin_sdk::OperatorError>
 impl core::clone::Clone for flektor_plugin_sdk::DataProviderLimits
-pub fn flektor_plugin_sdk::DataProviderLimits::clone(&self) -> flektor_plugin_sdk::DataProviderLimits
+pub fn flektor_plugin_sdk::DataProviderLimits::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::DataProviderLimits
 impl core::cmp::PartialEq for flektor_plugin_sdk::DataProviderLimits
-pub fn flektor_plugin_sdk::DataProviderLimits::eq(&self, &flektor_plugin_sdk::DataProviderLimits) -> bool
+pub fn flektor_plugin_sdk::DataProviderLimits::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::DataProviderLimits
 pub fn flektor_plugin_sdk::DataProviderLimits::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::DataProviderLimits
 pub fn flektor_plugin_sdk::DataProviderLimits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for flektor_plugin_sdk::DataProviderLimits
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::DataProviderLimits
+impl core::marker::Forget for flektor_plugin_sdk::DataProviderLimits
 impl core::marker::Freeze for flektor_plugin_sdk::DataProviderLimits
+impl core::marker::Move for flektor_plugin_sdk::DataProviderLimits
 impl core::marker::Send for flektor_plugin_sdk::DataProviderLimits
 impl core::marker::Sync for flektor_plugin_sdk::DataProviderLimits
 impl core::marker::Unpin for flektor_plugin_sdk::DataProviderLimits
@@ -1279,7 +1383,9 @@ impl core::fmt::Debug for flektor_plugin_sdk::DataProviderPermit
 pub fn flektor_plugin_sdk::DataProviderPermit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::ops::drop::Drop for flektor_plugin_sdk::DataProviderPermit
 pub fn flektor_plugin_sdk::DataProviderPermit::drop(&mut self)
+impl core::marker::Forget for flektor_plugin_sdk::DataProviderPermit
 impl core::marker::Freeze for flektor_plugin_sdk::DataProviderPermit
+impl core::marker::Move for flektor_plugin_sdk::DataProviderPermit
 impl core::marker::Send for flektor_plugin_sdk::DataProviderPermit
 impl core::marker::Sync for flektor_plugin_sdk::DataProviderPermit
 impl core::marker::Unpin for flektor_plugin_sdk::DataProviderPermit
@@ -1292,14 +1398,16 @@ pub fn flektor_plugin_sdk::DescriptorDigest::as_str(&self) -> &str
 pub fn flektor_plugin_sdk::DescriptorDigest::canonical_json<T: serde_core::ser::Serialize>(&[T]) -> core::result::Result<alloc::vec::Vec<u8>, serde_json::error::Error>
 pub fn flektor_plugin_sdk::DescriptorDigest::from_descriptors<T: serde_core::ser::Serialize>(&[T]) -> core::result::Result<Self, serde_json::error::Error>
 impl core::clone::Clone for flektor_plugin_sdk::DescriptorDigest
-pub fn flektor_plugin_sdk::DescriptorDigest::clone(&self) -> flektor_plugin_sdk::DescriptorDigest
+pub fn flektor_plugin_sdk::DescriptorDigest::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::DescriptorDigest
 impl core::cmp::PartialEq for flektor_plugin_sdk::DescriptorDigest
-pub fn flektor_plugin_sdk::DescriptorDigest::eq(&self, &flektor_plugin_sdk::DescriptorDigest) -> bool
+pub fn flektor_plugin_sdk::DescriptorDigest::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::DescriptorDigest
 pub fn flektor_plugin_sdk::DescriptorDigest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::DescriptorDigest
+impl core::marker::Forget for flektor_plugin_sdk::DescriptorDigest
 impl core::marker::Freeze for flektor_plugin_sdk::DescriptorDigest
+impl core::marker::Move for flektor_plugin_sdk::DescriptorDigest
 impl core::marker::Send for flektor_plugin_sdk::DescriptorDigest
 impl core::marker::Sync for flektor_plugin_sdk::DescriptorDigest
 impl core::marker::Unpin for flektor_plugin_sdk::DescriptorDigest
@@ -1317,12 +1425,12 @@ pub fn flektor_plugin_sdk::EffectDeclaration::from_config(impl core::convert::In
 pub fn flektor_plugin_sdk::EffectDeclaration::resolve(&self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_plugin_sdk::EffectVariant>, &serde_json::map::Map<alloc::string::String, serde_json::value::Value>, &serde_json::map::Map<alloc::string::String, serde_json::value::Value>) -> core::option::Option<flektor_plugin_sdk::EffectVariant>
 pub fn flektor_plugin_sdk::EffectDeclaration::validate(&self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_plugin_sdk::EffectVariant>, &serde_json::map::Map<alloc::string::String, serde_json::value::Value>, &str) -> core::result::Result<(), flektor_plugin_sdk::ConnectorError>
 impl core::clone::Clone for flektor_plugin_sdk::EffectDeclaration
-pub fn flektor_plugin_sdk::EffectDeclaration::clone(&self) -> flektor_plugin_sdk::EffectDeclaration
+pub fn flektor_plugin_sdk::EffectDeclaration::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::EffectDeclaration
 impl core::cmp::PartialEq for flektor_plugin_sdk::EffectDeclaration
-pub fn flektor_plugin_sdk::EffectDeclaration::eq(&self, &flektor_plugin_sdk::EffectDeclaration) -> bool
+pub fn flektor_plugin_sdk::EffectDeclaration::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::EffectDeclaration
-pub fn flektor_plugin_sdk::EffectDeclaration::default() -> flektor_plugin_sdk::EffectDeclaration
+pub fn flektor_plugin_sdk::EffectDeclaration::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::EffectDeclaration
 pub fn flektor_plugin_sdk::EffectDeclaration::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::EffectDeclaration
@@ -1330,7 +1438,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::EffectDeclaration
 pub fn flektor_plugin_sdk::EffectDeclaration::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::EffectDeclaration
 pub fn flektor_plugin_sdk::EffectDeclaration::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::EffectDeclaration
 impl core::marker::Freeze for flektor_plugin_sdk::EffectDeclaration
+impl core::marker::Move for flektor_plugin_sdk::EffectDeclaration
 impl core::marker::Send for flektor_plugin_sdk::EffectDeclaration
 impl core::marker::Sync for flektor_plugin_sdk::EffectDeclaration
 impl core::marker::Unpin for flektor_plugin_sdk::EffectDeclaration
@@ -1341,10 +1451,10 @@ pub struct flektor_plugin_sdk::EffectObservation
 pub flektor_plugin_sdk::EffectObservation::disposition: flektor_plugin_sdk::EffectDisposition
 pub flektor_plugin_sdk::EffectObservation::effect_key: alloc::string::String
 impl core::clone::Clone for flektor_plugin_sdk::EffectObservation
-pub fn flektor_plugin_sdk::EffectObservation::clone(&self) -> flektor_plugin_sdk::EffectObservation
+pub fn flektor_plugin_sdk::EffectObservation::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::EffectObservation
 impl core::cmp::PartialEq for flektor_plugin_sdk::EffectObservation
-pub fn flektor_plugin_sdk::EffectObservation::eq(&self, &flektor_plugin_sdk::EffectObservation) -> bool
+pub fn flektor_plugin_sdk::EffectObservation::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::EffectObservation
 pub fn flektor_plugin_sdk::EffectObservation::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::EffectObservation
@@ -1352,7 +1462,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::EffectObservation
 pub fn flektor_plugin_sdk::EffectObservation::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::EffectObservation
 pub fn flektor_plugin_sdk::EffectObservation::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::EffectObservation
 impl core::marker::Freeze for flektor_plugin_sdk::EffectObservation
+impl core::marker::Move for flektor_plugin_sdk::EffectObservation
 impl core::marker::Send for flektor_plugin_sdk::EffectObservation
 impl core::marker::Sync for flektor_plugin_sdk::EffectObservation
 impl core::marker::Unpin for flektor_plugin_sdk::EffectObservation
@@ -1364,10 +1476,10 @@ pub flektor_plugin_sdk::EffectVariant::class: flektor_plugin_sdk::EffectClass
 pub flektor_plugin_sdk::EffectVariant::dedup_window_ms: core::option::Option<u64>
 pub flektor_plugin_sdk::EffectVariant::key_placement: core::option::Option<alloc::string::String>
 impl core::clone::Clone for flektor_plugin_sdk::EffectVariant
-pub fn flektor_plugin_sdk::EffectVariant::clone(&self) -> flektor_plugin_sdk::EffectVariant
+pub fn flektor_plugin_sdk::EffectVariant::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::EffectVariant
 impl core::cmp::PartialEq for flektor_plugin_sdk::EffectVariant
-pub fn flektor_plugin_sdk::EffectVariant::eq(&self, &flektor_plugin_sdk::EffectVariant) -> bool
+pub fn flektor_plugin_sdk::EffectVariant::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::EffectVariant
 pub fn flektor_plugin_sdk::EffectVariant::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::EffectVariant
@@ -1375,7 +1487,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::EffectVariant
 pub fn flektor_plugin_sdk::EffectVariant::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::EffectVariant
 pub fn flektor_plugin_sdk::EffectVariant::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::EffectVariant
 impl core::marker::Freeze for flektor_plugin_sdk::EffectVariant
+impl core::marker::Move for flektor_plugin_sdk::EffectVariant
 impl core::marker::Send for flektor_plugin_sdk::EffectVariant
 impl core::marker::Sync for flektor_plugin_sdk::EffectVariant
 impl core::marker::Unpin for flektor_plugin_sdk::EffectVariant
@@ -1388,9 +1502,9 @@ pub flektor_plugin_sdk::ExecutionIo::stderr: flektor_plugin_sdk::StreamPolicy
 pub flektor_plugin_sdk::ExecutionIo::stdin: core::option::Option<flektor_plugin_sdk::PayloadRef>
 pub flektor_plugin_sdk::ExecutionIo::stdout: flektor_plugin_sdk::StreamPolicy
 impl core::clone::Clone for flektor_plugin_sdk::ExecutionIo
-pub fn flektor_plugin_sdk::ExecutionIo::clone(&self) -> flektor_plugin_sdk::ExecutionIo
+pub fn flektor_plugin_sdk::ExecutionIo::clone(&self) -> Self
 impl core::cmp::PartialEq for flektor_plugin_sdk::ExecutionIo
-pub fn flektor_plugin_sdk::ExecutionIo::eq(&self, &flektor_plugin_sdk::ExecutionIo) -> bool
+pub fn flektor_plugin_sdk::ExecutionIo::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::ExecutionIo
 pub fn flektor_plugin_sdk::ExecutionIo::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::ExecutionIo
@@ -1400,7 +1514,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ExecutionIo
 pub fn flektor_plugin_sdk::ExecutionIo::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ExecutionIo
 pub fn flektor_plugin_sdk::ExecutionIo::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ExecutionIo
 impl core::marker::Freeze for flektor_plugin_sdk::ExecutionIo
+impl core::marker::Move for flektor_plugin_sdk::ExecutionIo
 impl core::marker::Send for flektor_plugin_sdk::ExecutionIo
 impl core::marker::Sync for flektor_plugin_sdk::ExecutionIo
 impl core::marker::Unpin for flektor_plugin_sdk::ExecutionIo
@@ -1413,10 +1529,10 @@ pub flektor_plugin_sdk::FencingIdentity::execution_id: alloc::string::String
 pub flektor_plugin_sdk::FencingIdentity::node_id: alloc::string::String
 pub flektor_plugin_sdk::FencingIdentity::nonce: alloc::string::String
 impl core::clone::Clone for flektor_plugin_sdk::FencingIdentity
-pub fn flektor_plugin_sdk::FencingIdentity::clone(&self) -> flektor_plugin_sdk::FencingIdentity
+pub fn flektor_plugin_sdk::FencingIdentity::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::FencingIdentity
 impl core::cmp::PartialEq for flektor_plugin_sdk::FencingIdentity
-pub fn flektor_plugin_sdk::FencingIdentity::eq(&self, &flektor_plugin_sdk::FencingIdentity) -> bool
+pub fn flektor_plugin_sdk::FencingIdentity::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::FencingIdentity
 pub fn flektor_plugin_sdk::FencingIdentity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::FencingIdentity
@@ -1424,7 +1540,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::FencingIdentity
 pub fn flektor_plugin_sdk::FencingIdentity::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::FencingIdentity
 pub fn flektor_plugin_sdk::FencingIdentity::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::FencingIdentity
 impl core::marker::Freeze for flektor_plugin_sdk::FencingIdentity
+impl core::marker::Move for flektor_plugin_sdk::FencingIdentity
 impl core::marker::Send for flektor_plugin_sdk::FencingIdentity
 impl core::marker::Sync for flektor_plugin_sdk::FencingIdentity
 impl core::marker::Unpin for flektor_plugin_sdk::FencingIdentity
@@ -1438,10 +1556,10 @@ pub flektor_plugin_sdk::IdempotencyDeclaration::support: flektor_plugin_sdk::Ide
 impl flektor_plugin_sdk::IdempotencyDeclaration
 pub fn flektor_plugin_sdk::IdempotencyDeclaration::validate(&self) -> core::result::Result<(), flektor_plugin_sdk::OperatorError>
 impl core::clone::Clone for flektor_plugin_sdk::IdempotencyDeclaration
-pub fn flektor_plugin_sdk::IdempotencyDeclaration::clone(&self) -> flektor_plugin_sdk::IdempotencyDeclaration
+pub fn flektor_plugin_sdk::IdempotencyDeclaration::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::IdempotencyDeclaration
 impl core::cmp::PartialEq for flektor_plugin_sdk::IdempotencyDeclaration
-pub fn flektor_plugin_sdk::IdempotencyDeclaration::eq(&self, &flektor_plugin_sdk::IdempotencyDeclaration) -> bool
+pub fn flektor_plugin_sdk::IdempotencyDeclaration::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::IdempotencyDeclaration
 pub fn flektor_plugin_sdk::IdempotencyDeclaration::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::IdempotencyDeclaration
@@ -1451,7 +1569,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::IdempotencyDeclaration
 pub fn flektor_plugin_sdk::IdempotencyDeclaration::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::IdempotencyDeclaration
 pub fn flektor_plugin_sdk::IdempotencyDeclaration::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::IdempotencyDeclaration
 impl core::marker::Freeze for flektor_plugin_sdk::IdempotencyDeclaration
+impl core::marker::Move for flektor_plugin_sdk::IdempotencyDeclaration
 impl core::marker::Send for flektor_plugin_sdk::IdempotencyDeclaration
 impl core::marker::Sync for flektor_plugin_sdk::IdempotencyDeclaration
 impl core::marker::Unpin for flektor_plugin_sdk::IdempotencyDeclaration
@@ -1482,7 +1602,7 @@ pub fn flektor_plugin_sdk::Invocation::organization_id(&self) -> core::option::O
 pub fn flektor_plugin_sdk::Invocation::organization_scoped_secrets(&self) -> core::result::Result<flektor_plugin_sdk::OrganizationScopedSecretResolver<'_>, flektor_plugin_sdk::OperatorError>
 pub fn flektor_plugin_sdk::Invocation::resolve_secret(&self, &str) -> core::result::Result<alloc::vec::Vec<u8>, flektor_plugin_sdk::OperatorError>
 impl core::clone::Clone for flektor_plugin_sdk::Invocation
-pub fn flektor_plugin_sdk::Invocation::clone(&self) -> flektor_plugin_sdk::Invocation
+pub fn flektor_plugin_sdk::Invocation::clone(&self) -> Self
 impl core::default::Default for flektor_plugin_sdk::Invocation
 pub fn flektor_plugin_sdk::Invocation::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::Invocation
@@ -1491,7 +1611,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::Invocation
 pub fn flektor_plugin_sdk::Invocation::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::Invocation
 pub fn flektor_plugin_sdk::Invocation::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::Invocation
 impl core::marker::Freeze for flektor_plugin_sdk::Invocation
+impl core::marker::Move for flektor_plugin_sdk::Invocation
 impl core::marker::Send for flektor_plugin_sdk::Invocation
 impl core::marker::Sync for flektor_plugin_sdk::Invocation
 impl core::marker::Unpin for flektor_plugin_sdk::Invocation
@@ -1502,14 +1624,16 @@ pub struct flektor_plugin_sdk::InvocationJournalClaim
 pub flektor_plugin_sdk::InvocationJournalClaim::claim_id: i64
 pub flektor_plugin_sdk::InvocationJournalClaim::fingerprint: alloc::string::String
 impl core::clone::Clone for flektor_plugin_sdk::InvocationJournalClaim
-pub fn flektor_plugin_sdk::InvocationJournalClaim::clone(&self) -> flektor_plugin_sdk::InvocationJournalClaim
+pub fn flektor_plugin_sdk::InvocationJournalClaim::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::InvocationJournalClaim
 impl core::cmp::PartialEq for flektor_plugin_sdk::InvocationJournalClaim
-pub fn flektor_plugin_sdk::InvocationJournalClaim::eq(&self, &flektor_plugin_sdk::InvocationJournalClaim) -> bool
+pub fn flektor_plugin_sdk::InvocationJournalClaim::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::InvocationJournalClaim
 pub fn flektor_plugin_sdk::InvocationJournalClaim::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::InvocationJournalClaim
+impl core::marker::Forget for flektor_plugin_sdk::InvocationJournalClaim
 impl core::marker::Freeze for flektor_plugin_sdk::InvocationJournalClaim
+impl core::marker::Move for flektor_plugin_sdk::InvocationJournalClaim
 impl core::marker::Send for flektor_plugin_sdk::InvocationJournalClaim
 impl core::marker::Sync for flektor_plugin_sdk::InvocationJournalClaim
 impl core::marker::Unpin for flektor_plugin_sdk::InvocationJournalClaim
@@ -1541,11 +1665,11 @@ pub fn flektor_plugin_sdk::OperatorDescriptor::normalize_kind(&str) -> alloc::st
 pub fn flektor_plugin_sdk::OperatorDescriptor::typed<T>(impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, alloc::vec::Vec<flektor_plugin_sdk::json_schema::SchemaIssue>> where T: flektor_plugin_sdk::TypedOperator, <T as flektor_plugin_sdk::TypedOperator>::Input: schemars::JsonSchema, <T as flektor_plugin_sdk::TypedOperator>::Output: schemars::JsonSchema
 pub fn flektor_plugin_sdk::OperatorDescriptor::validate_descriptor_contract(&self) -> core::result::Result<(), flektor_plugin_sdk::ConnectorError>
 impl core::clone::Clone for flektor_plugin_sdk::OperatorDescriptor
-pub fn flektor_plugin_sdk::OperatorDescriptor::clone(&self) -> flektor_plugin_sdk::OperatorDescriptor
+pub fn flektor_plugin_sdk::OperatorDescriptor::clone(&self) -> Self
 impl core::cmp::PartialEq for flektor_plugin_sdk::OperatorDescriptor
-pub fn flektor_plugin_sdk::OperatorDescriptor::eq(&self, &flektor_plugin_sdk::OperatorDescriptor) -> bool
+pub fn flektor_plugin_sdk::OperatorDescriptor::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::OperatorDescriptor
-pub fn flektor_plugin_sdk::OperatorDescriptor::default() -> flektor_plugin_sdk::OperatorDescriptor
+pub fn flektor_plugin_sdk::OperatorDescriptor::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::OperatorDescriptor
 pub fn flektor_plugin_sdk::OperatorDescriptor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::OperatorDescriptor
@@ -1553,7 +1677,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::OperatorDescriptor
 pub fn flektor_plugin_sdk::OperatorDescriptor::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::OperatorDescriptor
 pub fn flektor_plugin_sdk::OperatorDescriptor::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::OperatorDescriptor
 impl core::marker::Freeze for flektor_plugin_sdk::OperatorDescriptor
+impl core::marker::Move for flektor_plugin_sdk::OperatorDescriptor
 impl core::marker::Send for flektor_plugin_sdk::OperatorDescriptor
 impl core::marker::Sync for flektor_plugin_sdk::OperatorDescriptor
 impl core::marker::Unpin for flektor_plugin_sdk::OperatorDescriptor
@@ -1579,9 +1705,9 @@ pub fn flektor_plugin_sdk::OperatorError::retryable(&self) -> bool
 pub fn flektor_plugin_sdk::OperatorError::with_kind(self, flektor_plugin_sdk::ConnectorErrorKind) -> Self
 pub fn flektor_plugin_sdk::OperatorError::with_retry_after_seconds(self, u64) -> Self
 impl core::clone::Clone for flektor_plugin_sdk::OperatorError
-pub fn flektor_plugin_sdk::OperatorError::clone(&self) -> flektor_plugin_sdk::OperatorError
+pub fn flektor_plugin_sdk::OperatorError::clone(&self) -> Self
 impl core::cmp::PartialEq for flektor_plugin_sdk::OperatorError
-pub fn flektor_plugin_sdk::OperatorError::eq(&self, &flektor_plugin_sdk::OperatorError) -> bool
+pub fn flektor_plugin_sdk::OperatorError::eq(&self, &Self) -> bool
 impl core::error::Error for flektor_plugin_sdk::OperatorError
 impl core::fmt::Debug for flektor_plugin_sdk::OperatorError
 pub fn flektor_plugin_sdk::OperatorError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -1592,7 +1718,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::OperatorError
 pub fn flektor_plugin_sdk::OperatorError::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::OperatorError
 pub fn flektor_plugin_sdk::OperatorError::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::OperatorError
 impl core::marker::Freeze for flektor_plugin_sdk::OperatorError
+impl core::marker::Move for flektor_plugin_sdk::OperatorError
 impl core::marker::Send for flektor_plugin_sdk::OperatorError
 impl core::marker::Sync for flektor_plugin_sdk::OperatorError
 impl core::marker::Unpin for flektor_plugin_sdk::OperatorError
@@ -1606,11 +1734,11 @@ pub flektor_plugin_sdk::OperatorOutput::state_patch: core::option::Option<serde_
 pub flektor_plugin_sdk::OperatorOutput::suspension: core::option::Option<serde_json::value::Value>
 pub flektor_plugin_sdk::OperatorOutput::variables_patch: core::option::Option<serde_json::value::Value>
 impl core::clone::Clone for flektor_plugin_sdk::OperatorOutput
-pub fn flektor_plugin_sdk::OperatorOutput::clone(&self) -> flektor_plugin_sdk::OperatorOutput
+pub fn flektor_plugin_sdk::OperatorOutput::clone(&self) -> Self
 impl core::cmp::PartialEq for flektor_plugin_sdk::OperatorOutput
-pub fn flektor_plugin_sdk::OperatorOutput::eq(&self, &flektor_plugin_sdk::OperatorOutput) -> bool
+pub fn flektor_plugin_sdk::OperatorOutput::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::OperatorOutput
-pub fn flektor_plugin_sdk::OperatorOutput::default() -> flektor_plugin_sdk::OperatorOutput
+pub fn flektor_plugin_sdk::OperatorOutput::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::OperatorOutput
 pub fn flektor_plugin_sdk::OperatorOutput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::OperatorOutput
@@ -1618,7 +1746,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::OperatorOutput
 pub fn flektor_plugin_sdk::OperatorOutput::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::OperatorOutput
 pub fn flektor_plugin_sdk::OperatorOutput::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::OperatorOutput
 impl core::marker::Freeze for flektor_plugin_sdk::OperatorOutput
+impl core::marker::Move for flektor_plugin_sdk::OperatorOutput
 impl core::marker::Send for flektor_plugin_sdk::OperatorOutput
 impl core::marker::Sync for flektor_plugin_sdk::OperatorOutput
 impl core::marker::Unpin for flektor_plugin_sdk::OperatorOutput
@@ -1627,17 +1757,19 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::OperatorOut
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::OperatorOutput
 pub struct flektor_plugin_sdk::OperatorRegistration
 pub flektor_plugin_sdk::OperatorRegistration::descriptor: flektor_plugin_sdk::OperatorDescriptor
-pub flektor_plugin_sdk::OperatorRegistration::handler: alloc::sync::Arc<dyn flektor_plugin_sdk::OperatorHandler>
+pub flektor_plugin_sdk::OperatorRegistration::handler: alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::OperatorHandler>
 pub flektor_plugin_sdk::OperatorRegistration::validator: flektor_plugin_sdk::ConfigValidator
 impl flektor_plugin_sdk::OperatorRegistration
 pub fn flektor_plugin_sdk::OperatorRegistration::backend(&self) -> core::option::Option<&flektor_plugin_sdk::OpaqueBackend>
-pub fn flektor_plugin_sdk::OperatorRegistration::new(flektor_plugin_sdk::OperatorDescriptor, alloc::sync::Arc<dyn flektor_plugin_sdk::OperatorHandler>) -> Self
+pub fn flektor_plugin_sdk::OperatorRegistration::new(flektor_plugin_sdk::OperatorDescriptor, alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::OperatorHandler>) -> Self
 pub fn flektor_plugin_sdk::OperatorRegistration::validate_config(&self, &serde_json::map::Map<alloc::string::String, serde_json::value::Value>) -> core::result::Result<(), flektor_plugin_sdk::ConnectorError>
 pub fn flektor_plugin_sdk::OperatorRegistration::with_backend(self, flektor_plugin_sdk::OpaqueBackend) -> Self
 pub fn flektor_plugin_sdk::OperatorRegistration::with_validator(self, flektor_plugin_sdk::ConfigValidator) -> Self
 impl core::clone::Clone for flektor_plugin_sdk::OperatorRegistration
-pub fn flektor_plugin_sdk::OperatorRegistration::clone(&self) -> flektor_plugin_sdk::OperatorRegistration
+pub fn flektor_plugin_sdk::OperatorRegistration::clone(&self) -> Self
+impl core::marker::Forget for flektor_plugin_sdk::OperatorRegistration
 impl core::marker::Freeze for flektor_plugin_sdk::OperatorRegistration
+impl core::marker::Move for flektor_plugin_sdk::OperatorRegistration
 impl core::marker::Send for flektor_plugin_sdk::OperatorRegistration
 impl core::marker::Sync for flektor_plugin_sdk::OperatorRegistration
 impl core::marker::Unpin for flektor_plugin_sdk::OperatorRegistration
@@ -1650,7 +1782,9 @@ pub fn flektor_plugin_sdk::OrganizationScopedSecretResolver<'a>::new(&'a str, &'
 impl flektor_plugin_sdk::SecretHandleResolver for flektor_plugin_sdk::OrganizationScopedSecretResolver<'_>
 pub fn flektor_plugin_sdk::OrganizationScopedSecretResolver<'_>::resolve(&self, &str) -> core::result::Result<alloc::vec::Vec<u8>, flektor_plugin_sdk::OperatorError>
 pub fn flektor_plugin_sdk::OrganizationScopedSecretResolver<'_>::resolve_for_organization(&self, &str, &str) -> core::result::Result<alloc::vec::Vec<u8>, flektor_plugin_sdk::OperatorError>
+impl<'a> core::marker::Forget for flektor_plugin_sdk::OrganizationScopedSecretResolver<'a>
 impl<'a> core::marker::Freeze for flektor_plugin_sdk::OrganizationScopedSecretResolver<'a>
+impl<'a> core::marker::Move for flektor_plugin_sdk::OrganizationScopedSecretResolver<'a>
 impl<'a> core::marker::Send for flektor_plugin_sdk::OrganizationScopedSecretResolver<'a>
 impl<'a> core::marker::Sync for flektor_plugin_sdk::OrganizationScopedSecretResolver<'a>
 impl<'a> core::marker::Unpin for flektor_plugin_sdk::OrganizationScopedSecretResolver<'a>
@@ -1665,10 +1799,10 @@ pub flektor_plugin_sdk::PayloadBounds::upload_max_bytes: u64
 impl flektor_plugin_sdk::PayloadBounds
 pub fn flektor_plugin_sdk::PayloadBounds::validate(&self) -> core::result::Result<(), flektor_plugin_sdk::OperatorError>
 impl core::clone::Clone for flektor_plugin_sdk::PayloadBounds
-pub fn flektor_plugin_sdk::PayloadBounds::clone(&self) -> flektor_plugin_sdk::PayloadBounds
+pub fn flektor_plugin_sdk::PayloadBounds::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::PayloadBounds
 impl core::cmp::PartialEq for flektor_plugin_sdk::PayloadBounds
-pub fn flektor_plugin_sdk::PayloadBounds::eq(&self, &flektor_plugin_sdk::PayloadBounds) -> bool
+pub fn flektor_plugin_sdk::PayloadBounds::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::PayloadBounds
 pub fn flektor_plugin_sdk::PayloadBounds::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::PayloadBounds
@@ -1678,7 +1812,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::PayloadBounds
 pub fn flektor_plugin_sdk::PayloadBounds::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::PayloadBounds
 pub fn flektor_plugin_sdk::PayloadBounds::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::PayloadBounds
 impl core::marker::Freeze for flektor_plugin_sdk::PayloadBounds
+impl core::marker::Move for flektor_plugin_sdk::PayloadBounds
 impl core::marker::Send for flektor_plugin_sdk::PayloadBounds
 impl core::marker::Sync for flektor_plugin_sdk::PayloadBounds
 impl core::marker::Unpin for flektor_plugin_sdk::PayloadBounds
@@ -1700,10 +1836,10 @@ impl flektor_plugin_sdk::ProviderDescriptor
 pub fn flektor_plugin_sdk::ProviderDescriptor::from_catalog(&flektor_plugin_sdk::CapabilityProviderCatalog) -> core::result::Result<Self, flektor_plugin_sdk::ConnectorError>
 pub fn flektor_plugin_sdk::ProviderDescriptor::validate(&self) -> core::result::Result<(), flektor_plugin_sdk::ConnectorError>
 impl core::clone::Clone for flektor_plugin_sdk::ProviderDescriptor
-pub fn flektor_plugin_sdk::ProviderDescriptor::clone(&self) -> flektor_plugin_sdk::ProviderDescriptor
+pub fn flektor_plugin_sdk::ProviderDescriptor::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ProviderDescriptor
 impl core::cmp::PartialEq for flektor_plugin_sdk::ProviderDescriptor
-pub fn flektor_plugin_sdk::ProviderDescriptor::eq(&self, &flektor_plugin_sdk::ProviderDescriptor) -> bool
+pub fn flektor_plugin_sdk::ProviderDescriptor::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::ProviderDescriptor
 pub fn flektor_plugin_sdk::ProviderDescriptor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::ProviderDescriptor
@@ -1711,7 +1847,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ProviderDescriptor
 pub fn flektor_plugin_sdk::ProviderDescriptor::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ProviderDescriptor
 pub fn flektor_plugin_sdk::ProviderDescriptor::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ProviderDescriptor
 impl core::marker::Freeze for flektor_plugin_sdk::ProviderDescriptor
+impl core::marker::Move for flektor_plugin_sdk::ProviderDescriptor
 impl core::marker::Send for flektor_plugin_sdk::ProviderDescriptor
 impl core::marker::Sync for flektor_plugin_sdk::ProviderDescriptor
 impl core::marker::Unpin for flektor_plugin_sdk::ProviderDescriptor
@@ -1722,10 +1860,10 @@ pub struct flektor_plugin_sdk::ProviderLimits
 pub flektor_plugin_sdk::ProviderLimits::max_capabilities: u32
 pub flektor_plugin_sdk::ProviderLimits::max_payload_bytes: u64
 impl core::clone::Clone for flektor_plugin_sdk::ProviderLimits
-pub fn flektor_plugin_sdk::ProviderLimits::clone(&self) -> flektor_plugin_sdk::ProviderLimits
+pub fn flektor_plugin_sdk::ProviderLimits::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ProviderLimits
 impl core::cmp::PartialEq for flektor_plugin_sdk::ProviderLimits
-pub fn flektor_plugin_sdk::ProviderLimits::eq(&self, &flektor_plugin_sdk::ProviderLimits) -> bool
+pub fn flektor_plugin_sdk::ProviderLimits::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::ProviderLimits
 pub fn flektor_plugin_sdk::ProviderLimits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::ProviderLimits
@@ -1733,7 +1871,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ProviderLimits
 pub fn flektor_plugin_sdk::ProviderLimits::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ProviderLimits
 pub fn flektor_plugin_sdk::ProviderLimits::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ProviderLimits
 impl core::marker::Freeze for flektor_plugin_sdk::ProviderLimits
+impl core::marker::Move for flektor_plugin_sdk::ProviderLimits
 impl core::marker::Send for flektor_plugin_sdk::ProviderLimits
 impl core::marker::Sync for flektor_plugin_sdk::ProviderLimits
 impl core::marker::Unpin for flektor_plugin_sdk::ProviderLimits
@@ -1744,7 +1884,9 @@ pub struct flektor_plugin_sdk::RedactionProbe<'a>
 impl<'a> flektor_plugin_sdk::RedactionProbe<'a>
 pub fn flektor_plugin_sdk::RedactionProbe<'a>::detects_leak(&self, &str) -> bool
 pub const fn flektor_plugin_sdk::RedactionProbe<'a>::new(&'a str) -> Self
+impl<'a> core::marker::Forget for flektor_plugin_sdk::RedactionProbe<'a>
 impl<'a> core::marker::Freeze for flektor_plugin_sdk::RedactionProbe<'a>
+impl<'a> core::marker::Move for flektor_plugin_sdk::RedactionProbe<'a>
 impl<'a> core::marker::Send for flektor_plugin_sdk::RedactionProbe<'a>
 impl<'a> core::marker::Sync for flektor_plugin_sdk::RedactionProbe<'a>
 impl<'a> core::marker::Unpin for flektor_plugin_sdk::RedactionProbe<'a>
@@ -1759,10 +1901,10 @@ pub flektor_plugin_sdk::ResourceGrant::parallelism: u32
 pub flektor_plugin_sdk::ResourceGrant::storage_bytes: u64
 pub flektor_plugin_sdk::ResourceGrant::wall_time_ms: u64
 impl core::clone::Clone for flektor_plugin_sdk::ResourceGrant
-pub fn flektor_plugin_sdk::ResourceGrant::clone(&self) -> flektor_plugin_sdk::ResourceGrant
+pub fn flektor_plugin_sdk::ResourceGrant::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ResourceGrant
 impl core::cmp::PartialEq for flektor_plugin_sdk::ResourceGrant
-pub fn flektor_plugin_sdk::ResourceGrant::eq(&self, &flektor_plugin_sdk::ResourceGrant) -> bool
+pub fn flektor_plugin_sdk::ResourceGrant::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::ResourceGrant
 pub fn flektor_plugin_sdk::ResourceGrant::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::ResourceGrant
@@ -1770,7 +1912,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ResourceGrant
 pub fn flektor_plugin_sdk::ResourceGrant::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ResourceGrant
 pub fn flektor_plugin_sdk::ResourceGrant::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ResourceGrant
 impl core::marker::Freeze for flektor_plugin_sdk::ResourceGrant
+impl core::marker::Move for flektor_plugin_sdk::ResourceGrant
 impl core::marker::Send for flektor_plugin_sdk::ResourceGrant
 impl core::marker::Sync for flektor_plugin_sdk::ResourceGrant
 impl core::marker::Unpin for flektor_plugin_sdk::ResourceGrant
@@ -1783,10 +1927,10 @@ pub flektor_plugin_sdk::ResourceLimits::max_duration: core::time::Duration
 pub flektor_plugin_sdk::ResourceLimits::max_memory_bytes: usize
 pub flektor_plugin_sdk::ResourceLimits::max_payload_bytes: usize
 impl core::clone::Clone for flektor_plugin_sdk::ResourceLimits
-pub fn flektor_plugin_sdk::ResourceLimits::clone(&self) -> flektor_plugin_sdk::ResourceLimits
+pub fn flektor_plugin_sdk::ResourceLimits::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::ResourceLimits
 impl core::cmp::PartialEq for flektor_plugin_sdk::ResourceLimits
-pub fn flektor_plugin_sdk::ResourceLimits::eq(&self, &flektor_plugin_sdk::ResourceLimits) -> bool
+pub fn flektor_plugin_sdk::ResourceLimits::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::ResourceLimits
 pub fn flektor_plugin_sdk::ResourceLimits::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::ResourceLimits
@@ -1797,7 +1941,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::ResourceLimits
 pub fn flektor_plugin_sdk::ResourceLimits::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::ResourceLimits
 pub fn flektor_plugin_sdk::ResourceLimits::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::ResourceLimits
 impl core::marker::Freeze for flektor_plugin_sdk::ResourceLimits
+impl core::marker::Move for flektor_plugin_sdk::ResourceLimits
 impl core::marker::Send for flektor_plugin_sdk::ResourceLimits
 impl core::marker::Sync for flektor_plugin_sdk::ResourceLimits
 impl core::marker::Unpin for flektor_plugin_sdk::ResourceLimits
@@ -1810,7 +1956,9 @@ pub fn flektor_plugin_sdk::SecretHandle::parse(&str) -> core::result::Result<Sel
 pub fn flektor_plugin_sdk::SecretHandle::resolve(&self, &dyn flektor_plugin_sdk::SecretHandleResolver) -> core::result::Result<alloc::vec::Vec<u8>, flektor_plugin_sdk::OperatorError>
 impl core::fmt::Debug for flektor_plugin_sdk::SecretHandle
 pub fn flektor_plugin_sdk::SecretHandle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Forget for flektor_plugin_sdk::SecretHandle
 impl core::marker::Freeze for flektor_plugin_sdk::SecretHandle
+impl core::marker::Move for flektor_plugin_sdk::SecretHandle
 impl core::marker::Send for flektor_plugin_sdk::SecretHandle
 impl core::marker::Sync for flektor_plugin_sdk::SecretHandle
 impl core::marker::Unpin for flektor_plugin_sdk::SecretHandle
@@ -1829,12 +1977,12 @@ pub flektor_plugin_sdk::SidecarPackageManifest::required_services: alloc::vec::V
 impl flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::validate(&self) -> core::result::Result<(), alloc::string::String>
 impl core::clone::Clone for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
-pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::clone(&self) -> flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
+pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 impl core::cmp::PartialEq for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
-pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::eq(&self, &flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest) -> bool
+pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
-pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::default() -> flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
+pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
@@ -1842,7 +1990,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::plugin_protocol::Sidecar
 pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 pub fn flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 impl core::marker::Freeze for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
+impl core::marker::Move for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 impl core::marker::Send for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 impl core::marker::Sync for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 impl core::marker::Unpin for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
@@ -1853,10 +2003,10 @@ pub struct flektor_plugin_sdk::StateCompatibility
 pub flektor_plugin_sdk::StateCompatibility::min_reads: i32
 pub flektor_plugin_sdk::StateCompatibility::writes: i32
 impl core::clone::Clone for flektor_plugin_sdk::StateCompatibility
-pub fn flektor_plugin_sdk::StateCompatibility::clone(&self) -> flektor_plugin_sdk::StateCompatibility
+pub fn flektor_plugin_sdk::StateCompatibility::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::StateCompatibility
 impl core::cmp::PartialEq for flektor_plugin_sdk::StateCompatibility
-pub fn flektor_plugin_sdk::StateCompatibility::eq(&self, &flektor_plugin_sdk::StateCompatibility) -> bool
+pub fn flektor_plugin_sdk::StateCompatibility::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::StateCompatibility
 pub fn flektor_plugin_sdk::StateCompatibility::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::StateCompatibility
@@ -1867,7 +2017,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::StateCompatibility
 pub fn flektor_plugin_sdk::StateCompatibility::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::StateCompatibility
 pub fn flektor_plugin_sdk::StateCompatibility::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::StateCompatibility
 impl core::marker::Freeze for flektor_plugin_sdk::StateCompatibility
+impl core::marker::Move for flektor_plugin_sdk::StateCompatibility
 impl core::marker::Send for flektor_plugin_sdk::StateCompatibility
 impl core::marker::Sync for flektor_plugin_sdk::StateCompatibility
 impl core::marker::Unpin for flektor_plugin_sdk::StateCompatibility
@@ -1886,7 +2038,9 @@ pub fn flektor_plugin_sdk::StaticConnectorPackage::manifest(&self) -> &flektor_p
 pub fn flektor_plugin_sdk::StaticConnectorPackage::operators(&self) -> &[flektor_plugin_sdk::ConnectorOperatorDefinition]
 pub fn flektor_plugin_sdk::StaticConnectorPackage::registration(&self) -> flektor_plugin_sdk::ConnectorPackageRegistration
 pub fn flektor_plugin_sdk::StaticConnectorPackage::validate(&self) -> core::result::Result<(), flektor_plugin_sdk::ConnectorError>
+impl core::marker::Forget for flektor_plugin_sdk::StaticConnectorPackage
 impl core::marker::Freeze for flektor_plugin_sdk::StaticConnectorPackage
+impl core::marker::Move for flektor_plugin_sdk::StaticConnectorPackage
 impl core::marker::Send for flektor_plugin_sdk::StaticConnectorPackage
 impl core::marker::Sync for flektor_plugin_sdk::StaticConnectorPackage
 impl core::marker::Unpin for flektor_plugin_sdk::StaticConnectorPackage
@@ -1898,10 +2052,10 @@ pub flektor_plugin_sdk::StreamPolicy::max_bytes: u64
 pub flektor_plugin_sdk::StreamPolicy::max_records: u64
 pub flektor_plugin_sdk::StreamPolicy::mode: alloc::string::String
 impl core::clone::Clone for flektor_plugin_sdk::StreamPolicy
-pub fn flektor_plugin_sdk::StreamPolicy::clone(&self) -> flektor_plugin_sdk::StreamPolicy
+pub fn flektor_plugin_sdk::StreamPolicy::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::StreamPolicy
 impl core::cmp::PartialEq for flektor_plugin_sdk::StreamPolicy
-pub fn flektor_plugin_sdk::StreamPolicy::eq(&self, &flektor_plugin_sdk::StreamPolicy) -> bool
+pub fn flektor_plugin_sdk::StreamPolicy::eq(&self, &Self) -> bool
 impl core::default::Default for flektor_plugin_sdk::StreamPolicy
 pub fn flektor_plugin_sdk::StreamPolicy::default() -> Self
 impl core::fmt::Debug for flektor_plugin_sdk::StreamPolicy
@@ -1911,7 +2065,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::StreamPolicy
 pub fn flektor_plugin_sdk::StreamPolicy::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::StreamPolicy
 pub fn flektor_plugin_sdk::StreamPolicy::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::StreamPolicy
 impl core::marker::Freeze for flektor_plugin_sdk::StreamPolicy
+impl core::marker::Move for flektor_plugin_sdk::StreamPolicy
 impl core::marker::Send for flektor_plugin_sdk::StreamPolicy
 impl core::marker::Sync for flektor_plugin_sdk::StreamPolicy
 impl core::marker::Unpin for flektor_plugin_sdk::StreamPolicy
@@ -1923,7 +2079,9 @@ impl<T> flektor_plugin_sdk::TypedHandler<T>
 pub fn flektor_plugin_sdk::TypedHandler<T>::new(T) -> Self
 impl<T> flektor_plugin_sdk::OperatorHandler for flektor_plugin_sdk::TypedHandler<T> where T: flektor_plugin_sdk::TypedOperator
 pub fn flektor_plugin_sdk::TypedHandler<T>::invoke<'life0, 'async_trait>(&'life0 self, flektor_plugin_sdk::Invocation) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_plugin_sdk::OperatorOutput, flektor_plugin_sdk::OperatorError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+impl<T> core::marker::Forget for flektor_plugin_sdk::TypedHandler<T>
 impl<T> core::marker::Freeze for flektor_plugin_sdk::TypedHandler<T> where T: core::marker::Freeze
+impl<T> core::marker::Move for flektor_plugin_sdk::TypedHandler<T>
 impl<T> core::marker::Send for flektor_plugin_sdk::TypedHandler<T> where T: core::marker::Send
 impl<T> core::marker::Sync for flektor_plugin_sdk::TypedHandler<T> where T: core::marker::Sync
 impl<T> core::marker::Unpin for flektor_plugin_sdk::TypedHandler<T> where T: core::marker::Unpin
@@ -1937,10 +2095,10 @@ pub flektor_plugin_sdk::UploadSession::offset_bytes: u64
 pub flektor_plugin_sdk::UploadSession::resume_token: core::option::Option<alloc::string::String>
 pub flektor_plugin_sdk::UploadSession::size_hint: core::option::Option<u64>
 impl core::clone::Clone for flektor_plugin_sdk::UploadSession
-pub fn flektor_plugin_sdk::UploadSession::clone(&self) -> flektor_plugin_sdk::UploadSession
+pub fn flektor_plugin_sdk::UploadSession::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::UploadSession
 impl core::cmp::PartialEq for flektor_plugin_sdk::UploadSession
-pub fn flektor_plugin_sdk::UploadSession::eq(&self, &flektor_plugin_sdk::UploadSession) -> bool
+pub fn flektor_plugin_sdk::UploadSession::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::UploadSession
 pub fn flektor_plugin_sdk::UploadSession::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::UploadSession
@@ -1948,7 +2106,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::UploadSession
 pub fn flektor_plugin_sdk::UploadSession::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::UploadSession
 pub fn flektor_plugin_sdk::UploadSession::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::UploadSession
 impl core::marker::Freeze for flektor_plugin_sdk::UploadSession
+impl core::marker::Move for flektor_plugin_sdk::UploadSession
 impl core::marker::Send for flektor_plugin_sdk::UploadSession
 impl core::marker::Sync for flektor_plugin_sdk::UploadSession
 impl core::marker::Unpin for flektor_plugin_sdk::UploadSession
@@ -1962,14 +2122,16 @@ pub fn flektor_plugin_sdk::VerifiedPackageIdentity::package_id(&self) -> &str
 pub fn flektor_plugin_sdk::VerifiedPackageIdentity::target_triple(&self) -> &str
 pub fn flektor_plugin_sdk::VerifiedPackageIdentity::version(&self) -> &str
 impl core::clone::Clone for flektor_plugin_sdk::VerifiedPackageIdentity
-pub fn flektor_plugin_sdk::VerifiedPackageIdentity::clone(&self) -> flektor_plugin_sdk::VerifiedPackageIdentity
+pub fn flektor_plugin_sdk::VerifiedPackageIdentity::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::VerifiedPackageIdentity
 impl core::cmp::PartialEq for flektor_plugin_sdk::VerifiedPackageIdentity
-pub fn flektor_plugin_sdk::VerifiedPackageIdentity::eq(&self, &flektor_plugin_sdk::VerifiedPackageIdentity) -> bool
+pub fn flektor_plugin_sdk::VerifiedPackageIdentity::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::VerifiedPackageIdentity
 pub fn flektor_plugin_sdk::VerifiedPackageIdentity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::VerifiedPackageIdentity
+impl core::marker::Forget for flektor_plugin_sdk::VerifiedPackageIdentity
 impl core::marker::Freeze for flektor_plugin_sdk::VerifiedPackageIdentity
+impl core::marker::Move for flektor_plugin_sdk::VerifiedPackageIdentity
 impl core::marker::Send for flektor_plugin_sdk::VerifiedPackageIdentity
 impl core::marker::Sync for flektor_plugin_sdk::VerifiedPackageIdentity
 impl core::marker::Unpin for flektor_plugin_sdk::VerifiedPackageIdentity
@@ -1977,7 +2139,9 @@ impl core::marker::UnsafeUnpin for flektor_plugin_sdk::VerifiedPackageIdentity
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::VerifiedPackageIdentity
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::VerifiedPackageIdentity
 pub struct flektor_plugin_sdk::VerifiedPluginInstall
+impl core::marker::Forget for flektor_plugin_sdk::VerifiedPluginInstall
 impl core::marker::Freeze for flektor_plugin_sdk::VerifiedPluginInstall
+impl core::marker::Move for flektor_plugin_sdk::VerifiedPluginInstall
 impl core::marker::Send for flektor_plugin_sdk::VerifiedPluginInstall
 impl core::marker::Sync for flektor_plugin_sdk::VerifiedPluginInstall
 impl core::marker::Unpin for flektor_plugin_sdk::VerifiedPluginInstall
@@ -1990,10 +2154,10 @@ pub flektor_plugin_sdk::WriteIdentity::invocation_id: alloc::string::String
 impl flektor_plugin_sdk::WriteIdentity
 pub fn flektor_plugin_sdk::WriteIdentity::from_invocation(&flektor_plugin_sdk::Invocation, &str, &str) -> core::result::Result<Self, flektor_plugin_sdk::OperatorError>
 impl core::clone::Clone for flektor_plugin_sdk::WriteIdentity
-pub fn flektor_plugin_sdk::WriteIdentity::clone(&self) -> flektor_plugin_sdk::WriteIdentity
+pub fn flektor_plugin_sdk::WriteIdentity::clone(&self) -> Self
 impl core::cmp::Eq for flektor_plugin_sdk::WriteIdentity
 impl core::cmp::PartialEq for flektor_plugin_sdk::WriteIdentity
-pub fn flektor_plugin_sdk::WriteIdentity::eq(&self, &flektor_plugin_sdk::WriteIdentity) -> bool
+pub fn flektor_plugin_sdk::WriteIdentity::eq(&self, &Self) -> bool
 impl core::fmt::Debug for flektor_plugin_sdk::WriteIdentity
 pub fn flektor_plugin_sdk::WriteIdentity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for flektor_plugin_sdk::WriteIdentity
@@ -2001,7 +2165,9 @@ impl serde_core::ser::Serialize for flektor_plugin_sdk::WriteIdentity
 pub fn flektor_plugin_sdk::WriteIdentity::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
 impl<'de> serde_core::de::Deserialize<'de> for flektor_plugin_sdk::WriteIdentity
 pub fn flektor_plugin_sdk::WriteIdentity::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for flektor_plugin_sdk::WriteIdentity
 impl core::marker::Freeze for flektor_plugin_sdk::WriteIdentity
+impl core::marker::Move for flektor_plugin_sdk::WriteIdentity
 impl core::marker::Send for flektor_plugin_sdk::WriteIdentity
 impl core::marker::Sync for flektor_plugin_sdk::WriteIdentity
 impl core::marker::Unpin for flektor_plugin_sdk::WriteIdentity
@@ -2130,13 +2296,13 @@ pub fn flektor_plugin_sdk::sha256_json<T: serde_core::ser::Serialize>(&T) -> ser
 pub fn flektor_plugin_sdk::sign_aws_sigv4(&str, &str, &str, &str, &str, &str, &str, &str, &[u8], &str) -> core::result::Result<flektor_plugin_sdk::AwsSigV4Signature, &'static str>
 pub type flektor_plugin_sdk::ArtifactReadStream = core::pin::Pin<alloc::boxed::Box<(dyn futures_core::stream::Stream<Item = core::result::Result<alloc::vec::Vec<u8>, flektor_plugin_sdk::OperatorError>> + core::marker::Send)>>
 pub type flektor_plugin_sdk::CapabilityId = alloc::string::String
-pub type flektor_plugin_sdk::ConfigValidator = alloc::sync::Arc<(dyn core::ops::function::Fn(&serde_json::map::Map<alloc::string::String, serde_json::value::Value>) -> core::result::Result<(), flektor_plugin_sdk::ConnectorError> + core::marker::Send + core::marker::Sync)>
+pub type flektor_plugin_sdk::ConfigValidator = alloc::rcs::arc::Arc<(dyn core::ops::function::Fn(&serde_json::map::Map<alloc::string::String, serde_json::value::Value>) -> core::result::Result<(), flektor_plugin_sdk::ConnectorError> + core::marker::Send + core::marker::Sync)>
 pub type flektor_plugin_sdk::ConnectorExecutionResult = flektor_plugin_sdk::OperatorOutput
 pub type flektor_plugin_sdk::ConnectorPermissions = alloc::collections::btree::set::BTreeSet<alloc::string::String>
 pub type flektor_plugin_sdk::ConnectorResult = flektor_plugin_sdk::ConnectorExecutionResult
 pub type flektor_plugin_sdk::JsonMap = flektor_plugin_sdk::JsonObject
 pub type flektor_plugin_sdk::JsonObject = serde_json::map::Map<alloc::string::String, serde_json::value::Value>
 pub type flektor_plugin_sdk::Namespace = alloc::string::String
-pub type flektor_plugin_sdk::OpaqueBackend = alloc::sync::Arc<(dyn core::any::Any + core::marker::Send + core::marker::Sync)>
+pub type flektor_plugin_sdk::OpaqueBackend = alloc::rcs::arc::Arc<(dyn core::any::Any + core::marker::Send + core::marker::Sync)>
 pub type flektor_plugin_sdk::PackageId = alloc::string::String
 pub type flektor_plugin_sdk::ServiceRequirement = alloc::string::String

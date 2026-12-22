@@ -309,7 +309,7 @@ mod tests {
         let before = view();
         let mut after = before.clone();
         after.revision += 1;
-        after.timeline.push(TimelineEntry::default());
+        after.timeline_mut().push(TimelineEntry::default());
         after.incidents.push(Incident {
             incident_id: 7,
             execution_id: "execution-1".into(),
@@ -323,7 +323,7 @@ mod tests {
             last_transition_id: 2,
             resolved_at: None,
         });
-        after.nodes.insert(
+        after.nodes_mut().insert(
             "step".into(),
             serde_json::from_value(json!({
                 "name": "step",
@@ -432,7 +432,7 @@ mod tests {
         let before = view();
         let mut after = before.clone();
         after.revision += 1;
-        after.timeline.push(TimelineEntry::default());
+        after.timeline_mut().push(TimelineEntry::default());
         after.feature_decision_snapshot = alternate_feature_snapshot();
         after.metadata.feature_decision_snapshot =
             Arc::new(after.feature_decision_snapshot.clone());
@@ -458,7 +458,7 @@ mod tests {
         let before = view();
         let mut after = before.clone();
         after.revision += 1;
-        after.timeline.push(TimelineEntry::default());
+        after.timeline_mut().push(TimelineEntry::default());
         let digest = FeatureDecisionCatalogDigest::parse(
             "sha256:0000000000000000000000000000000000000000000000000000000000000000",
         )
@@ -487,7 +487,7 @@ mod tests {
         let before = view();
         let mut after = before.clone();
         after.revision += 1;
-        after.timeline.push(TimelineEntry::default());
+        after.timeline_mut().push(TimelineEntry::default());
         let delta = TransitionDelta::from_transition(
             &before,
             &after,
@@ -538,7 +538,7 @@ mod tests {
         let mut after = before.clone();
         after.metadata.now = None;
         after.revision += 1;
-        after.timeline.push(TimelineEntry::default());
+        after.timeline_mut().push(TimelineEntry::default());
 
         // Act
         let result = TransitionDelta::from_transition(
@@ -570,11 +570,12 @@ mod tests {
                     ..TimelineEntry::default()
                 })
                 .collect::<Vec<_>>(),
-        );
+        )
+        .into();
         before.timeline_boundary = Some(TimelineBoundary::from_timeline(&before.timeline));
         let mut after = before.clone();
         after.revision += 1;
-        after.timeline.push(TimelineEntry {
+        after.timeline_mut().push(TimelineEntry {
             node_id: "current".into(),
             ..TimelineEntry::default()
         });
@@ -617,19 +618,20 @@ mod tests {
                     ..TimelineEntry::default()
                 })
                 .collect::<Vec<_>>(),
-        );
+        )
+        .into();
         long_before.timeline_boundary =
             Some(TimelineBoundary::from_timeline(&long_before.timeline));
         let mut long_after = long_before.clone();
         long_after.revision += 1;
-        long_after.timeline.push(TimelineEntry {
+        long_after.timeline_mut().push(TimelineEntry {
             node_id: "current".into(),
             ..TimelineEntry::default()
         });
 
         let mut short_after = view();
         short_after.revision += 1;
-        short_after.timeline.push(TimelineEntry {
+        short_after.timeline_mut().push(TimelineEntry {
             node_id: "current".into(),
             ..TimelineEntry::default()
         });
@@ -668,15 +670,15 @@ mod tests {
         // Arrange
         let before = view();
         let mut wrong_revision = before.clone();
-        wrong_revision.timeline.push(TimelineEntry::default());
+        wrong_revision.timeline_mut().push(TimelineEntry::default());
         let mut shrink_before = view();
-        shrink_before.timeline.push(TimelineEntry::default());
+        shrink_before.timeline_mut().push(TimelineEntry::default());
         let mut shrink_after = shrink_before.clone();
         shrink_after.revision += 1;
-        shrink_after.timeline.clear();
+        shrink_after.timeline_mut().clear();
         let mut after = before.clone();
         after.revision += 1;
-        after.timeline.push(TimelineEntry::default());
+        after.timeline_mut().push(TimelineEntry::default());
         let mut incompatible = before.clone();
         incompatible.revision += 1;
 
@@ -723,7 +725,7 @@ mod tests {
         let before = view();
         let mut after = before.clone();
         after.revision += 1;
-        after.timeline.push(TimelineEntry::default());
+        after.timeline_mut().push(TimelineEntry::default());
         let mut delta = TransitionDelta::from_transition(
             &before,
             &after,
@@ -749,7 +751,7 @@ mod tests {
         let before = view();
         let mut after = before.clone();
         after.revision += 1;
-        after.timeline.push(TimelineEntry::default());
+        after.timeline_mut().push(TimelineEntry::default());
         after.timeline_boundary = Some(TimelineBoundary {
             version: TIMELINE_BOUNDARY_VERSION,
             length: 1,
@@ -790,7 +792,7 @@ mod tests {
     fn pinned_view() -> ExecutionView {
         let mut view = view();
         view.status = WorkflowStatus::Running;
-        view.timeline.push(TimelineEntry::default());
+        view.timeline_mut().push(TimelineEntry::default());
         view.incidents.push(incident("execution-1"));
         view.pins.deployment = Some(RolloutDecision {
             deployment: DeploymentId::new(

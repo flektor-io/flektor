@@ -717,7 +717,7 @@ impl FlektorRuntimeReadHandle {
             let execution_id = match worker
                 .start_registered_with_kernel_options(
                     &NodeContext::default(),
-                    registration.clone(),
+                    registration,
                     event.clone(),
                     workflow_context,
                     start_options,

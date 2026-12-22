@@ -343,7 +343,7 @@ fn a_rejection_never_leaks_node_payloads() {
     let mut original = view(WorkflowStatus::Succeeded, NodeStatus::Running);
     Arc::make_mut(
         &mut original
-            .nodes
+            .nodes_mut()
             .get_mut("work")
             .expect("the activity exists")
             .output,

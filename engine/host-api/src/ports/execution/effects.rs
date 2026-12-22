@@ -293,7 +293,7 @@ impl TransitionDelta {
         let mut view = before;
         self.projection.apply_to(&mut view);
         view.revision = self.revision;
-        view.timeline.extend(self.timeline_append.clone());
+        Arc::make_mut(&mut view.timeline).extend(self.timeline_append.clone());
         view.timeline_boundary = Some(
             self.projection
                 .timeline_boundary
@@ -330,7 +330,7 @@ impl TransitionDelta {
         let mut view = before;
         self.projection.apply_to(&mut view);
         view.revision = self.revision;
-        view.timeline.extend(timeline_append);
+        Arc::make_mut(&mut view.timeline).extend(timeline_append);
         view.timeline_boundary = Some(
             self.projection
                 .timeline_boundary

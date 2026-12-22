@@ -159,7 +159,7 @@ pub fn derive_occurrences(events: &[ExecutionEvent], up_to: JournalSequence) -> 
     let mut result = Vec::new();
 
     for event in events.iter().filter(|event| event.sequence <= limit) {
-        for (name, state) in &event.after.nodes {
+        for (name, state) in event.after.nodes.iter() {
             if last_status.get(name) == Some(&state.status) {
                 continue;
             }
@@ -293,7 +293,7 @@ pub fn preview_migration_state(
     let changed = diff.nodes_changed.iter().cloned().collect::<BTreeSet<_>>();
     let affected = diff.affected_nodes.iter().cloned().collect::<BTreeSet<_>>();
     let mut decisions = Vec::new();
-    for (node_id, status) in &state.nodes {
+    for (node_id, status) in state.nodes.iter() {
         let target_node = target_nodes.get(node_id.as_str()).copied();
         let current = matches!(status, NodeStatus::Running | NodeStatus::Waiting);
         let (decision, node, reason) = match target_node {

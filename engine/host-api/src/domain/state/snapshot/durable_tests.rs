@@ -7,8 +7,8 @@ use crate::domain::state::FEATURE_DECISION_CATALOG_DIGEST;
 use crate::domain::state::RetentionConfigError;
 use crate::domain::state::incident::derive_from_timeline;
 use crate::domain::state::{
-    CompactionBlocker, CoreError, DateTime, DurableRng, EVENT_SCHEMA_VERSION, ErrorCode,
-    ErrorEvent, ErrorPhase, EventKind, ExecutionContext, ExecutionHeader, ExecutionPins,
+    CompactionBlocker, CopyOnWrite, CoreError, DateTime, DurableRng, EVENT_SCHEMA_VERSION,
+    ErrorCode, ErrorEvent, ErrorPhase, EventKind, ExecutionContext, ExecutionHeader, ExecutionPins,
     ExecutionRef, ExecutionView, FailureBehavior, FeatureDecisionSnapshot, FencingToken, Job,
     JobKind, JobNodeRef, JsonMap, LostCapability, NORMALIZED_SCHEMA_VERSION, NegotiatedProtocol,
     NodeDefinition, NodeFailure, NodeProvenance, NodeState, NodeStatus, Operation, PackagePin,
@@ -298,7 +298,7 @@ fn immutable_execution_payloads_share_clones_and_keep_the_same_json_shape() {
         "mode".into(),
         serde_json::json!("safe"),
     )]));
-    original.nodes.insert(
+    original.nodes_mut().insert(
         "done".into(),
         NodeState {
             name: "done".into(),
@@ -315,6 +315,7 @@ fn immutable_execution_payloads_share_clones_and_keep_the_same_json_shape() {
     assert!(Arc::ptr_eq(&original.event, &shared.event));
     assert!(Arc::ptr_eq(&original.context, &shared.context));
     assert!(Arc::ptr_eq(&original.config, &shared.config));
+    assert!(CopyOnWrite::ptr_eq(&original.nodes, &shared.nodes));
     assert!(Arc::ptr_eq(
         &original.nodes["done"].output,
         &shared.nodes["done"].output
@@ -323,7 +324,7 @@ fn immutable_execution_payloads_share_clones_and_keep_the_same_json_shape() {
     Arc::make_mut(&mut original.event).insert("event".into(), serde_json::json!("after"));
     Arc::make_mut(
         &mut original
-            .nodes
+            .nodes_mut()
             .get_mut("done")
             .expect("inserted node")
             .output,
@@ -333,6 +334,11 @@ fn immutable_execution_payloads_share_clones_and_keep_the_same_json_shape() {
 
     assert_eq!(shared.event["event"], "before");
     assert_eq!(shared.nodes["done"].output["answer"], 42);
+    assert!(!CopyOnWrite::ptr_eq(&original.nodes, &shared.nodes));
+    assert!(Arc::ptr_eq(&original.timeline, &shared.timeline));
+    original.timeline_mut().push(TimelineEntry::default());
+    assert!(!Arc::ptr_eq(&original.timeline, &shared.timeline));
+    assert!(shared.timeline.is_empty());
     assert_eq!(encoded["event"], serde_json::json!({"event": "after"}));
     assert_eq!(encoded["context"], serde_json::json!({"tenant": "acme"}));
     assert_eq!(encoded["config"], serde_json::json!({"mode": "safe"}));
@@ -970,7 +976,7 @@ fn a_timeline_round_trips_through_json_as_a_plain_array() {
 fn a_view_reports_its_node_outputs_hooks_and_skip_reasons() {
     // Arrange
     let mut view = view();
-    view.nodes.insert(
+    view.nodes_mut().insert(
         "a".into(),
         NodeState {
             status: NodeStatus::Skipped,
@@ -978,7 +984,7 @@ fn a_view_reports_its_node_outputs_hooks_and_skip_reasons() {
             ..NodeState::default()
         },
     );
-    view.nodes.insert(
+    view.nodes_mut().insert(
         "b".into(),
         NodeState {
             status: NodeStatus::Succeeded,
@@ -1006,7 +1012,7 @@ fn a_view_reports_its_node_outputs_hooks_and_skip_reasons() {
 fn held_node_outputs_are_durable_but_hidden_from_execution_inputs() {
     // Arrange
     let mut view = view();
-    view.nodes.insert(
+    view.nodes_mut().insert(
         "submit".into(),
         NodeState {
             status: NodeStatus::Succeeded,
@@ -1036,7 +1042,7 @@ fn held_node_outputs_are_durable_but_hidden_from_execution_inputs() {
 fn a_view_reports_the_repeat_state_of_a_node() {
     // Arrange
     let mut view = view();
-    view.nodes.insert(
+    view.nodes_mut().insert(
         "loop".into(),
         NodeState {
             repeat_state: Some(RepeatState {
@@ -1161,7 +1167,10 @@ fn an_expired_journal_makes_the_prefix_compactable_and_reports_what_is_lost() {
     // Arrange
     let mut view = view();
     view.finished_at = Some(at(0));
-    view.timeline = Timeline::from(vec![TimelineEntry::default(), TimelineEntry::default()]);
+    view.timeline = Arc::new(Timeline::from(vec![
+        TimelineEntry::default(),
+        TimelineEntry::default(),
+    ]));
     view.revision = 2;
     let policy = RetentionPolicy {
         journal: Some(Duration::from_secs(1)),
@@ -1184,7 +1193,7 @@ fn explicit_retention_marks_take_priority_over_the_policy() {
     // Arrange
     let mut view = view();
     view.revision = 1;
-    view.timeline = Timeline::from(vec![TimelineEntry::default()]);
+    view.timeline = Arc::new(Timeline::from(vec![TimelineEntry::default()]));
     view.retention = Some(RetentionMarks {
         journal_expires_at: Some(at(1)),
         ..RetentionMarks::default()

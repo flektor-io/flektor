@@ -48,7 +48,7 @@ fn apply_reuse_plan(state: &mut ExecutionView, plan: &ReusePlan, source: &Execut
         .map(|entry| (entry.node_id.as_str(), entry))
         .collect::<BTreeMap<_, _>>();
 
-    state.nodes.retain(|name, _| {
+    state.nodes_mut().retain(|name, _| {
         reused.contains_key(name.as_str())
             || plan
                 .entries
@@ -56,7 +56,7 @@ fn apply_reuse_plan(state: &mut ExecutionView, plan: &ReusePlan, source: &Execut
                 .any(|entry| entry.node_id == *name && entry.decision != ReuseDecision::Reuse)
     });
 
-    for (name, node) in &mut state.nodes {
+    for (name, node) in state.nodes_mut().iter_mut() {
         if let Some(entry) = reused.get(name.as_str()) {
             node.provenance = Some(NodeProvenance::Reused {
                 source: source.clone(),
@@ -238,7 +238,7 @@ fn push_control_terminal(
 ) {
     snapshot.finished_at = Some(now);
     snapshot.termination_error = (!reason.is_empty()).then_some(reason.to_string());
-    snapshot.timeline.push(TimelineEntry {
+    snapshot.timeline_mut().push(TimelineEntry {
         kind: match status {
             WorkflowStatus::Cancelled => EventKind::ExecutionCancelled,
             WorkflowStatus::Failed => EventKind::ExecutionTerminated,

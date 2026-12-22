@@ -7,6 +7,7 @@ use crate::engine::{Engine, ExecutionView, WorkflowStatus, put_subscriptions, su
 use crate::execute as node_exec;
 use crate::execute::retry::AttemptResult;
 use std::mem::take as MemTake;
+use std::sync::Arc;
 
 mod causes;
 mod support;
@@ -29,7 +30,6 @@ use crate::engine::{
 use crate::engine::{redact_for_persistence, redaction_plan_for};
 use crate::telemetry::emit_activity_attempt_span;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
-use std::sync::Arc;
 
 use causes::from_metadata as suspension_cause;
 use support::{EventWaitKey, cancel_budget as cancel_budget_on_suspension};
@@ -105,8 +105,8 @@ fn redact_debug_snapshot(snapshot: &mut ExecutionView, definition: &JsonMap) {
         redact_debug_map(MemTake(Arc::make_mut(&mut snapshot.context)), definition).into();
     snapshot.config =
         redact_debug_map(MemTake(Arc::make_mut(&mut snapshot.config)), definition).into();
-    snapshot.variables = redact_debug_map(MemTake(&mut snapshot.variables), definition).into();
-    snapshot.state = redact_debug_map(MemTake(&mut snapshot.state), definition).into();
+    snapshot.variables = redact_debug_map(MemTake(&mut *snapshot.variables), definition).into();
+    snapshot.state = redact_debug_map(MemTake(&mut *snapshot.state), definition).into();
     snapshot.termination_error = snapshot
         .termination_error
         .take()
@@ -114,28 +114,30 @@ fn redact_debug_snapshot(snapshot: &mut ExecutionView, definition: &JsonMap) {
     for value in snapshot.extensions_state.values_mut() {
         *value = redact_debug_map(MemTake(value), definition);
     }
-    for node in snapshot.nodes.values_mut() {
+    for node in snapshot.nodes_mut().values_mut() {
         node.output = redact_debug_map(MemTake(Arc::make_mut(&mut node.output)), definition).into();
         node.error = redact_debug_string(&node.error, definition);
         node.attempt_history = redact_debug_history(MemTake(&mut node.attempt_history), definition);
     }
-    let timeline = MemTake(&mut snapshot.timeline);
-    snapshot.timeline = timeline
-        .iter()
-        .cloned()
-        .map(|mut entry| {
-            entry.error_message = redact_debug_string(&entry.error_message, definition);
-            entry.matched_trigger =
-                redact_debug_map(entry.matched_trigger.into_inner(), definition).into();
-            entry.failure = entry
-                .failure
-                .map(|failure| redact_debug_failure(failure, definition));
-            entry.error = entry
-                .error
-                .map(|error| redact_debug_error(error, definition));
-            entry
-        })
-        .collect();
+    let timeline = MemTake(snapshot.timeline_mut());
+    snapshot.timeline = Arc::new(
+        timeline
+            .iter()
+            .cloned()
+            .map(|mut entry| {
+                entry.error_message = redact_debug_string(&entry.error_message, definition);
+                entry.matched_trigger =
+                    redact_debug_map(entry.matched_trigger.into_inner(), definition).into();
+                entry.failure = entry
+                    .failure
+                    .map(|failure| redact_debug_failure(failure, definition));
+                entry.error = entry
+                    .error
+                    .map(|error| redact_debug_error(error, definition));
+                entry
+            })
+            .collect(),
+    );
     if snapshot.timeline_boundary.is_some() {
         snapshot.timeline_boundary = Some(TimelineBoundary::from_timeline(&snapshot.timeline));
     }
@@ -233,7 +235,7 @@ impl Engine {
                         STATE_CLAIMS.into(),
                         clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
                     );
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::ExecutionSuspended,
                         node_id: hook_node_id(
                             match &job.kind {
@@ -410,7 +412,7 @@ impl Engine {
                     final_snapshot.status = current_planner.workflow_status_public();
                     final_snapshot.revision = current.revision + 1;
                     let finished_at = now;
-                    final_snapshot.nodes.insert(
+                    final_snapshot.nodes_mut().insert(
                         job.node.id.to_string(),
                         NodeState {
                             name: job.node.id.to_string(),
@@ -431,7 +433,7 @@ impl Engine {
                             ..NodeState::default()
                         },
                     );
-                    final_snapshot.timeline.push(TimelineEntry {
+                    final_snapshot.timeline_mut().push(TimelineEntry {
                         kind: EventKind::ExecutionSuspended,
                         node_id: job.node.id.to_string(),
                         at: finished_at,
@@ -586,7 +588,7 @@ impl Engine {
                         clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
                     );
                     next.status = planner.workflow_status_public();
-                    next.nodes.insert(
+                    next.nodes_mut().insert(
                         job.node.id.to_string(),
                         NodeState {
                             name: job.node.id.to_string(),
@@ -608,7 +610,7 @@ impl Engine {
                             ..NodeState::default()
                         },
                     );
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::ExecutionSuspended,
                         node_id: job.node.id.to_string(),
                         at: now,
@@ -751,7 +753,7 @@ impl Engine {
                     next.status = WorkflowStatus::Paused;
                     next.finished_at = None;
                     next.termination_error = None;
-                    next.nodes.insert(
+                    next.nodes_mut().insert(
                         job.node.id.to_string(),
                         NodeState {
                             name: job.node.id.to_string(),
@@ -769,15 +771,16 @@ impl Engine {
                             ..NodeState::default()
                         },
                     );
-                    next.timeline.push(TimelineEntry {
+                    let error_message = next
+                        .nodes
+                        .get(job.node.id.as_ref())
+                        .map(|node| node.error.clone())
+                        .unwrap_or_default();
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::ExecutionSuspended,
                         node_id: job.node.id.to_string(),
                         at: now,
-                        error_message: next
-                            .nodes
-                            .get(job.node.id.as_ref())
-                            .map(|node| node.error.clone())
-                            .unwrap_or_default(),
+                        error_message,
                         failure,
                         cause,
                         ..TimelineEntry::default()

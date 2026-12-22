@@ -134,7 +134,7 @@ fn post_gate_config(node: &NodeDefinition) -> Option<PostGateConfig> {
 
 fn release_held_output(current: &mut ExecutionView, step: &str) -> Result<(), CoreError> {
     let node = current
-        .nodes
+        .nodes_mut()
         .get_mut(step)
         .ok_or_else(|| CoreError::InvalidCommand {
             reason: format!("held post-gate step {step:?} is missing"),
@@ -348,7 +348,7 @@ fn append_control_failures(
     at: chrono::DateTime<chrono::Utc>,
 ) {
     for failure in failures {
-        snapshot.timeline.push(TimelineEntry {
+        snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeFinished,
             node_id: failure.node_id.clone(),
             at,
@@ -386,7 +386,7 @@ fn append_wake_failure(
             .rev()
             .find_map(|entry| entry.attribution.as_ref().map(|item| item.id.clone())),
     );
-    let updated = snapshot.timeline.update_last(
+    let updated = snapshot.timeline_mut().update_last(
         |entry| entry.kind == EventKind::NodeFinished && entry.node_id == job.node.id.as_ref(),
         |entry| {
             error_message.clone_into(&mut entry.error_message);
@@ -396,7 +396,7 @@ fn append_wake_failure(
         },
     );
     if !updated {
-        snapshot.timeline.push(TimelineEntry {
+        snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeFinished,
             node_id: job.node.id.to_string(),
             at,

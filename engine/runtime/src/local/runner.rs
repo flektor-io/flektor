@@ -1233,7 +1233,7 @@ impl Runner {
                 scratch.pending.push_back((scheduled.clone(), batch, None));
             }
         }
-        for (name, node) in &reduced_after.nodes {
+        for (name, node) in reduced_after.nodes.iter() {
             scratch.results.insert(name.clone(), node.clone());
         }
         if scope.context.is_cancelled() {
@@ -2099,7 +2099,7 @@ fn local_reducer_state(input: &LocalReducerInput<'_>) -> ExecutionState {
             finished_at: None,
             termination_error: None,
             retention: None,
-            timeline: timeline.to_vec().into(),
+            timeline: Arc::new(timeline.to_vec().into()),
             timeline_boundary: None,
             incidents: Vec::new(),
             nodes: local_reducer_nodes(results, &statuses).into(),

@@ -132,7 +132,7 @@ impl Engine {
                         if !is_restarted {
                             continue;
                         }
-                        if let Some(node) = next.nodes.get_mut(node_id) {
+                        if let Some(node) = next.nodes_mut().get_mut(node_id) {
                             node.status = *status;
                             node.output = JsonMap::new().into();
                             node.held_output = None;
@@ -162,12 +162,12 @@ impl Engine {
                         }
                     })?;
                     append_node_starts(
-                        &mut next.timeline,
+                        next.timeline_mut(),
                         &ready,
                         now,
                         next_batch_index(&current.timeline),
                     );
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::WorkflowRerun,
                         node_id: from_node,
                         at: now,
@@ -329,7 +329,7 @@ impl Engine {
                     );
                     let mut next = current.clone();
                     put_subscriptions(&mut next.state, &subs);
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::WaitWakeRequested,
                         node_id,
                         at: now,

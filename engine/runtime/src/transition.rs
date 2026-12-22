@@ -508,7 +508,7 @@ mod tests {
         StateKeys::apply_extension_state_patches(&mut after, &patches)
             .expect("workflow journal append applies");
         after.revision += 1;
-        after.timeline.push(TimelineEntry::default());
+        after.timeline_mut().push(TimelineEntry::default());
 
         let delta = TransitionDelta::from_transition(
             &before,
@@ -546,7 +546,7 @@ mod tests {
                 kind: EventKind::NodeStarted,
                 node_id: format!("old-{index}"),
                 ..TimelineEntry::default()
-            }).collect::<Vec<_>>());
+            }).collect::<Vec<_>>()).into();
             long.revision = history as i64;
             let mut short_after = short.clone();
             let mut long_after = long.clone();
@@ -556,12 +556,12 @@ mod tests {
                 output: serde_json::Map::from_iter([("ok".into(), json!(true))]).into(),
                 ..NodeState::default()
             };
-            short_after.nodes.insert("next".into(), node.clone());
-            long_after.nodes.insert("next".into(), node);
+            short_after.nodes_mut().insert("next".into(), node.clone());
+            long_after.nodes_mut().insert("next".into(), node);
             short_after.revision += 1;
             long_after.revision += 1;
-            short_after.timeline.push(TimelineEntry { node_id: "next".into(), ..TimelineEntry::default() });
-            long_after.timeline.push(TimelineEntry { node_id: "next".into(), ..TimelineEntry::default() });
+            short_after.timeline_mut().push(TimelineEntry { node_id: "next".into(), ..TimelineEntry::default() });
+            long_after.timeline_mut().push(TimelineEntry { node_id: "next".into(), ..TimelineEntry::default() });
             let short_delta = TransitionDelta::from_transition(&short, &short_after, "short", short.execution.clone(), None, None, None).unwrap();
             let long_delta = TransitionDelta::from_transition(&long, &long_after, "long", long.execution.clone(), None, None, None).unwrap();
             prop_assert_eq!(short_delta.timeline_append.len(), 1);

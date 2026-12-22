@@ -180,10 +180,10 @@ impl TransitionProjection {
         view.termination_error.clone_from(&self.termination_error);
         view.retention.clone_from(&self.retention);
         for key in &self.nodes.remove {
-            view.nodes.remove(key);
+            view.nodes_mut().remove(key);
         }
         for (key, value) in &self.nodes.set {
-            view.nodes.insert(key.clone(), value.clone());
+            view.nodes_mut().insert(key.clone(), value.clone());
         }
         view.hook_results.clone_from(&self.hook_results);
         view.control = self.control.clone();

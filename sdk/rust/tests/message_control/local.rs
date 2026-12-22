@@ -323,8 +323,8 @@ pub(super) fn code_signal_view(
         workflow_revision: "code-artifact-digest".into(),
         protocol: None,
     });
-    view.nodes.clear();
-    view.nodes.insert(
+    view.nodes_mut().clear();
+    view.nodes_mut().insert(
         node.clone(),
         NodeState {
             name: node.clone(),

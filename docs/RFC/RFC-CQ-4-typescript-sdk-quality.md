@@ -1,8 +1,9 @@
 # RFC CQ-4: TypeScript SDK quality
 
-**Status:** in progress. WP1 remains blocked on a safe typed boundary between protobuf message
-initialization and the transport's JSON request type. WP2 checks the curated SDK re-export lists
-against their source barrels; WP3 has one generated `limits.ts` owner. WP4 shares Wasm port-call,
+**Status:** in progress. WP1 now uses generated protobuf message-init types through the RPC input
+boundary; the client typecheck and focused worker suites pass. The engine-backed conformance suite
+must be rerun after packaging artifacts for the final source commit. WP2 checks the curated SDK
+re-export lists against their source barrels; WP3 has one generated `limits.ts` owner. WP4 shares Wasm port-call,
 state-store, plugin-host lifecycle, and workflow builder helpers. WP5 re-enables Biome's
 `noStaticOnlyClass`; utility classes use module functions while NestJS keeps its decorated module
 constructor. WP6 enables unused-code checks and removes unused source and package dependencies.
@@ -44,7 +45,7 @@ exports.
 
 | WP | Change | Effect |
 | --- | --- | --- |
-| WP1 | Typed worker frames instead of `as unknown as JsonObject` | blocked; current worker encoder has 10 casts at a protobuf message-init boundary |
+| WP1 | Typed worker frames instead of `as unknown as JsonObject` | implemented; generated message-init types reach the RPC input boundary |
 | WP2 | Re-export with `export * from` / `export type * from` instead of copied lists | facade lists stop drifting |
 | WP3 | Generate `limits.ts` once, in `contracts` | implemented; one source of truth |
 | WP4 | Merge duplicated helpers | ~300 lines fewer |
@@ -66,13 +67,12 @@ branch.
 Gate: the client tests, `test:conformance`, and `test:conformance:code-worker` pass unchanged. The
 wire JSON stays byte-identical; add a fixture comparison if none exists.
 
-Blocker: `FlektorEngineClient.workerActivation` sends the frame through `ConnectRpcTransport`'s
-`inputMessage`, which expects the protobuf message-init form (`payload: { case, value }`, `Uint8Array`
-bytes, and `bigint` int64 values). `toJson` produces protobuf JSON (flattened oneof fields and
-base64 bytes), which `inputMessage` does not accept. Removing the casts safely requires a typed
-message-init request at the private service-client boundary or a schema-based protobuf JSON decoder
-with byte-identical fixtures. Do not replace the current encoder with `toJson` until that boundary
-is resolved; the ten casts in `worker.ts` are the current scope, not the stale 77-cast baseline.
+Implementation: `workerFrameWire` now returns `MessageInitShape<typeof
+WorkerActivationFrameSchema>`, so the compiler checks each oneof variant against the generated
+protobuf schema. `RpcInput` carries protobuf message-init objects through `FlektorEngineClient` and
+`RpcTransport` to `inputMessage`, which retains the existing bytes and 64-bit conversion. The
+worker encoder's ten unchecked casts are removed. Credential renewal converts its `uint64` delay
+to `bigint` before the transport normalizes the request, matching the protobuf field type.
 
 ### WP2: re-export without copied lists
 
@@ -175,6 +175,19 @@ WP3 and `./scripts/check.sh affected --docs` when this RFC is updated.
 | D3 | Re-enable `noStaticOnlyClass` | Accept |
 
 ## Implementation record
+
+### WP1 — typed worker frames
+
+Worker frames now use the generated protobuf message-init shape from the encoder through the
+transport boundary. The existing Connect client test exercises the encoded worker stream, and a
+focused assertion checks the credential-renewal `uint64` field. The conformance script now resolves
+its shared fixture with `fileURLToPath`, which works on Windows.
+
+Validation: client typecheck passed; `clients.test.ts` and `protocol-worker.test.ts` passed 27 tests
+with 120 assertions. `test:conformance:code-worker` passed its end-to-end workflow run. The
+`test:conformance` script now resolves the fixture but cannot start its local test session until
+the Windows native package manifest is staged for the final source commit. Staging rejected the
+prior native build record because it records the previous source SHA.
 
 ### WP4 — Wasm Code port adapter helpers
 

@@ -1,6 +1,6 @@
 # RFC PERF-04 · Make sparse readiness and large joins cheaper
 
-**Proposed · Core planner · Two independent experiments**
+**Partial · Core planner · Sparse frontier implemented; persistent join work remains**
 
 ## Sparse candidate sets
 
@@ -51,3 +51,22 @@ skips and joins in forward, reverse and random order. Verify ordered jobs, match
 first error after every step. Require zero graph-sized allocations for singleton frontiers
 and linear leaf visits for eligible persistent joins including final record construction.
 Reject dense-frontier regressions or more retained state than the measured saving justifies.
+
+## Implementation record
+
+The sparse-frontier part now keeps an empty or singleton `ReadyNodeSet` inline and promotes
+to the existing ordered bitset only when a second distinct live node is inserted. The bitset
+tracks live entries and sets its cursor to the end after the final pop. Completion also passes
+zero or one dependent directly to readiness evaluation, avoiding a copied dependent vector in
+those cases. Ascending pop order and reinsertion of an earlier ID remain covered by the tests.
+
+`cargo test --locked -p flektor-core --lib ready_node_set -- --nocapture` passed, 3 tests.
+`cargo test --locked -p flektor-core --lib an_any_activation_records_only_the_leftmost_winning_branch -- --nocapture`
+passed, 1 test after the within-call `Any` choice reuse change. That change records the first
+winning `Any` child during satisfaction and reuses that index while building matched leaves,
+so leaf predicates in the winning branch are not evaluated a second time. No persistent
+formula cache was added; cross-completion flat-`All` join counters remain open because this
+change has not yet measured their break-even point or validated invalidation across replay.
+
+The current evidence is semantic tests and structural allocation/visit removal. No dedicated
+readiness timing or leaf-visit benchmark has been run yet.

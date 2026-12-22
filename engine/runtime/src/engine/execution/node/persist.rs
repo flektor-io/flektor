@@ -103,7 +103,7 @@ impl Engine {
                         });
                     }
                     let mut next = current.clone();
-                    next.timeline.push(entry);
+                    next.timeline_mut().push(entry);
                     next.revision = current.revision.saturating_add(1);
                     Ok(TxnOutcome::commit(TxnMutation {
                         expected_revision: current.revision,

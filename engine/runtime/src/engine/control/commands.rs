@@ -154,7 +154,7 @@ impl Engine {
                         STATE_CLAIMS.into(),
                         clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
                     );
-                    if let Some(node) = next.nodes.get_mut(&parent_node) {
+                    if let Some(node) = next.nodes_mut().get_mut(&parent_node) {
                         node.status = NodeStatus::Waiting;
                     }
                     next.control.try_runs.insert(
@@ -910,7 +910,7 @@ impl Engine {
                     let mut next = current.clone();
                     let failures = self.control_failures(&current, state);
                     for failure in failures {
-                        next.timeline.push(TimelineEntry {
+                        next.timeline_mut().push(TimelineEntry {
                             kind: EventKind::NodeFinished,
                             node_id: failure.node_id,
                             at: now,

@@ -241,7 +241,7 @@ impl ExecutionTrace {
             paused_duration_ms += elapsed_ms(start, end).unwrap_or_default();
         }
 
-        for (node_id, state) in &view.nodes {
+        for (node_id, state) in view.nodes.iter() {
             let node = nodes
                 .entry(node_id.clone())
                 .or_insert_with(|| NodeTrace::new(node_id.clone()));
@@ -888,13 +888,15 @@ mod tests {
                 "finished_at": "2026-09-23T12:00:01Z"
             }
         }));
-        view.timeline = vec![TimelineEntry {
-            kind: EventKind::ExecutionSuspended,
-            node_id: "waiting".into(),
-            cause: Some(SuspensionCause::Timer { wake_at }),
-            ..TimelineEntry::default()
-        }]
-        .into();
+        view.timeline = Arc::new(
+            vec![TimelineEntry {
+                kind: EventKind::ExecutionSuspended,
+                node_id: "waiting".into(),
+                cause: Some(SuspensionCause::Timer { wake_at }),
+                ..TimelineEntry::default()
+            }]
+            .into(),
+        );
 
         // Act
         let trace = ExecutionTrace::from_view(&view);

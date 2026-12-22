@@ -1,4 +1,5 @@
 import type { JsonValue } from '@flektor-io/types';
+import type { DescMessage, MessageInitShape } from '@bufbuild/protobuf';
 import { FlektorError, type FlektorErrorOrigin } from '@flektor-io/core';
 
 export type CallOptions = {
@@ -10,6 +11,9 @@ export type CallOptions = {
 
 export type DeliveryState = 'not_sent' | 'outcome_unknown';
 
+/** JSON values or protobuf message-init objects accepted at the RPC boundary. */
+export type RpcInput = JsonValue | MessageInitShape<DescMessage>;
+
 export type RpcTransport = {
   unary<TRequest extends JsonValue, TResponse extends JsonValue>(
     path: string,
@@ -18,7 +22,7 @@ export type RpcTransport = {
   ): Promise<TResponse>;
   stream<TResponse extends JsonValue>(
     path: string,
-    request: JsonValue | AsyncIterable<JsonValue>,
+    request: RpcInput | AsyncIterable<RpcInput>,
     options?: CallOptions,
   ): AsyncIterable<TResponse>;
 };
@@ -66,7 +70,7 @@ export class RpcClientError extends FlektorError {
 export class MemoryTransport implements RpcTransport {
   readonly calls: Array<{
     path: string;
-    request: JsonValue | AsyncIterable<JsonValue>;
+    request: RpcInput | AsyncIterable<RpcInput>;
   }> = [];
   private readonly unaryHandlers = new Map<
     string,
@@ -75,7 +79,7 @@ export class MemoryTransport implements RpcTransport {
   private readonly streamHandlers = new Map<
     string,
     (
-      request: JsonValue | AsyncIterable<JsonValue>,
+      request: RpcInput | AsyncIterable<RpcInput>,
     ) => AsyncIterable<JsonValue> | Promise<AsyncIterable<JsonValue>>
   >();
 
@@ -90,7 +94,7 @@ export class MemoryTransport implements RpcTransport {
   handleStream(
     path: string,
     handler: (
-      request: JsonValue | AsyncIterable<JsonValue>,
+      request: RpcInput | AsyncIterable<RpcInput>,
     ) => AsyncIterable<JsonValue> | Promise<AsyncIterable<JsonValue>>,
   ): this {
     this.streamHandlers.set(path, handler);
@@ -110,7 +114,7 @@ export class MemoryTransport implements RpcTransport {
 
   stream<TResponse extends JsonValue>(
     path: string,
-    request: JsonValue | AsyncIterable<JsonValue>,
+    request: RpcInput | AsyncIterable<RpcInput>,
   ): AsyncIterable<TResponse> {
     this.calls.push({ path, request });
     const handler = this.streamHandlers.get(path);

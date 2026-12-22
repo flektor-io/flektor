@@ -1,6 +1,6 @@
 # RFC PERF-00 · Performance review and experiment plan for Flektor
 
-**Proposed · Cross-component review · Source baseline `f7cc41135f87f3d1367f338f17684fb0dcea6b2e`**
+**In progress · Cross-component review · Source baseline `f7cc41135f87f3d1367f338f17684fb0dcea6b2e`**
 
 ## Decision requested
 
@@ -8,8 +8,8 @@ Start by measuring repeated work per committed graph transition and per released
 A long chain can repeatedly visit earlier outputs during planning, persistence and byte
 accounting. A stream of short runs can instead pay for unrelated retained executions.
 Separate these populations before choosing an optimization. The priorities below reflect
-source evidence and breadth of exposure. No timings, speedups or production bottlenecks
-are asserted. All instrumentation and implementation steps are future work.
+source evidence and breadth of exposure. Focused measurements now exist for selected RFCs;
+no production bottleneck is asserted without the load, retention and platform evidence below.
 
 ## Reference path
 
@@ -84,6 +84,30 @@ Compare one change at a time, then combine 02 and 03 to expose residual full tra
 Use the [repository validation lanes](../../scripts/README.md) and the existing
 [CQ-1 measurements](RFC-CQ-1-runtime-memory-ownership.md) as complementary evidence.
 A microbenchmark alone cannot establish a public Host improvement.
+
+## Current implementation record
+
+- [PERF-01](RFC-PERF-01-registered-start.md): registered graph start now moves the registration
+  and document through the Host and Runtime paths; Host latency comparison remains unmeasured.
+- [PERF-04](RFC-PERF-04-readiness.md): sparse frontier allocation and within-call `Any` branch
+  reuse are implemented and covered by Core tests; persistent join counters and readiness timing
+  remain open.
+- [PERF-06](RFC-PERF-06-timer-selection.md): small due batches use bounded selection heaps;
+  differential and candidate-count tests pass, while before/after latency remains unmeasured.
+- [PERF-07](RFC-PERF-07-terminal-delivery.md): audited output reuse and retention indexes are
+  implemented; output-size and retention-capacity performance measurements remain open.
+- [PERF-09](RFC-PERF-09-kernel.md) is implemented with its benchmark and validation record.
+- [PERF-10](RFC-PERF-10-dataframe.md) has Release strategy measurements and a development-profile
+  end-to-end breakdown; its Release end-to-end command returned no test result on this Windows run.
+- [PERF-11](RFC-PERF-11-worker-queues.md) retains the existing queues because synthetic results
+  do not show a consistent cross-runtime win; production depth and bridge measurements remain
+  blocked by missing telemetry.
+- [PERF-12](RFC-PERF-12-batch-pagination.md) retains numeric `OFFSET` semantics after the gap
+  injection test; no query-plan comparison is eligible for the rejected public seek candidate.
+
+PERF-02, PERF-03, PERF-05 and PERF-08 still need their first discriminating counters or benchmark
+fixtures before a safe optimization can be selected. The detailed RFCs describe their current
+compatibility and synchronization constraints.
 
 ## Release rule
 

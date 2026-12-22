@@ -106,7 +106,7 @@ import {
   type WorkflowRegistrationResponse,
   watchExecutionWire,
 } from './contracts.js';
-import type { CallOptions, RpcTransport } from './transport.js';
+import type { CallOptions, RpcInput, RpcTransport } from './transport.js';
 import {
   type WorkerActivationFrame,
   workerFrameInput,
@@ -151,7 +151,7 @@ class ServiceClient {
 
   protected stream<T extends JsonValue>(
     method: string,
-    request: Request | AsyncIterable<Request>,
+    request: RpcInput | AsyncIterable<RpcInput>,
     options?: CallOptions,
   ): AsyncIterable<T> {
     return this.transport.stream<T>(
@@ -217,7 +217,7 @@ function isWorkerFrames(
 
 function workerFrameWireInput(
   frame: WorkerActivationFrame,
-): AsyncIterable<Request> {
+): AsyncIterable<RpcInput> {
   return (async function* () {
     yield workerFrameWire(frame);
   })();

@@ -160,14 +160,14 @@ impl Engine {
                         next.status = WorkflowStatus::Compensating;
                         next.finished_at = None;
                         next.termination_error = None;
-                        next.timeline.push(TimelineEntry {
+                        next.timeline_mut().push(TimelineEntry {
                             kind: EventKind::NodeCompensating,
                             node_id: node,
                             at: now,
                             ..TimelineEntry::default()
                         });
                         append_node_starts(
-                            &mut next.timeline,
+                            next.timeline_mut(),
                             SliceFromRef(&scheduled),
                             now,
                             next_batch_index(&current.timeline),
@@ -348,7 +348,7 @@ impl Engine {
                             field: "now".into(),
                         }
                     })?;
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::WorkflowPaused,
                         at: now,
                         error_message: reason,
@@ -537,7 +537,7 @@ impl Engine {
                 }
                 let mut next = current.clone();
                 append_node_starts(
-                    &mut next.timeline,
+                    next.timeline_mut(),
                     &ready,
                     now,
                     next_batch_index(&current.timeline),
@@ -549,7 +549,7 @@ impl Engine {
                 next.control.pause_reason.clear();
                 jobs.extend(self.resume_stream_jobs(&mut next, now)?);
                 next.status = planner.workflow_status_public();
-                next.timeline.push(TimelineEntry {
+                next.timeline_mut().push(TimelineEntry {
                     kind: EventKind::WorkflowResumed,
                     at: now,
                     ..TimelineEntry::default()

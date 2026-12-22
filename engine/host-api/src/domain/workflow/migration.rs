@@ -1549,7 +1549,10 @@ mod tests {
         let target = registration(&target_document, Version::new(2, 0, 0), None);
         let mut view = execution_view(&source, &source_document);
         view.status = WorkflowStatus::Running;
-        view.nodes.get_mut("work").expect("source node").status = NodeStatus::Waiting;
+        view.nodes_mut()
+            .get_mut("work")
+            .expect("source node")
+            .status = NodeStatus::Waiting;
         view.pins.operators.insert(
             "MAPPING".into(),
             OperatorPin::native(

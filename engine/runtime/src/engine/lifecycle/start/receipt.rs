@@ -690,7 +690,7 @@ impl Engine {
             finished_at: plan.short_circuit_output.as_ref().map(|_| plan.started_at),
             termination_error: None,
             retention: None,
-            timeline,
+            timeline: Arc::new(timeline),
             timeline_boundary: None,
             incidents: Vec::new(),
             nodes: plan.nodes.clone().into(),
@@ -726,7 +726,7 @@ impl Engine {
         }
         for (name, output) in seed.outputs {
             let node = snapshot
-                .nodes
+                .nodes_mut()
                 .entry(name.clone())
                 .or_insert_with(|| NodeState {
                     name,

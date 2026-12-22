@@ -1,6 +1,6 @@
 # RFC PERF-10 · Bound DataFrame schema lookup costs
 
-**Proposed · DataFrame provider · Wide schemas and many references**
+**Implemented · DataFrame provider · Wide schemas and many references**
 
 ## Evidence
 
@@ -20,23 +20,47 @@ an index may be more expensive than scanning.
 
 ## Decision
 
-Compare declared CSV names with ordered iterator equality to avoid both temporary vectors.
-Keep the ordered schema authoritative. For operations with many references, build a borrowed
-set of column names and share it with recursive predicates. A tree set targets
-O((W+Q) log(W+1)) comparisons. Compare against a hash set using the standard randomized
-hasher and the current scan. Build lazily only above a measured crossover.
+Compare declared CSV names with ordered iterator equality, avoiding the two temporary vectors.
+Keep the ordered schema authoritative. For stable schemas at least 64 columns wide, lazily
+build one borrowed name index per transformation and share it with recursive predicates.
+Use a sorted `Vec<&str>` for 8–255 references and `HashSet<&str>` for 256 or more; retain the
+linear scan below those thresholds. The index stores references and does not clone names.
 
-Scope borrows to a stable schema. Drop the index before select, rename or group-by installs
-its new order and rebuild only on demand. Keep the existing uniqueness, empty-name and
-length checks. Never derive output column order from set iteration. Preserve the first
-unsupported transformation, predicate traversal order and cancellation boundaries.
+The thresholds follow the Release measurements below; the hash crossover at 256 references
+is interpolated between the measured 128- and 512-reference cases. Drop the index before select,
+rename or group-by installs a new order and rebuild only on demand. Keep the existing uniqueness,
+empty-name and length checks. Never derive output order from index iteration. Preserve the
+first unsupported transformation, predicate traversal order and cancellation boundaries.
 
-## Verification
+## Verification and measurement
 
-Extend [provider tests](../../connectors/dataframe/provider/src/polars_engine_tests.rs) with
-wide selections, a renamed column used by a later filter, missing names near the end,
-swaps, duplicate output aliases and grouped keys. Compare errors, schema fingerprints,
-ordered rows and encoded bytes. Vary W and Q independently within declared limits at
-fixed row count, then repeat with large artifacts to quantify the end-to-end share.
-Report preflight separately from schema validation. Adopt indexing only when validation
-time falls for wide plans without a material narrow-plan or peak-memory regression.
+The provider suite covers ordered declared schemas, wide select and rename plans, nested
+predicates, late missing names, and thresholds that keep narrow or single-reference plans
+on the scan path. `cargo test --release --locked -p
+flektor-connector-dataframe-provider --features dataframe --lib schema_lookup_benchmark --
+--ignored --nocapture` compared scan, `BTreeSet`, `HashSet`, and sorted borrowed vector
+construction plus lookup on Windows x86_64, rustc 1.100.1. It used seven alternating samples
+per cell. The values below are median nanoseconds for scan / tree / hash / sorted vector:
+
+| W | Q=1 | Q=8 | Q=32 | Q=128 | Q=512 | Q=1024 |
+| ---: | --- | --- | --- | --- | --- | --- | --- |
+| 8 | 16 / 90 / 121 / 53 | 74 / 144 / 201 / 149 | — | — | — | — | — |
+| 64 | 117 / 480 / 738 / 170 | 923 / 607 / 821 / 394 | 2,976 / 1,063 / 1,093 / 1,173 | — | — | — | — |
+| 256 | 473 / 1,818 / 2,971 / 574 | 3,733 / 1,985 / 3,072 / 900 | 15,364 / 2,726 / 3,389 / 2,043 | 50,132 / 4,989 / 4,530 / 6,518 | — | — |
+| 1024 | 1,979 / 7,400 / 12,369 / 2,149 | 14,891 / 7,592 / 12,153 / 2,588 | 59,260 / 8,338 / 12,585 / 4,021 | 227,265 / 11,602 / 13,876 / 9,836 | 736,190 / 26,415 / 18,250 / 33,105 | 973,135 / 40,065 / 25,430 / 64,440 |
+
+At W=1024 and Q=512 the hash set beats the sorted vector (18.3 vs 33.1 μs); at Q=128
+the sorted vector wins (9.8 vs 13.9 μs). The implementation's Q=256 hash threshold is a
+midpoint between these samples, not a directly measured crossover. For Q=1, the scan stays
+faster than constructing either index. A 1024-entry borrowed vector occupies 8 KiB of
+references on 64-bit targets; the hash index has greater allocation overhead, so it is
+reserved for high reference counts. No column strings are copied into either index.
+
+`cargo test --locked -p flektor-connector-dataframe-provider --features dataframe --lib
+schema_validation_end_to_end_benchmark -- --ignored --nocapture` measured a 256-column,
+2,048-row artifact in the development profile: 1,051,392 input and output bytes, median
+preflight 14.033 ms, schema validation 0.211 ms, and total execution 310.691 ms. This is a
+single candidate measurement, not a baseline comparison; Polars dominates this fixture, and
+the isolated Release benchmark is the evidence for selecting the lookup crossover. An
+attempted Release run of the end-to-end case did not return a test result in this Windows
+session, so the end-to-end share remains measured in the development profile only.

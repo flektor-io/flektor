@@ -1,6 +1,6 @@
 # RFC PERF-01 · Move the registered graph through start admission
 
-**Proposed · Host, Runtime and Contracts · Warm registered starts**
+**Implemented for graph registrations; latency evidence pending · Host and Runtime**
 
 ## Evidence and scope
 
@@ -49,3 +49,22 @@ Require both targeted copies absent on hits, unchanged returned inputs and ident
 digest and error classification. Exercise scope collisions, tag changes, disabled versions,
 a malformed artifact, extension unavailability, admission failure and a retry of the same key.
 Revert each move independently if ownership changes ledger behavior or warm latency regresses.
+
+## Implementation record
+
+The Host read handle now moves the registered workflow into the worker after it has copied
+the digest and captured the requested run and idempotency keys. Runtime validates the
+registration and derives its graph binding while borrowing, then moves the owned graph
+document into receipt construction. This removes the full registration clone at the Host
+handoff and the document clone on the graph Runtime path. The returned Host handle still
+owns the event it reports, so that event remains independently cloned for worker input.
+
+Validation run on Windows x86_64 with rustc 1.100.1:
+
+- `cargo check --locked -p flektor-runtime -p flektor-host --message-format=short` passed.
+- `cargo test --locked -p flektor-host --features host,testing --lib source_trigger_starts_ -- --nocapture` passed, 2 tests.
+
+The structural copy count for the two targeted graph objects is zero after the change.
+The Host public benchmark's before/after latency and allocation comparison has not been run,
+so this change makes no latency claim; the rest of the acceptance matrix remains covered by
+the existing registered-start and replay tests.

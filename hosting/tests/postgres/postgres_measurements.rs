@@ -235,7 +235,7 @@ async fn record_commit(
         at: now,
         ..TimelineEntry::default()
     };
-    after.timeline.push(entry);
+    after.timeline_mut().push(entry);
     let delta = TransitionDelta::from_transition(
         before,
         &after,
@@ -454,7 +454,7 @@ async fn commit_shape_lane(storage: &PostgresStorage, size: usize, variant: Shap
                 .visibility_attributes
                 .insert("tenant".into(), json!(format!("tenant-{}", index % 4)));
         }
-        after.timeline.push(TimelineEntry {
+        after.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeStarted,
             node_id: "benchmark-node".into(),
             at: now,
@@ -623,7 +623,9 @@ async fn failed_attempt_input_lane(
     after.status = WorkflowStatus::Failed;
     after.started_at = Some(now);
     after.finished_at = Some(now);
-    after.nodes.insert("benchmark-node".into(), failed_node);
+    after
+        .nodes_mut()
+        .insert("benchmark-node".into(), failed_node);
     let entry = TimelineEntry {
         kind: EventKind::NodeFailedTerminal,
         node_id: "benchmark-node".into(),
@@ -632,7 +634,7 @@ async fn failed_attempt_input_lane(
         failure: Some(failure),
         ..TimelineEntry::default()
     };
-    after.timeline.push(entry);
+    after.timeline_mut().push(entry);
 
     let commit_started = Instant::now();
     let delta = TransitionDelta::from_transition(

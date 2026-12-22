@@ -585,7 +585,7 @@ async fn finally_failure_is_persisted_with_the_original_failure_chain() {
     snapshot
         .pending_invocations
         .insert("parent".into(), "invocation-0".into());
-    snapshot.nodes.insert(
+    snapshot.nodes_mut().insert(
         "parent".into(),
         NodeState {
             name: "parent".into(),
@@ -1449,7 +1449,7 @@ async fn control_wake_starts_the_next_body_step_and_persists_running_state() {
     snapshot
         .pending_invocations
         .insert("parent".into(), "invocation-0".into());
-    snapshot.nodes.insert(
+    snapshot.nodes_mut().insert(
         "parent".into(),
         NodeState {
             name: "parent".into(),
@@ -1574,7 +1574,7 @@ async fn control_transactions_cover_empty_starts_stale_jobs_and_noop_states() {
     snapshot
         .state
         .insert(STATE_STATUSES.into(), json!({"parent": "running"}));
-    snapshot.nodes.insert(
+    snapshot.nodes_mut().insert(
         "parent".into(),
         NodeState {
             name: "parent".into(),

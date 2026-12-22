@@ -4,10 +4,12 @@ pub use flektor_host::plugins::api
 pub struct flektor_host::CapabilityBinding
 impl flektor_host::CapabilityBinding
 pub fn flektor_host::CapabilityBinding::capability(&self) -> &str
-pub fn flektor_host::CapabilityBinding::new(impl core::convert::Into<alloc::string::String>, alloc::sync::Arc<dyn flektor_plugin_sdk::api::neutral::invocation::CapabilityInvoker>) -> core::result::Result<Self, flektor_plugin_sdk::api::neutral::invocation::OperatorError>
+pub fn flektor_host::CapabilityBinding::new(impl core::convert::Into<alloc::string::String>, alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::api::neutral::invocation::CapabilityInvoker>) -> core::result::Result<Self, flektor_plugin_sdk::api::neutral::invocation::OperatorError>
 pub fn flektor_host::CapabilityBinding::requirement(&self) -> &flektor_plugin_sdk::api::neutral::capability::CapabilityRequirement
-pub fn flektor_host::CapabilityBinding::with_schema_digests(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, alloc::sync::Arc<dyn flektor_plugin_sdk::api::neutral::invocation::CapabilityInvoker>) -> core::result::Result<Self, flektor_plugin_sdk::api::neutral::invocation::OperatorError>
+pub fn flektor_host::CapabilityBinding::with_schema_digests(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, alloc::rcs::arc::Arc<dyn flektor_plugin_sdk::api::neutral::invocation::CapabilityInvoker>) -> core::result::Result<Self, flektor_plugin_sdk::api::neutral::invocation::OperatorError>
+impl core::marker::Forget for flektor_host::CapabilityBinding
 impl core::marker::Freeze for flektor_host::CapabilityBinding
+impl core::marker::Move for flektor_host::CapabilityBinding
 impl core::marker::Send for flektor_host::CapabilityBinding
 impl core::marker::Sync for flektor_host::CapabilityBinding
 impl core::marker::Unpin for flektor_host::CapabilityBinding

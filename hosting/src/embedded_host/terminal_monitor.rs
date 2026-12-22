@@ -27,7 +27,7 @@ use crate::contracts::telemetry::Metrics;
 use crate::domain::context::NodeContext;
 use crate::domain::error::{CoreError, ErrorCode, ErrorPhase, FlektorError};
 use crate::domain::state::{ExecutionTrace, ExecutionView};
-use crate::domain::utils::CanonicalJson;
+use crate::domain::utils::{CanonicalJson, JsonMap};
 use crate::engine_core::host::product::terminal_output;
 use crate::engine_core::internal::{
     ControlScope, ExecutionRef as CoreExecutionRef, FlektorRuntime,
@@ -101,15 +101,20 @@ impl TerminalResultMonitor {
                         span_export_enabled(&runtime)
                     };
                     let trace = trace_for_view(&view, include_trace_id);
-                    let mut response = Self::terminal_response_with_trace(&view, &trace);
-                    if let Some(audit) = {
+                    let audit = {
                         let runtime = self.runtime.read().await;
                         runtime
                             .host()
                             .ports()
                             .connector::<ExecutionAuditConnectorKey>()
                             .ok()
-                    } {
+                    };
+                    let (mut response, output_digest) = if audit.is_some() {
+                        Self::terminal_response_with_trace_and_digest(&view, &trace)
+                    } else {
+                        (Self::terminal_response_with_trace(&view, &trace), None)
+                    };
+                    if let Some(audit) = audit {
                         let mut context = NodeContext::new().with_execution(
                             &view.execution,
                             "execution-audit-complete",
@@ -135,7 +140,7 @@ impl TerminalResultMonitor {
                             started_at: view.started_at,
                             finished_at: view.finished_at.unwrap_or_else(chrono::Utc::now),
                             trace: serde_json::to_value(&trace).unwrap_or(Value::Null),
-                            output_digest: execution_output_digest(&view),
+                            output_digest,
                         };
                         if audit.complete(&context, record).await.is_err() {
                             response = execution_audit_failed_response(response, &view);
@@ -203,18 +208,39 @@ impl TerminalResultMonitor {
         view: &ExecutionView,
         trace: &ExecutionTrace,
     ) -> pb::TakeExecutionResultResponse {
+        Self::terminal_response_with_optional_digest(view, trace, false).0
+    }
+
+    fn terminal_response_with_trace_and_digest(
+        view: &ExecutionView,
+        trace: &ExecutionTrace,
+    ) -> (pb::TakeExecutionResultResponse, Option<String>) {
+        Self::terminal_response_with_optional_digest(view, trace, true)
+    }
+
+    fn terminal_response_with_optional_digest(
+        view: &ExecutionView,
+        trace: &ExecutionTrace,
+        include_digest: bool,
+    ) -> (pb::TakeExecutionResultResponse, Option<String>) {
         let status = view.status.as_str().to_owned();
         let trace_id = trace.trace_id.clone().unwrap_or_default();
         let trace_json = serde_json::to_string(trace).unwrap_or_else(|_| "{}".into());
+        let mut output_digest = None;
         let (result_json, error_message, error_envelope_json) =
             if status == "succeeded" || status == "completed" || status == "short_circuited" {
                 match terminal_output(view) {
-                    Ok(output) => (
-                        serde_json::to_vec(&Value::Object(output))
-                            .unwrap_or_else(|_| b"{}".to_vec()),
-                        String::new(),
-                        Vec::new(),
-                    ),
+                    Ok(output) => {
+                        if include_digest {
+                            output_digest = execution_output_digest_from_output(&output);
+                        }
+                        (
+                            serde_json::to_vec(&Value::Object(output))
+                                .unwrap_or_else(|_| b"{}".to_vec()),
+                            String::new(),
+                            Vec::new(),
+                        )
+                    }
                     Err(error) => {
                         let envelope = FlektorError::scoped(
                             "sdk",
@@ -231,20 +257,26 @@ impl TerminalResultMonitor {
                 }
             } else {
                 let envelope = durable_error_envelope(view, &status);
+                if include_digest {
+                    output_digest = execution_output_digest(view);
+                }
                 (
                     Vec::new(),
                     envelope.message.clone(),
                     serde_json::to_vec(&envelope).unwrap_or_default(),
                 )
             };
-        pb::TakeExecutionResultResponse {
-            status,
-            result_json,
-            error_message,
-            trace_json,
-            error_envelope_json,
-            trace_id,
-        }
+        (
+            pb::TakeExecutionResultResponse {
+                status,
+                result_json,
+                error_message,
+                trace_json,
+                error_envelope_json,
+                trace_id,
+            },
+            output_digest,
+        )
     }
 
     async fn cleanup(&self, key: &ResultSessionKey) {
@@ -358,7 +390,11 @@ impl TerminalResultMonitor {
 
 fn execution_output_digest(view: &ExecutionView) -> Option<String> {
     let output = terminal_output(view).ok()?;
-    let bytes = CanonicalJson::serialize(&output).ok()?;
+    execution_output_digest_from_output(&output)
+}
+
+fn execution_output_digest_from_output(output: &JsonMap) -> Option<String> {
+    let bytes = CanonicalJson::serialize(output).ok()?;
     Some(format!("sha256:{}", hex::encode(Sha256::digest(bytes))))
 }
 
@@ -396,10 +432,14 @@ fn execution_audit_failed_response(
 mod tests {
     use serde_json::json;
 
-    use super::{TerminalResultMonitor, execution_audit_failed_response};
+    use super::{
+        TerminalResultMonitor, execution_audit_failed_response, execution_output_digest,
+        trace_for_view,
+    };
     use crate::domain::state::{
         ExecutionView, FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot,
     };
+    use crate::domain::workflow::WorkflowStatus;
     use crate::protocol_impl::flektor_control_v1 as pb;
 
     fn failed_view(trace_id: &str) -> ExecutionView {
@@ -475,6 +515,21 @@ mod tests {
                 .get("traceId")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn audited_terminal_response_reuses_output_without_changing_its_digest() {
+        let mut view = failed_view("");
+        view.status = WorkflowStatus::Succeeded;
+        let trace = trace_for_view(&view, false);
+
+        let (response, digest) =
+            TerminalResultMonitor::terminal_response_with_trace_and_digest(&view, &trace);
+        let expected = TerminalResultMonitor::terminal_response(&view, false);
+
+        assert_eq!(response.result_json, expected.result_json);
+        assert_eq!(response.error_envelope_json, expected.error_envelope_json);
+        assert_eq!(digest, execution_output_digest(&view));
     }
 
     #[test]

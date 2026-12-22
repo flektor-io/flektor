@@ -9,11 +9,11 @@ WP4 is complete: its Runtime pipelines now share borrowed trigger-delivery, cont
 resilience, extension-patch, expression-resolution, start-metadata, lifecycle-hook, replay-patch,
 and input-capture contexts. WP5 removed the private
 `PatchOperations` and `TenantKeys`
-unit namespaces; the public `StateKeys` API move remains open. WP6 has begun by splitting the DataFrame
-descriptor's schema construction, the Core fixed-operator evaluator, the Core authoring validator,
-the loopback remote port-bridge composition, Host start-workflow resolution, CLI Workflow/Host/
-Schedule dispatch, CLI execution command routing, the control-receipt conformance scenario, and the
-Playground order-flow scenario; the other long functions remain open.
+unit namespaces; the public `StateKeys` API move remains open. WP6 is complete for the functions
+over 300 lines listed in the analysis. Those entries cover the DataFrame descriptor, Core fixed
+operator evaluator and authoring validator, loopback remote PortBridge composition, Host workflow
+resolution, CLI command dispatch, control-receipt conformance, Playground order flow, and SDK
+managed runtime builder.
 
 **Owners:** every Rust workspace member. The largest owners are `engine/runtime`, `hosting`,
 `engine/core`, `sdk/rust`, `engine/host-api`, `apps/playground`, and `apps/cli`. Root `Cargo.toml`
@@ -472,8 +472,7 @@ remain unchanged.
 
 Validation: `cargo test --locked -p flektor-connector-dataframe --lib --quiet` passed 7 tests;
 `cargo clippy --locked --no-deps -p flektor-connector-dataframe --all-targets
---message-format=short`, `cargo fmt --all -- --check`, and `git diff --check` passed. The other long
-functions remain open.
+--message-format=short`, `cargo fmt --all -- --check`, and `git diff --check` passed.
 
 ### WP6 — Core fixed operator evaluator
 
@@ -484,7 +483,34 @@ are below the 300-line threshold; operator behavior and the public API remain un
 Validation: `cargo test --locked -p flektor-core --lib --quiet` passed 806 tests;
 `cargo clippy --locked --no-deps -p flektor-core --all-targets --message-format=short`,
 `cargo fmt --all -- --check`, and `git diff --check` passed. Clippy reported existing warnings in
-unrelated Core files. The other long functions remain open.
+unrelated Core files.
+
+### WP6 — SDK managed runtime builder
+
+`FlektorBuilder::build` now hands managed runtime construction to `ManagedRuntimeBuild`. The
+runtime assembly delegates adapter installation, remote PortBridge setup, connector-provider
+registration, workflow-extension mounting, and PortBridge mode validation to private helpers.
+`build_runtime` is now 294 lines, below the WP6 threshold; startup ordering and existing cleanup
+paths are preserved.
+
+Validation: `cargo check --locked -p flektor-sdk --features plugins --lib` and the same command
+with `--features runtime` passed. `cargo test --locked -p flektor-sdk --features plugins --lib
+client::builder::tests::` passed 2 tests. The full SDK library suite ran 287 tests: 286 passed and
+one failed in
+`client::tests::tests::in_memory_and_loopback_sessions_report_the_same_execution` with
+`EVENT_STREAM_FAILED`. The same isolated test also fails on the original `HEAD` version of
+`builder.rs`, so this failure predates the change. `cargo fmt --all -- --check` and
+`git diff --check`, the documentation language check, and the check of 751 Markdown links passed.
+`cargo clippy --locked --no-deps -p flektor-sdk --features plugins --all-targets
+--message-format=short` passed with existing warnings in unrelated SDK files and the Host
+composition test. On the current Windows worktree, `builder_keeps_component_bootstrap_separate_from_host_options`
+passed 1 focused test, and the Host composition regression
+`builder_with_stateless_composition_installs_operator_package_and_closes_resource_once` passed 1
+test. Both used a dedicated `CARGO_TARGET_DIR` on `D:` after the repository target filled the `C:`
+volume; the Host integration target reported three existing unused-import warnings.
+The full SDK library suite with `--features runtime` then ran 286 tests: 285 passed and the same
+pre-existing `in_memory_and_loopback_sessions_report_the_same_execution` test failed with
+`EVENT_STREAM_FAILED`. The D: target kept the C: workspace volume untouched during this run.
 
 ### WP3 — Host Admin required scopes
 
@@ -547,7 +573,7 @@ Validation: `cargo test --locked -p flektor-contracts --lib migration --quiet` p
 `cargo test --locked -p flektor-contracts --lib --quiet` passed 1,591 tests;
 `cargo clippy --locked --no-deps -p flektor-contracts --all-targets --message-format=short`,
 `cargo fmt --all -- --check`, and `git diff --check` passed. Clippy reported existing warnings in
-unrelated Contracts files. The other long functions remain open.
+unrelated Contracts files.
 
 ### WP6 — engine operation data table
 
@@ -608,4 +634,4 @@ remain unchanged, and the main method is below the 300-line threshold.
 Validation: `cargo test --locked -p flektor-core --lib --quiet` passed 806 tests;
 `cargo clippy --locked --no-deps -p flektor-core --all-targets --message-format=short`,
 `cargo fmt --all -- --check`, and `git diff --check` passed. Clippy reported existing warnings in
-unrelated Core files. The other long functions remain open.
+unrelated Core files.

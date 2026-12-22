@@ -121,14 +121,14 @@ fn view() -> ExecutionView {
 
 fn view_with_timeline(length: usize) -> ExecutionView {
     let mut view = view();
-    view.timeline = Timeline::from(
+    view.timeline = Arc::new(Timeline::from(
         (0..length)
             .map(|index| TimelineEntry {
                 node_id: format!("history-{index}"),
                 ..TimelineEntry::default()
             })
             .collect::<Vec<_>>(),
-    );
+    ));
     view
 }
 
@@ -151,7 +151,7 @@ fn delta_materialization_matches_with_shared_and_unique_timeline_handles() {
         let mut after = before.clone();
         after.revision += 1;
         for index in 0..appended {
-            after.timeline.push(TimelineEntry {
+            after.timeline_mut().push(TimelineEntry {
                 node_id: format!("appended-{index}"),
                 ..TimelineEntry::default()
             });
@@ -216,7 +216,7 @@ fn chained_delta_materialization_matches_with_and_without_live_readers() {
             let before = expected.clone();
             expected.revision += 1;
             for index in 0..1 + (splitmix(&mut state) % 4) as usize {
-                expected.timeline.push(TimelineEntry {
+                expected.timeline_mut().push(TimelineEntry {
                     node_id: format!("step-{step}-{index}"),
                     ..TimelineEntry::default()
                 });
@@ -614,7 +614,7 @@ async fn retained_payload_budget_matches_accounted_views_and_jobs_after_every_co
                 .cloned()
                 .expect("event object"),
         );
-        start_view.nodes.insert(
+        start_view.nodes_mut().insert(
             "node".into(),
             NodeState {
                 name: "node".into(),
@@ -667,7 +667,7 @@ async fn retained_payload_budget_matches_accounted_views_and_jobs_after_every_co
             next.revision += 1;
             let output_name = format!("output-{}", splitmix(&mut state) % 3);
             let output_len = (splitmix(&mut state) % 2_048) as usize;
-            next.nodes.insert(
+            next.nodes_mut().insert(
                 output_name.clone(),
                 NodeState {
                     name: output_name,
@@ -918,7 +918,7 @@ async fn terminal_purge_invalidates_old_claims_without_reusing_fencing_tokens() 
     let store = VolatileExecutionStore::new(None);
     let execution = execution();
     let mut claim_view = view();
-    claim_view.nodes.insert(
+    claim_view.nodes_mut().insert(
         "node".into(),
         NodeState {
             name: "node".into(),
@@ -2294,7 +2294,7 @@ async fn support_store_covers_claim_replay_success_and_event_delivery_lifecycles
     assert!(store.commit_batch(&context(), Vec::new()).await.is_empty());
 
     let mut claim_view = view();
-    claim_view.nodes.insert(
+    claim_view.nodes_mut().insert(
         "first".into(),
         NodeState {
             name: "first".into(),
@@ -2302,7 +2302,7 @@ async fn support_store_covers_claim_replay_success_and_event_delivery_lifecycles
             ..NodeState::default()
         },
     );
-    claim_view.nodes.insert(
+    claim_view.nodes_mut().insert(
         "second".into(),
         NodeState {
             name: "second".into(),
@@ -2512,7 +2512,7 @@ async fn pending_gate_is_durable_idempotent_and_releases_admission() {
     let mut execution_view = view();
     execution_view.metadata.namespace = "tenant".into();
     execution_view.metadata.environment = "test".into();
-    execution_view.nodes.insert(
+    execution_view.nodes_mut().insert(
         "node".into(),
         NodeState {
             name: "node".into(),
@@ -2669,7 +2669,7 @@ async fn pending_gate_hold_rejects_running_execution_without_mutation() {
     let mut execution_view = view();
     execution_view.metadata.namespace = "tenant".into();
     execution_view.metadata.environment = "test".into();
-    execution_view.nodes.insert(
+    execution_view.nodes_mut().insert(
         "node".into(),
         NodeState {
             name: "node".into(),
@@ -2726,7 +2726,7 @@ async fn pending_gate_hold_rejects_running_execution_without_mutation() {
 async fn expired_engine_claim_cannot_commit_after_recovery_assigns_new_fence() {
     let store = VolatileExecutionStore::new(None);
     let mut before = view();
-    before.nodes.insert(
+    before.nodes_mut().insert(
         "node".into(),
         NodeState {
             name: "node".into(),
@@ -2830,7 +2830,7 @@ async fn ten_engines_claim_and_commit_ten_thousand_units_without_duplicate_fence
         unit.execution = execution.clone();
         unit.metadata.execution = execution.clone();
         unit.metadata.now = Some(chrono::DateTime::UNIX_EPOCH);
-        unit.nodes.insert(
+        unit.nodes_mut().insert(
             "node".into(),
             NodeState {
                 name: "node".into(),
@@ -2897,7 +2897,7 @@ async fn ten_engines_claim_and_commit_ten_thousand_units_without_duplicate_fence
             .expect("claimed unit");
         let mut after = before.clone();
         after.revision += 1;
-        after.nodes.get_mut("node").expect("node").status = NodeStatus::Succeeded;
+        after.nodes_mut().get_mut("node").expect("node").status = NodeStatus::Succeeded;
         let mut delta = TransitionDelta::from_transition(
             &before,
             &after,
