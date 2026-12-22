@@ -55,3 +55,29 @@ Record mutex wait and hold time, live leases, index bytes and time to reservatio
 Compare exact eviction vectors and expiry decisions against deque traces with a controlled
 clock. Keep the deque if deployed capacities cannot amortize the extra indexes. Roll out A
 and B separately. [Cleanup work](RFC-PERF-08-cleanup.md) needs its own measurements.
+
+## Findings
+
+### Terminal signals were disabled for started runtimes
+
+The embedded Host registered its terminal callback only while the runtime was still `Built`. The SDK
+server, the loopback service, and the engine Host start the runtime first, so registration failed,
+the error was discarded, and every in-memory monitor fell back to polling every 10 ms. Each poll
+built a read handle and copied the execution view under the entry lock that commits use.
+
+The callback is now a write-once slot that the runtime reads on delivery, so registration order does
+not matter. Control actions already notified the monitor, and the one-second fallback is unchanged.
+
+B39 against the preceding commit. Sequential values average three runs before and two after, with 25
+samples each; concurrent values are three alternating 30-second runs with 160 nodes and 64 clients.
+
+| Workload | p50 end to end | Process CPU per execution |
+| --- | ---: | ---: |
+| Sequential, 40 nodes | 81.2 ms → 73.7 ms (−9.3 %) | 80.5 ms → 74.6 ms (−7.4 %) |
+| Sequential, 80 nodes | 156.9 ms → 147.0 ms (−6.3 %) | 173.2 ms → 164.1 ms (−5.3 %) |
+| Sequential, 160 nodes | 323.5 ms → 315.1 ms (−2.6 %) | 358.5 ms → 342.3 ms (−4.5 %) |
+| Sequential, 320 nodes | 633.0 ms → 621.1 ms (−1.9 %) | 801.3 ms → 788.3 ms (−1.6 %) |
+| 64 clients, 160 nodes | 10.3 s → 10.2 s (−1 %) | 927 ms → 861 ms (−7 %) |
+
+Concurrent throughput rises from 6.12 to 6.20 executions per second (+1 %). Allocated bytes do not
+change measurably in the sequential lane.

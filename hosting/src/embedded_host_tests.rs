@@ -91,6 +91,20 @@ impl HostAdminStorePort for LastDrainStore {
     }
 }
 
+#[tokio::test]
+async fn terminal_signals_work_when_the_runtime_starts_before_the_control_host() {
+    // Arrange
+    let host = HostBuilder::in_memory().build().expect("Host");
+    let mut runtime = FlektorRuntime::from_host(host).expect("runtime");
+    runtime.serve().expect("serve");
+
+    // Act
+    let control = EmbeddedControlHost::from_runtime("s".repeat(64), runtime).expect("control Host");
+
+    // Assert
+    assert!(control.terminal_signals_enabled);
+}
+
 async fn status_with_persisted_last_drain(outcome: HostDrainOutcome) -> GetHostStatusResponse {
     let token = "d".repeat(64);
     let store = Arc::new(LastDrainStore(Mutex::new(Some(outcome))));

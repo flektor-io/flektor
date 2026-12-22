@@ -4,7 +4,7 @@
 //! live in adjacent modules and keep the established facade method paths.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tokio::task::JoinHandle as TaskJoinHandle;
 
@@ -215,7 +215,7 @@ pub struct FlektorRuntime {
     worker: Option<Arc<Orchestrator>>,
     worker_handle: Option<WorkerHandle>,
     worker_task: Option<TaskJoinHandle<Result<ShutdownOutcome, CoreError>>>,
-    terminal_callback: Option<TerminalCallback>,
+    terminal_callback: Arc<OnceLock<TerminalCallback>>,
     workflows: Arc<BTreeMap<String, WorkflowDocument>>,
     versioned_workflows: Arc<BTreeMap<(ProductScope, String, String), WorkflowDocument>>,
     workflow_registry_ledger: Arc<Mutex<WorkflowRegistryLedger>>,
@@ -1312,28 +1312,27 @@ impl FlektorRuntime {
         Ok(())
     }
 
+    /// Registers the single observer of terminal executions, before or after the runtime starts.
     pub(crate) fn set_terminal_callback(
-        &mut self,
+        &self,
         callback: TerminalCallback,
     ) -> Result<(), CoreError> {
-        if self.worker.is_some() || self.host.lifecycle_state() != HostLifecycleState::Built {
-            return Err(CoreError::InvalidCommand {
-                reason: "terminal callback must be configured before the runtime starts".into(),
-            });
-        }
-        self.terminal_callback = Some(callback);
-        Ok(())
+        self.terminal_callback
+            .set(callback)
+            .map_err(|_| CoreError::InvalidCommand {
+                reason: "terminal callback is already configured".into(),
+            })
     }
 
     pub(crate) fn terminal_callback_with_registry(&self) -> TerminalCallback {
-        let callback = self.terminal_callback.clone();
+        let callback = Arc::clone(&self.terminal_callback);
         let ledger = Arc::clone(&self.workflow_registry_ledger);
         let waiters = Arc::clone(&self.workflow_call_waiters);
         let worker = Arc::clone(&self.workflow_call_worker);
         Arc::new(move |context, view| {
             dispatch_workflow_call_waiters(&waiters, &worker, &view.execution);
             let callback_result = callback
-                .as_ref()
+                .get()
                 .map_or(Ok(()), |callback| callback(context, view));
             let key = (
                 view.metadata.scope.clone(),
@@ -1509,7 +1508,7 @@ impl FlektorRuntime {
             worker: None,
             worker_handle: None,
             worker_task: None,
-            terminal_callback: None,
+            terminal_callback: Arc::default(),
             workflows: Arc::default(),
             versioned_workflows: Arc::default(),
             workflow_registry_ledger,
@@ -1571,7 +1570,7 @@ impl FlektorRuntime {
             worker: None,
             worker_handle: None,
             worker_task: None,
-            terminal_callback: None,
+            terminal_callback: Arc::default(),
             workflows: Arc::default(),
             versioned_workflows: Arc::default(),
             workflow_registry_ledger,
@@ -1636,7 +1635,7 @@ impl FlektorRuntime {
             worker: None,
             worker_handle: None,
             worker_task: None,
-            terminal_callback: None,
+            terminal_callback: Arc::default(),
             workflows: Arc::default(),
             versioned_workflows: Arc::default(),
             workflow_registry_ledger,
@@ -1745,7 +1744,7 @@ impl FlektorRuntime {
             worker: None,
             worker_handle: None,
             worker_task: None,
-            terminal_callback: None,
+            terminal_callback: Arc::default(),
             workflows: Arc::default(),
             versioned_workflows: Arc::default(),
             workflow_registry_ledger,

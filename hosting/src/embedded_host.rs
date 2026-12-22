@@ -977,7 +977,7 @@ impl EmbeddedControlHost {
 
     fn from_runtime_with_profile_unstarted(
         token: String,
-        mut runtime: FlektorRuntime,
+        runtime: FlektorRuntime,
         worker_broker: Option<Arc<WorkerActivationBroker>>,
         options: EmbeddedControlOptions,
         host_profile: Option<(String, u32)>,
