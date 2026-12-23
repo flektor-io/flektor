@@ -2720,6 +2720,38 @@ async fn claiming_a_stale_job_returns_none_without_creating_a_claim() {
 }
 
 #[tokio::test]
+async fn an_event_wake_stays_queued_until_its_step_is_suspended() {
+    // Arrange
+    let harness = harness();
+    let (mut view, mut job) = current_start_job(&harness);
+    job.kind = JobKind::Wake {
+        reason: WakeReason::Event,
+        payload: WakePayload::default(),
+    };
+    let mut other = job.clone();
+    other.invocation_id = InvocationId::new("other-invocation").expect("invocation id");
+
+    // Act
+    let while_running = harness.engine.claim(&context(), &job).await;
+    let of_another_invocation = harness.engine.claim(&context(), &other).await;
+    view.nodes_mut().get_mut("start").unwrap().status = NodeStatus::Waiting;
+    harness
+        .store
+        .restore_view(view.clone())
+        .expect("suspend the step");
+    let while_waiting = harness.engine.claim(&context(), &job).await;
+    view.nodes_mut().get_mut("start").unwrap().status = NodeStatus::Succeeded;
+    harness.store.restore_view(view).expect("finish the step");
+    let after_the_end = harness.engine.claim(&context(), &job).await;
+
+    // Assert
+    assert!(matches!(while_running, Err(CoreError::ExecutionConflict)));
+    assert!(of_another_invocation.expect("claim").is_none());
+    assert!(while_waiting.expect("claim").is_some());
+    assert!(after_the_end.expect("claim").is_none());
+}
+
+#[tokio::test]
 async fn waking_a_non_waiting_node_is_rejected_even_with_a_pending_invocation() {
     // Arrange
     let harness = harness();

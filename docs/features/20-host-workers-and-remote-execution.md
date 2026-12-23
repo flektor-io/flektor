@@ -415,7 +415,8 @@ Query evaluates its declarative handler against the confirmed `ExecutionView` an
 revision and redacted result. Signals require durable authority and are rejected without it. For
 Graph, the Host uses the durable `ExecutionStore` broker: PostgreSQL migration 0007 stores the receipt
 and targeted event atomically, and the broker queues the wake or recovers it if it remains pending.
-The event wakes the declared `WAIT_EVENT` or remains buffered until the wait is registered. Code
+The event wakes the declared `WAIT_EVENT` or remains buffered until the wait is registered. A wake that
+arrives while its step is still being suspended stays queued until the suspension commits. Code
 declares the same Signal names in its versioned manifest; with the extension mounted, PostgreSQL commits
 the receipt and stores a recoverable `ExtensionWake`. The next activation receives the
 `__flektorMessage` envelope with the name and payload.

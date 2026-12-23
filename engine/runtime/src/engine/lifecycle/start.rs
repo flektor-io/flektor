@@ -290,6 +290,9 @@ impl Engine {
             }
         };
         if !job.is_current_in(&initial) {
+            if job.precedes_suspension(&initial) {
+                return Err(CoreError::ExecutionConflict);
+            }
             return Ok(None);
         }
         let claim_context =

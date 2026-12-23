@@ -9,6 +9,7 @@ use crate::contracts::platform::MonotonicInstant;
 
 use crate::domain::state::{ControlStepPhase, ExpressionFunctionMemoEntry, TryStepStatus};
 
+use crate::domain::node::WakeReason;
 use crate::domain::workflow::WorkflowStatus;
 use crate::engine::{
     DateTime, EventKind, ExecutionView, HashMap, HookMoment, Job, JobKind, JsonMap, JsonOps,
@@ -24,6 +25,11 @@ pub(crate) trait RuntimeJobExt {
     fn current_stream_wake(&self, snapshot: &ExecutionView) -> Option<bool>;
     fn current_stream_job(&self, snapshot: &ExecutionView) -> Option<bool>;
     fn current_pending_invocation(&self, snapshot: &ExecutionView) -> bool;
+    /// Whether this event wake precedes the suspension of the step that waits for it.
+    ///
+    /// A step registers its wait before it commits its suspension, so a buffered event can enqueue
+    /// the wake first. The wake is not current yet, but it must not be dropped.
+    fn precedes_suspension(&self, snapshot: &ExecutionView) -> bool;
 }
 
 struct NodeSpecStage(MonotonicInstant);
@@ -283,6 +289,25 @@ impl RuntimeJobExt for Job {
             | JobKind::WorkflowCallCancellation
             | JobKind::PublishEvent => true,
         }
+    }
+
+    fn precedes_suspension(&self, snapshot: &ExecutionView) -> bool {
+        matches!(
+            self.kind,
+            JobKind::Wake {
+                reason: WakeReason::Event,
+                ..
+            }
+        ) && (self.definition_hash.is_empty() || self.definition_hash == snapshot.definition_hash)
+            && self.generation == snapshot.generation
+            && snapshot
+                .pending_invocations
+                .get(self.node.id.as_ref())
+                .is_some_and(|invocation_id| invocation_id == self.invocation_id.as_ref())
+            && snapshot
+                .nodes
+                .get(self.node.id.as_ref())
+                .is_some_and(|node| node.status == NodeStatus::Running)
     }
 }
 
