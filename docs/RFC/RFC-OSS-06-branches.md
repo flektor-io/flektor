@@ -1,6 +1,6 @@
 # RFC OSS-06 · Integrate dev into a releasable main
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Blocked · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -26,3 +26,27 @@ Simulate an unrelated commit arriving during review, a stale base and parallel c
 ## Failure and recovery
 
 Keep main at the last approved revision on failure. Prepare a forward correction for a merged defect. Do not force-push, delete shared branches, switch the default branch or integrate code as part of the analysis.
+
+## Implementation record
+
+Recorded on 2026-12-23. No branch was merged, moved, or deleted.
+
+| Item | Value |
+| --- | --- |
+| Base, `main` | `9986c0e620de6d4097f93bc5b175d41b7fe45f23`, which is also the merge base |
+| Head, `dev` | `4f74bc98e5f904ed3c870c001472c1681be9e38d` |
+| Commits only in `main` | 0 |
+| Commits only in `dev` | 132, of which 4 are merges |
+| Tree of the simulated merge | `59010f13477d0298f95ddee7024d537065753b2b`, equal to the tree of `dev` |
+| Files by owner | 248 engine, 168 docs, 165 hosting, 160 SDK, 73 scripts, 70 apps, 51 connectors |
+| Open pull request | One dependency update, number 14, for the console and `main` |
+| Other branches | `codex/docs-before-cleanup`, with 2 commits that `main` does not have |
+
+The numbers change with each push. The [integration guide](../development/integration.md) has the commands.
+
+`plan_change.py --integration` stops with "divergent or stale range" when the recorded base or head moved.
+That covers a commit that arrives during the review. `test_plan_change` covers a stale base and a rename.
+
+**Blocker.** The owner decides the integration. Before it, the checks of
+[OSS-07](RFC-OSS-07-history.md) must pass, and the branch needs a freeze. The trial of short-lived branches
+starts after the first release.
