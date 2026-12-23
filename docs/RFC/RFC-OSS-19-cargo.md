@@ -1,6 +1,6 @@
 # RFC OSS-19 · Qualify six Rust packages for crates.io
 
-**Proposed · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -26,3 +26,43 @@ Exercise first package failure, delayed index propagation, existing identical ve
 ## Failure and recovery
 
 Stop at the first inconsistent package and reconcile existing public versions individually. Keep backward-compatible versions available. Require owner review for a yank or corrected version. Deferred Rust must never prevent an otherwise approved TypeScript-only verification path.
+
+## Implementation record (December 2026)
+
+[OSS-17](RFC-OSS-17-scope.md) defers the Cargo channel for 0.1.0. This record qualifies the packages, so the
+owner can decide later.
+
+### Packages
+
+The order is linear: each package depends on the ones above it. `cargo package --locked --offline` built and
+verified all six on Linux x64 in 2 min 49 s, with its own local registry.
+
+| Order | Package | Files | Compressed |
+| --- | --- | --- | --- |
+| 1 | `flektor-plugin-sdk` | 44 | 114.5 KiB |
+| 2 | `flektor-contracts` | 275 | 721.4 KiB |
+| 3 | `flektor-core` | 168 | 551.1 KiB |
+| 4 | `flektor-runtime` | 280 | 913.6 KiB |
+| 5 | `flektor-host` | 401 | 1.3 MiB |
+| 6 | `flektor-sdk` | 129 | 469.8 KiB |
+
+Each archive contains the license and no path of this computer. `flektor-hosting-testkit` is a development
+dependency of the Host without a version, so Cargo removes it from the published manifest.
+
+### Clean consumers
+
+Two projects outside the workspace used only the unpacked archives, in a container without a network:
+
+| Consumer | Result |
+| --- | --- |
+| Order example with `runtime` | `{"orderId":42,"status":"processed"}` |
+| Its tests with `testing` | 3 passed |
+| Connector example with the Plugin SDK types | Compiled and ran |
+
+### Not covered
+
+- The consumers used Rust 1.100.1. `protoc` was installed in the image, so this run does not prove that a
+  consumer can build without it.
+- Nothing was published. All six names answered 404 on 2026-12-23. That is not a reservation.
+- [`release_state.py`](../../scripts/internal/release_state.py) reconciles npm only. A delayed index, an
+  identical version, and different bytes need the same treatment for Cargo before the channel opens.
