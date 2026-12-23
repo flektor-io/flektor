@@ -39,6 +39,7 @@ current sources.
 | Fresh full clone, `--for-release-tag v0.1.0` | Passed |
 | Shallow clone with depth 1 | Exit status 1. The message asks for the complete history |
 | CI checkouts that compare versions | `contracts.yml`, `release.yml`, and `rust-quality.yml` use `fetch-depth: 0` |
+| `check_proto_breaking.sh` with Buf 1.76.0 on Linux | The three protobuf modules match the baseline |
 | `test_compatibility_baseline` and `test_schema_compatibility` | 33 tests passed on Windows |
 
 The tests cover a missing commit, a reference outside the history, a reference that changed for one
@@ -47,5 +48,5 @@ surface, a wrong release tag, and the comparison with a tag after publication.
 **Limit.** The baseline is the first commit of the consolidated public history. A comparison finds changes
 made after it, not changes made before it.
 
-**Pending.** `cargo-semver-checks` and `buf` are not installed here, so the two comparisons did not run
-against a frozen candidate. CI runs them, and their result for this revision is pending.
+**Pending.** `cargo-semver-checks` is not installed here, so the Rust comparison did not run against a
+frozen candidate. CI runs it, and its result for this revision is pending.
