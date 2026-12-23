@@ -81,7 +81,7 @@ implemented; the first task and acceptance criteria still need independent verif
 | [REL-12](../RFC/RFC-REL-12-ci.md) | Every workflow has a recorded trust level, and the same commands run locally. The public repository has no workflow run yet. | The first hosted run of a pull request to main, with its duration and cost. | REL-01, OSS-14 |
 | [REL-13](../RFC/RFC-REL-13-full-kit.md) | The bundle command already produces a verified subset for one project and target. No complete archive is assembled. | Release artifacts for each target. The kit must contain the same bytes as the release. | REL-09 |
 | [REL-14](../RFC/RFC-REL-14-oci.md) | The server image starts and runs an order without a network. The TypeScript image no longer removes the native part of a dependency. | A Bun service image, a rebuilt TypeScript image, and any cluster or durable recovery claim. | REL-09 |
-| [REL-15](../RFC/RFC-REL-15-npm-identity.md) | [Publish job](../../.github/workflows/release.yml) uses the npm environment, requests OIDC and publishes staged tarballs; live publisher bindings are unverified. | Verify identity and eligibility per package, signed-inventory approval, provenance and the interactive recovery route. | REL-02, OSS-13, OSS-14 |
+| [REL-15](../RFC/RFC-REL-15-npm-identity.md) | The publish job uses short-lived identity, verifies the validated digests, and skips identical versions. The npm account and its bindings were not inspected. | The owner's npm organization, publisher bindings, and recovery. | REL-02, OSS-13, OSS-14 |
 
 The 29 proposals above still need implementation and acceptance evidence reconciled against current source.
 Their status remains unverified; use their linked acceptance criteria and direct inputs in the two

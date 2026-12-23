@@ -1,6 +1,6 @@
 # RFC REL-15 · Verify npm trusted publishing before launch
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Blocked · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,23 @@ Use local fixtures for wrong workflow identity, swapped tarball, expired authori
 ## Failure and recovery
 
 Retain interactive publication if any eligibility or recovery condition fails. Revoke a misconfigured binding through the authorized account owner and recheck previous receipts. Do not weaken two-factor requirements to restore automation.
+
+## Implementation record (December 2026)
+
+Status: blocked on the npm account, which only the owner can use.
+
+### Verified in the repository
+
+- Only the `publish-npm` job requests an identity token. It has read access to the contents and uses the `npm`
+  environment, which exists in the public repository.
+- The job verifies the exact tarballs against the validated digests and rebuilds nothing. After
+  [REL-07](RFC-REL-07-promotion.md) it runs only when the signed inventory is complete.
+- `test_workflow_trust` rejects a fork, another workflow, another revision, and a failed validation run.
+- The SDK package was not public on 2026-12-23.
+
+### Owner steps
+
+1. Confirm the free public organization, its members, two-factor authentication, and recovery.
+2. Publish the seven packages once with two-factor authentication, because a trusted publisher is configured on
+   an existing package.
+3. Bind each package to this repository, `release.yml`, and the `npm` environment.
