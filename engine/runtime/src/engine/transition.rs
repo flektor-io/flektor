@@ -27,6 +27,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use crate::engine::core::{RuntimeTimelineExt, RuntimeViewExt};
+use crate::engine::execution::serialized_json_size;
 use crate::engine::saga;
 use crate::engine::{STATE_CLAIMS, STATE_SAGA, STATE_STATUSES, STATE_SUBSCRIPTIONS};
 
@@ -564,78 +565,42 @@ impl SnapshotUpdate<'_> {
             .find_map(|entry| entry.attribution.as_ref().map(|item| item.id.clone()))
     }
 
+    /// Keeps captured inputs within the trace budget. Nodes with their own policy go first, then
+    /// nodes that the workflow captures, then the rest, each in the order of their id and attempt.
     fn rebalance_trace_capture_inputs(&mut self) {
-        let workflow_capture = self
-            .snapshot
-            .definition
+        let definition = Arc::clone(&self.snapshot.definition);
+        let workflow_all = definition
             .workflow
             .trace
             .as_ref()
-            .and_then(|trace| trace.capture.as_ref());
-        let workflow_all =
-            workflow_capture.is_some_and(|capture| capture.inputs == TraceCaptureSelection::All);
-        let has_node_policy = self.snapshot.definition.nodes.iter().any(|node| {
-            node.trace
-                .as_ref()
-                .and_then(|trace| trace.input.as_ref())
-                .is_some_and(|policy| policy.enabled != Some(false))
-        });
-        if !workflow_all && !has_node_policy {
+            .and_then(|trace| trace.capture.as_ref())
+            .is_some_and(|capture| capture.inputs == TraceCaptureSelection::All);
+        let node_policies = definition
+            .nodes
+            .iter()
+            .filter_map(|node| {
+                let policy = node.trace.as_ref()?.input.as_ref()?;
+                Some((node.id.as_str(), policy.enabled != Some(false)))
+            })
+            .collect::<HashMap<_, _>>();
+        if !workflow_all && !node_policies.values().any(|enabled| *enabled) {
             return;
         }
 
-        struct Candidate {
-            priority: u8,
-            node_id: String,
-            attempt_index: usize,
-            bytes: usize,
-        }
-
-        let mut candidates = Vec::new();
-        for (node_id, state) in self.snapshot.nodes.iter() {
-            let definition = self
-                .snapshot
-                .definition
-                .nodes
-                .iter()
-                .find(|definition| definition.id == *node_id);
-            let node_policy = definition.and_then(|definition| {
-                definition
-                    .trace
-                    .as_ref()
-                    .and_then(|trace| trace.input.as_ref())
-            });
-            let node_policy_enabled =
-                node_policy.is_some_and(|policy| policy.enabled != Some(false));
-            let workflow_all_enabled =
-                workflow_all && !node_policy.is_some_and(|policy| policy.enabled == Some(false));
-            let priority = if node_policy_enabled {
-                0
-            } else if workflow_all_enabled {
-                1
-            } else {
-                2
-            };
-            for (attempt_index, attempt) in state.attempt_history.iter().enumerate() {
-                let Some(input) = attempt.input.as_ref() else {
-                    continue;
+        let mut nodes = self
+            .snapshot
+            .nodes
+            .iter()
+            .map(|(node_id, state)| {
+                let priority = match node_policies.get(node_id.as_str()) {
+                    Some(true) => 0u8,
+                    None if workflow_all => 1,
+                    Some(false) | None => 2,
                 };
-                candidates.push(Candidate {
-                    priority,
-                    node_id: node_id.clone(),
-                    attempt_index,
-                    bytes: serde_json::to_vec(input)
-                        .map(|serialized| serialized.len())
-                        .unwrap_or(usize::MAX),
-                });
-            }
-        }
-        candidates.sort_by(|left, right| {
-            left.priority
-                .cmp(&right.priority)
-                .then_with(|| left.node_id.cmp(&right.node_id))
-                .then_with(|| left.attempt_index.cmp(&right.attempt_index))
-        });
+                (priority, node_id, state)
+            })
+            .collect::<Vec<_>>();
+        nodes.sort_by_key(|(priority, ..)| *priority);
 
         let mut remaining = self
             .snapshot
@@ -643,17 +608,27 @@ impl SnapshotUpdate<'_> {
             .trace_capture_budget_bytes
             .unwrap_or(256 * 1024);
         let mut used = 0usize;
-        for candidate in candidates {
-            if candidate.bytes <= remaining {
-                remaining -= candidate.bytes;
-                used = used.saturating_add(candidate.bytes);
-                continue;
+        let mut omitted = Vec::new();
+        for (_, node_id, state) in nodes {
+            for (attempt_index, attempt) in state.attempt_history.iter().enumerate() {
+                let Some(input) = attempt.input.as_ref() else {
+                    continue;
+                };
+                let bytes = serialized_json_size(input);
+                if bytes <= remaining {
+                    remaining -= bytes;
+                    used = used.saturating_add(bytes);
+                } else {
+                    omitted.push((node_id.clone(), attempt_index));
+                }
             }
+        }
+        for (node_id, attempt_index) in omitted {
             if let Some(attempt) = self
                 .snapshot
                 .nodes_mut()
-                .get_mut(&candidate.node_id)
-                .and_then(|node| node.attempt_history.get_mut(candidate.attempt_index))
+                .get_mut(&node_id)
+                .and_then(|node| node.attempt_history.get_mut(attempt_index))
             {
                 attempt.input = None;
                 attempt.input_capture_status = Some("omitted_budget".into());
@@ -686,14 +661,18 @@ mod tests {
     use crate::domain::utils::ENGINE_SEMANTICS_VERSION;
     use crate::domain::workflow::{WorkflowDocument, WorkflowStatus};
     use crate::engine::transition::{
-        EventKind, ExecutionView, Job, JobKind, JsonMap, KernelTransition, NodeFailure, NodeState,
-        NodeStatus, RuntimeViewExt, STATE_SUBSCRIPTIONS, SagaOp, SagaStack, SnapshotUpdate,
-        TimelineEntry, TimelineIdentity, TransitionKernel, Utc, advance_saga,
+        DateTime, EventKind, ExecutionView, Job, JobKind, JsonMap, KernelTransition, NodeFailure,
+        NodeState, NodeStatus, RuntimeViewExt, STATE_SUBSCRIPTIONS, SagaOp, SagaStack,
+        SnapshotUpdate, TimelineEntry, TimelineIdentity, TransitionKernel, Utc, advance_saga,
         enqueue_compensation_jobs, planner,
     };
+    use proptest::collection::vec;
+    use proptest::option;
+    use proptest::prelude::{any, prop_assert_eq, proptest};
     use serde_json::json;
-    use std::collections::HashMap;
+    use std::collections::{BTreeSet, HashMap};
     use std::sync::Arc;
+    use std::time::Instant;
 
     fn view() -> ExecutionView {
         serde_json::from_value(json!({
@@ -1030,5 +1009,237 @@ mod tests {
             snapshot.metadata.trace_capture_budget_bytes_used,
             Some(budget)
         );
+    }
+
+    /// The rule that this module replaced: it scans the definition for every stored node.
+    impl SnapshotUpdate<'_> {
+        fn rebalance_by_scanning(&mut self) {
+            let workflow_capture = self
+                .snapshot
+                .definition
+                .workflow
+                .trace
+                .as_ref()
+                .and_then(|trace| trace.capture.as_ref());
+            let workflow_all = workflow_capture
+                .is_some_and(|capture| capture.inputs == TraceCaptureSelection::All);
+            let has_node_policy = self.snapshot.definition.nodes.iter().any(|node| {
+                node.trace
+                    .as_ref()
+                    .and_then(|trace| trace.input.as_ref())
+                    .is_some_and(|policy| policy.enabled != Some(false))
+            });
+            if !workflow_all && !has_node_policy {
+                return;
+            }
+
+            struct Candidate {
+                priority: u8,
+                node_id: String,
+                attempt_index: usize,
+                bytes: usize,
+            }
+
+            let mut candidates = Vec::new();
+            for (node_id, state) in self.snapshot.nodes.iter() {
+                let definition = self
+                    .snapshot
+                    .definition
+                    .nodes
+                    .iter()
+                    .find(|definition| definition.id == *node_id);
+                let node_policy = definition.and_then(|definition| {
+                    definition
+                        .trace
+                        .as_ref()
+                        .and_then(|trace| trace.input.as_ref())
+                });
+                let node_policy_enabled =
+                    node_policy.is_some_and(|policy| policy.enabled != Some(false));
+                let workflow_all_enabled = workflow_all
+                    && !node_policy.is_some_and(|policy| policy.enabled == Some(false));
+                let priority = if node_policy_enabled {
+                    0
+                } else if workflow_all_enabled {
+                    1
+                } else {
+                    2
+                };
+                for (attempt_index, attempt) in state.attempt_history.iter().enumerate() {
+                    let Some(input) = attempt.input.as_ref() else {
+                        continue;
+                    };
+                    candidates.push(Candidate {
+                        priority,
+                        node_id: node_id.clone(),
+                        attempt_index,
+                        bytes: serde_json::to_vec(input)
+                            .map(|serialized| serialized.len())
+                            .unwrap_or(usize::MAX),
+                    });
+                }
+            }
+            candidates.sort_by(|left, right| {
+                left.priority
+                    .cmp(&right.priority)
+                    .then_with(|| left.node_id.cmp(&right.node_id))
+                    .then_with(|| left.attempt_index.cmp(&right.attempt_index))
+            });
+
+            let mut remaining = self
+                .snapshot
+                .metadata
+                .trace_capture_budget_bytes
+                .unwrap_or(256 * 1024);
+            let mut used = 0usize;
+            for candidate in candidates {
+                if candidate.bytes <= remaining {
+                    remaining -= candidate.bytes;
+                    used = used.saturating_add(candidate.bytes);
+                    continue;
+                }
+                if let Some(attempt) = self
+                    .snapshot
+                    .nodes_mut()
+                    .get_mut(&candidate.node_id)
+                    .and_then(|node| node.attempt_history.get_mut(candidate.attempt_index))
+                {
+                    attempt.input = None;
+                    attempt.input_capture_status = Some("omitted_budget".into());
+                }
+            }
+            self.snapshot.metadata.trace_capture_budget_bytes_used = Some(used);
+        }
+    }
+
+    fn captured_view(
+        definitions: &[(u8, Option<Option<bool>>)],
+        stored: &[(u8, Vec<Option<String>>)],
+        workflow_all: bool,
+        budget: Option<usize>,
+    ) -> ExecutionView {
+        let mut snapshot = view();
+        snapshot.metadata.trace_capture_budget_bytes = budget;
+        let mut ids = BTreeSet::new();
+        snapshot.definition = Arc::new(WorkflowDocument {
+            workflow: Workflow {
+                trace: workflow_all.then(|| WorkflowTracePolicy {
+                    capture: Some(WorkflowTraceCapture {
+                        inputs: TraceCaptureSelection::All,
+                        ..WorkflowTraceCapture::default()
+                    }),
+                    ..WorkflowTracePolicy::default()
+                }),
+                ..Workflow::default()
+            },
+            nodes: definitions
+                .iter()
+                .filter(|(id, _)| ids.insert(*id))
+                .map(|(id, enabled)| NodeDefinition {
+                    id: format!("node-{id}"),
+                    operation: Operation::Mapping,
+                    trace: enabled.map(|enabled| NodeTracePolicy {
+                        input: Some(TraceValuePolicy {
+                            enabled,
+                            ..TraceValuePolicy::default()
+                        }),
+                        ..NodeTracePolicy::default()
+                    }),
+                    ..NodeDefinition::default()
+                })
+                .collect(),
+            ..WorkflowDocument::default()
+        });
+        for (id, attempts) in stored {
+            snapshot.nodes_mut().insert(
+                format!("node-{id}"),
+                NodeState {
+                    attempt_history: attempts
+                        .iter()
+                        .map(|input| AttemptRecord {
+                            input: input
+                                .as_ref()
+                                .map(|text| JsonMap::from_iter([("v".into(), json!(text))])),
+                            input_capture_status: Some("projected".into()),
+                            ..AttemptRecord::default()
+                        })
+                        .collect(),
+                    ..NodeState::default()
+                },
+            );
+        }
+        snapshot
+    }
+
+    fn rebalanced(
+        snapshot: &ExecutionView,
+        rebalance: impl FnOnce(&mut SnapshotUpdate<'_>),
+    ) -> serde_json::Value {
+        let mut snapshot = snapshot.clone();
+        rebalance(&mut SnapshotUpdate {
+            snapshot: &mut snapshot,
+            node_id: "node-0",
+            finished_at: DateTime::<Utc>::default(),
+        });
+        json!([
+            serde_json::to_value(&*snapshot.nodes).expect("nodes"),
+            snapshot.metadata.trace_capture_budget_bytes_used,
+        ])
+    }
+
+    proptest! {
+        /// Definitions and stored nodes overlap only in part, so some stored nodes have no
+        /// definition. An input with n ASCII characters takes n + 8 bytes, so small budgets
+        /// also produce exact fits and one byte over.
+        #[test]
+        fn trace_budget_matches_the_scanning_rule(
+            definitions in vec((0u8..12, option::of(option::of(any::<bool>()))), 0..12),
+            stored in vec((0u8..14, vec(option::of("[a-zñ😀\"]{0,12}"), 0..4)), 0..14),
+            workflow_all in any::<bool>(),
+            budget in option::of(0usize..160),
+        ) {
+            let snapshot = captured_view(&definitions, &stored, workflow_all, budget);
+
+            let expected = rebalanced(&snapshot, |update| update.rebalance_by_scanning());
+            let actual = rebalanced(&snapshot, |update| update.rebalance_trace_capture_inputs());
+
+            prop_assert_eq!(actual, expected);
+        }
+    }
+
+    /// Measurement lane for PERF-05: one rebalance of a finished graph, run with `--ignored`.
+    #[test]
+    #[ignore = "measurement lane, run explicitly in release mode"]
+    fn measure_trace_budget() {
+        for (size, bytes) in [(40u8, 64usize), (160, 64), (250, 64), (160, 1_024)] {
+            for capture in [false, true] {
+                let definitions = (0..size).map(|id| (id, None)).collect::<Vec<_>>();
+                let stored = (0..size)
+                    .map(|id| (id, vec![Some("x".repeat(bytes))]))
+                    .collect::<Vec<_>>();
+                let mut snapshot = captured_view(&definitions, &stored, capture, None);
+                let mut time = |rebalance: fn(&mut SnapshotUpdate<'_>)| {
+                    let mut nanos = (0..2_000)
+                        .map(|_| {
+                            let started = Instant::now();
+                            rebalance(&mut SnapshotUpdate {
+                                snapshot: &mut snapshot,
+                                node_id: "node-0",
+                                finished_at: DateTime::<Utc>::default(),
+                            });
+                            started.elapsed().as_nanos()
+                        })
+                        .collect::<Vec<_>>();
+                    nanos.sort_unstable();
+                    nanos[nanos.len() / 2] as f64 / 1e3
+                };
+                let before = time(|update| update.rebalance_by_scanning());
+                let after = time(|update| update.rebalance_trace_capture_inputs());
+                eprintln!(
+                    "MEASURE nodes={size} input={bytes} capture={capture} \
+                     scanning_us={before:.2} indexed_us={after:.2}"
+                );
+            }
+        }
     }
 }

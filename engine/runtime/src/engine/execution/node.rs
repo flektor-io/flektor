@@ -477,6 +477,7 @@ mod hook_wake;
 mod persist;
 mod retry;
 mod run;
+pub(crate) use run::serialized_json_size;
 mod wake;
 
 impl Engine {

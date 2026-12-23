@@ -86,7 +86,7 @@ impl io::Write for JsonSizeCounter {
     }
 }
 
-fn serialized_json_size(value: &impl Serialize) -> usize {
+pub(crate) fn serialized_json_size(value: &impl Serialize) -> usize {
     let mut counter = JsonSizeCounter::default();
     if serde_json::to_writer(&mut counter, value).is_ok() {
         counter.0
