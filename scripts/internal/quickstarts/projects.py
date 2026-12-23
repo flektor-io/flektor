@@ -62,17 +62,15 @@ def replace_published_rust_sdk_dependency(content: str, package_path: str) -> st
         r'(flektor-sdk\s*=\s*\{\s*)version\s*=\s*"[^"]+"',
         rf"\1path = {package_path}",
         content,
-        count=1,
     )
-    if replacements != 1:
+    if replacements == 0:
         content, replacements = re.subn(
             r'(?m)^(flektor-sdk[ \t]*=[ \t]*)"[^"]+"[ \t]*$',
             rf"\1{{ path = {package_path} }}",
             content,
-            count=1,
         )
-    if replacements != 1:
-        raise ValueError("Rust quickstart manifest does not declare one published SDK dependency")
+    if replacements == 0:
+        raise ValueError("Rust quickstart manifest does not declare a published SDK dependency")
     return content
 
 
@@ -93,9 +91,6 @@ class ProjectInstaller:
         self.boundary.validate(destination)
         artifact = artifacts.for_language(spec.language)
         environment = os.environ.copy()
-        if spec.language == "rust":
-            # Engine-backed session tests need more stack than the Rust harness default.
-            environment.setdefault("RUST_MIN_STACK", str(4 * 1024 * 1024))
         if spec.language == "typescript":
             environment["FLEKTOR_CACHE_DIR"] = str(destination.parent / "runtime-cache")
         commands = self._install(spec.language, destination, artifact, environment)
@@ -119,7 +114,14 @@ class ProjectInstaller:
             return self._rust_commands(project)
         if language == "typescript":
             self._install_typescript(project, artifact, environment)
-            return (("npm", "run", "test"), ("npm", "run", "build"), ("npm", "start"))
+            # The guide runs the same program directly in Node.js, without a build step.
+            shutil.copyfile(project / "src/main.ts", project / "src/main.mjs")
+            return (
+                ("node", "src/main.mjs"),
+                ("npm", "run", "test"),
+                ("npm", "run", "build"),
+                ("npm", "start"),
+            )
         raise ValueError(f"unsupported quickstart language: {language}")
 
     @staticmethod

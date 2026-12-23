@@ -9,7 +9,7 @@ Install Rust 1.95 or newer, then add the published `flektor-sdk` crate. The SDK 
 
 ```toml
 [dependencies]
-flektor-sdk = { version = "0.1", features = ["runtime", "testing"] }
+flektor-sdk = { version = "0.1", features = ["runtime"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt"] }
 

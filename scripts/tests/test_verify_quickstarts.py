@@ -117,6 +117,20 @@ class QuickstartVerificationTests(unittest.TestCase):
         # Assert
         self.assertEqual(rewritten, '[dependencies]\nflektor-sdk = { path = "/external/flektor-sdk" }\n')
 
+    def test_rust_quickstart_replaces_the_dependency_and_its_testing_variant(self) -> None:
+        # Arrange
+        manifest = (
+            '[dependencies]\nflektor-sdk = { version = "0.1", features = ["runtime"] }\n'
+            '[dev-dependencies]\nflektor-sdk = { version = "0.1", features = ["testing"] }\n'
+        )
+
+        # Act
+        rewritten = replace_published_rust_sdk_dependency(manifest, '"/external/flektor-sdk"')
+
+        # Assert
+        self.assertNotIn("version", rewritten)
+        self.assertEqual(rewritten.count('path = "/external/flektor-sdk"'), 2)
+
     def test_rust_artifact_packages_the_six_direct_owners_in_dependency_order(self) -> None:
         # Arrange
         with tempfile.TemporaryDirectory(prefix="flektor-quickstart-artifacts-") as temporary:
@@ -192,7 +206,7 @@ flektor-sdk = { version = \"=1.0.0\", default-features = false, features = [\"pr
                 str(temporary_root / "runtime-cache"),
             )
 
-    def test_rust_quickstart_allocates_stack_for_engine_session_tests(self) -> None:
+    def test_rust_quickstart_runs_with_the_default_stack(self) -> None:
         # Arrange
         spec = next(spec for spec in self.verifier.specs if spec.language == "rust")
         installer = ProjectInstaller(ROOT, ProjectBoundary(ROOT))
@@ -209,7 +223,7 @@ flektor-sdk = { version = \"=1.0.0\", default-features = false, features = [\"pr
                 )
 
             # Assert
-            self.assertEqual(project.environment["RUST_MIN_STACK"], str(4 * 1024 * 1024))
+            self.assertNotIn("RUST_MIN_STACK", project.environment)
 
     def test_typescript_artifact_refreshes_generated_contracts_and_wasm_before_build(self) -> None:
         # Arrange

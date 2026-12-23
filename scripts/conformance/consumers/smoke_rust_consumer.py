@@ -204,10 +204,10 @@ def main() -> int:
             dependency = (
                 'flektor-sdk = { '
                 f'path = "{args.sdk_path.resolve().as_posix()}", '
-                'default-features = false, features = ["graph-code", "testing"] }'
+                'default-features = false, features = ["code", "testing"] }'
             )
         else:
-            dependency = f'flektor-sdk = {{ version = "={args.sdk_version}", default-features = false, features = ["graph-code", "testing"] }}'
+            dependency = f'flektor-sdk = {{ version = "={args.sdk_version}", default-features = false, features = ["code", "testing"] }}'
         manifest = f'''[package]
 name = "flektor-installed-rust-smoke"
 version = "0.0.0"

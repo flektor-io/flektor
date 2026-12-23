@@ -1,6 +1,6 @@
 # RFC SDK-13 · Simplify installation and SDK profile selection
 
-**Proposed · P1 · Rust and TypeScript SDKs**
+**Implemented · P1 · Rust and TypeScript SDKs**
 
 ## Context and problem
 
@@ -60,3 +60,78 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record
+
+Recorded on 2026-12-23. **Every case used local artifacts.** No registry package exists yet, so the
+Rust consumers used packed `.crate` files and the Node.js consumers used packed `.tgz` files, each in a
+directory outside the workspace and with no network.
+
+### Consumer profiles
+
+| Case | Rust feature | npm packages | Host needed | Verified result |
+| --- | --- | --- | --- | --- |
+| Validate only | `authoring` (default) | `@flektor-io/sdk` | None | An unknown operation is reported with a suggestion |
+| Embedded run | `runtime` | SDK and the runtime package of the target | In the same process | `{"orderId":42,"status":"processed"}` |
+| Remote client | `client` | SDK alone | A running server | Same output. A wrong token and a stopped server fail with distinct codes |
+| Server | `server` | Not available | The consumer is the Host | Same output, exit status 0 |
+
+Build tools: Rust 1.95.0 or newer for the Rust cases and Node.js 22.13 or newer for the Node.js cases.
+`kernel` and `testing` stay advanced paths. Default features did not change.
+
+### Measurements
+
+Rust, Windows x86-64, release profile, one run each. The remote case reused some compiled crates, so
+its time is not comparable with the others.
+
+| Case | Build | Crates | Executable |
+| --- | --- | --- | --- |
+| Validate only | 93 s | 126 | 2.1 MB |
+| Remote client | 135 s, partly reused | 192 | 7.3 MB |
+| Embedded run | 275 s | 213 | 73.1 MB |
+| Server | 380 s | 213 | 73.4 MB |
+
+Node.js 26.14, Linux x86-64 with glibc:
+
+| Item | Value |
+| --- | --- |
+| Packed SDK | 3.8 MB |
+| Packed runtime package | 17.4 MB |
+| `node_modules` for a local Host | 41 MB |
+| `node_modules` for a remote client | 24 MB |
+| First local run, empty cache | 567 ms |
+| Second local run | 266 ms |
+| Import without a native package | 105 ms |
+
+The main import works with the native package absent and never loads it, so a remote client needs no
+second entry point or lazy loader.
+
+### Changes
+
+- The Rust starter now depends on `runtime` only. `testing` is a development dependency in the example,
+  with its own section in the [workflow test guide](../guides/write-and-test-a-workflow.md).
+- `quickstarts/projects.py` builds the starter with the same features and the default thread stack.
+- The Host gateway now delivers a rejected credential to HTTP/1.1 clients. Before, a TypeScript client
+  with a wrong token saw a broken connection and an "outcome unknown" error.
+
+### Failure checks
+
+| Check | Result |
+| --- | --- |
+| Native package absent, local Host requested | `NATIVE_BRIDGE_LIBRARY_MISSING` with the package name and the remedy |
+| Local start with staged artifacts and no network | Passed |
+| Wrong token, Rust and TypeScript | HTTP 401 and gRPC code 16, exit status 1 |
+| Server stopped | `TRANSPORT_UNAVAILABLE` in Rust, code 14 in TypeScript, exit status 1 |
+
+### Open points
+
+- **Owner decision.** Offline validation reports three false `operation_input_mismatch` errors for the
+  canonical `workflow.yaml`. The catalog schema of `core.end` requires `kind` and rejects other
+  properties, while the executor accepts any input. The workflow registers and runs. A schema fix
+  changes a contract digest, so it was not made here.
+- `npm install --omit=optional` also omits the native part of Koffi, the FFI dependency of the SDK. The
+  installer then tries to compile it. A remote client does not use Koffi, but its install can still fail
+  for this reason. RFC SDK-12 recorded the same result on macOS. The release workflow and the manual
+  runbook install with this option, so check that step before the first publication.
+- The error for an unsupported processor could not be tested on real hardware.
+- API snapshots did not change for this RFC. The exact comparison is part of the `api` suite.
