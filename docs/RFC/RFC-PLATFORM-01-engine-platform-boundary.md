@@ -1,6 +1,6 @@
 # RFC PLATFORM-01 · Keep the engine independently usable from a management platform
 
-**Proposed · P0 · Product architecture, Host and Console**
+**Decision accepted · P0 · Product architecture, Host and Console**
 
 ## Context and problem
 
@@ -54,3 +54,19 @@ reference and any command or availability claim against the selected revision.
 Start with [repository instructions](../../AGENTS.md) and [validation commands](../../scripts/README.md).
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record
+
+[ADR 0002](../architecture/adr-0002-engine-and-platform-boundary.md) contains the decision, the authority
+table, both order traces, and the gap list. The engine works without a platform account, and a platform
+is one more authenticated client of the Host.
+
+| Criterion | Evidence |
+| --- | --- |
+| Local execution needs no account or endpoint | `sdk/rust/tests/host_composition.rs` |
+| Unavailable authorization service | New test `unreachable_authorization_service_fails_closed_until_it_returns` in `hosting/src/embedded_host/visibility.rs` |
+| Revoked privileges | `startup_recovery_rechecks_recovery_bulk_and_rejects_a_revoked_principal` |
+| Wrong tenant | `issuer_subject_scope_grant_uses_the_common_authorization_path` |
+| Duplicate start | `deduplicated_start_returns_its_original_pinned_deployment_after_reselection` |
+
+The Host module tests that contain the new test pass: 19 tests on Windows. No production code changed.

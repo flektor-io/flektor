@@ -614,7 +614,7 @@ mod tests {
     use chrono::Utc;
     use flektor_contracts::domain::{
         context::{Principal, PrincipalKind, ProductScope},
-        error::FlektorError,
+        error::{ErrorCode, ErrorPhase, FlektorError},
     };
     use flektor_contracts::ports::{
         AcceptedTokens, AdminRole, AuthorizationDecision, AuthorizationDenyReason,
@@ -636,6 +636,7 @@ mod tests {
     #[derive(Default)]
     struct TestAuthorization {
         allow: AtomicBool,
+        unavailable: AtomicBool,
         requests: Mutex<Vec<AuthorizationRequest>>,
     }
 
@@ -649,6 +650,13 @@ mod tests {
                 .lock()
                 .expect("request capture lock")
                 .push(request.clone());
+            if self.unavailable.load(Ordering::Acquire) {
+                return Err(FlektorError::new(
+                    ErrorCode::NodeFailed,
+                    ErrorPhase::Dispatch,
+                    "authorization service is unreachable",
+                ));
+            }
             if self.allow.load(Ordering::Acquire) {
                 Ok(AuthorizationDecision::Allow {
                     decision_id: "visibility-decision".into(),
@@ -895,6 +903,44 @@ mod tests {
             })
         ));
         assert_eq!(provider.calls.load(Ordering::Relaxed), 0);
+    }
+
+    #[tokio::test]
+    async fn unreachable_authorization_service_fails_closed_until_it_returns() {
+        // Arrange
+        let token = "x".repeat(64);
+        let authorization = Arc::new(TestAuthorization::default());
+        authorization.unavailable.store(true, Ordering::Release);
+        let provider = Arc::new(TestVisibilityQuery::default());
+        let host = test_host(
+            Some(Arc::clone(&authorization)),
+            Some(Arc::clone(&provider)),
+            10,
+        );
+        host.grant_test_organization(&token, "test-org");
+        let context = ControlRequestContext {
+            authorization: Some(format!("Bearer {token}")),
+        };
+
+        // Act
+        let during_outage = host
+            .query_executions(context.clone(), query_request())
+            .await;
+        let calls_during_outage = provider.calls.load(Ordering::Relaxed);
+        authorization.unavailable.store(false, Ordering::Release);
+        authorization.allow.store(true, Ordering::Release);
+        let after_recovery = host.query_executions(context, query_request()).await;
+
+        // Assert
+        assert_eq!(
+            during_outage
+                .expect_err("a configured grant cannot replace the authorization service")
+                .code,
+            ControlErrorCode::Unavailable
+        );
+        assert_eq!(calls_during_outage, 0);
+        assert!(after_recovery.is_ok());
+        assert_eq!(provider.calls.load(Ordering::Relaxed), 1);
     }
 
     #[tokio::test]
