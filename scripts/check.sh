@@ -318,6 +318,7 @@ run_script_tests() {
       test_check_doc_language \
       test_rust_doc_snippets \
       test_verify_quickstarts \
+      test_typescript_build_order \
       test_typescript_consumer \
       test_guides \
       test_repository_setup \
@@ -334,6 +335,7 @@ run_script_tests() {
       test_admin_catalog_generation \
       test_certify_plugin_release_key \
       test_compatibility_baseline \
+      test_compose_pages_site \
       test_conformance \
       test_connector_promotion \
       test_contract_workflow_paths \

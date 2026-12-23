@@ -191,7 +191,16 @@ missing, expired, or older than the accepted sequence. An invalid signature, ano
 identity, or different bytes for an accepted sequence stops the command; it does not try the next
 source. The release job reads both copies, keeps the higher sequence, and stops if they disagree. The
 separate documentation workflow is preview-only and cannot replace the
-production Pages site. The signed index uses the stable registry identity `official`; the URL
+production Pages site.
+
+A Pages deployment replaces the complete site. Each deployment must hold the `github-pages` lock and
+use `scripts/internal/compose_pages_site.py`. After the job has the lock, it reads the public index again.
+The tool keeps the verified pair with the highest sequence and stops on a missing file, an invalid
+signature, two different indexes with one sequence, or a broken local link. To renew only the index,
+download `flektor-docs.tar.gz` and `site.json` from the site and pass their directory with
+`--published-docs`. The archive is also the offline copy of the documentation.
+
+The signed index uses the stable registry identity `official`; the URL
 directory remains an implementation path. A failed publication or signature check does not publish
 the new index.
 

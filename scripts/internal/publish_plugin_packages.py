@@ -572,8 +572,13 @@ def verify_release_key_certificate(
     signature: bytes,
     key_id: str,
 ) -> None:
+    if not verify_ed25519(root_public_key, payload, signature):
+        raise PublicationError(f"{key_id}: release key certificate does not match its trust root")
+
+
+def verify_ed25519(public_key: bytes, payload: bytes, signature: bytes) -> bool:
     der_prefix = bytes.fromhex("302a300506032b6570032100")
-    pem_body = base64.encodebytes(der_prefix + root_public_key).decode("ascii")
+    pem_body = base64.encodebytes(der_prefix + public_key).decode("ascii")
     public_key_pem = f"-----BEGIN PUBLIC KEY-----\n{pem_body}-----END PUBLIC KEY-----\n"
     with tempfile.TemporaryDirectory(prefix="flektor-release-key-") as temporary_directory:
         temporary = Path(temporary_directory)
@@ -602,9 +607,8 @@ def verify_release_key_certificate(
                 check=False,
             )
         except FileNotFoundError as error:
-            raise PublicationError("OpenSSL is required to validate release key certificates") from error
-    if result.returncode != 0:
-        raise PublicationError(f"{key_id}: release key certificate does not match its trust root")
+            raise PublicationError("OpenSSL is required to verify a signature") from error
+    return result.returncode == 0
 
 
 def sha256_file(path: Path) -> str:

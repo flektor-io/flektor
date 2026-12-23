@@ -855,7 +855,10 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("ref: gh-pages", plugin_script + deploy_script)
         self.assertNotIn("git archive HEAD", deploy_script)
         self.assertEqual(api_download["with"]["run-id"], "${{ inputs.validation_run_id }}")
-        self.assertEqual(api_download["with"]["path"], "target/site")
+        self.assertEqual(api_download["with"]["path"], "target/site-docs")
+        self.assertIn("fetch_plugin_registry.py", deploy_script)
+        self.assertIn("compose_pages_site.py", deploy_script)
+        self.assertEqual(jobs["deploy-plugin-registry"]["concurrency"]["group"], "github-pages")
         self.assertIn("signed-plugin-registry-${{ env.RELEASE_TAG }}", deploy_job)
         self.assertIn("actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9", "\n".join(
             step.get("uses", "") for step in deploy_steps

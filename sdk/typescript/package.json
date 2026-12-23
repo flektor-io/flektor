@@ -59,6 +59,7 @@
     "json-schema-to-typescript": "^16.0.0",
     "knip": "^6.57.0",
     "tsdown": "^0.23.10",
+    "typedoc": "0.28.20",
     "turbo": "^2.11.14",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "yaml": "^2.9.1"

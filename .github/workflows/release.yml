@@ -538,6 +538,7 @@ jobs:
           bun install --frozen-lockfile
           bun run generate:wasm
           bun run generate:wasm-kernel
+          bun run generate
           bun run --cwd packages/kernel build
           bun run --cwd packages/sdk build
           bun run --cwd packages/kernel typecheck
@@ -2270,22 +2271,30 @@ jobs:
       pages: write
       id-token: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-api-reference-${{ env.RELEASE_TAG }}
           run-id: ${{ inputs.validation_run_id }}
           github-token: ${{ github.token }}
-          path: target/site
+          path: target/site-docs
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: signed-plugin-registry-${{ env.RELEASE_TAG }}
           path: target/signed-plugin-registry
-      - name: Merge the signed registry into the validated API site
+      - name: Compose the site with the newest verified registry
         run: |
           set -euo pipefail
-          mkdir -p target/site/plugin-registry/first-party
-          cp target/signed-plugin-registry/index.json target/site/plugin-registry/first-party/index.json
-          cp target/signed-plugin-registry/index.json.sig target/site/plugin-registry/first-party/index.json.sig
+          registries=(--registry target/signed-plugin-registry)
+          python3 scripts/internal/fetch_plugin_registry.py --output-dir target/current-registry
+          if [[ -e target/current-registry ]]; then
+            registries+=(--registry target/current-registry)
+          fi
+          python3 scripts/internal/compose_pages_site.py \
+            --docs target/site-docs "${registries[@]}" --output target/site
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: target/site

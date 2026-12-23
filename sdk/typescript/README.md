@@ -578,6 +578,7 @@ To regenerate internal artifacts after changing the Rust core:
 ```sh
 cd sdk/typescript
 bun run generate:wasm
+bun run generate:wasm-kernel
 bun run build
 npm pack ./packages/sdk
 ```

@@ -278,6 +278,7 @@ jobs:
         run: |
           bun run generate:wasm
           bun run generate:wasm-kernel
+          bun run generate
           bun --cwd packages/sdk run build
           bun --cwd packages/kernel run build
           bun --cwd packages/kernel run typecheck
@@ -450,6 +451,23 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal
           rustup default 1.100.1
           rustup target add x86_64-unknown-linux-gnu
+      - name: Install the Wasm target for the TypeScript consumer
+        if: matrix.sdk == 'typescript'
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.100.1
+      - name: Install pinned wasm-bindgen CLI
+        if: matrix.sdk == 'typescript'
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: wasm-bindgen-cli
+          version: 0.2.130
+          toolchain: 1.100.1
+      - name: Install Binaryen wasm-opt 133
+        if: matrix.sdk == 'typescript'
+        run: |
+          ./scripts/toolchain/install_binaryen.sh "$RUNNER_TEMP/binaryen-133"
+          echo "$RUNNER_TEMP/binaryen-133/bin" >> "$GITHUB_PATH"
       - name: Run installed TypeScript consumer
         if: matrix.sdk == 'typescript'
         env:
@@ -458,7 +476,9 @@ jobs:
           set -euo pipefail
           cd sdk/typescript
           bun install --frozen-lockfile
-          bun run build
+          bun run generate:wasm
+          bun run generate
+          bun run --cwd packages/sdk build
           package_dir="$GITHUB_WORKSPACE/sdk/typescript/packages/sdk"
           pack_dir="$RUNNER_TEMP/flektor-npm-pack"
           consumer_dir="$RUNNER_TEMP/flektor-npm-consumer"

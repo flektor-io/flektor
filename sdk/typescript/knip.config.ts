@@ -27,10 +27,12 @@ export default defineConfig({
     // RFC CQ-4 WP4 keeps the optional file-backed store beside the in-memory adapter for shared behavior.
     'packages/runtime/src/state.ts': ['files'],
   },
-  // Protobuf generators are located by file path in generate-contracts.ts, so Knip cannot infer them.
+  // generate-contracts.ts locates the protobuf generators by file path, and
+  // scripts/internal/build_api_reference.py runs TypeDoc, so Knip cannot infer them.
   ignoreDependencies: [
     '@bufbuild/protoc-gen-es',
     '@connectrpc/protoc-gen-connect-es',
+    'typedoc',
   ],
   // These packages contain native release payloads and manifests rather than TypeScript source.
   ignoreWorkspaces: ['packages/runtime-*'],
