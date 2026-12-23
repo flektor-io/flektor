@@ -1,6 +1,6 @@
 # RFC PLUGIN-03 · Choose a local operation, worker or installed plugin
 
-**Proposed · P0 · Plugin SDK, Host and developer guides**
+**Implemented · P0 · Plugin SDK, Host and developer guides**
 
 ## Context and problem
 
@@ -52,3 +52,35 @@ reference and any command or availability claim against the selected revision.
 Start with [repository instructions](../../AGENTS.md) and [validation commands](../../scripts/README.md).
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record
+
+`sdk/rust/tests/extension_levels.rs` runs one operation with the fixtures of
+`sdk/rust/tests/fixtures/extension-levels.json`: two results, two invalid inputs, and one operator error.
+
+| Model | How the test runs it |
+| --- | --- |
+| Local | Calls the typed handler directly |
+| Worker | Connects `ActivationWorker` with one slot to a loopback Host and completes leased activations |
+| Package | Starts the package with `SidecarLauncher` in another process and calls it over the plugin protocol |
+
+The four tests pass on Windows. One of them only serves the package when another test starts it.
+
+The negative cases already had tests, and they pass on Windows (8 Host tests and 3 Runtime tests):
+
+| Case | Test |
+| --- | --- |
+| Missing permission | `host_secret_resolution_requires_token_window_handle_and_permission`, `resolver_rejects_artifact_permissions_missing_from_project_grants` |
+| Unsupported isolation | `isolated_policy_rejects_unsupported_platform_even_in_development_mode`, `sidecar_policy_rejects_untrusted_before_process_listener_or_directory_creation_on_trusted_only_platforms` |
+| Cancellation | `broker_sends_cancel_when_activation_request_is_dropped`, `broker_sends_cancel_when_activation_deadline_expires` |
+| Wrong tenant | `absent_allow_set_inherits_only_for_the_configured_default_organization` and two more in `tenant_operator_authorization.rs` |
+| Stale activation | `replacement_worker_reconciles_manifest_and_fences_the_old_stream` |
+| Development install | `host_catalog_rejects_local_unverified_packages` |
+
+### Findings
+
+- A package replaces the message of an operator error with a general text. The error code is kept.
+- The idempotency key of a worker activation contains the attempt number, so it changes when the engine
+  retries the node. `Invocation.idempotency_key` does not. The guide explains how to build a stable key.
+
+No helper or new default was added.

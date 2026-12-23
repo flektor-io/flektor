@@ -1,0 +1,10 @@
+{
+  "operation": "FLEKTOR.EXAMPLE:ECHO",
+  "cases": [
+    { "name": "echo", "input": { "value": "hello" }, "output": { "value": "hello" } },
+    { "name": "unicode", "input": { "value": "año ✓" }, "output": { "value": "año ✓" } },
+    { "name": "missing value", "input": {}, "errorCode": "FLEKTOR.OPERATOR.INVALID_INVOCATION" },
+    { "name": "wrong type", "input": { "value": 7 }, "errorCode": "FLEKTOR.OPERATOR.INVALID_INVOCATION" },
+    { "name": "operator failure", "input": { "value": "" }, "errorCode": "EXAMPLE.ECHO.EMPTY" }
+  ]
+}

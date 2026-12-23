@@ -136,6 +136,11 @@ required-features = ["host"]
 
 
 [[test]]
+name = "extension_levels"
+path = "tests/extension_levels.rs"
+required-features = ["plugin-host", "protocol"]
+
+[[test]]
 name = "plugin_host_neutral_interop"
 path = "tests/plugin_host_neutral_interop.rs"
 required-features = ["plugin-host"]
