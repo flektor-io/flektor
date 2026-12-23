@@ -313,6 +313,7 @@ run_script_tests() {
       test_clippy_replacements \
       test_tooling_inventory \
       test_platform_workflows \
+      test_workflow_trust \
       test_doc_links \
       test_check_doc_language \
       test_rust_doc_snippets \

@@ -1,6 +1,6 @@
 # RFC OSS-14 · Separate fork validation from privileged workflows
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -26,3 +26,34 @@ Exercise policy fixtures for a fork, Dependabot metadata, a normal member PR, a 
 ## Failure and recovery
 
 Disable a questionable privileged path and retain read-only validation. Re-enable it only after review. Keep credential incidents within the private reporting process and require independent revalidation before promotion.
+
+## Implementation record
+
+Recorded on 2026-12-23. `test_workflow_trust` in the scripts suite holds the inventory as a table and checks
+each workflow against it. A workflow that is not in the table fails the test.
+
+| Trust level | Workflows | Event | Write permission and secrets |
+| --- | --- | --- | --- |
+| Fork validation | `commit-lint`, `contracts`, `dco`, `rust-quality`, `sdk-quality`, `security` | `pull_request` or manual | None |
+| Metadata only | `dependabot-priority-label` | `pull_request_target`, Dependabot actor | Labels. It does not check out code |
+| Maintenance | 12 workflows | Manual | None, except issue alerts in `dependency-duplicates`, `fuzz`, and `platforms-nightly` |
+| Release | `release` | Manual | Seven jobs in `PUBLISH` mode, each with a protected environment |
+
+### Change
+
+The sandbox job of `rust-quality` could take its runner from a repository variable, also for a pull request.
+A personal machine named in that variable would then run code from a fork. Only a manual run can use the
+variable now.
+
+### Verified
+
+- All external actions have a full commit revision. No step puts a title, body, branch, or comment of a pull
+  request into a shell command.
+- The release caches do not share a key prefix with fork validation.
+- The test runs the `PUBLISH` check from the workflow file with dummy records. It accepts the approved run and
+  rejects a fork, a pull request event, another workflow, another revision, a failed run, and a running one.
+
+### Not verified here
+
+The protection rules of the `release-signing`, `release-publication`, `npm`, `plugin-registry`, and
+`github-pages` environments are repository settings. [OSS-13](RFC-OSS-13-protection.md) covers them.
