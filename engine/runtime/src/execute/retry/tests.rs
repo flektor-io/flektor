@@ -401,7 +401,7 @@ async fn retry_if_uses_the_error_and_event_envelopes() {
         policy,
         0,
         RetryInputs {
-            event: json!({"allow": false}),
+            event: Some(Arc::new(map(json!({"allow": false})))),
             node_id: "worker".into(),
             ..super::RetryInputs::default()
         },
@@ -469,7 +469,7 @@ async fn strict_null_mode_rejects_null_retry_predicates_without_changing_legacy_
         policy.clone(),
         0,
         RetryInputs {
-            event: json!({"status": null}),
+            event: Some(Arc::new(map(json!({"status": null})))),
             strict_null_comparisons: true,
             ..RetryInputs::default()
         },
@@ -491,7 +491,7 @@ async fn strict_null_mode_rejects_null_retry_predicates_without_changing_legacy_
         policy,
         0,
         RetryInputs {
-            event: json!({"status": null}),
+            event: Some(Arc::new(map(json!({"status": null})))),
             ..RetryInputs::default()
         },
         move |_| {
@@ -539,7 +539,7 @@ async fn a_true_retry_if_keeps_the_retry_policy() {
         policy,
         0,
         RetryInputs {
-            event: Value::Object(JsonMap::new()),
+            event: Some(Arc::new(map(json!({})))),
             node_id: "worker".into(),
             ..super::RetryInputs::default()
         },

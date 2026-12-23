@@ -218,7 +218,7 @@ struct RunJob<'a> {
 fn retry_inputs_for(claimed: &ExecutionView, node: &NodeDefinition, durable: bool) -> RetryInputs {
     let state = claimed.nodes.get(&node.id);
     RetryInputs {
-        event: Value::Object(claimed.event.as_ref().clone()),
+        event: Some(Arc::clone(&claimed.event)),
         strict_null_comparisons: claimed.definition.workflow.null_comparison_mode
             == Some(NullComparisonMode::Strict),
         node_id: node.id.clone(),

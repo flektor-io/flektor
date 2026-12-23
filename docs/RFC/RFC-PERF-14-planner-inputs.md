@@ -1,6 +1,6 @@
 # RFC PERF-14 · Prepare graph inputs once per reduction
 
-**Partial · Duplicate assignments removed · Runtime and Core · Both modes · [Shared measurement and rollout plan](RFC-PERF-second-round.md)**
+**Implemented · One preparation per reduction, shared event and context · Runtime and Core · Both modes · [Shared measurement and rollout plan](RFC-PERF-second-round.md)**
 
 ## Evidence and cost model
 
@@ -44,7 +44,46 @@ nothing read. The reducer no longer copies variables into the options, because
 `restore_sharing_outputs` replaces them before the first use. One reduction now copies variables
 once and configuration once.
 
-Event and context are still copied for each planner, because `PlanState` stores them as owned JSON
-values. Sharing them is open and needs a workload with large inputs. The measurements are in
-[PERF-13](RFC-PERF-13-timeline-facts.md); that workload has small variables and configuration, so
-it does not show the effect of this cleanup.
+The assignment cleanup was measured together with
+[PERF-13](RFC-PERF-13-timeline-facts.md). That workload has small variables and configuration, so it
+does not show the effect of the cleanup.
+
+### Shared event and context
+
+An allocation trace of a 40-node execution with a 128 KiB event showed four copies of the event per
+node: the planner of the transition, the planner that prepares the next work, the inputs of the retry
+policy, and the snapshot given to the connector. The execution view already holds the event and the
+context in an `Arc`, and none of the four readers changes them.
+
+`PlanState`, `ExecutionSnapshot`, and the retry inputs now keep that `Arc`. An expression that reads
+a path borrows from the shared map. The runtime builds an owned JSON value only when an expression
+asks for the whole event or context, or when a retry condition is evaluated. Variables,
+configuration, and node outputs keep their owners. No wrapper was added to a public type:
+`ExecutionSnapshot` uses the `Arc<JsonMap>` that `ExecutionView` already exposes. Feature 24 records
+that change of the Rust API.
+
+The execution still copies the event a few times when it starts, and once for each `core.match`
+evaluation. These copies do not grow with the number of the other nodes.
+
+| Field | Record |
+| --- | --- |
+| Decision | Adopted. Cost no longer follows event size × nodes, and a small event shows no change beyond noise |
+| Reproduction | Windows 11 x86_64, 16 threads, rustc 1.100.1, Release; commit `6e6e46b` against the candidate, each built from its own tree and target directory; B39 lane `decision_stages` with `alloc-count`, 10 samples, five pairs in alternating order; `FLEKTOR_BENCH_EVENT_PADDING_BYTES` adds event records that no node reads |
+| Correctness | `execution_snapshots_share_the_event_and_the_context_with_the_planner` checks that a snapshot and its planner share one allocation. The Core, Runtime, and Host suites cover expressions, retries, replay, and memoization |
+| Performance | See the table |
+| Deployment | No persisted or wire change. Revert the commit to roll back |
+
+Medians of five runs:
+
+| Event | Nodes | CPU per execution | p50 | Allocated | Allocations | Peak |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Default | 40 | 54.7 → 64.1 ms (ranges overlap) | 94.9 → 95.6 ms | 110.6 → 110.6 MB | 529 k → 530 k | 35.2 → 35.3 MB |
+| Default | 160 | 340.6 → 353.2 ms (ranges overlap) | 393.4 → 394.4 ms | 620.6 → 620.5 MB | 3.14 M → 3.14 M | 112.4 → 112.7 MB |
+| +16 KiB | 40 | 198.4 → 73.4 ms (−63 %) | 110.1 → 108.8 ms | 152.2 → 114.5 MB (−25 %) | 961 k → 561 k | 46.5 → 38.5 MB |
+| +16 KiB | 160 | 765.6 → 381.2 ms (−50 %) | 407.8 → 393.9 ms (−3 %) | 765.2 → 624.5 MB (−18 %) | 4.66 M → 3.17 M | 143.4 → 115.5 MB |
+| +128 KiB | 40 | 1,056 → 95.3 ms (−91 %) | 169.4 → 110.3 ms (−35 %) | 431.9 → 143.0 MB (−67 %) | 3.85 M → 780 k | 141.6 → 69.3 MB |
+| +128 KiB | 160 | 4,545 → 487.5 ms (−89 %) | 709.0 → 411.9 ms (−42 %) | 1,800 → 675 MB (−62 %) | 15.6 M → 3.63 M | 367.0 → 142.8 MB |
+
+Windows reports process CPU in steps of 15.6 ms, so the CPU values of the default event are noisy.
+The context stays small in this benchmark; it uses the same code path as the event. Memory after the
+drain was not measured.

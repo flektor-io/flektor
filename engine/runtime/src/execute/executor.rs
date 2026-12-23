@@ -659,8 +659,8 @@ fn resolve_circuit_breaker_key(
         .iter()
         .map(|(name, value)| (name.clone(), Value::Object(value.clone())))
         .collect::<HashMap<_, _>>();
-    let event = Value::Object(snapshot.event.clone());
-    let context_value = Value::Object(snapshot.context.clone());
+    let event = Value::Object(snapshot.event.as_ref().clone());
+    let context_value = Value::Object(snapshot.context.as_ref().clone());
     let errors = HashMap::new();
     let statuses = HashMap::<String, String>::new();
     let consts = JsonMap::new();

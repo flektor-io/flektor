@@ -2,6 +2,7 @@ use crate::contracts::platform::ExecutionPlatform;
 use crate::execution_platform::DEFAULT_PLATFORM;
 use crate::telemetry::Metrics;
 use chrono::{DateTime, Utc};
+use serde_json::Value;
 use std::collections::HashMap;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 use std::mem::take as MemTake;
@@ -713,9 +714,13 @@ fn evaluate_retry_if(
     let empty = JsonMap::new();
     let mut execution = context.execution.clone();
     execution.attempt = current as i64;
+    let event = inputs
+        .event
+        .as_deref()
+        .map_or(Value::Null, |event| Value::Object(event.clone()));
     let environment = Env {
-        event: &inputs.event,
-        context: &serde_json::Value::Null,
+        event: &event,
+        context: &Value::Null,
         outputs: &outputs,
         errors: &errors,
         statuses: &statuses,
@@ -731,8 +736,7 @@ fn evaluate_retry_if(
         strict_null_comparisons: inputs.strict_null_comparisons,
         ..Env::empty()
     };
-    ExpressionResolver::evaluate(&serde_json::Value::Object(expression.clone()), &environment)
-        .unwrap_or(false)
+    ExpressionResolver::evaluate(&Value::Object(expression.clone()), &environment).unwrap_or(false)
 }
 
 fn application_error_code(failure: &NodeFailure) -> Option<&str> {

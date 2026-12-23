@@ -303,6 +303,10 @@ cargo run --release --locked -p flektor-app-benchmarks \
   --output target/profiling/perf12-stages-120n.json
 ```
 
+Set `FLEKTOR_BENCH_EVENT_PADDING_BYTES` to add records of about that many bytes to the start event.
+No node reads them, so they show what the engine pays to carry a large event. The default is 0. The
+event limit of 10,000 array items allows about 180,000 bytes.
+
 Add the `alloc-count` feature to the same command to report `measurement.allocations`: bytes and
 blocks allocated per execution and the peak live heap bytes during the measured executions. It
 installs a counting global allocator that forwards to the system allocator and records no

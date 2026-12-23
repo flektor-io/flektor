@@ -1793,8 +1793,8 @@ async fn execute_local_hook(
         .map(Arc::new);
     let mut hook_planner = Planner::new_with_options(
         &validated,
-        snapshot.event.clone(),
-        snapshot.context.clone(),
+        snapshot.event.as_ref().clone(),
+        snapshot.context.as_ref().clone(),
         options,
     )?;
     hook_planner.restore_with_variables(

@@ -1,8 +1,9 @@
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fmt::Display;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
+use crate::expressions::path::{PathError, PathSegments};
 use crate::{FunctionResolver, UnregisteredFunctionResolver};
 use flektor_contracts::domain::context::ExecutionContext;
 use flektor_contracts::domain::runtime::SecretMode;
@@ -11,6 +12,46 @@ use flektor_contracts::domain::workflow::WorkflowFunction;
 
 static UNREGISTERED_FUNCTIONS: UnregisteredFunctionResolver = UnregisteredFunctionResolver;
 
+/// JSON object shared with its owner, which is copied only when an expression reads all of it.
+#[doc(hidden)]
+#[derive(Debug, Default)]
+pub struct SharedObject {
+    fields: Arc<JsonMap>,
+    whole: OnceLock<Value>,
+}
+
+impl SharedObject {
+    pub(crate) fn new(fields: Arc<JsonMap>) -> Self {
+        Self {
+            fields,
+            whole: OnceLock::new(),
+        }
+    }
+
+    pub(crate) fn fields(&self) -> &JsonMap {
+        &self.fields
+    }
+
+    /// Returns the fields without copying them.
+    pub(crate) fn share(&self) -> Arc<JsonMap> {
+        Arc::clone(&self.fields)
+    }
+
+    pub(crate) fn whole(&self) -> &Value {
+        self.whole
+            .get_or_init(|| Value::Object(self.fields.as_ref().clone()))
+    }
+
+    /// Resolves a path with the results and errors of [`PathSegments::lookup_path`].
+    pub(crate) fn lookup_path<'p>(&self, path: &'p str) -> Result<&Value, PathError<'p>> {
+        match PathSegments::lookup_map_path(&self.fields, path) {
+            Ok(value) => Ok(value),
+            Err(PathError::KeyNotFound(key)) => Err(PathError::KeyNotFound(key)),
+            Err(_) => PathSegments::lookup_path(self.whole(), path),
+        }
+    }
+}
+
 /// Resolves the current status of a workflow node by name.
 pub trait StatusLookup {
     /// Returns the node status, or an empty string when it is unknown.
@@ -18,6 +59,18 @@ pub trait StatusLookup {
 
     /// Returns an output that the lookup holds itself, outside the environment's output table.
     fn node_output(&self, _name: &str) -> Option<&Value> {
+        None
+    }
+
+    /// Returns the event that the lookup shares, which replaces the one of the environment.
+    #[doc(hidden)]
+    fn shared_event(&self) -> Option<&SharedObject> {
+        None
+    }
+
+    /// Returns the context that the lookup shares, which replaces the one of the environment.
+    #[doc(hidden)]
+    fn shared_context(&self) -> Option<&SharedObject> {
         None
     }
 }
@@ -210,8 +263,70 @@ impl Environment {
 
 #[cfg(test)]
 mod tests {
-    use super::{Env, HashMap, Value};
+    use std::sync::Arc;
+
+    use super::{Env, HashMap, SharedObject, Value};
+    use crate::expressions::path::PathSegments;
     use serde_json::json;
+
+    #[test]
+    fn a_shared_object_resolves_paths_like_an_owned_value() {
+        // Arrange
+        let owned = json!({"a": {"b": [1, {"c": null}]}, "0": "zero", "text": "x"});
+        let fields = Arc::new(owned.as_object().expect("object").clone());
+
+        for path in [
+            "a",
+            "a.b",
+            "a.b[1].c",
+            "a.b.1.c",
+            "a.b[7]",
+            "a.missing",
+            "missing",
+            "text.x",
+            "text[0]",
+            "0",
+            "[0]",
+            "[3].a",
+            "$",
+            "$.a",
+            "$a",
+            "",
+            " ",
+            "a..b",
+            "a.",
+            "a[",
+            "a[x]",
+        ] {
+            // Act
+            let shared = SharedObject::new(Arc::clone(&fields));
+            let actual = shared.lookup_path(path);
+
+            // Assert
+            let expected = PathSegments::lookup_path(&owned, path);
+            assert_eq!(
+                format!("{actual:?}"),
+                format!("{expected:?}"),
+                "path {path:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_shared_object_is_copied_only_when_it_is_read_whole() {
+        // Arrange
+        let fields = Arc::new(json!({"a": {"b": 1}}).as_object().expect("object").clone());
+        let shared = SharedObject::new(Arc::clone(&fields));
+
+        // Act
+        let value = shared.lookup_path("a.b").expect("value");
+
+        // Assert
+        assert_eq!(value, &json!(1));
+        assert!(shared.lookup_path("a.missing").is_err());
+        assert!(shared.whole.get().is_none());
+        assert_eq!(shared.whole(), &json!({"a": {"b": 1}}));
+    }
 
     fn base<'a>(
         outputs: &'a HashMap<String, Value>,

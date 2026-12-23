@@ -1282,7 +1282,25 @@ impl ExpectedOutput {
 }
 
 fn execution_input(seed: u64) -> Value {
-    json!({"score": seed % 200, "seed": seed})
+    static PADDING: OnceLock<Value> = OnceLock::new();
+    let padding = PADDING.get_or_init(event_padding);
+    if padding.is_null() {
+        return json!({"score": seed % 200, "seed": seed});
+    }
+    json!({"score": seed % 200, "seed": seed, "padding": padding})
+}
+
+/// Records that enlarge the event by `FLEKTOR_BENCH_EVENT_PADDING_BYTES` without any node reading
+/// them.
+fn event_padding() -> Value {
+    let bytes = env_usize_allow_zero("FLEKTOR_BENCH_EVENT_PADDING_BYTES", 0)
+        .expect("FLEKTOR_BENCH_EVENT_PADDING_BYTES must be a non-negative integer");
+    let record = json!({"id": 1_000_000, "name": "padding-record", "tags": ["a", "b"]});
+    let count = bytes / record.to_string().len();
+    if count == 0 {
+        return Value::Null;
+    }
+    Value::Array(vec![record; count])
 }
 
 #[derive(Default)]

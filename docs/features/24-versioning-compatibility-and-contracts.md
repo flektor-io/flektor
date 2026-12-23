@@ -238,6 +238,14 @@ protocol field, error code, or revision rule changes. An adapter that overrides 
 conformance suite checks that agreement. A peer-visible form (a port-bridge capability and a wire
 response) would be a new contract and needs this review.
 
+## Shared start values in node snapshots
+
+Before the first publication, `ExecutionSnapshot::event` and `ExecutionSnapshot::context` changed
+from `JsonMap` to `Arc<JsonMap>`, the type that `ExecutionView` already uses for both. Code that
+reads them, or that calls `ResolvedInput::event` and `ResolvedInput::context`, does not change. Code
+that builds the snapshot wraps the maps. The type is not serialized, so no persisted or wire format
+changes.
+
 ## Public Rust API snapshots
 
 `api/public-api/` contains snapshots for the six published Rust packages: `flektor-contracts`,

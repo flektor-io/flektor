@@ -852,7 +852,7 @@ async fn run_native_node(
         values,
         snapshot: Arc::new(ExecutionSnapshot {
             config: state,
-            context: metadata.clone().into_iter().collect(),
+            context: Arc::new(metadata.clone().into_iter().collect()),
             ..ExecutionSnapshot::default()
         }),
         ..ResolvedInput::default()

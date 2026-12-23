@@ -22,8 +22,6 @@ impl Planner {
 
         let current = Value::Object(output.clone());
         let environment = Env {
-            event: &self.state.event,
-            context: &self.state.context,
             outputs: self.state.outputs.values(),
             errors: &self.state.errors,
             statuses: self,

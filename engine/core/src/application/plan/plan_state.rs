@@ -9,7 +9,7 @@ use crate::domain::runtime::SecretMode;
 use crate::domain::state::{NodeState, SagaOp, TimelineEntry};
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus};
-use crate::expressions::{Env, StatusLookup};
+use crate::expressions::{Env, SharedObject, StatusLookup};
 use crate::plan::Planner;
 use crate::plan::node_outputs::NodeOutputs;
 use crate::plan::timeline_facts::TimelineFacts;
@@ -23,8 +23,8 @@ pub struct PlanState {
     pub(crate) changed_statuses: BTreeSet<NodeId>,
     pub(crate) outputs: NodeOutputs,
     pub(crate) errors: HashMap<String, Value>,
-    pub(crate) event: Value,
-    pub(crate) context: Value,
+    pub(crate) event: SharedObject,
+    pub(crate) context: SharedObject,
     pub(crate) variables: JsonMap,
     pub(crate) config: JsonMap,
     pub(crate) consts: Arc<JsonMap>,
@@ -350,8 +350,6 @@ impl Planner {
 
     pub(crate) fn expression_environment_with_generation(&self, cache_generation: i64) -> Env<'_> {
         Env {
-            event: &self.state.event,
-            context: &self.state.context,
             outputs: self.state.outputs.values(),
             errors: &self.state.errors,
             statuses: self,
@@ -367,6 +365,7 @@ impl Planner {
             strict_null_comparisons: self.state.strict_null_comparisons,
             function_declarations: &self.document.document().functions,
             function_resolver: self.state.options.function_resolver.as_ref(),
+            ..Env::empty()
         }
     }
 
@@ -399,6 +398,14 @@ impl StatusLookup for Planner {
 
     fn node_output(&self, name: &str) -> Option<&Value> {
         self.state.outputs.get(name)
+    }
+
+    fn shared_event(&self) -> Option<&SharedObject> {
+        Some(&self.state.event)
+    }
+
+    fn shared_context(&self) -> Option<&SharedObject> {
+        Some(&self.state.context)
     }
 }
 

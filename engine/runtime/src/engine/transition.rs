@@ -58,8 +58,8 @@ impl CompletionOutcome {
         planner_options.execution = current.metadata.clone();
         let mut current_planner = planner::Planner::resume_from_timeline(
             compiled,
-            current.event.as_ref().clone(),
-            current.context.as_ref().clone(),
+            Arc::clone(&current.event),
+            Arc::clone(&current.context),
             planner_options,
             &current.timeline,
         )?;

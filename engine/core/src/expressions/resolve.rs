@@ -3,6 +3,7 @@ use std::borrow::Cow;
 use std::iter::once as IterOnce;
 use std::ptr::eq as PtrEq;
 
+use crate::expressions::SharedObject;
 use crate::{
     Env, EvaluationBudget, EvaluationLimits, ExprError, ExprPlan, JsonValue, OperatorEvaluator,
     PathError, PathSegments,
@@ -254,14 +255,25 @@ impl ExpressionResolver {
             None => (body, None),
         };
         match (namespace, path) {
-            ("event", None) => Ok(Cow::Borrowed(environment.event)),
+            ("event", None) => Ok(Cow::Borrowed(
+                environment
+                    .statuses
+                    .shared_event()
+                    .map_or(environment.event, SharedObject::whole),
+            )),
             ("event", Some(path)) => ExpressionResolver::resolve_path(
-                PathSegments::lookup_path(environment.event, path),
+                match environment.statuses.shared_event() {
+                    Some(event) => event.lookup_path(path),
+                    None => PathSegments::lookup_path(environment.event, path),
+                },
                 environment,
             ),
             ("error", path) => ExpressionResolver::resolve_error_reference(path, environment),
             ("context", Some(path)) => ExpressionResolver::resolve_path(
-                PathSegments::lookup_path(environment.context, path),
+                match environment.statuses.shared_context() {
+                    Some(context) => context.lookup_path(path),
+                    None => PathSegments::lookup_path(environment.context, path),
+                },
                 environment,
             ),
             ("variables", path) => ExpressionResolver::resolve_namespace_value(

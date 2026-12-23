@@ -19,7 +19,7 @@ use crate::domain::workflow::{
 };
 use crate::expressions::{
     Env, ExprError, ExprPlan, ExpressionDependency, ExpressionDependencyKind, FunctionResolver,
-    ReferenceSet,
+    ReferenceSet, SharedObject,
 };
 use crate::plan::compiler::WorkflowCompiler;
 use crate::plan::node_outputs::NodeOutputs;
@@ -116,7 +116,7 @@ impl Planner {
         options: Options,
     ) -> Result<Self, CoreError> {
         let compiled = WorkflowCompiler::global().get_or_compile(document)?;
-        Self::from_compiled(&compiled, event, context, options)
+        Self::from_compiled(&compiled, Arc::new(event), Arc::new(context), options)
     }
 
     #[expect(
@@ -129,7 +129,7 @@ impl Planner {
         context: JsonMap,
         options: Options,
     ) -> Result<Self, CoreError> {
-        Self::from_compiled(&compiled, event, context, options)
+        Self::from_compiled(&compiled, Arc::new(event), Arc::new(context), options)
     }
 
     /// Builds the planner of an execution that already has history. The recorded choices, timeouts,
@@ -137,8 +137,8 @@ impl Planner {
     #[doc(hidden)]
     pub fn resume_from_timeline(
         compiled: &Arc<CompiledWorkflow>,
-        event: JsonMap,
-        context: JsonMap,
+        event: Arc<JsonMap>,
+        context: Arc<JsonMap>,
         mut options: Options,
         timeline: &[TimelineEntry],
     ) -> Result<Self, CoreError> {
@@ -172,8 +172,8 @@ impl Planner {
 
     fn from_compiled(
         compiled: &Arc<CompiledWorkflow>,
-        event: JsonMap,
-        context: JsonMap,
+        event: Arc<JsonMap>,
+        context: Arc<JsonMap>,
         mut options: Options,
     ) -> Result<Self, CoreError> {
         let graph = compiled.graph();
@@ -189,8 +189,8 @@ impl Planner {
                 changed_statuses: BTreeSet::new(),
                 outputs: NodeOutputs::default(),
                 errors: HashMap::new(),
-                event: Value::Object(event),
-                context: Value::Object(context),
+                event: SharedObject::new(event),
+                context: SharedObject::new(context),
                 variables: take(&mut options.variables),
                 config: take(&mut options.config),
                 consts: compiled_document.resolved_consts().shared_map(),
@@ -482,8 +482,6 @@ impl Planner {
         let errors = self.referenced_values(&error_references, &self.state.errors);
 
         let environment = Env {
-            event: &self.state.event,
-            context: &self.state.context,
             outputs: self.state.outputs.values(),
             errors: &errors,
             statuses: self,
@@ -499,6 +497,7 @@ impl Planner {
             strict_null_comparisons: self.state.strict_null_comparisons,
             function_declarations: &self.document.document().functions,
             function_resolver,
+            ..Env::empty()
         };
 
         let preserved_match = (spec.operation == Operation::WaitEvent)
@@ -670,8 +669,8 @@ impl Planner {
 
         Arc::new(ExecutionSnapshot {
             strict_null_comparisons: self.state.strict_null_comparisons,
-            event: self.state.event.as_object().cloned().unwrap_or_default(),
-            context: self.state.context.as_object().cloned().unwrap_or_default(),
+            event: self.state.event.share(),
+            context: self.state.context.share(),
             config: self.state.config.clone(),
             consts: self.state.consts.as_ref().clone(),
             node_cache: node_cache_metadata(&self.state.execution),
@@ -686,8 +685,8 @@ impl Planner {
         let (references, _) = self.dependency_names(spec);
         Arc::new(ExecutionSnapshot {
             strict_null_comparisons: self.state.strict_null_comparisons,
-            event: self.state.event.as_object().cloned().unwrap_or_default(),
-            context: self.state.context.as_object().cloned().unwrap_or_default(),
+            event: self.state.event.share(),
+            context: self.state.context.share(),
             config: self.state.config.clone(),
             consts: self.state.consts.as_ref().clone(),
             node_cache: node_cache_metadata(&self.state.execution),
@@ -1030,6 +1029,30 @@ mod tests {
             input.values["output"]["map"]["status"],
             "@node.call.output.statusCode"
         );
+    }
+
+    #[test]
+    fn execution_snapshots_share_the_event_and_the_context_with_the_planner() {
+        // Arrange
+        let definition = ir(&json!({
+            "event_schema": {"type": "object"},
+            "nodes": [{"id": "start", "operation": "mapping", "input": {}}],
+            "edges": [],
+            "workflow": {"entry": ["start"]}
+        }));
+        let definition = ValidatedDocument::try_from(definition).expect("document");
+        let event = json!({"order": 1}).as_object().unwrap().clone();
+        let context = json!({"tenant": "a"}).as_object().unwrap().clone();
+        let planner = Planner::new(&definition, event.clone(), context.clone()).expect("planner");
+
+        // Act
+        let first = planner.execution_snapshot_for(&definition.nodes[0]);
+        let second = planner.execution_snapshot();
+
+        // Assert
+        assert_eq!((&*first.event, &*first.context), (&event, &context));
+        assert!(Arc::ptr_eq(&first.event, &second.event));
+        assert!(Arc::ptr_eq(&first.context, &second.context));
     }
 
     #[test]

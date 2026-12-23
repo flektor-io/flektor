@@ -81,8 +81,8 @@ impl PolicyEnvironment {
             );
         }
         Self {
-            event: Value::Object(input.snapshot.event.clone()),
-            context: Value::Object(input.snapshot.context.clone()),
+            event: Value::Object(input.event().clone()),
+            context: Value::Object(input.context().clone()),
             outputs: input
                 .snapshot
                 .node_outputs

@@ -5300,8 +5300,8 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::domain::node::E
 pub struct flektor_contracts::domain::node::ExecutionSnapshot
 pub flektor_contracts::domain::node::ExecutionSnapshot::config: flektor_contracts::domain::utils::JsonMap
 pub flektor_contracts::domain::node::ExecutionSnapshot::consts: flektor_contracts::domain::utils::JsonMap
-pub flektor_contracts::domain::node::ExecutionSnapshot::context: flektor_contracts::domain::utils::JsonMap
-pub flektor_contracts::domain::node::ExecutionSnapshot::event: flektor_contracts::domain::utils::JsonMap
+pub flektor_contracts::domain::node::ExecutionSnapshot::context: alloc::sync::Arc<flektor_contracts::domain::utils::JsonMap>
+pub flektor_contracts::domain::node::ExecutionSnapshot::event: alloc::sync::Arc<flektor_contracts::domain::utils::JsonMap>
 pub flektor_contracts::domain::node::ExecutionSnapshot::extensions_state: alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>
 pub flektor_contracts::domain::node::ExecutionSnapshot::node_cache: std::collections::hash::map::HashMap<alloc::string::String, serde_json::value::Value>
 pub flektor_contracts::domain::node::ExecutionSnapshot::node_outputs: std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>

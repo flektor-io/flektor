@@ -1402,8 +1402,8 @@ impl Engine {
         let planner_started = self.execution_platform.monotonic_now();
         let mut planner = Planner::resume_from_timeline(
             &compiled,
-            view.event.as_ref().clone(),
-            view.context.as_ref().clone(),
+            Arc::clone(&view.event),
+            Arc::clone(&view.context),
             options,
             &view.timeline,
         )?;
