@@ -1,6 +1,6 @@
 # RFC REL-06 · Renew the registry without rebuilding plugins
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,30 @@ Test a missed scheduled run, concurrent docs update and unavailable signing envi
 ## Failure and recovery
 
 On missed expiry freeze new promotion, recover authenticated history using the [operator procedure](../security/plugin-registry-operations.md) and issue a higher authorized generation. Never reset the ledger or disable expiry. Keep diagnostics available without exposing key material.
+
+## Implementation record (December 2026)
+
+Initial state: the index expired after 30 days and only a complete release could replace it.
+
+[`renew_plugin_index.py`](../../scripts/internal/renew_plugin_index.py) has two commands. `status` reads the
+public pair and reports `current`, `due` at 14 days, `warning` at seven days left, `urgent` at two, or
+`expired`. `prepare` verifies the public pair and the recorded sequence floor, copies every record, and
+writes the next unsigned generation. It has no access to a key. The
+[operations guide](../security/plugin-registry-operations.md) describes signature, promotion, and read-back.
+
+### Evidence
+
+| Criterion | Test |
+| --- | --- |
+| Clock at days 0, 14, 29, and 31 | `test_status_follows_a_controlled_clock` |
+| Missed renewal | `test_renewal_changes_only_the_sequence_and_the_dates`, day 31 |
+| Identical packages and no compiler | The same test: only the sequence and two dates change |
+| Concurrent renewal and documentation change | `test_only_one_of_two_concurrent_renewals_is_promoted` and the Pages tests |
+| Rollback, or other bytes for one sequence | `test_an_older_or_different_history_is_refused` |
+| Offline reuse after expiry, and revoked keys | `offline_index_reuse_keeps_the_accepted_sequence_after_metadata_expires` and `emergency_revocation_end_to_end` in `flektor-host` |
+
+### Not covered
+
+- No schedule runs `status`. `test_workflow_trust` permits only manual maintenance workflows, and no public
+  index exists yet. The command answered "no public plugin index exists" on the real address.
+- A connected project whose lock pins an expired index must resolve again. PLUGIN-02 records that decision.

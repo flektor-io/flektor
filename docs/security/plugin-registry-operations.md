@@ -230,6 +230,38 @@ namespaces and operator kinds, revoked roots, and any
 bundle. This lets an old signer announce a planned transition without granting trust to a key that
 the SDK has not shipped.
 
+## Renew the index without a release
+
+The index expires 30 days after its generation. Renew it every 14 days. A renewal copies every package
+record, archive URL, digest, and revocation. It compiles nothing and needs no product tag.
+
+1. Read the public state. The command checks the signature and exits with status 1 when seven days or
+   less remain. It uses no credentials:
+
+   ```sh
+   python3 scripts/internal/renew_plugin_index.py status
+   ```
+
+2. Download the public pair with `scripts/internal/fetch_plugin_registry.py`, and prepare the next
+   generation. Give the sequence and the SHA-256 that you recorded after the last publication. An
+   older sequence, or other bytes for the same sequence, stops the command:
+
+   ```sh
+   python3 scripts/internal/renew_plugin_index.py prepare --current current \
+     --floor-sequence <sequence> --floor-sha256 <digest> --output next
+   ```
+
+3. Sign the exact bytes of `next/index.json` with the delegated release key, in the protected
+   environment.
+4. Hold the `github-pages` lock. Read the public pair again and run
+   `scripts/internal/check_plugin_promotion.py`. If another index was published, prepare the renewal
+   again. Then compose the site with `--published-docs` and deploy it.
+5. Read the public pair anonymously. Record the new sequence and digest as the next floor.
+
+If the index has expired, use the same steps: the signed history permits a higher generation. Never
+restart at sequence one and never extend the expiry of a published index. No workflow runs these steps
+or checks the date on a schedule.
+
 ## Four-step root rotation
 
 1. Generate a new Ed25519 release key and certify its public key with an active offline root. Add

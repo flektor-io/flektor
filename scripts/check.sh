@@ -336,6 +336,7 @@ run_script_tests() {
       test_certify_plugin_release_key \
       test_compatibility_baseline \
       test_compose_pages_site \
+      test_renew_plugin_index \
       test_conformance \
       test_connector_promotion \
       test_contract_workflow_paths \
