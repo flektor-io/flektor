@@ -1,21 +1,22 @@
 # Get started with TypeScript
 
-**Availability.** Bun is the primary consumer. Public npm installation is pending release.
-This example currently uses a mixed toolchain. It does not demonstrate independent Bun-only
-or Node.js-only installation. See the [SDK guide](../../sdk/typescript/README.md).
+**Availability.** Public npm installation is pending release. Until then, build the packages from a
+checkout as described in the [local setup guide](../development/contributor-path.md). Commands marked
+as registry commands work only after publication.
 
-## Requirements and installation
+There are two ways to run the same program. Start with Node.js alone; add Bun when you want a build
+step.
 
-Install Node.js 22.13 or newer and Bun 1.4 or newer. Bun builds the example and Node.js runs it.
-From `examples/quickstart/typescript`, install the SDK dependency listed in
-[`package.json`](../../examples/quickstart/typescript/package.json):
+| Path | You need | You run |
+| --- | --- | --- |
+| [Node.js alone](#run-it-with-nodejs) | Node.js 22.13 or newer | `node src/main.mjs` |
+| [Build with Bun](#build-it-with-bun) | Node.js 22.13 or newer and Bun 1.4 or newer | `npm run build`, then `npm start` |
 
-```sh
-npm install
-```
+## Write the program
 
-Copy [`workflow.yaml`](../../examples/quickstart/workflow.yaml) into the project root and save
-this program as `src/main.ts`. It starts a managed Host, runs an order, and closes the session:
+Create an empty directory and copy [`workflow.yaml`](../../examples/quickstart/workflow.yaml) into it.
+All commands below run from that directory. Save this program as `src/main.mjs`. It starts a managed
+Host, runs an order, and closes the session even if a step fails:
 
 <!-- run -->
 ```typescript
@@ -41,10 +42,37 @@ try {
 }
 ```
 
-Run `npm run build` and `npm start` from the project root. The expected output is
-`{"orderId":42,"status":"processed"}`. The managed Host runs locally in memory and needs no database.
+The scope names the organization, project, and environment. It is required.
+
+## Run it with Node.js
+
+Install the SDK from the registry, then run the file. There is no build step:
+
+```sh
+npm init --yes
+npm install @flektor-io/sdk
+node src/main.mjs
+```
+
+The expected output is `{"orderId":42,"status":"processed"}`, and the process exits with status 0.
+
+The managed Host runs locally in memory and needs no database. Its state is lost when the process ends.
 See the [SDK runtime requirements](../../sdk/typescript/packages/sdk/README.md#native-runtime-payloads-and-cache)
 for supported platforms and payload behavior.
+
+## Build it with Bun
+
+The [example project](../../examples/quickstart/typescript/) contains the same program as
+`src/main.ts`, so you can add types. From `examples/quickstart/typescript`:
+
+```sh
+npm install
+npm run build
+npm start
+```
+
+The output is the same. Bun only builds the example here; Node.js runs it. Running the SDK in Bun alone
+is a separate check that is still pending.
 
 For your next step, [write and test a workflow](../guides/write-and-test-a-workflow.md), connect to
 a [remote Host](../../sdk/typescript/README.md), or [deploy with PostgreSQL](../guides/production.md).

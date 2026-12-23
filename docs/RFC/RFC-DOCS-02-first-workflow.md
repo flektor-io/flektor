@@ -1,6 +1,6 @@
 # RFC DOCS-02 · Make the first workflow reproducible in both SDKs
 
-**Proposed · P2 · Quickstart and SDK maintainers**
+**Implemented · P2 · Quickstart and SDK maintainers**
 
 ## Context and problem
 
@@ -59,3 +59,39 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record
+
+Recorded on 2026-12-23 with local packages, as in
+[SDK-13](RFC-SDK-13-consumer-profiles.md#implementation-record).
+
+### Decisions
+
+- [TypeScript](../getting-started/typescript.md) starts with one JavaScript file and Node.js alone. The
+  Bun project with types is the second path. Both use the same `workflow.yaml`.
+- [Rust](../getting-started/rust.md) uses `runtime` only and the default thread stack.
+- Registry commands stay labeled as pending until the packages exist.
+- `quickstarts/projects.py` holds the displayed commands. `verify_quickstarts.py` runs them, and its
+  tests compare them with the guides.
+
+### Evidence
+
+| Check | Result |
+| --- | --- |
+| Rust starter from a clean project | Output `{"orderId":42,"status":"processed"}`, exit status 0 |
+| Rust starter tests, default stack | 3 passed |
+| `verify_quickstarts.py --languages rust` | Exit status 0 |
+| `node src/main.mjs` without a network | Same output, exit status 0. First run 567 ms, second 266 ms |
+| Missing workflow file | `ENOENT` with the path, exit status 1 |
+| Unknown operation | `INVALID_WORKFLOW`, exit status 1 |
+| Native package absent | `NATIVE_BRIDGE_LIBRARY_MISSING` with the remedy, exit status 1 |
+| `test_verify_quickstarts` | 20 passed |
+
+The time to the first result excludes toolchain installation. A clean Rust release build took about
+275 s on the test machine.
+
+### Not covered
+
+- Registry installation: no package is published.
+- The Bun example project was not run from a clean directory in this record.
+- The message for an unsupported native target could not be tested on such a machine.
