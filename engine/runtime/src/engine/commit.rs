@@ -5,6 +5,7 @@ use crate::contracts::ports::{
     WorkflowCircuitBreakerMode,
 };
 use crate::domain::utils::CanonicalJson;
+use crate::engine::boxed::boxed;
 use crate::engine::chain::ChainState;
 use crate::engine::{Engine, lifecycle_outcome_value};
 use crate::telemetry::Metrics;
@@ -240,7 +241,7 @@ impl Engine {
                 drop(_lane);
                 if became_terminal {
                     self.record_workflow_circuit_breaker(context, &txn.snapshot);
-                    Box::pin(self.schedule_defers(context, &txn.snapshot)).await?;
+                    boxed(|| self.schedule_defers(context, &txn.snapshot)).await?;
                 }
                 return Ok(txn);
             }

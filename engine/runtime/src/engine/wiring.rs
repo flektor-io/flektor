@@ -7,6 +7,7 @@ use crate::domain::context::{ProfileSelector, RunId};
 use crate::domain::state::{AssetRef, FeatureDecisionCatalogDigest, Timeline};
 
 use crate::contracts::telemetry::WorkflowMetricsBudgets;
+use crate::engine::boxed::boxed;
 use crate::engine::core::{HookMomentExt, RuntimeJobExt, RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::execution::event_wake_matches;
 use crate::engine::flow_control;
@@ -109,6 +110,18 @@ use crate::engine::{TxnMutation, TxnOutcome, WriteMode};
 use crate::engine_api::{WorkflowExtensionRegistry, WorkflowOwnerKey};
 use crate::execution_platform::TokioPlatform;
 use flektor_contracts::json_schema::internal::accepts_all;
+
+/// The result of the checks that run before a delivered job.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "The value moves once, directly to the dispatch of the same job."
+)]
+enum Admission {
+    /// The job runs, with the snapshot when it is still current.
+    Dispatch(Option<ExecutionView>),
+    /// The delivery changed the execution instead of running the job.
+    Settled,
+}
 
 pub(crate) struct Engine {
     pub(super) store: Arc<dyn ExecutionStore>,
@@ -2373,9 +2386,10 @@ impl Engine {
                     reason: "validated graph registration program changed during start".into(),
                 });
             };
-            return self
-                .start_receipt_with_options(context, document, input, workflow_context, options)
-                .await;
+            return boxed(|| {
+                self.start_receipt_with_options(context, document, input, workflow_context, options)
+            })
+            .await;
         }
         let WorkflowProgram::Extension { owner_key } = &registration.program else {
             return Err(CoreError::InvalidCommand {
@@ -2402,13 +2416,15 @@ impl Engine {
             version: registration.version,
             scope: None,
         });
-        self.start_receipt_with_options(
-            context,
-            workflow_extension_runtime_document(&registration),
-            input,
-            workflow_context,
-            options,
-        )
+        boxed(|| {
+            self.start_receipt_with_options(
+                context,
+                workflow_extension_runtime_document(&registration),
+                input,
+                workflow_context,
+                options,
+            )
+        })
         .await
     }
 
@@ -2811,14 +2827,12 @@ impl Engine {
         }
     }
 
-    pub async fn handle_job(&self, context: &NodeContext, job: Job) -> Result<(), CoreError> {
-        if matches!(
-            &job.kind,
-            JobKind::Wake { payload, .. }
-                if payload.event.get(WORKFLOW_TIMEOUT_MARKER) == Some(&Value::Bool(true))
-        ) {
-            return self.handle_workflow_timeout(context, &job.execution).await;
-        }
+    /// Settles a job whose parent or pinned dependencies do not let it run.
+    async fn admit_delivery(
+        &self,
+        context: &NodeContext,
+        job: &Job,
+    ) -> Result<Admission, CoreError> {
         let mut preloaded = None;
         if !matches!(job.kind, JobKind::WorkflowCallCancellation)
             && let Some(snapshot) = self.load_for_delivery(context, &job.execution).await?
@@ -2837,7 +2851,7 @@ impl Engine {
                         parent.control.cancellation_reason.as_str()
                     };
                     self.cancel(context, &job.execution, reason).await?;
-                    return Ok(());
+                    return Ok(Admission::Settled);
                 }
             }
             match self.classify_execution_pins(&snapshot).await {
@@ -2859,12 +2873,27 @@ impl Engine {
                     ) {
                         self.pause_for_dependency_error(context, &job.execution, &error)
                             .await?;
-                        return Ok(());
+                        return Ok(Admission::Settled);
                     }
                     return Err(error);
                 }
             }
         }
+        Ok(Admission::Dispatch(preloaded))
+    }
+
+    pub async fn handle_job(&self, context: &NodeContext, job: Job) -> Result<(), CoreError> {
+        if matches!(
+            &job.kind,
+            JobKind::Wake { payload, .. }
+                if payload.event.get(WORKFLOW_TIMEOUT_MARKER) == Some(&Value::Bool(true))
+        ) {
+            return boxed(|| self.handle_workflow_timeout(context, &job.execution)).await;
+        }
+        let preloaded = match self.admit_delivery(context, &job).await? {
+            Admission::Dispatch(preloaded) => preloaded,
+            Admission::Settled => return Ok(()),
+        };
         let kind = job.kind.clone();
         match kind {
             JobKind::Wake { reason, payload } => {
@@ -2879,31 +2908,30 @@ impl Engine {
                         }),
                 };
                 if let Some(moment) = moment {
-                    return Box::pin(self.handle_hook_wake(context, job, moment, reason, payload))
+                    return boxed(|| self.handle_hook_wake(context, job, moment, reason, payload))
                         .await;
                 }
-                Box::pin(self.handle_wake(context, job, reason, payload)).await
+                boxed(|| self.handle_wake(context, job, reason, payload)).await
             }
             JobKind::ExtensionWake { .. } => {
-                Box::pin(self.handle_run_from(context, job, preloaded)).await
+                boxed(|| self.handle_run_from(context, job, preloaded)).await
             }
             JobKind::CancelOn { payload } => {
-                Box::pin(self.handle_cancel_on(context, job, payload)).await
+                boxed(|| self.handle_cancel_on(context, job, payload)).await
             }
-            JobKind::ControlStep { .. } => Box::pin(self.handle_control_step(context, job)).await,
+            JobKind::ControlStep { .. } => boxed(|| self.handle_control_step(context, job)).await,
             JobKind::StreamCoordinator { .. } => {
-                Box::pin(self.handle_stream_coordinator(context, job)).await
+                boxed(|| self.handle_stream_coordinator(context, job)).await
             }
-            JobKind::StreamWindow { .. } => Box::pin(self.handle_stream_window(context, job)).await,
-            JobKind::Hook { .. } => Box::pin(self.handle_hook_run(context, job)).await,
+            JobKind::StreamWindow { .. } => boxed(|| self.handle_stream_window(context, job)).await,
+            JobKind::Hook { .. } => boxed(|| self.handle_hook_run(context, job)).await,
             JobKind::Run | JobKind::Compensate { .. } => {
-                Box::pin(self.handle_run_from(context, job, preloaded)).await
+                boxed(|| self.handle_run_from(context, job, preloaded)).await
             }
             JobKind::WorkflowCallCancellation => {
-                self.handle_workflow_call_cancellation_job(context, &job)
-                    .await
+                boxed(|| self.handle_workflow_call_cancellation_job(context, &job)).await
             }
-            JobKind::PublishEvent => self.handle_publish_event(context, job).await,
+            JobKind::PublishEvent => boxed(|| self.handle_publish_event(context, job)).await,
         }
     }
 

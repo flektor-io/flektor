@@ -9,3 +9,7 @@ serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt"] }
 
 [workspace]
+
+# Unoptimized dependencies need more stack than the 1 MiB main thread of a Windows program.
+[profile.dev.package."*"]
+opt-level = 1

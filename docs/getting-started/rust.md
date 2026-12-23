@@ -12,7 +12,15 @@ Install Rust 1.95 or newer, then add the published `flektor-sdk` crate. The SDK 
 flektor-sdk = { version = "0.1", features = ["runtime", "testing"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt"] }
+
+# Unoptimized dependencies need more stack than the 1 MiB main thread of a Windows program.
+[profile.dev.package."*"]
+opt-level = 1
 ```
+
+The profile section applies to debug builds only. Without it, a debug build needs a 2 MiB stack to run
+a workflow. That is the default of a Tokio worker thread, but Windows gives the main thread 1 MiB.
+Release builds do not need it.
 
 Copy [`workflow.yaml`](../../examples/quickstart/workflow.yaml) into the project root. The complete
 program parses it, creates a managed Host, registers the workflow, runs an order, and closes the

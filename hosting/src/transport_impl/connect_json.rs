@@ -10,6 +10,7 @@ use std::future::Future as FutureFuture;
 use std::future::Future;
 #[cfg(not(target_arch = "wasm32"))]
 use std::io;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Mutex as SyncMutex;
@@ -89,6 +90,15 @@ struct GatewayRoute {
     response_type: &'static str,
 }
 
+/// Boxes the future of one route in a stack frame that ends before the dispatcher polls it.
+///
+/// The dispatcher has a branch for every method. Without optimization its own frame would keep room
+/// for all their futures, about 400 KiB, below every request that an embedded client sends.
+#[inline(never)]
+fn boxed<F>(build: impl FnOnce() -> F) -> Pin<Box<F>> {
+    Box::pin(build())
+}
+
 macro_rules! define_gateway_routes {
     ($state:ident, $authorization:ident, $value:ident; $( $(#[$attribute:meta])* $method:ident => ($path:literal, $request:ty, $response:ty, $dispatch:expr), )*) => {
         #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -113,7 +123,7 @@ macro_rules! define_gateway_routes {
             $value: Value,
         ) -> Result<Value, (StatusCode, String)> {
             match method {
-                $( $(#[$attribute])* Some(GatewayMethod::$method) => $dispatch, )*
+                $( $(#[$attribute])* Some(GatewayMethod::$method) => boxed(|| async move { $dispatch }).await, )*
                 None => Err((StatusCode::NOT_FOUND, "unsupported SDK gateway method".into())),
             }
         }
@@ -128,8 +138,8 @@ define_gateway_routes! {
     EngineCapabilities => ("/flektor.engine.v1.EngineService/Capabilities", engine::CapabilitiesRequest, engine::EngineCapabilities, {
                 capabilities(&state, authorization.as_deref(), value).await
             }),
-    EngineHealth => ("/flektor.engine.v1.EngineService/Health", engine::HealthRequest, engine::HealthResponse, { health(&state, authorization.as_deref(), value).await }),
-    GetInfo => ("/flektor.control.v1.ControlService/GetInfo", control::ControlInfoRequest, control::ControlInfoResponse, { get_info(&state, authorization.as_deref(), value).await }),
+    EngineHealth => ("/flektor.engine.v1.EngineService/Health", engine::HealthRequest, engine::HealthResponse, health(&state, authorization.as_deref(), value).await),
+    GetInfo => ("/flektor.control.v1.ControlService/GetInfo", control::ControlInfoRequest, control::ControlInfoResponse, get_info(&state, authorization.as_deref(), value).await),
     ListExecutions => ("/flektor.control.v1.ControlService/ListExecutions", control::ListExecutionsRequest, control::ListExecutionsResponse, {
                 list_executions(&state, authorization.as_deref(), value).await
             }),

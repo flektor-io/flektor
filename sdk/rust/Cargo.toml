@@ -130,6 +130,11 @@ required-features = ["runtime"]
 
 
 [[test]]
+name = "stack_budget"
+path = "tests/stack_budget.rs"
+required-features = ["runtime"]
+
+[[test]]
 name = "engine_core_prelude"
 path = "tests/engine_core_prelude.rs"
 required-features = ["host"]

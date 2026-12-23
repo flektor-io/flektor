@@ -8,6 +8,7 @@ use crate::domain::node::{NodeDefinition, OnRepeatLimit, RunOutcome, SuspendRequ
 use crate::domain::state::{ExecutionView, ExpressionFunctionMemoEntry, Job, TimelineEntry};
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{EventKind, NodeStatus};
+use crate::engine::boxed::boxed;
 use crate::engine::completion::CompletionInput;
 use crate::engine::core::{RuntimeJobExt, RuntimeTimelineExt};
 use crate::engine::execution::node::{
@@ -274,46 +275,39 @@ impl Engine {
         } else {
             None
         };
-        Ok(Box::pin(async move {
-            match decision {
-                Some(RepeatDecision::Repeat {
+        // Each branch has its own future, so the frame of one does not keep room for the others.
+        Ok(match decision {
+            Some(RepeatDecision::Repeat {
+                iteration,
+                interval_ms,
+            }) => boxed(|| async move {
+                self.persist_repeat_suspend(RepeatSuspendInput {
+                    node_context: run_job.context,
+                    job: run_job.job,
+                    node,
+                    payload,
                     iteration,
                     interval_ms,
-                }) => {
-                    self.persist_repeat_suspend(RepeatSuspendInput {
-                        node_context: run_job.context,
-                        job: run_job.job,
-                        node,
-                        payload,
-                        iteration,
-                        interval_ms,
-                        attempt: &attempt,
-                    })
+                    attempt: &attempt,
+                })
+                .await
+            }),
+            Some(RepeatDecision::Limit(on_limit)) => boxed(|| async move {
+                self.persist_repeat_limit(run_job.context, run_job.job, payload, on_limit, &attempt)
                     .await
-                }
-                Some(RepeatDecision::Limit(on_limit)) => {
-                    self.persist_repeat_limit(
-                        run_job.context,
-                        run_job.job,
-                        payload,
-                        on_limit,
-                        &attempt,
-                    )
-                    .await
-                }
-                Some(RepeatDecision::Stop) | None => {
-                    self.persist_complete(completion_input(
-                        run_job.context,
-                        run_job.job,
-                        payload,
-                        run_err,
-                        &attempt,
-                        attempt.failure.as_ref(),
-                    ))
-                    .await
-                }
-            }
-        }))
+            }),
+            Some(RepeatDecision::Stop) | None => boxed(|| async move {
+                self.persist_complete(completion_input(
+                    run_job.context,
+                    run_job.job,
+                    payload,
+                    run_err,
+                    &attempt,
+                    attempt.failure.as_ref(),
+                ))
+                .await
+            }),
+        })
     }
 
     pub(super) async fn persist_repeat_suspend(
@@ -333,21 +327,23 @@ impl Engine {
         let next_at = node_context.now()
             + chrono::Duration::from_std(duration)
                 .unwrap_or_else(|_| chrono::Duration::milliseconds(interval_ms as i64));
-        Box::pin(self.persist_suspend(PersistSuspendInput {
-            context: node_context,
-            job,
-            request: SuspendRequest::Repeat {
-                duration,
-                iteration,
-                next_at,
-            },
-            timeout_ms: node.effective_timeout_ms(),
-            extension_state: payload.extension_state,
-            output: payload.output,
-            variables: payload.variables,
-            state_mutation: payload.state_mutation,
-            attempt: attempt.history.last(),
-        }))
+        boxed(|| {
+            self.persist_suspend(PersistSuspendInput {
+                context: node_context,
+                job,
+                request: SuspendRequest::Repeat {
+                    duration,
+                    iteration,
+                    next_at,
+                },
+                timeout_ms: node.effective_timeout_ms(),
+                extension_state: payload.extension_state,
+                output: payload.output,
+                variables: payload.variables,
+                state_mutation: payload.state_mutation,
+                attempt: attempt.history.last(),
+            })
+        })
         .await
     }
 
@@ -417,14 +413,16 @@ impl Engine {
         attempt: &AttemptResult,
         failure: Option<&FailureResolution>,
     ) -> Result<(), CoreError> {
-        Box::pin(self.persist_complete(completion_input(
-            node_context,
-            job,
-            payload,
-            run_err,
-            attempt,
-            failure,
-        )))
+        boxed(|| {
+            self.persist_complete(completion_input(
+                node_context,
+                job,
+                payload,
+                run_err,
+                attempt,
+                failure,
+            ))
+        })
         .await
     }
 }

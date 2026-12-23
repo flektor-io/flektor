@@ -6,6 +6,7 @@ use crate::domain::context::{ExecutionContext, NodeContext};
 use crate::domain::error::CoreError;
 use crate::domain::node::{HookMoment, NodeDefinition, RunOutcome};
 use crate::domain::state::{ExecutionView, Job, JobKind, JobNodeRef};
+use crate::engine::boxed::boxed;
 use crate::engine::completion::HookCompletionInput;
 use crate::engine::core::RuntimeJobExt;
 use crate::engine::execution::node::{
@@ -226,18 +227,20 @@ impl Engine {
     ) -> Result<(), CoreError> {
         match outcome {
             RunOutcome::Complete(output) => {
-                Box::pin(self.persist_hook_complete(HookCompletionInput {
-                    context: node_context,
-                    job,
-                    moment,
-                    output: output.values,
-                    variables: output.variables,
-                    extension_state: output.extension_state,
-                    run_err,
-                    attempts: attempt.attempt,
-                    max_attempts: attempt.max_attempts,
-                    attempt_history: &attempt.history,
-                }))
+                boxed(|| {
+                    self.persist_hook_complete(HookCompletionInput {
+                        context: node_context,
+                        job,
+                        moment,
+                        output: output.values,
+                        variables: output.variables,
+                        extension_state: output.extension_state,
+                        run_err,
+                        attempts: attempt.attempt,
+                        max_attempts: attempt.max_attempts,
+                        attempt_history: &attempt.history,
+                    })
+                })
                 .await
             }
             RunOutcome::CompleteWithState { .. } => Err(CoreError::InvalidCommand {
@@ -247,28 +250,32 @@ impl Engine {
                 reason: "CONTINUE_AS_NEW cannot run as a lifecycle hook".into(),
             }),
             RunOutcome::Suspend(request) => {
-                Box::pin(self.persist_hook_suspend(
-                    node_context,
-                    job,
-                    request,
-                    node.effective_timeout_ms(),
-                    Default::default(),
-                    Default::default(),
-                ))
+                boxed(|| {
+                    self.persist_hook_suspend(
+                        node_context,
+                        job,
+                        request,
+                        node.effective_timeout_ms(),
+                        Default::default(),
+                        Default::default(),
+                    )
+                })
                 .await
             }
             RunOutcome::SuspendWithExtensionState {
                 request,
                 state_patch,
             } => {
-                Box::pin(self.persist_hook_suspend(
-                    node_context,
-                    job,
-                    request,
-                    node.effective_timeout_ms(),
-                    state_patch,
-                    Default::default(),
-                ))
+                boxed(|| {
+                    self.persist_hook_suspend(
+                        node_context,
+                        job,
+                        request,
+                        node.effective_timeout_ms(),
+                        state_patch,
+                        Default::default(),
+                    )
+                })
                 .await
             }
             RunOutcome::Control(_) => Err(CoreError::InvalidCommand {

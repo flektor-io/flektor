@@ -4,6 +4,7 @@
 //! lifecycle management, and control transitions while preserving replay and
 //! fencing guarantees.
 
+mod boxed;
 mod chain;
 mod claims;
 mod commit;

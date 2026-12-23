@@ -33,6 +33,7 @@ use crate::domain::workflow::{
     AttemptStatus, NodeStatus, SkipReason, TraceCaptureSelection, TraceValuePolicy,
     VersionSelector, WorkflowStatus,
 };
+use crate::engine::boxed::boxed;
 use crate::engine::core::{RuntimeJobExt, RuntimeTimelineExt};
 use crate::engine::execution::node::{
     FinishStage, JobHandlingStage, PrepareStage, RunAttempt, RunJob, retry_inputs_for,
@@ -767,8 +768,8 @@ impl<'engine, 'context> NodeRun<'engine, 'context> {
 
 impl<'engine, 'context> GraphExecution<'engine, 'context> {
     async fn execute(self: Box<Self>) -> Result<(), CoreError> {
-        let attempt = Box::pin(self.execute_attempt()).await;
-        Box::pin(self.complete(attempt)).await
+        let attempt = boxed(|| self.execute_attempt()).await;
+        boxed(|| self.complete(attempt)).await
     }
 
     async fn execute_attempt(&self) -> NodeRunAttempt {
@@ -1067,7 +1068,7 @@ impl Engine {
         };
         let claim_context =
             context.with_execution(&job.execution, &job.invocation_id, &claim_metadata);
-        let Some(run) = Box::pin(NodeRun::prepare(self, context, job, claim_context, view)).await?
+        let Some(run) = boxed(|| NodeRun::prepare(self, context, job, claim_context, view)).await?
         else {
             return Ok(false);
         };
@@ -1112,7 +1113,7 @@ impl Engine {
             attempt,
             run_err,
             expression_function_results,
-        } = Box::pin(execution.execute_attempt()).await;
+        } = boxed(|| execution.execute_attempt()).await;
         let persist = engine.persist_run_outcome(
             RunJob {
                 context: &execution.node_context,
@@ -1157,7 +1158,7 @@ impl Engine {
         };
         let claim_context =
             context.with_execution(&job.execution, &job.invocation_id, &claim_metadata);
-        let Some(claimed_view) = Box::pin(self.claim_from(&claim_context, &job, preloaded)).await?
+        let Some(claimed_view) = boxed(|| self.claim_from(&claim_context, &job, preloaded)).await?
         else {
             return Ok(());
         };
@@ -1171,36 +1172,30 @@ impl Engine {
             return Ok(());
         }
         // Keep the 101 KiB preparation future off the consumer's executor stack.
-        let Some(run) = Box::pin(NodeRun::prepare(
-            self,
-            context,
-            job,
-            claim_context,
-            claimed_view,
-        ))
-        .await?
+        let Some(run) =
+            boxed(|| NodeRun::prepare(self, context, job, claim_context, claimed_view)).await?
         else {
             return Ok(());
         };
         // The borrowed dispatch future still keeps the 100 KiB run state live in this future.
-        if !Box::pin(run.dispatch_extension()).await? {
+        if !boxed(|| run.dispatch_extension()).await? {
             return Ok(());
         }
         let mut run = run;
         let FlowControlStage::Continue {
             port: flow_port,
             lease: flow_lease,
-        } = Box::pin(run.flow_control_stage()).await?
+        } = boxed(|| run.flow_control_stage()).await?
         else {
             return Ok(());
         };
         let Some(graph_execution) =
-            Box::pin(run.prepare_graph_execution(flow_port, flow_lease)).await?
+            boxed(|| run.prepare_graph_execution(flow_port, flow_lease)).await?
         else {
             return Ok(());
         };
         // Keep the measured 112 KiB graph-execution future on the heap while it is polled.
-        Box::pin(graph_execution.execute()).await
+        boxed(|| graph_execution.execute()).await
     }
 }
 

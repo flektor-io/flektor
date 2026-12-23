@@ -10,6 +10,7 @@ use crate::domain::workflow::{
 use crate::trigger_expressions::DeferIdempotencyEvaluation;
 use serde_json::Value;
 
+use crate::engine::boxed::boxed;
 use crate::engine::{CoreError, Engine, StartOptions, TxnMutation, TxnOutcome, WriteMode};
 
 const DEFER_NODE_PREFIX: &str = "__flektor_defer:";
@@ -29,6 +30,14 @@ impl Engine {
         if !view.status.is_terminal() || view.definition.defers.is_empty() {
             return Ok(());
         }
+        boxed(|| self.schedule_declared_defers(context, view)).await
+    }
+
+    async fn schedule_declared_defers(
+        &self,
+        context: &NodeContext,
+        view: &ExecutionView,
+    ) -> Result<(), CoreError> {
         view.definition.validate_defers()?;
         let terminal = terminal_context(view);
         let parent = view.execution.clone();

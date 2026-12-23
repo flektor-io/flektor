@@ -21,6 +21,7 @@ use crate::domain::state::{NodeState, SagaOp};
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{AttemptStatus, WorkflowDocument};
 use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus};
+use crate::engine::boxed::boxed;
 use crate::engine::chain::{ChainState, DeferredCompletion};
 use crate::engine::claims::{HookJobBase, HookJobScope};
 use crate::engine::core::{HookMomentExt, RuntimeJobExt, RuntimeTimelineExt, RuntimeViewExt};
@@ -953,13 +954,13 @@ impl Engine {
             || !matches!(input.job.kind, JobKind::Run)
             || !self.store.supports_delta_chain()
         {
-            return Box::pin(self.persist_complete_plain(input)).await;
+            return boxed(|| self.persist_complete_plain(input)).await;
         }
         let retry = input.clone();
-        if Box::pin(self.persist_complete_chained(input, limit)).await? {
+        if boxed(|| self.persist_complete_chained(input, limit)).await? {
             return Ok(());
         }
-        Box::pin(self.persist_complete_plain(retry)).await
+        boxed(|| self.persist_complete_plain(retry)).await
     }
 
     /// Returns whether a chain may run `job` next on `view`.
@@ -999,14 +1000,14 @@ impl Engine {
             .await?;
         let state = ChainState::new(job.invocation_id.to_string(), claim);
         let collected = Box::pin(state.scope(async {
-            Box::pin(self.persist_complete_plain(input)).await?;
+            boxed(|| self.persist_complete_plain(input)).await?;
             ChainState::extend_frontier();
             let mut steps = ChainState::with(|state| state.steps.len()).unwrap_or(0);
             while steps < limit {
                 let Some((next, view)) = ChainState::take_next(Self::runs_in_chain)? else {
                     break;
                 };
-                if !Box::pin(self.run_inline(context, next, view)).await? {
+                if !boxed(|| self.run_inline(context, next, view)).await? {
                     return Err(CoreError::ExecutionConflict);
                 }
                 let now_steps = ChainState::with(|state| state.steps.len()).unwrap_or(0);
@@ -1049,7 +1050,7 @@ impl Engine {
                 .await?;
             if last.view.status.is_terminal() {
                 self.record_workflow_circuit_breaker(context, &last.view);
-                Box::pin(self.schedule_defers(context, &last.view)).await?;
+                boxed(|| self.schedule_defers(context, &last.view)).await?;
                 if let Some(flow_control) = self.ports.flow_control.as_deref() {
                     for release in &releases {
                         self.apply_flow_control_release(context, flow_control, release, &last.view)
