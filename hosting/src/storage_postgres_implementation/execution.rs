@@ -36,6 +36,7 @@ use flektor_contracts::ports::{
     TransitionCommit, TransitionDelta,
 };
 use flektor_contracts::telemetry::Metrics;
+use futures::TryStreamExt;
 use futures::stream::BoxStream;
 use serde_json::Value;
 use sqlx::{PgConnection, Postgres, QueryBuilder, Row, ValueRef, postgres::PgRow, types::Json};
@@ -562,39 +563,28 @@ impl PostgresStorage {
             .transpose()
             .map_err(|_| CoreError::ExecutionConflict)?
             .unwrap_or(-1);
-        let events_row = match limit {
-            Some(limit) => {
-                let limit = i64::try_from(limit.min(MAX_REPLAY_PAGE_SIZE))
-                    .map_err(|_| CoreError::ExecutionConflict)?;
-                sqlx::query(
-                    "SELECT COALESCE(jsonb_agg(event_json ORDER BY sequence), '[]'::jsonb) AS events
-                     FROM (
-                        SELECT sequence, event_json FROM flektor_execution_events
-                        WHERE execution_id = $1 AND run_id = $2 AND sequence > $3
-                        ORDER BY sequence LIMIT $4
-                     ) AS page",
-                )
-                .bind(execution.execution_id.as_str())
-                .bind(execution.run_id.as_str())
-                .bind(after_sequence)
-                .bind(limit)
-                .fetch_one(&self.pool)
-                .await
-                .map_err(Self::core_sqlx)?
-            }
-            None => sqlx::query(
-                "SELECT COALESCE(jsonb_agg(event_json ORDER BY sequence), '[]'::jsonb) AS events
-                 FROM flektor_execution_events
-                 WHERE execution_id = $1 AND run_id = $2 AND sequence > $3",
+        let limit = limit
+            .map(|limit| i64::try_from(limit.min(MAX_REPLAY_PAGE_SIZE)))
+            .transpose()
+            .map_err(|_| CoreError::ExecutionConflict)?;
+        let mut events = Vec::<ExecutionEvent>::new();
+        {
+            // One statement keeps one snapshot. Decoding each row as it arrives keeps a single
+            // encoded event in memory instead of the whole history. A null limit reads every row.
+            let mut rows = sqlx::query(
+                "SELECT event_json FROM flektor_execution_events
+                 WHERE execution_id = $1 AND run_id = $2 AND sequence > $3
+                 ORDER BY sequence LIMIT $4",
             )
             .bind(execution.execution_id.as_str())
             .bind(execution.run_id.as_str())
             .bind(after_sequence)
-            .fetch_one(&self.pool)
-            .await
-            .map_err(Self::core_sqlx)?,
-        };
-        let mut events: Vec<ExecutionEvent> = Self::decode_column(&events_row, "events")?;
+            .bind(limit)
+            .fetch(&self.pool);
+            while let Some(row) = rows.try_next().await.map_err(Self::core_sqlx)? {
+                events.push(Self::decode_column(&row, "event_json")?);
+            }
+        }
         if !events.is_empty() {
             let definition = sqlx::query(
                 "SELECT definition_json FROM flektor_executions

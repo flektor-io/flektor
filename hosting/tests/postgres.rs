@@ -50,6 +50,8 @@ mod postgres_processed_row_sweep;
 mod postgres_promises;
 #[path = "postgres/postgres_quarantine.rs"]
 mod postgres_quarantine;
+#[path = "postgres/postgres_replay_events.rs"]
+mod postgres_replay_events;
 #[path = "postgres/postgres_schedule_control.rs"]
 mod postgres_schedule_control;
 #[path = "postgres/postgres_schedule_dispatch.rs"]

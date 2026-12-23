@@ -19,12 +19,12 @@ use sqlx::types::Json;
 
 use crate::postgres_terminal_wakeups::{connect, start_database};
 
-fn execution(name: &str) -> ExecutionRef {
+pub(crate) fn execution(name: &str) -> ExecutionRef {
     ExecutionRef::new(name, "run-0").expect("execution")
 }
 
 /// A view whose values are easy to change by mistake on the way to JSONB and back.
-fn view(execution: &ExecutionRef) -> ExecutionView {
+pub(crate) fn view(execution: &ExecutionRef) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let values = json!({
         "null": null,
@@ -73,7 +73,7 @@ fn context(view: &ExecutionView) -> NodeContext {
     context
 }
 
-async fn start(storage: &PostgresStorage, view: &ExecutionView) {
+pub(crate) async fn start(storage: &PostgresStorage, view: &ExecutionView) {
     storage
         .start(&context(view), StartRequest::new(view.clone(), Vec::new()))
         .await
@@ -104,7 +104,7 @@ async fn stores(
     .expect("compare stored document")
 }
 
-fn tree(value: &impl serde::Serialize) -> Value {
+pub(crate) fn tree(value: &impl serde::Serialize) -> Value {
     serde_json::to_value(value).expect("JSON tree")
 }
 
