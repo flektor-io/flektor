@@ -1,6 +1,6 @@
 # RFC REL-14 · Prepare offline application images for Kubernetes
 
-**Proposed · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,19 @@ Measure cold and warm startup, distribution requests, layer size and pull bytes 
 ## Failure and recovery
 
 Restore an approved prior image only if trust, database schema and workflow compatibility allow it. Otherwise stop admission, preserve durable data and follow [recovery guidance](RFC-DEPLOY-05-recovery-upgrades.md). Keep plain offline installation available without Kubernetes.
+
+## Implementation record (December 2026)
+
+| Image | State |
+| --- | --- |
+| `flektor-server` | [DEPLOY-02](RFC-DEPLOY-02-oci-distribution.md) measured an offline start, one order, `SIGTERM`, and a read-only root on Linux x64 |
+| TypeScript service | It prepares the runtime in a connected stage and disables downloads. Its installation removed the native library of Koffi. [REL-08](RFC-REL-08-consumer-tests.md) corrected it |
+
+The changed TypeScript image was not built here, because the build downloads a base image and npm packages.
+
+### Not covered
+
+- A Bun-based service. Only a Node.js example exists.
+- An image with a prepared provider and its sidecar.
+- Rolling restarts and interrupted durable work. [DEPLOY-03](RFC-DEPLOY-03-kubernetes.md) records why no cluster
+  evidence exists.
