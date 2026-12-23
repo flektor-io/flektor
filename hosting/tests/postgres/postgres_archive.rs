@@ -6,7 +6,7 @@ use std::process::Command as ProcessCommand;
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{Duration as ChronoDuration, Utc};
+use chrono::{Duration as ChronoDuration, SubsecRound, Utc};
 use flektor_contracts::domain::{
     context::{
         DefinitionHash, ExecutionContext, ExecutionRef, InvocationId, NodeContext, ProductScope,
@@ -442,7 +442,8 @@ async fn archive_export_records_the_manifest_before_visibility_and_is_idempotent
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let execution = ExecutionRef::new("archive-lifecycle", "run-1").expect("execution");
     seed_execution(&storage, &scope, &execution, "succeeded", &[0, 1]).await;
-    let now = Utc::now();
+    // PostgreSQL keeps microseconds.
+    let now = Utc::now().trunc_subsecs(6);
     store
         .write_scope_policy(
             ArchivePolicyWrite {

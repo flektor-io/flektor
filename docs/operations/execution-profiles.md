@@ -14,9 +14,10 @@ uses the native bridge by default. Refer to the [native Host target inventory](.
 and the [release checklist](../releasing/README.md) for target and availability evidence.
 
 Do not assume a stateless result can be queried from another Host: its retained state belongs to
-the originating Host. For a PostgreSQL deployment, cross-replica result routing must be verified
-for the chosen operation and configuration before relying on it. Durable state also does not make
-external effects exactly once; use idempotency or reconciliation.
+the originating Host. With PostgreSQL, any Host can read a stored execution, but only the Host that
+accepted the start delivers a result subscription; see
+[result subscriptions and replicas](#result-subscriptions-and-replicas). Durable state also does not
+make external effects exactly once; use idempotency or reconciliation.
 
 ### Configuration and evidence
 
@@ -51,13 +52,20 @@ the required adapter or secret must fail rather than silently falling back to st
 See the [builder](../../sdk/rust/src/client/builder.rs) and its
 [durability tests](../../sdk/rust/src/client/tests.rs).
 
+### Result subscriptions and replicas
+
 `TakeExecutionResult` uses a reservation registry local to the receiving Host. When a second Host
 cannot find the execution, or sees it already terminal, it creates a reservation awaiting a start;
 without an activation on that Host, the reservation expires with `NotFound` after the configured
-window, five seconds by default. When it sees a running execution, the local reservation is active;
-the existence of shared durable state alone does not prove that this Host will deliver the result.
-Route result subscriptions to the Host responsible for the start unless the deployment has verified
-the specific cross-replica behavior. The [PostgreSQL terminal wakeup test](../../hosting/tests/postgres/postgres_terminal_wakeups.rs)
-covers a result received by the starting Host when another Host finishes the execution; it does not
-establish that a result subscription can be moved to another Host. See [reservation classification](../../hosting/src/embedded_host/control/migration.rs)
+window, five seconds by default. When it sees a running execution, it accepts the subscription
+without an expiry, but it never completes it: only the Host that accepted the start watches the
+execution for its result. The caller then waits until its own deadline.
+
+Route result subscriptions to the Host responsible for the start. After losing that Host, read the
+execution from any Host, or repeat the start with the same idempotency key, which makes the receiving
+Host watch it. The [PostgreSQL terminal wakeup test](../../hosting/tests/postgres/postgres_terminal_wakeups.rs)
+covers both sides: the starting Host receives a result that another Host produced, and another Host
+delivers none, whether the execution is running or finished. The
+[Host composition test](../../sdk/rust/tests/host_composition.rs) covers the read and the repeated
+start after a restart. See [reservation classification](../../hosting/src/embedded_host/control/migration.rs)
 and the [reservation implementation](../../hosting/src/embedded_host/result_reservations.rs).

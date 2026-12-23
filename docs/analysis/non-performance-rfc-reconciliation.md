@@ -12,7 +12,7 @@ candidate revision.
 | RFC | Existing result | Pending work and dependencies |
 | --- | --- | --- |
 | [ARCH-01](../RFC/RFC-ARCH-01-ownership-map.md) | Implemented. Six package owners, lookup tasks, and an execution trace are documented; the static stable suite passed. | The Collector interoperability test runs first in the nightly workflow. No prerequisite. |
-| [DEPLOY-04](../RFC/RFC-DEPLOY-04-execution-matrix.md) | A profile matrix and result-routing limits are documented; focused rejection tests passed on the recorded revision. | PostgreSQL service evidence and full validation remain pending. No prerequisite. |
+| [DEPLOY-04](../RFC/RFC-DEPLOY-04-execution-matrix.md) | Implemented. The profile matrix, the replica behavior, and the PostgreSQL recovery have service tests that pass. | TypeScript recovery fixture (needs staged native assets). |
 | [RELEASE-01](../RFC/RFC-RELEASE-01-version-availability.md) | A source inventory, declared-scope output, and resolver version mismatch are recorded. | Verified publication receipts, compatibility identity, consumer checks, and full validation remain pending. No prerequisite. |
 | [DX-01](../RFC/RFC-DX-01-validation-loops.md) | Implemented. Prose and snippet lanes, measured cold and warm loops, and four injected faults are recorded. | One environment that passes the whole scripts suite; CI provides it. No prerequisite. |
 | [DX-02](../RFC/RFC-DX-02-maintainability-checks.md) | Implemented. An advisory report explains the size and function ratchets; enforcement is unchanged and the architecture check is faster. | 32 script test modules that no suite runs need an owner decision; 16 of them fail. Inputs are ARCH-01 and DX-01. |

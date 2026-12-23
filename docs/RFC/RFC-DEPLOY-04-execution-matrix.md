@@ -1,6 +1,6 @@
 # RFC DEPLOY-04 · Separate execution location, persistence and isolation
 
-**Proposed · P0 · Runtime configuration, SDKs and user guides**
+**Implemented · P0 · Runtime configuration, SDKs and user guides**
 
 ## Context and problem
 
@@ -79,3 +79,28 @@ validation and evidence are complete.
 
 The matrix was moved out of the production guide after the guide-length check failed. The focused
 guide test passed one test after the move; the full suite remains blocked as recorded above.
+
+### Service evidence
+
+2026-12-23, on the commit that follows `a79670c` and its parent fix of the event wake. The checks
+ran in a Linux x86_64 container on Windows 11 with all features and `FLEKTOR_TEST_SERVICES=1`.
+
+| Question | Evidence |
+| --- | --- |
+| Does a PostgreSQL Host migrate, run, and recover a wait after a restart? | `configured_postgres_host_migrates_and_recovers_interrupted_work` passes, five of five repetitions. It failed before: a buffered event that reached its step during the suspension was lost, so the wait timed out. The runtime now keeps that wake in the queue. |
+| What happens when another replica receives a result query? | `only_the_starting_host_delivers_a_result` is new. Another Host accepts the subscription of a running execution and never completes it. For a finished execution it returns `NotFound` after the reservation window. The [profile guide](../operations/execution-profiles.md#result-subscriptions-and-replicas) now states this and names the alternatives. |
+| Do invalid combinations fail? | The durability option tests of the SDK pass, as recorded above. |
+
+Suites: PostgreSQL tests of the Host 110 passed and 9 ignored measurements; Host library 1,066 passed
+and one failed; Runtime library 1,250 passed; SDK Host composition 11 passed. The Host failure is
+`synchronous_local_workflow_call_wakes_within_five_milliseconds`, which measured 7.8 ms while the
+machine was busy. Alone it passed two of three repetitions, so its limit is too tight for this
+container.
+
+Three service tests failed because of the tests themselves and are corrected: two compared
+nanoseconds with the microseconds that PostgreSQL stores, and one sent a token that its own identity
+verifier rejects.
+
+Not covered: the TypeScript recovery fixture needs staged native assets and stays pending. An event
+published between the registration of a wait and the commit of its suspension is buffered, and no
+later step matches it with the wait; this narrow window is a separate defect.

@@ -21,7 +21,7 @@ use flektor_host::embedded_host::ScopedControlCredential;
 use flektor_host::host::{
     AdapterBundle, FlektorRuntime, HostBuilder, PersistenceBundle, QueueBundle,
 };
-use flektor_host::protocol_impl::control::ControlRequestContext;
+use flektor_host::protocol_impl::control::{ControlError, ControlErrorCode, ControlRequestContext};
 use flektor_host::protocol_impl::{ControlHost, EmbeddedControlHost, flektor_control_v1 as pb};
 use flektor_host::storage_postgres_implementation::{
     PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions,
@@ -258,6 +258,25 @@ impl SharedHost {
         })
     }
 
+    /// Waits for the result of an execution that this Host did not start.
+    async fn take_result(
+        &self,
+        execution_id: &str,
+    ) -> Result<pb::TakeExecutionResultResponse, ControlError> {
+        self.control
+            .take_execution_result(
+                self.context(),
+                pb::TakeExecutionResultRequest {
+                    scope: Self::scope(),
+                    execution: Some(pb::ExecutionRef {
+                        execution_id: execution_id.into(),
+                        run_id: "run-0".into(),
+                    }),
+                },
+            )
+            .await
+    }
+
     /// Starts an execution and waits for its result. Returns its status and when it arrived.
     pub(crate) async fn run(
         &self,
@@ -388,6 +407,63 @@ async fn a_result_arrives_when_another_process_finishes_the_execution() {
 
     // Assert
     assert_eq!(statuses, vec!["succeeded"; 8]);
+}
+
+#[tokio::test]
+async fn only_the_starting_host_delivers_a_result() {
+    // Arrange
+    let Some((_container, dsn)) = start_database().await else {
+        return;
+    };
+    let probe = connect(&dsn).await;
+    let first = SharedHost::start(&dsn).await;
+    let second = SharedHost::start(&dsn).await;
+    let running = "asked-while-running";
+    let started = first.run("idle", running.into());
+    let asked = async {
+        while sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM flektor_executions WHERE execution_id = $1 AND revision > 1",
+        )
+        .bind(running)
+        .fetch_one(probe.pool())
+        .await
+        .expect("count executions")
+            == 0
+        {
+            TimeSleep(Duration::from_millis(20)).await;
+        }
+        let result = TimeTimeout(Duration::from_secs(5), second.take_result(running));
+        let resume = async {
+            TimeSleep(Duration::from_millis(500)).await;
+            resume_idle(&probe).await;
+        };
+        tokio::join!(result, resume).0
+    };
+
+    // Act
+    let (started, while_running) = TimeTimeout(WAIT, async { tokio::join!(started, asked) })
+        .await
+        .expect("the starting Host delivers the result");
+    let after_the_end = TimeTimeout(WAIT, second.take_result(running))
+        .await
+        .expect("the reservation expires");
+    first.control.shutdown(WAIT).await.expect("stop first Host");
+    second
+        .control
+        .shutdown(WAIT)
+        .await
+        .expect("stop second Host");
+
+    // Assert
+    assert_eq!(started.0, "succeeded");
+    assert!(
+        while_running.is_err(),
+        "another Host accepts the subscription and never completes it"
+    );
+    assert_eq!(
+        after_the_end.expect_err("no Host-local result").code,
+        ControlErrorCode::NotFound
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

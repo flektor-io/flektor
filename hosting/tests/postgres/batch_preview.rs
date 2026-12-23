@@ -1,6 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
-use chrono::{Duration, Utc};
+use chrono::{Duration, SubsecRound, Utc};
 use flektor_contracts::domain::context::{ExecutionRef, ProductScope};
 use flektor_contracts::ports::{
     BatchAction, BatchExecutionAction, BatchPreviewCompletion, BatchPreviewItem, BatchPreviewPort,
@@ -84,7 +84,8 @@ async fn batch_preview_store_persists_scope_revision_digest_expiry_and_pages() {
     let store = PostgresBatchPreviewStore::new(storage);
     let scope = ProductScope::new("batch-test", "orders", "prod").expect("scope");
     let expires_at = Utc::now() + Duration::minutes(5);
-    let unblocks_at = Utc::now() + Duration::seconds(30);
+    // PostgreSQL keeps microseconds.
+    let unblocks_at = Utc::now().trunc_subsecs(6) + Duration::seconds(30);
     let preview_id = "preview-one";
     store
         .begin_preview(

@@ -912,7 +912,7 @@ mod tests {
         let host_status = host
             .host_status(
                 ControlRequestContext {
-                    authorization: Some(format!("Bearer {}", "x".repeat(64))),
+                    authorization: Some("Bearer schedule-token".into()),
                 },
                 ControlScope {
                     organization: "test-org".into(),
