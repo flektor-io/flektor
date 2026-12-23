@@ -80,6 +80,8 @@ pub const MAX_REQUEST_BYTES: usize = DEFAULT_MAX_REQUEST_BYTES as usize;
 pub const CONNECT_JSON_BODY_READ_TIMEOUT: Duration =
     ServerTransportLimits::DEFAULT_BODY_READ_TIMEOUT;
 const EMPTY_FEATURE_DECISION_SNAPSHOT: &[u8] = br#"{"schemaVersion":1,"contextFingerprint":"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a","resolvedAt":"1970-01-01T00:00:00Z","decisions":[],"fingerprint":"sha256:524b084ddd237c33b2b5a303e240bc7bba3ec87edda842d3010935c7be5cd94a"}"#;
+const REJECTED_BODY_MAX_BYTES: usize = 64 * 1024;
+const REJECTED_BODY_TIMEOUT: Duration = Duration::from_secs(1);
 const FEATURE_DECISION_CATALOG_DIGEST: &str =
     "sha256:ad689c6b4befef9f813477235c622932bb2455720dad9542d311a66dded98055";
 
@@ -715,6 +717,7 @@ async fn handle(State(state): State<ConnectJsonState>, request: Request<Body>) -
             .as_deref()
             .is_some_and(|authorization| expected.matches_bearer(authorization))
     {
+        discard_rejected_body(request.into_body(), state.body_read_timeout).await;
         return error_response(StatusCode::UNAUTHORIZED, "bearer token required");
     }
     let body = match TimeTimeout(
@@ -756,6 +759,19 @@ async fn handle(State(state): State<ConnectJsonState>, request: Request<Body>) -
             }
         }
     }
+}
+
+/// Reads a short rejected body and drops it.
+///
+/// HTTP/1.1 closes the connection when a response leaves its request body unread. A client that is
+/// still sending the body then sees a broken connection in place of the rejection. The limits keep
+/// the work for an unauthenticated caller small.
+async fn discard_rejected_body(body: Body, read_timeout: Duration) {
+    let _ = TimeTimeout(
+        read_timeout.min(REJECTED_BODY_TIMEOUT),
+        to_bytes(body, REJECTED_BODY_MAX_BYTES),
+    )
+    .await;
 }
 
 fn success_response(value: Value, connect_json: bool) -> Response {
@@ -974,7 +990,10 @@ mod tests {
     use std::io::Error as IoError;
     use std::io::ErrorKind as IoErrorKind;
     use std::str::from_utf8 as StrFromUtf8;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
     use tokio::sync::oneshot::channel as SyncOneshotChannel;
+    use tokio::time::{Instant, timeout};
     use tonic::codegen::Bytes as CodegenBytes;
 
     #[cfg(flektor_embedded)]
@@ -1002,8 +1021,8 @@ mod tests {
     use crate::host::builder::HostBuilder;
     use crate::transport_impl::connect_json::json_codec::to_camel_json;
     use crate::transport_impl::connect_json::{
-        ConnectJsonOptions, ConnectJsonServer, MAX_REQUEST_BYTES, authenticated, control,
-        error_response, grpc_error, router,
+        ConnectJsonOptions, ConnectJsonServer, MAX_REQUEST_BYTES, REJECTED_BODY_TIMEOUT,
+        authenticated, control, error_response, grpc_error, router,
     };
     use crate::transport_impl::control::ControlError;
     use crate::transport_impl::engine_service::ServerTransportLimits;
@@ -1195,6 +1214,67 @@ mod tests {
         // Assert
         assert_eq!(rejected, StatusCode::UNAUTHORIZED);
         assert_eq!(accepted, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn connect_json_rejection_reaches_a_client_that_is_still_sending_its_body() {
+        // Arrange
+        let app = router(ConnectJsonOptions {
+            grpc_endpoint: "http://127.0.0.1:1".into(),
+            bearer_token: Some("sensitive-token".into()),
+            max_request_bytes: MAX_REQUEST_BYTES,
+            probes: None,
+        });
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("listener");
+        let address = listener.local_addr().expect("listener address");
+        let server = tokio::spawn(async move { axum::serve(listener, app).await });
+        let mut client = TcpStream::connect(address).await.expect("connection");
+        let head = "POST /unknown HTTP/1.1\r\nhost: localhost\r\nauthorization: Bearer wrong\r\n\
+                    connection: close\r\ncontent-length: 4\r\n\r\n";
+
+        // Act
+        client.write_all(head.as_bytes()).await.expect("head");
+        let early = timeout(Duration::from_millis(100), client.readable()).await;
+        client.write_all(b"{ }\n").await.expect("body");
+        let mut response = String::new();
+        client
+            .read_to_string(&mut response)
+            .await
+            .expect("complete response");
+        server.abort();
+
+        // Assert
+        assert!(
+            early.is_err(),
+            "the server answered before it read the body"
+        );
+        assert!(response.starts_with("HTTP/1.1 401"), "{response}");
+        assert!(response.contains("unauthenticated"));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn connect_json_does_not_wait_for_a_stalled_rejected_body() {
+        // Arrange
+        let app = router(ConnectJsonOptions {
+            grpc_endpoint: "http://127.0.0.1:1".into(),
+            bearer_token: Some("sensitive-token".into()),
+            max_request_bytes: MAX_REQUEST_BYTES,
+            probes: None,
+        });
+        let request = Request::builder()
+            .uri("/unknown")
+            .body(Body::from_stream(
+                StreamPending::<Result<Vec<u8>, IoError>>(),
+            ))
+            .expect("request");
+        let started = Instant::now();
+
+        // Act
+        let response = app.oneshot(request).await.expect("HTTP response");
+
+        // Assert
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(started.elapsed() <= REJECTED_BODY_TIMEOUT + Duration::from_millis(10));
     }
 
     #[tokio::test(start_paused = true)]
