@@ -1,6 +1,6 @@
 # RFC DEPLOY-05 · Prove recovery and rolling upgrade boundaries
 
-**Proposed · P2 · Host, Runtime and PostgreSQL operations**
+**Partially implemented · P2 · Host, Runtime and PostgreSQL operations**
 
 ## Context and problem
 
@@ -60,3 +60,53 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record
+
+Recorded on 2026-12-23. All services were real and ran in local containers on Linux x64.
+
+### Defect found
+
+A Host whose membership lease expired never registered again. The heartbeat received `StaleEpoch` and only
+marked the Host as not ready. A new registration needed a start or a new worker, and a Host that is not ready
+receives none. It stayed out of service until a restart, although all dependencies were healthy again.
+
+Commit `8e91914` corrects this. The heartbeat registers the Host with a new epoch after `StaleEpoch`. It does
+not do so for an unreachable authority or for a Host that drains. The new epoch keeps the work of the old one
+fenced. The in-memory authority now gives an expired member a new epoch too, as PostgreSQL did.
+
+### Failure matrix
+
+| Case | Result |
+| --- | --- |
+| Host A applies an effect and dies before the commit | Host B completes it. Two attempts, one applied effect |
+| Host A is isolated, Host B takes over, then the late answer arrives | The late answer changes nothing. Host A becomes ready again |
+| Network partition, clock skew, crash and reconnect | Passed |
+| Restart of Kafka, PostgreSQL, and Redis | Passed |
+| Drain with active work and with a timer | Passed |
+| Lost answer to an accepted start | One execution |
+| Redis unavailable | Fails closed |
+| Backup and restore in an isolated database | `restore`: 2 passed |
+| Volatile control | The server image without PostgreSQL loses its state on a restart, as documented |
+
+The second attempt started 43.7 to 45.0 seconds after the failure in ten measurements. That is the default
+Kafka session timeout. The terminal event followed 2 to 3 ms later. Attempted effects are counted apart from
+effects that the provider confirmed.
+
+| Command | Result |
+| --- | --- |
+| `cluster_harness`, complete | 22 passed, 0 failed, 3 ignored, 309 s |
+| The two takeover tests, five repetitions | 10 passed, 0 failed |
+| `flektor-runtime` library, all features | 1,252 passed, 0 failed, 4 ignored |
+| Clippy for the runtime and the cluster tests | No warning |
+
+### Known limit
+
+A Host that loses only PostgreSQL keeps its Kafka partitions, so their jobs wait. The
+[runbook](../operations/runbooks.md) has the operator action. Leaving the consumer group in that case is a
+product decision, because it causes a rebalance for each short interruption.
+
+### Not covered
+
+- **Upgrade and rollback pairs.** 0.1.0 is the first release, so no earlier binary or schema exists. The
+  [engine upgrade guide](../operations/engine-upgrades.md) stays without a rehearsal between versions.
