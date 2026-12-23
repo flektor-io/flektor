@@ -63,3 +63,12 @@ Option 1 is the recommendation. Only the contributor can run the sign-off.
 ### Owner decision, 2026-12-23
 
 The owner chose option 1. `dev` stays unchanged, and the owner runs the sign-off on the integration branch.
+
+### Integration postponed, 2026-12-23
+
+The owner postponed the sign-off and the integration of [OSS-06](RFC-OSS-06-branches.md) until the last RFC that
+adds changes is finished, because `dev` still receives commits. The owner has not named that RFC.
+
+The local branch `integration/0.1.0` is unsigned and already out of date. When the work resumes: build it again
+from `dev`, correct new commit subjects, run the DCO and commit message checks, and let the owner sign off. New
+commits should use `type(scope): summary` with at most 72 characters.
