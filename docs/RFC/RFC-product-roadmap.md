@@ -65,6 +65,21 @@ If a prerequisite is rejected, revisit the dependent assumption before proceedin
 | 2 | P3 | [SDK-15 · Stage independent clients and remote workers](RFC-SDK-15-remote-clients-workers.md) | SDK-14 | Build an independent client conformance fixture |
 | 3 | P3 | [DEPLOY-03 · Provide Kubernetes reference deployments and scaling guidance](RFC-DEPLOY-03-kubernetes.md) | DEPLOY-02, DEPLOY-05 | Validate one replica and a controlled drain |
 
+## PostgreSQL schema series
+
+These four proposals reduce the tables that a Flektor user must create, from 83 to 29 by default. They
+are separate from the 25 proposals above. Complete the first three before the first public release,
+because they change the installed schema and public types.
+
+| Order | Priority | RFC | Direct inputs | First task |
+| ---: | --- | --- | --- | --- |
+| 1 | P1 | [STORAGE-01 · Remove and merge redundant PostgreSQL tables](RFC-STORAGE-01-table-consolidation.md) | None | Compare the read and write paths of the seven receipt tables |
+| 2 | P1 | [STORAGE-02 · Install only the PostgreSQL modules that a Host needs](RFC-STORAGE-02-schema-modules.md) | STORAGE-01 | Run one durable workflow with only the tables of the minimal base |
+| 3 | P1 | [STORAGE-03 · Start the first release from a clean PostgreSQL baseline](RFC-STORAGE-03-clean-baseline.md) | STORAGE-01, STORAGE-02 | Compare the catalogs of two databases built from the current chain |
+| 4 | P2 | [STORAGE-04 · Enable optional durable capabilities from the SDKs](RFC-STORAGE-04-optional-capabilities.md) | STORAGE-02 | Trace one durable promise from an SDK option to its PostgreSQL row |
+
+STORAGE-02 and STORAGE-03 ship together. STORAGE-04 can follow the first release.
+
 ## Independent starting assignments
 
 | Session | Initial result | Files to coordinate |
