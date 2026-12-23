@@ -1,6 +1,6 @@
 # RFC REL-05 · Isolate release signing from builds
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,33 @@ Use disposable keys to exercise valid signing, wrong issuer, expired certificate
 ## Failure and recovery
 
 Freeze promotion on suspected compromise. Follow the existing rotation and revocation procedure, preserve the sequence floor and require a newly approved inventory. Missing recovery material blocks release until a safe free recovery path exists.
+
+## Implementation record (December 2026)
+
+Initial state: the signer and its trust bundle existed. The tests used one bare key and two invalid bundles,
+so no test covered revocation, expiry, or recovery.
+
+The rehearsal found a defect. The signer accepted a release key whose root was revoked or expired, if
+another root still had a valid key. It now rejects that key. The Rust verifier and the workflow check
+already did.
+
+### Evidence
+
+- `publish_plugin_packages.py --check --for-release` passes: 15 packages, two active roots, and one release
+  key that is valid until 2028-12-17. This does not prove possession of the private key.
+- `test_sign_release_artifacts` has 9 passing tests. Each uses keys that it creates and deletes. No production
+  key was read.
+
+| Case | Result |
+| --- | --- |
+| Primary root revoked, recovery root signs | Old signature rejected, new signature accepted |
+| Root expired, key revoked, or key expiry changed | Signing refused |
+| Root key used as a release key, another key, or another issuer | Signing refused |
+| Changed, missing, or additional file | Verification refused |
+
+### Blocked and pending
+
+- The key owner must run the ceremony, confirm the recovery copy, and publish the fingerprint through an
+  authenticated channel.
+- No binary has a platform signature. Clean macOS and Windows downloads were not tested, so the project must
+  not claim that support.
