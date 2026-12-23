@@ -23,6 +23,8 @@ use pid_registry::PluginPidRegistry;
 use private_root::PrivateRoot;
 
 use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
+#[cfg(windows)]
+use std::env::var_os as EnvVarOs;
 #[cfg(target_os = "linux")]
 use std::fs::canonicalize as FsCanonicalize;
 #[cfg(unix)]
@@ -1722,6 +1724,8 @@ impl PluginProcessSupervisor {
             .env("FLEKTOR_PLUGIN_ID", &plugin.id)
             .env("FLEKTOR_PLUGIN_PROTOCOL", &plugin.protocol)
             .env("FLEKTOR_PLUGIN_AUTH_TOKEN", &launch_token);
+        #[cfg(windows)]
+        inherit_system_root(&mut command);
         for (name, value) in &plugin.environment {
             command.env(name, value);
         }
@@ -2735,6 +2739,20 @@ pub trait PluginTransport: Send + Sync {
         _request: ShutdownRequest,
     ) -> Result<ShutdownResponse, SupervisorError> {
         Err(SupervisorError::UnsupportedOperation("Shutdown"))
+    }
+}
+
+/// Passes the Windows directory to a sidecar whose environment was cleared.
+///
+/// Windows loads its socket provider from this directory. Without it a process cannot listen.
+#[cfg(windows)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "The value is a fixed property of the operating system, not configuration."
+)]
+fn inherit_system_root(command: &mut Command) {
+    if let Some(root) = EnvVarOs("SystemRoot") {
+        command.env("SystemRoot", root);
     }
 }
 

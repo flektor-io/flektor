@@ -1,8 +1,8 @@
 use clap::{Args, Subcommand};
 use flektor_host::plugin_host::{
-    DescribeRequest, ExecuteNodeRequest, ExtensionExecutionMode, HandshakeRequest,
-    LoopbackPluginTransport, PROTOCOL_NAME, PluginConfig, PluginProcessSupervisor,
-    PluginSecurityMode, ResumeSignal, SupervisorConfig,
+    DescribeRequest, ExecuteNodeRequest, ExecuteNodeResponse, ExtensionExecutionMode,
+    HandshakeRequest, HealthCheckResponse, LoopbackPluginTransport, PROTOCOL_NAME, PluginConfig,
+    PluginProcessSupervisor, PluginSecurityMode, ResumeSignal, SupervisorConfig,
 };
 use flektor_host::plugin_manager::{
     ConsentDisclosure, ConsentPlatform, InstalledPlugin, PluginArtifactLane, PluginConsent,
@@ -21,6 +21,7 @@ use std::time::{Duration, Instant};
 use tokio::time::sleep;
 use uuid::Uuid;
 
+use crate::commands::plugin_author::PluginAuthorCommand;
 use crate::context::{ResolvedContext, TargetKind};
 use crate::operations::OperationError;
 use crate::plugin_registry::PluginRegistryTransport;
@@ -32,6 +33,9 @@ pub enum PluginCommand {
     Inspect(PluginInspectArgs),
     Install(PluginInstallArgs),
     Run(PluginRunArgs),
+    /// Commands that need no context
+    #[command(flatten)]
+    Author(PluginAuthorCommand),
 }
 
 #[derive(Clone, Debug, Args)]
@@ -74,6 +78,7 @@ pub async fn execute(
         PluginCommand::Inspect(args) => inspect(&args.package_path),
         PluginCommand::Install(args) => install(context, args),
         PluginCommand::Run(args) => run(context, args).await,
+        PluginCommand::Author(command) => command.execute().await,
     }
 }
 
@@ -367,8 +372,50 @@ async fn run(_context: &ResolvedContext, args: PluginRunArgs) -> Result<Value, O
         .ok_or_else(|| {
             OperationError::Message("plugin manifest has no executable digest".into())
         })?;
+    let operator = args
+        .operator
+        .or_else(|| manifest.operators.first().map(|item| item.kind.clone()))
+        .ok_or_else(|| OperationError::Message("plugin package has no operators".into()))?;
+    let input = serde_json::from_str(args.input.as_deref().unwrap_or("{}")).map_err(|_error| {
+        OperationError::Message(format!(
+            "plugin smoke input is not valid JSON: {error}",
+            error = "<redacted>"
+        ))
+    })?;
+    let session = run_sidecar(
+        &manifest,
+        executable,
+        executable_digest,
+        &[(operator.clone(), input)],
+    )
+    .await?;
+    Ok(json!({
+        "packageId": manifest.package_id,
+        "version": manifest.version,
+        "operator": operator,
+        "health": session.health,
+        "descriptorsSha256": session.descriptors_sha256,
+        "response": session.responses.first(),
+    }))
+}
+
+/// What one supervised sidecar process returned for a list of calls.
+pub(super) struct SidecarSession {
+    pub(super) descriptors_sha256: String,
+    pub(super) responses: Vec<ExecuteNodeResponse>,
+    health: HealthCheckResponse,
+}
+
+/// Starts the sidecar, sends the calls in order, and stops it, also after a failure.
+pub(super) async fn run_sidecar(
+    manifest: &PluginPackageManifest,
+    executable: PathBuf,
+    executable_digest: String,
+    calls: &[(String, Value)],
+) -> Result<SidecarSession, OperationError> {
     let endpoint = available_plugin_endpoint()?;
-    let plugin_id = format!("{}-smoke", manifest.package_id);
+    // Describe returns this id as the package id, so both must be equal.
+    let plugin_id = manifest.package_id.clone();
     let mut plugin = PluginConfig::new(plugin_id.clone(), executable.clone());
     plugin.protocol = PROTOCOL_NAME.into();
     plugin.sha256 = Some(executable_digest);
@@ -377,6 +424,10 @@ async fn run(_context: &ResolvedContext, args: PluginRunArgs) -> Result<Value, O
         .iter()
         .flat_map(|operator| operator.required_ports.iter().cloned())
         .collect();
+    // The Host sets this only for verified installs. Without it the process reports version 1.0.0.
+    plugin
+        .environment
+        .insert("FLEKTOR_PLUGIN_VERSION".into(), manifest.version.clone());
     plugin.endpoint = Some(endpoint.clone());
     plugin.execution_mode = ExtensionExecutionMode::Grpc;
     let config = SupervisorConfig {
@@ -395,7 +446,7 @@ async fn run(_context: &ResolvedContext, args: PluginRunArgs) -> Result<Value, O
         .start()
         .await
         .map_err(|error| OperationError::Message(error.to_string()))?;
-    let result = smoke_run(&supervisor, &plugin_id, &endpoint, &manifest, &args).await;
+    let result = call_sidecar(&supervisor, &plugin_id, &endpoint, manifest, calls).await;
     let stopped = supervisor
         .stop(Duration::from_secs(5))
         .await
@@ -412,13 +463,13 @@ async fn run(_context: &ResolvedContext, args: PluginRunArgs) -> Result<Value, O
     }
 }
 
-async fn smoke_run(
+async fn call_sidecar(
     supervisor: &PluginProcessSupervisor,
     plugin_id: &str,
     endpoint: &str,
     manifest: &PluginPackageManifest,
-    args: &PluginRunArgs,
-) -> Result<Value, OperationError> {
+    calls: &[(String, Value)],
+) -> Result<SidecarSession, OperationError> {
     let token = supervisor.launch_token(plugin_id).await.ok_or_else(|| {
         OperationError::Message("plugin host did not expose a launch token".into())
     })?;
@@ -468,58 +519,47 @@ async fn smoke_run(
             "<redacted>"
         )));
     }
-    let operator = args
-        .operator
-        .clone()
-        .or_else(|| manifest.operators.first().map(|item| item.kind.clone()))
-        .ok_or_else(|| OperationError::Message("plugin package has no operators".into()))?;
-    let input = args.input.as_deref().unwrap_or("{}");
-    let input: Value = serde_json::from_str(input).map_err(|_error| {
-        OperationError::Message(format!(
-            "plugin smoke input is not valid JSON: {error}",
-            error = "<redacted>"
-        ))
-    })?;
-    let response = supervisor
-        .execute(
-            plugin_id,
-            &transport,
-            ExecuteNodeRequest {
-                execution_id: "flektorctl-plugin-smoke".into(),
-                invocation_id: Uuid::new_v4().to_string(),
-                invocation_token: String::new(),
-                node_id: "plugin-smoke".into(),
-                extension_id: manifest.package_id.clone(),
-                extension_version: manifest.version.clone(),
-                attempt: 1,
-                deadline_ms: 30_000,
-                idempotency_key: Uuid::new_v4().to_string(),
-                hermetic: false,
-                egress_policy_json: Vec::new(),
-                resolved_input: serde_json::to_vec(&input)
-                    .map_err(|error| OperationError::Message(error.to_string()))?,
-                extension_state: b"{}".to_vec(),
-                resume_signal: ResumeSignal::default(),
-                capabilities: Vec::new(),
-                redacted_context: b"{}".to_vec(),
-                secret_handles: Vec::new(),
-                operator_kind: operator.clone(),
-                schema_version: 1,
-                traceparent: String::new(),
-                tracestate: String::new(),
-                baggage: String::new(),
-            },
-        )
-        .await
-        .map_err(|error| OperationError::Message(error.to_string()))?;
-    Ok(json!({
-        "packageId": manifest.package_id,
-        "version": manifest.version,
-        "operator": operator,
-        "health": health,
-        "descriptorsSha256": described.descriptors_sha256,
-        "response": response,
-    }))
+    let mut responses = Vec::with_capacity(calls.len());
+    for (operator, input) in calls {
+        let response = supervisor
+            .execute(
+                plugin_id,
+                &transport,
+                ExecuteNodeRequest {
+                    execution_id: "flektorctl-plugin-smoke".into(),
+                    invocation_id: Uuid::new_v4().to_string(),
+                    invocation_token: String::new(),
+                    node_id: "plugin-smoke".into(),
+                    extension_id: manifest.package_id.clone(),
+                    extension_version: manifest.version.clone(),
+                    attempt: 1,
+                    deadline_ms: 30_000,
+                    idempotency_key: Uuid::new_v4().to_string(),
+                    hermetic: false,
+                    egress_policy_json: Vec::new(),
+                    resolved_input: serde_json::to_vec(input)
+                        .map_err(|error| OperationError::Message(error.to_string()))?,
+                    extension_state: b"{}".to_vec(),
+                    resume_signal: ResumeSignal::default(),
+                    capabilities: Vec::new(),
+                    redacted_context: b"{}".to_vec(),
+                    secret_handles: Vec::new(),
+                    operator_kind: operator.clone(),
+                    schema_version: 1,
+                    traceparent: String::new(),
+                    tracestate: String::new(),
+                    baggage: String::new(),
+                },
+            )
+            .await
+            .map_err(|error| OperationError::Message(error.to_string()))?;
+        responses.push(response);
+    }
+    Ok(SidecarSession {
+        descriptors_sha256: described.descriptors_sha256,
+        responses,
+        health,
+    })
 }
 
 async fn connect_with_retry(
@@ -616,7 +656,7 @@ fn installed_summary(plugin: &InstalledPlugin) -> Value {
     })
 }
 
-fn manifest_summary(manifest: &PluginPackageManifest, path: &Path) -> Value {
+pub(super) fn manifest_summary(manifest: &PluginPackageManifest, path: &Path) -> Value {
     let digest = serde_json::to_vec(manifest)
         .map(|bytes| format!("sha256:{}", hex::encode(Sha256::digest(bytes))))
         .unwrap_or_else(|_| "sha256:invalid".into());
@@ -657,7 +697,7 @@ fn available_plugin_endpoint() -> Result<String, OperationError> {
     clippy::needless_pass_by_value,
     reason = "Error adapters are passed directly to map_err"
 )]
-fn plugin_error(error: PluginError) -> OperationError {
+pub(super) fn plugin_error(error: PluginError) -> OperationError {
     OperationError::Message(error.to_string())
 }
 

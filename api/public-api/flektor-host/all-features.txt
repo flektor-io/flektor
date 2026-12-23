@@ -12560,6 +12560,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::plugin_manager::C
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_manager::ComponentArtifactIdentity
 pub struct flektor_host::plugin_manager::ComponentBootstrap
 impl flektor_host::plugin_manager::ComponentBootstrap
+pub fn flektor_host::plugin_manager::ComponentBootstrap::host_target() -> core::result::Result<alloc::string::String, flektor_host::plugin_manager::PluginError>
 pub fn flektor_host::plugin_manager::ComponentBootstrap::prepare_components(&flektor_host::plugin_manager::ComponentBootstrapOptions) -> core::result::Result<alloc::vec::Vec<flektor_host::plugin_manager::PreparedComponent>, flektor_host::plugin_manager::PluginError>
 pub fn flektor_host::plugin_manager::ComponentBootstrap::prepare_components_until(&flektor_host::plugin_manager::ComponentBootstrapOptions, std::time::Instant) -> core::result::Result<alloc::vec::Vec<flektor_host::plugin_manager::PreparedComponent>, flektor_host::plugin_manager::PluginError>
 impl core::marker::Freeze for flektor_host::plugin_manager::ComponentBootstrap
@@ -13512,6 +13513,7 @@ pub flektor_host::plugin_manager::PluginPackageManifest::schema: alloc::string::
 pub flektor_host::plugin_manager::PluginPackageManifest::target_triple: alloc::string::String
 pub flektor_host::plugin_manager::PluginPackageManifest::version: alloc::string::String
 impl flektor_host::plugin_manager::PluginPackageManifest
+pub fn flektor_host::plugin_manager::PluginPackageManifest::encode_tar_zst(&self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::vec::Vec<u8>>) -> core::result::Result<alloc::vec::Vec<u8>, flektor_host::plugin_manager::PluginError>
 pub fn flektor_host::plugin_manager::PluginPackageManifest::native_from_executable(flektor_host::plugin_manager::NativePluginPackageInput) -> core::result::Result<(Self, alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::vec::Vec<u8>>), flektor_host::plugin_manager::PluginError>
 pub fn flektor_host::plugin_manager::PluginPackageManifest::permissions_hash(&self) -> core::result::Result<alloc::string::String, flektor_host::plugin_manager::PluginError>
 pub fn flektor_host::plugin_manager::PluginPackageManifest::validate(&self) -> core::result::Result<(), flektor_host::plugin_manager::PluginError>

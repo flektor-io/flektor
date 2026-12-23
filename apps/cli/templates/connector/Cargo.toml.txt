@@ -1,0 +1,14 @@
+[package]
+name = "@PACKAGE_ID@"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+flektor-host = { version = "@SDK_VERSION@", default-features = false, features = ["plugin-host"] }
+flektor-sdk = { version = "@SDK_VERSION@", default-features = false, features = ["json-schema-derive"] }
+schemars = { version = "1.2.3", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt"] }

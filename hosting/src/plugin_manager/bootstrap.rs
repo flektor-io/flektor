@@ -749,7 +749,12 @@ impl ComponentBootstrap {
             .join("component-consent")
     }
 
-    fn host_target() -> Result<String, PluginError> {
+    /// Returns the target triple of native packages that this process can start.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PluginError::Invalid`] when native packages do not support this platform.
+    pub fn host_target() -> Result<String, PluginError> {
         let target = match (EnvConstsARCH, EnvConstsOS) {
             ("x86_64", "linux") if cfg!(target_env = "musl") => "x86_64-unknown-linux-musl",
             ("aarch64", "linux") if cfg!(target_env = "musl") => "aarch64-unknown-linux-musl",

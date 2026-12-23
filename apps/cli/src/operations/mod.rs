@@ -1379,6 +1379,9 @@ pub enum OperationError {
     ComponentInvalid,
     #[error("JSONPath did not match a value")]
     JsonPathNotFound,
+    /// The author's own package failed its checks. The report is JSON without input values.
+    #[error("{report}")]
+    PluginChecks { report: Value },
 }
 
 impl OperationError {
@@ -1392,7 +1395,8 @@ impl OperationError {
             | Self::ComponentInvalid
             | Self::InvalidWorkflowDigest
             | Self::DecisionTableCoverage { .. }
-            | Self::JsonPathNotFound => CliExitCode::Usage,
+            | Self::JsonPathNotFound
+            | Self::PluginChecks { .. } => CliExitCode::Usage,
             Self::ComponentUnavailable => CliExitCode::Unavailable,
             Self::ComponentTrust => CliExitCode::Conflict,
             Self::HostRpc { failure } => failure.exit_code(failure.is_mutation()),
@@ -1441,6 +1445,17 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
     } = cli.command.clone()
     {
         let output = workflow::validate_decision_table_asset(&asset_file)?;
+        return output::render(
+            OutputPayload::Value(output).with_command(output_command_name(&cli.command)),
+            &cli.output,
+            color,
+        );
+    }
+    if let CliCommand::Plugin {
+        command: PluginCommand::Author(command),
+    } = cli.command.clone()
+    {
+        let output = command.execute().await?;
         return output::render(
             OutputPayload::Value(output).with_command(output_command_name(&cli.command)),
             &cli.output,
@@ -2386,6 +2401,7 @@ fn output_command_name(command: &CliCommand) -> &'static str {
             PluginCommand::Inspect(_) => "plugin inspect",
             PluginCommand::Install(_) => "plugin install",
             PluginCommand::Run(_) => "plugin run",
+            PluginCommand::Author(command) => command.name(),
         },
         CliCommand::Components { command } => match command {
             ComponentCommand::Prepare(_) => "components prepare",

@@ -386,7 +386,11 @@ Commands:
   inspect
   install
   run
-  help     Print this message or the help of the given subcommand(s)
+  init      Create a connector project in a new directory
+  test      Run the project fixtures against the built executable
+  validate  Check the identity, descriptors, and permissions of the built executable
+  package   Write a local, unsigned package archive
+  help      Print this message or the help of the given subcommand(s)
 
 Options:
       --organization <ORGANIZATION>  Organization scope
@@ -448,6 +452,76 @@ Arguments:
 Options:
       --operator <OPERATOR>
       --input <INPUT>
+      --organization <ORGANIZATION>  Organization scope
+      --output <OUTPUT>              [default: name]
+  -h, --help                         Print help
+```
+
+## `flektorctl plugin init`
+
+```text
+Create a connector project in a new directory
+
+Usage: flektorctl plugin init [OPTIONS] <DIRECTORY>
+
+Arguments:
+  <DIRECTORY>  Directory to create. It must not exist or must be empty
+
+Options:
+      --package-id <PACKAGE_ID>      Package identity in lowercase letters, digits, and hyphens [default: the directory name]
+      --sdk-source <CHECKOUT>        Flektor source checkout that supplies packages that are not in a registry
+      --organization <ORGANIZATION>  Organization scope
+      --output <OUTPUT>              [default: name]
+  -h, --help                         Print help
+```
+
+## `flektorctl plugin test`
+
+```text
+Run the project fixtures against the built executable
+
+Usage: flektorctl plugin test [OPTIONS] <DIRECTORY>
+
+Arguments:
+  <DIRECTORY>  Project directory that contains flektor-plugin.json
+
+Options:
+      --executable <EXECUTABLE>      Built executable [default: the release build in the project target directory]
+      --organization <ORGANIZATION>  Organization scope
+      --output <OUTPUT>              [default: name]
+  -h, --help                         Print help
+```
+
+## `flektorctl plugin validate`
+
+```text
+Check the identity, descriptors, and permissions of the built executable
+
+Usage: flektorctl plugin validate [OPTIONS] <DIRECTORY>
+
+Arguments:
+  <DIRECTORY>  Project directory that contains flektor-plugin.json
+
+Options:
+      --executable <EXECUTABLE>      Built executable [default: the release build in the project target directory]
+      --organization <ORGANIZATION>  Organization scope
+      --output <OUTPUT>              [default: name]
+  -h, --help                         Print help
+```
+
+## `flektorctl plugin package`
+
+```text
+Write a local, unsigned package archive
+
+Usage: flektorctl plugin package [OPTIONS] --out <DIRECTORY> <DIRECTORY>
+
+Arguments:
+  <DIRECTORY>  Project directory that contains flektor-plugin.json
+
+Options:
+      --executable <EXECUTABLE>      Built executable [default: the release build in the project target directory]
+      --out <DIRECTORY>              Directory for the archive
       --organization <ORGANIZATION>  Organization scope
       --output <OUTPUT>              [default: name]
   -h, --help                         Print help

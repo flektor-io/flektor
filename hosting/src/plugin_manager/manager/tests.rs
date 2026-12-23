@@ -1739,6 +1739,32 @@ fn native_manifest_builder_hashes_the_compiled_executable_and_lane() {
 }
 
 #[test]
+fn an_encoded_archive_is_reproducible_and_readable_by_the_installer() {
+    // Arrange
+    let files = BTreeMap::from([("bin/operator".into(), b"operator".to_vec())]);
+    let manifest = manifest("acme-http", &files);
+    let changed = BTreeMap::from([("bin/operator".into(), b"changed".to_vec())]);
+
+    // Act
+    let archive = manifest.encode_tar_zst(&files).expect("encode package");
+    let repeated = manifest.encode_tar_zst(&files).expect("encode package");
+    let inspected = PluginInstaller::new(PathPathBuf::new())
+        .inspect_tar_zst(&archive)
+        .expect("inspect package");
+
+    // Assert
+    assert_eq!(archive, repeated);
+    assert_eq!(inspected.package_id, "acme-http");
+    assert_eq!(inspected.files, manifest.files);
+    for files in [changed, BTreeMap::new()] {
+        assert!(matches!(
+            manifest.encode_tar_zst(&files),
+            Err(PluginError::Invalid(_))
+        ));
+    }
+}
+
+#[test]
 fn package_manifest_accepts_catalog_owned_namespace_entries() {
     // Arrange
     let files = BTreeMap::from([("bin/operator".into(), b"operator".to_vec())]);

@@ -15,6 +15,8 @@ use std::sync::OnceLock as SyncOnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 #[cfg(unix)]
 use tokio::process::Command as ProcessCommand;
+#[cfg(windows)]
+use tokio::process::Command as TokioCommand;
 use tokio::task::yield_now as TaskYieldNow;
 use tokio::time::timeout as TimeTimeout;
 
@@ -33,6 +35,8 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio::sync::Notify;
 
+#[cfg(windows)]
+use super::inherit_system_root;
 use super::{
     DescribeRequest, DescribeResponse, HandshakeRequest, HandshakeResponse, HealthCheckRequest,
     HealthCheckResponse, PROTOCOL_NAME, ProtocolError, ResolveSecretRequest, ResolveSecretResponse,
@@ -2701,4 +2705,23 @@ fn preparation_stages_exactly_the_verified_bytes() {
     fs::remove_dir_all(prepared.working_directory).expect("cleanup staging");
     fs::remove_dir_all(source_root).expect("source cleanup");
     fs::remove_dir_all(staging_root).expect("staging cleanup");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_sidecar_with_a_cleared_environment_keeps_the_windows_directory() {
+    // Arrange
+    let mut command = TokioCommand::new("sidecar");
+    command.env_clear();
+
+    // Act
+    inherit_system_root(&mut command);
+    let inherited = command
+        .as_std()
+        .get_envs()
+        .map(|(name, value)| (name.to_owned(), value.is_some()))
+        .collect::<Vec<_>>();
+
+    // Assert
+    assert_eq!(inherited, [("SystemRoot".into(), true)]);
 }
