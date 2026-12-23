@@ -1,6 +1,6 @@
 # RFC PERF-00 · Performance review and experiment plan for Flektor
 
-**In progress · Cross-component review · Source baseline `f7cc41135f87f3d1367f338f17684fb0dcea6b2e`**
+**Completed · Each companion RFC has a recorded result · Cross-component review · Source baseline `f7cc41135f87f3d1367f338f17684fb0dcea6b2e`**
 
 ## Decision requested
 
@@ -86,6 +86,9 @@ Use the [repository validation lanes](../../scripts/README.md) and the existing
 A microbenchmark alone cannot establish a public Host improvement.
 
 ## Current implementation record
+
+The program ended on 2026-12-23. RFC 01 to 12 each have an implementation, or a measurement that led to
+no change. RFC 11 still needs production depth telemetry before it can be reviewed again.
 
 - [PERF-01](RFC-PERF-01-registered-start.md): registered graph start now moves the registration
   and document through the Host and Runtime paths; the measured latency does not change.

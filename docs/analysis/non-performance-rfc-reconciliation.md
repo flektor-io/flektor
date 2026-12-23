@@ -1,6 +1,7 @@
 # Non-performance RFC reconciliation
 
-Baseline: `22984b2` on 2026-12-22. This is an in-progress source audit, not release or CI evidence.
+Baseline: `22984b2` on 2026-12-22. The audit ended on 2026-12-23. Each RFC has an implementation record with
+the checks that ran. This page is not release or CI evidence.
 The scope is the 25 proposals in the [product roadmap](../RFC/RFC-product-roadmap.md), the 35 in
 the [open source and release roadmap](../RFC/RFC-release-roadmap.md), and CQ-2 through CQ-4.
 Dependencies and first tasks for every roadmap proposal are indexed in those roadmaps. An RFC is
@@ -83,7 +84,10 @@ implemented; the first task and acceptance criteria still need independent verif
 | [REL-14](../RFC/RFC-REL-14-oci.md) | The server image starts and runs an order without a network. The TypeScript image no longer removes the native part of a dependency. | A Bun service image, a rebuilt TypeScript image, and any cluster or durable recovery claim. | REL-09 |
 | [REL-15](../RFC/RFC-REL-15-npm-identity.md) | The publish job uses short-lived identity, verifies the validated digests, and skips identical versions. The npm account and its bindings were not inspected. | The owner's npm organization, publisher bindings, and recovery. | REL-02, OSS-13, OSS-14 |
 
-The 29 proposals above still need implementation and acceptance evidence reconciled against current source.
-Their status remains unverified; use their linked acceptance criteria and direct inputs in the two
-roadmaps for the next audits. The current low disk space blocks build-backed evidence, and the local
-Docker service is unavailable. Neither condition proves that a capability is unsupported.
+Every proposal above has a record. "Pending work" names what is missing and, if one person must act, who.
+Three conditions apply to all rows:
+
+- No workflow has run in the public repository. Evidence that a record defers to CI is pending until a pull
+  request to `main` starts the workflows.
+- The checks ran on Windows x64 and Linux x64. No macOS or arm64 computer was available.
+- `STORAGE-01` to `STORAGE-04` and `PERF-28` were added during this audit. They stay proposed.
