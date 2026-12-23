@@ -5,7 +5,7 @@ use crate::domain::deployment::RolloutDecision;
 use crate::domain::entity::{EntityRegistrationDecision, EntityRegistryRecord};
 use crate::domain::error::CoreError;
 use crate::domain::state::{
-    ExecutionView, Incident, NodeClaim, PendingGate, RetentionMarks, SafePoint, StateKeys,
+    ExecutionView, Incident, NodeClaim, PendingGate, RetentionMarks, SafePoint, StateMapExt,
 };
 use crate::domain::workflow::{
     RegistrationDecision, SourceBindingRecord, SourceBindingRef, SourceBindingStatus,
@@ -455,7 +455,7 @@ pub trait ExecutionJournalStore: Send + Sync {
         let Some(view) = self.load(context, execution).await? else {
             return Ok(Vec::new());
         };
-        let subscriptions = StateKeys::subscriptions(view.state.get("subscriptions"));
+        let subscriptions = view.state.subscriptions();
         Ok(subscriptions
             .entries()
             .iter()
@@ -573,7 +573,7 @@ pub trait ExecutionJournalStore: Send + Sync {
         Ok(self
             .load(context, execution)
             .await?
-            .and_then(|view| StateKeys::pending_gate(view.state.get("pending_gate"))))
+            .and_then(|view| view.state.pending_gate()))
     }
 }
 

@@ -9,9 +9,7 @@ use thiserror::Error;
 
 use crate::domain::context::{DefinitionHash, ExecutionRef, ProductScope};
 use crate::domain::node::SubscriptionKind;
-use crate::domain::state::{
-    ExecutionPins, ExecutionView, NodeClaim, STATE_SUBSCRIPTIONS, StateKeys,
-};
+use crate::domain::state::{ExecutionPins, ExecutionView, NodeClaim, StateMapExt};
 use crate::domain::workflow::{
     DefinitionLifecycle, DocumentHash, ExecutionBinding, ExecutionProgramRef, NodeStatus,
     WorkflowDocument, WorkflowProgram, WorkflowRegistration,
@@ -779,7 +777,7 @@ impl<'ctx> MigrationPlanBuildContext<'ctx> {
             migration_map,
             ..
         } = input;
-        let subscriptions = StateKeys::subscriptions(view.state.get(STATE_SUBSCRIPTIONS));
+        let subscriptions = view.state.subscriptions();
         for subscription in subscriptions
             .entries()
             .iter()

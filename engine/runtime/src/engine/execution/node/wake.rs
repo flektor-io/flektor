@@ -8,7 +8,7 @@ use crate::domain::expressions::DEFAULT_MAX_FUNCTION_ROUNDS;
 use crate::domain::node::{Operation, SubscriptionState, Subscriptions, WakeReason};
 use crate::domain::state::{
     CancelPolicy, ControlFailure, ExecutionView, ExpirePolicy, ExtensionWakePayload, Job, JobKind,
-    NodeState, RejectPolicy, STATE_CLAIMS, STATE_SUBSCRIPTIONS, SagaOp, SagaStack, StateKeys,
+    NodeState, NodeStatesExt, RejectPolicy, STATE_CLAIMS, SagaOp, SagaStack, StateMapExt,
     TimelineEntry, WakePayload,
 };
 use crate::domain::utils::JsonMap;
@@ -480,7 +480,7 @@ impl Engine {
             }
         }
         let mut ready = transition.ready;
-        let mut saga_stack = StateKeys::saga_stack(current.state.get("saga"));
+        let mut saga_stack = current.state.saga_stack();
         if let Some(PostGateRejection::Skip { step }) = &rejection {
             saga_stack.discard(step);
         }
@@ -526,7 +526,7 @@ impl Engine {
         for (name, invocation_id) in &ready_pending {
             pending.insert(name.clone(), invocation_id.clone());
         }
-        let mut subscriptions = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+        let mut subscriptions = current.state.subscriptions();
         let settled = subscriptions
             .settle(&job.node.id, SubscriptionState::Resolved)
             .map(|entry| entry.registration);
@@ -609,7 +609,7 @@ impl Engine {
             finished_at,
             current.timeline.next_scheduling_batch_index(),
         );
-        final_snapshot.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
+        final_snapshot.state = current.state.with_statuses(&statuses).into();
         final_snapshot.apply_node_statuses(&statuses);
         final_snapshot.state.insert(
             "saga".into(),
@@ -743,7 +743,7 @@ impl Engine {
                             field: "now".into(),
                         }
                     })?;
-                    let statuses = StateKeys::status_map(&current.nodes);
+                    let statuses = current.nodes.status_map();
                     if statuses.get(job.node.id.as_ref()) != Some(&NodeStatus::Waiting) {
                         return Ok(TxnOutcome::Noop {
                             snapshot: Box::new(current),
@@ -753,15 +753,13 @@ impl Engine {
                     let mut next_statuses = statuses;
                     next_statuses.insert(job.node.id.to_string(), NodeStatus::Running);
                     let mut next = current.clone();
-                    next.state =
-                        StateKeys::state_map_preserving(&current.state, &next_statuses).into();
+                    next.state = current.state.with_statuses(&next_statuses).into();
                     next.apply_node_statuses(&next_statuses);
                     next.state.insert(
                         STATE_CLAIMS.into(),
                         current.claims_without(&job.invocation_id),
                     );
-                    let mut subscriptions =
-                        StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subscriptions = current.state.subscriptions();
                     let registration = subscriptions
                         .active_for(&job.node.id)
                         .map(|entry| entry.registration.clone());

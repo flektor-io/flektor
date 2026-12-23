@@ -9,9 +9,8 @@ use crate::engine::core::{RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::lifecycle::start::put_control_lifecycle_keys;
 use crate::engine::{
     CoreError, Engine, EventKind, ExecutionRef, ExecutionView, Job, JobKind, JsonMap, JsonOps,
-    NORMALIZED_SCHEMA_VERSION, NodeContext, STATE_CLAIMS, STATE_SAGA, STATE_SUBSCRIPTIONS,
-    StateKeys, TimelineEntry, TxnMutation, TxnOutcome, Value, WakePayload, WorkflowStatus,
-    WriteMode, put_subscriptions,
+    NORMALIZED_SCHEMA_VERSION, NodeContext, STATE_CLAIMS, STATE_SAGA, StateMapExt, TimelineEntry,
+    TxnMutation, TxnOutcome, Value, WakePayload, WorkflowStatus, WriteMode, put_subscriptions,
 };
 use crate::kernel::saga;
 use std::slice::from_ref as SliceFromRef;
@@ -66,7 +65,7 @@ impl Engine {
                             field: "now".into(),
                         }
                     })?;
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     let waits: Vec<Value> = subs
                         .cancel_all()
                         .into_iter()
@@ -121,7 +120,7 @@ impl Engine {
                         }
                     }
                     let mut compensation_started = false;
-                    let mut saga_stack = StateKeys::saga_stack(current.state.get(STATE_SAGA));
+                    let mut saga_stack = current.state.saga_stack();
                     if status == WorkflowStatus::Cancelled
                         && let Some(node) = saga_stack.next_pending().map(|step| step.node.clone())
                         && let Some(scheduled) = planner.schedule_compensation(&node)
@@ -149,8 +148,7 @@ impl Engine {
                             next.pending_invocations.insert(name, invocation_id);
                         }
                         let statuses = planner.statuses();
-                        next.state =
-                            StateKeys::state_map_preserving(&current.state, &statuses).into();
+                        next.state = current.state.with_statuses(&statuses).into();
                         next.apply_node_statuses(&statuses);
                         next.state.insert(
                             STATE_SAGA.into(),
@@ -176,8 +174,7 @@ impl Engine {
                     }
                     if !compensation_started && !try_cleanup_started {
                         let statuses = planner.statuses();
-                        next.state =
-                            StateKeys::state_map_preserving(&current.state, &statuses).into();
+                        next.state = current.state.with_statuses(&statuses).into();
                         next.apply_node_statuses(&statuses);
                         next.state.insert(
                             STATE_SAGA.into(),
@@ -187,8 +184,7 @@ impl Engine {
                             self.apply_control_terminal(&current, &mut next, status, &reason, now)?;
                     } else if try_cleanup_started && !compensation_started {
                         let statuses = planner.statuses();
-                        next.state =
-                            StateKeys::state_map_preserving(&current.state, &statuses).into();
+                        next.state = current.state.with_statuses(&statuses).into();
                         next.apply_node_statuses(&statuses);
                         put_control_lifecycle_keys(&mut next.state, status, &reason);
                         next.status = WorkflowStatus::Compensating;
@@ -477,7 +473,7 @@ impl Engine {
                 for (name, invocation_id) in &ready_pending {
                     pending.insert(name.clone(), invocation_id.clone());
                 }
-                let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                let mut subs = current.state.subscriptions();
                 let now =
                     current
                         .metadata
@@ -540,7 +536,7 @@ impl Engine {
                     now,
                     current.timeline.next_scheduling_batch_index(),
                 );
-                next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
+                next.state = current.state.with_statuses(&statuses).into();
                 next.apply_node_statuses(&statuses);
                 put_subscriptions(&mut next.state, &subs);
                 next.control.pause_requested = false;

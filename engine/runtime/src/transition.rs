@@ -13,7 +13,7 @@ use crate::domain::node::VariablePatch;
 use crate::domain::state::StateMutation;
 use crate::domain::state::{
     AttemptRecord, ExecutionView, Job, STATE_HISTORY_LIMIT_WARNING,
-    STATE_LIFECYCLE_TERMINAL_STATUS, STATE_SUBSCRIPTIONS, SagaOp, StateKeys,
+    STATE_LIFECYCLE_TERMINAL_STATUS, SagaOp, StateMapExt,
 };
 use crate::domain::state::{ExpressionFunctionMemoEntry, FencingToken};
 use crate::domain::utils::JsonMap;
@@ -297,9 +297,7 @@ fn projected_timeline_append_entries(
 }
 
 fn terminal_timeline_entries(current: &ExecutionView, pure: &PureTransition) -> usize {
-    if !pure.status.is_terminal()
-        || StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS)).active_count() > 0
-    {
+    if !pure.status.is_terminal() || current.state.subscriptions().active_count() > 0 {
         return 0;
     }
 
@@ -382,7 +380,7 @@ mod tests {
     use crate::domain::extension::{Command, CommandMessage, WorkflowExtensionJournalPatch};
     use crate::domain::node::{ExtensionStatePatch, ExtensionStatePatches};
     use crate::domain::state::{
-        FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot, StateKeys, Timeline,
+        FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot, Timeline,
     };
 
     use crate::transition::{Arc, BTreeMap, ExecutionView, JsonMap, TransitionDelta};
@@ -491,7 +489,8 @@ mod tests {
                 ..ExtensionStatePatch::default()
             },
         )]);
-        StateKeys::apply_extension_state_patches(&mut after, &patches)
+        after
+            .apply_extension_state_patches(&patches)
             .expect("workflow journal append applies");
         after.revision += 1;
         after.timeline_mut().push(TimelineEntry::default());

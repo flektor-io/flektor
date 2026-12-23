@@ -13,9 +13,9 @@ use crate::domain::state::{JobNodeRef, StepState};
 use crate::engine::core::{RuntimeJobExt, RuntimeViewExt};
 use crate::engine::{
     Arc, CoreError, DateTime, EventKind, EventSubscription, ExecutionView, Job, JobKind, JsonMap,
-    NORMALIZED_SCHEMA_VERSION, NodeContext, NodeDefinition, NodeStatus, RunOutcome, STATE_CLAIMS,
-    STATE_SUBSCRIPTIONS, StateKeys, SubscriptionKind, SubscriptionState, SuspendRequest,
-    TxnMutation, TxnOutcome, Utc, Value, WakePayload, WakeReason, WorkflowStatus, WriteMode,
+    NORMALIZED_SCHEMA_VERSION, NodeContext, NodeDefinition, NodeStatesExt, NodeStatus, RunOutcome,
+    STATE_CLAIMS, StateMapExt, SubscriptionKind, SubscriptionState, SuspendRequest, TxnMutation,
+    TxnOutcome, Utc, Value, WakePayload, WakeReason, WorkflowStatus, WriteMode,
 };
 use crate::engine::{Engine, node_exec, put_subscriptions, subscription_from};
 
@@ -146,9 +146,9 @@ impl Engine {
                         }
                     })?;
                     let mut next = current.clone();
-                    let mut statuses = StateKeys::status_map(&current.nodes);
+                    let mut statuses = current.nodes.status_map();
                     statuses.insert(parent_node.clone(), NodeStatus::Waiting);
-                    next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
+                    next.state = current.state.with_statuses(&statuses).into();
                     next.apply_node_statuses(&statuses);
                     next.state.insert(
                         STATE_CLAIMS.into(),
@@ -176,7 +176,7 @@ impl Engine {
                         "controlId": control_id,
                         "registrationKey": job.registration_key(),
                     });
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     subs.register(EventSubscription {
                         node: parent_node.clone(),
                         invocation_id: parent_invocation.to_string(),
@@ -881,7 +881,7 @@ impl Engine {
                     {
                         return Ok(TxnOutcome::noop(current, ()));
                     }
-                    let saga = StateKeys::saga_stack(current.state.get("saga"));
+                    let saga = current.state.saga_stack();
                     if saga.steps().iter().any(|step| {
                         matches!(step.state, StepState::Pending | StepState::Compensating)
                     }) {
@@ -1023,7 +1023,7 @@ impl Engine {
                         }
                     })?;
                     let mut next = current.clone();
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     subs.register(subscription_from(&waiting_job, &registration, now));
                     put_subscriptions(&mut next.state, &subs);
                     next.control.try_runs.insert(wake.control_id.clone(), state);
@@ -1064,7 +1064,7 @@ impl Engine {
                         });
                     }
                     let mut next = current.clone();
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     let settled = subs.settle(&wake.parent_node, SubscriptionState::Resolved);
                     put_subscriptions(&mut next.state, &subs);
                     match wake.phase {

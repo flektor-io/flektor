@@ -4,8 +4,7 @@ use crate::domain::context::{NodeContext, TransitionId};
 use crate::domain::error::CoreError;
 use crate::domain::node::SubscriptionState;
 use crate::domain::state::{
-    ExecutionView, Job, JobKind, NodeState, STATE_CLAIMS, STATE_SUBSCRIPTIONS, StateKeys,
-    TimelineEntry,
+    ExecutionView, Job, JobKind, NodeState, NodeStatesExt, STATE_CLAIMS, StateMapExt, TimelineEntry,
 };
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{EventKind, NodeStatus, SuspensionCause, WorkflowStatus};
@@ -46,7 +45,7 @@ impl Engine {
                             field: "now".into(),
                         }
                     })?;
-                    let statuses = StateKeys::status_map(&current.nodes);
+                    let statuses = current.nodes.status_map();
                     if statuses.get(job.node.id.as_ref()) != Some(&NodeStatus::Waiting) {
                         return Ok(TxnOutcome::Noop {
                             snapshot: Box::new(current),
@@ -57,14 +56,13 @@ impl Engine {
                     next_statuses.insert(job.node.id.to_string(), NodeStatus::Running);
                     let mut next = current.clone();
                     next.metadata.now = Some(transition_now);
-                    next.state =
-                        StateKeys::state_map_preserving(&current.state, &next_statuses).into();
+                    next.state = current.state.with_statuses(&next_statuses).into();
                     next.apply_node_statuses(&next_statuses);
                     next.state.insert(
                         STATE_CLAIMS.into(),
                         current.claims_without(&job.invocation_id),
                     );
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     let registration = subs
                         .active_for(&job.node.id)
                         .map(|entry| entry.registration.clone());
@@ -190,7 +188,7 @@ impl Engine {
                         .materialize_owned_view_outputs(context, current)
                         .await?;
                     let transition_now = context.now();
-                    let statuses = StateKeys::status_map(&current.nodes);
+                    let statuses = current.nodes.status_map();
                     if statuses.get(job.node.id.as_ref()) != Some(&NodeStatus::Waiting) {
                         return Ok(TxnOutcome::Noop {
                             snapshot: Box::new(current),
@@ -201,14 +199,13 @@ impl Engine {
                     next_statuses.insert(job.node.id.to_string(), NodeStatus::Running);
                     let mut next = current.clone();
                     next.metadata.now = Some(transition_now);
-                    next.state =
-                        StateKeys::state_map_preserving(&current.state, &next_statuses).into();
+                    next.state = current.state.with_statuses(&next_statuses).into();
                     next.apply_node_statuses(&next_statuses);
                     next.state.insert(
                         STATE_CLAIMS.into(),
                         current.claims_without(&job.invocation_id),
                     );
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     let registration = subs
                         .active_for(&job.node.id)
                         .map(|entry| entry.registration.clone());

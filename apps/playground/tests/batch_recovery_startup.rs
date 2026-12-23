@@ -21,7 +21,7 @@ use flektor_contracts::domain::context::{ExecutionContext, NodeContext};
 use flektor_contracts::domain::{
     context::{ExecutionRef, Principal, PrincipalKind, ProductScope},
     error::{CoreError, FlektorError},
-    state::{Job, StateKeys},
+    state::{Job, StateMapExt},
     utils::Version,
     workflow::{
         DefinitionArtifact, DefinitionLifecycle, DefinitionProvenance, MIGRATION_MAP_FORMAT,
@@ -555,7 +555,9 @@ async fn wait_for_node_status(
                         .get(node)
                         .is_some_and(|node| node.status == expected);
                     let wait_ready = expected != NodeStatus::Waiting
-                        || StateKeys::subscriptions(view.state.get("subscriptions"))
+                        || view
+                            .state
+                            .subscriptions()
                             .entries()
                             .iter()
                             .any(|subscription| {
@@ -591,7 +593,7 @@ async fn publish_migration_gate(
         .await
         .expect("read migration gate execution")
         .expect("migration gate execution exists");
-    let subscriptions = StateKeys::subscriptions(view.state.get("subscriptions"));
+    let subscriptions = view.state.subscriptions();
     let matching_wait = subscriptions.entries().iter().any(|subscription| {
         subscription.node == node
             && subscription.state.is_active()

@@ -11,7 +11,7 @@ use crate::domain::error::CoreError;
 use crate::domain::error::{FailureBehavior, NodeFailure};
 use crate::domain::node::VariablePatch;
 use crate::domain::state::JobKind;
-use crate::domain::state::StateKeys;
+use crate::domain::state::StateMapExt;
 use crate::domain::state::{
     AttemptRecord, ErrorAttribution, ErrorEvent, ExecutionView, Job, NodeState,
     STATE_HISTORY_LIMIT_WARNING, TimelineEntry,
@@ -108,7 +108,7 @@ impl CompletionOutcome {
             status = WorkflowStatus::Failed;
         }
 
-        let mut saga_stack = StateKeys::saga_stack(current.state.get("saga"));
+        let mut saga_stack = current.state.saga_stack();
         saga_stack.apply(&transition.saga_ops, self.finished_at);
         let (status, compensating) = advance_saga(
             &mut saga_stack,

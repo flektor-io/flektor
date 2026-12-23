@@ -12,7 +12,7 @@ use crate::domain::node::{
 };
 use crate::domain::state::{
     HumanScalarType, HumanTaskCompletion, HumanTaskSpec, STATE_LIFECYCLE_OUTCOME_STATUS,
-    STATE_LIFECYCLE_TERMINAL_ERROR, ScalarField, StateKeys,
+    STATE_LIFECYCLE_TERMINAL_ERROR, ScalarField, StateMapExt,
 };
 
 use crate::application::operators::BuiltinOperators;
@@ -1761,7 +1761,7 @@ async fn waking_a_waiting_node_records_the_payload_and_enqueues_a_wake_job() {
         .expect("wake");
 
     // Assert
-    let subscriptions = StateKeys::subscriptions(result.state.get(STATE_SUBSCRIPTIONS));
+    let subscriptions = result.state.subscriptions();
     let subscription = subscriptions.active_for("wait").expect("subscription");
     assert_eq!(subscription.state, SubscriptionState::Enqueued);
     assert_eq!(
@@ -1831,7 +1831,7 @@ async fn waking_a_paused_node_records_a_pending_wake_without_enqueuing() {
         .expect("paused wake");
 
     // Assert
-    let subscriptions = StateKeys::subscriptions(result.state.get(STATE_SUBSCRIPTIONS));
+    let subscriptions = result.state.subscriptions();
     let subscription = subscriptions.active_for("wait").expect("subscription");
     assert_eq!(subscription.state, SubscriptionState::Pending);
     assert!(subscription.requested_wake.is_some());
@@ -1873,7 +1873,7 @@ async fn resuming_a_wait_with_a_requested_wake_requeues_the_wake_job() {
     // Assert
     assert_eq!(resumed.status, WorkflowStatus::Running);
     assert_eq!(harness.queue.pending(), 1);
-    let subscriptions = StateKeys::subscriptions(resumed.state.get(STATE_SUBSCRIPTIONS));
+    let subscriptions = resumed.state.subscriptions();
     assert_eq!(
         subscriptions.active_for("wait").unwrap().state,
         SubscriptionState::Enqueued

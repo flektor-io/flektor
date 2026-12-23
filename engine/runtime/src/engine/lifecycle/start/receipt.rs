@@ -34,7 +34,7 @@ use crate::engine::wiring::{
 };
 use crate::engine::{
     BTreeMap, CoreError, ENGINE_SEMANTICS_VERSION, Engine, ExecutionView, Job, JsonMap,
-    NORMALIZED_SCHEMA_VERSION, NodeContext, NodeState, NodeStatus, StartOptions, StateKeys,
+    NORMALIZED_SCHEMA_VERSION, NodeContext, NodeState, NodeStatus, StartOptions, StateMapExt,
     WorkflowDocument, WorkflowStatus, put_subscriptions,
 };
 use crate::engine_api::WorkflowOwnerKey;
@@ -591,7 +591,7 @@ impl Engine {
                 ..NodeState::default()
             });
         }
-        let state = StateKeys::state_map(&statuses);
+        let state = JsonMap::new().with_statuses(&statuses);
         let variables = planner.variables();
         let status = start_view_status(has_init_hook, initial.is_empty(), &planner);
         Ok(InitialStartPlan {

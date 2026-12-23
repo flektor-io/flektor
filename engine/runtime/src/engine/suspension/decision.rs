@@ -21,8 +21,8 @@ use crate::domain::utils::redact_text;
 
 use crate::engine::{
     CoreError, Duration, EventKind, EventWaitRequest, Job, JobKind, JsonMap, NodeContext,
-    NodeState, NodeStatus, STATE_CLAIMS, STATE_SUBSCRIPTIONS, ScheduleRequest, StateKeys,
-    SuspendRequest, TimelineEntry, TxnMutation, TxnOutcome, Value, WriteMode, json,
+    NodeState, NodeStatus, STATE_CLAIMS, ScheduleRequest, StateMapExt, SuspendRequest,
+    TimelineEntry, TxnMutation, TxnOutcome, Value, WriteMode, json,
 };
 use crate::engine::{redact_for_persistence, redaction_plan_for};
 use crate::telemetry::emit_activity_attempt_span;
@@ -155,7 +155,7 @@ impl Engine {
         job: &Job,
         schedule_meta: &Value,
     ) -> TxnOutcome<bool> {
-        let subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+        let subs = current.state.subscriptions();
         let registered = subs
             .active_for(&job.node.id)
             .map(|entry| entry.registration.clone());
@@ -223,9 +223,9 @@ impl Engine {
                     })?;
                     let mut next = current.clone();
                     variables.apply_to(&mut next.variables);
-                    StateKeys::apply_extension_state_patches(&mut next, &extension_state)?;
+                    next.apply_extension_state_patches(&extension_state)?;
                     cancel_budget_on_suspension(&mut next, now);
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     subs.register(subscription_from(&job, &schedule_meta, now));
                     put_subscriptions(&mut next.state, &subs);
                     next.state.insert(
@@ -379,17 +379,12 @@ impl Engine {
                     let new_statuses = current_planner.statuses();
                     let mut final_snapshot = current.clone();
                     final_snapshot.variables = current_planner.variables().into();
-                    StateKeys::apply_extension_state_patches(
-                        &mut final_snapshot,
-                        &extension_state,
-                    )?;
-                    final_snapshot.state =
-                        StateKeys::state_map_preserving(&current.state, &new_statuses).into();
+                    final_snapshot.apply_extension_state_patches(&extension_state)?;
+                    final_snapshot.state = current.state.with_statuses(&new_statuses).into();
                     final_snapshot.apply_node_statuses(&new_statuses);
-                    StateKeys::put_extensions_state(
-                        &mut final_snapshot.state,
-                        &final_snapshot.extensions_state,
-                    );
+                    final_snapshot
+                        .state
+                        .set_extensions_state(&final_snapshot.extensions_state);
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
                             node: job.node.id.to_string(),
@@ -397,7 +392,7 @@ impl Engine {
                         }
                     })?;
                     cancel_budget_on_suspension(&mut final_snapshot, now);
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     subs.register(subscription_from(&job, &schedule_meta, now));
                     put_subscriptions(&mut final_snapshot.state, &subs);
                     final_snapshot
@@ -571,11 +566,10 @@ impl Engine {
                     })?;
                     let mut next = current.clone();
                     next.variables = planner.variables().into();
-                    next.state =
-                        StateKeys::state_map_preserving(&current.state, &next_statuses).into();
+                    next.state = current.state.with_statuses(&next_statuses).into();
                     next.apply_node_statuses(&next_statuses);
                     cancel_budget_on_suspension(&mut next, now);
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     subs.register(subscription_from(&job, &schedule_meta, now));
                     put_subscriptions(&mut next.state, &subs);
                     next.state.insert(
@@ -738,8 +732,7 @@ impl Engine {
                     let metadata = debug_metadata(&job, &attempt);
                     let cause = suspension_cause(&metadata);
                     let mut next = current.clone();
-                    next.state =
-                        StateKeys::state_map_preserving(&current.state, &next_statuses).into();
+                    next.state = current.state.with_statuses(&next_statuses).into();
                     next.apply_node_statuses(&next_statuses);
                     cancel_budget_on_suspension(&mut next, now);
                     next.state.insert(

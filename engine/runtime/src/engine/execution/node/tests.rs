@@ -7,7 +7,7 @@ use crate::domain::node::{HookMoment, OnRepeatLimit, RunOutcome, SubscriptionKin
 use crate::domain::state::{
     ExecutionView, ExpressionFunctionMemoEntry, FEATURE_DECISION_CATALOG_DIGEST,
     FeatureDecisionSnapshot, Job, JobKind, STATE_LIFECYCLE_FAILED_NODE,
-    STATE_LIFECYCLE_OUTCOME_STATUS, STATE_LIFECYCLE_TERMINAL_ERROR, STATE_SUBSCRIPTIONS, StateKeys,
+    STATE_LIFECYCLE_OUTCOME_STATUS, STATE_LIFECYCLE_TERMINAL_ERROR, StateMapExt,
 };
 use crate::domain::workflow::{EdgeOutcome, NodeStatus, SchemaMode, SkipReason, WorkflowStatus};
 use crate::engine::execution::node::{
@@ -4172,11 +4172,7 @@ async fn a_non_matching_event_keeps_the_wait_open_until_a_matching_event_arrives
 
     // Assert
     assert_eq!(waiting.nodes["wait"].status, NodeStatus::Waiting);
-    assert!(
-        StateKeys::subscriptions(waiting.state.get(STATE_SUBSCRIPTIONS))
-            .active_for("wait")
-            .is_some()
-    );
+    assert!(waiting.state.subscriptions().active_for("wait").is_some());
     assert_eq!(result.nodes["wait"].status, NodeStatus::Succeeded);
     assert_eq!(result.nodes["wait"].output["event"]["kind"], "order");
     assert_eq!(
@@ -4865,7 +4861,9 @@ async fn a_paused_wake_is_released_and_recorded_as_a_requested_wake() {
         .expect("load paused result")
         .expect("paused result");
     assert!(
-        StateKeys::subscriptions(paused_result.state.get(STATE_SUBSCRIPTIONS))
+        paused_result
+            .state
+            .subscriptions()
             .active_for("delay")
             .and_then(|subscription| subscription.requested_wake.as_ref())
             .is_some()

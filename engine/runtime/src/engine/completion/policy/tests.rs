@@ -43,7 +43,7 @@ use crate::domain::context::{DefinitionHash, ExecutionRef, InvocationId, Transit
 use crate::domain::node::{
     ContinueAsNew, EventSubscription, LifecycleHooks, NodePolicies, Operation, SubscriptionKind,
 };
-use crate::domain::state::StateKeys;
+use crate::domain::state::StateMapExt;
 use crate::domain::utils::Version;
 use crate::domain::workflow::Workflow;
 use crate::engine::{Engine, Options, StartOptions};
@@ -1087,7 +1087,7 @@ async fn resuming_a_failed_saga_schedules_the_next_compensation_job() {
         STATE_STATUSES.into(),
         json!({"mapping": "failed", "undo": "pending"}),
     );
-    let mut saga = StateKeys::saga_stack(None);
+    let mut saga = JsonMap::new().saga_stack();
     saga.apply(
         &[SagaOp::Push {
             node: "mapping".into(),
@@ -1156,10 +1156,7 @@ async fn resuming_a_failed_saga_schedules_the_next_compensation_job() {
     // Assert
     assert_eq!(resumed.status, WorkflowStatus::Compensating);
     assert_eq!(
-        StateKeys::saga_stack(resumed.state.get(STATE_SAGA))
-            .step("mapping")
-            .unwrap()
-            .state,
+        resumed.state.saga_stack().step("mapping").unwrap().state,
         StepState::Compensating
     );
     assert!(matches!(job.kind, JobKind::Compensate { ref for_node } if for_node == "mapping"));

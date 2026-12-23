@@ -16,7 +16,7 @@ use crate::engine::core::{HookMomentExt, RuntimeJobExt};
 use crate::engine::{
     BTreeMap, BTreeSet, CoreError, EventKind, ExecutionRef, ExecutionView, HashMap, HookMoment,
     Job, JsonMap, NodeClaimRequest, NodeContext, NodeStatus, STATE_CLAIMS, STATE_SAGA,
-    STATE_STATUSES, STATE_SUBSCRIPTIONS, StateKeys, TimelineEntry, Value, WorkflowDocument,
+    STATE_STATUSES, STATE_SUBSCRIPTIONS, StateMapExt, TimelineEntry, Value, WorkflowDocument,
     WorkflowStatus,
 };
 use crate::restart::{
@@ -173,7 +173,7 @@ fn derive_restart_as_new_seed(
     let promises = if selector.promise_views.is_empty() {
         None
     } else {
-        let mut selected = StateKeys::promises(source.state.get(STATE_PROMISES));
+        let mut selected = source.state.promises();
         selected.retain(|promise| {
             selector
                 .promise_views

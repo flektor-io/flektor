@@ -82,7 +82,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
             {
                 return;
             }
-            let subscriptions = StateKeys::subscriptions(view.state.get("subscriptions"));
+            let subscriptions = view.state.subscriptions();
             for subscription in subscriptions.entries() {
                 if request
                     .target_node

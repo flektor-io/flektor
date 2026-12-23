@@ -46,10 +46,10 @@ use crate::domain::state::{
     DurablePromise, ErrorEvent, ExecutionView, FencingToken, HumanTaskCompletion, HumanTaskReceipt,
     HumanTaskRef, HumanTaskSpec, HumanTaskView, HydratedState, Job, JobKind, JobNodeRef,
     NORMALIZED_SCHEMA_VERSION, NodeClaim, PendingGate, PromiseComposition, PromiseReceipt,
-    PromiseToken, PromiseView, RetentionMarks, STATE_CLAIMS, STATE_PENDING_GATE,
-    STATE_PENDING_GATE_COMMANDS, SafePoint, StateCommit, StateEntry, StateHydration, StateKey,
-    StateKeyPage, StateKeys, StateLookup, StateMutation, StateNamespace, StateOperation,
-    StateScope, StateTouched, TimelineBoundary, TimelineEntry, WakePayload,
+    PromiseToken, PromiseView, RetentionMarks, STATE_CLAIMS, STATE_PENDING_GATE_COMMANDS,
+    SafePoint, StateCommit, StateEntry, StateHydration, StateKey, StateKeyPage, StateLookup,
+    StateMapExt, StateMutation, StateNamespace, StateOperation, StateScope, StateTouched,
+    TimelineBoundary, TimelineEntry, WakePayload,
 };
 #[cfg(any(test, feature = "testing"))]
 use crate::domain::utils::EVENT_SCHEMA_VERSION;

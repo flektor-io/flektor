@@ -21,8 +21,8 @@ use crate::domain::utils::JsonMap;
 use crate::engine::core::{RuntimeJobExt, RuntimeViewExt};
 use crate::engine::{
     CoreError, Engine, EventKind, EventSubscription, ExecutionView, Job, JobKind,
-    NORMALIZED_SCHEMA_VERSION, NodeContext, NodeDefinition, NodeStatus, STATE_CLAIMS,
-    STATE_SUBSCRIPTIONS, StateKeys, SubscriptionKind, SubscriptionState, TxnMutation, TxnOutcome,
+    NORMALIZED_SCHEMA_VERSION, NodeContext, NodeDefinition, NodeStatesExt, NodeStatus,
+    STATE_CLAIMS, StateMapExt, SubscriptionKind, SubscriptionState, TxnMutation, TxnOutcome,
     WakePayload, WorkflowStatus, WriteMode, put_subscriptions,
 };
 use crate::execute;
@@ -213,9 +213,9 @@ impl Engine {
                         .cloned()
                         .unwrap_or_else(|| job.node.as_node_def());
                     let mut next = current.clone();
-                    let mut statuses = StateKeys::status_map(&current.nodes);
+                    let mut statuses = current.nodes.status_map();
                     statuses.insert(parent_node.clone(), NodeStatus::Waiting);
-                    next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
+                    next.state = current.state.with_statuses(&statuses).into();
                     next.apply_node_statuses(&statuses);
                     next.state.insert(
                         STATE_CLAIMS.into(),
@@ -245,8 +245,7 @@ impl Engine {
                         "controlId": control_id,
                         "registrationKey": job.registration_key(),
                     });
-                    let mut subscriptions =
-                        StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subscriptions = current.state.subscriptions();
                     subscriptions.register(EventSubscription {
                         node: parent_node.clone(),
                         invocation_id: job.invocation_id.to_string(),

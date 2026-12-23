@@ -53,8 +53,9 @@ that fails validation until the Host assigns it.
 `event.streamControlId`, `event.streamDeliveryId`, and `event.streamRetryAttempt` keys. Poll-generation
 metadata and user event data keep their existing JSON representation.
 
-`StateKeys::fields` decodes engine-owned state keys into `ExecutionStateFields`; its serde form is the
-same flat JSON object. Unknown keys and known keys with malformed legacy values remain in
+`ExecutionStateFields::from_json_map` decodes engine-owned state keys; its serde form is the same flat
+JSON object. `StateMapExt` reads and writes single engine-owned keys on a state map, and
+`NodeStatesExt` projects node statuses. Unknown keys and known keys with malformed legacy values remain in
 `additional`. The `statuses` projection stays owned by the node-status authority, and state-map
 builders do not accept the unused `outputs` argument.
 

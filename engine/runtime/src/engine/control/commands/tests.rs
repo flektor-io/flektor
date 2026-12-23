@@ -8,10 +8,10 @@ use crate::domain::utils::JsonMap;
 use crate::engine::control::commands::{
     ControlStepCtx, ControlStepJobInput, CoreError, EventKind, ExecutionView, Job, JobKind,
     NORMALIZED_SCHEMA_VERSION, NodeContext, NodeStatus, PersistControlStepInput, RunOutcome,
-    STATE_SUBSCRIPTIONS, StateKeys, SuspendRequest, TryCompensationState, TryRunState,
-    TryStepState, TryStepStatus, Value, WakePayload, WakeReason, WorkflowStatus, control_node_for,
-    control_node_with_wake, control_step_job, control_step_outcome_error, control_step_output,
-    control_wake_for, parse_control_node, prepare_cancelled_try_job, resume_job,
+    StateMapExt, SuspendRequest, TryCompensationState, TryRunState, TryStepState, TryStepStatus,
+    Value, WakePayload, WakeReason, WorkflowStatus, control_node_for, control_node_with_wake,
+    control_step_job, control_step_outcome_error, control_step_output, control_wake_for,
+    parse_control_node, prepare_cancelled_try_job, resume_job,
 };
 use tokio::time::timeout as TimeTimeout;
 
@@ -1413,7 +1413,9 @@ async fn control_step_suspend_persists_running_step_and_subscription() {
         TryStepStatus::Running
     );
     assert_eq!(
-        StateKeys::subscriptions(result.state.get(STATE_SUBSCRIPTIONS))
+        result
+            .state
+            .subscriptions()
             .entries()
             .iter()
             .filter(|subscription| subscription.node == "parent")

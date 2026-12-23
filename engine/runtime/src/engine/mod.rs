@@ -50,10 +50,10 @@ pub(crate) use crate::domain::node::{EventSubscription, SubscriptionKind, Subscr
 pub(crate) use crate::domain::node::{HookMoment, NodeDefinition, RunOutcome, SuspendRequest};
 pub(crate) use crate::domain::runtime::IdempotencyKey;
 pub(crate) use crate::domain::runtime::{Idempotency, RequestFingerprint};
-pub(crate) use crate::domain::state::StateKeys;
 pub(crate) use crate::domain::state::{
     ExecutionView, Job, JobKind, NORMALIZED_SCHEMA_VERSION, NodeState, TimelineEntry, WakePayload,
 };
+pub(crate) use crate::domain::state::{NodeStatesExt, StateMapExt};
 pub(crate) use crate::domain::state::{
     STATE_CLAIMS, STATE_SAGA, STATE_STATUSES, STATE_SUBSCRIPTIONS,
 };

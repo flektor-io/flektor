@@ -12,8 +12,7 @@ use crate::domain::state::{ControlStepPhase, ExpressionFunctionMemoEntry, TrySte
 use crate::domain::workflow::WorkflowStatus;
 use crate::engine::{
     DateTime, EventKind, ExecutionView, HashMap, HookMoment, Job, JobKind, JsonMap, JsonOps,
-    NodeDefinition, NodeState, NodeStatus, STATE_CLAIMS, STATE_SUBSCRIPTIONS, StateKeys,
-    TimelineEntry, Utc, Value,
+    NodeDefinition, NodeState, NodeStatus, STATE_CLAIMS, StateMapExt, TimelineEntry, Utc, Value,
 };
 
 pub(crate) trait RuntimeJobExt {
@@ -482,7 +481,7 @@ impl RuntimeViewExt for ExecutionView {
     }
 
     fn settled_status(&self, status: WorkflowStatus) -> WorkflowStatus {
-        let subscriptions = StateKeys::subscriptions(self.state.get(STATE_SUBSCRIPTIONS));
+        let subscriptions = self.state.subscriptions();
         if status.is_terminal() && subscriptions.active_count() > 0 {
             return WorkflowStatus::Running;
         }

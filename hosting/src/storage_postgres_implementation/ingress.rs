@@ -6,7 +6,7 @@ use flektor_contracts::domain::{
     context::{DefinitionHash, ExecutionRef, InvocationId, NodeContext, TransitionId},
     error::CoreError,
     node::{EventSubscription, NodeDefinition, SubscriptionKind},
-    state::{Job, JobKind, JobNodeRef, NORMALIZED_SCHEMA_VERSION, StateKeys, WakePayload},
+    state::{Job, JobKind, JobNodeRef, NORMALIZED_SCHEMA_VERSION, StateMapExt, WakePayload},
     utils::Component,
     workflow::{EventCatalogSnapshot, SourceBindingRecord, SourceBindingRef, SourceBindingStatus},
 };
@@ -503,8 +503,7 @@ impl PostgresStorage {
             {
                 continue;
             }
-            for subscription in StateKeys::subscriptions(view.state.get("subscriptions")).entries()
-            {
+            for subscription in view.state.subscriptions().entries() {
                 if request
                     .target_node
                     .as_deref()

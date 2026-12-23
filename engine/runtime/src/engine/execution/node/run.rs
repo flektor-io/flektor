@@ -24,8 +24,8 @@ use crate::domain::node::{
 };
 use crate::domain::runtime::{Idempotency, IdempotencyKey, invocation_effect_key};
 use crate::domain::state::{
-    ErrorEvent, ExecutionView, ExpressionFunctionMemoEntry, Job, JobKind, JobNodeRef, PromiseState,
-    PromiseView, StateKeys,
+    ErrorEvent, ExecutionView, ExpressionFunctionMemoEntry, Job, JobKind, JobNodeRef,
+    NodeStatesExt, PromiseState, PromiseView,
 };
 use crate::domain::utils::JsonMap;
 use crate::domain::utils::Version;
@@ -349,7 +349,7 @@ impl<'engine, 'context> NodeRun<'engine, 'context> {
             context.with_execution(&job.execution, &job.invocation_id, &node_metadata);
 
         let projection_started = MonotonicInstant::now();
-        let statuses = StateKeys::status_map(&claimed.nodes);
+        let statuses = claimed.nodes.status_map();
         let outputs = referenced_nodes
             .iter()
             .filter_map(|name| {

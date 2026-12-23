@@ -6,7 +6,7 @@ use crate::domain::state::{HumanTaskCompletion, HumanTaskReceipt, HumanTaskView}
 use crate::engine::lifecycle::start::human_task_wake_event;
 use crate::engine::{
     Arc, CompiledRedaction, CoreError, Engine, ExecutionRef, ExecutionView, JsonMap, NodeContext,
-    NodeStatus, STATE_SUBSCRIPTIONS, StateKeys, Value, WakeReason,
+    NodeStatus, StateMapExt, Value, WakeReason,
 };
 
 impl Engine {
@@ -112,7 +112,9 @@ impl Engine {
             .nodes
             .get(&task.node_id)
             .is_some_and(|node| node.status == NodeStatus::Waiting)
-            && StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS))
+            && current
+                .state
+                .subscriptions()
                 .active_for(&task.node_id)
                 .is_some_and(|subscription| {
                     matches!(

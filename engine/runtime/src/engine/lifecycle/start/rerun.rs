@@ -8,9 +8,9 @@ use crate::domain::state::JobNodeRef;
 use crate::engine::core::{RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::{
     CoreError, Engine, EventKind, ExecutionRef, ExecutionView, Job, JobKind, JsonMap, JsonOps,
-    NORMALIZED_SCHEMA_VERSION, NodeContext, NodeStatus, STATE_CLAIMS, STATE_SUBSCRIPTIONS,
-    StateKeys, TimelineEntry, TxnMutation, TxnOutcome, Value, WakePayload, WakeReason,
-    WorkflowStatus, WriteMode, put_subscriptions,
+    NORMALIZED_SCHEMA_VERSION, NodeContext, NodeStatesExt, NodeStatus, STATE_CLAIMS, StateMapExt,
+    TimelineEntry, TxnMutation, TxnOutcome, Value, WakePayload, WakeReason, WorkflowStatus,
+    WriteMode, put_subscriptions,
 };
 
 impl Engine {
@@ -111,8 +111,8 @@ impl Engine {
                         &current.metadata.environment,
                     )?;
                     let statuses = planner.statuses();
-                    let previous_statuses = StateKeys::status_map(&current.nodes);
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let previous_statuses = current.nodes.status_map();
+                    let mut subs = current.state.subscriptions();
                     let waits: Vec<Value> = subs
                         .cancel_all()
                         .into_iter()
@@ -123,7 +123,7 @@ impl Engine {
                         .cloned()
                         .collect();
                     let mut next = current.clone();
-                    next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
+                    next.state = current.state.with_statuses(&statuses).into();
                     next.apply_node_statuses(&statuses);
                     for (node_id, status) in &statuses {
                         let is_restarted =
@@ -255,13 +255,13 @@ impl Engine {
                         .ok_or_else(|| CoreError::Message {
                             message: "node is not waiting".into(),
                         })?;
-                    let statuses = StateKeys::status_map(&current.nodes);
+                    let statuses = current.nodes.status_map();
                     if statuses.get(&node_id) != Some(&NodeStatus::Waiting) {
                         return Err(CoreError::Message {
                             message: "node is not waiting".into(),
                         });
                     }
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     if subs.active_for(&node_id).is_some_and(|entry| {
                         entry.requested_wake.is_some() && entry.invocation_id == invocation_id
                     }) {

@@ -15,8 +15,7 @@ use crate::domain::state::{
     AttemptRecord, ErrorAttribution, ErrorEvent, ExecutionView, ExpressionFunctionMemoEntry, Job,
     JobKind, STATE_HISTORY_LIMIT_WARNING, STATE_LIFECYCLE_FAILED_NODE,
     STATE_LIFECYCLE_OUTCOME_STATUS, STATE_LIFECYCLE_TERMINAL_ERROR,
-    STATE_LIFECYCLE_TERMINAL_STATUS, STATE_SAGA, STATE_SUBSCRIPTIONS, StateKeys, StateMutation,
-    TimelineEntry,
+    STATE_LIFECYCLE_TERMINAL_STATUS, STATE_SAGA, StateMapExt, StateMutation, TimelineEntry,
 };
 use crate::domain::state::{NodeState, SagaOp};
 use crate::domain::utils::JsonMap;
@@ -423,7 +422,7 @@ impl Engine {
             &ctx.current.metadata.environment,
         )?;
         let statuses = planner.statuses();
-        ctx.next.state = StateKeys::state_map_preserving(&ctx.next.state, &statuses).into();
+        ctx.next.state = ctx.next.state.with_statuses(&statuses).into();
         ctx.next.apply_node_statuses(&statuses);
         for skipped in initial_skips {
             ctx.next.nodes_mut().insert(
@@ -584,9 +583,8 @@ impl Engine {
                         run_err.as_deref(),
                     );
                     variables.apply_to(&mut next.variables);
-                    StateKeys::apply_extension_state_patches(&mut next, &extension_state)?;
-                    let mut subscriptions =
-                        StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    next.apply_extension_state_patches(&extension_state)?;
+                    let mut subscriptions = current.state.subscriptions();
                     let settled_registration = hook_settled_registration(&mut subscriptions, &job);
                     put_subscriptions(&mut next.state, &subscriptions);
                     let policy = node
@@ -1271,10 +1269,7 @@ impl Engine {
                         }
                         let base = CompletionBase::of(&current);
                         let mut final_snapshot = reduced.delta.materialize_owned(current)?;
-                        StateKeys::apply_extension_state_patches(
-                            &mut final_snapshot,
-                            &extension_state,
-                        )?;
+                        final_snapshot.apply_extension_state_patches(&extension_state)?;
                         status = final_snapshot.settled_status(status);
                         if status == WorkflowStatus::Compensated && base.terminal_cancelled {
                             status = if base.try_run_cancel_pending {
@@ -1508,7 +1503,7 @@ impl Engine {
         let transition_context = self.context_at_transition(context);
         let result = self
             .commit_with_lane(&transition_context, execution, |current| async move {
-                let mut saga = StateKeys::saga_stack(current.state.get(STATE_SAGA));
+                let mut saga = current.state.saga_stack();
                 if !saga.resume() {
                     return Ok(TxnOutcome::Noop {
                         snapshot: Box::new(current),
@@ -1567,7 +1562,7 @@ impl Engine {
                 let at = saga_now;
                 let mut next = current.clone();
                 let statuses = planner.statuses();
-                next.state = StateKeys::state_map_preserving(&current.state, &statuses).into();
+                next.state = current.state.with_statuses(&statuses).into();
                 next.apply_node_statuses(&statuses);
                 next.state.insert(
                     STATE_SAGA.into(),

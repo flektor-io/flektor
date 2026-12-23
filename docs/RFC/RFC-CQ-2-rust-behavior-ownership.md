@@ -1,6 +1,6 @@
 # RFC CQ-2: Rust behavior ownership
 
-**Status:** in progress. WP0–WP2 are implemented. WP1's ten ownership and allocation lints are
+**Status:** complete, 2026-12-23. WP0–WP2 are implemented. WP1's ten ownership and allocation lints are
 denied in `flektor-runtime`, and all Runtime targets pass Clippy. WP3 has generic route wrappers for
 the standard Connect JSON handlers and all unary REST control routes, and centralized admin command
 receipts and required-scope parsing for Host Admin handlers. CQ-3 WP2 moved the
@@ -10,7 +10,8 @@ WP4 is complete: its Runtime pipelines now share borrowed trigger-delivery, cont
 resilience, extension-patch, expression-resolution, start-metadata, lifecycle-hook, replay-patch,
 and input-capture contexts. WP5 removed the private
 `PatchOperations` and `TenantKeys`
-unit namespaces; the public `StateKeys` API move remains open. WP6 is complete for the functions
+unit namespaces, and the public `StateKeys` helpers now live on the state map, the node map, and
+`ExecutionView`. WP6 is complete for the functions
 over 300 lines listed in the analysis. Those entries cover the DataFrame descriptor, Core fixed
 operator evaluator and authoring validator, loopback remote PortBridge composition, Host workflow
 resolution, CLI command dispatch, control-receipt conformance, Playground order flow, and SDK
@@ -617,8 +618,7 @@ reported 51 existing warnings outside the extracted resolver.
 `TenantConfig`, `TenantAdmission`, `TenantShard`, and `TenantExecutionMarker` now build the state key
 that stores them, and `TenantShard` maps executions and activations to shard indexes. No unit
 namespace or helper module remains, and the generated key names and shard calculations are
-unchanged. Moving the public `StateKeys` helpers onto an owning type still needs an API-snapshot
-review.
+unchanged.
 
 ### WP5 — shared patch operations
 
@@ -665,9 +665,32 @@ coordinate them as one change and retain route-specific decoding, authorization,
 cancellation. `ControlRoute` and its route macro already exist and should be reused where their
 semantics apply.
 
-WP5's `StateKeys` remains a public Contracts API in `engine/host-api/src/domain/state/keys.rs` and
-appears in the `flektor-contracts` public API snapshot. A move requires compatibility review and
-the applicable API and serialization checks. No behavior change or test was made in this audit.
-Local build validation is blocked by insufficient free space on C; resume the implementation when
-the required package checks can run. The earlier implementation records describe their own source
-revisions and do not establish a current passing result.
+WP3 was completed by CQ-3 WP2, and the next section records the `StateKeys` move.
+
+### WP5 — execution state accessors, 2026-12-23
+
+`StateKeys` was a public unit struct whose 13 functions took the data they read as an argument. It
+is removed. Each function now belongs to the value it reads:
+
+| Before | After |
+| --- | --- |
+| `StateKeys::subscriptions(state.get(STATE_SUBSCRIPTIONS))`, and the same for `saga_stack`, `promises`, `pending_gate`, `extensions_state` | `state.subscriptions()` and so on, from `StateMapExt` on `JsonMap` |
+| `StateKeys::put_pending_gate`, `put_extensions_state` | `state.set_pending_gate(…)`, `state.set_extensions_state(…)` |
+| `StateKeys::state_map_preserving(&state, &statuses)`, `state_map(&statuses)` | `state.with_statuses(&statuses)`, `JsonMap::new().with_statuses(&statuses)` |
+| `StateKeys::status_map(&nodes)` | `nodes.status_map()`, from `NodeStatesExt` |
+| `StateKeys::apply_extension_state_patches(&mut view, &patches)` | `view.apply_extension_state_patches(&patches)` |
+| `StateKeys::fields(&state)` | `ExecutionStateFields::from_json_map(state)` |
+| `StateKeys::string_map` | removed; it had no caller |
+
+A caller can no longer pair an accessor with the wrong state key. The accessors also deserialize
+from the borrowed value, where the old ones cloned it first. The stored JSON does not change.
+
+`JsonMap` and the node map are foreign types, so the accessors are extension traits. This is a
+breaking change to the public Rust API of `flektor-contracts`. Feature 24 allows it before the first
+publication, and the three `flektor-contracts` baselines record it.
+
+An inventory found 134 unit structs that only have associated functions, `StateKeys` included. The
+others stay. Most are a named process whose functions take different data: validators, compilers,
+runners, provider registration, and error constructors. `JsonOps`, `JsonValue`, and similar helpers
+read `serde_json::Value`, a foreign type with no Flektor invariant, so an extension trait would only
+change the call syntax.
