@@ -8,7 +8,23 @@ almost full, so no workspace install, build, packaged Host, or engine-backed con
 for this audit. Complete those gates against the final candidate before closing this RFC; the
 historical results below belong to their recorded revisions.
 
-**Status:** in progress. WP1 now uses generated protobuf message-init types through the RPC input
+**Current audit, 2026-12-23:** Blocked at `367748f`. WP1 through WP6 are implemented; the final gates
+cannot run on this machine. `bun install --frozen-lockfile` needs 108 of 242 locked npm packages
+that are not in the local cache, and the Wasm build needs Binaryen 133. Both are downloads that the
+owner has to approve.
+
+- Passed without installed packages: `check:manifest`, `check:packages`, `check:no-comments`,
+  `check:file-size`, `check:sdk-facades`, and `check:dts`.
+- Not run: `check:contracts` and `check:architecture` fail to start without `ajv` and `typescript`.
+  `check:dependency-ranges` reports an invalid workflow document in this state; its cause is not
+  established and it must be repeated after the installation.
+- Pending: typecheck, `check:unused`, `format:check`, unit suites, Wasm and native Host packaging, and
+  the engine-backed conformance suite.
+
+To finish: install the locked packages and Binaryen, run the workspace `check` script and the
+engine-backed conformance suite on the final commit, then record both here.
+
+**Status:** blocked on the final validation. WP1 now uses generated protobuf message-init types through the RPC input
 boundary; the client typecheck and focused worker suites pass. The engine-backed conformance suite
 must be rerun after packaging artifacts for the final source commit. WP2 checks the curated SDK
 re-export lists against their source barrels; WP3 has one generated `limits.ts` owner. WP4 shares Wasm port-call,
