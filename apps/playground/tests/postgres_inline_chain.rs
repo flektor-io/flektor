@@ -1,9 +1,10 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use std::collections::BTreeMap;
 use std::env::var as EnvVar;
 use std::process::Command;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use flektor_contracts::domain::context::{
@@ -130,7 +131,7 @@ async fn run_chain(
     storage: &Arc<PostgresStorage>,
     inline_chain_limit: usize,
     registration: WorkflowRegistration,
-) -> (ExecutionView, Vec<Value>) {
+) -> (ExecutionView, Vec<Value>, Duration) {
     let scope = ProductScope::default();
     let definition_id = registration.definition_id.clone();
     let definition_id = definition_id.as_str();
@@ -145,6 +146,7 @@ async fn run_chain(
         "run-0",
     )
     .expect("execution reference");
+    let started = Instant::now();
     runtime
         .start_durable_with_options(
             definition_id,
@@ -176,11 +178,12 @@ async fn run_chain(
             {
                 break view;
             }
-            TimeSleep(Duration::from_millis(20)).await;
+            TimeSleep(Duration::from_millis(5)).await;
         }
     })
     .await
     .expect("the chain execution did not succeed");
+    let elapsed = started.elapsed();
     let events = runtime
         .replay_execution(&execution)
         .await
@@ -196,8 +199,11 @@ async fn run_chain(
             serde_json::from_str(&normalized).expect("normalized replayed event")
         })
         .collect();
-    drop(runtime);
-    (view, events)
+    runtime
+        .shutdown(Duration::from_secs(10))
+        .await
+        .expect("stop the Host");
+    (view, events, elapsed)
 }
 
 async fn fences(storage: &PostgresStorage, view: &ExecutionView) -> i64 {
@@ -339,13 +345,13 @@ async fn an_inline_chain_commits_the_same_final_view_as_separate_activations() {
         .expect("apply PostgreSQL migrations");
 
     // Act
-    let (separate, separate_replay) = Box::pin(run_chain(
+    let (separate, separate_replay, _) = Box::pin(run_chain(
         &storage,
         0,
         registration(ProductScope::default(), "inline-chain-off", MAPPING_COUNT),
     ))
     .await;
-    let (chained, chained_replay) = Box::pin(run_chain(
+    let (chained, chained_replay, _) = Box::pin(run_chain(
         &storage,
         32,
         registration(ProductScope::default(), "inline-chain-on", MAPPING_COUNT),
@@ -667,7 +673,7 @@ async fn chained_siblings_run_once_and_finish_like_separate_activations() {
             let definition_id = format!("siblings-{shape}-{limit}");
             let registration =
                 fan_out_registration(ProductScope::default(), &definition_id, WIDTH, separate);
-            let (view, _) = Box::pin(run_chain(&storage, limit, registration)).await;
+            let (view, _, _) = Box::pin(run_chain(&storage, limit, registration)).await;
             let mut finished: Vec<String> = sqlx::query_scalar(
                 "SELECT transition_id FROM flektor_execution_events WHERE execution_id = $1",
             )
@@ -746,24 +752,47 @@ async fn measure_chained_siblings() {
         .migrate()
         .await
         .expect("apply PostgreSQL migrations");
-    for limit in [0, 33] {
-        let mut millis = Vec::new();
+    for hosts in [1, 3] {
+        let mut millis = BTreeMap::<usize, Vec<f64>>::new();
+        let mut claims = BTreeMap::<usize, Vec<i64>>::new();
         for run in 0..12 {
-            let definition_id = format!("measured-siblings-{limit}-{run}");
-            let registration =
-                fan_out_registration(ProductScope::default(), &definition_id, 100, |_| false);
-            let (view, _) = Box::pin(run_chain(&storage, limit, registration)).await;
-            let started = view.started_at.expect("start time");
-            let finished = view.finished_at.expect("finish time");
-            millis.push((finished - started).num_microseconds().expect("duration") as f64 / 1e3);
+            // Every run stops its Hosts, and each limit goes first in half of the runs.
+            for limit in if run % 2 == 0 { [0, 33] } else { [33, 0] } {
+                let mut others = (1..hosts)
+                    .map(|_| runtime(&storage, limit))
+                    .collect::<Vec<_>>();
+                for other in &mut others {
+                    other.serve().expect("serve another Host");
+                }
+                let definition_id = format!("measured-siblings-{hosts}-{limit}-{run}");
+                let registration =
+                    fan_out_registration(ProductScope::default(), &definition_id, 100, |_| false);
+                let (view, _, elapsed) = Box::pin(run_chain(&storage, limit, registration)).await;
+                for mut other in others {
+                    other
+                        .shutdown(Duration::from_secs(10))
+                        .await
+                        .expect("stop another Host");
+                }
+                let claimed = fences(&storage, &view).await - 1;
+                claims.entry(limit).or_default().push(claimed);
+                millis
+                    .entry(limit)
+                    .or_default()
+                    .push(elapsed.as_secs_f64() * 1e3);
+            }
         }
-        millis.sort_by(f64::total_cmp);
-        eprintln!(
-            "MEASURE siblings limit={limit} median_ms={:.1} min_ms={:.1} max_ms={:.1}",
-            millis[millis.len() / 2],
-            millis[0],
-            millis[millis.len() - 1]
-        );
+        for (limit, mut millis) in millis {
+            millis.sort_by(f64::total_cmp);
+            eprintln!(
+                "MEASURE siblings hosts={hosts} limit={limit} median_ms={:.1} min_ms={:.1} \
+                 max_ms={:.1} claims={:?}",
+                millis[millis.len() / 2],
+                millis[0],
+                millis[millis.len() - 1],
+                claims[&limit]
+            );
+        }
     }
 }
 

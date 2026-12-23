@@ -66,18 +66,28 @@ commit `8d3c28de7`:
 
 These differences are within the variation between rounds.
 
-### Open finding: a wide fan-out is slower with chains
+### A wide fan-out with chains
 
-One node with 100 mapping siblings and a join, on PostgreSQL 11, 12 executions for each cell and two
-runs of each version:
+One node with 100 mapping siblings and a join, on PostgreSQL 11 in release mode. Each cell has 12
+executions. Every run stops its Hosts, and the two limits alternate their order. The time goes from
+the start call to the first read of the final state:
 
-| Limit | Median before | Median after |
-| ---: | ---: | ---: |
-| 0 | 928 and 392 ms | 379 and 385 ms |
-| 33 | 1,788 and 1,605 ms | 1,570 and 1,665 ms |
+| Hosts | Limit | Median | Range | Claims |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 | 746 ms | 736 to 908 ms | 102 |
+| 1 | 33 | 683 ms | 670 to 712 ms | 70 |
+| 3 | 0 | 894 ms | 848 to 927 ms | 102 or 103 |
+| 3 | 33 | 752 ms | 724 to 774 ms | 70 |
 
-Single executions vary from about 0.1 to 2.4 seconds. The cause is not known. It exists without this
-change, so a wide fan-out should be measured before chains are enabled for it.
+An earlier version of this record said that chains make a wide fan-out slower. That was an error of
+the measurement. Its Hosts kept running after each execution, because dropping a runtime does not
+stop it, and the runs with chains always came last. With 12 to 24 Hosts on one execution, deliveries
+lost revision conflicts and waited 200 ms before each retry. This comparison is between limits, not
+between versions of the code.
+
+The measurement also stopped using the stored times. `finished_at` of an execution is the time when
+the operator of the last committed node ended. The commits of siblings wait for each other, so in
+this workflow that time is about 400 ms before the final commit.
 
 Not covered: a pause or a lost claim in the middle of a chain of siblings. The existing test covers
 cancellation of a line.
