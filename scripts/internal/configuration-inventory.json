@@ -2420,8 +2420,8 @@
       "owner": "connectors/shell/src/lib.rs"
     },
     {
-      "id": "connectors/sql/provider/src/postgres.rs::constant:DEFAULT_ACQUIRE_TIMEOUT_MS:0",
-      "path": "connectors/sql/provider/src/postgres.rs",
+      "id": "connectors/sql/provider/src/engine.rs::constant:DEFAULT_ACQUIRE_TIMEOUT_MS:0",
+      "path": "connectors/sql/provider/src/engine.rs",
       "name": "DEFAULT_ACQUIRE_TIMEOUT_MS",
       "value": "5_000",
       "class": "S",
@@ -2430,11 +2430,11 @@
       "key": null,
       "reason": "Current behavior: bounds how long a SQL invocation waits to acquire a pooled connection by default.",
       "status": "reviewed",
-      "owner": "connectors/sql/provider/src/postgres.rs"
+      "owner": "connectors/sql/provider/src/engine.rs"
     },
     {
-      "id": "connectors/sql/provider/src/postgres.rs::constant:DEFAULT_IDLE_TIMEOUT_MS:0",
-      "path": "connectors/sql/provider/src/postgres.rs",
+      "id": "connectors/sql/provider/src/engine.rs::constant:DEFAULT_IDLE_TIMEOUT_MS:0",
+      "path": "connectors/sql/provider/src/engine.rs",
       "name": "DEFAULT_IDLE_TIMEOUT_MS",
       "value": "300_000",
       "class": "S",
@@ -2443,11 +2443,11 @@
       "key": null,
       "reason": "Current behavior: bounds the default idle lifetime of a SQL pool connection.",
       "status": "reviewed",
-      "owner": "connectors/sql/provider/src/postgres.rs"
+      "owner": "connectors/sql/provider/src/engine.rs"
     },
     {
-      "id": "connectors/sql/provider/src/postgres.rs::constant:DEFAULT_MAX_CONNECTIONS:0",
-      "path": "connectors/sql/provider/src/postgres.rs",
+      "id": "connectors/sql/provider/src/engine.rs::constant:DEFAULT_MAX_CONNECTIONS:0",
+      "path": "connectors/sql/provider/src/engine.rs",
       "name": "DEFAULT_MAX_CONNECTIONS",
       "value": "8",
       "class": "S",
@@ -2456,24 +2456,24 @@
       "key": null,
       "reason": "Current behavior: sets a bounded default pool size for each SQL connection profile.",
       "status": "reviewed",
-      "owner": "connectors/sql/provider/src/postgres.rs"
+      "owner": "connectors/sql/provider/src/engine.rs"
     },
     {
-      "id": "connectors/sql/provider/src/postgres.rs::constant:DEFAULT_STATEMENT_TIMEOUT_MS:0",
-      "path": "connectors/sql/provider/src/postgres.rs",
+      "id": "connectors/sql/provider/src/engine.rs::constant:DEFAULT_STATEMENT_TIMEOUT_MS:0",
+      "path": "connectors/sql/provider/src/engine.rs",
       "name": "DEFAULT_STATEMENT_TIMEOUT_MS",
       "value": "30_000",
       "class": "S",
       "perfType": "T3",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: bounds the default duration of a PostgreSQL SQL statement.",
+      "reason": "Current behavior: bounds the default duration of a SQL statement.",
       "status": "reviewed",
-      "owner": "connectors/sql/provider/src/postgres.rs"
+      "owner": "connectors/sql/provider/src/engine.rs"
     },
     {
-      "id": "connectors/sql/provider/src/postgres.rs::constant:MAX_BATCH_STATEMENTS:0",
-      "path": "connectors/sql/provider/src/postgres.rs",
+      "id": "connectors/sql/provider/src/engine.rs::constant:MAX_BATCH_STATEMENTS:0",
+      "path": "connectors/sql/provider/src/engine.rs",
       "name": "MAX_BATCH_STATEMENTS",
       "value": "1_000",
       "class": "S",
@@ -2482,46 +2482,46 @@
       "key": null,
       "reason": "Current behavior: bounds statements in a single transactional SQL batch.",
       "status": "reviewed",
-      "owner": "connectors/sql/provider/src/postgres.rs"
+      "owner": "connectors/sql/provider/src/engine.rs"
     },
     {
-      "id": "connectors/sql/provider/src/postgres.rs::constant:MAX_BYTES:0",
-      "path": "connectors/sql/provider/src/postgres.rs",
+      "id": "connectors/sql/provider/src/engine.rs::constant:MAX_BYTES:0",
+      "path": "connectors/sql/provider/src/engine.rs",
       "name": "MAX_BYTES",
       "value": "512 * 1024 * 1024",
       "class": "S",
       "perfType": "T1",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: bounds serialized bytes returned by a PostgreSQL SQL query.",
+      "reason": "Current behavior: bounds serialized bytes returned by a SQL query.",
       "status": "reviewed",
-      "owner": "connectors/sql/provider/src/postgres.rs"
+      "owner": "connectors/sql/provider/src/engine.rs"
     },
     {
-      "id": "connectors/sql/provider/src/postgres.rs::constant:MAX_CONNECTION_PROFILES:0",
-      "path": "connectors/sql/provider/src/postgres.rs",
+      "id": "connectors/sql/provider/src/engine.rs::constant:MAX_CONNECTION_PROFILES:0",
+      "path": "connectors/sql/provider/src/engine.rs",
       "name": "MAX_CONNECTION_PROFILES",
       "value": "128",
       "class": "S",
       "perfType": "T1",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: caps the number of connection profiles accepted by one PostgreSQL SQL provider.",
+      "reason": "Current behavior: caps the number of connection profiles accepted by one SQL provider.",
       "status": "reviewed",
-      "owner": "connectors/sql/provider/src/postgres.rs"
+      "owner": "connectors/sql/provider/src/engine.rs"
     },
     {
-      "id": "connectors/sql/provider/src/postgres.rs::constant:MAX_ROWS:0",
-      "path": "connectors/sql/provider/src/postgres.rs",
+      "id": "connectors/sql/provider/src/engine.rs::constant:MAX_ROWS:0",
+      "path": "connectors/sql/provider/src/engine.rs",
       "name": "MAX_ROWS",
       "value": "1_000_000",
       "class": "S",
       "perfType": "T1",
       "level": "L0",
       "key": null,
-      "reason": "Current behavior: bounds rows returned by a PostgreSQL SQL query.",
+      "reason": "Current behavior: bounds rows returned by a SQL query.",
       "status": "reviewed",
-      "owner": "connectors/sql/provider/src/postgres.rs"
+      "owner": "connectors/sql/provider/src/engine.rs"
     },
     {
       "id": "connectors/ssh/provider/src/client.rs::constant:MAX_COMMAND_BYTES:0",
@@ -8474,6 +8474,19 @@
       "level": "L1",
       "key": null,
       "reason": "Bounds new-start backpressure before returning retryable queue full.",
+      "status": "reviewed",
+      "owner": "engine/runtime/src/local/volatile/job_queue.rs"
+    },
+    {
+      "id": "engine/runtime/src/local/volatile/job_queue.rs::constant:FULL_SORT_LIMIT:0",
+      "path": "engine/runtime/src/local/volatile/job_queue.rs",
+      "name": "FULL_SORT_LIMIT",
+      "value": "512",
+      "class": "I",
+      "perfType": "T2",
+      "level": "L0",
+      "key": null,
+      "reason": "Batch size from which the volatile queue sorts every due candidate instead of keeping a bounded heap; both paths return the same order.",
       "status": "reviewed",
       "owner": "engine/runtime/src/local/volatile/job_queue.rs"
     },
@@ -15602,17 +15615,17 @@
       "owner": "connectors/messaging/provider/src/kafka.rs"
     },
     {
-      "id": "connectors/messaging/provider/src/kafka.rs::constant:MAX_APPLICATION_HEADER_NAME_BYTES:0",
-      "path": "connectors/messaging/provider/src/kafka.rs",
+      "id": "connectors/messaging/provider/src/broker.rs::constant:MAX_APPLICATION_HEADER_NAME_BYTES:0",
+      "path": "connectors/messaging/provider/src/broker.rs",
       "name": "MAX_APPLICATION_HEADER_NAME_BYTES",
       "value": "64",
       "class": "D",
       "perfType": "T1",
       "level": "L0",
       "key": null,
-      "reason": "Resource ceiling for connectors/messaging/kafka: application header name bytes is capped at 64 to bound accepted input, retained state, or per-operation work.",
+      "reason": "Resource ceiling for connectors/messaging/broker: application header name bytes is capped at 64 to bound accepted input, retained state, or per-operation work.",
       "status": "reviewed",
-      "owner": "connectors/messaging/provider/src/kafka.rs"
+      "owner": "connectors/messaging/provider/src/broker.rs"
     },
     {
       "id": "connectors/messaging/provider/src/kafka.rs::constant:MAX_APPLICATION_HEADER_VALUE_BYTES:0",
@@ -15914,134 +15927,17 @@
       "owner": "connectors/messaging/src/lib.rs"
     },
     {
-      "id": "connectors/sql/provider/src/mysql.rs::constant:DEFAULT_ACQUIRE_TIMEOUT_MS:0",
-      "path": "connectors/sql/provider/src/mysql.rs",
-      "name": "DEFAULT_ACQUIRE_TIMEOUT_MS",
-      "value": "5_000",
-      "class": "B",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Timing policy for connectors/sql/mysql: acquire timeout ms is 5_000 to bound waits, retries, leases, or retention.",
-      "status": "reviewed",
-      "owner": "connectors/sql/provider/src/mysql.rs"
-    },
-    {
-      "id": "connectors/sql/provider/src/mysql.rs::constant:DEFAULT_IDLE_TIMEOUT_MS:0",
-      "path": "connectors/sql/provider/src/mysql.rs",
-      "name": "DEFAULT_IDLE_TIMEOUT_MS",
-      "value": "300_000",
-      "class": "B",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Timing policy for connectors/sql/mysql: idle timeout ms is 300_000 to bound waits, retries, leases, or retention.",
-      "status": "reviewed",
-      "owner": "connectors/sql/provider/src/mysql.rs"
-    },
-    {
-      "id": "connectors/sql/provider/src/mysql.rs::constant:DEFAULT_MAX_CONNECTIONS:0",
-      "path": "connectors/sql/provider/src/mysql.rs",
-      "name": "DEFAULT_MAX_CONNECTIONS",
-      "value": "8",
-      "class": "A",
-      "perfType": "T1",
-      "level": "L0",
-      "key": null,
-      "reason": "Availability policy for connectors/sql/mysql: max connections is capped at 8 to bound concurrent or admitted work.",
-      "status": "reviewed",
-      "owner": "connectors/sql/provider/src/mysql.rs"
-    },
-    {
-      "id": "connectors/sql/provider/src/mysql.rs::constant:DEFAULT_STATEMENT_TIMEOUT_MS:0",
-      "path": "connectors/sql/provider/src/mysql.rs",
-      "name": "DEFAULT_STATEMENT_TIMEOUT_MS",
-      "value": "30_000",
-      "class": "B",
-      "perfType": "T3",
-      "level": "L0",
-      "key": null,
-      "reason": "Timing policy for connectors/sql/mysql: statement timeout ms is 30_000 to bound waits, retries, leases, or retention.",
-      "status": "reviewed",
-      "owner": "connectors/sql/provider/src/mysql.rs"
-    },
-    {
-      "id": "connectors/sql/provider/src/mysql.rs::constant:MAX_BATCH_STATEMENTS:0",
-      "path": "connectors/sql/provider/src/mysql.rs",
-      "name": "MAX_BATCH_STATEMENTS",
-      "value": "1_000",
-      "class": "D",
-      "perfType": "T1",
-      "level": "L0",
-      "key": null,
-      "reason": "Resource ceiling for connectors/sql/mysql: batch statements is capped at 1_000 to bound accepted input, retained state, or per-operation work.",
-      "status": "reviewed",
-      "owner": "connectors/sql/provider/src/mysql.rs"
-    },
-    {
-      "id": "connectors/sql/provider/src/mysql.rs::constant:MAX_BYTES:0",
-      "path": "connectors/sql/provider/src/mysql.rs",
-      "name": "MAX_BYTES",
-      "value": "512 * 1024 * 1024",
-      "class": "D",
-      "perfType": "T1",
-      "level": "L0",
-      "key": null,
-      "reason": "Resource ceiling for connectors/sql/mysql: bytes is capped at 512 * 1024 * 1024 to bound accepted input, retained state, or per-operation work.",
-      "status": "reviewed",
-      "owner": "connectors/sql/provider/src/mysql.rs"
-    },
-    {
-      "id": "connectors/sql/provider/src/mysql.rs::constant:MAX_CONNECTION_PROFILES:0",
-      "path": "connectors/sql/provider/src/mysql.rs",
-      "name": "MAX_CONNECTION_PROFILES",
-      "value": "128",
-      "class": "D",
-      "perfType": "T1",
-      "level": "L0",
-      "key": null,
-      "reason": "Resource ceiling for connectors/sql/mysql: connection profiles is capped at 128 to bound accepted input, retained state, or per-operation work.",
-      "status": "reviewed",
-      "owner": "connectors/sql/provider/src/mysql.rs"
-    },
-    {
-      "id": "connectors/sql/provider/src/mysql.rs::constant:MAX_ROWS:0",
-      "path": "connectors/sql/provider/src/mysql.rs",
-      "name": "MAX_ROWS",
-      "value": "1_000_000",
-      "class": "D",
-      "perfType": "T1",
-      "level": "L0",
-      "key": null,
-      "reason": "Resource ceiling for connectors/sql/mysql: rows is capped at 1_000_000 to bound accepted input, retained state, or per-operation work.",
-      "status": "reviewed",
-      "owner": "connectors/sql/provider/src/mysql.rs"
-    },
-    {
-      "id": "connectors/sql/provider/src/mysql.rs::constant:MAX_STATEMENT_CACHE_CAPACITY:0",
-      "path": "connectors/sql/provider/src/mysql.rs",
+      "id": "connectors/sql/provider/src/engine.rs::constant:MAX_STATEMENT_CACHE_CAPACITY:0",
+      "path": "connectors/sql/provider/src/engine.rs",
       "name": "MAX_STATEMENT_CACHE_CAPACITY",
       "value": "256",
       "class": "I",
       "perfType": "T2",
       "level": "L0",
       "key": null,
-      "reason": "Implementation policy for connectors/sql/mysql: statement cache capacity is 256 and tunes internal caching, scheduling, or execution.",
+      "reason": "Implementation policy for connectors/sql/engine: statement cache capacity is 256 and tunes internal caching, scheduling, or execution.",
       "status": "reviewed",
-      "owner": "connectors/sql/provider/src/mysql.rs"
-    },
-    {
-      "id": "connectors/sql/provider/src/postgres.rs::constant:MAX_STATEMENT_CACHE_CAPACITY:0",
-      "path": "connectors/sql/provider/src/postgres.rs",
-      "name": "MAX_STATEMENT_CACHE_CAPACITY",
-      "value": "256",
-      "class": "I",
-      "perfType": "T2",
-      "level": "L0",
-      "key": null,
-      "reason": "Implementation policy for connectors/sql/postgres: statement cache capacity is 256 and tunes internal caching, scheduling, or execution.",
-      "status": "reviewed",
-      "owner": "connectors/sql/provider/src/postgres.rs"
+      "owner": "connectors/sql/provider/src/engine.rs"
     },
     {
       "id": "connectors/sql/src/config.rs::constant:MAX_SQL_ARRAY_PARAMETER_BYTES:0",

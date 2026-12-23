@@ -15,5 +15,5 @@ run from the repository root:
 cargo test -p flektor-infrastructure-telemetry --all-features --locked
 ```
 
-See the [operations guide](../../docs/operations/telemetry-export.md) for exporter behavior. Its
-SDK composition and test commands require reconciliation with the current package ownership.
+See the [operations guide](../../docs/operations/telemetry-export.md) for exporter behavior and the
+collector integration test.

@@ -5,18 +5,17 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 exporters:
-  file:
-    path: /data/otlp.json
-    format: json
+  debug:
+    verbosity: detailed
 
 service:
   pipelines:
     traces:
       receivers: [otlp]
-      exporters: [file]
+      exporters: [debug]
     metrics:
       receivers: [otlp]
-      exporters: [file]
+      exporters: [debug]
     logs:
       receivers: [otlp]
-      exporters: [file]
+      exporters: [debug]

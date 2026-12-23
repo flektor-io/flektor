@@ -11,7 +11,7 @@ candidate revision.
 
 | RFC | Existing result | Pending work and dependencies |
 | --- | --- | --- |
-| [ARCH-01](../RFC/RFC-ARCH-01-ownership-map.md) | Six package owners, lookup tasks, and an execution trace are documented. | Full validation is blocked by the checkout's license line endings. No prerequisite. |
+| [ARCH-01](../RFC/RFC-ARCH-01-ownership-map.md) | Implemented. Six package owners, lookup tasks, and an execution trace are documented; the static stable suite passed. | The Collector interoperability test runs first in the nightly workflow. No prerequisite. |
 | [DEPLOY-04](../RFC/RFC-DEPLOY-04-execution-matrix.md) | A profile matrix and result-routing limits are documented; focused rejection tests passed on the recorded revision. | PostgreSQL service evidence and full validation remain pending. No prerequisite. |
 | [RELEASE-01](../RFC/RFC-RELEASE-01-version-availability.md) | A source inventory, declared-scope output, and resolver version mismatch are recorded. | Verified publication receipts, compatibility identity, consumer checks, and full validation remain pending. No prerequisite. |
 | [DX-01](../RFC/RFC-DX-01-validation-loops.md) | Partial prose and snippet lanes, planner guidance, and focused fixtures exist. | Cold measurements, build checks, and full validation remain pending. No prerequisite. |

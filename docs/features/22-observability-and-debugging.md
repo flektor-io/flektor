@@ -274,10 +274,11 @@ decoration; text output remains plain for terminal wrapping and assistive techno
 
 ## Optional telemetry exporters
 
-The published Rust SDK offers two opt-in exporter features from `flektor_sdk::telemetry_export`:
+The private workspace package `flektor-infrastructure-telemetry` has two opt-in exporter features:
 `telemetry-stdout` writes one newline-delimited JSON object per span, metric, log, or runtime event;
 `telemetry-otlp` exports traces, metrics, logs, and runtime events through OTLP/HTTP JSON. Neither
-feature is enabled by default. Stdout reuses the SDK's existing dependencies; OTLP reuses the
+feature is enabled by default, and the published Rust SDK includes neither. The managed Host's
+`service` build composes `telemetry-otlp` from the `observability.otlp` options. OTLP uses the
 workspace-pinned `flate2`, `reqwest`, and `metrics` dependencies.
 
 `TelemetryProfile::stdout_json` and `TelemetryProfile::otlp(OtlpOptions)` return
@@ -308,8 +309,8 @@ suppression remains in effect before this filter.
 
 The managed Host installs the recorder when the `metrics` signal is enabled (the default when
 signals are omitted). An existing process recorder is retained and the conflict is counted.
-Embedders can pass the ports and recorder to `HostComposition::telemetry` and register the exporter
-as a lifecycle resource to drain it on shutdown. The recorder accepts catalogued names and label keys, plus descriptors registered for admitted
+Rust embedders can pass their own sinks to `RuntimeBuilder::with_observability` and register an
+exporter with `RuntimeBuilder::with_resource` to drain it on shutdown. The recorder accepts catalogued names and label keys, plus descriptors registered for admitted
 workflow metrics, and exports cumulative sums and histograms. `MetricsSink` remains a separate embedder
 port; its workflow labels pass through `WorkflowLabelGuard`.
 
@@ -364,12 +365,11 @@ Authorization headers use `SecretString`, whose formatter is always redacted. Lo
 attributes use the same sensitive-key redaction policy as stdout output.
 
 Owners and evidence: `infrastructure/telemetry/src/{lib,event_export,stdout,otlp,metrics}.rs`,
-`sdk/rust/src/host/composition.rs`, and `sdk/rust/src/client/builder.rs`; unit tests live beside the exporter
-implementation. `examples/telemetry_stdout.rs` demonstrates composition. The Docker integration is
-`tests/otlp_collector.rs` with `tests/fixtures/otlp-collector.yaml`; it is ignored by default and
+and the Host composition in `apps/loopback/src/otlp.rs`; unit tests live beside each implementation.
+The Docker integration is `infrastructure/telemetry/tests/otlp_collector.rs`; it is ignored by default and
 requires the pinned collector image. Run it with
-`cargo test -p flektor-sdk --features telemetry-otlp,protocol,http --test otlp_collector --locked -- --ignored`.
-It has not been wired into a nightly workflow.
+`cargo test -p flektor-infrastructure-telemetry --features telemetry-otlp --test otlp_collector --locked -- --ignored`.
+The `Telemetry nightly` workflow runs it on manual dispatch.
 
 The embedded Host terminal-result monitor retries failed reads and purges up to five consecutive
 times with bounded backoff. If read retries are exhausted, it closes the subscription without

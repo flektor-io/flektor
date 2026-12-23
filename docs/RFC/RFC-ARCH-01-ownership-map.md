@@ -1,6 +1,6 @@
 # RFC ARCH-01 · Make component ownership visible
 
-**Proposed · P0 · Architecture and Rust package owners**
+**Implemented · P0 · Architecture and Rust package owners**
 
 ## Context and problem
 
@@ -77,8 +77,22 @@ The stable check remains blocked on a consistent checkout and must be repeated. 
 validation runs shared a timing report, so their summary durations are not attributable to an
 individual run.
 
-Adoption is partial pending the stable check. The telemetry operations
-guide and feature 22 still describe an SDK exporter surface that is absent from the current SDK;
-their full behavior and operating instructions need a source-based follow-up. The generated hidden
-bridge inventory retains historical assembler wording for retired entries and must only be changed
-through its generator. Registry availability is tracked by the release checklist.
+The generated hidden bridge inventory retains historical assembler wording for retired entries and
+must only be changed through its generator. Registry availability is tracked by the release checklist.
+
+### Completion, 2026-12-23
+
+Base revision `d93636b`. The static half of the stable suite (`FLEKTOR_STABLE_PART=static`) passed
+its 25 steps in a Linux container, including the license, architecture, layer, configuration
+inventory, Clippy, and documentation gates. The tests of the stable suite were not part of that run.
+
+- Root and package licenses are now checked out with LF, which removes the license blockage above.
+- The telemetry guide, feature 22, and the telemetry README name the real owner of the exporter:
+  the private `flektor-infrastructure-telemetry` package, composed by the service build. SDK
+  embedders inject an observability port.
+- The nightly telemetry workflow selected an SDK test that no longer exists. It now runs
+  `otlp_collector` in the telemetry package. That test compiles but has not run: the pinned Collector
+  image is not available locally.
+- The six package identities were compared with `cargo metadata` again and match.
+
+Decision: adopted. Remaining evidence: the first Collector run, in the nightly workflow.

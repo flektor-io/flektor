@@ -24,6 +24,10 @@ use rdkafka::message::{Headers, Message};
 use rdkafka::producer::{FutureProducer, FutureRecord};
 use rdkafka::topic_partition_list::{Offset, TopicPartitionList};
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
+#[allow(
+    deprecated,
+    reason = "Select ring explicitly because workspace reqwest uses rustls-no-provider."
+)]
 use rustls::crypto::ring::default_provider as CryptoRingDefaultProvider;
 use serde_json::json;
 use testcontainers_modules::{
