@@ -23,13 +23,14 @@ use crate::domain::workflow::{
     AttemptStatus, EventKind, SkipReason, TraceCaptureSelection, WorkflowStatus,
 };
 use chrono::{DateTime, Utc};
+use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use crate::engine::core::{RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::execution::serialized_json_size;
 use crate::engine::saga;
-use crate::engine::{STATE_CLAIMS, STATE_SAGA, STATE_STATUSES, STATE_SUBSCRIPTIONS};
+use crate::engine::{STATE_CLAIMS, STATE_SAGA, STATE_STATUSES};
 
 #[derive(Clone, Debug)]
 pub(crate) struct CompletionOutcome {
@@ -75,7 +76,9 @@ impl CompletionOutcome {
                 })
                 .flatten()
         }));
-        let mut kernel = TransitionKernel::new(current_planner).with_changed_outputs_only();
+        let mut kernel = TransitionKernel::new(current_planner)
+            .with_changed_outputs_only()
+            .without_statuses();
 
         let completion = TransitionInput::at_completion(NodeCompletion {
             node_id: self.node_id.clone(),
@@ -234,7 +237,6 @@ impl PersistSnapshotInput<'_> {
             history_warning,
         } = self;
         let mut snapshot = (*current).clone();
-        snapshot.extensions_state = current.extensions_state.clone();
         snapshot.variables = kernel.planner().variables().into();
         snapshot.timeline_mut().append_node_starts(
             ready,
@@ -242,31 +244,15 @@ impl PersistSnapshotInput<'_> {
             current.timeline.next_scheduling_batch_index(),
         );
 
-        let statuses = kernel.planner().statuses();
-        snapshot.state.insert(
-            STATE_STATUSES.into(),
-            serde_json::Value::Object(
-                statuses
-                    .iter()
-                    .map(|(name, status)| {
-                        (name.clone(), serde_json::Value::String(status.to_string()))
-                    })
-                    .collect(),
-            ),
-        );
+        sync_stored_statuses(&mut snapshot.state, kernel.planner());
         snapshot.state.insert(
             STATE_SAGA.into(),
-            serde_json::to_value(saga).unwrap_or(serde_json::Value::Array(Vec::new())),
+            serde_json::to_value(saga).unwrap_or(Value::Array(Vec::new())),
         );
         snapshot.state.insert(
             STATE_CLAIMS.into(),
             current.claims_without(&job.invocation_id),
         );
-        if let Some(subscriptions) = current.state.get(STATE_SUBSCRIPTIONS) {
-            snapshot
-                .state
-                .insert(STATE_SUBSCRIPTIONS.into(), subscriptions.clone());
-        }
         snapshot.status = status;
         if let Some(failure) = &failure
             && let FailureBehavior::Pause { reason } = &failure.behavior
@@ -330,8 +316,12 @@ impl PersistSnapshotInput<'_> {
             finished_at,
         };
         update.register_ready_nodes(ready);
-        update.sync_node_statuses(&statuses);
-        update.sync_node_outputs(&transition.outputs, &statuses);
+        let planner = kernel.planner();
+        update.sync_node_statuses(planner.changed_statuses());
+        if let Some((name, _)) = &transition.held_output {
+            update.sync_node_statuses(planner.status(name).map(|status| (name.as_str(), status)));
+        }
+        update.sync_node_outputs(&transition.outputs, |name| planner.status(name));
         update.register_skipped_nodes(kernel.planner());
         update.push_retrying_events(attempt_history, &identity);
         update
@@ -340,10 +330,10 @@ impl PersistSnapshotInput<'_> {
             .extend(transition.timeline_delta.clone());
         update.apply_timeline_tail(transition, failure, &identity, attempts, compensating);
         if history_warning {
-            update.snapshot.state.insert(
-                STATE_HISTORY_LIMIT_WARNING.into(),
-                serde_json::Value::Bool(true),
-            );
+            update
+                .snapshot
+                .state
+                .insert(STATE_HISTORY_LIMIT_WARNING.into(), Value::Bool(true));
             update.snapshot.timeline_mut().push(TimelineEntry {
                 kind: EventKind::HistoryLimitWarning,
                 at: finished_at,
@@ -354,6 +344,38 @@ impl PersistSnapshotInput<'_> {
         update.rebalance_trace_capture_inputs();
         snapshot
     }
+}
+
+/// Makes the stored status map equal to the planner statuses.
+///
+/// Every entry is compared, so a map that another writer left behind is also corrected, but only
+/// the entries that differ are written.
+fn sync_stored_statuses(state: &mut JsonMap, planner: &planner::Planner) {
+    let stored = state
+        .entry(STATE_STATUSES)
+        .or_insert_with(|| Value::Object(JsonMap::new()));
+    if let Value::Object(entries) = &mut *stored {
+        let mut nodes = 0;
+        for (name, status) in planner.node_statuses() {
+            nodes += 1;
+            match entries.get_mut(name) {
+                Some(entry) if entry.as_str() == Some(status.as_str()) => {}
+                Some(entry) => *entry = Value::String(status.to_string()),
+                None => {
+                    entries.insert(name.to_owned(), Value::String(status.to_string()));
+                }
+            }
+        }
+        if entries.len() == nodes {
+            return;
+        }
+    }
+    *stored = Value::Object(
+        planner
+            .node_statuses()
+            .map(|(name, status)| (name.to_owned(), Value::String(status.to_string())))
+            .collect(),
+    );
 }
 
 /// Identity of the committed transition that timeline errors carry.
@@ -389,15 +411,18 @@ impl SnapshotUpdate<'_> {
         }
     }
 
-    fn sync_node_statuses(&mut self, statuses: &HashMap<String, NodeStatus>) {
+    /// Copies statuses to the stored nodes. The planner starts from the statuses of the stored
+    /// nodes, so only the nodes that changed since then can differ.
+    fn sync_node_statuses<'a>(
+        &mut self,
+        statuses: impl IntoIterator<Item = (&'a str, NodeStatus)>,
+    ) {
         for (name, status) in statuses {
             if name == self.node_id {
                 continue;
             }
-            if let Some(node) = self.snapshot.nodes_mut().get_mut(name)
-                && node.status != *status
-            {
-                node.status = *status;
+            if let Some(node) = self.snapshot.nodes_mut().get_mut(name) {
+                node.status = status;
             }
         }
     }
@@ -405,7 +430,7 @@ impl SnapshotUpdate<'_> {
     fn sync_node_outputs(
         &mut self,
         outputs: &HashMap<String, JsonMap>,
-        statuses: &HashMap<String, NodeStatus>,
+        status_of: impl Fn(&str) -> Option<NodeStatus>,
     ) {
         for (name, output) in outputs {
             if name == self.node_id {
@@ -419,7 +444,7 @@ impl SnapshotUpdate<'_> {
                         name.clone(),
                         NodeState {
                             name: name.clone(),
-                            status: statuses.get(name).copied().unwrap_or_default(),
+                            status: status_of(name).unwrap_or_default(),
                             output: output.clone().into(),
                             started_at: self.finished_at,
                             finished_at: self.finished_at,
@@ -432,22 +457,23 @@ impl SnapshotUpdate<'_> {
     }
 
     fn register_skipped_nodes(&mut self, planner: &planner::Planner) {
-        for (name, reason) in planner.skip_reasons() {
-            if planner.status(&name) != Some(NodeStatus::Skipped) {
+        for (name, status) in planner.changed_statuses() {
+            if status != NodeStatus::Skipped {
                 continue;
             }
+            let Some(reason) = planner.skip_reason(name) else {
+                continue;
+            };
             let entry = self
                 .snapshot
                 .nodes_mut()
-                .entry(name.clone())
+                .entry(name.to_owned())
                 .or_insert_with(|| NodeState {
-                    name: name.clone(),
-                    status: NodeStatus::Skipped,
-                    skip_reason: Some(reason.clone()),
+                    name: name.to_owned(),
                     ..NodeState::default()
                 });
             entry.status = NodeStatus::Skipped;
-            entry.skip_reason = Some(reason);
+            entry.skip_reason = Some(reason.clone());
         }
     }
 
@@ -657,14 +683,13 @@ mod tests {
     };
     use crate::domain::error::{ErrorCode, FailureBehavior};
     use crate::domain::node::{NodeDefinition, Operation, SubscriptionKind, SubscriptionState};
-    use crate::domain::state::{ExecutionControl, NORMALIZED_SCHEMA_VERSION};
+    use crate::domain::state::{ExecutionControl, NORMALIZED_SCHEMA_VERSION, STATE_SUBSCRIPTIONS};
     use crate::domain::utils::ENGINE_SEMANTICS_VERSION;
     use crate::domain::workflow::{WorkflowDocument, WorkflowStatus};
     use crate::engine::transition::{
         DateTime, EventKind, ExecutionView, Job, JobKind, JsonMap, KernelTransition, NodeFailure,
-        NodeState, NodeStatus, RuntimeViewExt, STATE_SUBSCRIPTIONS, SagaOp, SagaStack,
-        SnapshotUpdate, TimelineEntry, TimelineIdentity, TransitionKernel, Utc, advance_saga,
-        enqueue_compensation_jobs, planner,
+        NodeState, NodeStatus, RuntimeViewExt, SagaOp, SagaStack, SnapshotUpdate, TimelineEntry,
+        TimelineIdentity, TransitionKernel, Utc, advance_saga, enqueue_compensation_jobs, planner,
     };
     use proptest::collection::vec;
     use proptest::option;
@@ -727,17 +752,17 @@ mod tests {
             .nodes_mut()
             .insert("current".into(), NodeState::default());
         let statuses = HashMap::from([
-            ("existing".into(), NodeStatus::Succeeded),
-            ("same".into(), NodeStatus::Succeeded),
-            ("missing".into(), NodeStatus::Waiting),
-            ("current".into(), NodeStatus::Failed),
+            ("existing", NodeStatus::Succeeded),
+            ("same", NodeStatus::Succeeded),
+            ("missing", NodeStatus::Waiting),
+            ("current", NodeStatus::Failed),
         ]);
         SnapshotUpdate {
             snapshot: &mut snapshot,
             node_id: "current",
             finished_at: at,
         }
-        .sync_node_statuses(&statuses);
+        .sync_node_statuses(statuses.iter().map(|(name, status)| (*name, *status)));
         let outputs = HashMap::from([
             (
                 "existing".into(),
@@ -761,7 +786,7 @@ mod tests {
             node_id: "current",
             finished_at: at,
         }
-        .sync_node_outputs(&outputs, &statuses);
+        .sync_node_outputs(&outputs, |name| statuses.get(name).copied());
 
         snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeStarted,

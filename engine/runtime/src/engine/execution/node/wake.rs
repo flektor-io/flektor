@@ -448,7 +448,9 @@ impl Engine {
         if let Some(PostGateRejection::Skip { step }) = &rejection {
             current_planner.skip_succeeded(step, SkipReason::PostApprovalRejected)?;
         }
-        let mut kernel = TransitionKernel::new(current_planner).with_changed_outputs_only();
+        let mut kernel = TransitionKernel::new(current_planner)
+            .with_changed_outputs_only()
+            .without_statuses();
         let completion = NodeCompletion {
             node_id: job.node.id.to_string(),
             output: output.clone(),

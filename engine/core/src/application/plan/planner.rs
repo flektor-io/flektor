@@ -186,6 +186,7 @@ impl Planner {
                 strict_null_comparisons: compiled_document.workflow.null_comparison_mode
                     == Some(NullComparisonMode::Strict),
                 statuses: vec![NodeStatus::Pending; node_count],
+                changed_statuses: BTreeSet::new(),
                 outputs: NodeOutputs::default(),
                 errors: HashMap::new(),
                 event: Value::Object(event),

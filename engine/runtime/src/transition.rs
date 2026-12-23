@@ -322,12 +322,12 @@ fn terminal_timeline_entries(current: &ExecutionView, pure: &PureTransition) -> 
         status = WorkflowStatus::Cancelled;
     }
     if let Some(response_node) = current.definition.response_node()
-        && pure.transition.statuses.get(&response_node) != Some(&NodeStatus::Succeeded)
+        && pure.kernel.planner().status(&response_node) != Some(NodeStatus::Succeeded)
     {
         status = WorkflowStatus::Failed;
     }
 
-    let has_real_work = pure.transition.statuses.values().any(|status| {
+    let has_real_work = pure.kernel.planner().node_statuses().any(|(_, status)| {
         matches!(
             status,
             NodeStatus::Succeeded | NodeStatus::Failed | NodeStatus::Compensated
@@ -373,6 +373,9 @@ fn project_timeline_entries(
 }
 
 #[cfg(test)]
+mod snapshot_sync_tests;
+
+#[cfg(test)]
 mod tests {
     use super::project_timeline_entries;
     use crate::domain::context::InvocationTarget;
@@ -394,7 +397,7 @@ mod tests {
     use crate::domain::workflow::WorkflowDocument;
     use crate::domain::workflow::{EventKind, NodeStatus, WorkflowStatus};
 
-    fn base_view() -> ExecutionView {
+    pub(super) fn base_view() -> ExecutionView {
         ExecutionView {
             schema_version: NORMALIZED_SCHEMA_VERSION,
             engine_semantics: ENGINE_SEMANTICS_VERSION,

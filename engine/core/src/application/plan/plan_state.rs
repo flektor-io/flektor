@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::mem::take;
 use std::sync::Arc;
 
@@ -20,6 +20,7 @@ use smallvec::SmallVec;
 pub struct PlanState {
     pub(crate) strict_null_comparisons: bool,
     pub(crate) statuses: Vec<NodeStatus>,
+    pub(crate) changed_statuses: BTreeSet<NodeId>,
     pub(crate) outputs: NodeOutputs,
     pub(crate) errors: HashMap<String, Value>,
     pub(crate) event: Value,
@@ -71,12 +72,10 @@ impl PlannerIndex {
 impl Planner {
     pub(crate) fn rebuild_index(&mut self) {
         self.state.index = PlannerIndex::default();
-        let statuses = self.state.statuses.clone();
-        for (index, status) in statuses.into_iter().enumerate() {
-            let Some(name) = self.graph.nodes.get(index).map(|node| node.spec.id.clone()) else {
-                continue;
-            };
-            self.adjust_index(&name, status, 1);
+        for id in self.graph.node_ids() {
+            if let Some(status) = self.status_by_id(id) {
+                self.adjust_index(id, status, 1);
+            }
         }
     }
 
@@ -90,9 +89,26 @@ impl Planner {
         if previous == status {
             return;
         }
-        self.adjust_index(name, previous, -1);
+        self.adjust_index(id, previous, -1);
         self.state.statuses[id.index()] = status;
-        self.adjust_index(name, status, 1);
+        self.state.changed_statuses.insert(id);
+        self.adjust_index(id, status, 1);
+    }
+
+    /// Replaces statuses with stored ones, which later reads do not report as changes.
+    fn restore_statuses<'a>(
+        &mut self,
+        statuses: impl IntoIterator<Item = (&'a String, NodeStatus)>,
+    ) {
+        for (name, status) in statuses {
+            if let Some(id) = self.graph.id_of(name)
+                && let Some(current) = self.state.statuses.get_mut(id.index())
+            {
+                *current = status;
+            }
+        }
+        self.state.changed_statuses.clear();
+        self.rebuild_index();
     }
 
     pub(crate) fn status_by_id(&self, id: NodeId) -> Option<NodeStatus> {
@@ -103,13 +119,13 @@ impl Planner {
         self.status(name) == Some(status)
     }
 
-    fn adjust_index(&mut self, name: &str, status: NodeStatus, delta: i32) {
+    fn adjust_index(&mut self, id: NodeId, status: NodeStatus, delta: i32) {
         Self::apply_delta(
             Self::counter_for(&mut self.state.index.counts, status),
             delta,
         );
 
-        if self.is_blocking_failure(name, status) {
+        if self.is_blocking_failure(id, status) {
             Self::apply_delta(&mut self.state.index.blocking_failures, delta);
         }
         if status == NodeStatus::Cancelled {
@@ -121,27 +137,22 @@ impl Planner {
         if status == NodeStatus::Compensating {
             Self::apply_delta(&mut self.state.index.compensating, delta);
         }
-        if self.is_terminal_completion(name, status) {
+        if self.is_terminal_completion(id, status) {
             Self::apply_delta(&mut self.state.index.completed_terminals, delta);
         }
     }
 
-    fn is_blocking_failure(&self, name: &str, status: NodeStatus) -> bool {
+    fn is_blocking_failure(&self, id: NodeId, status: NodeStatus) -> bool {
         status == NodeStatus::Failed
             && self
-                .node_of(name)
-                .is_some_and(|node| !node.spec.allows_failed_triggers())
-            && self
                 .graph
-                .id_of(name)
-                .is_none_or(|id| !self.graph.flags.is_compensation_only(id))
+                .node(id)
+                .is_some_and(|node| !node.spec.allows_failed_triggers())
+            && !self.graph.flags.is_compensation_only(id)
     }
 
-    fn is_terminal_completion(&self, name: &str, status: NodeStatus) -> bool {
-        self.graph
-            .id_of(name)
-            .is_some_and(|id| self.graph.flags.is_terminal(id))
-            && status == NodeStatus::Succeeded
+    fn is_terminal_completion(&self, id: NodeId, status: NodeStatus) -> bool {
+        status == NodeStatus::Succeeded && self.graph.flags.is_terminal(id)
     }
 
     pub fn status(&self, name: &str) -> Option<NodeStatus> {
@@ -169,12 +180,28 @@ impl Planner {
     }
 
     pub fn statuses(&self) -> HashMap<String, NodeStatus> {
+        self.node_statuses()
+            .map(|(name, status)| (name.to_owned(), status))
+            .collect()
+    }
+
+    /// Reads the status of every node without building a map.
+    #[doc(hidden)]
+    pub fn node_statuses(&self) -> impl Iterator<Item = (&str, NodeStatus)> {
         self.graph
             .nodes
             .iter()
             .zip(&self.state.statuses)
-            .map(|(node, status)| (node.spec.id.clone(), *status))
-            .collect()
+            .map(|(node, status)| (node.spec.id.as_str(), *status))
+    }
+
+    /// Reads the current status of each node whose status was written since the last restore.
+    #[doc(hidden)]
+    pub fn changed_statuses(&self) -> impl Iterator<Item = (&str, NodeStatus)> {
+        self.state.changed_statuses.iter().filter_map(|id| {
+            let node = self.graph.node(*id)?;
+            Some((node.spec.id.as_str(), self.status_by_id(*id)?))
+        })
     }
 
     pub fn extensions_state(&self) -> &BTreeMap<String, JsonMap> {
@@ -190,10 +217,7 @@ impl Planner {
         status: &HashMap<String, NodeStatus>,
         outputs: HashMap<String, JsonMap>,
     ) {
-        for (name, value) in status {
-            self.set_status(name, *value);
-        }
-        self.rebuild_index();
+        self.restore_statuses(status.iter().map(|(name, status)| (name, *status)));
         self.state.outputs = NodeOutputs::restored(outputs);
         self.state.started = true;
     }
@@ -253,10 +277,7 @@ impl Planner {
         outputs: HashMap<String, JsonMap>,
         variables: JsonMap,
     ) {
-        for (name, node) in nodes {
-            self.set_status(name, node.status);
-        }
-        self.rebuild_index();
+        self.restore_statuses(nodes.iter().map(|(name, node)| (name, node.status)));
         self.state.outputs = NodeOutputs::restored(outputs);
         self.state.started = true;
         self.state.variables = variables;
@@ -268,10 +289,7 @@ impl Planner {
         nodes: &BTreeMap<String, NodeState>,
         variables: JsonMap,
     ) {
-        for (name, node) in nodes {
-            self.set_status(name, node.status);
-        }
-        self.rebuild_index();
+        self.restore_statuses(nodes.iter().map(|(name, node)| (name, node.status)));
         self.state.outputs = NodeOutputs::sharing(nodes);
         self.state.started = true;
         self.state.variables = variables;

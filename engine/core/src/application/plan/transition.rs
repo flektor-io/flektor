@@ -70,6 +70,7 @@ pub struct KernelTransition {
 pub struct TransitionKernel {
     planner: Planner,
     changed_outputs_only: bool,
+    without_statuses: bool,
 }
 
 impl TransitionKernel {
@@ -77,6 +78,7 @@ impl TransitionKernel {
         Self {
             planner,
             changed_outputs_only: false,
+            without_statuses: false,
         }
     }
 
@@ -86,6 +88,14 @@ impl TransitionKernel {
     #[must_use]
     pub fn with_changed_outputs_only(mut self) -> Self {
         self.changed_outputs_only = true;
+        self
+    }
+
+    /// Leaves the statuses of each transition empty, for a caller that reads them from the planner.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn without_statuses(mut self) -> Self {
+        self.without_statuses = true;
         self
     }
 
@@ -182,7 +192,11 @@ impl TransitionKernel {
         }
         let saga_ops = self.planner.take_saga_ops();
         let blocked_by_failure = self.planner.is_blocked_by_failure();
-        let statuses = self.planner.statuses();
+        let statuses = if self.without_statuses {
+            HashMap::new()
+        } else {
+            self.planner.statuses()
+        };
         let outputs = if self.changed_outputs_only {
             self.planner.take_written_outputs()
         } else {

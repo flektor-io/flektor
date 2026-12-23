@@ -105,8 +105,8 @@ A microbenchmark alone cannot establish a public Host improvement.
 - [PERF-12](RFC-PERF-12-batch-pagination.md) retains numeric `OFFSET` semantics after the gap
   injection test; no query-plan comparison is eligible for the rejected public seek candidate.
 
-- [PERF-02](RFC-PERF-02-transition-state.md): stage 1 (shared node outputs) is implemented and
-  measured; status export and touched-node synchronization remain open.
+- [PERF-02](RFC-PERF-02-transition-state.md): shared node outputs, status export, and touched-node
+  synchronization are implemented and measured; the planner cache was not adopted.
 - [PERF-03](RFC-PERF-03-volatile-accounting.md) is implemented and measured.
 - [PERF-08](RFC-PERF-08-cleanup.md): the root index was measured and not adopted.
 
