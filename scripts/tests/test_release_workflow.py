@@ -759,8 +759,6 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("curl --fail", runtime_script)
         self.assertIn('cmp --silent "$asset" "$download_dir/$name"', runtime_script)
         self.assertIn('cmp --silent "$downloaded" "target/release-artifacts/native/$asset"', runtime_script)
-        self.assertIn("publish-npm", jobs["sign-release-artifacts"]["needs"])
-        self.assertIn("publish-npm", jobs["publish-release-assets"]["needs"])
         self.assertIn("sign_release_artifacts.py verify", "\n".join(
             step.get("run", "") for step in jobs["finalize-release"]["steps"]
         ))
@@ -811,7 +809,6 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("draft=false", runtime_script)
         self.assertIn("publish-release-assets", jobs["publish-plugins"]["needs"])
         self.assertIn("release_candidate_digests.py verify", "\n".join(step.get("run", "") for step in jobs["publish-plugins"]["steps"]))
-        self.assertIn("publish-npm", jobs["sign-release-artifacts"]["needs"])
         self.assertIn("verify-published-artifacts", finalize["needs"])
         self.assertIn("sign_release_artifacts.py verify", finalize_script)
         self.assertNotIn("--method PATCH", finalize_script)
@@ -819,6 +816,28 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("verify-published-artifacts", jobs["deploy-plugin-registry"]["needs"])
         self.assertIn("deploy-plugin-registry", finalize["needs"])
         self.assertEqual(jobs["sign-release-artifacts"]["environment"], "release-signing")
+
+    def test_nothing_is_public_before_the_signed_set_is_complete(self) -> None:
+        jobs = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )["jobs"]
+
+        def before(name: str) -> set[str]:
+            needs = jobs[name].get("needs", [])
+            needs = [needs] if isinstance(needs, str) else needs
+            return set(needs).union(*(before(need) for need in needs))
+
+        self.assertIn("publish-release-assets", before("publish-native-runtimes"))
+        self.assertIn("sign-release-artifacts", before("publish-release-assets"))
+        for name in ("publish-npm", "publish-plugins"):
+            self.assertIn("publish-native-runtimes", before(name))
+        self.assertLessEqual(
+            {"publish-npm", "publish-plugins", "verify-published-artifacts"}, before("deploy-plugin-registry")
+        )
+        for name in before("publish-native-runtimes"):
+            script = "\n".join(step.get("run", "") for step in jobs[name].get("steps", []))
+            self.assertNotIn("-F draft=false", script)
+            self.assertNotIn("npm publish", script)
 
     def test_release_deploys_the_validated_api_site_with_the_signed_registry(self) -> None:
         workflow = yaml.safe_load(

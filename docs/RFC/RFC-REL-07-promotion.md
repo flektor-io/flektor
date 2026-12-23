@@ -1,6 +1,6 @@
 # RFC REL-07 · Publish verified artifacts and recover partial releases
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,28 @@ Start with local registry doubles and disposable credentials. Interrupt after ea
 ## Failure and recovery
 
 Freeze promotion on failure. Preserve downloads needed by existing locks. If necessary restore a prior verified distribution tag with authorization and issue a corrected version or higher registry generation. On a first release there may be no prior tag. Publish an accurate availability notice and withhold the stable claim.
+
+## Implementation record (December 2026)
+
+Initial state: the workflow made the release public and uploaded the npm packages before it signed the
+inventory. A signing failure left public packages without a signed inventory, and an immutable release
+would have rejected the later uploads.
+
+The order is now: draft, signature, upload of the complete set, download and verification, public release,
+npm packages, plugin index, and Pages. The signing job used no npm output, so the old dependency had no
+purpose. The [runbook](../releasing/1.0-manual-runbook.md) describes the new order. The
+[first-release runbook](../releasing/0.1.0-manual-runbook.md) already signed the set first.
+
+### Evidence
+
+- `test_nothing_is_public_before_the_signed_set_is_complete` follows the job dependencies. It fails if a job
+  that publishes can run before the signed upload.
+- [`release_state.py`](../../scripts/internal/release_state.py) compares each npm version with the registry
+  before an upload. It skips identical bytes and stops on different bytes. Its tests use a registry double.
+- `test_release_workflow`, `test_workflow_trust`, and `test_release_license_workflow` pass.
+
+### Not covered
+
+- `npm publish` still moves the `latest` tag at once. A candidate tag needs a later `npm dist-tag` step with
+  an interactive credential, because trusted publishing covers only the upload. That is an owner decision.
+- No test interrupts the complete workflow after each stage. No job of this workflow has run.

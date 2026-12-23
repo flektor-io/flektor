@@ -1076,7 +1076,7 @@ jobs:
 
   sign-release-artifacts:
     name: Sign release inventory with the certified production key
-    needs: [supply-chain, publish-npm]
+    needs: [supply-chain, prepare-draft-release]
     if: inputs.confirm == 'PUBLISH'
     runs-on: ubuntu-24.04
     environment: release-signing
@@ -1193,7 +1193,7 @@ jobs:
 
   publish-release-assets:
     name: Upload and verify signed release assets
-    needs: [prepare-draft-release, sign-release-artifacts, publish-npm, publish-native-runtimes]
+    needs: [prepare-draft-release, sign-release-artifacts]
     environment: release-publication
     if: inputs.confirm == 'PUBLISH'
     runs-on: ubuntu-24.04
@@ -1285,7 +1285,7 @@ jobs:
 
   publish-native-runtimes:
     name: Publish verified native runtime archives
-    needs: [validate, native-sdk-smokes, prepare-draft-release, verify-validation-run]
+    needs: [validate, native-sdk-smokes, publish-release-assets, verify-validation-run]
     environment: release-publication
     if: (inputs.confirm == 'PUBLISH') && needs.validate.result == 'success' && needs['native-sdk-smokes'].result == 'success'
     runs-on: ubuntu-24.04
@@ -1888,7 +1888,7 @@ jobs:
 
   publish-plugins:
     name: Publish plugin packages
-    needs: [validate, native-sdk-smokes, prepare-plugin-matrix, publish-release-assets, publish-audit-report]
+    needs: [validate, native-sdk-smokes, prepare-plugin-matrix, publish-release-assets, publish-native-runtimes, publish-audit-report]
     if: (inputs.confirm == 'PUBLISH') && needs.validate.result == 'success' && needs['native-sdk-smokes'].result == 'success'
     runs-on: ubuntu-24.04
     environment: plugin-registry
