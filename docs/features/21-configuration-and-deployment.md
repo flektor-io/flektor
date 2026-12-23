@@ -121,7 +121,15 @@ flektorctl storage status postgres --connection-ref env:FLEKTOR_DATABASE_URL
 
 The environment reference uses the configured secret resolver; `file:NAME` resolves under the
 directory passed with `--secrets-dir`. The URL remains secret data and is redacted from storage
-errors. `HostStorage::migrate` and `HostStorage::status` expose the same operations to Rust consumers.
+errors.
+
+`flektor-server` takes its bearer token from `--token-file`, `--token`, or `FLEKTOR_TOKEN`, in that order,
+and does not print it. Without a token it generates one and prints it once. `--organization` or
+`FLEKTOR_ORGANIZATION` selects the organization that the token can use; the default is `local`. The HTTP
+listener answers `/livez` and `/readyz` without a token. The server drains and stops on Ctrl-C and, on
+Unix, on SIGTERM. [ADR 0004](../architecture/adr-0004-server-product.md) explains its scope.
+
+`HostStorage::migrate` and `HostStorage::status` expose the same operations to Rust consumers.
 The managed PostgreSQL Host composes `PostgresMembership` against the execution database for
 per-Host lease fencing. Multi-Host availability depends on the PostgreSQL topology, backup and
 restore procedure, and the services configured for the deployment. Local hosts use loopback

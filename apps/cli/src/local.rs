@@ -20,6 +20,8 @@ use std::time::Duration;
 use tokio::io::stdin as IoStdin;
 use tokio::net::TcpListener as NetTcpListener;
 use tokio::signal::ctrl_c as SignalCtrlC;
+#[cfg(unix)]
+use tokio::signal::unix::{SignalKind, signal};
 
 use async_trait::async_trait;
 use flektor_contracts::ports::{AdminRole, ScopeGrant};
@@ -39,8 +41,9 @@ use flektor_host::protocol_impl::transport_io::{
 use flektor_host::protocol_impl::{CONTRACT_DIGEST, SystemEgressResolver};
 use flektor_host::protocol_impl::{
     ControlDiscovery, ControlGrpcService, DirectWorkerAdmission, EmbeddedControlHost,
-    EngineDispatcher, EngineGrpcService, GraphNodeActivationBroker, ServerTransportLimits,
-    WorkerActivationBroker, control_router, flektor_control_v1, flektor_engine_v1,
+    EngineDispatcher, EngineGrpcService, GraphNodeActivationBroker, HostProbes,
+    ServerTransportLimits, WorkerActivationBroker, control_router, flektor_control_v1,
+    flektor_engine_v1,
 };
 use flektor_host::secrets::env::EnvSecretHandles;
 use flektor_plugin_sdk::{CapabilityInvoker, HTTP_GRAPHQL_CAPABILITY, HTTP_REQUEST_CAPABILITY};
@@ -66,6 +69,8 @@ use crate::operations::OperationError;
 const MAX_BOOTSTRAP_BYTES: usize = 1024 * 1024;
 const READINESS_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
+/// Longer than the drain limit of the helper, so that a slow drain is not cut short.
+const HELPER_EXIT_TIMEOUT: Duration = Duration::from_secs(10);
 
 fn worker_concurrency_from_env() -> Result<Option<usize>, Box<dyn Error + Send + Sync>> {
     match EnvVar("FLEKTOR_WORKER_CONCURRENCY") {
@@ -91,6 +96,20 @@ fn worker_concurrency_from_env() -> Result<Option<usize>, Box<dyn Error + Send +
         Err(EnvVarError::NotPresent) => Ok(None),
         Err(error) => Err(error.into()),
     }
+}
+
+#[cfg(unix)]
+async fn shutdown_signal() -> IoResult<()> {
+    let mut terminate = signal(SignalKind::terminate())?;
+    tokio::select! {
+        result = SignalCtrlC() => result,
+        _ = terminate.recv() => Ok(()),
+    }
+}
+
+#[cfg(not(unix))]
+async fn shutdown_signal() -> IoResult<()> {
+    SignalCtrlC().await
 }
 
 enum LocalHostExit {
@@ -130,8 +149,9 @@ impl LocalHostProcess {
         grpc_bind: &str,
         http_bind: &str,
         token: &str,
+        organization: &str,
     ) -> Result<Self, OperationError> {
-        Self::spawn_with_bootstrap(grpc_bind, http_bind, token, None, false).await
+        Self::spawn_with_bootstrap(grpc_bind, http_bind, token, Some(organization), false).await
     }
 
     pub async fn spawn_for_conformance(
@@ -199,7 +219,7 @@ impl LocalHostProcess {
     pub async fn shutdown(mut self) -> Result<(), OperationError> {
         match self.process.take() {
             Some(process) => process
-                .shutdown(SHUTDOWN_TIMEOUT)
+                .shutdown(HELPER_EXIT_TIMEOUT)
                 .await
                 .map_err(|error| OperationError::Message(error.to_string())),
             None => Ok(()),
@@ -207,7 +227,7 @@ impl LocalHostProcess {
     }
 
     pub async fn wait_until_interrupted(self) -> Result<(), OperationError> {
-        SignalCtrlC().await.map_err(|_error| {
+        shutdown_signal().await.map_err(|_error| {
             OperationError::Message(format!(
                 "could not wait for shutdown signal: {error}",
                 error = "<redacted>"
@@ -399,7 +419,7 @@ impl LocalHostRunner {
             grpc_endpoint: endpoint.clone(),
             bearer_token: Some(token.clone()),
             max_request_bytes: MAX_REQUEST_BYTES,
-            probes: None,
+            probes: Some(Arc::new(HostProbes::new(host.readiness_handle().await))),
         }
         .into_in_process_router_with_transport_limits(
             transport_limits,

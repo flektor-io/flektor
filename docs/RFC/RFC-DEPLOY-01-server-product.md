@@ -1,6 +1,6 @@
 # RFC DEPLOY-01 · Define an independently deployable Flektor server
 
-**Proposed · P1 · CLI, loopback application and Host**
+**Partially implemented · P1 · CLI, loopback application and Host**
 
 ## Context and problem
 
@@ -61,3 +61,32 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record (December 2026)
+
+[ADR 0004](../architecture/adr-0004-server-product.md) compares the entry points, selects
+`flektor-server` as the candidate, and lists what a released server needs. It stays a volatile server on
+loopback.
+
+The review found that the binary could not run any workflow: it granted no organization to its token, so
+the Host denied every registration and start. These changes make it usable:
+
+- `--organization` and `FLEKTOR_ORGANIZATION` select the organization. The default is `local`.
+- `--token-file` reads the token from a file. A configured token is never printed. Only a generated token
+  is printed, once.
+- `/livez` and `/readyz` are served on the HTTP listener.
+- On Unix, SIGTERM drains the server in the same way as Ctrl-C.
+
+| Criterion | Evidence in `apps/cli/tests/server_process.rs` |
+| --- | --- |
+| One authenticated order; no secret in the output; readiness | `a_configured_server_runs_an_order_without_printing_its_token` |
+| Missing or wrong credentials | `another_token_or_organization_is_rejected` |
+| Generated token | `a_generated_token_is_printed_once` |
+| Invalid configuration and non-loopback listeners | `an_invalid_configuration_stops_before_listening` |
+| SIGTERM | `a_termination_signal_drains_the_server` (Unix only) |
+
+The tests start the real binary. Results: 4 passed on Windows and 5 passed on Linux. Not covered: readiness while draining, a drain with work in progress,
+cancellation through this binary, and restart. The server waits 10 seconds for its helper process, longer
+than the 5-second drain limit of the helper. It does not notice when the helper ends by itself.
+
+Pending: a durable profile and listeners outside loopback. They need the public contract of SDK-14.
