@@ -1354,7 +1354,6 @@ async fn spawn_connect_server(
         .route(
             "/flektor.port_bridge.v1.PortBridgeService/AbortBlobTransfer",
             post({
-                let transfers = transfers;
                 let counters = counters.clone();
                 let blobs = provider.blobs.clone();
                 move |body: Bytes| {

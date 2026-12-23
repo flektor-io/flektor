@@ -1,15 +1,11 @@
 #[doc(hidden)]
 pub mod internal {
-    pub use crate::adapters::plugin::{
-        ExtensionError, ExtensionExecutionError, ExtensionExecutionMode, ExtensionManifest,
-        ExtensionRegistry, ExtensionResult, ExtensionWait, FlektorExtension, InstalledExtension,
-        StatePatch,
-    };
-    pub use crate::adapters::remote::{REMOTE_PORT_NAMES, RemotePortAdapter, RemotePortCatalog};
+    pub use crate::adapters::plugin::{ExtensionExecutionMode, ExtensionManifest};
+
     pub use crate::adapters::replay::{ExecutionReplay, REPLAY_SCHEMA_VERSION, ReplayError};
     pub use crate::adapters::replay::{ReplayExecutionRef, ReplayHeader, ReplayState};
     pub use crate::adapters::service::{
-        CdcControlAction, CdcControlRequest, CdcControlResponse, CdcPosition, CdcProtocolError,
+        CdcControlAction, CdcControlRequest, CdcControlResponse, CdcPosition,
     };
     pub use crate::adapters::snapshot::{
         SnapshotArtifactStore, SnapshotRepository, SnapshotSource, SnapshotSourceRecord,
@@ -131,9 +127,8 @@ pub mod internal {
         ThrottleControl,
     };
     pub use crate::domain::runtime::{
-        MAX_NEGOTIABLE, MIN_NEGOTIABLE, PinnedProtocol,
-        ProtocolCapability as DomainProtocolCapability, ProtocolError as DomainProtocolError,
-        ProtocolVersion as DomainProtocolVersion, ProtocolVersionRange, SecretString, TraceContext,
+        MAX_NEGOTIABLE, MIN_NEGOTIABLE, PinnedProtocol, ProtocolVersionRange, SecretString,
+        TraceContext,
     };
     pub use crate::domain::state::{
         FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionCatalogDigest, FeatureDecisionError,
@@ -173,8 +168,7 @@ pub mod internal {
         EngineRuntimeConfig, ExecutionControlRequest, FixtureConsumer,
         MAX_RUNTIME_WORKER_CONCURRENCY, PendingAdmissionState, PendingExecutionStatus,
         PreviewToken, RemoteControlAction, RestartAsNewSelector, RestartPreview, RestartReceipt,
-        RestartReceiptOutcome, RuntimeConfigManager, RuntimeConfigObservation,
-        RuntimeConfigReloadOptions, RuntimeConfigStatus, StartOptions, TelemetrySpansConfig,
+        RestartReceiptOutcome, RuntimeConfigManager, RuntimeConfigReloadOptions, StartOptions,
         WorkerLifecycle, fixture_job, match_selector, materialize_output_value, negotiate,
         offload_output_value, redact_for_log,
     };

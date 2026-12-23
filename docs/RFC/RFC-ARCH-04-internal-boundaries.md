@@ -1,6 +1,6 @@
 # RFC ARCH-04 · Retire unnecessary internal bridges and dependencies
 
-**Proposed · P1 · Rust API and dependency owners**
+**Implemented for one bridge · P1 · Rust API and dependency owners**
 
 ## Context and problem
 
@@ -57,3 +57,48 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record
+
+The pilot is the `internal` module of `flektor-runtime`, the widest row of the inventory. It is a
+necessary cross-package contract for the Host, SDK, applications, and benchmarks, so the module stays.
+Each name in it was classified separately.
+
+| Class | Names | Result |
+| --- | --- | --- |
+| Named by a file outside `engine/runtime/src` | the rest of the module | kept |
+| Used only inside Runtime, which reaches them through the owning module | 90 re-exports (72 in `lib.rs`, 18 in `composition_internal.rs`) | removed |
+| Not used by any production code | the items below, which the re-exports hide from the compiler | kept |
+
+A name search only proposed the candidates. The compiler decided: Clippy with warnings denied passes
+for `flektor-runtime` with all features and targets, and `flektor-host` and `flektor-sdk` compile with
+all features and targets. No package changed its features or dependencies. The module is hidden and is
+not part of the published API.
+
+### Dormant items
+
+Removing their re-exports makes the compiler report these items as never used:
+
+- `batch.rs`: `RowStatus`, `TransitionError`, `BulkRunStatus`, `BulkRunSource`, `BulkRunLimits`, and
+  `DEFAULT_BULK_RUN_MODE`.
+- `placement/selector.rs`: `NamedQueue`, `LimitSource`, `QueueLimitDecision`, and
+  `combine_concurrency`.
+- `results.rs`: `AggregateStatus`, `DestinationOutcome`, `compute_aggregate_status`, and
+  `aggregate_status`.
+- `scheduling.rs`: `ScheduleState`. `simulation.rs`: the suite runner and its result types.
+- `sinks.rs`: the sink catalog and its helpers. `budget.rs`: two `DecisionBudget` methods.
+
+They describe whole features rather than leftovers of a rename, so this RFC does not delete them.
+Their owner should either connect them to a caller or remove them with their tests.
+
+### Inventory correction
+
+The inventory reported no consumer for the `internal` modules of the HTTP and S3 connector contracts.
+Their providers use them through the aliases `provider_http::connector` and
+`provider_aws_s3::connector`. The scanner now recognizes both paths.
+
+### Compile evidence
+
+On Linux, `cargo clippy -- -D warnings` passed for every target and feature of the playground, loopback,
+and CLI packages, which are the largest consumers of the bridges. The benchmark package had one redundant
+binding in a Unix-only path of `ipc_benchmark`; it was removed.

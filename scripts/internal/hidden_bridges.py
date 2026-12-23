@@ -59,7 +59,11 @@ class BridgeDeclaration:
 POLICY_ROWS = {
     "connectors/http/src/lib.rs": (
         "flektor-connector-http",
-        (r"flektor_connector_http\s*::\s*internal", r"connector_http\s*::\s*internal"),
+        (
+            r"flektor_connector_http\s*::\s*internal",
+            r"connector_http\s*::\s*internal",
+            r"provider_http\s*::\s*connector\s*::\s*internal",
+        ),
         "The connector contract modules and its co-located provider package.",
         "Retire only after provider consumers use the contract owner and compatibility checks pass.",
         "Retained; connector-specific hidden API.",
@@ -73,7 +77,11 @@ POLICY_ROWS = {
     ),
     "connectors/s3/src/lib.rs": (
         "flektor-connector-s3",
-        (r"flektor_connector_s3\s*::\s*internal", r"connector_s3\s*::\s*internal"),
+        (
+            r"flektor_connector_s3\s*::\s*internal",
+            r"connector_s3\s*::\s*internal",
+            r"provider_aws_s3\s*::\s*connector\s*::\s*internal",
+        ),
         "The connector contract modules and its co-located provider package.",
         "Retire only after provider consumers use the contract owner and compatibility checks pass.",
         "Retained; connector-specific hidden API.",
