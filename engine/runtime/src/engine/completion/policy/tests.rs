@@ -47,7 +47,9 @@ use crate::domain::state::StateKeys;
 use crate::domain::utils::Version;
 use crate::domain::workflow::Workflow;
 use crate::engine::{Engine, Options, StartOptions};
-use crate::local::volatile::{VolatileExecutionStore, VolatileJobQueue, VolatileRegistry};
+use crate::local::volatile::{
+    VolatileClock, VolatileExecutionStore, VolatileJobQueue, VolatileRegistry,
+};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde_json::json;
@@ -1813,4 +1815,184 @@ async fn hook_terminal_events_map_each_terminal_status() {
             .emit_hook_terminal_event(&NodeContext::new(), &view, status)
             .await;
     }
+}
+
+async fn complete_mapping_after_a_delay(
+    hooks: LifecycleHooks,
+    operator_finished: DateTime<Utc>,
+    committed: DateTime<Utc>,
+) -> (
+    Engine,
+    Arc<VolatileJobQueue>,
+    Arc<VolatileClock>,
+    ExecutionView,
+) {
+    let clock = Arc::new(VolatileClock::at(operator_finished));
+    let queue = VolatileJobQueue::new(8);
+    let engine = Engine::new(Options {
+        store: VolatileExecutionStore::new(Some(queue.clone())),
+        queue: queue.clone(),
+        registry: VolatileRegistry::new(
+            Some(Arc::new(BuiltinOperators::with_builtins().unwrap())),
+            HashMap::new(),
+        ),
+        cache: None,
+        clock: Some(clock.clone()),
+        id_gen: None,
+        ports: RuntimePorts::default(),
+        claim_lease: Duration::from_secs(30),
+        owner_id: "completion-time-tests".into(),
+        planner: Default::default(),
+    })
+    .unwrap();
+    let mut document = WorkflowDocument::new(
+        Version::new(1, 0, 0),
+        Workflow {
+            id: "completion-time".into(),
+            entry: vec!["mapping".into()],
+            event_schema: Some(json!({"type": "object"}).as_object().unwrap().clone()),
+            ..Workflow::default()
+        },
+        vec![NodeDefinition {
+            id: "mapping".into(),
+            operation: Operation::Mapping,
+            ..NodeDefinition::default()
+        }],
+    );
+    document.hooks = hooks;
+    let started = engine
+        .start_view_with_options(
+            &NodeContext::new(),
+            document,
+            JsonMap::new(),
+            JsonMap::new(),
+            StartOptions::default(),
+        )
+        .await
+        .expect("start view");
+    let job = queue.receive(&NodeContext::new()).await.expect("job").job;
+    engine
+        .claim(&NodeContext::new(), &job)
+        .await
+        .expect("claim")
+        .expect("mapping claim");
+    let mut context =
+        NodeContext::new().with_execution(&job.execution, &job.invocation_id, &started.metadata);
+    context.execution.now = Some(operator_finished);
+    clock.set(committed);
+    engine
+        .persist_complete(CompletionInput {
+            context: &context,
+            job: &job,
+            output: JsonMap::new(),
+            variables: Default::default(),
+            extension_state: Default::default(),
+            expression_function_results: Vec::new(),
+            state_mutation: None,
+            run_err: None,
+            attempts: 1,
+            max_attempts: 1,
+            attempt_history: &[],
+            failure: None,
+            finished_at: operator_finished,
+            skip_reason: None,
+        })
+        .await
+        .expect("complete mapping");
+    let view = engine
+        .load(&NodeContext::new(), &started.execution)
+        .await
+        .expect("load")
+        .expect("view");
+    (engine, queue, clock, view)
+}
+
+#[tokio::test]
+async fn an_execution_finishes_when_its_last_node_is_committed() {
+    // Arrange
+    let operator_finished = "2026-01-02T03:04:05Z".parse::<DateTime<Utc>>().unwrap();
+    let committed = operator_finished + chrono::Duration::milliseconds(400);
+
+    // Act
+    let (_, _, _, view) =
+        complete_mapping_after_a_delay(LifecycleHooks::default(), operator_finished, committed)
+            .await;
+
+    // Assert
+    assert_eq!(view.status, WorkflowStatus::Succeeded);
+    assert_eq!(view.nodes["mapping"].finished_at, operator_finished);
+    assert_eq!(view.finished_at, Some(committed));
+    let terminal = view.timeline.last().expect("terminal entry");
+    assert_eq!(terminal.kind, EventKind::WorkflowFinished);
+    assert_eq!(terminal.at, committed);
+}
+
+#[tokio::test]
+async fn an_execution_never_finishes_before_its_last_node() {
+    // Arrange
+    let operator_finished = "2026-01-02T03:04:05Z".parse::<DateTime<Utc>>().unwrap();
+    let slower_clock = operator_finished - chrono::Duration::milliseconds(400);
+
+    // Act
+    let (_, _, _, view) =
+        complete_mapping_after_a_delay(LifecycleHooks::default(), operator_finished, slower_clock)
+            .await;
+
+    // Assert
+    assert_eq!(view.finished_at, Some(operator_finished));
+}
+
+#[tokio::test]
+async fn an_execution_with_an_exit_hook_finishes_when_the_hook_is_committed() {
+    // Arrange
+    let operator_finished = "2026-01-02T03:04:05Z".parse::<DateTime<Utc>>().unwrap();
+    let hooks = LifecycleHooks {
+        exit: Some(Box::new(NodeDefinition {
+            id: "exit-hook".into(),
+            operation: Operation::Mapping,
+            ..NodeDefinition::default()
+        })),
+        ..LifecycleHooks::default()
+    };
+    let (engine, queue, clock, waiting) =
+        complete_mapping_after_a_delay(hooks, operator_finished, operator_finished).await;
+    let hook = queue.receive(&NodeContext::new()).await.expect("hook").job;
+    engine
+        .claim(&NodeContext::new(), &hook)
+        .await
+        .expect("claim hook")
+        .expect("hook claim");
+    let mut context =
+        NodeContext::new().with_execution(&hook.execution, &hook.invocation_id, &waiting.metadata);
+    context.execution.now = Some(operator_finished);
+    let committed = operator_finished + chrono::Duration::milliseconds(400);
+    clock.set(committed);
+
+    // Act
+    engine
+        .persist_hook_complete(HookCompletionInput {
+            context: &context,
+            job: &hook,
+            moment: HookMoment::Exit,
+            output: JsonMap::new(),
+            variables: Default::default(),
+            extension_state: Default::default(),
+            run_err: None,
+            attempts: 1,
+            max_attempts: 1,
+            attempt_history: &[],
+        })
+        .await
+        .expect("complete exit hook");
+    let view = engine
+        .load(&NodeContext::new(), &waiting.execution)
+        .await
+        .expect("load")
+        .expect("view");
+
+    // Assert
+    assert_eq!(waiting.finished_at, None);
+    assert_eq!(view.status, WorkflowStatus::Succeeded);
+    assert_eq!(view.finished_at, Some(committed));
+    assert_eq!(view.timeline.last().expect("terminal entry").at, committed);
 }

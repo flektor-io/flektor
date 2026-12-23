@@ -168,6 +168,15 @@ only. Correlation IDs, request and payload values, credentials, tenant/owner ide
 idempotency keys are forbidden. The catalog snapshot lists these decisions alongside metric and
 span-kind metadata.
 
+`finished_at` of an execution, the time of its terminal timeline entry, and the workflow duration
+metric use the same time. When a node or a lifecycle hook ends the execution, it is the time at which
+the Runtime writes that last transition. It can be later than the end of the operator, because
+completions of sibling nodes wait for each other, and it is never earlier. When a control command
+ends the execution, such as a cancellation, it is the time at which the Runtime starts to apply the
+command. `finished_at` of a node is still the end of its operator. The retention windows count from
+the `finished_at` of the execution. Executions that ended before this rule keep their stored time,
+which can be earlier than their last commit.
+
 The checked-in `observability-snapshot.json` protects metric and trace-attribute metadata and the
 span-kind vocabulary; it is compared against the 173 metric descriptors of `MetricCatalog::ALL`. Its `referenceWorkflow` entry records metrics, spans, and logs
 captured from three executions of the same reference workflow. They exercise success, terminal

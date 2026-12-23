@@ -85,9 +85,11 @@ stop it, and the runs with chains always came last. With 12 to 24 Hosts on one e
 lost revision conflicts and waited 200 ms before each retry. This comparison is between limits, not
 between versions of the code.
 
-The measurement also stopped using the stored times. `finished_at` of an execution is the time when
-the operator of the last committed node ended. The commits of siblings wait for each other, so in
-this workflow that time is about 400 ms before the final commit.
+The measurement also stopped using the stored times. At that commit, `finished_at` of an execution
+was the time when the operator of the last committed node ended. The commits of siblings wait for
+each other, so in this workflow that time was about 400 ms before the final commit. A later change
+made `finished_at` the time of the
+[terminal transition](../features/22-observability-and-debugging.md#stable-metric-contract-and-sink-policy).
 
 Not covered: a pause or a lost claim in the middle of a chain of siblings. The existing test covers
 cancellation of a line.

@@ -508,7 +508,7 @@ impl Engine {
             ctx.next,
             ctx.desired_status,
             ctx.desired_error.as_deref(),
-            ctx.now,
+            self.terminal_time(ctx.now),
         );
     }
 
@@ -617,7 +617,7 @@ impl Engine {
                             &mut next,
                             next_status,
                             desired_error.as_deref(),
-                            now,
+                            self.terminal_time(now),
                         );
                     }
                     next.pending_invocations = pending;
@@ -833,6 +833,15 @@ impl Engine {
         self.release_job_claim(context, job).await
     }
 
+    /// Time at which the terminal transition is written.
+    ///
+    /// An operator can end long before its completion commits, because sibling completions wait for
+    /// each other. The result is never earlier than `operator_finished_at`, even when the operator
+    /// ran on a Host whose clock is ahead.
+    fn terminal_time(&self, operator_finished_at: DateTime<Utc>) -> DateTime<Utc> {
+        self.clock.now().max(operator_finished_at)
+    }
+
     fn finalize_terminal_state(
         &self,
         scope: &HookJobScope<'_>,
@@ -884,7 +893,7 @@ impl Engine {
                     final_snapshot,
                     status,
                     termination_error.as_deref(),
-                    finished_at,
+                    self.terminal_time(finished_at),
                 );
             }
         } else if status.is_terminal() {
@@ -892,7 +901,7 @@ impl Engine {
                 final_snapshot,
                 status,
                 termination_error.as_deref(),
-                finished_at,
+                self.terminal_time(finished_at),
             );
         }
         Ok((status, new_jobs))
