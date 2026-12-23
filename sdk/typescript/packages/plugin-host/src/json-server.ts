@@ -79,12 +79,12 @@ export class PluginHostJsonServer {
         result,
         'code' in result && 'message' in result ? 400 : 200,
       );
-    } catch (error) {
+    } catch {
       writeJson(
         response,
         {
           code: 'PLUGIN_HOST_REQUEST_FAILED',
-          message: error instanceof Error ? error.message : String(error),
+          message: 'plugin host request could not be processed',
         },
         400,
       );

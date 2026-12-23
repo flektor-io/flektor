@@ -1475,7 +1475,7 @@ def cargo_metadata() -> dict[str, object]:
 
 SDK_HIDDEN_PUBLIC_ITEM = re.compile(
     r"#\[\s*doc\s*\(\s*hidden\s*\)\s*\]"
-    r"(?:\s*#\[[^\]]*\]\s*)*\s*pub\s+"
+    r"(?:\s*#\[[^\]]*\])*\s*pub\s+"
     r"(?!\s*(?:\(|in\b))"
 )
 

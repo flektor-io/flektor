@@ -173,8 +173,8 @@ export class GraphNodeWorker {
       ...(this.options.deployment === undefined
         ? {}
         : { deployment: this.options.deployment }),
-      workerInstanceId: this.options.workerInstanceId ?? randomId(),
-      sessionId: randomId(),
+      workerInstanceId: this.options.workerInstanceId ?? crypto.randomUUID(),
+      sessionId: crypto.randomUUID(),
       contractDigest: CLIENT_CONTRACT_DIGEST,
       capabilities: [
         DURABLE_WORKER_ACTIVATION_CAPABILITY,
@@ -262,11 +262,4 @@ function decodeTask(bytes: Uint8Array): GraphNodeTask {
 
 function encodeJson(value: JsonObject): Uint8Array {
   return new TextEncoder().encode(JSON.stringify(value));
-}
-
-function randomId(): string {
-  return (
-    globalThis.crypto?.randomUUID?.() ??
-    `${Date.now()}-${Math.random().toString(16).slice(2)}`
-  );
 }
