@@ -39,10 +39,10 @@ later candidate. Freeze the candidate first, and then repeat every row for its c
 | Scope and version consistency | Passed | [OSS-17](RFC-OSS-17-scope.md), [OSS-18](RFC-OSS-18-versions.md): 193 planned items, on Windows and Linux | |
 | Compatibility baselines | Partial | [OSS-16](RFC-OSS-16-baselines.md): both references resolve. The SemVer comparison is pending | CI |
 | Changelog | Failed | `changelog.py --check --tag v0.1.0`: the last commits are missing. Generate it from the frozen history | Release owner |
-| Contributor declarations | Failed | [OSS-07](RFC-OSS-07-history.md): the DCO check fails on the current history | Contributor |
+| Contributor declarations | Failed | [OSS-07](RFC-OSS-07-history.md): the DCO check fails on the current history. The sign-off on the integration branch is postponed | Contributor |
 | Integration into `main` | Blocked | [OSS-06](RFC-OSS-06-branches.md) | Owner |
-| Branch and tag protection | Failed | [OSS-13](RFC-OSS-13-protection.md): no rule is active | Owner |
-| Exposure review | Blocked | [OSS-12](RFC-OSS-12-exposure.md): local scan only | Named reviewer |
+| Branch and tag protection | Partial | [OSS-13](RFC-OSS-13-protection.md): three rulesets are active. Required checks are pending | Owner |
+| Exposure review | Blocked | [OSS-12](RFC-OSS-12-exposure.md): local scan only. The review is pending | Owner |
 | Private reporting | Partial | [OSS-11](RFC-OSS-11-reporting.md): enabled, delivery not confirmed | Owner |
 | License and notices | Partial | [OSS-15](RFC-OSS-15-licensing.md): generated and checked, legal review pending | Owner |
 | Signing | Partial | [REL-05](RFC-REL-05-signing.md): rehearsed with disposable keys | Key owner |
@@ -66,7 +66,7 @@ because the plan compares every expected file. No rehearsal of the complete laun
 
 ### Order to unblock
 
-1. The owner decides on the declarations for the existing commits, names the exposure reviewer, and enables
-   the protection rules.
+1. The owner finishes the exposure review and, after the last RFC that adds changes, signs off on the
+   integration branch. The required checks on `main` follow.
 2. A pull request from `dev` to `main` starts the hosted checks for the first time.
 3. The owner freezes the candidate and builds the six targets. Every row is then checked again.
