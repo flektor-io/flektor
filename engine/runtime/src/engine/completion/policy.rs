@@ -41,7 +41,7 @@ use crate::transition::ExecutionState as RuntimeExecutionState;
 use crate::transition::{Command, CompletionCommand, reduce_with_pure};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::slice::from_ref as SliceFromRef;
 
@@ -955,6 +955,18 @@ impl Engine {
         Box::pin(self.persist_complete_plain(retry)).await
     }
 
+    /// Returns whether a chain may run `job` next on `view`.
+    fn runs_in_chain(job: &Job, view: &ExecutionView) -> bool {
+        matches!(job.kind, JobKind::Run)
+            && !view.control.cancellation_requested
+            && !view.control.pause_requested
+            && view
+                .program
+                .as_ref()
+                .is_none_or(|program| program.owner_key == WorkflowOwnerKey::GRAPH)
+            && InlineEligibility::admits(&job.node_spec_ref(view))
+    }
+
     async fn persist_complete_chained(
         &self,
         input: CompletionInput<'_>,
@@ -981,38 +993,12 @@ impl Engine {
         let state = ChainState::new(job.invocation_id.to_string(), claim);
         let collected = Box::pin(state.scope(async {
             Box::pin(self.persist_complete_plain(input)).await?;
-            let mut frontier = VecDeque::<(usize, Job)>::new();
-            ChainState::with(|state| {
-                if let Some(step) = state.steps.last() {
-                    frontier.extend(step.effects.jobs.iter().cloned().map(|job| (0, job)));
-                }
-            });
+            ChainState::extend_frontier();
             let mut steps = ChainState::with(|state| state.steps.len()).unwrap_or(0);
             while steps < limit {
-                let Some((index, next)) = frontier.front().cloned() else {
+                let Some((next, view)) = ChainState::take_next(Self::runs_in_chain)? else {
                     break;
                 };
-                let Some(view) = ChainState::with(|state| state.current.clone()).flatten() else {
-                    break;
-                };
-                if !matches!(next.kind, JobKind::Run)
-                    || view.control.cancellation_requested
-                    || view.control.pause_requested
-                    || view
-                        .program
-                        .as_ref()
-                        .is_some_and(|program| program.owner_key != WorkflowOwnerKey::GRAPH)
-                    || !InlineEligibility::admits(&next.node_spec(&view))
-                {
-                    break;
-                }
-                frontier.pop_front();
-                ChainState::with(|state| {
-                    state.steps[index]
-                        .effects
-                        .jobs
-                        .retain(|queued| queued.invocation_id != next.invocation_id);
-                });
                 if !Box::pin(self.run_inline(context, next, view)).await? {
                     return Err(CoreError::ExecutionConflict);
                 }
@@ -1021,17 +1007,7 @@ impl Engine {
                     return Err(CoreError::ExecutionConflict);
                 }
                 steps = now_steps;
-                ChainState::with(|state| {
-                    if let Some(step) = state.steps.last() {
-                        frontier.extend(
-                            step.effects
-                                .jobs
-                                .iter()
-                                .cloned()
-                                .map(|job| (steps - 1, job)),
-                        );
-                    }
-                });
+                ChainState::extend_frontier();
             }
             Ok::<_, CoreError>(ChainState::take_all())
         }))

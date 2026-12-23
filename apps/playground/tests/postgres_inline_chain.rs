@@ -33,6 +33,9 @@ use tokio::time::timeout as TimeTimeout;
 
 const MAPPING_COUNT: usize = 12;
 
+/// Whether the sibling at an index needs its own activation.
+type SeparateSibling = fn(usize) -> bool;
+
 struct TestSecretResolver(String);
 
 impl SecretHandleResolver for TestSecretResolver {
@@ -126,12 +129,14 @@ fn registration(
 async fn run_chain(
     storage: &Arc<PostgresStorage>,
     inline_chain_limit: usize,
-    definition_id: &str,
+    registration: WorkflowRegistration,
 ) -> (ExecutionView, Vec<Value>) {
     let scope = ProductScope::default();
+    let definition_id = registration.definition_id.clone();
+    let definition_id = definition_id.as_str();
     let mut runtime = runtime(storage, inline_chain_limit);
     runtime
-        .register_workflow(registration(scope.clone(), definition_id, MAPPING_COUNT))
+        .register_workflow(registration)
         .await
         .expect("register chain workflow");
     runtime.serve().expect("serve the Host");
@@ -334,8 +339,18 @@ async fn an_inline_chain_commits_the_same_final_view_as_separate_activations() {
         .expect("apply PostgreSQL migrations");
 
     // Act
-    let (separate, separate_replay) = Box::pin(run_chain(&storage, 0, "inline-chain-off")).await;
-    let (chained, chained_replay) = Box::pin(run_chain(&storage, 32, "inline-chain-on")).await;
+    let (separate, separate_replay) = Box::pin(run_chain(
+        &storage,
+        0,
+        registration(ProductScope::default(), "inline-chain-off", MAPPING_COUNT),
+    ))
+    .await;
+    let (chained, chained_replay) = Box::pin(run_chain(
+        &storage,
+        32,
+        registration(ProductScope::default(), "inline-chain-on", MAPPING_COUNT),
+    ))
+    .await;
 
     // Assert
     let mut separate_json = serde_json::to_value(&separate).expect("serialize the separate view");
@@ -554,17 +569,22 @@ fn fan_out_registration(
     scope: ProductScope,
     definition_id: &str,
     width: usize,
+    separate: impl Fn(usize) -> bool,
 ) -> WorkflowRegistration {
     let mut nodes =
         vec![json!({"id": "head", "operation": "mapping", "input": {"payload": "fan"}})];
     let mut edges = Vec::new();
     for index in 0..width {
         let id = format!("leaf-{index:03}");
-        nodes.push(json!({
+        let mut leaf = json!({
             "id": id,
             "operation": "mapping",
             "input": {"payload": "@node.head.output.payload"}
-        }));
+        });
+        if separate(index) {
+            leaf["policies"] = json!({"retries": {"max_attempts": 2, "backoff_ms": 1}});
+        }
+        nodes.push(leaf);
         edges.push(json!({"from": "head", "to": id}));
         edges.push(json!({"from": id, "to": "join"}));
     }
@@ -593,6 +613,157 @@ fn fan_out_registration(
         program: WorkflowProgram::Graph { document },
         invocation_triggers: Vec::new(),
         migration_map: None,
+    }
+}
+
+/// Siblings that a chain may run, mixed with siblings that need their own activation, for chains
+/// that are disabled, stop between siblings, and reach the maximum length.
+#[tokio::test]
+async fn chained_siblings_run_once_and_finish_like_separate_activations() {
+    const WIDTH: usize = 12;
+    if EnvVar("FLEKTOR_TEST_SERVICES").as_deref() != Ok("1") {
+        eprintln!("SKIP PostgreSQL chained siblings: set FLEKTOR_TEST_SERVICES=1");
+        return;
+    }
+    // Arrange
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
+    let host = postgres.get_host().await.expect("PostgreSQL host");
+    let port = postgres
+        .get_host_port_ipv4(5432)
+        .await
+        .expect("PostgreSQL port");
+    let resolver = TestSecretResolver(format!(
+        "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
+    ));
+    let options = PostgresOptions::new("postgres/test-dsn")
+        .with_tls(PostgresTls {
+            mode: TlsMode::Disable,
+            root_certificate: None,
+            client_certificate: None,
+            client_key: None,
+        })
+        .expect("PostgreSQL options");
+    let storage = Arc::new(
+        PostgresStorage::connect(options, &resolver)
+            .await
+            .expect("connect PostgreSQL"),
+    );
+    PostgresMigrator::new(storage.pool().clone())
+        .migrate()
+        .await
+        .expect("apply PostgreSQL migrations");
+    let shapes: [(&str, SeparateSibling); 3] = [
+        ("all", |_| false),
+        ("first-separate", |index| index == 0),
+        ("alternate", |index| index % 2 == 1),
+    ];
+
+    for (shape, separate) in shapes {
+        let mut baseline = None;
+        for limit in [0, 2, 5, 33] {
+            // Act
+            let definition_id = format!("siblings-{shape}-{limit}");
+            let registration =
+                fan_out_registration(ProductScope::default(), &definition_id, WIDTH, separate);
+            let (view, _) = Box::pin(run_chain(&storage, limit, registration)).await;
+            let mut finished: Vec<String> = sqlx::query_scalar(
+                "SELECT transition_id FROM flektor_execution_events WHERE execution_id = $1",
+            )
+            .bind(view.execution.execution_id.as_str())
+            .fetch_all(storage.pool())
+            .await
+            .expect("read the transitions");
+            let events = finished.len();
+            finished.sort_unstable();
+            finished.dedup();
+
+            // Assert
+            let case = format!("{shape} {limit}");
+            let nodes = view
+                .nodes
+                .iter()
+                .map(|(id, node)| {
+                    (
+                        id.to_string(),
+                        node.status,
+                        node.attempts,
+                        serde_json::to_value(&node.output).expect("node output"),
+                    )
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(nodes.len(), WIDTH + 2, "{case}");
+            assert_eq!(finished.len(), events, "{case}: a transition is repeated");
+            assert!(view.pending_invocations.is_empty(), "{case}");
+            let outcome = (view.revision, events, nodes);
+            match &baseline {
+                None => baseline = Some(outcome),
+                Some(baseline) => assert_eq!(&outcome, baseline, "{case}"),
+            }
+        }
+    }
+    let claims: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM flektor_node_claims")
+        .fetch_one(storage.pool())
+        .await
+        .expect("count node claims");
+    assert_eq!(claims, 0);
+}
+
+/// Measurement lane for PERF-16: time of a fan-out of 100 siblings, run with `--ignored`.
+#[tokio::test]
+#[ignore = "measurement lane, run explicitly with FLEKTOR_TEST_SERVICES=1"]
+async fn measure_chained_siblings() {
+    if EnvVar("FLEKTOR_TEST_SERVICES").as_deref() != Ok("1") {
+        eprintln!("SKIP PostgreSQL chained siblings: set FLEKTOR_TEST_SERVICES=1");
+        return;
+    }
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
+    let host = postgres.get_host().await.expect("PostgreSQL host");
+    let port = postgres
+        .get_host_port_ipv4(5432)
+        .await
+        .expect("PostgreSQL port");
+    let resolver = TestSecretResolver(format!(
+        "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
+    ));
+    let options = PostgresOptions::new("postgres/test-dsn")
+        .with_tls(PostgresTls {
+            mode: TlsMode::Disable,
+            root_certificate: None,
+            client_certificate: None,
+            client_key: None,
+        })
+        .expect("PostgreSQL options");
+    let storage = Arc::new(
+        PostgresStorage::connect(options, &resolver)
+            .await
+            .expect("connect PostgreSQL"),
+    );
+    PostgresMigrator::new(storage.pool().clone())
+        .migrate()
+        .await
+        .expect("apply PostgreSQL migrations");
+    for limit in [0, 33] {
+        let mut millis = Vec::new();
+        for run in 0..12 {
+            let definition_id = format!("measured-siblings-{limit}-{run}");
+            let registration =
+                fan_out_registration(ProductScope::default(), &definition_id, 100, |_| false);
+            let (view, _) = Box::pin(run_chain(&storage, limit, registration)).await;
+            let started = view.started_at.expect("start time");
+            let finished = view.finished_at.expect("finish time");
+            millis.push((finished - started).num_microseconds().expect("duration") as f64 / 1e3);
+        }
+        millis.sort_by(f64::total_cmp);
+        eprintln!(
+            "MEASURE siblings limit={limit} median_ms={:.1} min_ms={:.1} max_ms={:.1}",
+            millis[millis.len() / 2],
+            millis[0],
+            millis[millis.len() - 1]
+        );
     }
 }
 
@@ -637,7 +808,12 @@ async fn storage_bytes_of_a_fan_out_with_a_join() {
         let scope = ProductScope::default();
         let mut runtime = runtime(&storage, 0);
         runtime
-            .register_workflow(fan_out_registration(scope.clone(), &definition_id, width))
+            .register_workflow(fan_out_registration(
+                scope.clone(),
+                &definition_id,
+                width,
+                |_| false,
+            ))
             .await
             .expect("register fan-out workflow");
         runtime.serve().expect("serve the Host");
