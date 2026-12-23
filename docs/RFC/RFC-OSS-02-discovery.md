@@ -1,6 +1,6 @@
 # RFC OSS-02 · Describe Flektor accurately in GitHub search
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Blocked · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -26,3 +26,28 @@ Check the public repository metadata after an authorized update. Follow links wi
 ## Failure and recovery
 
 Restore the recorded metadata if a claim becomes inaccurate. Remove unavailable homepages and badges immediately. Discovery changes must never rename packages, branches or release URLs.
+
+## Implementation record
+
+Recorded on 2026-12-23. No public setting was changed.
+
+### Current and proposed settings
+
+| Setting | Current | Proposed |
+| --- | --- | --- |
+| Description | Empty | Embeddable workflow engine for Rust and TypeScript, with in-memory and PostgreSQL durable execution. |
+| Topics | None | `workflow-engine`, `rust`, `typescript`, `bun`, `nodejs`, `postgresql` |
+| Homepage | Empty | Leave empty until a documentation site answers without a login |
+| Default branch, license | `main`, MIT | No change |
+
+Each topic has a working example or guide: the [TypeScript guide](../getting-started/typescript.md) for
+TypeScript, Bun, and Node.js, the [Rust guide](../getting-started/rust.md), and the
+[production guide](../guides/production.md) for PostgreSQL. The description matches the first sentence of
+the README and makes no claim about performance or platforms.
+
+The repository URL is the same in the workspace manifest and in the npm manifest. The license is MIT in
+both. The public links in the README, the policies, and both manifests answer without a login, except the
+`docs.rs` page of the Rust SDK, which does not exist until the crate is published.
+
+**Blocker.** Only the owner can change the repository settings. The default branch also still shows the
+internal notes ([OSS-01](RFC-OSS-01-landing.md)), so apply them after the integration.

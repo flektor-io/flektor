@@ -53,7 +53,7 @@ implemented; the first task and acceptance criteria still need independent verif
 
 | RFC | Existing evidence | Remaining work | Direct inputs |
 | --- | --- | --- | --- |
-| [OSS-02](../RFC/RFC-OSS-02-discovery.md) | The [root README](../../README.md) calls the project an embeddable Rust and TypeScript engine and labels release availability pending; the npm manifest contains repository metadata. | Compare proposed description and topics with effective public settings and verify anonymous links. | OSS-01 |
+| [OSS-02](../RFC/RFC-OSS-02-discovery.md) | The description, topics, and links were checked. Public settings are still empty: no description, topics, or homepage. | The owner applies the proposed settings, after dev is integrated into main. | OSS-01 |
 | [OSS-03](../RFC/RFC-OSS-03-quickstarts.md) | The [quickstart verifier](../../scripts/internal/verify_quickstarts.py) builds external consumer projects, and both guides describe the order. | Reproduce source and published installs in clean directories; the local script suite ran out of disk while packaging. | OSS-17 |
 | [OSS-04](../RFC/RFC-OSS-04-bun-node.md) | The [TypeScript quickstart](../../examples/quickstart/typescript/package.json) uses Bun to build and Node to run; its guide labels the mixed path. | Prove separate Bun-only and Node-only consumers from the same packaged inputs. | OSS-03 |
 | [OSS-05](../RFC/RFC-OSS-05-pages.md) | [docs-site.yml](../../.github/workflows/docs-site.yml) builds an API preview; release has a separate workflow. | Prove one coordinated Pages writer preserves the registry and documentation. | OSS-04, REL-04 |
