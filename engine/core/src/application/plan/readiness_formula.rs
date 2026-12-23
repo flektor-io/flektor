@@ -18,6 +18,15 @@ use std::sync::Arc;
 
 pub(crate) const MATCHED_TRIGGER_SCHEMA: u32 = 1;
 
+/// What the planner does with a node whose condition cannot be evaluated.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum UnevaluableCondition {
+    /// Schedules nothing and reports the error, so that a start can be rejected.
+    Report,
+    /// Fails the node, so that the completion that reached it is still saved.
+    FailNode,
+}
+
 struct AnyChoice<'a> {
     formula: &'a ReadinessFormula,
     child_index: usize,
@@ -146,32 +155,33 @@ impl Planner {
     #[cfg(test)]
     pub(crate) fn ready_scheduled_full_oracle(&mut self) -> Vec<ScheduledNode> {
         let candidates = (0..self.graph.nodes.len()).map(NodeId::from_index);
-        self.ready_scheduled_for(candidates)
+        self.ready_scheduled_for(candidates, UnevaluableCondition::FailNode)
     }
 
     pub(crate) fn ready_scheduled(&mut self) -> Vec<ScheduledNode> {
         let candidates = self.graph.entry_nodes.clone();
-        self.ready_scheduled_for(candidates)
+        self.ready_scheduled_for(candidates, UnevaluableCondition::Report)
     }
 
     pub(crate) fn ready_scheduled_from(&mut self, source: &str) -> Vec<ScheduledNode> {
         let Some(id) = self.graph.id_of(source) else {
             Metrics::readiness_observed(0, 0);
-            return self.ready_scheduled_for(IterEmpty());
+            return self.ready_scheduled_for(IterEmpty(), UnevaluableCondition::FailNode);
         };
         let dependents = self.graph.dependents_of(id);
         let dependent_count = dependents.len();
         Metrics::readiness_observed(0, dependent_count);
         match dependent_count {
-            0 => self.ready_scheduled_for(IterEmpty()),
-            1 => self.ready_scheduled_for(IterOnce(dependents[0])),
-            _ => self.ready_scheduled_for(dependents.to_vec()),
+            0 => self.ready_scheduled_for(IterEmpty(), UnevaluableCondition::FailNode),
+            1 => self.ready_scheduled_for(IterOnce(dependents[0]), UnevaluableCondition::FailNode),
+            _ => self.ready_scheduled_for(dependents.to_vec(), UnevaluableCondition::FailNode),
         }
     }
 
     pub(crate) fn ready_scheduled_for(
         &mut self,
         initial_candidates: impl IntoIterator<Item = NodeId>,
+        unevaluable: UnevaluableCondition,
     ) -> Vec<ScheduledNode> {
         self.state.last_error = None;
         if self.has_blocking_failure() {
@@ -199,60 +209,36 @@ impl Planner {
                 continue;
             }
 
-            let environment = self.expression_environment();
-            let is_entry = self.graph.flags.is_entry(id);
-            let readiness = self
-                .node_of(&spec.id)
-                .and_then(|node| node.readiness.as_ref());
-            let matched_trigger = if let Some(step) = ReadinessGraph::post_gate_step(&spec) {
-                if !self.is_status(step, NodeStatus::Succeeded) {
-                    None
-                } else if readiness.is_some() {
-                    match self.triggered(readiness, &environment) {
-                        Ok(Some(matched)) => Some(matched),
-                        Ok(None) => None,
-                        Err(error) => {
-                            self.state.last_error = Some(error);
-                            return Vec::new();
-                        }
-                    }
-                } else {
-                    Some(JsonMap::from_iter([
-                        ("schemaVersion".into(), Value::from(MATCHED_TRIGGER_SCHEMA)),
-                        ("postGate".into(), Value::String(step.to_owned())),
-                    ]))
-                }
-            } else {
-                match (is_entry, readiness) {
-                    (true, _) | (false, None) => {
-                        if is_entry {
-                            Some(JsonMap::new())
-                        } else {
-                            None
-                        }
-                    }
-                    (false, Some(_)) => match self.triggered(readiness, &environment) {
-                        Ok(Some(matched)) => Some(matched),
-                        Ok(None) => None,
-                        Err(error) => {
-                            self.state.last_error = Some(error);
-                            return Vec::new();
-                        }
-                    },
-                }
-            };
-            let Some(matched_trigger) = matched_trigger else {
+            let outcome = self.matched_trigger(id, &spec).and_then(|matched| {
+                matched.map_or(Ok(()), |matched_trigger| {
+                    self.schedule_or_skip(
+                        &spec,
+                        &mut queue,
+                        &mut scheduled,
+                        &mut edges_walked,
+                        matched_trigger,
+                    )
+                })
+            });
+            let Err(error) = outcome else {
                 continue;
             };
-
-            if !self.schedule_or_skip(
-                spec,
-                &mut queue,
-                &mut scheduled,
-                &mut edges_walked,
-                matched_trigger,
-            ) {
+            if self.awaits_a_source(id) {
+                continue;
+            }
+            if unevaluable == UnevaluableCondition::Report {
+                self.state.last_error = Some(error);
                 return Vec::new();
+            }
+            self.mark_unevaluable(&spec.id, &error);
+            if self.has_blocking_failure() {
+                self.reset_running_to_pending(&scheduled);
+                return Vec::new();
+            }
+            let dependents = self.graph.dependents_of(id);
+            edges_walked += dependents.len();
+            for &dependent in dependents {
+                queue.insert(dependent);
             }
         }
 
@@ -260,16 +246,65 @@ impl Planner {
         scheduled
     }
 
+    /// Returns the record of the trigger that makes a pending node ready, if one is satisfied.
+    fn matched_trigger(
+        &self,
+        id: NodeId,
+        spec: &NodeDefinition,
+    ) -> Result<Option<JsonMap>, CoreError> {
+        let environment = self.expression_environment();
+        let readiness = self
+            .node_of(&spec.id)
+            .and_then(|node| node.readiness.as_ref());
+        if let Some(step) = ReadinessGraph::post_gate_step(spec) {
+            if !self.is_status(step, NodeStatus::Succeeded) {
+                return Ok(None);
+            }
+            if readiness.is_some() {
+                return self.triggered(readiness, &environment);
+            }
+            return Ok(Some(JsonMap::from_iter([
+                ("schemaVersion".into(), Value::from(MATCHED_TRIGGER_SCHEMA)),
+                ("postGate".into(), Value::String(step.to_owned())),
+            ])));
+        }
+        if self.graph.flags.is_entry(id) {
+            return Ok(Some(JsonMap::new()));
+        }
+        self.triggered(readiness, &environment)
+    }
+
+    /// Reports whether a source of the node can still finish and make its condition readable.
+    fn awaits_a_source(&self, id: NodeId) -> bool {
+        self.graph
+            .node(id)
+            .and_then(|node| node.readiness.as_ref())
+            .is_some_and(|trigger| self.has_unfinished_source(trigger))
+    }
+
+    fn has_unfinished_source(&self, trigger: &ReadinessFormula) -> bool {
+        match trigger {
+            ReadinessFormula::Event { event, .. } => event
+                .strip_prefix("node.")
+                .and_then(|rest| rest.rsplit_once('.'))
+                .and_then(|(node, _)| self.status(node))
+                .is_some_and(|status| !status.is_terminal()),
+            ReadinessFormula::All(children) | ReadinessFormula::Any(children) => children
+                .iter()
+                .any(|child| self.has_unfinished_source(child)),
+        }
+    }
+
     fn schedule_or_skip(
         &mut self,
-        spec: Arc<NodeDefinition>,
+        spec: &Arc<NodeDefinition>,
         queue: &mut ReadyNodeSet,
         scheduled: &mut Vec<ScheduledNode>,
         edges_walked: &mut usize,
         matched_trigger: JsonMap,
-    ) -> bool {
-        match self.failed_precondition(&spec) {
-            Ok(Some(reason)) => {
+    ) -> Result<(), CoreError> {
+        match self.failed_precondition(spec)? {
+            Some(reason) => {
                 let name = spec.id.clone();
                 self.mark_skipped(&name, reason);
 
@@ -285,22 +320,17 @@ impl Planner {
                         }
                     }
                 }
-                true
             }
-            Ok(None) => {
+            None => {
                 self.set_status(&spec.id, NodeStatus::Running);
                 scheduled.push(ScheduledNode {
-                    spec,
+                    spec: Arc::clone(spec),
                     matched_trigger_rule_index: 0,
                     matched_trigger,
                 });
-                true
-            }
-            Err(error) => {
-                self.state.last_error = Some(error);
-                false
             }
         }
+        Ok(())
     }
 
     fn failed_precondition(&self, spec: &NodeDefinition) -> Result<Option<SkipReason>, CoreError> {
@@ -540,6 +570,10 @@ impl Planner {
                         message: "trigger '$and' must be a non-empty array".into(),
                     });
                 }
+                // A predicate can read any source of the join, so every source must finish first.
+                if !self.events_satisfied(trigger)? {
+                    return Ok(false);
+                }
                 let choice_start = any_choices.as_ref().map_or(0, Vec::len);
                 for child in children {
                     if !self.trigger_satisfied_with_choices(child, environment, any_choices)? {
@@ -588,6 +622,28 @@ impl Planner {
                     return Ok(false);
                 }
                 self.match_satisfied(r#match.as_ref(), environment)
+            }
+        }
+    }
+
+    fn events_satisfied(&self, trigger: &ReadinessFormula) -> Result<bool, CoreError> {
+        match trigger {
+            ReadinessFormula::Event { event, .. } => self.event_satisfied(event),
+            ReadinessFormula::All(children) => {
+                for child in children {
+                    if !self.events_satisfied(child)? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
+            ReadinessFormula::Any(children) => {
+                for child in children {
+                    if self.events_satisfied(child)? {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
             }
         }
     }
@@ -1580,6 +1636,38 @@ mod tests {
         assert!(!ok(&planner, &any(vec![false_a(), false_b()])));
         assert!(ok(&planner, &all(vec![true_a(), true_a()])));
         assert!(!ok(&planner, &all(vec![true_a(), false_b()])));
+    }
+
+    #[test]
+    fn a_join_reads_no_predicate_before_every_source_finishes() {
+        // Arrange
+        let reads_b = json!({"$gte": ["@node.B.output.n", 1]});
+        let join = all(vec![
+            conditional_event("node.A.succeeded", &reads_b),
+            conditional_event("node.B.succeeded", &reads_b),
+        ]);
+        let nested = any(vec![
+            all(vec![event("node.A.succeeded"), join.clone()]),
+            event("node.C.succeeded"),
+        ]);
+        let waiting = planner(true, &[("A", NodeStatus::Succeeded)]);
+        let mut finished = planner(
+            true,
+            &[("A", NodeStatus::Succeeded), ("B", NodeStatus::Succeeded)],
+        );
+        finished.state.outputs.insert("B".into(), json!({"n": 1}));
+
+        // Act
+        let while_waiting = [check(&waiting, &join), check(&waiting, &nested)];
+        let after_both = [check(&finished, &join), check(&finished, &nested)];
+
+        // Assert
+        assert!(
+            while_waiting
+                .iter()
+                .all(|result| matches!(result, Ok(false)))
+        );
+        assert!(after_both.iter().all(|result| matches!(result, Ok(true))));
     }
 
     #[test]

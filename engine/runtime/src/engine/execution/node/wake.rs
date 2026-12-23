@@ -14,6 +14,7 @@ use crate::domain::state::{
 use crate::domain::utils::JsonMap;
 use crate::domain::utils::Version;
 use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus};
+use crate::engine::claims::HookJobBase;
 use crate::engine::control::control_wake_for;
 use crate::engine::core::{RuntimeJobExt, RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::execution::node::{
@@ -21,7 +22,7 @@ use crate::engine::execution::node::{
     event_wake_matches, human_task_event_kind, normalize_timer_wake_reason, post_gate_config,
     release_held_output, wake_error, wake_output,
 };
-use crate::engine::transition::enqueue_compensation_jobs;
+use crate::engine::transition::{advance_saga, enqueue_compensation_jobs};
 use crate::engine::{Arc, CompiledRedaction, Engine, put_subscriptions};
 use crate::engine_api::WorkflowOwnerKey;
 use crate::execute::FunctionMemoResolver;
@@ -419,7 +420,25 @@ impl Engine {
             finished_at,
         };
         let plan = self.plan_wake_transition(prepared)?;
-        Ok(TxnOutcome::commit(Self::finish_wake_transition(plan, job)))
+        let hook = HookJobBase::of(&plan.current);
+        let transitions = plan.timeline_delta.clone();
+        let mut mutation = Self::finish_wake_transition(plan, job);
+        if mutation
+            .snapshot
+            .store_unstarted_failures(&job.node.id, &transitions)
+        {
+            let status = mutation.snapshot.status;
+            let (status, jobs) = self.finalize_terminal_state(
+                &hook.scope(),
+                &mut mutation.snapshot,
+                status,
+                None,
+                finished_at,
+            )?;
+            mutation.snapshot.status = status;
+            mutation.jobs.extend(jobs);
+        }
+        Ok(TxnOutcome::commit(mutation))
     }
 
     fn plan_wake_transition(
@@ -470,6 +489,11 @@ impl Engine {
             kernel.apply_waiting(TransitionInput::at_completion(completion))?
         };
         if let Some(function_resolver) = &function_resolver {
+            if !function_resolver.pending_calls().is_empty() {
+                return Err(CoreError::Message {
+                    message: "FLEKTOR.EXPR.FUNCTION_PENDING".into(),
+                });
+            }
             let results = function_resolver.recorded_results();
             if !results.is_empty()
                 && let Some(entry) = transition.timeline_delta.iter_mut().rev().find(|entry| {
@@ -504,6 +528,23 @@ impl Engine {
             );
             status = WorkflowStatus::Compensating;
         }
+        let mut compensating = None;
+        if rejection.is_none()
+            && transition
+                .timeline_delta
+                .iter()
+                .any(|entry| entry.failure.is_some() && entry.node_id != job.node.id.as_ref())
+        {
+            (status, compensating) = advance_saga(
+                &mut saga_stack,
+                &mut kernel,
+                &mut ready,
+                status,
+                transition.blocked_by_failure,
+                false,
+                finished_at,
+            );
+        }
         let statuses = kernel.planner().statuses();
         let (mut new_jobs, ready_pending) = self.jobs_for(
             &current.execution,
@@ -521,6 +562,12 @@ impl Engine {
                 step,
             );
         }
+        enqueue_compensation_jobs(
+            &mut new_jobs,
+            compensating.as_deref(),
+            &current.execution.execution_id,
+            compensating.as_deref().unwrap_or_default(),
+        );
         let mut pending = current.pending_invocations.clone();
         pending.remove(job.node.id.as_ref());
         for (name, invocation_id) in &ready_pending {

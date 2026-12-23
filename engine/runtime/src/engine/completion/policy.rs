@@ -841,7 +841,7 @@ impl Engine {
         self.clock.now().max(operator_finished_at)
     }
 
-    fn finalize_terminal_state(
+    pub(in crate::engine) fn finalize_terminal_state(
         &self,
         scope: &HookJobScope<'_>,
         final_snapshot: &mut ExecutionView,
@@ -1166,7 +1166,7 @@ impl Engine {
                         let reducer_state =
                             RuntimeExecutionState::new(current, compiled, planner_options)
                                 .with_limits(self.ports.limits.clone());
-                        let reduced = match reduce_with_pure(
+                        let reduced = reduce_with_pure(
                             &reducer_state,
                             Command::Complete(CompletionCommand {
                                 job: job.clone(),
@@ -1200,26 +1200,23 @@ impl Engine {
                                     ..Effects::default()
                                 },
                             }),
-                        ) {
-                            Ok(reduced) => reduced,
-                            Err(error) => {
-                                let calls = resolver.pending_calls();
-                                if !calls.is_empty() {
-                                    return Ok(TxnOutcome::Noop {
-                                        snapshot: Box::new(reducer_state.view),
-                                        value: (
-                                            Vec::<(String, String)>::new(),
-                                            NodeStatus::default(),
-                                            WorkflowStatus::Running,
-                                            false,
-                                            Some(calls),
-                                            Vec::<String>::new(),
-                                        ),
-                                    });
-                                }
-                                return Err(error);
-                            }
-                        };
+                        );
+                        // A condition that called a function without a result yet is not final.
+                        let calls = resolver.pending_calls();
+                        if !calls.is_empty() {
+                            return Ok(TxnOutcome::Noop {
+                                snapshot: Box::new(reducer_state.view),
+                                value: (
+                                    Vec::<(String, String)>::new(),
+                                    NodeStatus::default(),
+                                    WorkflowStatus::Running,
+                                    false,
+                                    Some(calls),
+                                    Vec::<String>::new(),
+                                ),
+                            });
+                        }
+                        let reduced = reduced?;
                         let current = reducer_state.view;
                         if reduced.history_limit_rejected {
                             extension_state = ExtensionStatePatches::default();

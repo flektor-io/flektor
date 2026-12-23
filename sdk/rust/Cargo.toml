@@ -206,6 +206,12 @@ required-features = ["testing"]
 
 
 [[test]]
+name = "unevaluable_conditions"
+path = "tests/unevaluable_conditions.rs"
+required-features = ["testing"]
+
+
+[[test]]
 name = "kernel_conformance"
 path = "tests/kernel_conformance.rs"
 required-features = ["testing"]

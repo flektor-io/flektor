@@ -7,7 +7,9 @@ use crate::telemetry::Metrics;
 
 use crate::contracts::platform::MonotonicInstant;
 
-use crate::domain::state::{ControlStepPhase, ExpressionFunctionMemoEntry, TryStepStatus};
+use crate::domain::state::{
+    ControlStepPhase, ErrorAttribution, ExpressionFunctionMemoEntry, TryStepStatus,
+};
 
 use crate::domain::node::WakeReason;
 use crate::domain::workflow::WorkflowStatus;
@@ -395,6 +397,10 @@ pub(crate) trait RuntimeViewExt {
     /// currentness checks, and planner restoration. A pending node without a record stays absent,
     /// which reads the same as pending.
     fn apply_node_statuses(&mut self, statuses: &HashMap<String, NodeStatus>);
+    /// Stores the nodes that `completed` made fail before they started, which no job reports.
+    ///
+    /// The timeline must already contain `transitions`. Returns whether there was such a node.
+    fn store_unstarted_failures(&mut self, completed: &str, transitions: &[TimelineEntry]) -> bool;
     /// The recorded claims without the claim of `invocation_id`.
     fn claims_without(&self, invocation_id: &str) -> Value;
     fn node_start_time(&self, name: &str) -> Option<DateTime<Utc>>;
@@ -435,6 +441,57 @@ impl RuntimeViewExt for ExecutionView {
                 None => {}
             }
         }
+    }
+
+    fn store_unstarted_failures(&mut self, completed: &str, transitions: &[TimelineEntry]) -> bool {
+        let mut stored = false;
+        for entry in transitions {
+            let Some(failure) = &entry.failure else {
+                continue;
+            };
+            if entry.kind != EventKind::NodeFinished || entry.node_id == completed {
+                continue;
+            }
+            stored = true;
+            let operation = self
+                .definition
+                .nodes
+                .iter()
+                .find(|node| node.id == entry.node_id)
+                .map(|node| node.operation.to_string())
+                .unwrap_or_default();
+            let parent = self
+                .timeline
+                .iter()
+                .rev()
+                .find_map(|entry| entry.attribution.as_ref().map(|item| item.id.clone()));
+            let attribution = ErrorAttribution::from_failure(
+                &format!(
+                    "{}:{}:{}:0",
+                    self.execution.execution_id, self.revision, entry.node_id
+                ),
+                &operation,
+                &entry.node_id,
+                failure,
+                parent,
+            );
+            self.timeline_mut().update_last(
+                |item| item.kind == EventKind::NodeFinished && item.node_id == entry.node_id,
+                |item| item.attribution = Some(attribution.clone()),
+            );
+            self.nodes_mut().insert(
+                entry.node_id.clone(),
+                NodeState {
+                    name: entry.node_id.clone(),
+                    status: NodeStatus::Failed,
+                    error: failure.message.clone(),
+                    started_at: entry.at,
+                    finished_at: entry.at,
+                    ..NodeState::default()
+                },
+            );
+        }
+        stored
     }
 
     fn claims_without(&self, invocation_id: &str) -> Value {

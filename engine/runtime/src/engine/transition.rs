@@ -328,6 +328,9 @@ impl PersistSnapshotInput<'_> {
             .snapshot
             .timeline_mut()
             .extend(transition.timeline_delta.clone());
+        update
+            .snapshot
+            .store_unstarted_failures(&job.node.id, &transition.timeline_delta);
         update.apply_timeline_tail(transition, failure, &identity, attempts, compensating);
         if history_warning {
             update

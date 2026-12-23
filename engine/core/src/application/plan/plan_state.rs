@@ -3,10 +3,10 @@ use std::mem::take;
 use std::sync::Arc;
 
 use crate::domain::context::ExecutionContext;
-use crate::domain::error::CoreError;
+use crate::domain::error::{CoreError, ErrorCode, FailureBehavior, NodeFailure};
 use crate::domain::node::{OnSkip, Operation, VariablePatch};
 use crate::domain::runtime::SecretMode;
-use crate::domain::state::{NodeState, SagaOp, TimelineEntry};
+use crate::domain::state::{ErrorEvent, NodeState, SagaOp, TimelineEntry};
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus};
 use crate::expressions::{Env, SharedObject, StatusLookup};
@@ -30,6 +30,7 @@ pub struct PlanState {
     pub(crate) consts: Arc<JsonMap>,
     pub(crate) skip_reasons: HashMap<String, SkipReason>,
     pub(crate) skipped_events: Vec<SkippedNode>,
+    pub(crate) unevaluable_nodes: Vec<UnevaluableNode>,
     pub(crate) execution: ExecutionContext,
     pub(crate) started: bool,
     pub(crate) completed_order: Vec<String>,
@@ -54,6 +55,13 @@ pub(crate) struct PlannerIndex {
 pub struct SkippedNode {
     pub name: String,
     pub reason: SkipReason,
+}
+
+/// Node that failed before it started, because its condition cannot be evaluated.
+#[derive(Clone, Debug)]
+pub(crate) struct UnevaluableNode {
+    pub(crate) name: String,
+    pub(crate) failure: NodeFailure,
 }
 
 impl PlannerIndex {
@@ -250,6 +258,24 @@ impl Planner {
         self.state.skipped_events.push(SkippedNode {
             name: name.to_string(),
             reason,
+        });
+    }
+
+    /// Fails a pending node whose condition cannot be evaluated.
+    pub(crate) fn mark_unevaluable(&mut self, name: &str, error: &CoreError) {
+        let failure = NodeFailure::new(
+            ErrorCode::NodeFailed,
+            format!("the condition of the node cannot be evaluated: {error}"),
+            FailureBehavior::Fail,
+        );
+        self.set_status(name, NodeStatus::Failed);
+        self.state.errors.insert(
+            name.to_string(),
+            TimelineFacts::error_value(&ErrorEvent::from_failure(&failure, 1)),
+        );
+        self.state.unevaluable_nodes.push(UnevaluableNode {
+            name: name.to_string(),
+            failure,
         });
     }
 

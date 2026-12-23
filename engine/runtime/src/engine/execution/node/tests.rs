@@ -4783,6 +4783,103 @@ async fn a_timer_wake_commits_ready_nodes_and_releases_the_wake_claim() {
 }
 
 #[tokio::test]
+async fn a_condition_after_a_wait_resolves_its_function_before_it_can_fail() {
+    // Arrange
+    let queue = VolatileJobQueue::new(16);
+    let function_port = Arc::new(AllowExpressionFunctionPort {
+        batches: Mutex::new(Vec::new()),
+    });
+    let mut engine = engine_with_wait_ports(queue.clone());
+    engine
+        .ports
+        .insert_connector::<ExpressionFunctionConnectorKey>(function_port.clone());
+    let mut document = WorkflowDocument::new(
+        Version::new(1, 0, 0),
+        Workflow {
+            id: "wake-function".into(),
+            entry: vec!["delay".into()],
+            ..Workflow::default()
+        },
+        vec![
+            NodeDefinition {
+                id: "delay".into(),
+                operation: Operation::Delay,
+                input: json!({"durationMs": 1}).as_object().unwrap().clone(),
+                ..NodeDefinition::default()
+            },
+            NodeDefinition {
+                id: "mapping".into(),
+                operation: Operation::Mapping,
+                ..NodeDefinition::default()
+            },
+        ],
+    );
+    document.functions.push(WorkflowFunction {
+        name: "app.is_allowed".into(),
+        version: "1".into(),
+        args: 0,
+        args_schema: None,
+        result_schema: None,
+    });
+    document.edges = vec![Edge {
+        from: Endpoint::node("delay"),
+        to: Endpoint::node("mapping"),
+        on: None,
+        when: json!({"$call": {"fn": "app.is_allowed", "args": []}})
+            .as_object()
+            .cloned(),
+        error: None,
+    }];
+    let context = NodeContext::new();
+    let view = engine
+        .start_view_with_options(
+            &context,
+            document,
+            JsonMap::new(),
+            JsonMap::new(),
+            StartOptions::default(),
+        )
+        .await
+        .expect("start view");
+    let initial = queue.receive(&context).await.expect("delay job");
+    engine
+        .handle_run(&context, initial.job)
+        .await
+        .expect("delay suspension");
+    let wake = queue
+        .receive_batch_wait(&context, 1, Duration::from_secs(5))
+        .await
+        .expect("timer wake")
+        .remove(0);
+
+    // Act
+    engine
+        .handle_wake(
+            &context,
+            wake.job,
+            WakeReason::Timer,
+            WakePayload::default(),
+        )
+        .await
+        .expect("wake");
+
+    // Assert
+    let result = engine
+        .load(&context, &view.execution)
+        .await
+        .expect("load result")
+        .expect("result view");
+    let batches = function_port
+        .batches
+        .lock()
+        .unwrap_or_else(SyncPoisonError::into_inner)
+        .len();
+    assert_eq!(batches, 1);
+    assert_eq!(result.nodes["delay"].status, NodeStatus::Succeeded);
+    assert_eq!(result.nodes["mapping"].status, NodeStatus::Running);
+}
+
+#[tokio::test]
 async fn a_paused_wake_is_released_and_recorded_as_a_requested_wake() {
     let queue = VolatileJobQueue::new(16);
     let store = VolatileExecutionStore::new(Some(queue.clone()));

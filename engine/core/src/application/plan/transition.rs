@@ -1,8 +1,9 @@
 use std::collections::HashMap;
+use std::mem::take;
 
 use crate::domain::error::CoreError;
 use crate::domain::node::VariablePatch;
-use crate::domain::state::{SagaOp, TimelineEntry};
+use crate::domain::state::{ErrorEvent, SagaOp, TimelineEntry};
 use crate::domain::utils::{EVENT_SCHEMA_VERSION, JsonMap};
 use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus};
 use crate::plan::{Planner, ScheduledNode};
@@ -250,6 +251,21 @@ impl TransitionKernel {
             pin_digests: Default::default(),
             expression_function_results: Vec::new(),
         });
+        timeline_delta.extend(
+            take(&mut self.planner.state.unevaluable_nodes)
+                .into_iter()
+                .map(|node| TimelineEntry {
+                    event_schema_version: EVENT_SCHEMA_VERSION,
+                    kind: EventKind::NodeFinished,
+                    node_id: node.name,
+                    at: transition_time,
+                    terminal_status: NodeStatus::Failed.to_string(),
+                    error_message: node.failure.message.clone(),
+                    error: Some(ErrorEvent::from_failure(&node.failure, 1)),
+                    failure: Some(node.failure),
+                    ..TimelineEntry::default()
+                }),
+        );
         Ok(KernelTransition {
             statuses,
             outputs,
@@ -275,7 +291,7 @@ mod tests {
     use crate::domain::state::SagaOp;
     use crate::domain::utils::JsonMap;
     use crate::domain::workflow::WorkflowDocument;
-    use crate::domain::workflow::{EventKind, NodeStatus};
+    use crate::domain::workflow::{EventKind, NodeStatus, WorkflowStatus};
     use crate::plan::fixtures::ir as fixture_ir;
     use crate::plan::transition::{
         KernelTransition, NodeCompletion, Planner, ScheduledNode, TransitionInput, TransitionKernel,
@@ -344,6 +360,52 @@ mod tests {
 
     fn input(name: &str, error: Option<&str>) -> TransitionInput {
         TransitionInput::at_completion(completion(name, error))
+    }
+
+    fn joined_kernel(group: &str, condition: &Value) -> TransitionKernel {
+        let definition = ir(&json!({
+            "event_schema": {"type": "object"},
+            "nodes": [
+                {"id": "left", "operation": "mapping", "input": {"values": {}}},
+                {"id": "right", "operation": "mapping", "input": {"values": {}}},
+                {"id": "target", "operation": "mapping", "input": {"values": {}}}
+            ],
+            "edges": [{"from": {group: ["left", "right"]}, "to": "target", "when": condition}],
+            "workflow": {"entry": ["left", "right"]}
+        }));
+        let definition = ValidatedDocument::try_from(definition).expect("document");
+        let mut planner =
+            Planner::new(&definition, JsonMap::new(), JsonMap::new()).expect("planner");
+        planner.initial_scheduled();
+        TransitionKernel::new(planner)
+    }
+
+    #[test]
+    fn a_join_condition_that_stays_broken_fails_the_target_after_the_last_source() {
+        for group in ["all", "any"] {
+            // Arrange
+            let condition = json!({"$gte": ["@node.right.output.missing", 1]});
+            let mut kernel = joined_kernel(group, &condition);
+
+            // Act
+            let first = kernel.apply(input("left", None)).expect("left is saved");
+            let last = kernel.apply(input("right", None)).expect("right is saved");
+
+            // Assert
+            let failed: Vec<_> = last
+                .timeline_delta
+                .iter()
+                .filter(|entry| entry.failure.is_some())
+                .map(|entry| entry.node_id.as_str())
+                .collect();
+            assert!(first.timeline_delta.iter().all(|e| e.failure.is_none()));
+            assert_eq!(first.terminal_status, WorkflowStatus::Running, "{group}");
+            assert_eq!(failed, ["target"], "{group}");
+            assert!(last.ready.is_empty(), "{group}");
+            assert!(last.blocked_by_failure, "{group}");
+            assert_eq!(last.statuses["right"], NodeStatus::Succeeded, "{group}");
+            assert_eq!(last.statuses["target"], NodeStatus::Failed, "{group}");
+        }
     }
 
     fn compensable_kernel() -> TransitionKernel {

@@ -610,6 +610,14 @@ transition. Negation must be placed inside the `when` predicate, which is preser
 `ReadinessFormula::Event.match`. Cycles are detected in `ReadinessGraph`; terminal nodes cannot
 emit new edges.
 
+A `when` condition on a `from.all` join is evaluated after every source finishes. On a `from.any`
+join it is evaluated as sources finish; if it cannot be evaluated yet, the target waits while
+another source can still finish. When no source is left and the condition still cannot be evaluated,
+for example because it reads a missing field or compares incompatible types, the target node fails
+with `NODE_FAILED` without starting. Finished sources keep their results and do not run again. The
+failure then follows the usual rules: `onFailure`, `failed` edges, and compensation. The source
+evidence is `sdk/rust/tests/unevaluable_conditions.rs`.
+
 ### Internal example: branch and join
 
 `Edge` and `Endpoint` belong to the private domain graph model in

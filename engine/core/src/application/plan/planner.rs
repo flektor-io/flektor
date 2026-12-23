@@ -196,6 +196,7 @@ impl Planner {
                 consts: compiled_document.resolved_consts().shared_map(),
                 skip_reasons: HashMap::new(),
                 skipped_events: Vec::new(),
+                unevaluable_nodes: Vec::new(),
                 execution: take(&mut options.execution),
                 started: false,
                 completed_order: Vec::new(),
