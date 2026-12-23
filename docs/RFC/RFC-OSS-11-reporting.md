@@ -1,6 +1,6 @@
 # RFC OSS-11 · Provide a private security reporting path
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -26,3 +26,26 @@ Use a locally simulated report and an owner-approved benign delivery check if ne
 ## Failure and recovery
 
 If notifications cannot be verified, retain the known working private channel and mark the form pending. Restrict incident details to authorized responders. Never publish reports or change repository settings during drafting.
+
+## Implementation record
+
+Recorded on 2026-12-23. No report was sent and no setting was changed.
+
+| Requirement | State |
+| --- | --- |
+| Policy describes a public repository | Done. `SECURITY.md` no longer calls it private |
+| Private form | The public API answers `enabled: true` for private vulnerability reporting |
+| Fallback | The policy gives an email address for people who cannot use the form |
+| Issue forms | The security link opens the policy and tells people not to post details. Blank issues are disabled |
+| Package contact | It equals the address in the policy. `test_governance_docs` checks this |
+| Pre-release handling | Best effort for main and release candidates. The latest stable version gets fixes later |
+| Data requested | Version, platform, component, impact, and a sanitized reproduction, without credentials or user data |
+
+### Decisions for the owner
+
+- **Contact address.** The policy and the npm package publish a personal address. Confirm that this is
+  intended, or name a project address that does not cost money. Published npm versions keep the address.
+- **Backup responder.** No second person is named. The policy promises an acknowledgment in 3 business
+  days, which one person cannot guarantee.
+- **Delivery.** An enabled form does not prove that a notification arrives. Send one harmless report from
+  an account that is not a maintainer.
