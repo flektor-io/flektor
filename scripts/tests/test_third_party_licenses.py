@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+import tomllib
 import unittest
 from datetime import date
 from pathlib import Path
@@ -91,7 +92,7 @@ class ThirdPartyLicenseTests(unittest.TestCase):
 
     def test_rust_license_exception_is_limited_by_package_version_and_ecosystem(self) -> None:
         policy = LicensePolicy.from_deny_file(REPOSITORY_ROOT / "deny.toml")
-        identity = ComponentIdentity("xxhash-rust", "0.8.19")
+        identity = ComponentIdentity("xxhash-rust", "0.8.21")
 
         selected = policy.choose("BSL-1.0", identity, Ecosystem.RUST, date(2026, 11, 3))
         wrong_version = policy.choose(
@@ -105,17 +106,30 @@ class ThirdPartyLicenseTests(unittest.TestCase):
         self.assertIsNone(wrong_ecosystem)
         self.assertIsNone(expired)
 
+    def test_rust_exceptions_equal_the_ones_in_the_dependency_policy(self) -> None:
+        deny = tomllib.loads((REPOSITORY_ROOT / "deny.toml").read_text(encoding="utf-8"))
+        policy = tomllib.loads((REPOSITORY_ROOT / "license-policy.toml").read_text(encoding="utf-8"))
+
+        allowed = {(item["crate"], license_id) for item in deny["licenses"]["exceptions"] for license_id in item["allow"]}
+        mirrored = {
+            (f"{item['name']}@{item['version']}", item["license"])
+            for item in policy["exceptions"]
+            if item["ecosystem"] == "Rust"
+        }
+
+        self.assertEqual(mirrored, allowed)
+
     def test_cargo_notice_collector_applies_rust_component_exceptions(self) -> None:
         exception = LicenseException(
             Ecosystem.RUST,
             "xxhash-rust",
-            "0.8.19",
+            "0.8.21",
             "BSL-1.0",
             "scoped test exception",
             date(2099, 1, 1),
         )
         collector = CargoAboutCollector(REPOSITORY_ROOT, LicensePolicy(("MIT",), (exception,)))
-        crate = {"name": "xxhash-rust", "version": "0.8.19", "source": "registry", "authors": []}
+        crate = {"name": "xxhash-rust", "version": "0.8.21", "source": "registry", "authors": []}
         collector._cache[(REPOSITORY_ROOT / "Cargo.toml", (), None)] = {
             "crates": [{"package": crate, "license": "BSL-1.0"}],
             "licenses": [

@@ -19,7 +19,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 SUPPORT = ROOT / "sdk/metadata/inventory/native-host-support.json"
 DEFAULT_BUILD_ROOT = ROOT / "target/cli-builds"
-DEFAULT_NOTICE_ROOT = ROOT / "target/native-notices"
+DEFAULT_NOTICE_ROOT = ROOT / "target/native-notices/cli"
 DEFAULT_OUTPUT_ROOT = ROOT / "target/release-artifacts/cli"
 
 

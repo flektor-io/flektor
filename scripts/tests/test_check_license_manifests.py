@@ -51,6 +51,18 @@ class LicenseManifestTests(unittest.TestCase):
         self.assertFalse(matches)
 
 
+    def test_reports_a_notice_for_a_version_that_is_not_locked(self):
+        # Arrange
+        checker = check.LicenseChecker(ROOT)
+
+        # Act
+        errors = checker.stale_components("NOTICES", "tokio 0.0.1 (Rust)\n  License: MIT\n")
+
+        # Assert
+        self.assertEqual(len(errors), 1)
+        self.assertIn("tokio 0.0.1", errors[0])
+
+
 class ReleaseArtifactLicenseTests(unittest.TestCase):
     def test_accepts_all_staged_artifacts_with_identical_mit_license(self):
         # Arrange

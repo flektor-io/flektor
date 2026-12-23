@@ -1,7 +1,7 @@
 [[exceptions]]
 ecosystem = "Rust"
 name = "xxhash-rust"
-version = "0.8.19"
+version = "0.8.21"
 license = "BSL-1.0"
 reason = "Polars 0.55.2 requires xxhash-rust for the opt-in DataFrame provider. The Boost Software License is permissive; the exception is limited to this exact version and mirrors the deny.toml and about.toml exceptions until a Polars upgrade removes or replaces it."
 expires = "2027-05-03"

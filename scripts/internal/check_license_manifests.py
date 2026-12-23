@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tarfile
@@ -93,7 +94,23 @@ class LicenseChecker:
                 errors.append(f"{relative} differs from the root LICENSE")
             elif relative.endswith("THIRD-PARTY-NOTICES.txt") and not path.read_bytes().strip():
                 errors.append(f"{relative} is empty")
+            elif relative.endswith("THIRD-PARTY-NOTICES.txt"):
+                errors.extend(self.stale_components(relative, path.read_text(encoding="utf-8")))
         return errors
+
+    def stale_components(self, relative: str, notices: str) -> list[str]:
+        """Report notices for a Rust version that is not locked, without cargo-about."""
+        lock = (self.root / "Cargo.lock").read_text(encoding="utf-8")
+        locked = set(re.findall(r'^name = "(.+)"\nversion = "(.+)"$', lock, re.MULTILINE))
+        listed = set(re.findall(r"^(\S+) (\S+) \(Rust\)$", notices, re.MULTILINE))
+        stale = sorted(listed - locked)
+        if not stale:
+            return []
+        name, version = stale[0]
+        return [
+            f"{relative} lists {len(stale)} components that are not in Cargo.lock, such as {name} {version}; "
+            "run `python3 scripts/internal/generate_third_party_notices.py --write`"
+        ]
 
 
 class ArtifactLicenseChecker:
