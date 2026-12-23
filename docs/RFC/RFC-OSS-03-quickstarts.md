@@ -1,6 +1,6 @@
 # RFC OSS-03 · Make the first workflow runnable before and after release
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -26,3 +26,26 @@ Assert semantic equality with `{"orderId":42,"status":"processed"}` and clean pr
 ## Failure and recovery
 
 If a public test fails, keep the verified source path and mark the affected registry route unavailable. Never silently replace a failing published dependency with a checkout or a cached package.
+
+## Implementation record
+
+Recorded on 2026-12-23.
+
+| SDK | Local source rehearsal | Public installation |
+| --- | --- | --- |
+| TypeScript with Bun or Node.js | Passed with packed files on Linux x64 | Pending: the packages do not exist |
+| Rust | Passed, see [DOCS-02](RFC-DOCS-02-first-workflow.md) | Pending: crates.io is deferred after the first release |
+
+`scripts/conformance/consumers/smoke_typescript_consumer.py` is new. It serves the packed SDK and native
+package from a registry on the loopback interface, and then uses the commands of the guide in a temporary
+directory with empty caches. It checks the output, the exit status, and the message after the native
+package is removed. The installation has no workspace link and no manifest override.
+
+The run used a container without a network. The third-party packages came from an installed copy, so the
+files of the public npm registry were not checked.
+
+First run 517 ms with Bun and 558 ms with Node.js, without toolchain and package installation. The Rust
+build takes longer; DOCS-02 has its time.
+
+**Pending.** After publication, run the commands of both guides against the public registries. The packed
+files are a required argument of this verifier, so it cannot present a local result as a public one.

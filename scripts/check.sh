@@ -318,6 +318,7 @@ run_script_tests() {
       test_check_doc_language \
       test_rust_doc_snippets \
       test_verify_quickstarts \
+      test_typescript_consumer \
       test_guides \
       test_repository_setup \
       test_check_error_messages \
