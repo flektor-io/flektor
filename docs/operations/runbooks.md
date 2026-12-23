@@ -369,9 +369,10 @@ to every Host, treat the cluster as unavailable and follow the PostgreSQL recove
 traffic. Confirm that work resumes through normal fenced claims; do not replay or mutate executions
 to clear stale ownership.
 
-**A Host that lost only PostgreSQL.** It becomes not ready, but its Kafka connection stays open, so it
-remains in the consumer group and keeps its partitions. Jobs in those partitions wait, even when another
-Host is healthy. Readiness does not stop a process. If PostgreSQL does not return soon, stop the isolated
+**A Host that lost only PostgreSQL.** It becomes not ready. When PostgreSQL returns, the next heartbeat
+registers the Host with a new epoch, and it becomes ready without a restart. Until then its Kafka
+connection stays open, so it remains in the consumer group and keeps its partitions. Jobs in those
+partitions wait, even when another Host is healthy. Readiness does not stop a process. If PostgreSQL does not return soon, stop the isolated
 Host. The others receive its partitions after a clean close, or after the Kafka session timeout (45
 seconds by default) if the process died.
 
