@@ -2554,6 +2554,9 @@ pub flektor_contracts::domain::error::ErrorCode::EpochFenced
 pub flektor_contracts::domain::error::ErrorCode::ExecutionConflict
 pub flektor_contracts::domain::error::ErrorCode::ExecutionHistoryLimit
 pub flektor_contracts::domain::error::ErrorCode::ExecutionNotFound
+pub flektor_contracts::domain::error::ErrorCode::ExecutionResultConsumed
+pub flektor_contracts::domain::error::ErrorCode::ExecutionResultExpired
+pub flektor_contracts::domain::error::ErrorCode::ExecutionResultNotOwned
 pub flektor_contracts::domain::error::ErrorCode::ExecutionStateInvalid
 pub flektor_contracts::domain::error::ErrorCode::ExtensionNotInstalled
 pub flektor_contracts::domain::error::ErrorCode::ExtensionStateIncompatible
@@ -2677,7 +2680,7 @@ pub flektor_contracts::domain::error::ErrorCode::WorkflowRegistrationConflict
 pub flektor_contracts::domain::error::ErrorCode::WorkflowVersionDisabled
 pub flektor_contracts::domain::error::ErrorCode::WorkflowVersionTagInUse
 impl flektor_contracts::domain::error::ErrorCode
-pub const flektor_contracts::domain::error::ErrorCode::ALL: [flektor_contracts::domain::error::ErrorCode; 190]
+pub const flektor_contracts::domain::error::ErrorCode::ALL: [flektor_contracts::domain::error::ErrorCode; 193]
 pub const fn flektor_contracts::domain::error::ErrorCode::as_str(self) -> &'static str
 pub const fn flektor_contracts::domain::error::ErrorCode::category(self) -> core::option::Option<&'static str>
 pub const fn flektor_contracts::domain::error::ErrorCode::class(self) -> flektor_contracts::domain::error::ErrorClass

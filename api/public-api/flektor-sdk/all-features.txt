@@ -4761,6 +4761,7 @@ pub fn flektor_sdk::host::native::HostServer::new_with_graph_admission(flektor_h
 pub async fn flektor_sdk::host::native::HostServer::serve(self) -> core::result::Result<(), flektor_sdk::host::native::HostServerError>
 pub async fn flektor_sdk::host::native::HostServer::start(self) -> core::result::Result<flektor_sdk::host::native::StartedHostServer, flektor_sdk::host::native::HostServerError>
 pub fn flektor_sdk::host::native::HostServer::with_admin_server(self, flektor_sdk::host::native::HostAdminServerOptions) -> Self
+pub fn flektor_sdk::host::native::HostServer::with_caller_identities(self) -> Self
 pub fn flektor_sdk::host::native::HostServer::with_egress_control(self, alloc::sync::Arc<dyn flektor_contracts::ports::egress::EgressPolicyControlPort>) -> Self
 pub fn flektor_sdk::host::native::HostServer::with_offboarding_archive_control(self, alloc::sync::Arc<dyn flektor_host::admin::TenantArchiveControlPort>) -> Self
 pub fn flektor_sdk::host::native::HostServer::with_options(self, flektor_sdk::host::ListenerOptions) -> Self
@@ -4768,6 +4769,7 @@ pub fn flektor_sdk::host::native::HostServer::with_quarantine_reprocessor(self, 
 pub fn flektor_sdk::host::native::HostServer::with_scope_credentials(self, alloc::vec::Vec<flektor_host::embedded_host::scope_credentials::ScopedControlCredential>) -> core::result::Result<Self, flektor_sdk::host::native::HostServerError>
 pub fn flektor_sdk::host::native::HostServer::with_secret_allowlist_control(self, alloc::sync::Arc<dyn flektor_host::admin::TenantSecretAllowlistControlPort>) -> Self
 pub fn flektor_sdk::host::native::HostServer::with_transport_limits(self, flektor_host::transport_impl::engine_service::server::ServerTransportLimits) -> Self
+pub fn flektor_sdk::host::native::HostServer::with_workflow_api(self) -> Self
 impl core::marker::Freeze for flektor_sdk::host::native::HostServer
 impl core::marker::Send for flektor_sdk::host::native::HostServer
 impl core::marker::Sync for flektor_sdk::host::native::HostServer
@@ -4812,6 +4814,7 @@ pub fn flektor_sdk::host::native::StartedHostServer::connection(&self, flektor_s
 pub fn flektor_sdk::host::native::StartedHostServer::embedded_control_host(&self) -> alloc::sync::Arc<flektor_host::embedded_host::EmbeddedControlHost>
 pub fn flektor_sdk::host::native::StartedHostServer::grpc_endpoint(&self) -> &str
 pub fn flektor_sdk::host::native::StartedHostServer::http_endpoint(&self) -> &str
+pub async fn flektor_sdk::host::native::StartedHostServer::serve_until(self, impl core::future::future::Future<Output = ()>) -> core::result::Result<(), flektor_sdk::host::native::HostServerError>
 pub fn flektor_sdk::host::native::StartedHostServer::shutdown_handle(&self) -> tokio::sync::watch::Sender<bool>
 pub async fn flektor_sdk::host::native::StartedHostServer::stop(self) -> core::result::Result<(), flektor_sdk::host::native::HostServerError>
 pub fn flektor_sdk::host::native::StartedHostServer::token(&self) -> &str

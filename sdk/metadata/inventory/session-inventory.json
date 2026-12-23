@@ -25498,6 +25498,33 @@
         "surface.rust.api.3e8ece3b846ac1da"
       ],
       [
+        "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::host::native::StartedHostServer::serve_until(self, impl core::future::future::Future<Output = ()>) -> core::result::Result<(), flektor_sdk::host::native::HostServerError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.960221b1a28628b0"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::native::HostServer::with_caller_identities(self) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.6e304e7ab0d70d1b"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub fn flektor_sdk::host::native::HostServer::with_workflow_api(self) -> Self",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.be5dd265c9cd2a8b"
+      ],
+      [
         "typescript",
         "function",
         "",
