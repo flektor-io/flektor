@@ -91,8 +91,9 @@ inventory, Clippy, and documentation gates. The tests of the stable suite were n
   the private `flektor-infrastructure-telemetry` package, composed by the service build. SDK
   embedders inject an observability port.
 - The nightly telemetry workflow selected an SDK test that no longer exists. It now runs
-  `otlp_collector` in the telemetry package. That test compiles but has not run: the pinned Collector
-  image is not available locally.
+  `otlp_collector` in the telemetry package. That test passed against the pinned Collector image on
+  Windows (1 test). It cannot run inside a container that uses Docker Desktop, because the Collector
+  port is published only on the loopback address of the host.
 - The six package identities were compared with `cargo metadata` again and match.
 
-Decision: adopted. Remaining evidence: the first Collector run, in the nightly workflow.
+Decision: adopted. Remaining evidence: the first nightly run of the workflow.

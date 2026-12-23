@@ -11,7 +11,7 @@ candidate revision.
 
 | RFC | Existing result | Pending work and dependencies |
 | --- | --- | --- |
-| [ARCH-01](../RFC/RFC-ARCH-01-ownership-map.md) | Implemented. Six package owners, lookup tasks, and an execution trace are documented; the static stable suite passed. | The Collector interoperability test runs first in the nightly workflow. No prerequisite. |
+| [ARCH-01](../RFC/RFC-ARCH-01-ownership-map.md) | Implemented. Six package owners, lookup tasks, and an execution trace are documented; the static stable suite passed. | The Collector interoperability test passed locally; its first nightly run is pending. No prerequisite. |
 | [DEPLOY-04](../RFC/RFC-DEPLOY-04-execution-matrix.md) | Implemented. The profile matrix, the replica behavior, and the PostgreSQL recovery have service tests that pass. | TypeScript recovery fixture (needs staged native assets). |
 | [RELEASE-01](../RFC/RFC-RELEASE-01-version-availability.md) | Implemented. Receipts are checked against the scope, the availability page is generated, and the CLI resolves packages with the published ranges. | Receipts and clean consumer checks of a real release. No prerequisite. |
 | [DX-01](../RFC/RFC-DX-01-validation-loops.md) | Implemented. Prose and snippet lanes, measured cold and warm loops, and four injected faults are recorded. | One environment that passes the whole scripts suite; CI provides it. No prerequisite. |
