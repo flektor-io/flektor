@@ -1,6 +1,6 @@
 # RFC ARCH-05 · Define when a component merits a separate repository
 
-**Proposed · P2 · Workspace governance and release owners**
+**Decision accepted · P2 · Workspace governance and release owners**
 
 ## Context and problem
 
@@ -56,3 +56,12 @@ reference and any command or availability claim against the selected revision.
 Start with [repository instructions](../../AGENTS.md) and [validation commands](../../scripts/README.md).
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record
+
+[ADR 0003](../architecture/adr-0003-keep-one-repository.md) contains the assessment. The Docker provider
+meets none of the five criteria, and the repository history has no provider-only change to measure. The
+decision is to keep one repository. The record traces a provider-only fix and a shared contract change
+through both designs and lists the conditions that reopen the decision.
+
+The assessment was done on paper. No repository was created and no code was moved.
