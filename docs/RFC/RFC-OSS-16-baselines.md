@@ -1,6 +1,6 @@
 # RFC OSS-16 · Restore verifiable compatibility references
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -26,3 +26,26 @@ Require a pass with known-good independent references and a useful failure for a
 ## Failure and recovery
 
 Keep promotion blocked if authenticity or policy approval is missing. Restore previously verified references only as a consistent set. Never suppress a required compatibility test to obtain a green build.
+
+## Implementation record
+
+Recorded on 2026-12-23. No reference, policy, or script changed: the earlier problem is resolved in the
+current sources.
+
+| Check | Result |
+| --- | --- |
+| Rust and protocol references | Both are `9986c0e620de6d4097f93bc5b175d41b7fe45f23` in the manifest and in `api/semver-baseline.txt` |
+| Public history | An anonymous clone contains the commit. It is an ancestor of `main` and `dev` |
+| Fresh full clone, `--for-release-tag v0.1.0` | Passed |
+| Shallow clone with depth 1 | Exit status 1. The message asks for the complete history |
+| CI checkouts that compare versions | `contracts.yml`, `release.yml`, and `rust-quality.yml` use `fetch-depth: 0` |
+| `test_compatibility_baseline` and `test_schema_compatibility` | 33 tests passed on Windows |
+
+The tests cover a missing commit, a reference outside the history, a reference that changed for one
+surface, a wrong release tag, and the comparison with a tag after publication.
+
+**Limit.** The baseline is the first commit of the consolidated public history. A comparison finds changes
+made after it, not changes made before it.
+
+**Pending.** `cargo-semver-checks` and `buf` are not installed here, so the two comparisons did not run
+against a frozen candidate. CI runs them, and their result for this revision is pending.
