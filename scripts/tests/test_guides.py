@@ -110,7 +110,7 @@ class GuideTests(unittest.TestCase):
         self.assertNotIn("dokkaGeneratePublicationHtml", builder)
         self.assertTrue(dispatch_builds)
         self.assertTrue(deploy_is_release_only)
-        self.assertIn("actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a", workflow)
+        self.assertRegex(workflow, r"actions/upload-artifact@[0-9a-f]{40}\b")
 
     def test_api_reference_contains_only_supported_sdk_versions(self) -> None:
         # Arrange

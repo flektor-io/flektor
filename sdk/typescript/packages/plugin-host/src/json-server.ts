@@ -11,7 +11,7 @@ import {
   serverAddress,
 } from './http-server-utils.js';
 
-const MAX_BODY_BYTES = 16 * 1024 * 1024;
+const MAX_PLUGIN_REQUEST_BYTES = 16 * 1024 * 1024;
 
 export type PluginHostJsonServerOptions = PluginHostOptions & {
   host?: string;
@@ -104,7 +104,7 @@ function readBody(request: IncomingMessage): Promise<string> {
     const chunks: Buffer[] = [];
     request.on('data', (chunk: Buffer) => {
       size += chunk.byteLength;
-      if (size > MAX_BODY_BYTES) {
+      if (size > MAX_PLUGIN_REQUEST_BYTES) {
         reject(new Error('plugin host request exceeds the 16 MiB limit'));
         request.destroy();
         return;

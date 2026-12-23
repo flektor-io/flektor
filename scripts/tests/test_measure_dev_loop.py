@@ -7,18 +7,23 @@ from pathlib import Path
 from unittest.mock import patch
 
 from measure_dev_loop import (
+    ROOT,
+    RunResult,
+    ScenarioResult,
     apply_edit,
     detect_zero_tests,
     ensure_not_busy,
+    list_build_processes,
+    load_catalog,
     median_range,
     parse_cargo_output,
-    require_clean_worktree,
+    process_text,
     render_session,
+    require_clean_worktree,
     revert_edit,
+    run_git_patch,
     run_measurements,
     worktree_is_clean,
-    RunResult,
-    ScenarioResult,
 )
 
 
@@ -121,6 +126,21 @@ class DevLoopMeasurementTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "another cargo/rustc build is active"):
             ensure_not_busy(False, ["cargo.exe"])
         self.assertEqual(ensure_not_busy(True, ["rustc.exe"]), (["rustc.exe"], True))
+
+    def test_a_localized_empty_process_list_means_no_build_is_running(self) -> None:
+        notice = "INFORMACIÓN: no hay tareas que coincidan.".encode("cp850")
+        completed = subprocess.CompletedProcess([], 0, stdout=notice, stderr=b"")
+        with patch("measure_dev_loop.os.name", "nt"), patch(
+            "measure_dev_loop.subprocess.run", return_value=completed
+        ):
+            self.assertEqual(list_build_processes(), [])
+
+    def test_every_catalogued_edit_applies_to_the_current_sources(self) -> None:
+        for name, entry in load_catalog().items():
+            for patch_text in entry["variants"].values() if isinstance(entry, dict) else [entry]:
+                with self.subTest(edit=name):
+                    check = run_git_patch(ROOT, ["git", "apply", "--check"], patch_text)
+                    self.assertEqual(check.returncode, 0, process_text(check.stderr))
 
     def test_dirty_worktrees_are_refused_without_an_edit(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

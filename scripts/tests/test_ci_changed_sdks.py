@@ -40,7 +40,10 @@ class SdkCiMatrixTests(unittest.TestCase):
         minimum = self.matrix.values["typescript"]["minimum"]
         self.assertEqual(minimum["node"], workspace["engines"]["node"].removeprefix(">="))
         self.assertEqual(minimum["node"], sdk["engines"]["node"].removeprefix(">="))
-        self.assertEqual(minimum["bun"], workspace["packageManager"].removeprefix("bun@"))
+        self.assertEqual(
+            self.matrix.values["typescript"]["current"]["bun"],
+            workspace["packageManager"].removeprefix("bun@"),
+        )
 
     def test_current_versions_are_numeric_and_explicit(self) -> None:
         versions = self.matrix.values["typescript"]["current"].values()

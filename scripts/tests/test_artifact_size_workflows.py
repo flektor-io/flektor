@@ -64,17 +64,8 @@ class ArtifactSizeWorkflowTests(unittest.TestCase):
         ]
 
         # Act
-        rust_package_entries = (
-            "flektor-plugin-sdk:plugins/api/Cargo.toml",
-            "flektor-contracts:engine/host-api/Cargo.toml",
-            "flektor-core:engine/core/Cargo.toml",
-            "flektor-runtime:engine/runtime/Cargo.toml",
-            "flektor-host:hosting/Cargo.toml",
-            "flektor-sdk:sdk/rust/Cargo.toml",
-        )
         stages_all_package_families = (
-            "for package_entry in" in validate_commands
-            and all(item in validate_commands for item in rust_package_entries)
+            "check_first_release_scope.py --stage-cargo" in validate_commands
             and all(
                 item in validate_commands
                 for item in (

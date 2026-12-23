@@ -1495,7 +1495,7 @@
       "module": "Graph",
       "capability": "child-workflow",
       "status": "available",
-      "source": "sdk/typescript/packages/core/src/authoring.ts",
+      "source": "sdk/typescript/packages/core/src/workflow.ts",
       "test": "sdk/typescript/packages/core/src/__tests__/authoring.test.ts",
       "evidence": "WorkflowCall is directly exposed by the Graph builder."
     },
@@ -1504,7 +1504,7 @@
       "module": "Graph",
       "capability": "continue-as-new",
       "status": "available",
-      "source": "sdk/typescript/packages/core/src/authoring.ts",
+      "source": "sdk/typescript/packages/core/src/workflow.ts",
       "test": "sdk/typescript/packages/core/src/__tests__/authoring.test.ts",
       "evidence": "The generic Graph node builder can author core.continue_as_new without duplicating its engine semantics."
     },

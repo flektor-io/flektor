@@ -249,8 +249,9 @@ run_stable_static() {
 run_script_tests() {
   (
     cd "$tests"
+    # Fixtures run this script again; without an empty value they would reset this run's timings.
     run_step "repository script unit tests" \
-      env PYTHONPATH="$internal${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest \
+      env FLEKTOR_TIMINGS_FILE= PYTHONPATH="$internal${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest \
       test_check_architecture \
       test_ci_affected \
       test_ci_changed_sdks \
@@ -430,6 +431,11 @@ run_all() {
 }
 
 suite=${1:-stable}
+# Some steps change directory, so a relative output path has to be resolved first.
+case ${FLEKTOR_TIMINGS_FILE-target/timings.json} in
+  "" | /* | [A-Za-z]:*) ;;
+  *) FLEKTOR_TIMINGS_FILE=$PWD/${FLEKTOR_TIMINGS_FILE-target/timings.json} ;;
+esac
 reset_timings
 finish_timings() {
   result=$?

@@ -699,6 +699,12 @@ class PackageNativeHostsTests(unittest.TestCase):
             ) as process_build, patch.dict(
                 package_native_hosts.os.environ,
                 {
+                    # The rustc proxy needs its installation directories.
+                    **{
+                        name: package_native_hosts.os.environ[name]
+                        for name in ("HOME", "USERPROFILE", "RUSTUP_HOME", "CARGO_HOME", "SYSTEMROOT")
+                        if name in package_native_hosts.os.environ
+                    },
                     "PATH": package_native_hosts.os.environ.get("PATH", ""),
                     "FLEKTOR_SOURCE_REVISION": revision,
                     "FLEKTOR_DARWIN_ARTIFACT_PREPARED": "1",

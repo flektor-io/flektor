@@ -268,12 +268,12 @@ def list_build_processes() -> list[str]:
             result = subprocess.run(
                 ["tasklist", "/FO", "CSV", "/NH", "/FI", f"IMAGENAME eq {name}"],
                 capture_output=True,
-                text=True,
                 check=False,
             )
             if result.returncode:
                 continue
-            for row in csv.reader(result.stdout.splitlines()):
+            # A localized "no tasks" notice uses the console code page, which need not be UTF-8.
+            for row in csv.reader(result.stdout.decode("ascii", errors="replace").splitlines()):
                 if row and row[0].casefold() == name:
                     names_found.append(row[0])
         return sorted(set(names_found))

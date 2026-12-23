@@ -29,6 +29,9 @@ Package boundaries and allowed dependency direction are defined in
 [repository architecture](../../ARCHITECTURE.md). Use the
 [repository scripts](../../scripts/README.md) for supported commands.
 
+`cargo test` exits successfully when a filter matches no test. Read the reported count: a run with
+`0 passed` is not coverage.
+
 The two partial documentation lanes do not replace `./scripts/check.sh docs` for permanent
 Markdown. `docs-prose --paths` selects link inputs only; the language check still scans its full
 configured scope. `docs-snippets` checks all configured Rust examples and accepts no path filter.
