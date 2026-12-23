@@ -80,6 +80,45 @@ server during work, waits for the other one to finish it, and restarts the serve
 bash examples/deployment/server/scripts/smoke-durable.sh <server image> <postgres image> <python image>
 ```
 
+## Run it on Kubernetes
+
+| Manifest | What it runs |
+| --- | --- |
+| [`volatile.yaml`](kubernetes/volatile.yaml) | One server in memory. A replaced pod loses its executions, so it stays at one replica |
+| [`migrate.yaml`](kubernetes/migrate.yaml) | A Job that applies the migrations. Wait for it before the first start and before every upgrade |
+| [`durable.yaml`](kubernetes/durable.yaml) | Two servers that share PostgreSQL, a Service, a disruption budget, and a network policy |
+
+Before you apply them, name your image by digest, set your issuer and callers in `server.json`, and create
+these objects in the namespace:
+
+| Object | Content |
+| --- | --- |
+| Secret `flektor-database`, key `url` | The PostgreSQL URL, with `?sslrootcert=/etc/flektor/authority/authority.pem` |
+| ConfigMap `flektor-authority`, key `authority.pem` | The certificate authority of PostgreSQL and the identity provider |
+| Secret `flektor-admin`, key `token` | A random administration token of at least 64 bytes |
+
+The Service has no public address, and its listeners do not terminate TLS. Give the label
+`flektor-client: "true"` to your applications and to the proxy that terminates TLS: the network policy lets
+in only those pods. Check that your cluster enforces network policies, because some accept and ignore them.
+
+This check needs a disposable cluster. It replaces, adds, and updates servers under load, stops PostgreSQL
+during work, and changes the signing key of the identity provider:
+
+```sh
+KUBECONFIG=<file> bash examples/deployment/server/scripts/smoke-kubernetes.sh <postgres image> <python image>
+```
+
+### If a server does not work
+
+| What you see | What to check |
+| --- | --- |
+| The pod restarts and never becomes ready | Its log. A missing migration, CA certificate, or secret stops the start with a message |
+| `/livez` answers 200 and `/readyz` 503 on every pod | PostgreSQL and the path to it. The servers return without a restart |
+| One pod alone stays not ready | The path from that pod to PostgreSQL, then [lost membership](../../../docs/operations/runbooks.md#isolated-host-or-lost-membership) |
+| PostgreSQL refuses connections | Each server opens up to 32, and one more to listen. Count one extra server during an update and keep the total below `max_connections` |
+| Callers get 401 | The issuer, the audience `flektor.control.v1`, and the clock. A new signing key needs no restart |
+| Work is unfinished when a pod stops | This is normal for work longer than the drain. Another server finishes it after the lease expires |
+
 ## Run it next to your application
 
 [`compose.yaml`](compose.yaml) starts the server and one client that shares its network namespace.

@@ -7,6 +7,8 @@ export FLEKTOR_SERVER_IMAGE="${1:-flektor-server:local}"
 export FLEKTOR_POSTGRES_IMAGE="${2:?usage: smoke-durable.sh <server image> <postgres image> <python image>}"
 issuer_image="${3:?name an image with Python 3 for the local identity provider}"
 example="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && { pwd -W 2>/dev/null || pwd; })"
+# shellcheck source=examples/deployment/server/scripts/fixture.sh
+. "$example/scripts/fixture.sh"
 # Git Bash on Windows would rewrite the container paths below.
 export MSYS_NO_PATHCONV=1
 work="$(mktemp -d)"
@@ -31,41 +33,16 @@ fail() {
 
 cd "$work"
 printf '%s' "$password" > database-password
-# A minimal configuration, because some OpenSSL installations have none.
-printf '[req]\ndistinguished_name=name\n[name]\n' > openssl.cnf
-export OPENSSL_CONF="$FLEKTOR_SECRETS/openssl.cnf"
-tls() { openssl "$@" 2>openssl.log || { cat openssl.log >&2; exit 1; }; }
-tls req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=smoke authority" \
-  -addext "basicConstraints=critical,CA:TRUE" -keyout authority.key -out authority.pem
-for name in postgres issuer; do
-  file="$name"; [[ "$name" == postgres ]] && file=database
-  tls req -newkey rsa:2048 -nodes -subj "/CN=$name" -keyout "$file.key" -out "$file.csr"
-  printf 'subjectAltName=DNS:%s\nextendedKeyUsage=serverAuth\n' "$name" > "$file.ext"
-  tls x509 -req -days 1 -in "$file.csr" -CA authority.pem -CAkey authority.key -CAcreateserial \
-    -extfile "$file.ext" -out "$file.pem"
-done
-encode() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
-tls genpkey -algorithm ED25519 -out signing.key
-public="$(openssl pkey -in signing.key -pubout -outform DER | tail -c 32 | encode)"
-printf '{"keys":[{"kty":"OKP","crv":"Ed25519","alg":"EdDSA","use":"sig","kid":"smoke","x":"%s"}]}' "$public" > jwks.json
-now="$(date +%s)"
-printf '%s.%s' "$(printf '{"alg":"EdDSA","kid":"smoke","typ":"JWT"}' | encode)" \
-  "$(printf '{"iss":"https://issuer","sub":"orders","aud":"flektor.control.v1","iat":%d,"nbf":%d,"exp":%d}' \
-    "$now" "$now" "$((now + 900))" | encode)" > unsigned
-token="$(cat unsigned).$(openssl pkeyutl -sign -rawin -inkey signing.key -in unsigned | encode)"
+make_certificates
+make_identity_key smoke
+token="$(make_token smoke)"
 cp "$example/durable/server.json" server.json
-mkdir issuer && cp jwks.json issuer.pem issuer.key issuer/
+cp "$example/scripts/issuer.py" issuer/
 
 compose up --detach --wait postgres 2>/dev/null || fail "PostgreSQL did not start"
 docker run --detach --name "$project-issuer" --network "${project}_default" --network-alias issuer \
   --mount "type=bind,source=$FLEKTOR_SECRETS/issuer,target=/issuer,readonly" --workdir /issuer \
-  "$issuer_image" python3 -c '
-import http.server, ssl
-server = http.server.ThreadingHTTPServer(("", 8443), http.server.SimpleHTTPRequestHandler)
-context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-context.load_cert_chain("issuer.pem", "issuer.key")
-server.socket = context.wrap_socket(server.socket, server_side=True)
-server.serve_forever()' >/dev/null
+  "$issuer_image" python3 issuer.py >/dev/null
 
 if compose run --rm --no-deps server >refused.log 2>&1; then fail "a server started before the migration"; fi
 grep -q "durable storage is unavailable" refused.log || fail "$(cat refused.log)"

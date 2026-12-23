@@ -1,0 +1,122 @@
+# Servers that share PostgreSQL. Apply migrate.yaml first and wait for its Job.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flektor-server
+data:
+  server.json: |
+    {
+      "schemaVersion": 1,
+      "listener": {"grpcBind": "0.0.0.0:50051", "httpBind": "0.0.0.0:3000"},
+      "durability": {
+        "backend": "postgres",
+        "connection": {"type": "secret_ref", "ref": "env:FLEKTOR_DATABASE_URL"}
+      },
+      "identity": {
+        "issuer": "https://issuer",
+        "jwksUrl": "https://issuer:8443/jwks.json",
+        "caFile": "/etc/flektor/authority/authority.pem"
+      },
+      "callers": [
+        {"subject": "orders", "grants": [{"organization": "acme", "role": "workflow_user"}]}
+      ],
+      "admin": {"bind": "127.0.0.1:50052", "tokenFile": "/etc/flektor/admin/token"},
+      "workflowApi": true
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flektor-server
+  labels: {app: flektor-server}
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: flektor-server}
+  template:
+    metadata:
+      labels: {app: flektor-server}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: server
+          image: flektor-server:local
+          args: ["--config", "/etc/flektor/server/server.json"]
+          env:
+            - name: FLEKTOR_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: flektor-database, key: url}
+          ports:
+            - {name: grpc, containerPort: 50051}
+            - {name: http, containerPort: 3000}
+          startupProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 1
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /livez, port: http}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 2
+            failureThreshold: 2
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: server, mountPath: /etc/flektor/server, readOnly: true}
+            - {name: authority, mountPath: /etc/flektor/authority, readOnly: true}
+            - {name: admin, mountPath: /etc/flektor/admin, readOnly: true}
+      volumes:
+        - name: server
+          configMap: {name: flektor-server}
+        - name: authority
+          configMap: {name: flektor-authority}
+        - name: admin
+          secret: {secretName: flektor-admin}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flektor-server
+spec:
+  selector: {app: flektor-server}
+  ports:
+    - {name: grpc, port: 50051, targetPort: grpc, appProtocol: kubernetes.io/h2c}
+    - {name: http, port: 3000, targetPort: http}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: flektor-server
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: flektor-server}
+---
+# Only labelled pods reach the listeners. They do not terminate TLS, so the proxy needs the label.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: flektor-server
+spec:
+  podSelector:
+    matchLabels: {app: flektor-server}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {flektor-client: "true"}
+      ports:
+        - {port: grpc}
+        - {port: http}

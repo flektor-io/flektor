@@ -1,6 +1,6 @@
 # RFC DEPLOY-03 · Provide Kubernetes reference deployments and scaling guidance
 
-**Blocked · P3 · Deployment examples and operations**
+**Partially implemented · P3 · Deployment examples and operations**
 
 ## Context and problem
 
@@ -63,9 +63,9 @@ decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e
 
 ## Implementation record
 
-Recorded on 2026-12-23. No manifest, chart, or code was added, and no cluster test was run.
+Recorded on 2026-12-23. The first review found the limits below. The later sections replace them.
 
-### Why the first task cannot be done for the server
+### Why the first task could not be done for the server
 
 - **No reachable listener.** `flektor-server` refuses any address outside loopback. A Kubernetes Service
   sends traffic to the address of the pod, so it cannot reach the server. Only a sidecar in the same pod
@@ -99,3 +99,43 @@ The owner reopened ADR 0004. The server work comes first; a cluster test follows
 
 The first two limits above no longer apply: `flektor-server --config` has durable storage, verified callers, and
 a listener outside loopback. See [DEPLOY-01](RFC-DEPLOY-01-server-product.md).
+
+### Cluster test, 2026-12-23
+
+The [server example](../../examples/deployment/server/README.md#run-it-on-kubernetes) now has a volatile
+manifest, a migration Job, a durable manifest, and a troubleshooting table.
+`scripts/smoke-kubernetes.sh` applies them to a disposable cluster with one node (Kubernetes v1.37.0 in
+Docker). The binaries were not optimized, so the times are not performance figures. Two complete runs in a
+row passed:
+
+| Check | Result |
+| --- | --- |
+| One volatile server | Every order finished: 36 of 36 in the first run |
+| Public listeners | No Service has a public address; the administration port does not answer from another pod |
+| Both durable pods killed during work | A server was ready after 1 to 2 s and finished the work |
+| Three replicas | 9 database connections in total |
+| Rolling update | 6 s |
+| Load during replacement, scale-out, and update | 113 of 113 and 136 of 136 orders finished. The client repeated 15 and 11 requests with the same idempotency key, and no order ran twice |
+| PostgreSQL stopped during work | No server was ready after 4 s |
+| PostgreSQL started again | Three servers were ready after 2 to 3 s, and 31 of 31 and 32 of 32 orders finished |
+| New signing key | Accepted after 1 to 2 s without a restart |
+
+The test found that servers were ready after an outage but did no work. Three causes were fixed:
+
+- A pool connection to an address that left the network was tested without a time limit.
+- A heartbeat without an answer stopped every later heartbeat.
+- One failed receive ended the worker, and readiness did not report it.
+
+Each has a regression test: `silent_connections_do_not_block_the_pool`,
+`a_heartbeat_without_an_answer_does_not_stop_the_next_one`,
+`worker_loop_receives_again_after_the_storage_was_away`, and `a_host_whose_worker_failed_is_not_ready`.
+
+### Not covered
+
+- **Network policy.** The manifest has one, but the test cluster does not enforce it: its kernel cannot
+  program the rules. The script skips that check only with `SKIP_NETWORK_POLICY=1`.
+- **Helm chart.** `helm` is not installed here. Create the chart from these manifests after a review.
+- **Remote workers and scaling by capability.** `flektor-server` does not offer remote workers.
+- **A worker that disappears after an effect.** [DEPLOY-05](RFC-DEPLOY-05-recovery-upgrades.md) tests it with
+  two Hosts, not in a cluster.
+- **Gateway HTTP/2 streams, external TLS, several nodes, and scaling on queue age.**
