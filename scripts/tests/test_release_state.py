@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import base64
+import hashlib
+import http.server
+import io
+import json
+import subprocess
+import sys
+import tarfile
+import tempfile
+import threading
+import unittest
+import urllib.parse
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "internal"))
+
+import release_state  # noqa: E402
+
+NOW = datetime(2026, 12, 23, tzinfo=timezone.utc)
+RUNTIMES = ("@flektor-io/runtime-linux-x64-gnu", "@flektor-io/runtime-win32-x64-msvc")
+SDK = "@flektor-io/sdk"
+
+
+class DisposableRegistry:
+    """A local npm registry that only answers the version document."""
+
+    def __init__(self) -> None:
+        self.versions: dict[str, bytes] = {}
+        self.status = 200
+        registry = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                contents = registry.versions.get(urllib.parse.unquote(self.path).lstrip("/"))
+                status = registry.status if registry.status != 200 else (200 if contents else 404)
+                body = b"{}"
+                if status == 200:
+                    digest = base64.b64encode(hashlib.sha512(contents).digest()).decode()
+                    body = json.dumps({"dist": {"integrity": f"sha512-{digest}"}}).encode()
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *_: object) -> None:
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class ReleaseStateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        base = Path(temporary.name)
+        self.root, self.artifacts, self.state = base / "repo", base / "assets", base / "state"
+        self.artifacts.mkdir()
+        for path in release_state.FROZEN_INPUTS:
+            self._write(path, "{}")
+        self._write(
+            "sdk/metadata/inventory/native-host-support.json",
+            json.dumps({"sdkVersion": "0.1.0", "targets": [{"npmPackage": name} for name in RUNTIMES]}),
+        )
+        for name in (*RUNTIMES, SDK):
+            manifest = json.dumps({"name": name, "version": "0.1.0"})
+            self._write(f"sdk/typescript/packages/{name.split('/')[1]}/package.json", manifest)
+            with tarfile.open(self.artifacts / self._filename(name), "w:gz") as archive:
+                entry = tarfile.TarInfo("package/package.json")
+                entry.size = len(manifest)
+                archive.addfile(entry, io.BytesIO(manifest.encode()))
+        self._git("init", "-q")
+        self._git("add", ".")
+        self._commit("candidate")
+        self._git("tag", "v0.1.0")
+        self.registry = DisposableRegistry()
+        self.addCleanup(self.registry.close)
+
+    def _write(self, path: str, content: str) -> None:
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+
+    def _git(self, *arguments: str) -> None:
+        subprocess.run(["git", *arguments], cwd=self.root, check=True, capture_output=True)
+
+    def _commit(self, message: str) -> None:
+        self._git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", message)
+
+    @staticmethod
+    def _filename(name: str) -> str:
+        return f"{name.removeprefix('@').replace('/', '-')}-0.1.0.tgz"
+
+    def _run(self, command: str, *extra: str, now: datetime = NOW) -> str:
+        arguments = [command, *extra, "--artifacts", str(self.artifacts)]
+        if command != "npm-plan":
+            arguments += ["--state", str(self.state)]
+        return release_state.run(release_state._parser().parse_args(arguments), self.root, now)
+
+    def _freeze(self) -> str:
+        return self._run("freeze", "--tag", "v0.1.0", "--mode", "manual")
+
+    def _approve(self) -> None:
+        self._freeze()
+        self._run("record", "validate", "--evidence", "run 1")
+        self._run("record", "approve", "--evidence", "owner")
+
+    def _publish(self, name: str) -> None:
+        self.registry.versions[f"{name}/0.1.0"] = (self.artifacts / self._filename(name)).read_bytes()
+
+    def _reconcile(self, now: datetime = NOW) -> str:
+        return self._run("reconcile-npm", "--registry", self.registry.url, now=now)
+
+    def assert_rejected(self, message: str, call, *arguments, **options) -> None:
+        with self.assertRaisesRegex(ValueError, message):
+            call(*arguments, **options)
+
+    def test_interrupted_publication_resumes_with_the_same_identity(self) -> None:
+        self._approve()
+        identity = json.loads((self.state / "plan.json").read_text())["digest"]
+        self._publish(RUNTIMES[0])
+
+        interrupted = self._reconcile()
+
+        self.assertIn("publish  pending", interrupted)
+        self.assertIn(f"pending {self._filename(SDK)}", interrupted)
+        self.assertNotIn(f"pending {self._filename(RUNTIMES[0])}", interrupted)
+        self._publish(RUNTIMES[1])
+        self._publish(SDK)
+        finished = self._reconcile()
+        self.assertIn("publish  done", finished)
+        self.assertIn(identity, finished)
+        self.assertIn("verify   pending", finished)
+
+    def test_plan_lists_the_sdk_after_every_runtime(self) -> None:
+        planned = self._run("npm-plan", "--registry", self.registry.url).splitlines()
+
+        self.assertEqual(planned, [self._filename(name) for name in (*RUNTIMES, SDK)])
+
+    def test_published_version_with_other_contents_stops_the_release(self) -> None:
+        self._approve()
+        self.registry.versions[f"{SDK}/0.1.0"] = b"other"
+
+        self.assert_rejected("published with other contents", self._reconcile)
+
+    def test_unanswered_registry_is_not_read_as_unpublished(self) -> None:
+        self._approve()
+        self.registry.status = 503
+
+        self.assert_rejected("HTTP 503", self._reconcile)
+        self.assertNotIn("publish", self._journal_stages())
+
+    def test_publication_needs_validation_and_approval(self) -> None:
+        self._freeze()
+
+        self.assert_rejected("not approved", self._reconcile)
+        self.assert_rejected("needs these stages first: validate", self._run, "record", "approve", "--evidence", "x")
+        self.assert_rejected("needs a reference", self._run, "record", "validate", "--evidence", " ")
+
+    def test_expired_validation_stops_approval_and_new_publications(self) -> None:
+        self._freeze()
+        self._run("record", "validate", "--evidence", "run 1")
+        late = NOW + release_state.VALIDITY
+
+        self.assert_rejected("expired", self._run, "record", "approve", "--evidence", "owner", now=late)
+        self._run("record", "approve", "--evidence", "owner", now=late - timedelta(seconds=1))
+        self.assert_rejected("expired", self._reconcile, late)
+
+    def test_missing_target_and_changed_bytes_are_rejected(self) -> None:
+        self._approve()
+        runtime = self.artifacts / self._filename(RUNTIMES[0])
+        contents = runtime.read_bytes()
+        runtime.write_bytes(contents[:-1] + b"\xff")
+        self.assert_rejected("bytes differ", self._run, "status")
+        runtime.unlink()
+
+        self.assert_rejected("files differ", self._run, "status")
+
+    def test_freeze_needs_the_tagged_clean_checkout_and_its_own_state(self) -> None:
+        first = self._freeze()
+        self.assertEqual(first, self._freeze())
+        self._write("Cargo.lock", "changed")
+        self.assert_rejected("uncommitted changes", self._freeze)
+        self._git("add", ".")
+        self._commit("later")
+        self.assert_rejected("not at the release tag", self._freeze)
+        self._git("tag", "-f", "v0.1.0")
+
+        self.assert_rejected("another candidate", self._freeze)
+
+    def test_edited_plan_and_second_coordinator_are_rejected(self) -> None:
+        self._freeze()
+        with release_state.coordinator_lock(self.state):
+            self.assert_rejected("another coordinator", self._run, "record", "validate", "--evidence", "x")
+        path = self.state / "plan.json"
+        plan = json.loads(path.read_text())
+        plan["candidate"]["mode"] = "workflow"
+        path.write_text(json.dumps(plan))
+
+        self.assert_rejected("was edited", self._run, "status")
+
+    def _journal_stages(self) -> dict:
+        return json.loads((self.state / "journal.json").read_text())["stages"]
+
+
+if __name__ == "__main__":
+    unittest.main()

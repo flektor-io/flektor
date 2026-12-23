@@ -1674,46 +1674,11 @@ jobs:
         id: npm-check
         run: |
           set -euo pipefail
-          release_root="$GITHUB_WORKSPACE/target/release-artifacts/typescript"
-          missing=()
-          python3 scripts/internal/check_first_release_scope.py --runtime-manifests > "$RUNNER_TEMP/npm-products.txt"
-          echo sdk/typescript/packages/sdk/package.json >> "$RUNNER_TEMP/npm-products.txt"
-          while IFS= read -r package_manifest; do
-            package="$(node -e 'const fs=require("fs"); console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).name)' "$package_manifest")"
-            version="$(node -e 'const fs=require("fs"); console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).version)' "$package_manifest")"
-            filename="${package#@}"
-            filename="${filename//\//-}-${version}.tgz"
-            tarball="$release_root/$filename"
-            test -s "$tarball"
-            encoded_package="${package//\//%2f}"
-            npm_metadata="$(mktemp)"
-            status="$(curl --silent --show-error --output "$npm_metadata" --write-out '%{http_code}' \
-              "https://registry.npmjs.org/${encoded_package}/${version}")"
-            case "$status" in
-              200)
-                remote_shasum="$(node -e 'const fs=require("fs"); const value=JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.stdout.write(value.dist?.shasum ?? "")' "$npm_metadata")"
-                local_shasum="$(shasum -a 1 "$tarball" | awk '{print $1}')"
-                if [[ -z "$remote_shasum" || "$local_shasum" != "$remote_shasum" ]]; then
-                  echo "::error::Published npm package ${package}@${version} differs from the validated tarball"
-                  rm -f "$npm_metadata"
-                  exit 1
-                fi
-                echo "::notice::Skipping already published npm package ${package}@${version}"
-                ;;
-              404)
-                missing+=("$filename")
-                ;;
-              *)
-                echo "::error::Could not verify ${package}@${version} on npm (HTTP ${status})"
-                rm -f "$npm_metadata"
-                exit 1
-                ;;
-            esac
-            rm -f "$npm_metadata"
-          done < "$RUNNER_TEMP/npm-products.txt"
+          publish_tarballs="$(python3 scripts/internal/release_state.py npm-plan \
+            --artifacts target/release-artifacts/typescript)"
           {
             echo 'publish_tarballs<<EOF'
-            printf '%s\n' "${missing[@]}"
+            printf '%s\n' "$publish_tarballs"
             echo EOF
           } >> "$GITHUB_OUTPUT"
       - name: Publish npm runtime packages and SDK with OIDC

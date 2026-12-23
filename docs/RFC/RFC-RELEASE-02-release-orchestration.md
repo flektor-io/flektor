@@ -1,6 +1,6 @@
 # RFC RELEASE-02 · Unify release preparation, verification and recovery
 
-**Proposed · P1 · Release engineering**
+**Implemented for local and fixture evidence · P1 · Release engineering**
 
 ## Context and problem
 
@@ -58,3 +58,50 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+
+## Implementation record
+
+Recorded on 2026-12-23.
+
+### Decisions
+
+- Version 0.1.0 uses the manual mode. Later versions use the workflow. The root
+  [release guide](../../RELEASE.md) now says so first, and
+  [release modes and stages](../releasing/release-stages.md) maps the six stages in both modes.
+- `scripts/internal/release_state.py` holds the shared state logic. It never writes to a registry. Human
+  approval, signing, and upload stay where they were.
+- The workflow's npm job had its own shell comparison based on SHA-1. It now calls the same tool, which
+  compares SHA-512. A registry error is never read as "not published".
+- Publication is not a recorded stage. It follows from the registry read-back, so nobody can mark it as
+  done by hand.
+
+### Acceptance scenarios
+
+All run in `scripts/tests/test_release_state.py` against a disposable registry on the loopback address,
+with test packages and no keys.
+
+| Scenario | Result |
+| --- | --- |
+| Missing target | The inventory check refuses the candidate |
+| Changed byte or edited plan | Refused |
+| Stale inventory: the tag moved to another commit | The state directory is refused; a new one is needed |
+| Expired validation | Approval and pending publications are refused |
+| Interrupted publish, one target already present | Only the missing packages are listed; the plan digest does not change |
+| Published version with other contents | The release stops |
+| Registry answers 503 | Nothing is recorded |
+| Two coordinators | The second one stops |
+
+### Evidence
+
+- `test_release_state` 9 passed and `test_release_workflow` passed on Windows. The first is
+  registered in `./scripts/check.sh scripts`.
+- `./scripts/check.sh docs-prose` passed.
+
+### Not covered
+
+- The workflow change was checked by its structure tests only; no GitHub run was made.
+- GitHub assets are compared by `release_candidate_digests.py`, as before. The new tool tracks npm only.
+- Signature, notice, bill of materials, and clean consumer checks already have their own scripts. The
+  `validate` stage records a reference to their results; it does not run them.
+- No package was published, and no key, tag, or registry entry was created.

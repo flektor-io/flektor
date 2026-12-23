@@ -1,6 +1,8 @@
 # Release and publication
 
-For **0.1.0**, follow the [checked first-release scope](docs/releasing/README.md).
+For **0.1.0**, follow the [manual runbook](docs/releasing/0.1.0-manual-runbook.md) and the
+[checked first-release scope](docs/releasing/README.md). Later versions use the workflow described below.
+[Release modes and stages](docs/releasing/release-stages.md) compares both and explains how to resume.
 Only the TypeScript SDK and six runtime packages are selected for registry publication.
 Bun is the primary TypeScript consumer. Test Node.js independently. Rust archives remain
 internal validation inputs until the Cargo channel is explicitly approved.

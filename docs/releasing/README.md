@@ -8,7 +8,8 @@ their separate signed target catalog.
 
 Use the [0.1.0 manual release runbook](0.1.0-manual-runbook.md) as the single procedure for the
 first release. It builds and publishes the six supported npm runtime targets and the connector
-catalog without GitHub Actions. Cargo publication is deferred. The detailed
+catalog without GitHub Actions. Cargo publication is deferred. [Release modes and stages](release-stages.md)
+explains the stages and how to resume an interrupted publication. The detailed
 [connector signing procedure](manual-plugin-publication.md) is an appendix to that runbook; the
 workflow-based guides below are for a later release when GitHub Actions is available.
 

@@ -580,7 +580,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("bun ", npm_script)
         self.assertNotIn("run build", npm_script)
         self.assertIn("npm publish \"$GITHUB_WORKSPACE/target/release-artifacts/typescript/", npm_script)
-        self.assertIn("packages/sdk/package.json", npm_script)
+        self.assertIn("release_state.py npm-plan", npm_script)
         self.assertNotIn("packages/kernel/package.json", npm_script)
 
     def test_existing_runtime_assets_are_preflighted_before_publication(self) -> None:
@@ -728,7 +728,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         npm_script = "\n".join(
             step.get("run", "") for step in jobs["publish-npm"]["steps"]
         )
-        self.assertIn("packages/sdk/package.json", npm_script)
+        self.assertIn("release_state.py npm-plan", npm_script)
         self.assertNotIn("packages/kernel/package.json", npm_script)
         runtime_script = "\n".join(
             step.get("run", "") for step in jobs["publish-native-runtimes"]["steps"]

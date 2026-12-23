@@ -331,6 +331,7 @@ run_script_tests() {
       test_changelog \
       test_release_version \
       test_release_notes \
+      test_release_state \
       test_release_workflow \
       test_commit_lint
   )
