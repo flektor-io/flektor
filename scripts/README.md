@@ -70,9 +70,10 @@ contains them.
 
 `python3 scripts/internal/check_first_release_scope.py --availability-json` derives a per-artifact
 view from the checked first-release scope, manifests, and target inventory. `scope` records planned,
-deferred, or excluded selection; `availability` remains `unknown` and digest and evidence remain
-null because this command does not verify publication receipts. The output does not establish that
-an artifact was built, validated, or published.
+deferred, or excluded selection. `availability`, the digest, and the evidence come from the
+[publication receipts](../docs/releasing/README.md#publication-receipts); without one they stay
+`unknown` and null. `--artifacts <directory>` compares the receipt digests with local archives, and
+`--availability-markdown` prints the page that the `references` scope generates.
 
 | Command | Use |
 | --- | --- |

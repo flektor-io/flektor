@@ -309,7 +309,9 @@ The publication catalog requires adapter packages to declare no connector operat
 Service activation and lifecycle remain separate work.
 
 `ComponentResolver` selects compatible direct and transitive packages from verified indexes for
-explicit targets, checking version constraints and project grants before returning a lock.
+explicit targets, checking version constraints and project grants before returning a lock. The
+engine and ABI ranges of a package are compared with the contract version, not with the package
+version of the CLI or Host.
 `ComponentCache` stores exact signed indexes and `.tar.zst` bytes by SHA-256 in private directories;
 leases protect bytes held by a prepare operation from garbage collection. The Rust manager API is
 feature-gated and hidden behind the SDK facade. Network access belongs to the local

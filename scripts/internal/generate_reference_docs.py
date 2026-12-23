@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from check_first_release_scope import release_availability, render_availability
+
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUTS = {
@@ -17,6 +19,7 @@ OUTPUTS = {
     "errors": ROOT / "docs/reference/error-catalog.md",
     "metrics": ROOT / "docs/reference/metrics.md",
     "operations": ROOT / "docs/reference/operations.md",
+    "availability": ROOT / "docs/reference/release-availability.md",
 }
 RUNTIME_SCHEMA = "contracts/1.0.0/schemas/runtime-config.schema.json"
 HOST_SCHEMA = "contracts/1.0.0/schemas/host-options.schema.json"
@@ -354,6 +357,7 @@ def render_inventory() -> str:
         ("CLI", "[CLI reference](cli.md)", "Clap command model in `apps/cli/`", "`cli`"),
         ("Metrics", "[Metrics reference](metrics.md)", f"`{OBSERVABILITY}`", "`references`"),
         ("Operations", "[Operations reference](operations.md)", f"`{OPERATION_CATALOG}`, `{ADMIN_CATALOG}`", "`references`"),
+        ("Release availability", "[Release availability](release-availability.md)", "Release manifests, native Host inventory, publication catalog, and receipts", "`references`"),
         ("Feature status", "[Feature status](status.md) and [SDK differences](sdk-differences.md)", "Versioned connector and SDK capability matrices", "`references`"),
     ]
     lines = [
@@ -368,7 +372,7 @@ def render_inventory() -> str:
     lines.extend(
         [
             "",
-            "Regenerate configuration, errors, metrics, operations, and this inventory with `./scripts/sync_generated.sh --write --only references`. Regenerate CLI help with `./scripts/sync_generated.sh --write --only cli`. The generated status and SDK difference pages are also checked in the `references` scope.",
+            "Regenerate configuration, errors, metrics, operations, availability, and this inventory with `./scripts/sync_generated.sh --write --only references`. Regenerate CLI help with `./scripts/sync_generated.sh --write --only cli`. The generated status and SDK difference pages are also checked in the `references` scope.",
             "",
         ]
     )
@@ -382,6 +386,7 @@ def render() -> dict[Path, str]:
         OUTPUTS["errors"]: render_errors(),
         OUTPUTS["metrics"]: render_metrics(),
         OUTPUTS["operations"]: render_operations(),
+        OUTPUTS["availability"]: render_availability(release_availability(ROOT)[1]),
     }
 
 

@@ -15,9 +15,9 @@ workflow-based guides below are for a later release when GitHub Actions is avail
 Run `python3 scripts/internal/check_first_release_scope.py --json` before freezing a candidate.
 The checked scope below reconciles the registry allowlist, native inventory and plugin catalog.
 For a per-artifact view, use `python3 scripts/internal/check_first_release_scope.py --availability-json`;
-its scope labels are planned selections, and availability remains unknown until independent
-publication evidence is verified. See the [reconciliation](../RFC/RFC-RELEASE-01-version-availability.md#initial-reconciliation-at-52df2b4)
-for the currently identified resolver mismatch and evidence gaps.
+its scope labels are planned selections, and availability remains unknown until a
+[receipt](#publication-receipts) records it. The generated
+[release availability](../reference/release-availability.md) page shows the same data per target.
 The same six targets apply to CLI, Host and npm runtimes. Intel macOS and Windows ARM64
 remain outside local support. Each target needs an independent Bun consumer check first
 and a separate Node.js check. A mixed build counts for neither standalone installation.
@@ -78,6 +78,44 @@ Cargo requires a reviewed complete set of owners and public read-back evidence.
 }
 ```
 <!-- END FIRST RELEASE SCOPE -->
+
+## Publication receipts
+
+A receipt records what was observed for a release. Add one JSON file per release step to
+`docs/releasing/receipts/`, regenerate the page with
+`./scripts/sync_generated.sh --write --only references`, and never edit an older receipt.
+
+```json
+{
+  "schemaVersion": 1,
+  "candidate": "0.1.0",
+  "revision": "<full commit SHA>",
+  "artifacts": [
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:<64 hexadecimal digits>",
+      "evidence": "<where the observation is recorded>",
+      "consumerCheck": "<where the clean consumer check is recorded>"
+    }
+  ]
+}
+```
+
+The states are `built`, `validated`, `published`, and `withdrawn`; the latest one wins. The check
+rejects a receipt when the artifact is outside the scope, its version differs from the source, its
+digest changes, a deferred Cargo package is reported as published, a publication has no consumer
+check, or the TypeScript SDK is published before one of its runtime packages. Publish the runtime
+packages first. Add `--artifacts <directory>` to compare the digests with the candidate archives.
+
+A receipt states what a person or a job observed. The check does not query a registry.
+
+A connector may ship with its own version and receipt. Its catalog ranges decide whether a Host
+accepts it: `engineCompatibility` and `abiCompatibility` are compared with the contract version of
+the CLI or Host, now `1.0.0`, and not with the package version `0.1.0`.
 
 ## Prepare and validate
 

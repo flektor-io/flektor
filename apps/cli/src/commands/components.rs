@@ -10,6 +10,7 @@ use flektor_host::plugin_manager::{
     PluginPackageType, PluginPermissions, PluginTrustStore, RootStatus, TrustRoot,
     VerifiedPluginIndex,
 };
+use flektor_host::transport_impl::CONTRACT_VERSION;
 use futures::{StreamExt, TryStreamExt, stream};
 use reqwest::header::LOCATION;
 use reqwest::redirect::Policy as RedirectPolicy;
@@ -603,8 +604,8 @@ impl ComponentCommands {
                 &targets,
                 &indexes,
                 &consent_store,
-                env!("CARGO_PKG_VERSION"),
-                "1.0.0",
+                CONTRACT_VERSION,
+                CONTRACT_VERSION,
             )
             .map_err(Self::plugin_error)
         })
@@ -1315,6 +1316,7 @@ mod tests {
         PluginProvenance, PluginTrustStore, RootStatus, TrustRoot, VerifiedPluginIndex,
     };
     use ring::signature::KeyPair;
+    use serde_json::Value;
     use sha2::{Digest, Sha256};
     use std::fs;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -1474,6 +1476,40 @@ mod tests {
             operator_descriptors_digest: digest,
             operator_kinds: Vec::new(),
         }
+    }
+
+    #[tokio::test]
+    async fn the_cli_resolves_packages_with_the_published_compatibility_ranges() {
+        // Arrange
+        let catalog: Value = serde_json::from_str(include_str!(
+            "../../../../plugins/manager/publication-catalog.json"
+        ))
+        .expect("publication catalog");
+        let range = |field: &str| catalog[field].as_str().expect("range").to_owned();
+        let mut entry = consent_test_entry("demo.connector");
+        entry.engine_compatibility = range("engineCompatibility");
+        entry.protocol_compatibility = range("protocolCompatibility");
+        entry.metadata.contract_compatibility = range("contractCompatibility");
+        entry.metadata.abi_compatibility = range("abiCompatibility");
+        let index = Arc::unwrap_or_clone(verified_test_index(vec![entry]));
+        let consent_store = PluginConsentStore::new(EnvTempDir().join(format!(
+            "flektor-component-ranges-{}-{}",
+            ProcessId(),
+            uuid::Uuid::new_v4()
+        )));
+
+        // Act
+        let resolution = ComponentCommands::resolve(
+            &consent_test_project(),
+            &["x86_64-unknown-linux-gnu".to_owned()],
+            vec![index],
+            &consent_store,
+        )
+        .await
+        .expect("resolve with the published ranges");
+
+        // Assert
+        assert_eq!(resolution.consent_requests.len(), 1);
     }
 
     fn consent_test_project() -> ComponentProject {

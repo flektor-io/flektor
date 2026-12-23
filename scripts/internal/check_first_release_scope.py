@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -318,6 +319,148 @@ def availability_inventory(
     return {"schemaVersion": 1, "candidate": version, "artifacts": records}
 
 
+RECEIPT_STATES = ("built", "validated", "published", "withdrawn")
+RECEIPT_DIRECTORY = "docs/releasing/receipts"
+RECEIPT_FIELDS = {"kind", "name", "target", "version", "state", "digest", "evidence"}
+
+
+def load_receipts(directory: Path) -> list[dict[str, Any]]:
+    """Read the release receipts in file-name order. A missing directory has none."""
+    receipts = []
+    for path in sorted(directory.glob("*.json")):
+        receipt = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(receipt, dict) or set(receipt) != {
+            "schemaVersion", "candidate", "revision", "artifacts"
+        } or receipt["schemaVersion"] != 1 or not isinstance(receipt["artifacts"], list):
+            raise ReleaseVersionError(f"invalid release receipt: {path.name}")
+        receipts.append(receipt)
+    return receipts
+
+
+def apply_receipts(report: dict[str, Any], receipts: list[dict[str, Any]]) -> list[str]:
+    """Add the observed state of each artifact to the report and return the contradictions."""
+    errors = []
+    rows = {(row["kind"], row["name"], row["target"]): row for row in report["artifacts"]}
+    for receipt in receipts:
+        if receipt["candidate"] != report["candidate"]:
+            errors.append(f"receipt names candidate {receipt['candidate']}, not {report['candidate']}")
+            continue
+        if not re.fullmatch(r"[0-9a-f]{40}", str(receipt["revision"])):
+            errors.append("receipt revision must be a full commit SHA")
+            continue
+        for claim in receipt["artifacts"]:
+            if not isinstance(claim, dict) or not RECEIPT_FIELDS <= set(claim) <= RECEIPT_FIELDS | {"consumerCheck"}:
+                errors.append("receipt artifact has missing or unknown fields")
+                continue
+            label = f"{claim['kind']} {claim['name']} {claim['target'] or 'any target'}"
+            row = rows.get((claim["kind"], claim["name"], claim["target"]))
+            state = claim["state"]
+            if row is None or row["scope"] == "excluded":
+                errors.append(f"{label}: not in the release scope")
+            elif state not in RECEIPT_STATES:
+                errors.append(f"{label}: unknown state")
+            elif claim["version"] != row["version"]:
+                errors.append(f"{label}: receipt version {claim['version']} differs from {row['version']}")
+            elif not re.fullmatch(r"sha256:[0-9a-f]{64}", str(claim["digest"])):
+                errors.append(f"{label}: digest must be a SHA-256 digest")
+            elif not isinstance(claim["evidence"], str) or not claim["evidence"].strip():
+                errors.append(f"{label}: evidence reference is missing")
+            elif row["scope"] == "deferred" and state in {"published", "withdrawn"}:
+                errors.append(f"{label}: publication is deferred")
+            elif state == "published" and claim["kind"] != "connector-sbom" and not claim.get("consumerCheck"):
+                errors.append(f"{label}: publication needs a clean consumer check")
+            elif row["digest"] not in {None, claim["digest"]}:
+                errors.append(f"{label}: receipts name different digests")
+            elif row["availability"] == "unknown" or (
+                RECEIPT_STATES.index(state) > RECEIPT_STATES.index(row["availability"])
+            ):
+                row.update(availability=state, digest=claim["digest"], evidence=claim["evidence"])
+    npm = [row for row in report["artifacts"] if row["kind"] == "npm"]
+    if any(row["target"] is None and row["availability"] == "published" for row in npm):
+        errors.extend(
+            f"npm {row['name']}: the SDK is published without this runtime package"
+            for row in npm if row["availability"] != "published"
+        )
+    return errors
+
+
+def archive_name(row: dict[str, Any], profile: str) -> str | None:
+    """Return the public file name of an artifact. Cargo archives are not public files."""
+    name, version, target = row["name"], row["version"], row["target"]
+    provider = f"{name}-{version}-{target}.tar.zst"
+    return {
+        "npm": f"{name.removeprefix('@').replace('/', '-')}-{version}.tgz",
+        "cli": f"{name}-{version}-{target}.{'zip' if (target or '').endswith('-msvc') else 'tar.gz'}",
+        "native-host": f"{name}-{target}-{profile}.zip",
+        "connector": provider,
+        "connector-sbom": f"{provider}.cdx.json",
+    }.get(row["kind"])
+
+
+def check_receipt_digests(report: dict[str, Any], profile: str, directory: Path) -> list[str]:
+    """Compare the digests that receipts claim with the archives of the candidate."""
+    errors = []
+    for row in report["artifacts"]:
+        name = archive_name(row, profile)
+        if row["digest"] is None or name is None:
+            continue
+        path = directory / name
+        if not path.is_file():
+            errors.append(f"missing archive for a receipt: {name}")
+        elif f"sha256:{hashlib.sha256(path.read_bytes()).hexdigest()}" != row["digest"]:
+            errors.append(f"receipt digest differs from the archive: {name}")
+    return errors
+
+
+def release_availability(root: Path, receipts: Path | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return the checked scope and its availability report, or fail on a contradiction."""
+    checker = ReleaseScopeChecker(root)
+    checker.check()
+    host = checker._read_json("sdk/metadata/inventory/native-host-support.json")
+    if checker.errors or host is None:
+        raise ReleaseVersionError("; ".join(checker.errors))
+    report = availability_inventory(checker.inventory, host, cargo_rows(root))
+    errors = apply_receipts(report, load_receipts(receipts or root / RECEIPT_DIRECTORY))
+    if errors:
+        raise ReleaseVersionError("; ".join(errors))
+    return checker.inventory, report
+
+
+def render_availability(report: dict[str, Any]) -> str:
+    """Render one row per product and one column per target."""
+    targets = sorted({row["target"] for row in report["artifacts"] if row["target"]})
+    products: dict[tuple[str, str, str], dict[str | None, str]] = {}
+    for row in report["artifacts"]:
+        if row["kind"] == "connector-sbom":
+            continue
+        name = "@flektor-io/runtime-*" if row["kind"] == "npm" and row["target"] else row["name"]
+        state = row["scope"] if row["availability"] == "unknown" else row["availability"]
+        products.setdefault((row["kind"], name, row["version"]), {})[row["target"]] = state
+    lines = [
+        "# Release availability",
+        "",
+        "This page is generated from the release manifests, the native Host inventory, the publication",
+        "catalog, and the [publication receipts](../releasing/README.md#publication-receipts). Update those",
+        "sources and run `./scripts/sync_generated.sh --write --only references`.",
+        "",
+        f"Release candidate: `{report['candidate']}`. A product keeps its own version. Whether two",
+        "components work together depends on their",
+        "[compatibility ranges](versioning-policy.md#compatibility-baselines), not on these versions.",
+        "",
+        "`planned` means selected for the release without evidence that the artifact exists; `deferred` means",
+        "selected for a later release; `excluded` means that the target is not supported. `built`,",
+        "`validated`, `published`, and `withdrawn` come from a receipt. A dash means that no artifact is",
+        "declared for the target.",
+        "",
+        "| Kind | Product | Version | Any target | " + " | ".join(f"`{target}`" for target in targets) + " |",
+        "| --- | --- | --- | --- |" + " --- |" * len(targets),
+    ]
+    for (kind, name, version), states in sorted(products.items()):
+        cells = [states.get(target, "—") for target in [None, *targets]]
+        lines.append(f"| {kind} | `{name}` | {version} | " + " | ".join(cells) + " |")
+    return "\n".join(lines) + "\n"
+
+
 def check_archives(inventory: dict[str, Any], root: Path, *, flat: bool) -> list[str]:
     """Compare exact public filenames before signing. Metadata is verified separately."""
     errors = []
@@ -389,13 +532,29 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--json", action="store_true")
     mode.add_argument("--availability-json", action="store_true", help="show declared scope and unverified availability")
+    mode.add_argument("--availability-markdown", action="store_true", help="render the availability page")
     mode.add_argument("--stage-cargo", action="store_true")
     mode.add_argument("--runtime-manifests", action="store_true")
     mode.add_argument("--published-cargo", metavar="TAG")
     mode.add_argument("--staged", type=Path, help="verify structured candidate archives")
     mode.add_argument("--flat", type=Path, help="verify manual release archives")
+    parser.add_argument("--receipts", type=Path, help=f"receipt directory (default: {RECEIPT_DIRECTORY})")
+    parser.add_argument("--artifacts", type=Path, help="check receipt digests against the archives in this directory")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
+    if args.availability_json or args.availability_markdown:
+        try:
+            inventory, report = release_availability(root, args.receipts)
+            errors = check_receipt_digests(report, inventory["artifactProfile"], args.artifacts) if args.artifacts else []
+        except ReleaseVersionError as error:
+            errors = str(error).split("; ")
+        if errors:
+            for error in errors:
+                print(f"ERROR: {error}", file=sys.stderr)
+            return 1
+        print(render_availability(report) if args.availability_markdown
+              else json.dumps(report, indent=2, sort_keys=True))
+        return 0
     if args.runtime_manifests:
         print("\n".join(runtime_manifests(root)))
         return 0
@@ -413,15 +572,6 @@ def main() -> int:
         return 1
     if args.json:
         print(json.dumps(checker.inventory, indent=2, sort_keys=True))
-        return 0
-    if args.availability_json:
-        host = checker._read_json("sdk/metadata/inventory/native-host-support.json")
-        if host is None:
-            for error in checker.errors:
-                print(f"ERROR: {error}", file=sys.stderr)
-            return 1
-        print(json.dumps(availability_inventory(checker.inventory, host, cargo_rows(root)),
-                         indent=2, sort_keys=True))
         return 0
     print("PASS: documented first-release scope matches release manifests")
     print("PASS: user guides do not announce deferred capabilities")

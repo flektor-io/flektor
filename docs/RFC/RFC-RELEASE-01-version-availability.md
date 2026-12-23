@@ -1,6 +1,6 @@
 # RFC RELEASE-01 · Distinguish product versions, compatibility and availability
 
-**Proposed · P0 · Release inventory and SDK owners**
+**Implemented; publication evidence pending · P0 · Release inventory and SDK owners**
 
 ## Context and problem
 
@@ -79,33 +79,7 @@ items and an empty Cargo publication list. `python3 scripts/internal/release_ver
 --tag v0.1.0 --first-release` reported matching release manifests. These checks establish planned
 scope and version consistency; they do not supply publication receipts or consumer validation.
 The `--availability-json` mode derives per-artifact scope from the same checked inputs and explicitly
-marks availability, digest, and receipt evidence as unknown. Its tests cover deferred Cargo,
-excluded targets, and deterministic output. It does not yet ingest or verify publication receipts.
-
-### Resolver discrepancy requiring a decision
-
-The CLI's [component resolution call](../../apps/cli/src/commands/components.rs) passes its Cargo
-package version as `engine_version` and `1.0.0` as `protocol_version`. The
-[resolver](../../hosting/src/plugin_manager/resolver.rs) compares the supplied engine version against
-both the candidate's engine and ABI ranges. The publication catalog declares `^1.0.0` for both
-ranges, and [index generation](../../scripts/internal/publish_plugin_packages.py) copies those
-fields. The current CLI package version is `0.1.0`, which does not satisfy `^1.0.0`. Consequently a
-generated index with those catalog ranges cannot select its candidates through that CLI path. The
-focused resolver test `resolver_rejects_candidate_engine_before_required_major_version` passed with
-one test on Windows at this revision. It checks the range behavior with a verified fixture; the CLI
-input and catalog-to-index mapping are source-traced, not a claim that a production index has been
-published or tested.
-
-Resolve which version represents the engine compatibility surface, add a regression covering the
-actual CLI inputs and generated index, and review any contract impact before changing the resolver
-or published ranges. The existing resolver success fixture supplies `1.0.0` explicitly and does not
-cover the current CLI input. Keep component preparation pending until this discrepancy is resolved.
-
-### Outstanding work
-
-Reconcile per-artifact immutable digests and actual publication receipts, produce a derived inventory
-and consumer view, and exercise deferred Cargo, partial npm, unsupported targets, independent plugin
-updates, and conflicting versions. No external registry state was checked in this reconciliation.
+marks availability, digest, and receipt evidence as unknown.
 
 ### Validation and current blockage
 
@@ -116,3 +90,23 @@ production-guide length regression and disk exhaustion while packaging quickstar
 is not a passing release gate. The local C drive has insufficient free space to continue builds.
 The release inventory and compatibility decision remain partial; recheck the exact candidate and
 complete the required documentation, script, full, and applicable contract checks before adoption.
+
+## Implementation (2026-12-23)
+
+| Field | Result |
+| --- | --- |
+| Engine version of the resolver | The CLI passed its package version `0.1.0`, so the resolver rejected every package whose ranges are those of the publication catalog (`^1.0.0`). The engine and ABI ranges describe the contract, as every other caller, fixture, and the project field `runtime.version` already assumed. The CLI now passes the contract version. No published range changed |
+| Receipts | `--availability-json` reads `docs/releasing/receipts/`, checks each claim, and fails on a contradiction. `--artifacts` compares digests with the candidate archives. The format is in the [release checklist](../releasing/README.md#publication-receipts) |
+| Views | [Release availability](../reference/release-availability.md) is generated in the `references` scope from the same inputs. There is no second version list |
+| Independent versions | Each row keeps the version of its own source. A connector update changes neither the candidate nor other rows |
+| Rollback | Delete a wrong receipt before it is merged; afterwards add a `withdrawn` receipt |
+
+Tests in `scripts/tests/test_first_release_scope.py` cover the deferred Cargo release, a partial npm
+publication, an unsupported target, an independent plugin update, conflicting versions and digests,
+a missing consumer check, any receipt order, and archive digests. The CLI test
+`the_cli_resolves_packages_with_the_published_compatibility_ranges` reads the real catalog; it failed
+before the change with `ComponentUnavailable`.
+
+Pending, because it needs a real release: receipts of published artifacts and the clean consumer
+checks for the twelve advertised combinations of runtime and target. Every artifact therefore shows
+`planned`, `deferred`, or `excluded`.
