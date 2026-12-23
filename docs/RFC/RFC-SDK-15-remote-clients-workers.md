@@ -1,6 +1,6 @@
 # RFC SDK-15 · Stage independent clients and remote workers
 
-**Proposed · P3 · SDK maintainers and worker protocol owners**
+**Partially implemented · P3 · SDK maintainers and worker protocol owners**
 
 ## Context and problem
 
@@ -58,3 +58,52 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record
+
+Recorded on 2026-12-23. This covers the first task only. No package, public contract, or SDK changed.
+
+### What exists
+
+- [`scenarios.json`](../../scripts/conformance/clients/scenarios.json) states the call and the expected
+  result of 11 scenarios. It uses the shared order workflow and names no language.
+- [`remote_client.py`](../../scripts/conformance/clients/remote_client.py) runs them with the Python
+  standard library over the Connect JSON gateway. It has a scope, negotiation, start, result, timeout,
+  and error mapping.
+
+### Results
+
+The pilot ran against a release build of `flektor-server` in memory mode, in a Linux container without
+a network and without a Flektor SDK or native package. All 11 scenarios passed.
+
+| Criterion | Scenario | Observed |
+| --- | --- | --- |
+| Success | `order` | Exact output |
+| Exact JSON | `exact-64-bit-integer`, `unicode-and-null` | 9007199254740993, `null`, and text are preserved |
+| Capability and version mismatch | `incompatible-contract`, `unsupported-operation` | `CONTRACT_INCOMPATIBLE`, `not_found` |
+| Permission failure | `wrong-token`, `other-organization` | `unauthenticated`, `AUTHORIZATION_DENIED` |
+| Retry conflict | `retry-conflict` | `IDEMPOTENCY_CONFLICT` |
+| Dropped response | `dropped-response` | The repeated start returns one execution |
+| Invalid payload | `invalid-payload` | `invalid_argument` |
+| Shutdown | Server stopped, then the command repeated | `TRANSPORT_UNAVAILABLE`, exit code 1 |
+
+`dropped-response` closes the connection without reading the answer. It does not prove that the server
+had already accepted the first start.
+
+### Findings for the SDK-14 contract
+
+- A start with `collectResult` needs an execution ID chosen by the client, and it waits up to 15 seconds
+  until a `TakeExecutionResult` call for that ID is open. A client that starts first and then asks for the
+  result blocks. The public contract must state this order or remove the need for it.
+- Error codes come from two places: the `flektor-error-bin` header when it is present, and the Connect
+  code in the body otherwise. The first is a stable Flektor code; the second is a transport code.
+
+### Pending
+
+- **Durable mode.** `flektor-server` has only a memory profile until the decision in
+  [ADR 0004](../architecture/adr-0004-server-product.md) is accepted, so the second mode was not run.
+- **Generated wire types.** They need the reviewed contract from SDK-14. The pilot writes its few
+  requests by hand.
+- **Cancellation, timestamps, and bytes.** No scenario covers them yet.
+- **Go client and workers.** They were not started. The RFC places them after the support decision.
+- **Automation.** No CI job starts a server for this command.

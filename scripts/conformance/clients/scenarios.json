@@ -1,0 +1,17 @@
+{
+  "schema": "flektor.remote-client-scenarios/v1",
+  "workflow": "examples/deployment/server/order.json",
+  "scenarios": [
+    {"id": "negotiation", "call": "negotiate", "expect": {"protocol": "flektor.engine.v1", "version": 1}},
+    {"id": "incompatible-contract", "call": "negotiate", "contractDigest": "sha256:0000", "expect": {"error": "CONTRACT_INCOMPATIBLE"}},
+    {"id": "order", "call": "run", "key": "order", "input": {"orderId": 42}, "expect": {"output": {"orderId": 42, "status": "processed"}}},
+    {"id": "exact-64-bit-integer", "call": "run", "key": "large", "input": {"orderId": 9007199254740993}, "expect": {"output": {"orderId": 9007199254740993, "status": "processed"}}},
+    {"id": "unicode-and-null", "call": "run", "key": "text", "input": {"orderId": ["ñ", null, 1.5]}, "expect": {"output": {"orderId": ["ñ", null, 1.5], "status": "processed"}}},
+    {"id": "dropped-response", "call": "start-twice", "key": "dropped", "dropFirstResponse": true, "input": {"orderId": 7}, "expect": {"sameExecution": true}},
+    {"id": "retry-conflict", "call": "start-twice", "key": "conflict", "input": {"orderId": 1}, "secondInput": {"orderId": 2}, "expect": {"error": "IDEMPOTENCY_CONFLICT"}},
+    {"id": "wrong-token", "call": "negotiate", "token": "wrong", "expect": {"error": "unauthenticated"}},
+    {"id": "other-organization", "call": "run", "organization": "other", "input": {"orderId": 1}, "expect": {"error": "AUTHORIZATION_DENIED"}},
+    {"id": "unsupported-operation", "call": "raw", "method": "/flektor.control.v1.ControlService/Missing", "body": {}, "expect": {"error": "not_found"}},
+    {"id": "invalid-payload", "call": "raw", "method": "/flektor.control.v1.ControlService/StartExecution", "body": {"unknownField": true}, "expect": {"error": "invalid_argument"}}
+  ]
+}
