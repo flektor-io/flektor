@@ -400,7 +400,7 @@ jobs:
           printf '| %s | %s | %s seconds |\n' "$GITHUB_JOB" "$RESULT" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
 
   sdk-consumer-smokes:
-    name: SDK consumer smoke / ${{ matrix.sdk }}
+    name: SDK consumer smoke / ${{ matrix.sdk }} ${{ matrix.node }}
     needs: [changes, package-native-bridge]
     if: needs.changes.outputs.consumer_smokes != '{"include":[]}'
     runs-on: ubuntu-24.04
@@ -470,6 +470,17 @@ jobs:
           npm install "$pack_dir"/*.tgz
           cp "$GITHUB_WORKSPACE/sdk/typescript/scripts/smoke-installed-package.mjs" ./smoke.mjs
           node ./smoke.mjs
+      - name: Run the order example with each runtime alone
+        if: matrix.sdk == 'typescript'
+        run: |
+          set -euo pipefail
+          pack_dir="$RUNNER_TEMP/flektor-npm-pack"
+          cd sdk/typescript/packages/runtime-linux-x64-gnu
+          npm pack --pack-destination "$pack_dir"
+          for runtime in bun node; do
+            python3 "$GITHUB_WORKSPACE/scripts/conformance/consumers/smoke_typescript_consumer.py" \
+              --runtime "$runtime" --packages "$pack_dir"
+          done
       - name: Run installed Rust consumer outside the checkout
         if: matrix.sdk == 'rust'
         run: python3 scripts/conformance/consumers/smoke_rust_consumer.py --target x86_64-unknown-linux-gnu --sdk-path "$GITHUB_WORKSPACE"

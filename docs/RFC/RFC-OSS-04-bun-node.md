@@ -1,6 +1,6 @@
 # RFC OSS-04 · Make Bun the primary TypeScript path and support Node.js independently
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,33 @@ For each claimed runtime and platform, record installer, actual process, lock di
 ## Failure and recovery
 
 Keep the last verified fixtures. If a platform fails under either runtime, mark that cell pending, investigate the bridge or package selection and hold its support claim. Do not hide a Bun failure by changing the default example to Node.js.
+
+## Implementation record
+
+Recorded on 2026-12-23. Both runs used the same two packed files, a container without a network, and a
+`PATH` that contains the tools of one runtime only.
+
+| Item | Bun | Node.js |
+| --- | --- | --- |
+| Version | 1.4.5 | 26.14.0 |
+| Tools on `PATH` | `bun`, `sh` | `node`, `npm`, `env`, `sh` |
+| Installation | `bun add @flektor-io/sdk` | `npm install @flektor-io/sdk` |
+| Command | `bun run src/main.ts` | `node src/main.mjs` |
+| Process that ran | `bun` | `node` |
+| Native package selected | `runtime-linux-x64-gnu` | `runtime-linux-x64-gnu` |
+| Output `{"orderId":42,"status":"processed"}` | Yes | Yes |
+| First and second run | 517 ms, 206 ms | 558 ms, 264 ms |
+| Native package removed | Error with the remedy | Error with the remedy |
+
+The native bridge loads through Koffi in both. Bun needed no permission for a dependency script.
+
+The TypeScript guide now starts with Bun and needs no build step for either runtime. The build with Bun for
+Node.js stays as a third, mixed path. The consumer job of `sdk-quality` runs both checks for the minimum and
+the current pair of versions. Before, it used the current pair only.
+
+### Not covered
+
+- macOS, Windows, Linux arm64, and Linux with musl.
+- Native plugin startup, PostgreSQL recovery, and a remote connection under Bun alone. The remote client
+  was checked with Node.js in [SDK-13](RFC-SDK-13-consumer-profiles.md).
+- The changed CI step has not run. Its result is pending.

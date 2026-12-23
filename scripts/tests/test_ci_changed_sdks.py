@@ -56,8 +56,14 @@ class SdkCiMatrixTests(unittest.TestCase):
         outputs = self.matrix.action_outputs(changed, selection)
         self.assertTrue(outputs["full_suite"])
         self.assertEqual(
-            tuple(smoke["sdk"] for smoke in outputs["consumer_smokes"]["include"]),
-            ("rust", "typescript"),
+            tuple((smoke["sdk"], smoke.get("node")) for smoke in outputs["consumer_smokes"]["include"]),
+            (
+                ("rust", None),
+                *(
+                    ("typescript", self.matrix.values["typescript"][version]["node"])
+                    for version in ("minimum", "current")
+                ),
+            ),
         )
         self.assertEqual(
             tuple(smoke["target"] for smoke in outputs["musl_smokes"]["include"]),

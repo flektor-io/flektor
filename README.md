@@ -23,8 +23,8 @@ For order 42 the expected result is
 
 | Consumer | Start here | Availability |
 | --- | --- | --- |
-| TypeScript with Bun | [Bun SDK guide](sdk/typescript/README.md) | Primary route. Standalone installation is pending verification. |
-| Node.js with npm | [TypeScript example](docs/getting-started/typescript.md) | The current example uses Bun to build and Node.js to run. Independent Node.js installation is pending. |
+| TypeScript with Bun | [TypeScript quickstart](docs/getting-started/typescript.md#run-it-with-bun) | Primary route. Verified with packed files on Linux x64. The registry package is pending. |
+| Node.js with npm | [TypeScript quickstart](docs/getting-started/typescript.md#run-it-with-nodejs) | Verified with packed files on Linux x64. The registry package is pending. |
 | Rust | [SDK source](sdk/rust/) | The first release defers crates.io. The registry quickstart requires a published crate. |
 
 To work from this checkout, follow the [local setup guide](docs/development/contributor-path.md).
