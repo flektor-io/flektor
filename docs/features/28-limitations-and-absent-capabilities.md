@@ -8,7 +8,7 @@ This chapter avoids turning architecture or tests into product promises. The Rus
 entry point, but the local slice does not demonstrate a complete distributed deployment or a full
 port matrix with concrete providers.
 
-Flektor 1.0 has no published throughput, latency, or deployment-capacity guarantee. Runtime limits
+Flektor 0.1.0 has no published throughput, latency, or deployment-capacity guarantee. Runtime limits
 and cache capacities are configured ceilings; the capacity estimator is a static check, and
 repository benchmarks have no release thresholds or production-load conclusions.
 

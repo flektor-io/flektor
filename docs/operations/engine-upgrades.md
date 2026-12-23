@@ -8,7 +8,7 @@ semantic change pauses delivery until an operator re-pins or migrates the execut
 
 1. Check the Host and worker contract digests with `flektorctl worker list` and the Host status
    command. A worker may connect when its digest equals the Host digest or appears in the Host
-   contract bundle's `compatibleWith` list. Flektor 1.0 is the first release and has an empty list.
+   contract bundle's `compatibleWith` list. Flektor 0.1.0 is the first release and has an empty list.
 2. Review the engine change for operator schema, package, required port, and required asset changes.
    Presentation-only descriptor changes do not change execution identity.
 3. Deploy the new Host while the previous Host and worker cohort remain available. Attach workers

@@ -5,7 +5,7 @@
 For a production archive, compose `S3ArchiveExporter` with PostgreSQL and an S3-compatible artifact
 store configured for server-side AES-256 encryption. The exporter requires an `AuthorizationPort`
 and a durable `AuditStorePort`. Register it as a Host resource when its lifecycle should be managed
-with the Host. Flektor 1.0 does not include a local SQLite archive provider.
+with the Host. Flektor 0.1.0 does not include a local SQLite archive provider.
 
 Archive export is disabled by default. Configure the bounded `retention.archive.*` policy and
 `ArchiveOptions` explicitly. Keep the export verification window shorter than the period in which

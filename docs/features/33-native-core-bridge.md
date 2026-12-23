@@ -128,7 +128,7 @@ different ABI major (`NATIVE_BRIDGE_ABI_INCOMPATIBLE`). The shared native bridge
 ABI 2.4 and the opt-in admin, test-session, workflow circuit-breaker, and managed process Host function names.
 
 The bridge version is independent of Flektor's package version. This private bridge already used
-major 2 before the first Flektor 1.0 package; the first-party contract keeps that established ABI
+major 2 before the first Flektor package; the first-party contract keeps that established ABI
 line instead of renumbering it to match the product release. Minor 1 adds the optional admin
 endpoint and token getters; minor 2 adds opt-in test-session functions; minor 3 adds workflow
 circuit-breaker control; minor 4 adds the process Host entry point without changing existing Host

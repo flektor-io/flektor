@@ -4,7 +4,7 @@
 <a id="resumen"></a>
 ## Summary
 
-PostgreSQL is Flektor 1.0's only durable execution backend. Stateless Hosts use volatile in-memory
+PostgreSQL is Flektor 0.1.0's only durable execution backend. Stateless Hosts use volatile in-memory
 stores; there is no file-backed durable mode. The core defines storage contracts and does not select
 a database. Rust Host composition selects PostgreSQL only when the `postgres` SDK feature is enabled
 and `HostOptions.durability.backend` is `postgres`.

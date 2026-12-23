@@ -1,8 +1,8 @@
 # Production deployment guide
 
-This guide covers Flektor 1.0's stateless and PostgreSQL durable profiles. It documents deployment
+This guide covers Flektor 0.1.0's stateless and PostgreSQL durable profiles. It documents deployment
 requirements and operational boundaries; it does not make an availability, backup, restore, or
-exactly-once external-effect guarantee. Flektor 1.0 also publishes no throughput, latency, or
+exactly-once external-effect guarantee. Flektor 0.1.0 also publishes no throughput, latency, or
 deployment-capacity guarantee. Runtime limits are safety ceilings; the static capacity estimator
 does not measure a deployment. PostgreSQL topology and recovery procedures remain the operator's
 responsibility.
@@ -55,7 +55,7 @@ durability, worker placement, isolation, and result routing.
 - [ ] Configure connector idempotency or reconciliation for external effects. A durable workflow
   does not turn an external provider call into an exactly-once effect.
 
-PostgreSQL is Flektor 1.0's only durable execution backend. See
+PostgreSQL is Flektor 0.1.0's only durable execution backend. See
 [Persistence and storage](../features/15-persistence-and-storage.md) for the durable authority,
 retention and recovery boundaries, and [Host configuration](../features/21-configuration-and-deployment.md)
 for the versioned options, defaults and limits.

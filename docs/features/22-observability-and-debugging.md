@@ -449,7 +449,7 @@ PostgreSQL service lanes are ignored integration tests; the TypeScript envelope 
 `bun scripts/bench-envelope.ts` from `sdk/typescript`. See [benchmark lanes and measurement format](../../apps/benchmarks/README.md). Keep raw JSON under
 `target/profiling/`. These measurements describe workloads and do not create CI latency gates.
 
-The repository-only `flektor-console` UI, which is outside the Flektor 1.0 product release, shows
+The repository-only `flektor-console` UI, which is outside the Flektor 0.1.0 product release, shows
 Host visibility `indexedThrough` and `lagMs`; it warns when
 lag exceeds five seconds and advances keyset cursors only on an explicit page action. Execution
 detail includes the Host's pending queue status; the optional Admin endpoint lists workers and

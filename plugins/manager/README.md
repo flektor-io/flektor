@@ -45,7 +45,7 @@ checking the installed files and metadata. The hidden Host builder accepts this 
 descriptors and a real package pin for planning and validation; it does not install execution
 factories or activate the plugin.
 
-The 1.0 release supports native sidecar package preparation through `flektorctl components prepare`
+The 0.1.0 release supports native sidecar package preparation through `flektorctl components prepare`
 and offline SDK activation. Registry network resolution and the Wasm component runner remain outside
 the first release; the signed catalog omits Wasm components and `flektor.component-runner`. The opt-in Rust SDK startup path uses
 `ComponentBootstrapOptions` to re-verify locked native and Wasm packages for the selected target.

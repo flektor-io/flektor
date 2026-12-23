@@ -637,7 +637,7 @@ focused RPC projection tests live in `apps/cli/tests/{operations.rs,admin_operat
 ## Repository-only operations console
 
 `flektor-console` is an internal repository application under `apps/console`; it is outside the
-Flektor 1.0 product release. It is separate from the SDK and Host composition. Its Axum server
+Flektor 0.1.0 product release. It is separate from the SDK and Host composition. Its Axum server
 embeds the Vite output and proxies authenticated requests to
 the configured Host APIs. It supports execution visibility, detail, timeline, pending queue status,
 pause, resume, retry from a named node for failed executions, terminate confirmation, and

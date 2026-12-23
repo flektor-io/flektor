@@ -1,6 +1,6 @@
 # Flektor Console
 
-This application is internal and outside the 1.0 release. Its implementation remains in the
+This application is internal and outside the 0.1.0 release. Its implementation remains in the
 repository for a possible additive 1.x release.
 
 `flektor-console` is an optional, separately built application. It is not part of `flektor-sdk`,

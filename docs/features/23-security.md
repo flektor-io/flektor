@@ -720,7 +720,7 @@ control contract is in `engine/host-api/src/ports/egress.rs` and
 `engine/runtime/src/adapters/tenant_egress_policy.rs`,
 `engine/runtime/src/adapters/tenant_operator_authorization.rs`, and `hosting/src/admin.rs`.
 
-The repository-only `flektor-console` proxy, which is outside the Flektor 1.0 product release,
+The repository-only `flektor-console` proxy, which is outside the Flektor 0.1.0 product release,
 requires a non-empty bearer for every forwarded ControlService
 Connect-JSON or HostAdminService gRPC call. It forwards each credential only to its configured Host
 endpoint, caps request/response bodies, disables HTTP redirect following, and uses no-store

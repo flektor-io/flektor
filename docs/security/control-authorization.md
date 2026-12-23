@@ -2,7 +2,7 @@
 
 This inventory records the authentication and authorization path for every async method in
 `impl ControlHost for EmbeddedControlHost`, in source order, followed by the three inherent control
-entry points in `hosting/src/embedded_host/control/mod.rs`. A Flektor 1.0 Host supports operational
+entry points in `hosting/src/embedded_host/control/mod.rs`. A Flektor 0.1.0 Host supports operational
 multi-tenancy between tenants that trust the Host operator: a tenant grant cannot authorize access
 to another tenant's scope through Control. This does not isolate mutually untrusted workflow
 authors in one process; use separate Hosts and processes for that threat model.

@@ -19,7 +19,7 @@ can be queried and canceled; after completion, no state or snapshot can be queri
 disconnects, the workflow continues and Flektor discards the result on completion; the client
 cannot reconnect to recover it. A restart loses active executions, waits, timers, and retries; there
 is no replay or durable idempotency across processes, so retrying after a crash can repeat external
-effects. PostgreSQL is Flektor 1.0's only durable execution backend; its guarantees and limits
+effects. PostgreSQL is Flektor 0.1.0's only durable execution backend; its guarantees and limits
 are described in feature 15.
 
 The stateless profile keeps one current execution view and its terminal trace, not per-transition

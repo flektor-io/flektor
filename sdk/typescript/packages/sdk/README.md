@@ -160,7 +160,7 @@ The repository's managed-Host conformance test verifies PostgreSQL recovery thro
 event, closes and reopens the Host, then publishes the event and verifies the same execution
 completes. Enable it with `FLEKTOR_RUN_DURABLE_TYPESCRIPT_CONFORMANCE=1`, staged local runtime
 assets, and `FLEKTOR_DATABASE_URL` pointing to a disposable PostgreSQL database. TLS verification
-uses the configured PostgreSQL certificate settings. Flektor 1.0 has no SQLite backend.
+uses the configured PostgreSQL certificate settings. Flektor 0.1.0 has no SQLite backend.
 
 The six runtime targets and published runtime floors are:
 

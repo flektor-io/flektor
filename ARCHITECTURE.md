@@ -52,7 +52,7 @@ interpreter owned by `flektor-core`.
 | Loopback Host | `apps/loopback/Cargo.toml`, `src/bin/` | Private `flektor-app-loopback` package; the engine Host binary source is under `src/bin/`. |
 | Managed process launcher | `apps/process-launcher/Cargo.toml`, `src/` | Private `flektor-app-process-launcher` package; loads the adjacent universal loopback bridge and owns process-mode FFI loading. |
 | Benchmarks and service test harnesses | `apps/benchmarks/`, `apps/tests/{cluster-tests,runtime-loom-tests}/` | Benchmarks and each service test harness have private workspace manifests. |
-| PostgreSQL storage | `hosting/src/storage_postgres_implementation/`, `hosting/src/migrations/`, `hosting/tests/postgres/` | Host-owned PostgreSQL implementation, migrations, and integration tests. PostgreSQL is the only durable execution backend in Flektor 1.0. |
+| PostgreSQL storage | `hosting/src/storage_postgres_implementation/`, `hosting/src/migrations/`, `hosting/tests/postgres/` | Host-owned PostgreSQL implementation, migrations, and integration tests. PostgreSQL is the only durable execution backend in Flektor 0.1.0. |
 | Playground | `apps/playground/Cargo.toml`, `src/main.rs` | Private `flektor-app-playground` package for education and cross-layer conformance. |
 | TypeScript SDK | `sdk/typescript/` | TypeScript client and local Host bootstrap; workflow semantics remain owned by Rust. |
 
@@ -503,7 +503,7 @@ The principal hot or scale-sensitive areas are workflow validation and schema co
 diffs, expression planning, scheduling and admission, persistence deltas and replay, canonical
 hashing, stream framing/backpressure, plugin verification, Wasm startup, and DataFrame execution.
 
-Flektor 1.0 publishes no throughput, latency, or deployment-capacity guarantee. Configured limits
+Flektor 0.1.0 publishes no throughput, latency, or deployment-capacity guarantee. Configured limits
 are correctness and resource ceilings, not tested service-capacity figures. The checked-in
 benchmarks are manual diagnostics without release thresholds; their results do not establish a
 production load envelope.

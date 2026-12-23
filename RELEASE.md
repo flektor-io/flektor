@@ -12,11 +12,6 @@ release owner must review the generated inventory and complete the manual steps 
 The [versioning policy](docs/reference/versioning-policy.md) defines the compatibility rules for published
 artifacts.
 
-If the first crates.io and npm versions must be uploaded outside the registry publishing jobs, use
-the [manual first-publication guide](docs/releasing/1.0-manual-registry-publication.md). It covers
-the Rust and TypeScript SDK packages only; it does not replace the complete signed release process
-below.
-
 ## Products
 
 | Product | Artifact | Version source |

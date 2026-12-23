@@ -14,7 +14,7 @@ Domain rules or implementation contracts owned by engine, connector, plugin, inf
 transport, and hosting packages.
 
 `flektor-sdk` is the published Rust entry point for Graph workflow authoring, optional Code,
-stateless runtime composition, testing, and signed component bootstrap. The `postgres` feature provides opt-in PostgreSQL Host storage; Flektor 1.0 does not ship SQLite support. The crate lives at `sdk/rust/`: public API
+stateless runtime composition, testing, and signed component bootstrap. The `postgres` feature provides opt-in PostgreSQL Host storage; Flektor 0.1.0 does not ship SQLite support. The crate lives at `sdk/rust/`: public API
 modules are in [`src/`](./), and the engine, plugin, protocol, storage, and connector packages own
 their rules while being absorbed as internal SDK modules.
 

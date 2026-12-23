@@ -37,7 +37,7 @@ registrations. The outer connector profile must use version `1.1.0` to carry pro
 the nested Python settings have their own `contractVersion`.
 
 Rust callers set `ConnectorProfile.provider_settings` directly and use contract version `1.1.0`.
-The public field is an intentional source change before Flektor 1.0 is published; the package
+The public field is an intentional source change before Flektor is published; the package
 version remains `1.0.0`. `HostConfigNormalizer::normalize` and `FlektorBuilder` preserve the same
 package-scoped `providerSettings` JSON shape through Host startup. The Rust SDK Host does not build
 the Python provider from them: the provider that the caller registers with

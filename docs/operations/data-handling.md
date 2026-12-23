@@ -3,7 +3,7 @@
 This guide records storage, retention, redaction, and terminal cleanup behavior visible in the
 current source. It is operational product documentation, not legal advice. It does not claim
 compliance with a privacy law or define controller/processor responsibilities. PostgreSQL is the
-only durable execution backend in Flektor 1.0; Redis, Kafka, and S3 integrations have separate data
+only durable execution backend in Flektor 0.1.0; Redis, Kafka, and S3 integrations have separate data
 and retention boundaries.
 
 ## Retention policy

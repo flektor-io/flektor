@@ -178,6 +178,23 @@ class GuideTests(unittest.TestCase):
             self.assertEqual(loaded, [])
             self.assertTrue((site / "index.html").is_file())
 
+    def test_current_guides_do_not_name_an_unreleased_product_version(self) -> None:
+        # The contract bundle is 1.0.0 already, but the product is not.
+        claim = re.compile(r"\bFlektor(?:'s)? 1\.\d")
+        guides = [
+            path
+            for directory in ("docs", "apps", "engine", "hosting", "infrastructure", "plugins", "sdk")
+            for path in subprocess.check_output(
+                ["git", "ls-files", f"{directory}/*.md"], cwd=ROOT, text=True
+            ).splitlines()
+            if not path.startswith(("docs/RFC/", "docs/analysis/", "docs/releasing/"))
+        ]
+
+        claims = [path for path in guides if claim.search((ROOT / path).read_text(encoding="utf-8"))]
+
+        self.assertGreater(len(guides), 100)
+        self.assertEqual(claims, [])
+
     def test_production_guide_documents_postgres_requirements_and_limits(self) -> None:
         # Arrange
         guide = (ROOT / "docs/guides/production.md").read_text(encoding="utf-8")
@@ -186,7 +203,7 @@ class GuideTests(unittest.TestCase):
         required = (
             "stateless and PostgreSQL durable profiles",
             "PostgreSQL 16 or later",
-            "PostgreSQL is Flektor 1.0's only durable execution backend",
+            "PostgreSQL is Flektor 0.1.0's only durable execution backend",
             "../operations/data-handling.md",
         )
         present = [text in guide for text in required]
