@@ -1,6 +1,6 @@
 # RFC DEPLOY-03 · Provide Kubernetes reference deployments and scaling guidance
 
-**Proposed · P3 · Deployment examples and operations**
+**Blocked · P3 · Deployment examples and operations**
 
 ## Context and problem
 
@@ -60,3 +60,35 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record
+
+Recorded on 2026-12-23. No manifest, chart, or code was added, and no cluster test was run.
+
+### Why the first task cannot be done for the server
+
+- **No reachable listener.** `flektor-server` refuses any address outside loopback. A Kubernetes Service
+  sends traffic to the address of the pod, so it cannot reach the server. Only a sidecar in the same pod
+  can.
+- **No durable profile.** The server stores executions in memory only. Several replicas would not share
+  work, and a replaced pod would lose it. The migration Job, worker scaling, and Helm chart of this RFC
+  assume durable storage.
+- **No cluster.** This computer has `kubectl` without a configured cluster, and neither `kind` nor `helm`.
+
+The first two limits are decisions in
+[ADR 0004](../architecture/adr-0004-server-product.md). A manifest that works around them with a proxy
+would expose a single static token, which that decision rejects.
+
+### What exists
+
+The [TypeScript service manifest](../../examples/deployment/typescript-service/deployment.yaml) runs one
+replica with startup, liveness, and readiness probes, a 45-second grace period, a 10-second drain, a secret
+reference, and a read-only root filesystem.
+
+### To unblock
+
+1. The owner decides on ADR 0004: durable storage, authentication, and the listener.
+2. A disposable cluster is available, for example with `kind`.
+3. Then validate one replica and a controlled drain before any chart. Use the recovery limits recorded in
+   [DEPLOY-05](RFC-DEPLOY-05-recovery-upgrades.md), in particular that a Host without PostgreSQL keeps its
+   Kafka partitions while its readiness probe fails.
