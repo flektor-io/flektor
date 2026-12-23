@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 from check_layers import RustSource
@@ -413,6 +414,7 @@ def is_vendored_third_party_source(relative_path: str) -> bool:
     return any(relative_path.startswith(prefix) for prefix in VENDORED_THIRD_PARTY_SOURCE_PREFIXES)
 
 
+@cache
 def mask_rust_non_code(source: str) -> str:
     masked = list(source)
     index = 0
@@ -493,6 +495,7 @@ def mask_rust_non_code(source: str) -> str:
     return "".join(masked)
 
 
+@cache
 def rust_production_code(source: str) -> str:
     code = mask_rust_non_code(source)
     matches = list(CFG_TEST_MODULE.finditer(code))
@@ -849,6 +852,7 @@ def test_support_guard_violations(sources: dict[str, str]) -> list[str]:
     return violations
 
 
+@cache
 def rust_code_mask(source: str) -> str:
     masked = list(source)
     index = 0

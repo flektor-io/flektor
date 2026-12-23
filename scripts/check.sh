@@ -273,6 +273,7 @@ run_script_tests() {
       test_check_configuration_inventory \
       test_check_control_authorization \
       test_check_source_concentration \
+      test_maintainability_report \
       test_port_profile_inventory \
       test_flaky_report \
       test_mutants_report \

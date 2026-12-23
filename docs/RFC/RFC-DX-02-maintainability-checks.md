@@ -1,6 +1,6 @@
 # RFC DX-02 · Make maintainability checks reflect actual risks
 
-**Proposed · P1 · Architecture policy and repository tooling**
+**Implemented · P1 · Architecture policy and repository tooling**
 
 ## Context and problem
 
@@ -80,3 +80,28 @@ pending; the previous complete architecture check took 102 seconds on this Windo
 that observation is from an earlier revision and is not a controlled before-and-after comparison.
 No advisory prototype has been adopted. Continue only after prerequisite evidence and disk headroom
 are available; preserve every current safety and compatibility gate in the meantime.
+
+### Completion, 2026-12-23
+
+Base revision `ba90c69`. ARCH-01 and DX-01 are complete.
+
+**Advisory report.** `python3 scripts/internal/maintainability_report.py --base <revision>` lists each
+new free function and each growing file of 1,000 lines or more, with its line, owning package,
+recent commit count, and a review hint. It names an owner type only when the repository declares
+that type, ignores moved functions and test sources, and never fails because of a finding. Against
+`7320793` it listed 35 findings in 4.5 s. Six fixtures cover a misplaced behavior, a pure helper, a
+move, growth, an unchanged tree, and an unknown base.
+
+**Policy.** Enforcement is unchanged: every gate in the table still blocks. The report explains the
+free-function and size ratchets; it does not replace them. To change a baseline, review the
+report for that owner, move behavior that belongs to a type, then update only that entry with its
+reason. Four size entries were updated this way under DX-01. No function count was reset.
+
+**Cost.** The architecture check masked the same sources several times. Caching those pure functions
+reduced it from 79 s to 29 s on Windows and from 113 s to 33 s in the Linux container, one run each,
+with the same result. Its 56 fixtures pass, including the positive and negative cases for unsafe
+code, reexports, and function counts. DX-01 records the injected generated-file drift.
+
+**Finding left open.** `check.sh` lists script test modules by name, and 32 existing modules are not
+listed; a workflow runs one of them. Run one by one on Windows, 16 pass and 16 fail, mostly because they expect removed files or
+schedules. Each needs an owner decision: update and list it, or delete it.
