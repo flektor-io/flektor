@@ -70,6 +70,20 @@ impl<T> TxnOutcome<T> {
     }
 }
 
+impl TxnOutcome<()> {
+    /// Saves `snapshot` over the revision it was derived from and enqueues `jobs` with it.
+    pub(crate) fn enqueue(expected_revision: i64, snapshot: ExecutionView, jobs: Vec<Job>) -> Self {
+        Self::commit(TxnMutation {
+            expected_revision,
+            snapshot,
+            jobs,
+            write: WriteMode::SaveAndEnqueue,
+            state_mutation: None,
+            value: (),
+        })
+    }
+}
+
 pub struct Txn<T> {
     pub snapshot: ExecutionView,
     pub value: T,

@@ -1,3 +1,4 @@
+use lapin::Error as LapinError;
 use lapin::message::Delivery as MessageDelivery;
 use lapin::runtime::default_runtime as LapinDefaultRuntime;
 use lapin::tcp::AsyncTcpStream as TcpAsyncTcpStream;
@@ -19,15 +20,13 @@ use tokio::time::timeout as TimeTimeout;
 use async_trait::async_trait;
 use flektor_contracts::ports::{EgressAuthorizer, EgressRequest};
 use flektor_messaging::{
-    ACK_CAPABILITY, AckConfig, AckMode, AckReport, AckStrength, CONSUME_CAPABILITY, ConsumeReceipt,
-    ConsumeWindowConfig, ConsumedMessage, PUBLISH_BATCH_CAPABILITY, PUBLISH_CAPABILITY,
-    PublishBatchConfig, PublishBatchMessage, PublishConfig, PublishPartitioner,
+    AckConfig, AckMode, AckReport, AckStrength, ConsumeReceipt, ConsumeWindowConfig,
+    ConsumedMessage, PublishPartitioner,
 };
 use flektor_plugin_sdk::{
-    CAPABILITY_PROVIDER_CONTRACT_VERSION, CAPABILITY_PROVIDER_PROTOCOL, CapabilityDescriptor,
-    CapabilityInvocationRequest, CapabilityInvoker, CapabilityInvokerProvider, CapabilityProvider,
-    CapabilityProviderCatalog, CapabilityProviderIdentity, ConnectorError, ConnectorErrorKind,
-    OperatorError, PayloadRef, SecretHandle, SecretHandleResolver, StreamingArtifactStore,
+    CapabilityDescriptor, CapabilityInvocationRequest, CapabilityInvoker,
+    CapabilityInvokerProvider, CapabilityProvider, CapabilityProviderCatalog, ConnectorError,
+    ConnectorErrorKind, OperatorError, SecretHandle, SecretHandleResolver, StreamingArtifactStore,
 };
 use futures::StreamExt;
 use lapin::options::{
@@ -45,6 +44,10 @@ use tokio::sync::{Mutex, Semaphore};
 use url::Url;
 use zeroize::{Zeroize, Zeroizing};
 
+use crate::broker::{
+    MessagingBroker, PublishBatchRequest, PublishRequest, batch_failure, capability_catalog,
+    is_messaging_capability, valid_application_header_name,
+};
 use crate::claim_check::{
     ClaimCheckConfig, MAX_CLAIM_CHECK_BYTES, claim_check_publish_after_upload,
     claim_check_too_large_error, claim_check_unresolved_error, decode_flektor,
@@ -52,7 +55,6 @@ use crate::claim_check::{
 };
 use crate::payload::{PayloadError, payload_ref_from_bytes, read_payload};
 
-const PROVIDER_ID: &str = "flektor-provider-messaging";
 const MAX_BINDINGS: usize = 128;
 const MAX_SUBSCRIPTIONS: usize = 128;
 const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
@@ -203,46 +205,6 @@ struct AmqpLease {
     receipt: ConsumeReceipt,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct AmqpPublishRequest {
-    resource: String,
-    destination: String,
-    #[serde(default)]
-    key: Option<String>,
-    #[serde(default)]
-    headers: BTreeMap<String, String>,
-    #[serde(default)]
-    partitioner: PublishPartitioner,
-    #[serde(default)]
-    partition: Option<i32>,
-    payload: PayloadRef,
-    effect_key: String,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct AmqpBatchRequest {
-    resource: String,
-    messages: Vec<AmqpBatchMessage>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct AmqpBatchMessage {
-    destination: String,
-    #[serde(default)]
-    key: Option<String>,
-    #[serde(default)]
-    headers: BTreeMap<String, String>,
-    #[serde(default)]
-    partitioner: PublishPartitioner,
-    #[serde(default)]
-    partition: Option<i32>,
-    payload: PayloadRef,
-    effect_key: String,
-}
-
 impl AmqpMessagingProvider {
     pub fn configured(
         settings: Value,
@@ -251,7 +213,7 @@ impl AmqpMessagingProvider {
         artifacts: Option<Arc<dyn StreamingArtifactStore>>,
     ) -> Result<Self, OperatorError> {
         let settings = AmqpMessagingSettings::from_value(settings)?;
-        let catalog = Self::capability_catalog().map_err(|_| AmqpError::configuration())?;
+        let catalog = capability_catalog().map_err(|_| AmqpError::configuration())?;
         Ok(Self {
             settings,
             secrets,
@@ -389,36 +351,19 @@ impl AmqpMessagingProvider {
         Ok(session)
     }
 
-    async fn publish(&self, value: Value) -> Result<Value, OperatorError> {
-        let mut request: AmqpPublishRequest =
-            serde_json::from_value(value).map_err(|_| AmqpError::invalid_request())?;
-        validate_publish_request(&request)?;
-        PublishConfig {
-            resource: request.resource.clone(),
-            destination: request.destination.clone(),
-            key: request.key.clone(),
-            headers: request.headers.clone(),
-            partitioner: request.partitioner,
-            partition: request.partition,
-            payload: request.payload.clone(),
-        }
-        .validate()?;
-        let binding = self
-            .settings
-            .bindings
-            .get(&request.resource)
-            .ok_or_else(AmqpError::destination_not_found)?;
-        let session = self.session(&request.resource).await?;
-        let _permit = session
-            .in_flight
-            .clone()
-            .acquire_owned()
-            .await
-            .map_err(|_| AmqpError::backpressure())?;
+    /// Reads the payload, moves it to the claim-check store when the destination has one, and
+    /// marks the message. Returns whether the payload was uploaded.
+    async fn prepare_payload(
+        &self,
+        binding: &AmqpBinding,
+        request: &mut PublishRequest,
+    ) -> Result<(Vec<u8>, bool), OperatorError> {
         let claim_config = binding.claim_checks.get(&request.destination);
-        let payload_limit = claim_config
-            .map(|_| MAX_CLAIM_CHECK_BYTES)
-            .unwrap_or(binding.max_bytes);
+        let payload_limit = if claim_config.is_some() {
+            MAX_CLAIM_CHECK_BYTES
+        } else {
+            binding.max_bytes
+        };
         let payload = read_payload(&request.payload, payload_limit, self.artifacts.as_ref())
             .await
             .map_err(AmqpError::payload)?;
@@ -443,6 +388,76 @@ impl AmqpMessagingProvider {
                 .headers
                 .insert("flektor-claim-check".into(), "v1".into());
         }
+        Ok((payload, claim_checked))
+    }
+
+    async fn enqueue(
+        &self,
+        session: &AmqpSession,
+        request: &PublishRequest,
+        payload: &[u8],
+    ) -> Result<PublisherConfirmPublisherConfirm, OperatorError> {
+        let mut headers = FieldTable::default();
+        for (name, value) in &request.headers {
+            headers.insert(
+                name.clone().into(),
+                AMQPValue::LongString(LongString::from(value.as_bytes().to_vec())),
+            );
+        }
+        headers.insert(
+            "flektor-effect-key".into(),
+            AMQPValue::LongString(LongString::from(request.effect_key.as_bytes().to_vec())),
+        );
+        if let Some(key) = &request.key {
+            headers.insert(
+                "flektor-key".into(),
+                AMQPValue::LongString(LongString::from(key.as_bytes().to_vec())),
+            );
+        }
+        let properties = BasicProperties::default()
+            .with_headers(headers)
+            .with_message_id(request.effect_key.clone().into());
+        let channel = session.publish.lock().await;
+        channel
+            .basic_publish(
+                "".into(),
+                request.destination.as_str().into(),
+                BasicPublishOptions::default(),
+                payload,
+                properties,
+            )
+            .await
+            .map_err(|_| AmqpError::connect())
+    }
+}
+
+impl MessagingBroker for AmqpMessagingProvider {
+    fn broker_catalog(&self) -> &CapabilityProviderCatalog {
+        &self.catalog
+    }
+
+    fn configuration_error() -> OperatorError {
+        AmqpError::configuration()
+    }
+
+    async fn publish(&self, value: Value) -> Result<Value, OperatorError> {
+        let mut request: PublishRequest =
+            serde_json::from_value(value).map_err(|_| AmqpError::invalid_request())?;
+        validate_publish_request(&request)?;
+        request.validate_contract()?;
+        let binding = self
+            .settings
+            .bindings
+            .get(&request.resource)
+            .ok_or_else(AmqpError::destination_not_found)?;
+        let session = self.session(&request.resource).await?;
+        let _permit = session
+            .in_flight
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(|_| AmqpError::backpressure())?;
+        let (payload, claim_checked) = self.prepare_payload(binding, &mut request).await?;
         let confirmation = match self.enqueue(&session, &request, &payload).await {
             Err(error) if claim_checked => {
                 return Err(claim_check_publish_after_upload(error));
@@ -478,64 +493,10 @@ impl AmqpMessagingProvider {
         Ok(receipt(&request.destination, &request.effect_key))
     }
 
-    async fn enqueue(
-        &self,
-        session: &AmqpSession,
-        request: &AmqpPublishRequest,
-        payload: &[u8],
-    ) -> Result<PublisherConfirmPublisherConfirm, OperatorError> {
-        let mut headers = FieldTable::default();
-        for (name, value) in &request.headers {
-            headers.insert(
-                name.clone().into(),
-                AMQPValue::LongString(LongString::from(value.as_bytes().to_vec())),
-            );
-        }
-        headers.insert(
-            "flektor-effect-key".into(),
-            AMQPValue::LongString(LongString::from(request.effect_key.as_bytes().to_vec())),
-        );
-        if let Some(key) = &request.key {
-            headers.insert(
-                "flektor-key".into(),
-                AMQPValue::LongString(LongString::from(key.as_bytes().to_vec())),
-            );
-        }
-        let properties = BasicProperties::default()
-            .with_headers(headers)
-            .with_message_id(request.effect_key.clone().into());
-        let channel = session.publish.lock().await;
-        channel
-            .basic_publish(
-                "".into(),
-                request.destination.as_str().into(),
-                BasicPublishOptions::default(),
-                payload,
-                properties,
-            )
-            .await
-            .map_err(|_| AmqpError::connect())
-    }
-
     async fn publish_batch(&self, value: Value) -> Result<Value, OperatorError> {
-        let config: AmqpBatchRequest =
+        let config: PublishBatchRequest =
             serde_json::from_value(value).map_err(|_| AmqpError::invalid_request())?;
-        PublishBatchConfig {
-            resource: config.resource.clone(),
-            messages: config
-                .messages
-                .iter()
-                .map(|message| PublishBatchMessage {
-                    destination: message.destination.clone(),
-                    key: message.key.clone(),
-                    headers: message.headers.clone(),
-                    partitioner: message.partitioner,
-                    partition: message.partition,
-                    payload: message.payload.clone(),
-                })
-                .collect(),
-        }
-        .validate()?;
+        config.validate_contract()?;
         let binding = self
             .settings
             .bindings
@@ -552,45 +513,9 @@ impl AmqpMessagingProvider {
         let mut payloads = Vec::with_capacity(config.messages.len());
         let mut claim_checked = Vec::with_capacity(config.messages.len());
         for message in config.messages {
-            let mut request = AmqpPublishRequest {
-                resource: config.resource.clone(),
-                destination: message.destination,
-                key: message.key,
-                headers: message.headers,
-                partitioner: message.partitioner,
-                partition: message.partition,
-                payload: message.payload,
-                effect_key: message.effect_key,
-            };
+            let mut request = message.into_request(&config.resource);
             validate_publish_request(&request)?;
-            let claim_config = binding.claim_checks.get(&request.destination);
-            let payload_limit = claim_config
-                .map(|_| MAX_CLAIM_CHECK_BYTES)
-                .unwrap_or(binding.max_bytes);
-            let payload = read_payload(&request.payload, payload_limit, self.artifacts.as_ref())
-                .await
-                .map_err(AmqpError::payload)?;
-            let (payload, uploaded) = match claim_config {
-                Some(claim_config) => {
-                    prepare_flektor_payload(
-                        claim_config,
-                        &request.destination,
-                        payload,
-                        self.secrets.as_ref(),
-                        &self.egress,
-                    )
-                    .await?
-                }
-                None => (payload, false),
-            };
-            if payload.len() > binding.max_bytes {
-                return Err(AmqpError::payload_too_large());
-            }
-            if uploaded {
-                request
-                    .headers
-                    .insert("flektor-claim-check".into(), "v1".into());
-            }
+            let (payload, uploaded) = self.prepare_payload(binding, &mut request).await?;
             payloads.push(payload);
             claim_checked.push(uploaded);
             requests.push(request);
@@ -672,12 +597,7 @@ impl AmqpMessagingProvider {
                 .collect::<Vec<_>>()
         };
         for delivery in expired {
-            let _ = delivery
-                .nack(BasicNackOptions {
-                    requeue: true,
-                    ..Default::default()
-                })
-                .await;
+            let _ = requeue(&delivery).await;
         }
         let active = session.leases.lock().await.len();
         if active >= binding.max_in_flight {
@@ -725,35 +645,20 @@ impl AmqpMessagingProvider {
             let mut headers = read_headers(&delivery.properties);
             let marker = headers.remove("flektor-claim-check");
             if marker.as_deref().is_some_and(|value| value != "v1") {
-                let _ = delivery
-                    .nack(BasicNackOptions {
-                        requeue: true,
-                        ..Default::default()
-                    })
-                    .await;
+                let _ = requeue(&delivery).await;
                 return Err(claim_check_unresolved_error());
             }
             let claim_config = binding.claim_checks.get(&queue);
             let has_envelope = has_flektor_envelope(&delivery.data);
             let (payload_bytes, claim_checked) = if marker.is_some() || has_envelope {
                 let Some(claim_config) = claim_config else {
-                    let _ = delivery
-                        .nack(BasicNackOptions {
-                            requeue: true,
-                            ..Default::default()
-                        })
-                        .await;
+                    let _ = requeue(&delivery).await;
                     return Err(claim_check_unresolved_error());
                 };
                 let reference = match decode_flektor(&delivery.data) {
                     Ok(Some(reference)) => reference,
                     _ => {
-                        let _ = delivery
-                            .nack(BasicNackOptions {
-                                requeue: true,
-                                ..Default::default()
-                            })
-                            .await;
+                        let _ = requeue(&delivery).await;
                         return Err(claim_check_unresolved_error());
                     }
                 };
@@ -768,12 +673,7 @@ impl AmqpMessagingProvider {
                 {
                     Ok(payload) => payload,
                     Err(error) => {
-                        let _ = delivery
-                            .nack(BasicNackOptions {
-                                requeue: true,
-                                ..Default::default()
-                            })
-                            .await;
+                        let _ = requeue(&delivery).await;
                         return Err(error);
                     }
                 };
@@ -785,12 +685,7 @@ impl AmqpMessagingProvider {
                 .map(|claim_config| claim_config.max_resolved_bytes)
                 .unwrap_or(binding.max_bytes);
             if payload_bytes.len() > resolved_limit {
-                let _ = delivery
-                    .nack(BasicNackOptions {
-                        requeue: true,
-                        ..Default::default()
-                    })
-                    .await;
+                let _ = requeue(&delivery).await;
                 return Err(if claim_checked {
                     claim_check_too_large_error()
                 } else {
@@ -799,11 +694,7 @@ impl AmqpMessagingProvider {
             }
             let next_bytes = bytes.saturating_add(payload_bytes.len());
             if next_bytes > config.max_bytes {
-                delivery
-                    .nack(BasicNackOptions {
-                        requeue: true,
-                        ..Default::default()
-                    })
+                requeue(&delivery)
                     .await
                     .map_err(|_| AmqpError::rebalanced())?;
                 if output.is_empty() {
@@ -825,12 +716,7 @@ impl AmqpMessagingProvider {
             {
                 Ok(payload) => payload,
                 Err(error) => {
-                    let _ = delivery
-                        .nack(BasicNackOptions {
-                            requeue: true,
-                            ..Default::default()
-                        })
-                        .await;
+                    let _ = requeue(&delivery).await;
                     return Err(if claim_checked && error == PayloadError::TooLarge {
                         claim_check_too_large_error()
                     } else {
@@ -929,39 +815,6 @@ impl AmqpMessagingProvider {
         })
         .map_err(|_| AmqpError::invalid_request())
     }
-
-    fn capability_catalog() -> Result<CapabilityProviderCatalog, ConnectorError> {
-        #[derive(Deserialize)]
-        struct DescriptorFile {
-            capabilities: Vec<CapabilityDescriptor>,
-        }
-        let file: DescriptorFile = serde_json::from_str(include_str!(
-            "../../../../contracts/1.0.0/capability-descriptors.json"
-        ))
-        .map_err(|error| ConnectorError::InvalidManifest(error.to_string()))?;
-        let capabilities = file
-            .capabilities
-            .into_iter()
-            .filter(|descriptor| {
-                matches!(
-                    descriptor.name.as_str(),
-                    PUBLISH_CAPABILITY
-                        | PUBLISH_BATCH_CAPABILITY
-                        | CONSUME_CAPABILITY
-                        | ACK_CAPABILITY
-                )
-            })
-            .collect();
-        Ok(CapabilityProviderCatalog {
-            protocol: CAPABILITY_PROVIDER_PROTOCOL.into(),
-            contract_version: CAPABILITY_PROVIDER_CONTRACT_VERSION.into(),
-            provider: CapabilityProviderIdentity {
-                id: PROVIDER_ID.into(),
-                version: env!("CARGO_PKG_VERSION").into(),
-            },
-            capabilities,
-        })
-    }
 }
 
 #[async_trait]
@@ -971,53 +824,18 @@ impl CapabilityProvider for AmqpMessagingProvider {
     }
 
     async fn invoke(&self, request: CapabilityInvocationRequest) -> Result<Value, OperatorError> {
-        let expected = match request.capability.as_str() {
-            PUBLISH_CAPABILITY => "publish",
-            PUBLISH_BATCH_CAPABILITY => "publish_batch",
-            CONSUME_CAPABILITY => "consume",
-            ACK_CAPABILITY => "ack",
-            _ => return Err(OperatorError::capability_missing(request.capability)),
-        };
-        let descriptor = self
-            .catalog
-            .capability(&request.capability)
-            .ok_or_else(AmqpError::configuration)?;
-        if request.operation != expected
-            || request.descriptor_digest != descriptor.digest
-            || request.request_schema_digest != descriptor.request_schema_digest
-            || request.response_schema_digest != descriptor.response_schema_digest
-        {
-            return Err(OperatorError::capability_schema_incompatible(
-                &request.capability,
-            ));
-        }
-        match request.capability.as_str() {
-            PUBLISH_CAPABILITY => self.publish(request.input).await,
-            PUBLISH_BATCH_CAPABILITY => self.publish_batch(request.input).await,
-            CONSUME_CAPABILITY => self.consume(request.input).await,
-            ACK_CAPABILITY => self.acknowledge(request.input).await,
-            _ => Err(OperatorError::capability_missing(request.capability)),
-        }
+        self.dispatch_request(request).await
     }
 }
 
 #[async_trait]
 impl CapabilityInvoker for AmqpMessagingProvider {
     async fn invoke(&self, capability: &str, input: Value) -> Result<Value, OperatorError> {
-        match capability {
-            PUBLISH_CAPABILITY => self.publish(input).await,
-            PUBLISH_BATCH_CAPABILITY => self.publish_batch(input).await,
-            CONSUME_CAPABILITY => self.consume(input).await,
-            ACK_CAPABILITY => self.acknowledge(input).await,
-            _ => Err(OperatorError::capability_missing(capability)),
-        }
+        self.dispatch(capability, input).await
     }
 
     fn has_capability(&self, capability: &str) -> bool {
-        matches!(
-            capability,
-            PUBLISH_CAPABILITY | PUBLISH_BATCH_CAPABILITY | CONSUME_CAPABILITY | ACK_CAPABILITY
-        )
+        is_messaging_capability(capability)
     }
 
     fn capability_descriptor(&self, capability: &str) -> Option<&CapabilityDescriptor> {
@@ -1025,7 +843,7 @@ impl CapabilityInvoker for AmqpMessagingProvider {
     }
 }
 
-fn validate_publish_request(request: &AmqpPublishRequest) -> Result<(), OperatorError> {
+fn validate_publish_request(request: &PublishRequest) -> Result<(), OperatorError> {
     if request.resource.trim().is_empty()
         || request.destination.trim().is_empty()
         || request.destination.len() > 255
@@ -1039,6 +857,16 @@ fn validate_publish_request(request: &AmqpPublishRequest) -> Result<(), Operator
     Ok(())
 }
 
+/// Returns the delivery to its queue for another consumer.
+async fn requeue(delivery: &MessageDelivery) -> Result<bool, LapinError> {
+    delivery
+        .nack(BasicNackOptions {
+            requeue: true,
+            ..Default::default()
+        })
+        .await
+}
+
 fn receipt(destination: &str, effect_key: &str) -> Value {
     json!({
         "topic": destination,
@@ -1046,14 +874,6 @@ fn receipt(destination: &str, effect_key: &str) -> Value {
         "offset": 0,
         "timestampMs": now_ms(),
         "effectKey": effect_key,
-    })
-}
-
-fn batch_failure(index: usize, effect_key: &str, error: &OperatorError) -> Value {
-    json!({
-        "index": index,
-        "effectKey": effect_key,
-        "error": { "code": error.code, "message": error.message, "kind": error.kind }
     })
 }
 
@@ -1099,32 +919,6 @@ fn read_headers(properties: &BasicProperties) -> BTreeMap<String, String> {
         }
     }
     headers
-}
-
-fn valid_application_header_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 64
-        && !name.to_ascii_lowercase().starts_with("flektor-")
-        && name.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || matches!(
-                    byte,
-                    b'!' | b'#'
-                        | b'$'
-                        | b'%'
-                        | b'&'
-                        | b'\''
-                        | b'*'
-                        | b'+'
-                        | b'-'
-                        | b'.'
-                        | b'^'
-                        | b'_'
-                        | b'`'
-                        | b'|'
-                        | b'~'
-                )
-        })
 }
 
 fn resolve_secret(

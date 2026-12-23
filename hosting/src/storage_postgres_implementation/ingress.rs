@@ -17,6 +17,7 @@ use serde_json::Value;
 use sqlx::{Row, types::Json};
 
 use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 pub const MAX_EVENT_INGRESS_WAKE_BATCH: usize = 4096;
 
@@ -164,9 +165,7 @@ impl PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND binding_id = $4 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&binding.binding_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -194,9 +193,7 @@ impl PostgresStorage {
             .bind(binding.enabled)
             .bind(Json(Self::encode(&record)?))
             .bind(Utc::now())
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(&binding.binding_id)
             .execute(&mut *transaction)
             .await
@@ -208,9 +205,7 @@ impl PostgresStorage {
                      enabled, record_json, updated_at)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(&binding.binding_id)
             .bind(i64::try_from(binding.revision).map_err(|_| CoreError::ExecutionConflict)?)
             .bind(binding.enabled)
@@ -243,9 +238,7 @@ impl PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND binding_id = $4 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&binding_ref.binding_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -272,9 +265,7 @@ impl PostgresStorage {
         .bind(updated.binding.enabled)
         .bind(Json(Self::encode(&updated)?))
         .bind(Utc::now())
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&binding_ref.binding_id)
         .execute(&mut *transaction)
         .await
@@ -293,9 +284,7 @@ impl PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND binding_id = $4 AND revision = $5",
         )
-        .bind(&binding.scope.organization_id)
-        .bind(&binding.scope.project_id)
-        .bind(&binding.scope.environment)
+        .bind_scope(&binding.scope)
         .bind(&binding.binding_id)
         .bind(i64::try_from(binding.revision).map_err(|_| CoreError::ExecutionConflict)?)
         .fetch_optional(&self.pool)
@@ -322,9 +311,7 @@ impl PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
              ORDER BY binding_id",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_all(&self.pool)
         .await
         .map_err(Self::core_sqlx)?;

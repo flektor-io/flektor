@@ -27,6 +27,7 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
 
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 use crate::storage_postgres_implementation::{PostgresStorage, PostgresStorageError};
 
 pub use flektor_contracts::ports::{
@@ -415,9 +416,7 @@ impl VisibilitySettings {
                AND enabled = TRUE
              FOR NO KEY UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_optional(connection)
         .await
         .map_err(PostgresStorage::core_sqlx)?;
@@ -473,12 +472,9 @@ impl<'a> VisibilityPublication<'a> {
              WHERE scopes.organization_id = $1 AND scopes.project_id = $2
                AND scopes.environment = $3 AND scopes.enabled = TRUE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&view.metadata.workflow_id)
-        .bind(view.execution.execution_id.as_str())
-        .bind(view.execution.run_id.as_str())
+        .bind_execution(&view.execution)
         .fetch_optional(connection)
         .await
         .map_err(PostgresStorage::core_sqlx)?
@@ -598,11 +594,8 @@ impl<'a> VisibilityPublication<'a> {
                        WHERE current_values.name = added.name) >= $8
              )",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(self.view.execution.execution_id.as_str())
-        .bind(self.view.execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(&self.view.execution)
         .bind(names)
         .bind(values)
         .bind(i64::from(self.settings.max_cardinality))
@@ -649,15 +642,12 @@ impl<'a> VisibilityPublication<'a> {
                  source_revision, schema_version, payload, created_at)
              SELECT $1, $2, $3, sequence, $8, $9, $10, $11, $12, $13 FROM scope",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(self.settings.max_attributes)
         .bind(self.settings.max_attribute_bytes)
         .bind(self.settings.max_cardinality)
         .bind(self.settings.schema_revision)
-        .bind(self.view.execution.execution_id.as_str())
-        .bind(self.view.execution.run_id.as_str())
+        .bind_execution(&self.view.execution)
         .bind(self.view.revision)
         .bind(schema_version)
         .bind(Json(payload))
@@ -861,9 +851,7 @@ impl PostgresVisibilityIndexer {
                                                   EXCLUDED.rebuild_rate_per_second),
                            rebuild_refilled_at = EXCLUDED.rebuild_refilled_at",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(enabled)
         .bind(lag_threshold_ms)
         .bind(rebuild_rate)
@@ -918,9 +906,7 @@ impl PostgresVisibilityIndexer {
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $5::BIGINT, $9)
              ON CONFLICT (organization_id, project_id, environment) DO NOTHING",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(lag_threshold_ms)
         .bind(rebuild_rate)
         .bind(i32::try_from(self.options.max_attributes).unwrap_or(i32::MAX))
@@ -939,9 +925,7 @@ impl PostgresVisibilityIndexer {
                  rebuild_refilled_at = $9
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(lag_threshold_ms)
         .bind(rebuild_rate)
         .bind(i32::try_from(self.options.max_attributes).unwrap_or(i32::MAX))
@@ -956,9 +940,7 @@ impl PostgresVisibilityIndexer {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND workflow_id = $4 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(workflow_id)
         .fetch_optional(&mut *tx)
         .await
@@ -989,9 +971,7 @@ impl PostgresVisibilityIndexer {
                            schema_json = EXCLUDED.schema_json,
                            updated_at = EXCLUDED.updated_at",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(workflow_id)
         .bind(schema.version)
         .bind(Json(schema_json))
@@ -1005,9 +985,7 @@ impl PostgresVisibilityIndexer {
                  SET schema_revision = schema_revision + 1
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .execute(&mut *tx)
             .await
             .map_err(PostgresStorageError::from_sqlx)?;
@@ -1025,9 +1003,7 @@ impl PostgresVisibilityIndexer {
              FROM flektor_visibility_scopes
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_optional(self.storage.pool())
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -1059,9 +1035,7 @@ impl PostgresVisibilityIndexer {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND indexed_at IS NULL",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_one(self.storage.pool())
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -1069,9 +1043,7 @@ impl PostgresVisibilityIndexer {
             "SELECT COUNT(*) FROM flektor_execution_index
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_one(self.storage.pool())
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -1080,9 +1052,7 @@ impl PostgresVisibilityIndexer {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND indexed_at IS NULL",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_one(self.storage.pool())
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -1166,9 +1136,7 @@ impl PostgresVisibilityIndexer {
                        updates.source_revision, updates.schema_version, updates.payload,
                        updates.lease_fence, updates.lease_expires_at",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(owner)
         .bind(now)
         .bind(lease_ms)
@@ -1235,9 +1203,7 @@ impl PostgresVisibilityIndexer {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
              FOR UPDATE",
         )
-        .bind(&lease.scope.organization_id)
-        .bind(&lease.scope.project_id)
-        .bind(&lease.scope.environment)
+        .bind_scope(&lease.scope)
         .fetch_optional(&mut *tx)
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -1259,9 +1225,7 @@ impl PostgresVisibilityIndexer {
                    AND sequence > $4 AND sequence < $5 AND indexed_at IS NULL
              )",
         )
-        .bind(&lease.scope.organization_id)
-        .bind(&lease.scope.project_id)
-        .bind(&lease.scope.environment)
+        .bind_scope(&lease.scope)
         .bind(indexed_through)
         .bind(lease_sequence)
         .fetch_one(&mut *tx)
@@ -1300,11 +1264,8 @@ impl PostgresVisibilityIndexer {
                            indexed_at = EXCLUDED.indexed_at
              WHERE EXCLUDED.source_revision > flektor_execution_index.source_revision",
         )
-        .bind(&lease.record.scope.organization_id)
-        .bind(&lease.record.scope.project_id)
-        .bind(&lease.record.scope.environment)
-        .bind(lease.record.execution.execution_id.as_str())
-        .bind(lease.record.execution.run_id.as_str())
+        .bind_scope(&lease.record.scope)
+        .bind_execution(&lease.record.execution)
         .bind(&lease.record.workflow_id)
         .bind(&lease.record.workflow_version)
         .bind(&lease.record.pinned_workflow_version)
@@ -1347,12 +1308,9 @@ impl PostgresVisibilityIndexer {
                AND lease_expires_at > $1 AND indexed_at IS NULL",
         )
         .bind(now)
-        .bind(&lease.scope.organization_id)
-        .bind(&lease.scope.project_id)
-        .bind(&lease.scope.environment)
+        .bind_scope(&lease.scope)
         .bind(i64::try_from(lease.sequence).map_err(|_| PostgresStorageError::StaleFence)?)
-        .bind(lease.execution.execution_id.as_str())
-        .bind(lease.execution.run_id.as_str())
+        .bind_execution(&lease.execution)
         .bind(lease.source_revision)
         .bind(&lease.owner)
         .bind(i64::try_from(lease.fence).map_err(|_| PostgresStorageError::StaleFence)?)
@@ -1371,9 +1329,7 @@ impl PostgresVisibilityIndexer {
         )
         .bind(i64::try_from(lease.sequence).map_err(|_| PostgresStorageError::StaleFence)?)
         .bind(now)
-        .bind(&lease.scope.organization_id)
-        .bind(&lease.scope.project_id)
-        .bind(&lease.scope.environment)
+        .bind_scope(&lease.scope)
         .execute(&mut *tx)
         .await
         .map_err(PostgresStorageError::from_sqlx)?
@@ -1440,9 +1396,7 @@ impl PostgresVisibilityIndexer {
              ORDER BY executions.execution_id, executions.run_id
              LIMIT $6",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(
             cursor
                 .after
@@ -1482,9 +1436,7 @@ impl PostgresVisibilityIndexer {
              VALUES ($1, $2, $3)
              ON CONFLICT (organization_id, project_id, environment) DO NOTHING",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .execute(&mut *token_tx)
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -1495,9 +1447,7 @@ impl PostgresVisibilityIndexer {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
              FOR UPDATE",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .fetch_one(&mut *token_tx)
             .await
             .map_err(PostgresStorageError::from_sqlx)?;
@@ -1521,9 +1471,7 @@ impl PostgresVisibilityIndexer {
             )
             .bind(available_tokens)
             .bind(now)
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .execute(&mut *token_tx)
             .await
             .map_err(PostgresStorageError::from_sqlx)?;
@@ -1546,9 +1494,7 @@ impl PostgresVisibilityIndexer {
         )
         .bind(remaining_tokens)
         .bind(now)
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .execute(&mut *token_tx)
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -1623,9 +1569,7 @@ impl PostgresVisibilityIndexer {
                  WHERE organization_id = $2 AND project_id = $3 AND environment = $4",
             )
             .bind(now)
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .execute(self.storage.pool())
             .await
             .map_err(PostgresStorageError::from_sqlx)?;
@@ -1648,9 +1592,7 @@ impl PostgresVisibilityIndexer {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND workflow_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(workflow_id)
         .fetch_optional(&mut *connection)
         .await
@@ -1701,11 +1643,8 @@ impl PostgresVisibilityIndexer {
                            indexed_at = EXCLUDED.indexed_at
              WHERE EXCLUDED.source_revision > flektor_execution_index.source_revision",
         )
-        .bind(&record.scope.organization_id)
-        .bind(&record.scope.project_id)
-        .bind(&record.scope.environment)
-        .bind(record.execution.execution_id.as_str())
-        .bind(record.execution.run_id.as_str())
+        .bind_scope(&record.scope)
+        .bind_execution(&record.execution)
         .bind(&record.workflow_id)
         .bind(&record.workflow_version)
         .bind(&record.pinned_workflow_version)

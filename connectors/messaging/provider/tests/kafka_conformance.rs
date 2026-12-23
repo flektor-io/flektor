@@ -24,6 +24,7 @@ use rdkafka::message::{Headers, Message};
 use rdkafka::producer::{FutureProducer, FutureRecord};
 use rdkafka::topic_partition_list::{Offset, TopicPartitionList};
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
+use rustls::crypto::ring::default_provider as CryptoRingDefaultProvider;
 use serde_json::json;
 use testcontainers_modules::{
     kafka::apache::{KAFKA_PORT, Kafka},
@@ -634,6 +635,14 @@ async fn real_kafka_claim_check_round_trips_through_localstack_s3() {
     .expect("acknowledge Kafka claim-check payload");
 }
 
+#[expect(
+    deprecated,
+    reason = "Select ring explicitly because workspace reqwest uses rustls-no-provider."
+)]
+fn initialize_test_crypto_provider() {
+    let _ = CryptoRingDefaultProvider().install_default();
+}
+
 async fn create_localstack_bucket(endpoint: &str, bucket: &str) {
     let mut url = Url::parse(endpoint).expect("LocalStack endpoint URL");
     let mut segments = url.path_segments_mut().expect("LocalStack path segments");
@@ -673,6 +682,7 @@ async fn create_localstack_bucket(endpoint: &str, bucket: &str) {
         AUTHORIZATION,
         HeaderValue::from_str(&signature.authorization).expect("AWS authorization header"),
     );
+    initialize_test_crypto_provider();
     reqwest::Client::new()
         .put(url)
         .headers(headers)

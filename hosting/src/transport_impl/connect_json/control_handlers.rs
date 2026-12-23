@@ -19,25 +19,22 @@ use axum::http::StatusCode;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use prost::Message;
-use serde::Serialize;
 use serde_json::{Value, json};
 use std::future::Future;
-use std::marker::PhantomData;
 
+type Rejection = (StatusCode, String);
 type ControlClient = control::control_service_client::ControlServiceClient<GatewayChannel>;
-type ControlDecoder<Request> = fn(&Value) -> Result<Request, (StatusCode, String)>;
+type ControlDecoder<Request> = fn(&Value) -> Result<Request, Rejection>;
+type ControlEncoder<Response> = fn(Response) -> Result<Value, Rejection>;
 
 struct ControlRoute<Request, Response> {
     decode: ControlDecoder<Request>,
-    response: PhantomData<fn() -> Response>,
+    encode: ControlEncoder<Response>,
 }
 
 impl<Request, Response> ControlRoute<Request, Response> {
-    const fn new(decode: ControlDecoder<Request>) -> Self {
-        Self {
-            decode,
-            response: PhantomData,
-        }
+    const fn new(decode: ControlDecoder<Request>, encode: ControlEncoder<Response>) -> Self {
+        Self { decode, encode }
     }
 
     async fn handle<Call, CallFuture>(
@@ -46,10 +43,10 @@ impl<Request, Response> ControlRoute<Request, Response> {
         authorization: Option<&str>,
         value: Value,
         call: Call,
-    ) -> Result<Value, (StatusCode, String)>
+    ) -> Result<Value, Rejection>
     where
         Request: Message + Default + Send + 'static,
-        Response: Serialize + Send + 'static,
+        Response: Send + 'static,
         Call: FnOnce(ControlClient, GrpcRequest<Request>) -> CallFuture,
         CallFuture: Future<Output = Result<ClippyTonicResponse<Response>, Status>>,
     {
@@ -57,19 +54,29 @@ impl<Request, Response> ControlRoute<Request, Response> {
         let response = call_control(state, authorization, call, request)
             .await?
             .into_inner();
-        to_camel_json(response)
+        (self.encode)(response)
     }
 }
 
+/// Selects the encoder of a route: canonical protobuf JSON unless the route names another one.
+macro_rules! control_encoder {
+    () => {
+        to_camel_json
+    };
+    ($encode:expr) => {
+        $encode
+    };
+}
+
 macro_rules! define_control_routes {
-    ($( $name:ident => ($request:ty, $response:ty, $decode:expr, $rpc:ident); )*) => {
+    ($( $name:ident => ($request:ty, $response:ty, $decode:expr, $rpc:ident $(, $encode:expr)?); )*) => {
         $(
             pub(super) async fn $name(
                 state: &ConnectJsonState,
                 authorization: Option<&str>,
                 value: Value,
-            ) -> Result<Value, (StatusCode, String)> {
-                ControlRoute::<$request, $response>::new($decode)
+            ) -> Result<Value, Rejection> {
+                ControlRoute::<$request, $response>::new($decode, control_encoder!($($encode)?))
                     .handle(state, authorization, value, |mut client, request| async move {
                         client.$rpc(request).await
                     })
@@ -116,15 +123,35 @@ define_control_routes! {
     restart_as_new => (control::RestartAsNewRequest, control::RestartReceipt, |value| decode_request_with_defaults::<control::RestartAsNewRequest>(value, &["execution"], &[("commandId", "sdk-gateway-restart")]), restart_as_new);
     preview_reset => (control::PreviewResetRequest, control::PreviewResetResponse, |value| decode_request_with_empty_message_fields::<control::PreviewResetRequest>(value, &["execution"]), preview_reset);
     reset_to_point => (control::ResetToPointRequest, control::RestartReceipt, |value| decode_request_with_defaults::<control::ResetToPointRequest>(value, &["execution"], &[("commandId", "sdk-gateway-reset")]), reset_to_point);
+    register_graph => (control::RegisterGraphWorkflowRequest, control::WorkflowRegistrationResponse, register_graph_request, register_graph_workflow);
+    validate_graph => (control::ValidateGraphWorkflowRequest, control::ValidationReportResponse, validate_graph_request, validate_graph_workflow);
+    start_execution => (control::StartExecutionRequest, control::StartExecutionResponse, start_execution_request, start_execution, start_execution_json);
+    take_execution_result => (control::TakeExecutionResultRequest, control::TakeExecutionResultResponse, |value| decode_request_with_empty_message_fields::<control::TakeExecutionResultRequest>(value, &["execution"]), take_execution_result, execution_result_json);
+    get_execution => (control::GetExecutionRequest, control::ExecutionDetail, |value| decode_request_with_empty_message_fields::<control::GetExecutionRequest>(value, &["execution"]), get_execution, execution_detail_json);
+    query_executions => (control::QueryExecutionsRequest, control::QueryExecutionsResponse, visibility_query_request, query_executions);
+    count_executions => (control::CountExecutionsRequest, control::CountExecutionsResponse, count_executions_request, count_executions);
+    preview_batch => (control::PreviewBatchRequest, control::PreviewBatchResponse, preview_batch_request, preview_batch);
+    pause_batch => (control::BatchControlRequest, control::BatchCommandReceipt, decode_request::<control::BatchControlRequest>, pause_batch);
+    resume_batch => (control::BatchControlRequest, control::BatchCommandReceipt, decode_request::<control::BatchControlRequest>, resume_batch);
+    cancel_batch => (control::BatchControlRequest, control::BatchCommandReceipt, decode_request::<control::BatchControlRequest>, cancel_batch);
+    query_archive => (control::QueryArchiveRequest, control::QueryArchiveResponse, query_archive_request, query_archive);
+    get_archived_execution => (control::GetArchivedExecutionRequest, control::GetArchivedExecutionResponse, archived_execution_request, get_archived_execution);
+    restore_archive => (control::RestoreArchiveRequest, control::RestoreArchiveResponse, restore_archive_request, restore_archive);
+    explain_readiness => (control::ExplainReadinessRequest, control::ExplainReadinessResponse, |value| decode_request_with_empty_message_fields::<control::ExplainReadinessRequest>(value, &["execution"]), explain_readiness, readiness_json);
+    submit_control => (control::SubmitControlRequest, control::CommandReceipt, submit_control_request, submit_control);
+    pause_schedule => (control::ChangeScheduleStateRequest, control::ScheduleWriteReceipt, decode_request::<control::ChangeScheduleStateRequest>, pause_schedule);
+    resume_schedule => (control::ChangeScheduleStateRequest, control::ScheduleWriteReceipt, decode_request::<control::ChangeScheduleStateRequest>, resume_schedule);
+    delete_schedule => (control::ChangeScheduleStateRequest, control::ScheduleWriteReceipt, decode_request::<control::ChangeScheduleStateRequest>, delete_schedule);
+    trigger_schedule => (control::TriggerScheduleRequest, control::ScheduleOccurrencesReceipt, trigger_schedule_request, trigger_schedule);
+    settle_promise => (control::SettlePromiseRequest, control::SettlePromiseResponse, settle_promise_request, settle_promise);
+    evaluate_policy_batch => (control::EvaluatePolicyBatchRequest, control::EvaluatePolicyBatchResponse, evaluate_policy_batch_request, evaluate_policy_batch);
 }
 
-pub(super) async fn register_graph(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
+fn register_graph_request(
+    value: &Value,
+) -> Result<control::RegisterGraphWorkflowRequest, Rejection> {
     let mut request = decode_request_with_defaults::<control::RegisterGraphWorkflowRequest>(
-        &value,
+        value,
         &[],
         &[
             ("requestId", "sdk-gateway-register"),
@@ -132,8 +159,7 @@ pub(super) async fn register_graph(
             ("workflowVersion", "1.0.0"),
         ],
     )?;
-    let mut document =
-        serde_json::from_slice::<Value>(&request.document_json).unwrap_or_else(|_| json!({}));
+    let mut document = graph_document(&request.document_json);
     if let Some(document) = document.as_object_mut()
         && !document.contains_key("apiVersion")
         && let Some(version) = document.remove("version")
@@ -141,48 +167,177 @@ pub(super) async fn register_graph(
         document.insert("apiVersion".into(), version);
     }
     if request.workflow_id.is_empty() {
-        request.workflow_id = document
+        document
             .pointer("/workflow/id")
             .and_then(Value::as_str)
             .unwrap_or("sdk-playground")
-            .to_owned();
+            .clone_into(&mut request.workflow_id);
     }
-    request.document_json = serde_json::to_vec(&document)
-        .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.register_graph_workflow(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
+    request.document_json = document_bytes(&document)?;
+    Ok(request)
 }
 
-pub(super) async fn validate_graph(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
+fn validate_graph_request(
+    value: &Value,
+) -> Result<control::ValidateGraphWorkflowRequest, Rejection> {
     let mut request = decode_request_with_defaults::<control::ValidateGraphWorkflowRequest>(
-        &value,
+        value,
         &[],
         &[("requestId", "sdk-gateway-validate")],
     )?;
-    let document =
-        serde_json::from_slice::<Value>(&request.document_json).unwrap_or_else(|_| json!({}));
-    request.document_json = serde_json::to_vec(&document)
-        .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.validate_graph_workflow(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
+    request.document_json = document_bytes(&graph_document(&request.document_json))?;
+    Ok(request)
+}
+
+fn graph_document(bytes: &[u8]) -> Value {
+    serde_json::from_slice(bytes).unwrap_or_else(|_| json!({}))
+}
+
+fn document_bytes(document: &Value) -> Result<Vec<u8>, Rejection> {
+    serde_json::to_vec(document).map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))
+}
+
+fn start_execution_json(response: control::StartExecutionResponse) -> Result<Value, Rejection> {
+    let execution = response
+        .execution
+        .map(|reference| json!({"executionId": reference.execution_id, "runId": reference.run_id}));
+    Ok(json!({
+        "execution": execution,
+        "executionId": execution.as_ref().and_then(|item| item.get("executionId")),
+        "runId": execution.as_ref().and_then(|item| item.get("runId")),
+        "status": response.status,
+        "submittedAt": response.submitted_at,
+    }))
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "every route encoder takes its response by value"
+)]
+fn execution_result_json(
+    response: control::TakeExecutionResultResponse,
+) -> Result<Value, Rejection> {
+    let result = serde_json::from_slice::<Value>(&response.result_json).ok();
+    let error_envelope = serde_json::from_slice::<Value>(&response.error_envelope_json).ok();
+    Ok(json!({
+        "status": response.status,
+        "resultJson": STANDARD.encode(&response.result_json),
+        "result": result,
+        "errorMessage": response.error_message,
+        "errorEnvelopeJson": STANDARD.encode(&response.error_envelope_json),
+        "errorEnvelope": error_envelope,
+        "traceJson": response.trace_json,
+    }))
+}
+
+fn execution_detail_json(response: control::ExecutionDetail) -> Result<Value, Rejection> {
+    let status = response
+        .summary
+        .as_ref()
+        .map(|item| json!({"status": item.status}));
+    let summary = to_camel_json(response.summary)?;
+    let view = serde_json::from_slice::<Value>(&response.redacted_view_json).ok();
+    let result = view
+        .as_ref()
+        .and_then(|item| item.get("result").or_else(|| item.get("output")))
+        .cloned()
+        .or_else(|| {
+            response
+                .output_json
+                .as_deref()
+                .and_then(|bytes| serde_json::from_slice::<Value>(bytes).ok())
+        })
+        .or(status)
+        .unwrap_or(Value::Null);
+    Ok(json!({
+        "result": result,
+        "redactedViewJson": STANDARD.encode(response.redacted_view_json.as_slice()),
+        "outputJson": response.output_json.as_deref().map(|bytes| STANDARD.encode(bytes)),
+        "summary": summary,
+    }))
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "every route encoder takes its response by value"
+)]
+fn readiness_json(response: control::ExplainReadinessResponse) -> Result<Value, Rejection> {
+    response
+        .readiness_json
+        .parse::<Value>()
+        .map_err(|_| (StatusCode::BAD_GATEWAY, "invalid readiness response".into()))
+}
+
+fn count_executions_request(value: &Value) -> Result<control::CountExecutionsRequest, Rejection> {
+    let mut request = decode_request::<control::CountExecutionsRequest>(value)?;
+    request.filter = visibility_filter(value.get("filter").unwrap_or(&Value::Null))?;
+    Ok(request)
+}
+
+fn preview_batch_request(value: &Value) -> Result<control::PreviewBatchRequest, Rejection> {
+    let mut request = decode_request::<control::PreviewBatchRequest>(value)?;
+    if request.command_id.as_deref() == Some("") {
+        request.command_id = None;
+    }
+    Ok(request)
+}
+
+fn query_archive_request(value: &Value) -> Result<control::QueryArchiveRequest, Rejection> {
+    let mut request = decode_request::<control::QueryArchiveRequest>(value)?;
+    request.scope = Some(valid_archive_scope(request.scope)?);
+    if value.get("pageSize").is_none() {
+        request.page_size = 50;
+    }
+    Ok(request)
+}
+
+fn archived_execution_request(
+    value: &Value,
+) -> Result<control::GetArchivedExecutionRequest, Rejection> {
+    let mut request = decode_request_with_empty_message_fields::<
+        control::GetArchivedExecutionRequest,
+    >(value, &["execution"])?;
+    request.scope = Some(archive_scope(&value["scope"])?);
+    Ok(request)
+}
+
+fn restore_archive_request(value: &Value) -> Result<control::RestoreArchiveRequest, Rejection> {
+    let mut request = decode_request_with_empty_message_fields::<control::RestoreArchiveRequest>(
+        value,
+        &["execution"],
+    )?;
+    request.scope = Some(archive_scope(&value["scope"])?);
+    Ok(request)
+}
+
+fn trigger_schedule_request(value: &Value) -> Result<control::TriggerScheduleRequest, Rejection> {
+    let mut request = decode_request::<control::TriggerScheduleRequest>(value)?;
+    request.expected_revision.get_or_insert(0);
+    Ok(request)
+}
+
+fn archive_scope(value: &Value) -> Result<control::ArchiveScope, Rejection> {
+    valid_archive_scope(Some(control::ArchiveScope {
+        organization_id: string(value, "organization_id", "organizationId"),
+        project_id: string(value, "project_id", "projectId"),
+        environment: string(value, "environment", "environment"),
+    }))
+}
+
+fn valid_archive_scope(
+    scope: Option<control::ArchiveScope>,
+) -> Result<control::ArchiveScope, Rejection> {
+    scope
+        .filter(|scope| {
+            [
+                &scope.organization_id,
+                &scope.project_id,
+                &scope.environment,
+            ]
+            .iter()
+            .all(|part| !part.trim().is_empty())
+        })
+        .ok_or((StatusCode::BAD_REQUEST, "archive scope is invalid".into()))
 }
 
 #[cfg(feature = "code")]
@@ -190,7 +345,7 @@ pub(super) async fn register_code(
     state: &ConnectJsonState,
     authorization: Option<&str>,
     value: Value,
-) -> Result<Value, (StatusCode, String)> {
+) -> Result<Value, Rejection> {
     let request = decode_request_with_defaults::<code::RegisterWorkflowRequest>(
         &value,
         &[],
@@ -211,35 +366,7 @@ pub(super) async fn register_code(
     to_camel_json(response)
 }
 
-pub(super) async fn start_execution(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = start_execution_request(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.start_execution(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    let execution = response
-        .execution
-        .map(|reference| json!({"executionId": reference.execution_id, "runId": reference.run_id}));
-    Ok(json!({
-        "execution": execution,
-        "executionId": execution.as_ref().and_then(|item| item.get("executionId")),
-        "runId": execution.as_ref().and_then(|item| item.get("runId")),
-        "status": response.status,
-        "submittedAt": response.submitted_at,
-    }))
-}
-
-fn start_execution_request(
-    value: &Value,
-) -> Result<control::StartExecutionRequest, (StatusCode, String)> {
+fn start_execution_request(value: &Value) -> Result<control::StartExecutionRequest, Rejection> {
     let mut request = decode_request_with_defaults::<control::StartExecutionRequest>(
         value,
         &[],
@@ -265,243 +392,7 @@ fn start_execution_request(
     Ok(request)
 }
 
-pub(super) async fn take_execution_result(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::TakeExecutionResultRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.take_execution_result(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    let result = serde_json::from_slice::<Value>(&response.result_json).ok();
-    let error_envelope = serde_json::from_slice::<Value>(&response.error_envelope_json).ok();
-    Ok(json!({
-        "status": response.status,
-        "resultJson": STANDARD.encode(&response.result_json),
-        "result": result,
-        "errorMessage": response.error_message,
-        "errorEnvelopeJson": STANDARD.encode(&response.error_envelope_json),
-        "errorEnvelope": error_envelope,
-        "traceJson": response.trace_json,
-    }))
-}
-
-pub(super) async fn get_execution(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::GetExecutionRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_execution(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    let summary = response.summary.clone();
-    let summary_json = to_camel_json(summary.clone())?;
-    let output = response
-        .output_json
-        .as_deref()
-        .and_then(|bytes| serde_json::from_slice::<Value>(bytes).ok());
-    let view = serde_json::from_slice::<Value>(&response.redacted_view_json).ok();
-    let result = view
-        .as_ref()
-        .and_then(|item| item.get("result").or_else(|| item.get("output")))
-        .cloned()
-        .or_else(|| output.clone())
-        .or_else(|| summary.as_ref().map(|item| json!({"status": item.status})))
-        .unwrap_or(Value::Null);
-    Ok(json!({
-        "result": result,
-        "redactedViewJson": STANDARD.encode(response.redacted_view_json.as_slice()),
-        "outputJson": response.output_json.as_deref().map(|bytes| STANDARD.encode(bytes)),
-        "summary": summary_json,
-    }))
-}
-
-pub(super) async fn query_executions(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = visibility_query_request(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.query_executions(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn count_executions(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let mut request = decode_request::<control::CountExecutionsRequest>(&value)?;
-    request.filter = visibility_filter(value.get("filter").unwrap_or(&Value::Null))?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.count_executions(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn preview_batch(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let mut request = decode_request::<control::PreviewBatchRequest>(&value)?;
-    if request.command_id.as_deref() == Some("") {
-        request.command_id = None;
-    }
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.preview_batch(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn control_batch(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-    operation: &'static str,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request::<control::BatchControlRequest>(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        move |mut client, request| async move {
-            match operation {
-                "pause" => client.pause_batch(request).await,
-                "resume" => client.resume_batch(request).await,
-                _ => client.cancel_batch(request).await,
-            }
-        },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn query_archive(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let mut request = decode_request::<control::QueryArchiveRequest>(&value)?;
-    let archive_scope = request
-        .scope
-        .as_ref()
-        .ok_or((StatusCode::BAD_REQUEST, "archive scope is invalid".into()))?;
-    if archive_scope.organization_id.trim().is_empty()
-        || archive_scope.project_id.trim().is_empty()
-        || archive_scope.environment.trim().is_empty()
-    {
-        return Err((StatusCode::BAD_REQUEST, "archive scope is invalid".into()));
-    }
-    if value.get("pageSize").is_none() {
-        request.page_size = 50;
-    }
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.query_archive(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn get_archived_execution(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let mut request = decode_request_with_empty_message_fields::<
-        control::GetArchivedExecutionRequest,
-    >(&value, &["execution"])?;
-    request.scope = Some(archive_scope(&value["scope"])?);
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.get_archived_execution(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn restore_archive(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let mut request = decode_request_with_empty_message_fields::<control::RestoreArchiveRequest>(
-        &value,
-        &["execution"],
-    )?;
-    request.scope = Some(archive_scope(&value["scope"])?);
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.restore_archive(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-fn archive_scope(value: &Value) -> Result<control::ArchiveScope, (StatusCode, String)> {
-    let scope = control::ArchiveScope {
-        organization_id: string(value, "organization_id", "organizationId"),
-        project_id: string(value, "project_id", "projectId"),
-        environment: string(value, "environment", "environment"),
-    };
-    if scope.organization_id.trim().is_empty()
-        || scope.project_id.trim().is_empty()
-        || scope.environment.trim().is_empty()
-    {
-        return Err((StatusCode::BAD_REQUEST, "archive scope is invalid".into()));
-    }
-    Ok(scope)
-}
-
-fn visibility_query_request(
-    value: &Value,
-) -> Result<control::QueryExecutionsRequest, (StatusCode, String)> {
+fn visibility_query_request(value: &Value) -> Result<control::QueryExecutionsRequest, Rejection> {
     let mut request = decode_request::<control::QueryExecutionsRequest>(value)?;
     request.filter = visibility_filter(value.get("filter").unwrap_or(&Value::Null))?;
     if value.get("pageSize").is_none() {
@@ -528,9 +419,7 @@ fn visibility_query_request(
     Ok(request)
 }
 
-fn visibility_filter(
-    value: &Value,
-) -> Result<Option<control::ExecutionFilter>, (StatusCode, String)> {
+fn visibility_filter(value: &Value) -> Result<Option<control::ExecutionFilter>, Rejection> {
     if !value.is_object() {
         return Ok(None);
     }
@@ -577,7 +466,7 @@ fn visibility_time_range(
     })
 }
 
-fn visibility_attribute(value: &Value) -> Result<control::AttributeTerm, (StatusCode, String)> {
+fn visibility_attribute(value: &Value) -> Result<control::AttributeTerm, Rejection> {
     use control::attribute_term::Value as AttributeValue;
     let name = string(value, "name", "name");
     let operator = match string_or(value, &["operator"], "equal").as_str() {
@@ -632,50 +521,7 @@ fn visibility_attribute(value: &Value) -> Result<control::AttributeTerm, (Status
     })
 }
 
-pub(super) async fn explain_readiness(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request_with_empty_message_fields::<control::ExplainReadinessRequest>(
-        &value,
-        &["execution"],
-    )?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.explain_readiness(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    let readiness = response
-        .readiness_json
-        .parse::<Value>()
-        .map_err(|_| (StatusCode::BAD_GATEWAY, "invalid readiness response".into()))?;
-    Ok(readiness)
-}
-
-pub(super) async fn submit_control(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = submit_control_request(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.submit_control(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-fn submit_control_request(
-    value: &Value,
-) -> Result<control::SubmitControlRequest, (StatusCode, String)> {
+fn submit_control_request(value: &Value) -> Result<control::SubmitControlRequest, Rejection> {
     decode_request_with_defaults(
         value,
         &["execution"],
@@ -683,69 +529,7 @@ fn submit_control_request(
     )
 }
 
-pub(super) async fn change_schedule_state(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-    action: &'static str,
-) -> Result<Value, (StatusCode, String)> {
-    let request = decode_request::<control::ChangeScheduleStateRequest>(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        move |mut client, request| async move {
-            match action {
-                "pause" => client.pause_schedule(request).await,
-                "resume" => client.resume_schedule(request).await,
-                "delete" => client.delete_schedule(request).await,
-                _ => unreachable!(),
-            }
-        },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn trigger_schedule(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let mut request = decode_request::<control::TriggerScheduleRequest>(&value)?;
-    request.expected_revision.get_or_insert(0);
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.trigger_schedule(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-pub(super) async fn settle_promise(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = settle_promise_request(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.settle_promise(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
-fn settle_promise_request(
-    value: &Value,
-) -> Result<control::SettlePromiseRequest, (StatusCode, String)> {
+fn settle_promise_request(value: &Value) -> Result<control::SettlePromiseRequest, Rejection> {
     let mut normalized = value.clone();
     let object = normalized
         .as_object_mut()
@@ -759,26 +543,9 @@ fn settle_promise_request(
     decode_request::<control::SettlePromiseRequest>(&normalized)
 }
 
-pub(super) async fn evaluate_policy_batch(
-    state: &ConnectJsonState,
-    authorization: Option<&str>,
-    value: Value,
-) -> Result<Value, (StatusCode, String)> {
-    let request = evaluate_policy_batch_request(&value)?;
-    let response = call_control(
-        state,
-        authorization,
-        |mut client, request| async move { client.evaluate_policy_batch(request).await },
-        request,
-    )
-    .await?
-    .into_inner();
-    to_camel_json(response)
-}
-
 fn evaluate_policy_batch_request(
     value: &Value,
-) -> Result<control::EvaluatePolicyBatchRequest, (StatusCode, String)> {
+) -> Result<control::EvaluatePolicyBatchRequest, Rejection> {
     let mut request = decode_request::<control::EvaluatePolicyBatchRequest>(value)?;
     if let Some(raw_inputs) = value.get("inputs").and_then(Value::as_array) {
         for (input, raw_input) in request.inputs.iter_mut().zip(raw_inputs) {

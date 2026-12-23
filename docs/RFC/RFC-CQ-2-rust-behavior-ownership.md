@@ -3,8 +3,9 @@
 **Status:** in progress. WP0–WP2 are implemented. WP1's ten ownership and allocation lints are
 denied in `flektor-runtime`, and all Runtime targets pass Clippy. WP3 has generic route wrappers for
 the standard Connect JSON handlers and all unary REST control routes, and centralized admin command
-receipts and required-scope parsing for Host Admin handlers. Connect JSON transformations, SSE, and
-the remaining Host Admin dispatch remain explicit.
+receipts and required-scope parsing for Host Admin handlers. CQ-3 WP2 moved the
+remaining Connect JSON transformations and Host Admin commands into the shared route table and
+command runner, so WP3 is complete; discovery and the event stream stay explicit by design.
 WP4 is complete: its Runtime pipelines now share borrowed trigger-delivery, control-operation,
 resilience, extension-patch, expression-resolution, start-metadata, lifecycle-hook, replay-patch,
 and input-capture contexts. WP5 removed the private

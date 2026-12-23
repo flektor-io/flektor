@@ -3,12 +3,13 @@ use std::sync::Arc;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use flektor_plugin_sdk::{
-    ArtifactReadStream, INLINE_MAX_BYTES, PayloadRef, StreamingArtifactStore, UploadSession,
+    ArtifactReadStream, INLINE_MAX_BYTES, PayloadRef, StreamingArtifactStore,
 };
 use futures::TryStreamExt;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use tokio::runtime::Handle;
+
+use crate::upload::UploadGuard;
 
 const ARTIFACT_CHUNK_BYTES: usize = 64 * 1024;
 
@@ -125,52 +126,5 @@ pub(super) async fn payload_ref_from_bytes(
             Ok(reference)
         }
         _ => Err(PayloadError::Integrity),
-    }
-}
-
-struct UploadGuard {
-    store: Arc<dyn StreamingArtifactStore>,
-    session: UploadSession,
-    armed: bool,
-}
-
-impl UploadGuard {
-    fn new(store: Arc<dyn StreamingArtifactStore>, session: UploadSession) -> Self {
-        Self {
-            store,
-            session,
-            armed: true,
-        }
-    }
-
-    fn session(&self) -> &UploadSession {
-        &self.session
-    }
-
-    fn disarm(&mut self) {
-        self.armed = false;
-    }
-
-    async fn abort(&mut self) {
-        if self.armed {
-            self.armed = false;
-            let _ = self.store.abort_upload(&self.session).await;
-        }
-    }
-}
-
-impl Drop for UploadGuard {
-    fn drop(&mut self) {
-        if !self.armed {
-            return;
-        }
-        let Ok(runtime) = Handle::try_current() else {
-            return;
-        };
-        let store = Arc::clone(&self.store);
-        let session = self.session.clone();
-        runtime.spawn(async move {
-            let _ = store.abort_upload(&session).await;
-        });
     }
 }

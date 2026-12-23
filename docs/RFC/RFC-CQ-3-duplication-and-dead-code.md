@@ -1,35 +1,10 @@
 # RFC CQ-3: Rust duplication and dead code
 
-**Current audit, 2026-12-22:** At `46f1cee`, the SQL provider still has separate MySQL and
-PostgreSQL implementations; no shared `SqlDialect` or `SqlEngine` implementation was found in
-their source. The Connect JSON route consolidation overlaps CQ-2 WP3, whose remaining explicit
-transformations and SSE paths are recorded in that RFC. AMQP and SQS provider implementations
-remain separate. The SQL, transport, PostgreSQL, and messaging changes need their owner-specific
-tests and, where applicable, service and API evidence before adoption. No implementation or test
-was run for this audit. Local build validation is blocked by insufficient free space on C, and
-Docker is unavailable for service-backed checks. Earlier test counts below belong to their recorded
-revisions and do not establish a current passing suite.
-
-**Status:** in progress. WP3 now shares Host product read queries and control dispatch across the
-writable and read-only facades. WP4 removed SDK and Host facade suppressions and alias layers; its
-SDK suite passes 323 tests, and the Host suite passes 254 tests with the product feature set. The
-public API snapshot gate remains blocked on this Windows worktree because the installed targets
-cannot reproduce the committed snapshots. WP5 keeps both test-only reference models as active
-differential oracles; the resolver's blanket dead-code suppression has been removed. WP6 now has
-one CLI output slice: operation tests use the production renderer, which handles nested execution
-IDs. The entity validation cluster was already satisfied by `EntityRef::validate`, which both
-stores call. The metrics descriptor proposal is not applicable: metric names are already constants
-and instrumentation uses inline macros, with no registration loop. Runtime suspension paths now
-share one deadline conversion helper, and try-control phases share one step-job constructor. The
-schedule create and update paths now share serialization and next-occurrence calculation.
-The suspension decision module now shares its stale-registration outcome across three commit paths.
-The in-memory operator registry also shares descriptor contract and schema-version validation
-across its registration entry points. Stream control commits now share the no-op outcome wrapper
-across their stale, missing, and unchanged-state branches; the Runtime control command paths use
-the same helper. The PostgreSQL schedule store shares transaction startup and SQLx error conversion,
-and the visibility indexer shares its scope validation across write and lease paths. Host Admin
-handlers also share the required protobuf scope parser while preserving route-specific dispatch.
-PostgreSQL, messaging, and remaining runtime helper clusters remain open, along with WP1 and WP2.
+**Status:** complete, 2026-12-23. Every work package is implemented or closed with a recorded
+decision. The duplicated-window share falls from 7.95 % to 6.93 % (32,214 to 27,885 lines), measured
+at `486c779` and after this change with the same script. The two test-only reference models that
+decision D1 keeps account for the two largest remaining clusters. See
+[the closing record](#closing-record-2026-12-23).
 
 **Owners:** `connectors/sql/provider`, `connectors/messaging/provider`, `hosting` (product facade,
 transport, PostgreSQL storage, plugin manager), `engine/runtime` (entity stores, control commands),
@@ -356,3 +331,92 @@ Validation: `cargo test --locked -p flektor-host --features "protocol plugin-man
 `python scripts/internal/check_control_authorization.py`, Host Clippy with all targets,
 `cargo fmt --all -- --check`, `git diff --check`, and the documentation language and link checks
 passed. Clippy reported pre-existing warnings in other Host modules.
+
+### WP1 — generic SQL provider core
+
+`connectors/sql/provider/src/engine.rs` holds `SqlEngine<D: SqlDialect>`: capability dispatch,
+pools, transactions, the effect ledger, streaming, batches, and result encoding. `MySqlDialect` and
+`PostgresDialect` supply connection options, argument binding, column decoding, engine statements,
+and error classification. `mysql.rs` falls from 2,161 to 592 lines and `postgres.rs` from 2,867 to
+about 1,200; the shared engine has about 1,860 lines with its tests. Reserving a ledger effect and
+committing a write each had three copies and now have one. The provider's public names, features,
+and wire results do not change.
+
+Validation: Clippy with all targets for `sql-postgres`, `sql-mysql`, both, and neither; 48 tests
+passed against real PostgreSQL and MySQL servers on Linux (16 unit, 5 MySQL promotion, 27 PostgreSQL
+promotion). In one later run, under a parallel release build, one fixture could not connect its own
+observer; three repeated runs passed all 27 promotion tests. `sql_benchmark` calls SQLx directly and never enters this provider, so it
+cannot measure this change; no before and after timing exists.
+
+### WP2 — control and admin routes
+
+- `ControlRoute` carries its decoder and encoder. Every unary Connect JSON control handler is a row
+  of `define_control_routes!`, with a named function where a payload needs its own validation or
+  shape. `register_code` stays separate because only the `code` feature compiles it.
+- `HostAdmin` runs its commands through one `run_command`, and its selectors come from
+  `host_selector` and `tenant_selector`. The order of authentication, validation, and dispatch is
+  unchanged.
+- Discovery and the REST event stream stay outside the table. Discovery has no control command, and
+  the stream is the only route that returns events over time, with its own cancellation.
+
+`control_handlers.rs` falls from 1,010 to 777 lines and `admin.rs` from 1,768 to 1,740. The saving is
+far below the 1,500 lines estimated: earlier slices had already taken the unary REST routes, and the
+remaining handlers differ in their payloads.
+
+Validation: 218 `transport_impl` tests passed; `check_control_authorization.py` passed.
+
+### WP6 — PostgreSQL storage
+
+`query_keys.rs` adds `bind_scope`, `bind_execution`, and `push_scope`. They replace the repeated
+binds of organization, project, environment, execution, and run in 16 storage modules, so two text
+keys can no longer trade places at a call site. `execution.rs` has one implementation each for the
+scan page, the restored-row loop, the migration receipt, and the registry existence checks.
+`archive.rs` has one check each for pending outbox jobs, receipts, and activations, which archive
+obligations and purge blockers share. The SQL text did not change. The storage modules lose about
+650 lines net.
+
+Validation: Host library suite 1,064 passed, 3 failed, 4 ignored; `postgres` suite 107 passed,
+2 failed, 9 ignored, on Linux with a real server. The five failures also occur before this change:
+a 5 ms wake threshold, a kernel sandbox missing from the container, a static token that the
+schedule dispatch test reuses, and two assertions that compare nanosecond clocks with PostgreSQL
+microseconds.
+
+### WP6 — messaging brokers
+
+`broker.rs` owns request decoding, contract validation, dispatch, the capability catalog, and batch
+failures behind the `MessagingBroker` trait that AMQP, SQS, and Kafka implement. `upload.rs` owns the
+guard that aborts an unfinished claim-check upload. Acknowledgement and retry stay in each broker,
+because their protocols differ. `amqp.rs`, `sqs.rs`, and `kafka.rs` fall from 5,734 to 5,191 lines.
+
+Validation: Clippy for each feature set; 66 unit, 13 Kafka conformance, and 4 AMQP and SQS promotion
+tests against real brokers. One Kafka conformance test could not run before: it built an HTTP client
+without a TLS provider. It now installs the same provider as the promotion suite.
+
+`messaging_benchmark` ran five alternating pairs of release binaries, before and after, against one
+local Kafka broker, with 100 iterations, 10 warmup iterations, and one 1,024-byte message per sample.
+The median p50 stays at 5.80 ms for a single publish and at 5.83 ms for a batch publish. The
+producer's linger time dominates both, so the runs only exclude a large regression. Batches of 16 and
+64 messages were not measured, and the benchmark has no AMQP or SQS lane.
+
+### WP6 — remaining in-file clusters
+
+- `hosting/src/host/product/mod.rs`: four constructors shared 50 lines each; they call one
+  `assemble`. Two trigger ports share `settle_admission`.
+- `hosting/src/embedded_host/schedules.rs`: audit transitions come from `requested`, `applied`, and
+  `failed`, instead of 14 struct literals.
+- `engine/runtime/src/engine/control/{stream,commands}.rs`: 16 commits use `TxnOutcome::enqueue`.
+
+Validation: Runtime library suite 1,249 passed, 0 failed, 4 ignored; Host library suite 1,065 passed,
+2 failed, 4 ignored; `postgres` suite 107 passed, 2 failed, 9 ignored. The four failures are in the
+list above. The sandbox test in that list passed in this run.
+
+### Closing record, 2026-12-23
+
+What remains duplicated is deliberate or small. The resolver and entity reference models are 329 and
+196 repeated windows and stay under decision D1. The next clusters are the Host product facades (146)
+and the two port-bridge transports (113), whose public signatures or protocols differ. No other
+cluster exceeds 100 windows.
+
+The percentages come from a reimplementation of the analysis script, because the original was not
+committed. It counts production lines inside repeated windows of eight significant lines, and it
+reports 7.95 % where the analysis reported 7.5 %, so compare only the two figures above.

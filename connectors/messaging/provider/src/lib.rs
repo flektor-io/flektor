@@ -30,6 +30,12 @@ mod amqp;
     feature = "messaging-kafka",
     feature = "messaging-sqs"
 ))]
+mod broker;
+#[cfg(any(
+    feature = "messaging-amqp",
+    feature = "messaging-kafka",
+    feature = "messaging-sqs"
+))]
 mod claim_check;
 #[cfg(feature = "messaging-kafka")]
 mod kafka;
@@ -37,6 +43,12 @@ mod kafka;
 mod payload;
 #[cfg(feature = "messaging-sqs")]
 mod sqs;
+#[cfg(any(
+    feature = "messaging-amqp",
+    feature = "messaging-kafka",
+    feature = "messaging-sqs"
+))]
+mod upload;
 
 #[cfg(feature = "messaging-kafka")]
 pub use kafka::{

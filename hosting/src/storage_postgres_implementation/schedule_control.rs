@@ -19,6 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 const MAX_SCHEDULE_COMMAND_ID_BYTES: usize = 128;
 const MAX_SCHEDULE_DISPATCH_BATCH: usize = 128;
@@ -345,9 +346,7 @@ impl PostgresScheduleControlStore {
                  updated_at = EXCLUDED.updated_at,
                  deleted_at = EXCLUDED.deleted_at",
         )
-        .bind(&record.scope.organization_id)
-        .bind(&record.scope.project_id)
-        .bind(&record.scope.environment)
+        .bind_scope(&record.scope)
         .bind(&record.schedule_id)
         .bind(&record.workflow_id)
         .bind(Self::target_kind(&record.target))
@@ -401,9 +400,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                AND command_id = $4
              FOR UPDATE",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.command_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -437,9 +434,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                AND schedule_id = $4
              FOR UPDATE",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.schedule_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -469,9 +464,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                      ON CONFLICT (organization_id, project_id, environment, schedule_id, occurrence_at)
                      DO NOTHING",
                 )
-                .bind(&record.scope.organization_id)
-                .bind(&record.scope.project_id)
-                .bind(&record.scope.environment)
+                .bind_scope(&record.scope)
                 .bind(&record.schedule_id)
                 .bind(occurrence_at)
                 .bind(&record.workflow_id)
@@ -502,9 +495,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                  fingerprint, receipt_json, created_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.command_id)
         .bind(&request.schedule_id)
         .bind(&request.fingerprint)
@@ -567,9 +558,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                AND command_id = $4
              FOR UPDATE",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.command_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -608,9 +597,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                    AND schedule_id = $4 AND command_kind = 'trigger' AND operation_id = $5
                  FOR UPDATE",
             )
-            .bind(&request.scope.organization_id)
-            .bind(&request.scope.project_id)
-            .bind(&request.scope.environment)
+            .bind_scope(&request.scope)
             .bind(&request.schedule_id)
             .bind(trigger_id)
             .fetch_optional(&mut *transaction)
@@ -662,9 +649,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                        AND occurrences.status IN ('reserved', 'buffered')
                    )",
             )
-            .bind(&request.scope.organization_id)
-            .bind(&request.scope.project_id)
-            .bind(&request.scope.environment)
+            .bind_scope(&request.scope)
             .fetch_one(&mut *transaction)
             .await
             .map_err(PostgresStorage::core_sqlx)?;
@@ -681,9 +666,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                AND schedule_id = $4
              FOR UPDATE",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.schedule_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -715,9 +698,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                  command_kind, operation_id, expected_revision, principal, fingerprint, created_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.command_id)
         .bind(&request.schedule_id)
         .bind(if is_backfill { "backfill" } else { "trigger" })
@@ -742,9 +723,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                  DO NOTHING
                  RETURNING occurrence_at",
             )
-            .bind(&schedule.scope.organization_id)
-            .bind(&schedule.scope.project_id)
-            .bind(&schedule.scope.environment)
+            .bind_scope(&schedule.scope)
             .bind(&schedule.schedule_id)
             .bind(occurrence_at)
             .bind(&schedule.workflow_id)
@@ -769,9 +748,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                      occurrence_at, was_duplicate)
                  VALUES ($1, $2, $3, $4, $5, $6, $7)",
             )
-            .bind(&schedule.scope.organization_id)
-            .bind(&schedule.scope.project_id)
-            .bind(&schedule.scope.environment)
+            .bind_scope(&schedule.scope)
             .bind(&request.command_id)
             .bind(&schedule.schedule_id)
             .bind(occurrence_at)
@@ -808,9 +785,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND command_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(command_id)
         .fetch_optional(self.storage.pool())
         .await
@@ -845,9 +820,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                AND items.environment = $3 AND items.command_id = $4
              ORDER BY items.occurrence_at",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&stored_command_id)
         .fetch_all(self.storage.pool())
         .await
@@ -940,9 +913,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND command_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(command_id)
         .fetch_optional(self.storage.pool())
         .await
@@ -972,9 +943,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND schedule_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .fetch_optional(self.storage.pool())
         .await
@@ -1008,9 +977,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
              ORDER BY schedule_id
              LIMIT $6",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(request.cursor.as_deref())
         .bind(status)
         .bind(page_limit)
@@ -1155,9 +1122,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND schedule_id = $4
              FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -1204,9 +1169,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND (lease_expires_at IS NULL OR lease_expires_at <= $6)
              FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .bind(occurrence_at)
         .bind(now)
@@ -1249,9 +1212,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND schedule_id = $4 AND status = 'buffered'
              ORDER BY occurrence_at LIMIT 1",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -1267,9 +1228,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND schedule_id = $4 AND (claim_owner IS NULL OR lease_expires_at <= $8)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .bind(holder)
         .bind(stored_token)
@@ -1290,9 +1249,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND status IN ('reserved', 'buffered')
                AND (lease_expires_at IS NULL OR lease_expires_at <= $9)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .bind(occurrence_at)
         .bind(holder)
@@ -1486,9 +1443,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                    AND schedule_id = $4
                    AND (claim_owner IS NULL OR lease_expires_at <= $8)",
             )
-            .bind(&schedule.scope.organization_id)
-            .bind(&schedule.scope.project_id)
-            .bind(&schedule.scope.environment)
+            .bind_scope(&schedule.scope)
             .bind(&schedule.schedule_id)
             .bind(holder)
             .bind(stored_token)
@@ -1518,9 +1473,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                  RETURNING status, workflow_id, target_kind, target_value, schedule_revision,
                            spec_json, resolved_version",
             )
-            .bind(&schedule.scope.organization_id)
-            .bind(&schedule.scope.project_id)
-            .bind(&schedule.scope.environment)
+            .bind_scope(&schedule.scope)
             .bind(&schedule.schedule_id)
             .bind(occurrence_at)
             .bind(&schedule.workflow_id)
@@ -1608,9 +1561,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
              ORDER BY occurrences.occurrence_at
              LIMIT 4096",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .fetch_all(self.storage.pool())
         .await
@@ -1646,9 +1597,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
              ORDER BY executions.finished_at DESC, occurrences.occurrence_at DESC
              LIMIT 1",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .fetch_optional(self.storage.pool())
         .await
@@ -1692,9 +1641,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND lease_expires_at > $8 AND status IN ('reserved', 'buffered')
              RETURNING resolved_version",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(lease.occurrence_at)
         .bind(&lease.lease_owner)
@@ -1752,9 +1699,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND claim_owner = $6 AND claim_token = $13
                AND lease_expires_at > $12 AND status IN ('reserved', 'buffered')",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(lease.occurrence_at)
         .bind(&lease.lease_owner)
@@ -1786,9 +1731,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND schedule_id = $4 AND claim_owner = $10 AND claim_token = $11",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(next_run_at)
         .bind(lease.occurrence_at)
@@ -1833,9 +1776,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND lease_expires_at > $8 AND status IN ('reserved', 'buffered')
              FOR UPDATE",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(lease.occurrence_at)
         .bind(&lease.lease_owner)
@@ -1854,9 +1795,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND claim_owner = $6 AND claim_token = $7
                AND lease_expires_at > $8 AND status IN ('reserved', 'buffered')",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(lease.occurrence_at)
         .bind(&lease.lease_owner)
@@ -1872,9 +1811,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND schedule_id = $4 AND claim_owner = $5 AND claim_token = $6",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(&lease.lease_owner)
         .bind(token)
@@ -1908,9 +1845,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND status IN ('reserved', 'buffered')
                AND claim_owner = $6 AND claim_token = $7",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(lease.occurrence_at)
         .bind(&lease.lease_owner)
@@ -1925,9 +1860,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND schedule_id = $4 AND claim_owner = $5 AND claim_token = $6",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(&lease.lease_owner)
         .bind(token)

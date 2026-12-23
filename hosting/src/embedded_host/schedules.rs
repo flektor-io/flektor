@@ -50,6 +50,35 @@ struct ScheduleAuditTransition {
     applied_revision: Option<u64>,
 }
 
+impl ScheduleAuditTransition {
+    fn requested(permission: AuthorizationPermission) -> Self {
+        Self {
+            permission,
+            kind: AdminAuditKind::Requested,
+            state: AdminState::Requested,
+            applied_revision: None,
+        }
+    }
+
+    fn applied(permission: AuthorizationPermission, revision: u64) -> Self {
+        Self {
+            permission,
+            kind: AdminAuditKind::Result,
+            state: AdminState::Applied,
+            applied_revision: Some(revision),
+        }
+    }
+
+    fn failed(permission: AuthorizationPermission) -> Self {
+        Self {
+            permission,
+            kind: AdminAuditKind::Result,
+            state: AdminState::Failed,
+            applied_revision: None,
+        }
+    }
+}
+
 mod dispatch;
 pub(super) use dispatch::ScheduleDispatcher;
 
@@ -368,12 +397,7 @@ impl EmbeddedControlHost {
             &scope,
             &command_id,
             schedule.revision,
-            ScheduleAuditTransition {
-                permission: AuthorizationPermission::ScheduleControl,
-                kind: AdminAuditKind::Requested,
-                state: AdminState::Requested,
-                applied_revision: None,
-            },
+            ScheduleAuditTransition::requested(AuthorizationPermission::ScheduleControl),
             AdminAuditPolicy::Required,
         )
         .await?;
@@ -403,12 +427,10 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     schedule.revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleControl,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Applied,
-                        applied_revision: Some(schedule.revision),
-                    },
+                    ScheduleAuditTransition::applied(
+                        AuthorizationPermission::ScheduleControl,
+                        schedule.revision,
+                    ),
                     AdminAuditPolicy::Required,
                 )
                 .await?;
@@ -420,12 +442,7 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     schedule.revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleControl,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Failed,
-                        applied_revision: None,
-                    },
+                    ScheduleAuditTransition::failed(AuthorizationPermission::ScheduleControl),
                     AdminAuditPolicy::Required,
                 )
                 .await?;
@@ -520,12 +537,7 @@ impl EmbeddedControlHost {
             &scope,
             &command_id,
             schedule.revision,
-            ScheduleAuditTransition {
-                permission: AuthorizationPermission::ScheduleControl,
-                kind: AdminAuditKind::Requested,
-                state: AdminState::Requested,
-                applied_revision: None,
-            },
+            ScheduleAuditTransition::requested(AuthorizationPermission::ScheduleControl),
             AdminAuditPolicy::Required,
         )
         .await?;
@@ -534,12 +546,7 @@ impl EmbeddedControlHost {
             &scope,
             &command_id,
             schedule.revision,
-            ScheduleAuditTransition {
-                permission: AuthorizationPermission::ScheduleBackfill,
-                kind: AdminAuditKind::Requested,
-                state: AdminState::Requested,
-                applied_revision: None,
-            },
+            ScheduleAuditTransition::requested(AuthorizationPermission::ScheduleBackfill),
             AdminAuditPolicy::Required,
         )
         .await?;
@@ -568,12 +575,10 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     schedule.revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleControl,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Applied,
-                        applied_revision: Some(schedule.revision),
-                    },
+                    ScheduleAuditTransition::applied(
+                        AuthorizationPermission::ScheduleControl,
+                        schedule.revision,
+                    ),
                     AdminAuditPolicy::Required,
                 )
                 .await?;
@@ -582,12 +587,10 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     schedule.revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleBackfill,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Applied,
-                        applied_revision: Some(schedule.revision),
-                    },
+                    ScheduleAuditTransition::applied(
+                        AuthorizationPermission::ScheduleBackfill,
+                        schedule.revision,
+                    ),
                     AdminAuditPolicy::Required,
                 )
                 .await?;
@@ -599,12 +602,7 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     schedule.revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleControl,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Failed,
-                        applied_revision: None,
-                    },
+                    ScheduleAuditTransition::failed(AuthorizationPermission::ScheduleControl),
                     AdminAuditPolicy::Required,
                 )
                 .await?;
@@ -613,12 +611,7 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     schedule.revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleBackfill,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Failed,
-                        applied_revision: None,
-                    },
+                    ScheduleAuditTransition::failed(AuthorizationPermission::ScheduleBackfill),
                     AdminAuditPolicy::Required,
                 )
                 .await?;
@@ -672,12 +665,7 @@ impl EmbeddedControlHost {
             &scope,
             &command_id,
             expected_revision,
-            ScheduleAuditTransition {
-                permission: AuthorizationPermission::ScheduleControl,
-                kind: AdminAuditKind::Requested,
-                state: AdminState::Requested,
-                applied_revision: None,
-            },
+            ScheduleAuditTransition::requested(AuthorizationPermission::ScheduleControl),
             audit_policy,
         )
         .await?;
@@ -709,12 +697,10 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     expected_revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleControl,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Applied,
-                        applied_revision: Some(receipt.revision),
-                    },
+                    ScheduleAuditTransition::applied(
+                        AuthorizationPermission::ScheduleControl,
+                        receipt.revision,
+                    ),
                     audit_policy,
                 )
                 .await?;
@@ -726,12 +712,7 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     expected_revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleControl,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Failed,
-                        applied_revision: None,
-                    },
+                    ScheduleAuditTransition::failed(AuthorizationPermission::ScheduleControl),
                     audit_policy,
                 )
                 .await?;
@@ -2189,12 +2170,7 @@ mod tests {
                 &scope,
                 "create-nightly",
                 0,
-                ScheduleAuditTransition {
-                    permission: AuthorizationPermission::ScheduleControl,
-                    kind: AdminAuditKind::Requested,
-                    state: AdminState::Requested,
-                    applied_revision: None,
-                },
+                ScheduleAuditTransition::requested(AuthorizationPermission::ScheduleControl),
                 AdminAuditPolicy::Required,
             )
             .await;
@@ -2204,12 +2180,7 @@ mod tests {
                 &scope,
                 "pause-nightly",
                 1,
-                ScheduleAuditTransition {
-                    permission: AuthorizationPermission::ScheduleControl,
-                    kind: AdminAuditKind::Requested,
-                    state: AdminState::Requested,
-                    applied_revision: None,
-                },
+                ScheduleAuditTransition::requested(AuthorizationPermission::ScheduleControl),
                 AdminAuditPolicy::BestEffort,
             )
             .await;

@@ -22,6 +22,7 @@ mod placement;
 mod processed_rows;
 mod promises;
 mod quarantine;
+mod query_keys;
 mod queue;
 mod schedule_control;
 mod scheduling;

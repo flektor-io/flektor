@@ -20,6 +20,7 @@ use flektor_contracts::ports::{ResourceLifecycle, ScheduleRequest, SchedulerAdap
 use serde_json::Value;
 use sqlx::{Row, postgres::PgRow, query, types::Json};
 
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 use crate::storage_postgres_implementation::{PostgresJobOutbox, PostgresStorage};
 
 pub const MAX_DUE_SCHEDULE_BATCH: usize = 4096;
@@ -363,8 +364,7 @@ impl SchedulerAdapter for PostgresScheduler {
              ON CONFLICT (schedule_id) DO NOTHING",
         )
         .bind(&schedule_id)
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
+        .bind_execution(&request.execution)
         .bind(&request.invocation_id)
         .bind(&request.node_id)
         .bind(Json(request_json.clone()))
@@ -647,8 +647,7 @@ impl TimerPort for PostgresTimer {
              ON CONFLICT (timer_id) DO NOTHING",
         )
         .bind(&timer_id)
-        .bind(context.execution.execution.execution_id.as_str())
-        .bind(context.execution.execution.run_id.as_str())
+        .bind_execution(&context.execution.execution)
         .bind(&context.execution.invocation_id)
         .bind(resource.unwrap_or_default())
         .bind(

@@ -149,13 +149,13 @@ define_gateway_routes! {
                 get_batch(&state, authorization.as_deref(), value).await
             }),
     PauseBatch => ("/flektor.control.v1.ControlService/PauseBatch", control::BatchControlRequest, control::BatchCommandReceipt, {
-                control_batch(&state, authorization.as_deref(), value, "pause").await
+                pause_batch(&state, authorization.as_deref(), value).await
             }),
     ResumeBatch => ("/flektor.control.v1.ControlService/ResumeBatch", control::BatchControlRequest, control::BatchCommandReceipt, {
-                control_batch(&state, authorization.as_deref(), value, "resume").await
+                resume_batch(&state, authorization.as_deref(), value).await
             }),
     CancelBatch => ("/flektor.control.v1.ControlService/CancelBatch", control::BatchControlRequest, control::BatchCommandReceipt, {
-                control_batch(&state, authorization.as_deref(), value, "cancel").await
+                cancel_batch(&state, authorization.as_deref(), value).await
             }),
     GetExecution => ("/flektor.control.v1.ControlService/GetExecution", control::GetExecutionRequest, control::ExecutionDetail, {
                 get_execution(&state, authorization.as_deref(), value).await
@@ -282,13 +282,13 @@ define_gateway_routes! {
                 update_schedule(&state, authorization.as_deref(), value).await
             }),
     PauseSchedule => ("/flektor.control.v1.ControlService/PauseSchedule", control::ChangeScheduleStateRequest, control::ScheduleWriteReceipt, {
-                change_schedule_state(&state, authorization.as_deref(), value, "pause").await
+                pause_schedule(&state, authorization.as_deref(), value).await
             }),
     ResumeSchedule => ("/flektor.control.v1.ControlService/ResumeSchedule", control::ChangeScheduleStateRequest, control::ScheduleWriteReceipt, {
-                change_schedule_state(&state, authorization.as_deref(), value, "resume").await
+                resume_schedule(&state, authorization.as_deref(), value).await
             }),
     DeleteSchedule => ("/flektor.control.v1.ControlService/DeleteSchedule", control::ChangeScheduleStateRequest, control::ScheduleWriteReceipt, {
-                change_schedule_state(&state, authorization.as_deref(), value, "delete").await
+                delete_schedule(&state, authorization.as_deref(), value).await
             }),
     TriggerSchedule => ("/flektor.control.v1.ControlService/TriggerSchedule", control::TriggerScheduleRequest, control::ScheduleOccurrencesReceipt, {
                 trigger_schedule(&state, authorization.as_deref(), value).await

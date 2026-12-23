@@ -19,6 +19,7 @@ use sqlx::{PgConnection, Row, Transaction, types::Json};
 use std::fmt::Display as FmtDisplay;
 
 use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 const MAX_DEPLOYMENT_BUILD_QUERY: usize = 10_000;
 
@@ -152,9 +153,7 @@ impl PostgresDeploymentRegistry {
                AND b.environment = $3 AND b.build_id = $4"
         };
         let row = sqlx::query(query)
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(build_id)
             .fetch_optional(connection)
             .await
@@ -185,9 +184,7 @@ impl PostgresDeploymentRegistry {
              GROUP BY b.build_json, b.state, b.revision, b.deployment_name, b.build_id
              ORDER BY b.deployment_name, b.build_id LIMIT $5",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(deployment_name)
         .bind(i64::try_from(limit).unwrap_or(i64::MAX))
         .fetch_all(connection)
@@ -221,9 +218,7 @@ impl PostgresDeploymentRegistry {
              GROUP BY b.build_json, b.state, b.revision, b.deployment_name, b.build_id
              ORDER BY b.deployment_name, b.build_id LIMIT $6",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(cursor.map(DeploymentBuildCursor::deployment_name))
         .bind(cursor.map(DeploymentBuildCursor::build_id))
         .bind(i64::try_from(page_size + 1).unwrap_or(i64::MAX))
@@ -265,9 +260,7 @@ impl PostgresDeploymentRegistry {
              ON CONFLICT (organization_id, project_id, environment, deployment_name)
              DO NOTHING",
         )
-        .bind(&deployment.scope.organization_id)
-        .bind(&deployment.scope.project_id)
-        .bind(&deployment.scope.environment)
+        .bind_scope(&deployment.scope)
         .bind(&deployment.name)
         .bind(now)
         .execute(&mut *connection)
@@ -278,9 +271,7 @@ impl PostgresDeploymentRegistry {
              WHERE organization_id = $1 AND project_id = $2
                AND environment = $3 AND deployment_name = $4 FOR UPDATE",
         )
-        .bind(&deployment.scope.organization_id)
-        .bind(&deployment.scope.project_id)
-        .bind(&deployment.scope.environment)
+        .bind_scope(&deployment.scope)
         .bind(&deployment.name)
         .fetch_one(connection)
         .await
@@ -304,9 +295,7 @@ impl PostgresDeploymentRegistry {
                            state = EXCLUDED.state, revision = EXCLUDED.revision,
                            build_json = EXCLUDED.build_json, updated_at = EXCLUDED.updated_at",
         )
-        .bind(&build.deployment.scope.organization_id)
-        .bind(&build.deployment.scope.project_id)
-        .bind(&build.deployment.scope.environment)
+        .bind_scope(&build.deployment.scope)
         .bind(&build.deployment.name)
         .bind(&build.build_id)
         .bind(&build.contract_digest)
@@ -331,9 +320,7 @@ impl PostgresDeploymentRegistry {
                AND environment = $4 AND deployment_name = $5",
         )
         .bind(now)
-        .bind(&build.deployment.scope.organization_id)
-        .bind(&build.deployment.scope.project_id)
-        .bind(&build.deployment.scope.environment)
+        .bind_scope(&build.deployment.scope)
         .bind(&build.deployment.name)
         .execute(connection)
         .await
@@ -366,9 +353,7 @@ impl PostgresDeploymentRegistry {
                AND workflow_id = $4"
         };
         let row = sqlx::query(query)
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(workflow_id)
             .fetch_optional(connection)
             .await
@@ -489,9 +474,7 @@ impl PostgresDeploymentRegistry {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND command_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(command_id)
         .fetch_optional(connection)
         .await
@@ -518,9 +501,7 @@ impl PostgresDeploymentRegistry {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND command_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(command_id)
         .fetch_optional(connection)
         .await
@@ -627,9 +608,7 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
                    AND deployment_name = $4
                    AND state IN ('registered', 'ready', 'draining')",
             )
-            .bind(&build.deployment.scope.organization_id)
-            .bind(&build.deployment.scope.project_id)
-            .bind(&build.deployment.scope.environment)
+            .bind_scope(&build.deployment.scope)
             .bind(&build.deployment.name)
             .fetch_one(&mut *transaction)
             .await
@@ -661,9 +640,7 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
                 engine_epoch = EXCLUDED.engine_epoch, updated_at = EXCLUDED.updated_at",
         )
         .bind(worker_id)
-        .bind(&build.deployment.scope.organization_id)
-        .bind(&build.deployment.scope.project_id)
-        .bind(&build.deployment.scope.environment)
+        .bind_scope(&build.deployment.scope)
         .bind(&build.deployment.name)
         .bind(&build.build_id)
         .bind(session_id)
@@ -681,9 +658,7 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
                AND dw.environment = $3 AND dw.deployment_name = $4
                AND dw.build_id = $5 AND wp.state = 'active'",
         )
-        .bind(&build.deployment.scope.organization_id)
-        .bind(&build.deployment.scope.project_id)
-        .bind(&build.deployment.scope.environment)
+        .bind_scope(&build.deployment.scope)
         .bind(&build.deployment.name)
         .bind(&build.build_id)
         .fetch_one(&mut *transaction)
@@ -885,9 +860,7 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
              DO UPDATE SET revision = EXCLUDED.revision, policy_json = EXCLUDED.policy_json,
                            updated_at = EXCLUDED.updated_at",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.workflow_id)
         .bind(Self::counter(record.revision)?)
         .bind(Json(policy_json))
@@ -903,9 +876,7 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
                 fingerprint, receipt_json, created_at
              ) VALUES ($1, $2, $3, $4, $5, $6, $7)",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.command_id)
         .bind(fingerprint.as_str())
         .bind(Json(receipt_json))
@@ -954,9 +925,7 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND deployment_name = $4 AND build_id = $5",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&request.deployment.name)
         .bind(&request.build_id)
         .fetch_one(&mut *transaction)
@@ -979,9 +948,7 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
                    AND dw.build_id = $5 AND a.state IN ('leased', 'accepted')
                    AND a.lease_expires_at > $6",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(&request.deployment.name)
             .bind(&request.build_id)
             .bind(now)
@@ -995,9 +962,7 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
                    AND view_json #>> '{pins,deployment,deployment,name}' = $5
                    AND status NOT IN ('succeeded', 'compensated', 'failed', 'cancelled')",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(&request.build_id)
             .bind(&request.deployment.name)
             .fetch_one(&mut *transaction)
@@ -1021,9 +986,7 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
                 fingerprint, receipt_json, created_at
              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&request.deployment.name)
         .bind(&request.command_id)
         .bind(fingerprint.as_str())

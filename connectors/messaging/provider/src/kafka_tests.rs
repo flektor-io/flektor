@@ -645,11 +645,11 @@ fn effect_key_requires_base32_identity() {
 #[test]
 fn messaging_capabilities_match_the_versioned_catalog() {
     // Arrange
-    let catalog = KafkaMessagingProvider::capability_catalog().expect("capability catalog");
+    let catalog = capability_catalog().expect("capability catalog");
     let descriptor = catalog
         .capability(CAPABILITY)
         .expect("messaging publish descriptor");
-    let fixture: Value = from_str(include_str!(
+    let fixture: Value = serde_json::from_str(include_str!(
         "../../tests/fixtures/capability-messaging-publish.response.json"
     ))
     .expect("receipt fixture");

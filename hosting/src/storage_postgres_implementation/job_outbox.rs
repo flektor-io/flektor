@@ -20,6 +20,7 @@ use sqlx::{PgConnection, Row, types::Json};
 use uuid::Uuid;
 
 use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 pub const MAX_POSTGRES_JOB_OUTBOX_BATCH: usize = MAX_JOB_DELIVERY_BATCH;
 pub const MAX_POSTGRES_JOB_OUTBOX_LEASE: Duration = Duration::from_secs(60);
@@ -106,8 +107,7 @@ impl TransitionJobBatch {
              WHERE executions.execution_id = $1 AND executions.run_id = $2
              ON CONFLICT (job_id) DO NOTHING",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .bind(transition_id)
         .bind(created_at)
         .bind(&self.job_ids)
@@ -758,11 +758,8 @@ impl PostgresJobOutbox {
              ON CONFLICT (job_id) DO NOTHING",
         )
         .bind(row.job_id)
-        .bind(row.execution.execution_id.as_str())
-        .bind(row.execution.run_id.as_str())
-        .bind(&row.scope.organization_id)
-        .bind(&row.scope.project_id)
-        .bind(&row.scope.environment)
+        .bind_execution(row.execution)
+        .bind_scope(row.scope)
         .bind(row.transition_id)
         .bind(row.item_index)
         .bind(Json(row.job))

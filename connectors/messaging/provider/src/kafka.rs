@@ -21,12 +21,10 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use flektor_contracts::ports::{EgressAuthorizer, EgressRequest};
 use flektor_contracts::telemetry::names;
 use flektor_plugin_sdk::{
-    ArtifactReadStream, CAPABILITY_PROVIDER_CONTRACT_VERSION, CAPABILITY_PROVIDER_PROTOCOL,
-    CapabilityDescriptor, CapabilityInvocationRequest, CapabilityInvoker,
-    CapabilityInvokerProvider, CapabilityProvider, CapabilityProviderCatalog,
-    CapabilityProviderIdentity, ConnectorError, ConnectorErrorKind, INLINE_MAX_BYTES,
-    OperatorError, PayloadRef, SecretHandle, SecretHandleResolver, StreamingArtifactStore,
-    UploadSession,
+    ArtifactReadStream, CapabilityDescriptor, CapabilityInvocationRequest, CapabilityInvoker,
+    CapabilityInvokerProvider, CapabilityProvider, CapabilityProviderCatalog, ConnectorError,
+    ConnectorErrorKind, INLINE_MAX_BYTES, OperatorError, PayloadRef, SecretHandle,
+    SecretHandleResolver, StreamingArtifactStore,
 };
 use futures::TryStreamExt;
 use rdkafka::client::ClientContext;
@@ -38,7 +36,7 @@ use rdkafka::producer::{FutureProducer, FutureRecord, Producer};
 use rdkafka::topic_partition_list::{Offset, TopicPartitionList};
 use rdkafka::types::RDKafkaRespErr;
 use serde::Deserialize;
-use serde_json::{Value, from_str, from_value, json};
+use serde_json::{Value, from_value, json};
 use sha2::{Digest, Sha256};
 use tokio::runtime::Handle;
 use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
@@ -46,11 +44,17 @@ use tokio::task::JoinHandle;
 use url::Url;
 use zeroize::Zeroize;
 
+use crate::broker::{
+    PublishBatchRequest, PublishRequest, batch_failure, capability_catalog,
+    valid_application_header_name,
+};
 use crate::claim_check::{
     ClaimCheckConfig, MAX_CLAIM_CHECK_BYTES, claim_check_publish_after_upload,
     claim_check_too_large_error, claim_check_unresolved_error, decode_flektor,
     has_flektor_envelope, prepare_flektor_payload, resolve_flektor_payload,
 };
+
+use crate::upload::UploadGuard;
 
 mod consume;
 
@@ -66,7 +70,6 @@ use flektor_messaging::{
 const CAPABILITY: &str = "flektor.messaging.publish.v1";
 const CONSUME_CAPABILITY: &str = "flektor.messaging.consume.v1";
 const ACK_CAPABILITY: &str = "flektor.messaging.ack.v1";
-const PROVIDER_ID: &str = "flektor-provider-messaging";
 const MAX_BINDINGS: usize = 128;
 const MAX_SUBSCRIPTIONS: usize = 128;
 const MAX_SUBSCRIPTION_NAME_BYTES: usize = 128;
@@ -85,7 +88,6 @@ const EFFECT_HEADER: &str = "flektor-effect-key";
 const MAX_BATCH_MESSAGES: usize = 100;
 const MAX_BATCH_BYTES: usize = 16 * 1024 * 1024;
 const MAX_APPLICATION_HEADERS: usize = 16;
-const MAX_APPLICATION_HEADER_NAME_BYTES: usize = 64;
 const MAX_APPLICATION_HEADER_VALUE_BYTES: usize = 1024;
 const MAX_APPLICATION_HEADER_BYTES: usize = 16 * 1024;
 const MAX_KAFKA_BROKERS: usize = 1024;
@@ -331,61 +333,6 @@ impl KafkaMessagingSettings {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct PublishRequest {
-    resource: String,
-    destination: String,
-    #[serde(default)]
-    key: Option<String>,
-    #[serde(default)]
-    headers: BTreeMap<String, String>,
-    #[serde(default)]
-    partitioner: PublishPartitioner,
-    #[serde(default)]
-    partition: Option<i32>,
-    payload: PayloadRef,
-    effect_key: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct PublishBatchRequest {
-    resource: String,
-    messages: Vec<PublishBatchItem>,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct PublishBatchItem {
-    destination: String,
-    #[serde(default)]
-    key: Option<String>,
-    #[serde(default)]
-    headers: BTreeMap<String, String>,
-    #[serde(default)]
-    partitioner: PublishPartitioner,
-    #[serde(default)]
-    partition: Option<i32>,
-    payload: PayloadRef,
-    effect_key: String,
-}
-
-impl PublishBatchItem {
-    fn into_request(self, resource: &str) -> PublishRequest {
-        PublishRequest {
-            resource: resource.to_owned(),
-            destination: self.destination,
-            key: self.key,
-            headers: self.headers,
-            partitioner: self.partitioner,
-            partition: self.partition,
-            payload: self.payload,
-            effect_key: self.effect_key,
-        }
-    }
-}
-
 #[derive(Clone)]
 struct ProducerPool {
     producer: KafkaProducer,
@@ -557,7 +504,7 @@ impl ProducerPool {
             .collect::<Vec<_>>();
         for (index, (request, payload)) in requests.into_iter().zip(payloads).enumerate() {
             if let Some(error) = preflight_failures[index].as_ref() {
-                results[index] = Self::batch_failure(index, &request.effect_key, &error.clone());
+                results[index] = batch_failure(index, &request.effect_key, &error.clone());
                 continue;
             }
             let key = request.key.as_deref().unwrap_or(&request.effect_key);
@@ -584,7 +531,7 @@ impl ProducerPool {
                 Ok(delivery) => pending.push((index, effect_key, topic, delivery)),
                 Err((error, _record)) => {
                     let error = KafkaMessagingError::map_enqueue(&error);
-                    results[index] = Self::batch_failure(index, &effect_key, &error);
+                    results[index] = batch_failure(index, &effect_key, &error);
                 }
             }
         }
@@ -612,12 +559,12 @@ impl ProducerPool {
                             }
                         })
                     }
-                    Ok(Err((error, _message))) => Self::batch_failure(
+                    Ok(Err((error, _message))) => batch_failure(
                         index,
                         &effect_key,
                         &KafkaMessagingError::map_delivery(&error, &effect_key),
                     ),
-                    Err(_) => Self::batch_failure(
+                    Err(_) => batch_failure(
                         index,
                         &effect_key,
                         &KafkaMessagingError::uncertain(&effect_key),
@@ -632,18 +579,6 @@ impl ProducerPool {
         });
         task.await
             .map_err(|_| KafkaMessagingError::uncertain_batch(&effect_keys))
-    }
-
-    fn batch_failure(index: usize, effect_key: &str, error: &OperatorError) -> Value {
-        json!({
-            "index": index,
-            "effectKey": effect_key,
-            "error": {
-                "code": error.code,
-                "message": error.message,
-                "kind": error.kind,
-            }
-        })
     }
 }
 
@@ -678,8 +613,7 @@ impl KafkaMessagingProvider {
             producer_initialization: Mutex::new(()),
             consumers: Mutex::new(BTreeMap::new()),
             consumer_initialization: Mutex::new(()),
-            catalog: KafkaMessagingProvider::capability_catalog()
-                .map_err(|_| KafkaMessagingError::configuration())?,
+            catalog: capability_catalog().map_err(|_| KafkaMessagingError::configuration())?,
         })
     }
 
@@ -1252,29 +1186,7 @@ impl KafkaMessagingProvider {
                     }
                     continue;
                 }
-                if name.is_empty()
-                    || name.len() > MAX_APPLICATION_HEADER_NAME_BYTES
-                    || name.to_ascii_lowercase().starts_with("flektor-")
-                    || !name.bytes().all(|byte| {
-                        byte.is_ascii_alphanumeric()
-                            || matches!(
-                                byte,
-                                b'!' | b'#'
-                                    | b'$'
-                                    | b'%'
-                                    | b'&'
-                                    | b'\''
-                                    | b'*'
-                                    | b'+'
-                                    | b'-'
-                                    | b'.'
-                                    | b'^'
-                                    | b'_'
-                                    | b'`'
-                                    | b'|'
-                                    | b'~'
-                            )
-                    })
+                if !valid_application_header_name(name)
                     || !names.insert(name.to_ascii_lowercase())
                     || names.len() > MAX_APPLICATION_HEADERS
                 {
@@ -1327,7 +1239,7 @@ impl KafkaMessagingProvider {
             )
             .await
             .map_err(|_| KafkaMessagingError::artifact_unavailable())?;
-        let mut upload = ArtifactUploadGuard::new(Arc::clone(store), session);
+        let mut upload = UploadGuard::new(Arc::clone(store), session);
         if store.write_part(upload.session(), payload).await.is_err() {
             upload.abort().await;
             return Err(KafkaMessagingError::artifact_unavailable());
@@ -1928,53 +1840,6 @@ struct ReadWindowGuard {
     armed: bool,
 }
 
-struct ArtifactUploadGuard {
-    store: Arc<dyn StreamingArtifactStore>,
-    session: UploadSession,
-    armed: bool,
-}
-
-impl ArtifactUploadGuard {
-    fn new(store: Arc<dyn StreamingArtifactStore>, session: UploadSession) -> Self {
-        Self {
-            store,
-            session,
-            armed: true,
-        }
-    }
-
-    fn session(&self) -> &UploadSession {
-        &self.session
-    }
-
-    fn disarm(&mut self) {
-        self.armed = false;
-    }
-
-    async fn abort(&mut self) {
-        if self.armed {
-            self.armed = false;
-            let _ = self.store.abort_upload(&self.session).await;
-        }
-    }
-}
-
-impl Drop for ArtifactUploadGuard {
-    fn drop(&mut self) {
-        if !self.armed {
-            return;
-        }
-        let Ok(runtime) = Handle::try_current() else {
-            return;
-        };
-        let store = Arc::clone(&self.store);
-        let session = self.session.clone();
-        runtime.spawn(async move {
-            let _ = store.abort_upload(&session).await;
-        });
-    }
-}
-
 impl ReadWindowGuard {
     fn new(consumer: Arc<KafkaStreamConsumer>, rewinds: Arc<RewindStatus>) -> Self {
         Self {
@@ -2196,32 +2061,6 @@ impl PublishRequest {
     }
 }
 
-fn valid_application_header_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= MAX_APPLICATION_HEADER_NAME_BYTES
-        && !name.to_ascii_lowercase().starts_with("flektor-")
-        && name.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || matches!(
-                    byte,
-                    b'!' | b'#'
-                        | b'$'
-                        | b'%'
-                        | b'&'
-                        | b'\''
-                        | b'*'
-                        | b'+'
-                        | b'-'
-                        | b'.'
-                        | b'^'
-                        | b'_'
-                        | b'`'
-                        | b'|'
-                        | b'~'
-                )
-        })
-}
-
 impl KafkaBinding {
     fn parse_bootstrap_server(server: &str) -> Result<(String, u16), OperatorError> {
         let url = Url::parse(&format!("kafka://{server}"))
@@ -2246,36 +2085,6 @@ impl KafkaBinding {
 }
 
 impl KafkaMessagingProvider {
-    fn capability_catalog() -> Result<CapabilityProviderCatalog, ConnectorError> {
-        #[derive(Deserialize)]
-        struct DescriptorFile {
-            capabilities: Vec<CapabilityDescriptor>,
-        }
-        let file: DescriptorFile = from_str(include_str!(
-            "../../../../contracts/1.0.0/capability-descriptors.json"
-        ))
-        .map_err(|error| ConnectorError::InvalidManifest(error.to_string()))?;
-        let capabilities = file
-            .capabilities
-            .into_iter()
-            .filter(|descriptor| {
-                matches!(
-                    descriptor.name.as_str(),
-                    CAPABILITY | PUBLISH_BATCH_CAPABILITY | CONSUME_CAPABILITY | ACK_CAPABILITY
-                )
-            })
-            .collect::<Vec<_>>();
-        Ok(CapabilityProviderCatalog {
-            protocol: CAPABILITY_PROVIDER_PROTOCOL.into(),
-            contract_version: CAPABILITY_PROVIDER_CONTRACT_VERSION.into(),
-            provider: CapabilityProviderIdentity {
-                id: PROVIDER_ID.into(),
-                version: env!("CARGO_PKG_VERSION").into(),
-            },
-            capabilities,
-        })
-    }
-
     fn set_secret(
         config: &mut ClientConfig,
         key: &str,

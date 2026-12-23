@@ -273,14 +273,11 @@ impl Engine {
                     )?;
                     next.status = WorkflowStatus::Running;
                     next.revision = current.revision + 1;
-                    Ok(TxnOutcome::commit(TxnMutation {
-                        expected_revision: current.revision,
-                        snapshot: next,
-                        jobs: vec![coordinator],
-                        write: WriteMode::SaveAndEnqueue,
-                        state_mutation: None,
-                        value: (),
-                    }))
+                    Ok(TxnOutcome::enqueue(
+                        current.revision,
+                        next,
+                        vec![coordinator],
+                    ))
                 }
             })
             .await?;
@@ -442,14 +439,7 @@ impl Engine {
                     };
                     let mut next = current.clone();
                     next.revision = current.revision + 1;
-                    Ok(TxnOutcome::commit(TxnMutation {
-                        expected_revision: current.revision,
-                        snapshot: next,
-                        jobs: vec![queued],
-                        write: WriteMode::SaveAndEnqueue,
-                        state_mutation: None,
-                        value: (),
-                    }))
+                    Ok(TxnOutcome::enqueue(current.revision, next, vec![queued]))
                 }
             })
             .await;
@@ -744,14 +734,7 @@ impl Engine {
                     }
                     let mut next = current.clone();
                     next.revision = current.revision + 1;
-                    Ok(TxnOutcome::commit(TxnMutation {
-                        expected_revision: current.revision,
-                        snapshot: next,
-                        jobs,
-                        write: WriteMode::SaveAndEnqueue,
-                        state_mutation: None,
-                        value: (),
-                    }))
+                    Ok(TxnOutcome::enqueue(current.revision, next, jobs))
                 }
             })
             .await?;
@@ -874,14 +857,11 @@ impl Engine {
                     next.revision = current.revision + 1;
                     let now = current.metadata.now.unwrap_or(now);
                     let coordinator = coordinator_job(&current, &stream_run, now, "ack")?;
-                    Ok(TxnOutcome::commit(TxnMutation {
-                        expected_revision: current.revision,
-                        snapshot: next,
-                        jobs: vec![coordinator],
-                        write: WriteMode::SaveAndEnqueue,
-                        state_mutation: None,
-                        value: (),
-                    }))
+                    Ok(TxnOutcome::enqueue(
+                        current.revision,
+                        next,
+                        vec![coordinator],
+                    ))
                 }
             })
             .await?;
@@ -1020,14 +1000,11 @@ impl Engine {
                         current.metadata.now.unwrap_or(now),
                         "manifest-indexed",
                     )?;
-                    Ok(TxnOutcome::commit(TxnMutation {
-                        expected_revision: current.revision,
-                        snapshot: next,
-                        jobs: vec![coordinator],
-                        write: WriteMode::SaveAndEnqueue,
-                        state_mutation: None,
-                        value: (),
-                    }))
+                    Ok(TxnOutcome::enqueue(
+                        current.revision,
+                        next,
+                        vec![coordinator],
+                    ))
                 }
             })
             .await?;
@@ -1205,14 +1182,7 @@ impl Engine {
                         "resume-source",
                     )?]
                 };
-                Ok(TxnOutcome::commit(TxnMutation {
-                    expected_revision: current.revision,
-                    snapshot: next,
-                    jobs,
-                    write: WriteMode::SaveAndEnqueue,
-                    state_mutation: None,
-                    value: (),
-                }))
+                Ok(TxnOutcome::enqueue(current.revision, next, jobs))
             }
         })
         .await?;
@@ -1338,14 +1308,7 @@ impl Engine {
                         &format!("read:{}", current.revision + 1),
                     )?);
                 }
-                Ok(TxnOutcome::commit(TxnMutation {
-                    expected_revision: current.revision,
-                    snapshot: next,
-                    jobs,
-                    write: WriteMode::SaveAndEnqueue,
-                    state_mutation: None,
-                    value: (),
-                }))
+                Ok(TxnOutcome::enqueue(current.revision, next, jobs))
             }
         })
         .await?;
@@ -1387,14 +1350,11 @@ impl Engine {
                     current.metadata.now.unwrap_or(now),
                     &format!("eof:{}", current.revision + 1),
                 )?;
-                Ok(TxnOutcome::commit(TxnMutation {
-                    expected_revision: current.revision,
-                    snapshot: next,
-                    jobs: vec![coordinator],
-                    write: WriteMode::SaveAndEnqueue,
-                    state_mutation: None,
-                    value: (),
-                }))
+                Ok(TxnOutcome::enqueue(
+                    current.revision,
+                    next,
+                    vec![coordinator],
+                ))
             }
         })
         .await?;
@@ -1431,14 +1391,7 @@ impl Engine {
                     let mut next = current.clone();
                     next.control.stream_runs.insert(control_id, stream_run);
                     next.revision = current.revision + 1;
-                    Ok(TxnOutcome::commit(TxnMutation {
-                        expected_revision: current.revision,
-                        snapshot: next,
-                        jobs: Vec::new(),
-                        write: WriteMode::SaveAndEnqueue,
-                        state_mutation: None,
-                        value: (),
-                    }))
+                    Ok(TxnOutcome::enqueue(current.revision, next, Vec::new()))
                 }
             })
             .await?;
@@ -2072,14 +2025,11 @@ impl Engine {
                 let mut next = current.clone();
                 next.control.stream_runs.insert(control_id, stream_run);
                 next.revision = current.revision + 1;
-                Ok(TxnOutcome::commit(TxnMutation {
-                    expected_revision: current.revision,
-                    snapshot: next,
-                    jobs: vec![coordinator],
-                    write: WriteMode::SaveAndEnqueue,
-                    state_mutation: None,
-                    value: (),
-                }))
+                Ok(TxnOutcome::enqueue(
+                    current.revision,
+                    next,
+                    vec![coordinator],
+                ))
             }
         })
         .await?;
@@ -2134,14 +2084,7 @@ impl Engine {
                     let mut next = current.clone();
                     next.control.stream_runs.insert(control_id, stream_run);
                     next.revision = current.revision + 1;
-                    Ok(TxnOutcome::commit(TxnMutation {
-                        expected_revision: current.revision,
-                        snapshot: next,
-                        jobs: Vec::new(),
-                        write: WriteMode::SaveAndEnqueue,
-                        state_mutation: None,
-                        value: (),
-                    }))
+                    Ok(TxnOutcome::enqueue(current.revision, next, Vec::new()))
                 }
             })
             .await?;
@@ -2294,14 +2237,11 @@ impl Engine {
                 let mut next = current.clone();
                 next.control.stream_runs.insert(control_id, stream_run);
                 next.revision = current.revision + 1;
-                Ok(TxnOutcome::commit(TxnMutation {
-                    expected_revision: current.revision,
-                    snapshot: next,
-                    jobs: vec![coordinator],
-                    write: WriteMode::SaveAndEnqueue,
-                    state_mutation: None,
-                    value: (),
-                }))
+                Ok(TxnOutcome::enqueue(
+                    current.revision,
+                    next,
+                    vec![coordinator],
+                ))
             }
         })
         .await?;
@@ -2372,14 +2312,7 @@ impl Engine {
                 let mut next = current.clone();
                 next.control.stream_runs.insert(control_id, stream_run);
                 next.revision = current.revision + 1;
-                Ok(TxnOutcome::commit(TxnMutation {
-                    expected_revision: current.revision,
-                    snapshot: next,
-                    jobs: vec![wake],
-                    write: WriteMode::SaveAndEnqueue,
-                    state_mutation: None,
-                    value: (),
-                }))
+                Ok(TxnOutcome::enqueue(current.revision, next, vec![wake]))
             }
         })
         .await?;

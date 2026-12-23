@@ -32,6 +32,7 @@ use crate::storage_postgres_implementation::SchemaStatus;
 use crate::storage_postgres_implementation::definition_cache::{
     KnownDefinitions, PARSED_DEFINITION_CACHE_CAPACITY, ParsedDefinitionCache,
 };
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 use crate::storage_postgres_implementation::{PostgresOptions, PostgresStorageError, TlsMode};
 
 pub(crate) const MAX_OUTBOX_BATCH: usize = 4096;
@@ -251,8 +252,7 @@ impl PostgresStorage {
                  WHERE execution_id = $1 AND run_id = $2"
             )
         })
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .bind(known.digests())
         .fetch_optional(connection)
         .await
@@ -311,8 +311,7 @@ impl PostgresStorage {
                  AS facts(status JSONB, definition_hash JSONB, pins JSONB, incidents JSONB)
              WHERE executions.execution_id = $1 AND executions.run_id = $2"
         ))
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .bind(known.digests())
         .fetch_optional(&self.pool)
         .await
@@ -362,8 +361,7 @@ impl PostgresStorage {
              WHERE executions.execution_id = $1 AND executions.run_id = $2
              FOR UPDATE",
         )
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
+        .bind_execution(&request.execution)
         .bind(&request.node)
         .fetch_optional(connection)
         .await

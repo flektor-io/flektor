@@ -219,14 +219,7 @@ impl Engine {
                     })?);
                     next.status = WorkflowStatus::Running;
                     next.revision = current.revision + 1;
-                    Ok(TxnOutcome::commit(TxnMutation {
-                        expected_revision: current.revision,
-                        snapshot: next,
-                        jobs,
-                        write: WriteMode::SaveAndEnqueue,
-                        state_mutation: None,
-                        value: (),
-                    }))
+                    Ok(TxnOutcome::enqueue(current.revision, next, jobs))
                 }
             })
             .await?;
@@ -427,14 +420,7 @@ impl Engine {
                     let mut next = current.clone();
                     next.control.try_runs.insert(control_id, updated_state);
                     next.revision = current.revision + 1;
-                    Ok(TxnOutcome::commit(TxnMutation {
-                        expected_revision: current.revision,
-                        snapshot: next,
-                        jobs,
-                        write: WriteMode::SaveAndEnqueue,
-                        state_mutation: None,
-                        value: (),
-                    }))
+                    Ok(TxnOutcome::enqueue(current.revision, next, jobs))
                 }
             })
             .await?;
@@ -1042,14 +1028,7 @@ impl Engine {
                     put_subscriptions(&mut next.state, &subs);
                     next.control.try_runs.insert(wake.control_id.clone(), state);
                     next.revision = current.revision + 1;
-                    Ok(TxnOutcome::commit(TxnMutation {
-                        expected_revision: current.revision,
-                        snapshot: next,
-                        jobs: Vec::new(),
-                        write: WriteMode::SaveAndEnqueue,
-                        state_mutation: None,
-                        value: (),
-                    }))
+                    Ok(TxnOutcome::enqueue(current.revision, next, Vec::new()))
                 }
             })
             .await?;

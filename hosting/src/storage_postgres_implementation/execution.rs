@@ -1,6 +1,7 @@
 use std::time::Duration as TimeDuration;
 use std::{collections::BTreeSet, sync::Arc};
 
+use crate::storage_postgres_implementation::query_keys::{BindKeys, push_scope};
 use crate::storage_postgres_implementation::terminal_wakeups::TerminalWakeListener;
 use async_trait::async_trait;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
@@ -47,6 +48,17 @@ use crate::storage_postgres_implementation::storage::{
 use crate::storage_postgres_implementation::visibility::PostgresVisibilityIndexer;
 use crate::storage_postgres_implementation::{PostgresJobOutbox, PostgresStorage};
 
+const WORKFLOW_VERSION_EXISTS: &str = "SELECT EXISTS (
+     SELECT 1 FROM flektor_workflow_registry
+     WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+       AND definition_id = $4 AND version = $5
+ )";
+const WORKFLOW_VERSION_DISABLED: &str = "SELECT EXISTS (
+     SELECT 1 FROM flektor_workflow_registry_version_lifecycle
+     WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+       AND definition_id = $4 AND version = $5
+ )";
+
 impl PostgresStorage {
     async fn ensure_workflow_registry_revision(
         connection: &mut PgConnection,
@@ -59,9 +71,7 @@ impl PostgresStorage {
              VALUES ($1, $2, $3, $4)
              ON CONFLICT (organization_id, project_id, environment, definition_id) DO NOTHING",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(definition_id)
         .execute(&mut *connection)
         .await
@@ -71,9 +81,7 @@ impl PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND definition_id = $4 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(definition_id)
         .fetch_one(&mut *connection)
         .await
@@ -92,9 +100,7 @@ impl PostgresStorage {
                AND definition_id = $4 AND revision < 9223372036854775807
              RETURNING revision",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(definition_id)
         .fetch_optional(&mut *connection)
         .await
@@ -121,6 +127,93 @@ impl PostgresStorage {
             execution_id: row.try_get("execution_id").map_err(Self::core_sqlx)?,
             run_id: row.try_get("run_id").map_err(Self::core_sqlx)?,
         })
+    }
+
+    fn migration_receipt(row: &PgRow) -> Result<MigrationReceiptRecord, CoreError> {
+        let fingerprint = row
+            .try_get::<String, _>("fingerprint")
+            .map_err(Self::core_sqlx)?;
+        let record = row
+            .try_get::<Json<MigrationReceiptRecord>, _>("receipt_json")
+            .map_err(Self::core_sqlx)?
+            .0;
+        if record.fingerprint != fingerprint {
+            return Err(CoreError::Store {
+                reason: "migration receipt fingerprint mismatch".into(),
+            });
+        }
+        record.validate()?;
+        Ok(record)
+    }
+
+    /// Restores every row and skips the ones whose stored snapshot is corrupt.
+    fn restore_valid_rows(&self, rows: &[PgRow]) -> Result<Vec<ExecutionView>, CoreError> {
+        let mut views = Vec::with_capacity(rows.len());
+        for row in rows {
+            match self.restore_row(row) {
+                Ok(view) => views.push(view),
+                Err(CoreError::StorageFailure(StorageFailureKind::Permanent)) => {
+                    Metrics::execution_snapshot_corrupt();
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(views)
+    }
+
+    /// Runs an execution scan in key order from `after`. It reads one extra row to learn whether
+    /// another page exists.
+    async fn fetch_scan_page(
+        &self,
+        mut query: QueryBuilder<Postgres>,
+        after: Option<&ExecutionScanCursor>,
+        limit: usize,
+    ) -> Result<ExecutionScanPage, CoreError> {
+        if let Some(after) = after {
+            query
+                .push(" AND (execution_id, run_id) > (")
+                .push_bind(&after.execution_id)
+                .push(", ")
+                .push_bind(&after.run_id)
+                .push(")");
+        }
+        query
+            .push(" ORDER BY execution_id ASC, run_id ASC LIMIT ")
+            .push_bind(
+                i64::try_from(limit.saturating_add(1)).map_err(|_| CoreError::ExecutionConflict)?,
+            );
+        let mut rows = query
+            .build()
+            .fetch_all(&self.pool)
+            .await
+            .map_err(Self::core_sqlx)?;
+        let has_more = rows.len() > limit;
+        rows.truncate(limit);
+        let next_cursor = rows
+            .last()
+            .filter(|_| has_more)
+            .map(Self::execution_scan_cursor)
+            .transpose()?;
+        Ok(ExecutionScanPage {
+            executions: self.restore_valid_rows(&rows)?,
+            next_cursor,
+        })
+    }
+
+    async fn registry_row_exists(
+        connection: &mut PgConnection,
+        statement: &'static str,
+        scope: &ProductScope,
+        workflow_id: &str,
+        version: &str,
+    ) -> Result<bool, CoreError> {
+        sqlx::query_scalar::<_, bool>(statement)
+            .bind_scope(scope)
+            .bind(workflow_id)
+            .bind(version)
+            .fetch_one(connection)
+            .await
+            .map_err(Self::core_sqlx)
     }
 
     async fn commit_delta_on(
@@ -202,8 +295,7 @@ impl PostgresStorage {
                 )
                 .bind(&scope_key)
                 .bind(&lock_fence.lock_key)
-                .bind(delta.execution.execution_id.as_str())
-                .bind(delta.execution.run_id.as_str())
+                .bind_execution(&delta.execution)
                 .bind(invocation_id)
                 .bind(fencing_token)
                 .bind(context.authority_now())
@@ -231,8 +323,7 @@ impl PostgresStorage {
                    AND invocation_id = $3
                  FOR SHARE",
             )
-            .bind(delta.execution.execution_id.as_str())
-            .bind(delta.execution.run_id.as_str())
+            .bind_execution(&delta.execution)
             .bind(invocation_id)
             .fetch_optional(&mut *tx)
             .await
@@ -306,11 +397,8 @@ impl PostgresStorage {
             .bind(&control_receipt.receipt_template)
             .bind(view.revision)
             .bind(delta.projection.now)
-            .bind(&claim.identity.scope.organization_id)
-            .bind(&claim.identity.scope.project_id)
-            .bind(&claim.identity.scope.environment)
-            .bind(claim.identity.execution.execution_id.as_str())
-            .bind(claim.identity.execution.run_id.as_str())
+            .bind_scope(&claim.identity.scope)
+            .bind_execution(&claim.identity.execution)
             .bind(&claim.identity.command_id)
             .bind(&claim.fingerprint)
             .bind(&claim.owner_id)
@@ -346,12 +434,9 @@ impl PostgresStorage {
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
                  ON CONFLICT DO NOTHING",
             )
-            .bind(&receipt.scope.organization_id)
-            .bind(&receipt.scope.project_id)
-            .bind(&receipt.scope.environment)
+            .bind_scope(&receipt.scope)
             .bind(&receipt.migration_id)
-            .bind(receipt.execution.execution_id.as_str())
-            .bind(receipt.execution.run_id.as_str())
+            .bind_execution(&receipt.execution)
             .bind(&receipt.command_id)
             .bind(&record.fingerprint)
             .bind(Json(record))
@@ -391,8 +476,7 @@ impl PostgresStorage {
                     (SELECT event_json FROM flektor_execution_events
                      WHERE execution_id = $1 AND run_id = $2 AND transition_id = $3) AS event_json",
         )
-        .bind(delta.execution.execution_id.as_str())
-        .bind(delta.execution.run_id.as_str())
+        .bind_execution(&delta.execution)
         .bind(&delta.transition_id)
         .fetch_one(connection)
         .await
@@ -431,8 +515,7 @@ impl PostgresStorage {
         .bind(view.status.as_str())
         .bind(view.finished_at)
         .bind(event.at)
-        .bind(event.execution.execution_id.as_str())
-        .bind(event.execution.run_id.as_str())
+        .bind_execution(&event.execution)
         .bind(delta.expected_revision)
         .bind(i64::try_from(event.sequence).map_err(|_| CoreError::ExecutionConflict)?)
         .bind(&event.transition_id)
@@ -454,8 +537,7 @@ impl PostgresStorage {
              (execution_id, run_id, sequence, transition_id, revision, event_json, created_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7)",
         )
-        .bind(event.execution.execution_id.as_str())
-        .bind(event.execution.run_id.as_str())
+        .bind_execution(&event.execution)
         .bind(i64::try_from(event.sequence).map_err(|_| CoreError::ExecutionConflict)?)
         .bind(&event.transition_id)
         .bind(event.revision)
@@ -478,11 +560,8 @@ impl PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 FOR SHARE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(parent.execution_id.as_str())
-        .bind(parent.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(parent)
         .fetch_optional(connection)
         .await
         .map_err(Self::core_sqlx)?
@@ -527,8 +606,7 @@ impl PostgresStorage {
                  VALUES ($1, $2, $3, $4)
                  ON CONFLICT (execution_id, run_id, transition_id) DO NOTHING",
             )
-            .bind(release.execution.execution_id.as_str())
-            .bind(release.execution.run_id.as_str())
+            .bind_execution(&release.execution)
             .bind(&release.transition_id)
             .bind(created_at)
             .execute(&mut *connection)
@@ -548,8 +626,7 @@ impl PostgresStorage {
             "SELECT MIN(sequence) FROM flektor_execution_events
              WHERE execution_id = $1 AND run_id = $2",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .fetch_one(&self.pool)
         .await
         .map_err(Self::core_sqlx)?
@@ -576,8 +653,7 @@ impl PostgresStorage {
                  WHERE execution_id = $1 AND run_id = $2 AND sequence > $3
                  ORDER BY sequence LIMIT $4",
             )
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
+            .bind_execution(execution)
             .bind(after_sequence)
             .bind(limit)
             .fetch(&self.pool);
@@ -590,8 +666,7 @@ impl PostgresStorage {
                 "SELECT definition_json FROM flektor_executions
                  WHERE execution_id = $1 AND run_id = $2",
             )
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
+            .bind_execution(execution)
             .fetch_optional(&self.pool)
             .await
             .map_err(Self::core_sqlx)?
@@ -618,8 +693,7 @@ impl PostgresStorage {
              DO UPDATE SET next_fence = flektor_execution_fence_counters.next_fence + 1
              RETURNING next_fence - 1",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .fetch_one(connection)
         .await
         .map_err(Self::core_sqlx)?;
@@ -676,11 +750,8 @@ impl PostgresStorage {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND execution_id = $4 AND run_id = $5 AND command_id = $6",
             )
-            .bind(&claim.identity.scope.organization_id)
-            .bind(&claim.identity.scope.project_id)
-            .bind(&claim.identity.scope.environment)
-            .bind(claim.identity.execution.execution_id.as_str())
-            .bind(claim.identity.execution.run_id.as_str())
+            .bind_scope(&claim.identity.scope)
+            .bind_execution(&claim.identity.execution)
             .bind(&claim.identity.command_id)
             .fetch_optional(&mut *connection)
             .await
@@ -809,9 +880,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND definition_id = $4 AND tag = $5",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(&registration.definition_id)
             .bind(tag)
             .fetch_optional(&mut *transaction)
@@ -827,9 +896,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND definition_id = $4 AND version = $5 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&registration.definition_id)
         .bind(&version)
         .fetch_optional(&mut *transaction)
@@ -852,9 +919,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                      DO NOTHING
                      RETURNING tag",
                 )
-                .bind(&scope.organization_id)
-                .bind(&scope.project_id)
-                .bind(&scope.environment)
+                .bind_scope(scope)
                 .bind(&registration.definition_id)
                 .bind(tag)
                 .bind(&version)
@@ -883,9 +948,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
               version_major, version_minor, version_patch, record_json)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&registration.definition_id)
         .bind(&version)
         .bind(i64::try_from(registration.version.major).map_err(|_| CoreError::ExecutionConflict)?)
@@ -903,9 +966,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                  (organization_id, project_id, environment, definition_id, tag, version)
                  VALUES ($1, $2, $3, $4, $5, $6)",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(&registration.definition_id)
             .bind(tag)
             .bind(&version)
@@ -932,14 +993,8 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
             "SELECT record_json FROM flektor_workflow_registry
              WHERE organization_id = ",
         );
-        query
-            .push_bind(&scope.organization_id)
-            .push(" AND project_id = ")
-            .push_bind(&scope.project_id)
-            .push(" AND environment = ")
-            .push_bind(&scope.environment)
-            .push(" AND definition_id = ")
-            .push_bind(definition_id);
+        push_scope(&mut query, scope);
+        query.push(" AND definition_id = ").push_bind(definition_id);
         match selector {
             VersionSelector::Version(version) => {
                 query.push(" AND version = ").push_bind(version.to_string());
@@ -999,9 +1054,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                    AND definition_id = $4 AND version = $5
              )",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(definition_id)
         .bind(&version)
         .fetch_one(&self.pool)
@@ -1052,9 +1105,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND definition_id = $4 AND tag = $5",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&mutation.workflow_id)
         .bind(&mutation.tag)
         .fetch_optional(&mut *transaction)
@@ -1063,41 +1114,27 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
         if previous != expected {
             return Err(CoreError::WorkflowRegistrationConflict);
         }
-        let target_exists = sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS (
-                 SELECT 1 FROM flektor_workflow_registry
-                 WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-                   AND definition_id = $4 AND version = $5
-             )",
+        let target_exists = Self::registry_row_exists(
+            &mut transaction,
+            WORKFLOW_VERSION_EXISTS,
+            scope,
+            &mutation.workflow_id,
+            &target,
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(&mutation.workflow_id)
-        .bind(&target)
-        .fetch_one(&mut *transaction)
-        .await
-        .map_err(Self::core_sqlx)?;
+        .await?;
         if !target_exists {
             return Err(CoreError::CommandNotFound {
                 identifier: "workflow version".into(),
             });
         }
-        let disabled = sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS (
-                 SELECT 1 FROM flektor_workflow_registry_version_lifecycle
-                 WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-                   AND definition_id = $4 AND version = $5
-             )",
+        let disabled = Self::registry_row_exists(
+            &mut transaction,
+            WORKFLOW_VERSION_DISABLED,
+            scope,
+            &mutation.workflow_id,
+            &target,
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(&mutation.workflow_id)
-        .bind(&target)
-        .fetch_one(&mut *transaction)
-        .await
-        .map_err(Self::core_sqlx)?;
+        .await?;
         if disabled {
             return Err(CoreError::WorkflowVersionDisabled {
                 workflow_id: mutation.workflow_id,
@@ -1124,9 +1161,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
              ON CONFLICT (organization_id, project_id, environment, definition_id, tag)
              DO UPDATE SET version = EXCLUDED.version",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&mutation.workflow_id)
         .bind(&mutation.tag)
         .bind(&target)
@@ -1139,9 +1174,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
               previous_version, current_version, actor, reason, changed_at, command_id)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&mutation.workflow_id)
         .bind(&mutation.tag)
         .bind(revision)
@@ -1164,9 +1197,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                    ORDER BY revision DESC LIMIT $6
                )",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&mutation.workflow_id)
         .bind(&mutation.tag)
         .bind(i64::try_from(MAX_WORKFLOW_TAG_HISTORY).unwrap_or(i64::MAX))
@@ -1216,21 +1247,14 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                 actual: u64::try_from(actual_revision).unwrap_or_default(),
             });
         }
-        let version_exists = sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS (
-                 SELECT 1 FROM flektor_workflow_registry
-                 WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-                   AND definition_id = $4 AND version = $5
-             )",
+        let version_exists = Self::registry_row_exists(
+            &mut transaction,
+            WORKFLOW_VERSION_EXISTS,
+            scope,
+            &mutation.workflow_id,
+            &version,
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(&mutation.workflow_id)
-        .bind(&version)
-        .fetch_one(&mut *transaction)
-        .await
-        .map_err(Self::core_sqlx)?;
+        .await?;
         if !version_exists {
             return Err(CoreError::CommandNotFound {
                 identifier: "workflow version".into(),
@@ -1242,9 +1266,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND definition_id = $4 AND version = $5",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&mutation.workflow_id)
         .bind(&version)
         .fetch_optional(&mut *transaction)
@@ -1275,9 +1297,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                        AND definition_id = $4 AND version = $5
                  )",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(&mutation.workflow_id)
             .bind(&version)
             .fetch_one(&mut *transaction)
@@ -1301,9 +1321,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                                disabled_actor = EXCLUDED.disabled_actor,
                                disabled_at = EXCLUDED.disabled_at",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(&mutation.workflow_id)
             .bind(&version)
             .bind(&mutation.context.reason)
@@ -1323,9 +1341,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND definition_id = $4 AND version = $5",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(&mutation.workflow_id)
             .bind(&version)
             .execute(&mut *transaction)
@@ -1361,9 +1377,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
              ) history
              ORDER BY revision ASC",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(workflow_id)
         .bind(tag)
         .bind(i64::try_from(MAX_WORKFLOW_TAG_HISTORY).unwrap_or(i64::MAX))
@@ -1427,9 +1441,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                    AND definition_id = $4
              )",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&query.workflow_id)
         .fetch_one(&self.pool)
         .await
@@ -1548,9 +1560,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND definition_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&query.workflow_id)
         .fetch_optional(&self.pool)
         .await
@@ -1607,11 +1617,8 @@ impl ExecutionControlReceiptStore for PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND command_id = $6",
         )
-        .bind(&identity.scope.organization_id)
-        .bind(&identity.scope.project_id)
-        .bind(&identity.scope.environment)
-        .bind(identity.execution.execution_id.as_str())
-        .bind(identity.execution.run_id.as_str())
+        .bind_scope(&identity.scope)
+        .bind_execution(&identity.execution)
         .bind(&identity.command_id)
         .fetch_optional(&self.pool)
         .await
@@ -1665,11 +1672,8 @@ impl ExecutionControlReceiptStore for PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND command_id = $6 FOR UPDATE",
         )
-        .bind(&identity.scope.organization_id)
-        .bind(&identity.scope.project_id)
-        .bind(&identity.scope.environment)
-        .bind(identity.execution.execution_id.as_str())
-        .bind(identity.execution.run_id.as_str())
+        .bind_scope(&identity.scope)
+        .bind_execution(&identity.execution)
         .bind(&identity.command_id)
         .fetch_optional(&mut *tx)
         .await
@@ -1715,11 +1719,8 @@ impl ExecutionControlReceiptStore for PostgresStorage {
                     .bind(&request.owner_id)
                     .bind(fence)
                     .bind(expires_at)
-                    .bind(&identity.scope.organization_id)
-                    .bind(&identity.scope.project_id)
-                    .bind(&identity.scope.environment)
-                    .bind(identity.execution.execution_id.as_str())
-                    .bind(identity.execution.run_id.as_str())
+                    .bind_scope(&identity.scope)
+                    .bind_execution(&identity.execution)
                     .bind(&identity.command_id)
                     .execute(&mut *tx)
                     .await
@@ -1742,11 +1743,8 @@ impl ExecutionControlReceiptStore for PostgresStorage {
                   fingerprint, owner_id, fence, expires_at)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1, $9)",
             )
-            .bind(&identity.scope.organization_id)
-            .bind(&identity.scope.project_id)
-            .bind(&identity.scope.environment)
-            .bind(identity.execution.execution_id.as_str())
-            .bind(identity.execution.run_id.as_str())
+            .bind_scope(&identity.scope)
+            .bind_execution(&identity.execution)
             .bind(&identity.command_id)
             .bind(&request.fingerprint)
             .bind(&request.owner_id)
@@ -1794,11 +1792,8 @@ impl ExecutionControlReceiptStore for PostgresStorage {
                AND expires_at > $11 AND receipt IS NULL",
         )
         .bind(expires_at)
-        .bind(&identity.scope.organization_id)
-        .bind(&identity.scope.project_id)
-        .bind(&identity.scope.environment)
-        .bind(identity.execution.execution_id.as_str())
-        .bind(identity.execution.run_id.as_str())
+        .bind_scope(&identity.scope)
+        .bind_execution(&identity.execution)
         .bind(&identity.command_id)
         .bind(&claim.fingerprint)
         .bind(&claim.owner_id)
@@ -1837,11 +1832,8 @@ impl ExecutionControlReceiptStore for PostgresStorage {
                AND expires_at > clock_timestamp() AND receipt IS NULL",
         )
         .bind(receipt)
-        .bind(&identity.scope.organization_id)
-        .bind(&identity.scope.project_id)
-        .bind(&identity.scope.environment)
-        .bind(identity.execution.execution_id.as_str())
-        .bind(identity.execution.run_id.as_str())
+        .bind_scope(&identity.scope)
+        .bind_execution(&identity.execution)
         .bind(&identity.command_id)
         .bind(&claim.fingerprint)
         .bind(&claim.owner_id)
@@ -1868,11 +1860,8 @@ impl ExecutionControlReceiptStore for PostgresStorage {
                AND execution_id = $4 AND run_id = $5 AND command_id = $6
                AND fingerprint = $7 AND owner_id = $8 AND fence = $9 AND receipt IS NULL",
         )
-        .bind(&identity.scope.organization_id)
-        .bind(&identity.scope.project_id)
-        .bind(&identity.scope.environment)
-        .bind(identity.execution.execution_id.as_str())
-        .bind(identity.execution.run_id.as_str())
+        .bind_scope(&identity.scope)
+        .bind_execution(&identity.execution)
         .bind(&identity.command_id)
         .bind(&claim.fingerprint)
         .bind(&claim.owner_id)
@@ -1923,8 +1912,7 @@ impl ExecutionJournalStore for PostgresStorage {
             "SELECT revision = $3 FROM flektor_executions
              WHERE execution_id = $1 AND run_id = $2",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .bind(revision)
         .fetch_optional(&self.pool)
         .await
@@ -1964,9 +1952,7 @@ impl ExecutionJournalStore for PostgresStorage {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND idempotency_key = $4 FOR UPDATE",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(key)
             .fetch_optional(&mut *tx)
             .await
@@ -2054,11 +2040,8 @@ impl ExecutionJournalStore for PostgresStorage {
               parent_execution_id, parent_run_id, workflow_call_child)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_execution(&execution)
+        .bind_scope(scope)
         .bind(&request.view.metadata.workflow_id)
         .bind(request.view.status.as_str())
         .bind(request.view.revision)
@@ -2112,13 +2095,10 @@ impl ExecutionJournalStore for PostgresStorage {
                   execution_id, run_id, expires_at)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(key)
             .bind(request.fingerprint.as_ref().map(ToString::to_string))
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
+            .bind_execution(&execution)
             .bind(request.idempotency_expires_at)
             .execute(&mut *tx)
             .await
@@ -2249,32 +2229,13 @@ impl ExecutionJournalStore for PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND command_id = $6",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(execution)
         .bind(command_id)
         .fetch_optional(&self.pool)
         .await
         .map_err(Self::core_sqlx)?;
-        row.map(|row| {
-            let fingerprint = row
-                .try_get::<String, _>("fingerprint")
-                .map_err(Self::core_sqlx)?;
-            let record = row
-                .try_get::<Json<MigrationReceiptRecord>, _>("receipt_json")
-                .map_err(Self::core_sqlx)?
-                .0;
-            if record.fingerprint != fingerprint {
-                return Err(CoreError::Store {
-                    reason: "migration receipt fingerprint mismatch".into(),
-                });
-            }
-            record.validate()?;
-            Ok(record)
-        })
-        .transpose()
+        row.as_ref().map(Self::migration_receipt).transpose()
     }
 
     async fn get_migration_receipt(
@@ -2287,30 +2248,12 @@ impl ExecutionJournalStore for PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND migration_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(migration_id)
         .fetch_optional(&self.pool)
         .await
         .map_err(Self::core_sqlx)?;
-        row.map(|row| {
-            let fingerprint = row
-                .try_get::<String, _>("fingerprint")
-                .map_err(Self::core_sqlx)?;
-            let record = row
-                .try_get::<Json<MigrationReceiptRecord>, _>("receipt_json")
-                .map_err(Self::core_sqlx)?
-                .0;
-            if record.fingerprint != fingerprint {
-                return Err(CoreError::Store {
-                    reason: "migration receipt fingerprint mismatch".into(),
-                });
-            }
-            record.validate()?;
-            Ok(record)
-        })
-        .transpose()
+        row.as_ref().map(Self::migration_receipt).transpose()
     }
 
     async fn last_successful_execution(
@@ -2404,12 +2347,8 @@ impl ExecutionJournalStore for PostgresStorage {
             "SELECT view_json, definition_json FROM flektor_executions
              WHERE organization_id = ",
         );
-        query
-            .push_bind(&scope.organization_id)
-            .push(" AND project_id = ")
-            .push_bind(&scope.project_id)
-            .push(" AND environment = ")
-            .push_bind(&scope.environment);
+        push_scope(&mut query, scope);
+
         if let Some(workflow_id) = workflow_id {
             query.push(" AND workflow_id = ").push_bind(workflow_id);
         }
@@ -2427,18 +2366,7 @@ impl ExecutionJournalStore for PostgresStorage {
             .fetch_all(&self.pool)
             .await
             .map_err(Self::core_sqlx)?;
-        let mut views = Vec::with_capacity(rows.len());
-        for row in rows {
-            let restored = self.restore_row(&row);
-            match restored {
-                Ok(view) => views.push(view),
-                Err(CoreError::StorageFailure(StorageFailureKind::Permanent)) => {
-                    Metrics::execution_snapshot_corrupt();
-                }
-                Err(error) => return Err(error),
-            }
-        }
-        Ok(views)
+        self.restore_valid_rows(&rows)
     }
 
     async fn list_workflow_call_child_page(
@@ -2462,12 +2390,8 @@ impl ExecutionJournalStore for PostgresStorage {
             "SELECT execution_id, run_id, view_json, definition_json
              FROM flektor_executions WHERE organization_id = ",
         );
+        push_scope(&mut query, scope);
         query
-            .push_bind(&scope.organization_id)
-            .push(" AND project_id = ")
-            .push_bind(&scope.project_id)
-            .push(" AND environment = ")
-            .push_bind(&scope.environment)
             .push(" AND parent_execution_id = ")
             .push_bind(parent.execution_id.as_str())
             .push(" AND parent_run_id = ")
@@ -2480,45 +2404,7 @@ impl ExecutionJournalStore for PostgresStorage {
                 "compensating".to_owned(),
             ])
             .push(")");
-        if let Some(after) = after {
-            query
-                .push(" AND (execution_id, run_id) > (")
-                .push_bind(&after.execution_id)
-                .push(", ")
-                .push_bind(&after.run_id)
-                .push(")");
-        }
-        query
-            .push(" ORDER BY execution_id ASC, run_id ASC LIMIT ")
-            .push_bind(
-                i64::try_from(limit.saturating_add(1)).map_err(|_| CoreError::ExecutionConflict)?,
-            );
-        let rows = query
-            .build()
-            .fetch_all(&self.pool)
-            .await
-            .map_err(Self::core_sqlx)?;
-        let has_more = rows.len() > limit;
-        let next_cursor = if has_more {
-            Some(Self::execution_scan_cursor(&rows[limit - 1])?)
-        } else {
-            None
-        };
-        let mut executions = Vec::with_capacity(limit.min(rows.len()));
-        for row in rows.into_iter().take(limit) {
-            let restored = self.restore_row(&row);
-            match restored {
-                Ok(view) => executions.push(view),
-                Err(CoreError::StorageFailure(StorageFailureKind::Permanent)) => {
-                    Metrics::execution_snapshot_corrupt();
-                }
-                Err(error) => return Err(error),
-            }
-        }
-        Ok(ExecutionScanPage {
-            executions,
-            next_cursor,
-        })
+        self.fetch_scan_page(query, after, limit).await
     }
 
     async fn list_execution_scan_page(
@@ -2540,51 +2426,9 @@ impl ExecutionJournalStore for PostgresStorage {
             "SELECT execution_id, run_id, view_json, definition_json
              FROM flektor_executions WHERE organization_id = ",
         );
-        query
-            .push_bind(&scope.organization_id)
-            .push(" AND project_id = ")
-            .push_bind(&scope.project_id)
-            .push(" AND environment = ")
-            .push_bind(&scope.environment);
-        if let Some(after) = after {
-            query
-                .push(" AND (execution_id, run_id) > (")
-                .push_bind(&after.execution_id)
-                .push(", ")
-                .push_bind(&after.run_id)
-                .push(")");
-        }
-        query
-            .push(" ORDER BY execution_id ASC, run_id ASC LIMIT ")
-            .push_bind(
-                i64::try_from(limit.saturating_add(1)).map_err(|_| CoreError::ExecutionConflict)?,
-            );
-        let rows = query
-            .build()
-            .fetch_all(&self.pool)
-            .await
-            .map_err(Self::core_sqlx)?;
-        let has_more = rows.len() > limit;
-        let next_cursor = if has_more {
-            Some(Self::execution_scan_cursor(&rows[limit - 1])?)
-        } else {
-            None
-        };
-        let mut executions = Vec::with_capacity(limit.min(rows.len()));
-        for row in rows.into_iter().take(limit) {
-            let restored = self.restore_row(&row);
-            match restored {
-                Ok(view) => executions.push(view),
-                Err(CoreError::StorageFailure(StorageFailureKind::Permanent)) => {
-                    Metrics::execution_snapshot_corrupt();
-                }
-                Err(error) => return Err(error),
-            }
-        }
-        Ok(ExecutionScanPage {
-            executions,
-            next_cursor,
-        })
+        push_scope(&mut query, scope);
+
+        self.fetch_scan_page(query, after, limit).await
     }
 }
 
@@ -2609,11 +2453,8 @@ impl ExecutionClaimsAndGatesStore for PostgresStorage {
                           invocation_id, connector) DO NOTHING
              RETURNING claim_id",
         )
-        .bind(&identity.scope.organization_id)
-        .bind(&identity.scope.project_id)
-        .bind(&identity.scope.environment)
-        .bind(identity.execution.execution_id.as_str())
-        .bind(identity.execution.run_id.as_str())
+        .bind_scope(&identity.scope)
+        .bind_execution(&identity.execution)
         .bind(&request.invocation_id)
         .bind(&request.connector)
         .bind(&request.fingerprint)
@@ -2632,11 +2473,8 @@ impl ExecutionClaimsAndGatesStore for PostgresStorage {
                    AND execution_id = $4 AND run_id = $5 AND invocation_id = $6 AND connector = $7
                  FOR UPDATE",
             )
-            .bind(&identity.scope.organization_id)
-            .bind(&identity.scope.project_id)
-            .bind(&identity.scope.environment)
-            .bind(identity.execution.execution_id.as_str())
-            .bind(identity.execution.run_id.as_str())
+            .bind_scope(&identity.scope)
+            .bind_execution(&identity.execution)
             .bind(&request.invocation_id)
             .bind(&request.connector)
             .fetch_one(&mut *transaction)
@@ -2699,11 +2537,8 @@ impl ExecutionClaimsAndGatesStore for PostgresStorage {
         )
         .bind(receipt)
         .bind(claim.claim_id)
-        .bind(&identity.scope.organization_id)
-        .bind(&identity.scope.project_id)
-        .bind(&identity.scope.environment)
-        .bind(identity.execution.execution_id.as_str())
-        .bind(identity.execution.run_id.as_str())
+        .bind_scope(&identity.scope)
+        .bind_execution(&identity.execution)
         .bind(&claim.request.invocation_id)
         .bind(&claim.request.connector)
         .bind(&claim.request.fingerprint)
@@ -2734,11 +2569,8 @@ impl ExecutionClaimsAndGatesStore for PostgresStorage {
                AND fingerprint = $9 AND status = 'claimed'",
         )
         .bind(claim.claim_id)
-        .bind(&identity.scope.organization_id)
-        .bind(&identity.scope.project_id)
-        .bind(&identity.scope.environment)
-        .bind(identity.execution.execution_id.as_str())
-        .bind(identity.execution.run_id.as_str())
+        .bind_scope(&identity.scope)
+        .bind_execution(&identity.execution)
         .bind(&claim.request.invocation_id)
         .bind(&claim.request.connector)
         .bind(&claim.request.fingerprint)
@@ -2766,8 +2598,7 @@ impl ExecutionClaimsAndGatesStore for PostgresStorage {
             "SELECT expires_at FROM flektor_node_claims
              WHERE execution_id = $1 AND run_id = $2 AND invocation_id = $3 FOR UPDATE",
         )
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
+        .bind_execution(&request.execution)
         .bind(&request.invocation_id)
         .fetch_optional(&mut *tx)
         .await
@@ -2791,8 +2622,7 @@ impl ExecutionClaimsAndGatesStore for PostgresStorage {
               engine_epoch = EXCLUDED.engine_epoch, fencing_token = EXCLUDED.fencing_token,
               expires_at = EXCLUDED.expires_at",
         )
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
+        .bind_execution(&request.execution)
         .bind(&request.invocation_id)
         .bind(&request.node)
         .bind(request.generation)
@@ -2836,8 +2666,7 @@ impl ExecutionClaimsAndGatesStore for PostgresStorage {
              RETURNING node, generation",
         )
         .bind(expires_at)
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
+        .bind_execution(&request.execution)
         .bind(&request.invocation_id)
         .bind(&request.owner_id)
         .bind(&request.engine_instance_id)
@@ -2874,8 +2703,7 @@ impl ExecutionClaimsAndGatesStore for PostgresStorage {
                AND owner_id = $4 AND engine_instance_id IS NOT DISTINCT FROM $5
                AND engine_epoch IS NOT DISTINCT FROM $6 AND fencing_token = $7",
         )
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
+        .bind_execution(&request.execution)
         .bind(&request.invocation_id)
         .bind(&request.owner_id)
         .bind(&request.engine_instance_id)
@@ -2900,8 +2728,7 @@ impl ExecutionClaimsAndGatesStore for PostgresStorage {
              WHERE execution_id = $1 AND run_id = $2 AND expires_at > $3
              ORDER BY expires_at, invocation_id",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .bind(now)
         .fetch_all(&self.pool)
         .await
@@ -3045,8 +2872,7 @@ impl ExecutionFlowControlStore for PostgresStorage {
                  leased_until = NULL, last_error = NULL
              WHERE execution_id = $1 AND run_id = $2 AND transition_id = $3",
         )
-        .bind(release.execution.execution_id.as_str())
-        .bind(release.execution.run_id.as_str())
+        .bind_execution(&release.execution)
         .bind(&release.transition_id)
         .execute(&self.pool)
         .await
@@ -3071,8 +2897,7 @@ impl ExecutionFlowControlStore for PostgresStorage {
              WHERE execution_id = $1 AND run_id = $2 AND transition_id = $3
                AND acknowledged_at IS NULL",
         )
-        .bind(release.execution.execution_id.as_str())
-        .bind(release.execution.run_id.as_str())
+        .bind_execution(&release.execution)
         .bind(&release.transition_id)
         .bind(bounded_error)
         .execute(&self.pool)
@@ -3180,8 +3005,7 @@ impl ExecutionRetentionStore for PostgresStorage {
             "DELETE FROM flektor_execution_events
              WHERE execution_id = $1 AND run_id = $2 AND sequence < $3",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .bind(below)
         .execute(&self.pool)
         .await
@@ -3222,11 +3046,8 @@ impl ExecutionRetentionStore for PostgresStorage {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND state IN ('archived', 'purged'))",
         )
-        .bind(&context.execution.scope.organization_id)
-        .bind(&context.execution.scope.project_id)
-        .bind(&context.execution.scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(&context.execution.scope)
+        .bind_execution(execution)
         .fetch_one(&mut *tx)
         .await
         .map_err(Self::core_sqlx)?;
@@ -3264,8 +3085,7 @@ impl ExecutionRetentionStore for PostgresStorage {
             "SELECT COUNT(*) FROM flektor_internal_job_outbox
              WHERE execution_id = $1 AND run_id = $2 AND acknowledged_at IS NULL",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .fetch_one(&mut *tx)
         .await
         .map_err(Self::core_sqlx)?;
@@ -3273,8 +3093,7 @@ impl ExecutionRetentionStore for PostgresStorage {
             "SELECT COUNT(*) FROM flektor_flow_control_releases
              WHERE execution_id = $1 AND run_id = $2 AND acknowledged_at IS NULL",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .fetch_one(&mut *tx)
         .await
         .map_err(Self::core_sqlx)?;
@@ -3302,8 +3121,7 @@ impl ExecutionRetentionStore for PostgresStorage {
         let journal_events_removed = sqlx::query(
             "DELETE FROM flektor_execution_events WHERE execution_id = $1 AND run_id = $2",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .execute(&mut *tx)
         .await
         .map_err(Self::core_sqlx)?
@@ -3314,8 +3132,7 @@ impl ExecutionRetentionStore for PostgresStorage {
                     "DELETE FROM flektor_external_execution_journal
                  WHERE execution_id = $1 AND run_id = $2",
                 )
-                .bind(execution.execution_id.as_str())
-                .bind(execution.run_id.as_str())
+                .bind_execution(execution)
                 .execute(&mut *tx)
                 .await
                 .map_err(Self::core_sqlx)?
@@ -3342,8 +3159,7 @@ impl ExecutionRetentionStore for PostgresStorage {
                  WHERE execution_id = $2 AND run_id = $3",
             )
             .bind(Json(&view))
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
+            .bind_execution(execution)
             .execute(&mut *tx)
             .await
             .map_err(Self::core_sqlx)?;
@@ -3352,8 +3168,7 @@ impl ExecutionRetentionStore for PostgresStorage {
                 "DELETE FROM flektor_scoped_control_receipts
                  WHERE execution_id = $1 AND run_id = $2",
             )
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
+            .bind_execution(execution)
             .execute(&mut *tx)
             .await
             .map_err(Self::core_sqlx)?
@@ -3362,8 +3177,7 @@ impl ExecutionRetentionStore for PostgresStorage {
                 "DELETE FROM flektor_migration_receipts
                  WHERE execution_id = $1 AND run_id = $2",
             )
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
+            .bind_execution(execution)
             .execute(&mut *tx)
             .await
             .map_err(Self::core_sqlx)?
@@ -3375,8 +3189,7 @@ impl ExecutionRetentionStore for PostgresStorage {
                     reason: "receipt count overflow".into(),
                 })?;
             sqlx::query("DELETE FROM flektor_executions WHERE execution_id = $1 AND run_id = $2")
-                .bind(execution.execution_id.as_str())
-                .bind(execution.run_id.as_str())
+                .bind_execution(execution)
                 .execute(&mut *tx)
                 .await
                 .map_err(Self::core_sqlx)?;

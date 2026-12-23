@@ -9,6 +9,9 @@ mod provider;
 #[cfg(any(feature = "sql-postgres", feature = "sql-mysql"))]
 pub(crate) mod router;
 
+#[cfg(any(feature = "sql-postgres", feature = "sql-mysql"))]
+pub(crate) mod engine;
+
 #[cfg(feature = "sql-postgres")]
 pub(crate) mod postgres;
 
@@ -19,10 +22,16 @@ pub(crate) mod mysql;
 pub use router::SqlCapabilityRouter;
 
 #[cfg(feature = "sql-postgres")]
-pub use postgres::{PostgresSqlProvider, SqlBinding, SqlPostgresSettings};
+pub use engine::{SqlBinding, SqlSettings as SqlPostgresSettings};
+
+#[cfg(feature = "sql-postgres")]
+pub use postgres::PostgresSqlProvider;
 
 #[cfg(feature = "sql-mysql")]
-pub use mysql::{MySqlProvider, SqlBinding as MySqlBinding, SqlMysqlSettings};
+pub use engine::{SqlBinding as MySqlBinding, SqlSettings as SqlMysqlSettings};
+
+#[cfg(feature = "sql-mysql")]
+pub use mysql::MySqlProvider;
 
 pub use config::{
     DatabaseConfig, DatabaseLimits, DatabaseOperation, SqlDriver, SqlParameter, SqlResultConfig,

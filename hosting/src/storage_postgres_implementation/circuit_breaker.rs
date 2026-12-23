@@ -4,6 +4,7 @@ use flektor_contracts::ports::CircuitBreakerDecisionStore;
 use sqlx::Row;
 
 use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 const MAX_INVOCATION_ID_BYTES: usize = 256;
 
@@ -37,8 +38,7 @@ impl CircuitBreakerDecisionStore for PostgresStorage {
                  ON CONFLICT (execution_id, run_id, invocation_id) DO NOTHING
                  RETURNING allowed",
             )
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
+            .bind_execution(execution)
             .bind(invocation_id)
             .bind(fingerprint)
             .bind(proposed)
@@ -54,8 +54,7 @@ impl CircuitBreakerDecisionStore for PostgresStorage {
                 "SELECT fingerprint, allowed FROM flektor_circuit_breaker_admissions
                  WHERE execution_id = $1 AND run_id = $2 AND invocation_id = $3",
             )
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
+            .bind_execution(execution)
             .bind(invocation_id)
             .fetch_optional(&mut *transaction)
             .await
@@ -79,8 +78,7 @@ impl CircuitBreakerDecisionStore for PostgresStorage {
             "SELECT fingerprint, allowed FROM flektor_circuit_breaker_admissions
              WHERE execution_id = $1 AND run_id = $2 AND invocation_id = $3",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .bind(invocation_id)
         .fetch_optional(&self.pool)
         .await

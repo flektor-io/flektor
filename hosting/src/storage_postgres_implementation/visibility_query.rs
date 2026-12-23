@@ -16,6 +16,7 @@ use sha2::{Digest, Sha256};
 use sqlx::{Postgres, QueryBuilder, Row, types::Json};
 
 use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 type HmacSha256 = Hmac<Sha256>;
 const CURSOR_LIFETIME: Duration = Duration::minutes(15);
@@ -121,9 +122,7 @@ impl PostgresVisibilityQuery {
              FROM flektor_visibility_scopes AS scopes
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_optional(self.storage.pool())
         .await
         .map_err(|_| VisibilityQueryError::Storage)?

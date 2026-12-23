@@ -16,6 +16,7 @@ use serde_json::Value;
 use sqlx::{PgConnection, Postgres, QueryBuilder, Row, types::Json};
 
 use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 pub const MAX_POSTGRES_HUMAN_TASKS: usize = 4_096;
 
@@ -99,11 +100,8 @@ impl PostgresHumanTaskStore {
         .bind(task.deadline_at)
         .bind(task_json)
         .bind(updated_at)
-        .bind(&context.execution.scope.organization_id)
-        .bind(&context.execution.scope.project_id)
-        .bind(&context.execution.scope.environment)
-        .bind(task.execution.execution_id.as_str())
-        .bind(task.execution.run_id.as_str())
+        .bind_scope(&context.execution.scope)
+        .bind_execution(&task.execution)
         .bind(&task.task_id)
         .execute(connection)
         .await
@@ -162,11 +160,8 @@ impl HumanTaskPort for PostgresHumanTaskStore {
                AND execution_id = $4 AND run_id = $5
              FOR UPDATE",
         )
-        .bind(&context.execution.scope.organization_id)
-        .bind(&context.execution.scope.project_id)
-        .bind(&context.execution.scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(&context.execution.scope)
+        .bind_execution(&execution)
         .fetch_optional(&mut *tx)
         .await
         .map_err(PostgresStorage::core_sqlx)?;
@@ -184,11 +179,8 @@ impl HumanTaskPort for PostgresHumanTaskStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND state = 'awaiting'",
         )
-        .bind(&context.execution.scope.organization_id)
-        .bind(&context.execution.scope.project_id)
-        .bind(&context.execution.scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(&context.execution.scope)
+        .bind_execution(&execution)
         .fetch_one(&mut *tx)
         .await
         .map_err(PostgresStorage::core_sqlx)?;
@@ -210,11 +202,8 @@ impl HumanTaskPort for PostgresHumanTaskStore {
               state, assignee_json, created_at, deadline_at, task_json, updated_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $10)",
         )
-        .bind(&context.execution.scope.organization_id)
-        .bind(&context.execution.scope.project_id)
-        .bind(&context.execution.scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(&context.execution.scope)
+        .bind_execution(&execution)
         .bind(&task.task_id)
         .bind(&task.node_id)
         .bind(task.state.as_str())
@@ -318,11 +307,8 @@ impl HumanTaskPort for PostgresHumanTaskStore {
                AND execution_id = $4 AND run_id = $5
              ORDER BY task_id LIMIT $6",
         )
-        .bind(&context.execution.scope.organization_id)
-        .bind(&context.execution.scope.project_id)
-        .bind(&context.execution.scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(&context.execution.scope)
+        .bind_execution(execution)
         .bind(i64::try_from(MAX_POSTGRES_HUMAN_TASKS + 1).unwrap_or(i64::MAX))
         .fetch_all(&self.storage.pool)
         .await
