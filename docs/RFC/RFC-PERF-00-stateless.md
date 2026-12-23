@@ -90,8 +90,8 @@ A microbenchmark alone cannot establish a public Host improvement.
 - [PERF-01](RFC-PERF-01-registered-start.md): registered graph start now moves the registration
   and document through the Host and Runtime paths; Host latency comparison remains unmeasured.
 - [PERF-04](RFC-PERF-04-readiness.md): sparse frontier allocation and within-call `Any` branch
-  reuse are implemented and covered by Core tests; persistent join counters and readiness timing
-  remain open.
+  reuse are implemented and covered by Core tests; persistent join counters were measured and not
+  adopted.
 - [PERF-06](RFC-PERF-06-timer-selection.md): small due batches use bounded selection heaps;
   differential and candidate-count tests pass, while before/after latency remains unmeasured.
 - [PERF-07](RFC-PERF-07-terminal-delivery.md): audited output reuse and retention indexes are

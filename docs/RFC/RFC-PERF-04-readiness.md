@@ -1,6 +1,6 @@
 # RFC PERF-04 · Make sparse readiness and large joins cheaper
 
-**Partial · Core planner · Sparse frontier implemented; persistent join work remains**
+**Implemented · Core planner · Sparse frontier adopted; join counters measured and not adopted**
 
 ## Sparse candidate sets
 
@@ -65,8 +65,31 @@ those cases. Ascending pop order and reinsertion of an earlier ID remain covered
 passed, 1 test after the within-call `Any` choice reuse change. That change records the first
 winning `Any` child during satisfaction and reuses that index while building matched leaves,
 so leaf predicates in the winning branch are not evaluated a second time. No persistent
-formula cache was added; cross-completion flat-`All` join counters remain open because this
-change has not yet measured their break-even point or validated invalidation across replay.
+formula cache was added.
 
-The current evidence is semantic tests and structural allocation/visit removal. No dedicated
-readiness timing or leaf-visit benchmark has been run yet.
+### Join measurement and decision
+
+The persistent counter for joins is not adopted. A temporary release-mode test at commit `02daecc70`
+completed a set of predecessors on one Core planner, without persistence. The join used
+`from: {"all": [...]}`, and each value is the best of five runs. It is the total time to complete all
+the predecessors:
+
+| Predecessors | No join | Declaration order | Reverse order | Mixed order |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 | 0.004 ms | 0.007 ms | 0.005 ms | 0.005 ms |
+| 100 | 0.02 ms | 0.17 ms | 0.05 ms | 0.06 ms |
+| 250 | 0.05 ms | 0.83 ms | 0.12 ms | 0.17 ms |
+| 1,000 | 0.25 ms | 12.4 ms | 0.49 ms | 0.68 ms |
+| 4,000 | 0.96 ms | 195 ms | 2.0 ms | 3.1 ms |
+
+Only completion in declaration order grows with the square of the width, as this proposal predicted.
+At 1,000 predecessors that is 12 µs for each completion. In the
+[PERF-16 measurement](RFC-PERF-16-inline-ownership.md), one durable commit in a fan-out of 100 nodes
+takes about 6 ms. A counter would add state that restore, rerun, and reset must keep correct, and
+its saving would not be visible.
+
+Consider it again only if a workflow has thousands of predecessors that complete in declaration
+order in one long-lived planner, and a profile shows this cost.
+
+Not covered: the count of leaf visits, and the time of the sparse frontier before and after its
+change.
