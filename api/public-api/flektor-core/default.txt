@@ -1592,7 +1592,7 @@ impl core::marker::UnsafeUnpin for flektor_core::plan::PlanGraph
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_core::plan::PlanGraph
 impl core::panic::unwind_safe::UnwindSafe for flektor_core::plan::PlanGraph
 pub struct flektor_core::application::plan::PlanState
-impl core::marker::Freeze for flektor_core::plan::PlanState
+impl !core::marker::Freeze for flektor_core::plan::PlanState
 impl core::marker::Send for flektor_core::plan::PlanState
 impl core::marker::Sync for flektor_core::plan::PlanState
 impl core::marker::Unpin for flektor_core::plan::PlanState
@@ -1674,7 +1674,7 @@ pub fn flektor_core::plan::Planner::inline_eligible_nodes(&self) -> alloc::vec::
 impl flektor_core::StatusLookup for flektor_core::plan::Planner
 pub fn flektor_core::plan::Planner::node_output(&self, &str) -> core::option::Option<&serde_json::value::Value>
 pub fn flektor_core::plan::Planner::status(&self, &str) -> alloc::string::String
-impl core::marker::Freeze for flektor_core::plan::Planner
+impl !core::marker::Freeze for flektor_core::plan::Planner
 impl core::marker::Send for flektor_core::plan::Planner
 impl core::marker::Sync for flektor_core::plan::Planner
 impl core::marker::Unpin for flektor_core::plan::Planner
@@ -1916,7 +1916,7 @@ pub fn flektor_core::plan::TransitionKernel::new(flektor_core::plan::Planner) ->
 pub fn flektor_core::plan::TransitionKernel::planner(&self) -> &flektor_core::plan::Planner
 pub fn flektor_core::plan::TransitionKernel::planner_mut(&mut self) -> &mut flektor_core::plan::Planner
 pub fn flektor_core::plan::TransitionKernel::with_changed_outputs_only(self) -> Self
-impl core::marker::Freeze for flektor_core::plan::TransitionKernel
+impl !core::marker::Freeze for flektor_core::plan::TransitionKernel
 impl core::marker::Send for flektor_core::plan::TransitionKernel
 impl core::marker::Sync for flektor_core::plan::TransitionKernel
 impl core::marker::Unpin for flektor_core::plan::TransitionKernel
@@ -8444,7 +8444,7 @@ impl core::marker::UnsafeUnpin for flektor_core::plan::PlanGraph
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_core::plan::PlanGraph
 impl core::panic::unwind_safe::UnwindSafe for flektor_core::plan::PlanGraph
 pub struct flektor_core::plan::PlanState
-impl core::marker::Freeze for flektor_core::plan::PlanState
+impl !core::marker::Freeze for flektor_core::plan::PlanState
 impl core::marker::Send for flektor_core::plan::PlanState
 impl core::marker::Sync for flektor_core::plan::PlanState
 impl core::marker::Unpin for flektor_core::plan::PlanState
@@ -8526,7 +8526,7 @@ pub fn flektor_core::plan::Planner::inline_eligible_nodes(&self) -> alloc::vec::
 impl flektor_core::StatusLookup for flektor_core::plan::Planner
 pub fn flektor_core::plan::Planner::node_output(&self, &str) -> core::option::Option<&serde_json::value::Value>
 pub fn flektor_core::plan::Planner::status(&self, &str) -> alloc::string::String
-impl core::marker::Freeze for flektor_core::plan::Planner
+impl !core::marker::Freeze for flektor_core::plan::Planner
 impl core::marker::Send for flektor_core::plan::Planner
 impl core::marker::Sync for flektor_core::plan::Planner
 impl core::marker::Unpin for flektor_core::plan::Planner
@@ -8768,7 +8768,7 @@ pub fn flektor_core::plan::TransitionKernel::new(flektor_core::plan::Planner) ->
 pub fn flektor_core::plan::TransitionKernel::planner(&self) -> &flektor_core::plan::Planner
 pub fn flektor_core::plan::TransitionKernel::planner_mut(&mut self) -> &mut flektor_core::plan::Planner
 pub fn flektor_core::plan::TransitionKernel::with_changed_outputs_only(self) -> Self
-impl core::marker::Freeze for flektor_core::plan::TransitionKernel
+impl !core::marker::Freeze for flektor_core::plan::TransitionKernel
 impl core::marker::Send for flektor_core::plan::TransitionKernel
 impl core::marker::Sync for flektor_core::plan::TransitionKernel
 impl core::marker::Unpin for flektor_core::plan::TransitionKernel
