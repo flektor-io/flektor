@@ -1,6 +1,6 @@
 # RFC PERF-26 · Avoid redundant runtime event ownership and enrichment
 
-**Proposed · Runtime telemetry · Both modes · [Shared measurement and rollout plan](RFC-PERF-second-round.md)**
+**Implemented · Runtime telemetry · Both modes · [Shared measurement and rollout plan](RFC-PERF-second-round.md)**
 
 ## Evidence and cost model
 
@@ -34,3 +34,39 @@ support on/off, enqueue rejection, missing view, terminal summary and timeout. C
 ordered event IDs, attributes, attempts and metrics exactly. Measure allocations, store
 reads, CPU and queue depth. Require zero fallback-only copies in the no-sink branch.
 Revert ownership changes if delivery classification, retries or visibility differ.
+
+## Implementation record
+
+An event had up to three copies of its attributes: two for redaction, even when nothing was
+redacted, and one for a sink that might not exist. The PostgreSQL store has no event delivery, so
+without a sink the runtime built each complete event and then dropped it.
+
+- Redaction returns the original attributes when no rule matches them, and moves the redacted ones.
+- The event moves into the delivery. It is copied only when a sink could still need it after the
+  store rejects it.
+- An event that neither the store nor a sink can receive is counted as one delivery failure, as
+  before, but is not built. The execution is not loaded for it either.
+
+| Field | Record |
+| --- | --- |
+| Decision | Adopted. It removes copies, but no change in time was measured |
+| Correctness | One test compares the events for stores that queue, reject, or do not support deliveries, with and without a sink. Another test checks that an event without a receiver counts as one failure. Both also passed on the previous code |
+| Deployment | No change to events, their ids, metrics, stored formats, or public API |
+
+Same Mac, 10 KiB responses, no sink, order reversed every other round. The baseline is commit
+`1d70b8da4`:
+
+| Metric | In memory, 40 nodes | In memory, 160 nodes | PostgreSQL 17, 40 nodes | PostgreSQL 17, 160 nodes |
+| --- | ---: | ---: | ---: | ---: |
+| Rounds | 4 | 4 | 4 | 2 |
+| p50 | 73.4 → 73.7 ms | 320.0 → 320.7 ms | 377 → 378 ms | 2,746 → 2,718 ms |
+| Process CPU | 77.6 → 78.0 ms | 358 → 357 ms | 126 → 127 ms | 882 → 880 ms |
+| Allocated | −0.2 % | −0.1 % | −0.2 % | −0.7 % |
+| Allocated blocks | −0.6 % | −0.4 % | not recorded | not recorded |
+
+All time differences are within the variation between rounds. The events of this workload are small,
+and the saving grows with the size of the attributes. A recoverable enqueue path was not built,
+because the profile does not justify it.
+
+Not covered: a workload with large attributes, and a store with deliveries together with a sink,
+which still needs one copy.

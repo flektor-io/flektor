@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use crate::contracts::ports::{EventDelivery, EventDeliveryStatus};
 use crate::contracts::telemetry::{GuardedSink, SinkKind};
 use crate::domain::state::AttemptRecord;
@@ -75,6 +77,11 @@ impl Engine {
             .telemetry_ports()
             .ok()
             .and_then(|ports| ports.event_sink());
+        let delivers = self.store.supports_event_delivery();
+        if sink.is_none() && !delivers {
+            Metrics::runtime_event_delivery_failed();
+            return;
+        }
         let include_summary = self.ports.summary_events_enabled
             && (is_terminal_event(event_type)
                 || (event_type == EventKind::WaitWoken
@@ -132,10 +139,16 @@ impl Engine {
                 .span_id(),
             attributes,
         };
-        if self.store.supports_event_delivery() {
+        // Only a sink can use the event after the store rejects it.
+        let (queued, fallback) = match (delivers, sink) {
+            (true, Some(sink)) => (Some(event.clone()), Some((sink, event))),
+            (true, None) => (Some(event), None),
+            (false, sink) => (None, sink.map(|sink| (sink, event))),
+        };
+        if let Some(event) = queued {
             let delivery = EventDelivery {
                 delivery_id: event.event_id.clone(),
-                event: event.clone(),
+                event,
                 status: EventDeliveryStatus::Pending,
                 ..EventDelivery::default()
             };
@@ -149,7 +162,7 @@ impl Engine {
                 return;
             }
         }
-        if let Some(sink) = sink
+        if let Some((sink, event)) = fallback
             && GuardedSink::emit(
                 SinkKind::Events,
                 self.ports.telemetry_sink_timeout,
@@ -262,11 +275,15 @@ fn redact_event_attributes(attributes: JsonMap, view: &ExecutionView) -> JsonMap
     if attributes.is_empty() {
         return attributes;
     }
-    CompiledRedaction::for_view(view)
-        .redact(&Value::Object(attributes))
-        .as_object()
-        .cloned()
-        .unwrap_or_default()
+    let attributes = Value::Object(attributes);
+    let redacted = match CompiledRedaction::for_view(view).redact_cow(&attributes) {
+        Cow::Owned(redacted) => Some(redacted),
+        Cow::Borrowed(_) => None,
+    };
+    match redacted.unwrap_or(attributes) {
+        Value::Object(attributes) => attributes,
+        _ => JsonMap::new(),
+    }
 }
 fn runtime_event_id(
     execution_id: &str,
@@ -309,7 +326,7 @@ mod tests {
     use tokio::runtime::Builder;
 
     use crate::application::operators::BuiltinOperators;
-    use crate::contracts::ports::{RuntimeEventSink, RuntimePorts};
+    use crate::contracts::ports::{ExecutionEventIngressStore, RuntimeEventSink, RuntimePorts};
     #[cfg(feature = "metrics")]
     use crate::contracts::telemetry::metrics::names;
     use crate::domain::context::{ExecutionContext, ExecutionRef};
@@ -775,11 +792,26 @@ mod tests {
                     recorder.labels_are_empty(),
                 );
 
+                let unreceived_store = VolatileExecutionStore::new(None);
+                unreceived_store.disable_event_delivery();
+                event_engine(unreceived_store, None)
+                    .emit_event(
+                        &context,
+                        &execution,
+                        5,
+                        Some("node"),
+                        EventKind::NodeFinished,
+                        JsonMap::new(),
+                    )
+                    .await;
+                let unreceived = recorder.value();
+
                 (
                     after_queued,
                     fallback_results,
                     final_failure,
                     redaction_failure,
+                    unreceived,
                 )
             })
         });
@@ -789,6 +821,85 @@ mod tests {
         assert_eq!(observations.1, (1, 0));
         assert_eq!(observations.2, (1, 1));
         assert_eq!(observations.3, (true, 2, true));
+        assert_eq!(observations.4, 3);
+    }
+
+    /// Every combination of a store that queues, rejects or does not support deliveries, with a sink
+    /// or without one.
+    #[tokio::test]
+    async fn the_queue_and_the_sink_receive_the_same_redacted_event() {
+        for (queue, has_sink, sink_calls) in [
+            ("queues", true, 0),
+            ("rejects", true, 1),
+            ("unsupported", true, 1),
+            ("queues", false, 0),
+            ("rejects", false, 0),
+            ("unsupported", false, 0),
+        ] {
+            // Arrange
+            let store = VolatileExecutionStore::new(None);
+            match queue {
+                "rejects" => store.fail_event_delivery(),
+                "unsupported" => store.disable_event_delivery(),
+                _ => {}
+            }
+            let sink = Arc::new(CollectingSink(Mutex::new(Vec::new())));
+            let engine = event_engine(
+                store.clone(),
+                has_sink.then(|| Arc::clone(&sink) as Arc<dyn RuntimeEventSink>),
+            );
+            let mut view = view();
+            Arc::make_mut(&mut view.definition).workflow.sensitive_data =
+                vec!["customer.ssn".into()];
+            let mut context = NodeContext::default();
+            context.execution.execution = view.execution.clone();
+
+            for (attributes, expected) in [
+                (
+                    json!({"customer": {"ssn": "123", "name": "Ada"}, "count": 2}),
+                    json!({"customer": {"ssn": "••••", "name": "Ada"}, "count": 2}),
+                ),
+                (json!({"plain": ["kept", 1]}), json!({"plain": ["kept", 1]})),
+            ] {
+                sink.0.lock().unwrap().clear();
+
+                // Act
+                engine
+                    .emit_event_for_view(
+                        &context,
+                        &view,
+                        None,
+                        EventKind::ErrorRaised,
+                        attributes.as_object().cloned().unwrap(),
+                    )
+                    .await;
+                let leased = store
+                    .lease_event_deliveries(&context, Utc::now(), Duration::from_secs(1), 8)
+                    .await
+                    .unwrap();
+
+                // Assert
+                let sent = sink.0.lock().unwrap().clone();
+                let queued = leased
+                    .into_iter()
+                    .map(|delivery| {
+                        assert_eq!(delivery.delivery_id, delivery.event.event_id);
+                        delivery.event
+                    })
+                    .collect::<Vec<_>>();
+                let case = format!("{queue} {has_sink}");
+                assert_eq!(sent.len(), sink_calls, "{case}");
+                assert_eq!(queued.len(), usize::from(queue == "queues"), "{case}");
+                for event in sent.iter().chain(&queued) {
+                    assert_eq!(json!(event.attributes), expected, "{case}");
+                    assert_eq!(
+                        event.event_id,
+                        runtime_event_id("events", 0, "error_raised", None, ""),
+                        "{case}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
