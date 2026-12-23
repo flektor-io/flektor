@@ -1,6 +1,6 @@
 # RFC OSS-12 · Review what became public with the repository
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Blocked · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -26,3 +26,27 @@ Validate the process using inert synthetic fixtures and known public test keys. 
 ## Failure and recovery
 
 Suspend promotion and preserve restricted evidence when scope is uncertain. Resume only after incident ownership and safe credentials are confirmed. Never restore exposed credentials or erase incident evidence as part of rollback.
+
+## Implementation record
+
+Recorded on 2026-12-23. **This is not a completed exposure review.** The scan was local and its output was
+redacted. No content went to a service, and no credential was tried.
+
+| Surface | Coverage | Result |
+| --- | --- | --- |
+| All blobs in all local refs | 5,710 blobs, 4,375 paths | No cloud, GitHub, npm, Slack, or Stripe token and no signed JWT matched |
+| URLs with a password | Same | 26 files, all with example or local hosts and dictionary words |
+| Private keys | Same | Seven test fixtures under `connectors/*/provider/tests/fixtures` |
+| Public trust roots | Current tree | Public keys only |
+| Continuous check | `security-static` job | It scans for secrets and redacts its findings |
+| Issues, pull requests, and discussions | Not reviewed | Unknown |
+| CI logs and artifacts | The public run list is empty | Unknown for expired or deleted runs |
+| Forks and existing clones | Cannot be reviewed | Unknown |
+
+A pattern scan cannot find a secret with an unknown format, customer data, or a private name.
+
+### Blocked by
+
+The owner must name an authorized reviewer and a private place for the evidence. The reviewer then confirms
+the seven fixture keys were never used elsewhere, reviews the unknown surfaces, and checks that GitHub secret
+scanning and push protection are on. Any cleanup of the history is a separate decision.
