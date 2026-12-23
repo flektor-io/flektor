@@ -38,6 +38,7 @@ flektor-host = { workspace = true, features = ["protocol", "host-support", "plug
 flektor-runtime.workspace = true
 flektor-contracts = { workspace = true }
 flektor-decision-table.workspace = true
+flektor-identity-oidc.workspace = true
 
 async-trait.workspace = true
 base64.workspace = true
@@ -64,6 +65,9 @@ uuid.workspace = true
 url.workspace = true
 
 [dev-dependencies]
-flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+flektor-hosting-testkit = { workspace = true, features = ["containers", "testing"] }
 flektor-sdk = { workspace = true, default-features = false, features = ["testing"] }
 ring.workspace = true
+rustls.workspace = true
+testcontainers-modules = { version = "0.15.0", features = ["postgres"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }

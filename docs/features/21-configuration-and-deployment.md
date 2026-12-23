@@ -110,7 +110,7 @@ timeout. These are provider settings, not `HostOptions` or `EngineRuntimeConfig`
 
 Managed Hosts are stateless by default. PostgreSQL is the only durable backend, selected through
 `HostOptions.durability` and the opt-in Rust SDK `postgres` feature. `flektorctl dev` and
-`flektor-server` keep their stateless defaults. The durable Host opens an existing PostgreSQL schema
+`flektor-server` without a [profile](#server-profile) keep their stateless defaults. The durable Host opens an existing PostgreSQL schema
 and fails before readiness when migrations are pending or incompatible. Run the explicit migration
 operation before starting a durable Host:
 
@@ -720,6 +720,56 @@ execution. The Host logs value-free diagnostics for disabled metrics.
 5. Extend the per-key tests: default, `min`, `max`, `min - 1`, `max + 1`, hot reload for dynamic
    keys, `pending_restart` for startup-only keys, and atomic rejection.
 6. Add the row to the table above.
+
+## Server profile
+
+`flektor-server --config <file>` serves clients on other computers. It is source-only and not a released
+product; [ADR 0004](../architecture/adr-0004-server-product.md) has its rules.
+
+```json
+{
+  "schemaVersion": 1,
+  "listener": {"grpcBind": "0.0.0.0:50051", "httpBind": "0.0.0.0:3000"},
+  "durability": {
+    "backend": "postgres",
+    "connection": {"type": "secret_ref", "ref": "env:FLEKTOR_DATABASE_URL"}
+  },
+  "identity": {
+    "issuer": "https://issuer.example",
+    "jwksUrl": "https://issuer.example/jwks.json"
+  },
+  "callers": [
+    {"subject": "orders", "grants": [{"organization": "acme", "role": "workflow_user"}]}
+  ],
+  "admin": {"bind": "127.0.0.1:50052", "tokenFile": "/run/secrets/admin-token"},
+  "workflowApi": true
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `listener` | Both addresses are required. The listeners do not terminate TLS |
+| `durability` | Required. `{"backend": "stateless"}` keeps everything in memory |
+| `identity` | Issuer and HTTPS key URL. `caFile` replaces the public certificate authorities for that URL |
+| `callers` | At least one. A grant can also name a `project` and an `environment` |
+| `admin` | Optional. Loopback address and a file with a token of at least 64 bytes |
+| `egressOrigins` | Optional origins that HTTP operations can reach |
+| `workflowApi` | Adds the [public workflow API](19-protocols-and-communication.md#public-workflow-api). Default: false |
+
+An unknown field, a duplicate subject, or a missing required field stops the server, and no error shows a
+value of the file.
+
+- **Tokens.** A caller token is a JWT for the audience `flektor.control.v1`, signed with a key of the
+  provider. A subject without a grant is refused.
+- **PostgreSQL.** The connection always verifies the certificate and host name; `sslmode=disable` in the URL
+  has no effect. For a private authority, add `sslrootcert=<path>` to the URL. Run the migrations first.
+- **Administration.** Each event is one JSON line on standard error, under `adminAudit`.
+- **Several servers.** Servers with the same database share executions, and another server continues the work
+  of one that stopped. A result can be taken only from the server that accepted the start; from another one,
+  read the status.
+- **Not supported.** Remote workers, plugins, and secrets in HTTP operations.
+
+`apps/cli/tests/server_profile.rs` starts the real binary against PostgreSQL and a local key server.
 
 ## Non-loopback listeners and TLS
 

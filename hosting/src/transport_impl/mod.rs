@@ -65,7 +65,9 @@ pub use contract_bundle::{
     CLIENT_CAPABILITIES, CONTRACT_DIGEST, CONTRACT_VERSION, FEATURE_DECISION_CAPABILITY,
     FEATURE_DECISION_CATALOG, FEATURE_DECISION_CATALOG_DIGEST,
 };
-pub use control::{ControlDiscovery, ControlGrpcService, ControlHost, control_router};
+pub use control::{
+    CONTROL_PROTOCOL, ControlDiscovery, ControlGrpcService, ControlHost, control_router,
+};
 pub use engine_service::workflow_api::{
     WORKFLOW_API_VERSION, WorkflowApiGrpcService, WorkflowApiHost,
 };

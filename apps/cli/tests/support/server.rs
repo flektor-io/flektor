@@ -1,7 +1,9 @@
 #![allow(dead_code, reason = "Each test binary uses a part of this support.")]
 
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader};
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{Receiver, channel};
 use std::thread::{JoinHandle, spawn as ThreadSpawn};
 
 /// A `flektor-server` process on free loopback ports. Dropping it stops the process.
@@ -10,6 +12,7 @@ pub struct Server {
     pub grpc: String,
     pub http: String,
     stderr: Option<JoinHandle<String>>,
+    extra: Receiver<String>,
 }
 
 impl Drop for Server {
@@ -24,19 +27,36 @@ impl Server {
         let mut command = Command::new(env!("CARGO_BIN_EXE_flektor-server"));
         command
             .args(["--grpc-bind", "127.0.0.1:0", "--http-bind", "127.0.0.1:0"])
-            .args(arguments)
+            .args(arguments);
+        if let Some(token) = token {
+            command.env("FLEKTOR_TOKEN", token);
+        } else {
+            command.env_remove("FLEKTOR_TOKEN");
+        }
+        Self::launch(command)
+    }
+
+    /// Starts a server from a configuration file. The database URL goes only into its environment.
+    pub fn with_profile(path: &Path, database_url: &str) -> Self {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_flektor-server"));
+        command
+            .arg("--config")
+            .arg(path)
+            .env("FLEKTOR_DATABASE_URL", database_url)
+            .env_remove("FLEKTOR_TOKEN");
+        Self::launch(command)
+    }
+
+    fn launch(mut command: Command) -> Self {
+        command
             .env(
                 "FLEKTORCTL_LOCAL_HOST_BIN",
                 env!("CARGO_BIN_EXE_flektorctl"),
             )
-            .env_remove("FLEKTOR_TOKEN")
             .env_remove("FLEKTOR_ORGANIZATION")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
-        if let Some(token) = token {
-            command.env("FLEKTOR_TOKEN", token);
-        }
         let mut child = command.spawn().expect("start the server");
         let mut reader = BufReader::new(child.stderr.take().expect("server stderr"));
         let mut first = String::new();
@@ -47,15 +67,29 @@ impl Server {
             .map(|word| word.trim_end_matches(';').to_owned())
             .collect();
         assert_eq!(endpoints.len(), 2, "unexpected startup output: {first}");
+        let (endpoints_sender, extra) = channel();
         Self {
             child,
             grpc: endpoints[0].clone(),
             http: endpoints[1].clone(),
             stderr: Some(ThreadSpawn(move || {
-                reader.read_to_string(&mut first).expect("server stderr");
+                let mut line = String::new();
+                while reader.read_line(&mut line).expect("server stderr") > 0 {
+                    if let Some(position) = line.find("http://") {
+                        let _ = endpoints_sender.send(line[position..].trim().to_owned());
+                    }
+                    first.push_str(&line);
+                    line.clear();
+                }
                 first
             })),
+            extra,
         }
+    }
+
+    /// The endpoint of the next startup line, which names the administration listener.
+    pub fn next_endpoint(&mut self) -> String {
+        self.extra.recv().expect("another startup line")
     }
 
     pub fn stop(mut self) -> String {

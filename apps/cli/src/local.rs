@@ -99,7 +99,8 @@ fn worker_concurrency_from_env() -> Result<Option<usize>, Box<dyn Error + Send +
     }
 }
 
-enum LocalHostExit {
+/// The event that ends a local Host.
+pub enum LocalHostExit {
     Command(IoResult<()>),
     Grpc(IoResult<()>),
     Http(IoResult<()>),
@@ -115,7 +116,7 @@ pub struct LocalHostProcess {
 impl LocalHostExit {
     /// Resolves when the operator stops the process.
     #[cfg(unix)]
-    async fn shutdown_signal() -> IoResult<()> {
+    pub async fn shutdown_signal() -> IoResult<()> {
         let mut terminate = signal(SignalKind::terminate())?;
         tokio::select! {
             result = SignalCtrlC() => result,
@@ -124,12 +125,16 @@ impl LocalHostExit {
     }
 
     #[cfg(not(unix))]
-    async fn shutdown_signal() -> IoResult<()> {
+    /// Resolves when the operator stops the process.
+    pub async fn shutdown_signal() -> IoResult<()> {
         SignalCtrlC().await
     }
 }
 
 impl LocalHostProcess {
+    /// Shortest bearer token that a server accepts.
+    pub const MIN_TOKEN_BYTES: usize = 64;
+
     pub async fn spawn(organization: &str) -> Result<Self, OperationError> {
         Self::spawn_with_options("127.0.0.1:0", "127.0.0.1:0", organization).await
     }
@@ -354,7 +359,7 @@ impl LocalHostRunner {
         }
         let token = bootstrap
             .engine_token
-            .filter(|value| value.len() >= 64)
+            .filter(|value| value.len() >= LocalHostProcess::MIN_TOKEN_BYTES)
             .ok_or("local host engine token is missing or too short")?;
         let bind: SocketAddr = bootstrap
             .bind

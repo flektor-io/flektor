@@ -100,8 +100,8 @@ had already accepted the first start.
 
 ### Pending
 
-- **Durable mode.** `flektor-server` has only a memory profile until the decision in
-  [ADR 0004](../architecture/adr-0004-server-product.md) is accepted, so the second mode was not run.
+- **Durable mode.** `flektor-server --config` now has a durable profile
+  ([ADR 0004](../architecture/adr-0004-server-product.md)). The scenarios of this pilot were not run against it.
 - **Generated wire types.** SDK-14 now has the reviewed contract, and an independent Python client passes
   its shared scenarios. This pilot still uses the private service and writes its requests by hand.
 - **Timestamps and bytes.** No scenario covers them yet. The scenarios of SDK-14 cover a cancelled wait.

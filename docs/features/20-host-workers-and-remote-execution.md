@@ -350,7 +350,8 @@ and reaps the process.
 
 Local composition uses memory and the runtime worker; it does not require the remote port bridge.
 `flektorctl dev` and `flektor-server` do not offer `--db`; `--data-dir` selects only the local
-context and does not configure the runtime. gRPC and HTTP binds are validated as loopback.
+context and does not configure the runtime. gRPC and HTTP binds are validated as loopback. Only a
+[server profile](21-configuration-and-deployment.md#server-profile) selects storage and other addresses.
 `flektorctl dev` is a headless local control plane: it exposes bearer-authenticated gRPC/HTTP
 `/control/v1` and does not embed or serve the product UI. The product UI remains outside this
 process (the production frontend / `flektor-api`).

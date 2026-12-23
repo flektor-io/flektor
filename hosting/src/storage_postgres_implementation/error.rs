@@ -38,7 +38,7 @@ impl PostgresStorageError {
     pub(crate) fn from_sqlx(error: sqlx::Error) -> Self {
         match &error {
             sqlx::Error::PoolTimedOut => Self::Timeout,
-            sqlx::Error::Io(_) => Self::Connection,
+            sqlx::Error::Io(_) | sqlx::Error::Tls(_) => Self::Connection,
             sqlx::Error::Database(database) => match database.code().as_deref() {
                 Some("57014" | "55P03") => Self::Timeout,
                 Some("40001" | "40P01") => Self::RevisionConflict,

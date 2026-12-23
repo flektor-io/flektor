@@ -81,6 +81,7 @@ describes both profiles.
 Done: handlers for every result case, shared fixtures, generated bindings, an OpenAPI document, and the
 same scenarios through Rust, TypeScript, and an independent Python client.
 
-Pending: the server profile of [ADR 0004](adr-0004-server-product.md), so that a remote client has a Host
-outside loopback, and a run against a durable Host. When the API is released, its protobuf file enters the
+The server profile of [ADR 0004](adr-0004-server-product.md) serves it outside loopback, and a test starts,
+repeats, and reads an execution on two durable servers. Pending: the shared scenarios against a durable Host.
+When the API is released, its protobuf file enters the
 compatibility baseline and its support ring changes from incubating.

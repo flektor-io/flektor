@@ -37,6 +37,9 @@ durability, worker placement, isolation, and result routing.
 
 ## PostgreSQL durable deployment checklist
 
+To run the Host as a separate process instead of inside an application, see the source-only
+[server profile](../features/21-configuration-and-deployment.md#server-profile).
+
 - [ ] Use PostgreSQL 16 or later for the `durable-production` profile.
 - [ ] Apply the forward-only, checksummed schema migrations explicitly before starting a Host:
 

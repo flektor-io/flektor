@@ -65,8 +65,7 @@ decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e
 ## Implementation record (December 2026)
 
 [ADR 0004](../architecture/adr-0004-server-product.md) compares the entry points, selects
-`flektor-server` as the candidate, and lists what a released server needs. It stays a volatile server on
-loopback.
+`flektor-server`, and lists what a released server needs.
 
 The review found that the binary could not run any workflow: it granted no organization to its token, so
 the Host denied every registration and start. These changes make it usable:
@@ -89,4 +88,25 @@ The tests start the real binary. Results: 4 passed on Windows and 5 passed on Li
 cancellation through this binary, and restart. The server waits 10 seconds for its helper process, longer
 than the 5-second drain limit of the helper. It does not notice when the helper ends by itself.
 
-Pending: a durable profile and listeners outside loopback. They need the public contract of SDK-14.
+### Durable profile, 2026-12-23
+
+The owner asked for durable storage, authentication, and a listener outside loopback. `flektor-server --config`
+provides them; [feature 21](../features/21-configuration-and-deployment.md#server-profile) describes the file.
+
+| Criterion | Evidence in `apps/cli/tests/server_profile.rs` |
+| --- | --- |
+| Verified callers; six refused credentials | `verified_callers_run_work_and_every_other_credential_is_refused` |
+| Separate administration | `administration_has_its_own_listener_and_credential` |
+| No listener when a dependency is unusable | `an_unusable_dependency_stops_the_server_before_it_listens` |
+| Repeated start of a finished execution | `a_repeated_start_does_not_count_a_finished_execution_as_running` |
+| Pending migration, takeover after a kill, repeated start, readiness when PostgreSQL stops | `a_second_server_finishes_the_work_of_a_killed_server` |
+| SIGTERM with work in progress | `a_termination_signal_drains_a_server_with_work_in_progress` (Unix only) |
+
+Results with real PostgreSQL 16 over TLS: 5 passed on Windows with loopback listeners, and 6 passed on Linux with
+listeners on `0.0.0.0`. The second server finished the work of the killed one after about 4.3 s in 3 runs.
+
+The takeover test found two defects, now fixed. A repeated start of a finished execution failed with a
+revision conflict on PostgreSQL, because the store keeps the revision of a removed key and the quota code
+expected zero. With a volatile store, the same repetition left one execution counted as running.
+
+Pending: remote workers through this server, cancellation through this binary, and the release entry.

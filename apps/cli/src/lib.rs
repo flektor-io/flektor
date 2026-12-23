@@ -12,5 +12,7 @@ pub mod operations;
 mod output;
 mod plugin_registry;
 mod providers;
+mod server_profile;
 
-pub use local::{LocalHostProcess, LocalHostRunner};
+pub use local::{LocalHostExit, LocalHostProcess, LocalHostRunner};
+pub use server_profile::{ServerProfile, ServerProfileError};

@@ -2,6 +2,11 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "path": "apps/cli/tests/server_profile.rs",
+      "count": 2,
+      "reason": "The servers and PostgreSQL are separate operating-system processes. The test polls a takeover and a readiness change under a bounded limit; Tokio virtual time cannot advance those processes."
+    },
+    {
       "path": "apps/cli/tests/workflow_api.rs",
       "count": 3,
       "reason": "The server is a separate operating-system process. The scenarios poll its execution state and wait until its result retention window ends; Tokio virtual time cannot advance that process."

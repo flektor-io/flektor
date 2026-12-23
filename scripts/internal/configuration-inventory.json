@@ -19996,8 +19996,21 @@
       "owner": "hosting/testkit/src/fixture_port.rs"
     },
     {
-      "id": "apps/cli/src/bin/flektor-server.rs::constant:MIN_TOKEN_BYTES:0",
+      "id": "apps/cli/src/bin/flektor-server.rs::constant:WORKER_STACK_BYTES:0",
       "path": "apps/cli/src/bin/flektor-server.rs",
+      "name": "WORKER_STACK_BYTES",
+      "value": "8 * 1024 * 1024",
+      "class": "D",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: gives each server thread an 8 MiB stack because workflow documents are traversed deeply; same size as flektorctl.",
+      "status": "reviewed",
+      "owner": "apps/cli/src/bin/flektor-server.rs"
+    },
+    {
+      "id": "apps/cli/src/local.rs::constant:MIN_TOKEN_BYTES:0",
+      "path": "apps/cli/src/local.rs",
       "name": "MIN_TOKEN_BYTES",
       "value": "64",
       "class": "D",
@@ -20006,7 +20019,33 @@
       "key": null,
       "reason": "Current behavior: rejects bearer tokens shorter than 64 bytes at server startup; fixed security floor.",
       "status": "reviewed",
-      "owner": "apps/cli/src/bin/flektor-server.rs"
+      "owner": "apps/cli/src/local.rs"
+    },
+    {
+      "id": "apps/cli/src/server_profile.rs::constant:SCHEMA_VERSION:0",
+      "path": "apps/cli/src/server_profile.rs",
+      "name": "SCHEMA_VERSION",
+      "value": "1",
+      "class": "D",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: only schemaVersion 1 of the server profile is accepted; a new format needs a new value.",
+      "status": "reviewed",
+      "owner": "apps/cli/src/server_profile.rs"
+    },
+    {
+      "id": "apps/cli/src/server_profile.rs::constant:ADMIN_IDENTITY_LIFETIME:0",
+      "path": "apps/cli/src/server_profile.rs",
+      "name": "ADMIN_IDENTITY_LIFETIME",
+      "value": "Duration::minutes(5)",
+      "class": "D",
+      "perfType": "T1",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: a verified admin token yields an identity that expires after 5 minutes, below the 15-minute limit of the admin service.",
+      "status": "reviewed",
+      "owner": "apps/cli/src/server_profile.rs"
     },
     {
       "id": "apps/cli/src/commands/plugin_author.rs::constant:MAX_PACKAGE_ID_BYTES:0",

@@ -101,7 +101,7 @@ route that calls it directly.
 
 `flektor.api.v1.WorkflowService` has its own trait, `WorkflowApiHost`, implemented in
 `hosting/src/embedded_host/control/workflow_api.rs`. It uses mechanism D. A Host serves it only where its
-owner mounts it: `flektor-server` does so with `--workflow-api`.
+owner mounts it: `flektor-server` does so with `--workflow-api` or with `workflowApi` in its profile.
 
 | Operation | Scope handling | AuthorizationPort | Effect |
 | --- | --- | --- | --- |

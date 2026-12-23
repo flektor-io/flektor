@@ -28,7 +28,7 @@ use flektor_host::protocol_impl::flektor_control_v1 as control_pb;
 use flektor_host::protocol_impl::flektor_control_v1::{ScheduleStatus, Scope};
 use flektor_host::secrets::file::FileSecretProvider;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
-use flektor_sdk::host::{HostDurabilityOptions, HostStorage};
+use flektor_sdk::host::{HostDurabilityOptions, HostStorage, HostStorageError};
 
 use crate::admin_client::{
     HostAdminClient, HostAdminClientError, OffboardOrganizationOptions, SetAcceptedTokensOptions,
@@ -296,17 +296,9 @@ impl StorageCommand {
             .map(|secret| secret as &dyn SecretHandleResolver);
         let durability = backend.into_durability();
         let value = if migrate {
-            serde_json::to_value(
-                HostStorage::migrate(&durability, resolver)
-                    .await
-                    .map_err(|error| OperationError::Message(error.to_string()))?,
-            )
+            serde_json::to_value(HostStorage::migrate(&durability, resolver).await?)
         } else {
-            serde_json::to_value(
-                HostStorage::status(&durability, resolver)
-                    .await
-                    .map_err(|error| OperationError::Message(error.to_string()))?,
-            )
+            serde_json::to_value(HostStorage::status(&durability, resolver).await?)
         };
         value.map_err(|_| OperationError::Internal)
     }
@@ -1345,6 +1337,9 @@ pub enum OperationError {
     Usage(&'static str),
     #[error("<redacted>")]
     Message(String),
+    /// Storage errors never carry connection values.
+    #[error(transparent)]
+    Storage(#[from] HostStorageError),
     #[error("I/O failed for {path}: <redacted>")]
     Io {
         path: PathBuf,
@@ -1410,6 +1405,7 @@ impl OperationError {
         match self {
             Self::Usage(_)
             | Self::Message(_)
+            | Self::Storage(_)
             | Self::Io { .. }
             | Self::Json { .. }
             | Self::ComponentIncompatible

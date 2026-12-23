@@ -1532,6 +1532,18 @@ impl EmbeddedControlHost {
         Ok(())
     }
 
+    /// Verifies the bearer token of a client that has at least one scope grant.
+    #[doc(hidden)]
+    pub async fn verified_caller(&self, token: &str) -> Option<VerifiedIdentity> {
+        let context = ControlRequestContext {
+            authorization: Some(format!("Bearer {token}")),
+        };
+        let identity = self.verify_control_identity(&context).await.ok()?;
+        self.scope_grants_for_identity(&identity)
+            .is_some()
+            .then_some(identity)
+    }
+
     #[doc(hidden)]
     pub fn scope_identity_for_token(&self, token: &str) -> Option<VerifiedIdentity> {
         let credentials = self.scope_credentials.read().ok()?;

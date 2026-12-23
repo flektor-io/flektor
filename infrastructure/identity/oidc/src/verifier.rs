@@ -13,7 +13,7 @@ use jsonwebtoken::jwk::{
     AlgorithmParameters, EllipticCurve, Jwk, KeyAlgorithm, KeyOperations, PublicKeyUse,
 };
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header};
-use reqwest::Client;
+use reqwest::{Certificate, Client};
 use serde_json::Value;
 use thiserror::Error;
 
@@ -49,9 +49,17 @@ impl OidcIdentityVerifier {
     pub fn new(options: OidcOptions) -> Result<Self, OidcConfigurationError> {
         options.validate()?;
         tls::initialize_tls_provider().map_err(|_| OidcConfigurationError::Invalid)?;
-        let client = Client::builder()
+        let mut client = Client::builder()
             .timeout(options.request_timeout)
-            .redirect(RedirectPolicy::none())
+            .redirect(RedirectPolicy::none());
+        if let Some(pem) = &options.root_certificates_pem {
+            let roots = Certificate::from_pem_bundle(pem)
+                .ok()
+                .filter(|roots| !roots.is_empty())
+                .ok_or(OidcConfigurationError::Invalid)?;
+            client = client.tls_certs_only(roots);
+        }
+        let client = client
             .build()
             .map_err(|_| OidcConfigurationError::Invalid)?;
         Ok(Self::with_client(options, client))
@@ -376,6 +384,7 @@ mod tests {
             max_token_bytes: 16_384,
             claim_mapping: ClaimMapping::default(),
             replay: None,
+            root_certificates_pem: None,
         }
     }
 
@@ -574,6 +583,16 @@ mod tests {
         assert!(none_result.is_err());
         assert!(unknown_result.is_err());
         assert!(!short_key_allowed);
+    }
+
+    #[test]
+    fn a_configured_authority_must_contain_a_certificate() {
+        // Act
+        let results = ["", "not a certificate"]
+            .map(|pem| OidcIdentityVerifier::new(options().with_root_certificates_pem(pem)));
+
+        // Assert
+        assert!(results.iter().all(Result::is_err));
     }
 
     #[test]

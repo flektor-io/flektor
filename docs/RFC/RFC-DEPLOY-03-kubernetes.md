@@ -96,3 +96,6 @@ reference, and a read-only root filesystem.
 ### Owner decision, 2026-12-23
 
 The owner reopened ADR 0004. The server work comes first; a cluster test follows it.
+
+The first two limits above no longer apply: `flektor-server --config` has durable storage, verified callers, and
+a listener outside loopback. See [DEPLOY-01](RFC-DEPLOY-01-server-product.md).

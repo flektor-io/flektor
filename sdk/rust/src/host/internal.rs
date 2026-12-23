@@ -69,6 +69,8 @@ use flektor_host::protocol_impl::connect_json::{ConnectJsonOptions, ConnectJsonS
 #[cfg(feature = "code")]
 use flektor_host::protocol_impl::flektor_code_v1::code_service_server::CodeServiceServer;
 #[cfg(feature = "protocol")]
+use flektor_host::protocol_impl::flektor_workflow_api_v1::workflow_service_server::WorkflowServiceServer;
+#[cfg(feature = "protocol")]
 use flektor_host::protocol_impl::panic_containment::PanicContainmentLayer;
 #[cfg(feature = "protocol")]
 use flektor_host::protocol_impl::probes::HostProbes;
@@ -82,7 +84,8 @@ use flektor_host::protocol_impl::{
     EngineAuthenticator, EngineCapabilities, EngineDispatcher, EngineGrpcService, EngineHealth,
     HostAdminGrpcService, MAX_HOST_ADMIN_REQUEST_BYTES, RequestMetadata, ServerTransportLimits,
     WorkerActivationCommands, WorkerActivationEvents, WorkerActivationStreamRequest,
-    control_router, flektor_admin_v1, flektor_control_v1, flektor_engine_v1,
+    WorkflowApiGrpcService, control_router, flektor_admin_v1, flektor_control_v1,
+    flektor_engine_v1,
 };
 #[cfg(feature = "protocol")]
 use flektor_runtime::composition::internal::{Principal, PrincipalKind, VerifiedIdentity};
@@ -215,19 +218,35 @@ pub struct HostServer {
     quarantine_reprocessor: Option<Arc<dyn QuarantineReprocessPort>>,
     archive_control: Option<Arc<dyn TenantArchiveControlPort>>,
     secret_allowlists: Option<Arc<dyn TenantSecretAllowlistControlPort>>,
+    workflow_api: bool,
+    caller_identities: bool,
 }
 
 #[cfg(feature = "protocol")]
 struct LoopbackTokenAuthenticator {
     accepted_tokens: Arc<AcceptedTokens>,
     control: Arc<EmbeddedControlHost>,
+    caller_identities: bool,
 }
+
+/// Engine operations that a client needs before it calls the control service. Every other one
+/// belongs to workers and needs the token of the server.
+#[cfg(feature = "protocol")]
+const CLIENT_ENGINE_OPERATIONS: [&str; 3] = ["Negotiate", "Capabilities", "Health"];
 
 #[cfg(feature = "protocol")]
 #[async_trait]
 impl EngineAuthenticator for LoopbackTokenAuthenticator {
     async fn authenticate(&self, request: &RequestMetadata) -> Result<VerifiedIdentity, String> {
         if let Some(token) = request.identity.token.as_deref() {
+            if self.caller_identities && !self.accepted_tokens.accepts(token, Utc::now()) {
+                let caller = if CLIENT_ENGINE_OPERATIONS.contains(&request.operation.as_str()) {
+                    self.control.verified_caller(token).await
+                } else {
+                    None
+                };
+                return caller.ok_or_else(|| "engine authentication failed".into());
+            }
             if let Some(identity) = self.control.scope_identity_for_token(token) {
                 return Ok(identity);
             }
@@ -248,7 +267,7 @@ impl EngineAuthenticator for LoopbackTokenAuthenticator {
     }
 
     fn accepted_token_window(&self) -> Option<Arc<AcceptedTokens>> {
-        Some(Arc::clone(&self.accepted_tokens))
+        (!self.caller_identities).then(|| Arc::clone(&self.accepted_tokens))
     }
 }
 
@@ -273,6 +292,8 @@ impl HostServer {
             quarantine_reprocessor: None,
             archive_control: None,
             secret_allowlists: None,
+            workflow_api: false,
+            caller_identities: false,
         })
     }
 
@@ -360,6 +381,19 @@ impl HostServer {
     /// Sets transport request and response limits.
     pub fn with_transport_limits(mut self, limits: ServerTransportLimits) -> Self {
         self.transport_limits = limits;
+        self
+    }
+
+    /// Serves the versioned workflow API for clients that are not Flektor SDKs.
+    pub fn with_workflow_api(mut self) -> Self {
+        self.workflow_api = true;
+        self
+    }
+
+    /// Lets the HTTP gateway accept any credential that the services verify, and not only the token
+    /// of this server. Each service still authenticates every request.
+    pub fn with_caller_identities(mut self) -> Self {
+        self.caller_identities = true;
         self
     }
 
@@ -702,7 +736,7 @@ impl HostServer {
     ) -> Result<Router, HostServerError> {
         ConnectJsonOptions {
             grpc_endpoint: grpc_endpoint.into(),
-            bearer_token: Some(self.token.clone()),
+            bearer_token: (!self.caller_identities).then(|| self.token.clone()),
             max_request_bytes: usize::try_from(self.control.server_limits().max_request_bytes)
                 .unwrap_or(usize::MAX),
             probes,
@@ -725,6 +759,7 @@ impl HostServer {
         let authenticator: Arc<dyn EngineAuthenticator> = Arc::new(LoopbackTokenAuthenticator {
             accepted_tokens: Arc::clone(engine_accepted_tokens),
             control: Arc::clone(&self.control),
+            caller_identities: self.caller_identities,
         });
         let mut engine_service = EngineGrpcService::with_authenticator(
             Arc::new(HostEngineDispatcher { probes }),
@@ -757,6 +792,15 @@ impl HostServer {
                 .max_decoding_message_size(transport_limits.max_message_bytes)
                 .max_encoding_message_size(transport_limits.max_message_bytes),
         );
+        let routes = if self.workflow_api {
+            routes.add_service(
+                WorkflowServiceServer::new(WorkflowApiGrpcService::new(self.control.clone()))
+                    .max_decoding_message_size(transport_limits.max_message_bytes)
+                    .max_encoding_message_size(transport_limits.max_message_bytes),
+            )
+        } else {
+            routes
+        };
         Ok(routes)
     }
 }
@@ -971,6 +1015,20 @@ impl StartedHostServer {
         }
     }
 
+    /// Serves until `stop` completes and then drains, or returns when a listener ends by itself.
+    pub async fn serve_until(
+        mut self,
+        stop: impl Future<Output = ()>,
+    ) -> Result<(), HostServerError> {
+        let ended = tokio::select! {
+            () = stop => None,
+            result = join_host_task(&mut self.grpc_task, "engine") => Some(result),
+            result = join_host_task(&mut self.http_task, "control") => Some(result),
+            result = join_host_task(&mut self.admin_task, "host-admin"), if self.admin_task.is_some() => Some(result),
+        };
+        self.stop_after_task(ended.unwrap_or(Ok(()))).await
+    }
+
     /// Closes admission, drains active sessions, and stops all listeners.
     pub async fn stop(mut self) -> Result<(), HostServerError> {
         let deadline = TimeInstant::now() + TimeDuration::from_secs(5);
@@ -1035,10 +1093,13 @@ async fn join_host_task(
     task: &mut Option<TaskJoinHandle<Result<(), HostServerError>>>,
     name: &'static str,
 ) -> Result<(), HostServerError> {
-    let Some(task) = task.take() else {
+    let Some(running) = task.as_mut() else {
         return Ok(());
     };
-    task.await.map_err(|error| HostServerError::ServerTask {
+    // The handle stays in place until the task ends, so a caller that stops waiting can still drain it.
+    let result = running.await;
+    *task = None;
+    result.map_err(|error| HostServerError::ServerTask {
         name,
         reason: error.to_string(),
     })?

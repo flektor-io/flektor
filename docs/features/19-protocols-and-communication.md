@@ -72,7 +72,8 @@ the consumer subscription.
 read its status, and take its result. It is incubating: a 1.x release can still change it, and it is not
 in the frozen compatibility baseline. `ControlService` stays private.
 
-`flektor-server` serves it only with `--workflow-api`, over gRPC and over HTTP/JSON at
+`flektor-server` serves it only with `--workflow-api`, or with `workflowApi` in its
+[profile](21-configuration-and-deployment.md#server-profile), over gRPC and over HTTP/JSON at
 `POST /flektor.api.v1.WorkflowService/<Method>`. Without the option, both transports answer that the
 service is not implemented.
 
