@@ -44,7 +44,7 @@ candidate revision.
 | [OSS-11](../RFC/RFC-OSS-11-reporting.md) | `SECURITY.md` documents private reporting and an email fallback. | Privately verify delivery, notification coverage, and backup responsibility. No prerequisite. |
 | [OSS-16](../RFC/RFC-OSS-16-baselines.md) | Both references name one commit that is in the public history of main and dev. The resolver finds it in a fresh full clone and fails clearly in a shallow clone. | The Rust SemVer comparison for the frozen candidate, in CI. |
 | [OSS-17](../RFC/RFC-OSS-17-scope.md) | One checker derives the 193 planned items, the Cargo deferral, and the public read-back list from the inventories. Windows and Linux give the same result. | Regenerate the changelog from the final history, and validate signed candidate files. |
-| [OSS-18](../RFC/RFC-OSS-18-versions.md) | The shared version schema exists and its release-version test suite passed 19 tests on the recorded Windows checkout. | Rehearse on each supported builder and complete the cross-platform evidence. No prerequisite. |
+| [OSS-18](../RFC/RFC-OSS-18-versions.md) | Version reads give the same result with both line endings, and crate file names use the resolved version. | The same checks on macOS, in CI. |
 
 ## Remaining source pointers
 

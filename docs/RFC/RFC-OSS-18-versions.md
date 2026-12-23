@@ -1,6 +1,6 @@
 # RFC OSS-18 · Resolve Cargo versions and support Windows line endings
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -26,3 +26,22 @@ Verify correct filenames for all six crates with direct and inherited versions. 
 ## Failure and recovery
 
 Keep a verified clean LF checkout as a documented temporary build option. Hold the affected release path until cross-platform checks pass. Do not rewrite user files or bypass version checks during recovery.
+
+## Implementation record
+
+Recorded on 2026-12-23. The current sources already contain both corrections. This record verifies them
+and changes no code.
+
+- **Line endings.** The manifests in this Windows checkout use CRLF and the ones in the Linux checkout
+  use LF. `release_version.py --check --tag v0.1.0 --first-release` passed on both.
+- **Resolved versions.** `check_first_release_scope.py --stage-cargo` prints the name, manifest, and
+  resolved version of the six packages. Five inherit the workspace version and one declares its own. The
+  output has the same digest on both systems, and the release workflow builds the crate file names from it.
+- **Wrong tag.** `--tag v9.9.9` exits with status 1 and names both versions.
+- **Unchanged bytes.** `test_crlf_reads_and_writes_preserve_line_endings_and_no_final_newline` covers CRLF
+  and a last line without a newline. `test_registry_rejects_a_selector_that_the_checker_does_not_implement`
+  and `test_check_finds_a_published_manifest_that_is_not_registered` cover absent selectors.
+
+`test_release_version` passed on Windows and Linux as part of an 85-test run.
+
+**Pending.** macOS was not available here. Its result comes from CI for this revision.
