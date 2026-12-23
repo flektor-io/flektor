@@ -1,6 +1,6 @@
 # RFC DX-03 · Isolate concurrent development and benchmark evidence
 
-**Proposed · P0 · Developer tooling and benchmark owners**
+**Implemented · P0 · Developer tooling and benchmark owners**
 
 ## Context and problem
 
@@ -75,3 +75,31 @@ establish a passing suite. The two-worktree concurrency experiment, cancellation
 cleanup boundary tests, full scripts suite, and stable validation remain pending adequate space.
 Adoption is partial. Revert the preflight, its tests, guide, and generated inventory together to
 roll back this change.
+
+### Completion, 2026-12-23
+
+Three disposable Windows worktrees at `092b24b` ran at the same time while the script suite ran in
+the main checkout. Each had its own timings file. The two that build had their own Cargo target.
+
+| Worktree | Check | Result |
+| --- | --- | --- |
+| `flektor-base`, one marker edit in Core | `fast flektor-core` | passed, 32 s |
+| `flektor dx b`, one marker edit in the Plugin SDK | `fast flektor-plugin-sdk` | passed, 9 s; repeated in 1 s |
+| `flektor-next`, no edit | `docs-prose` | passed, 21 s; 7 s on an idle machine |
+
+- Attribution: each checkout showed only its own edit, each timings file held only its own step, and
+  the preflight reported a different digest for each edited tree.
+- Cancellation: a `fast flektor-app-loopback` run was stopped after 12 s in the path with spaces. It
+  exited 124, left an empty timings file, and no Cargo process of that build remained. The restart
+  passed in 87 s without a lock wait.
+- Stale evidence: the digest changed with the edit. After the edit was reverted, it matched the digest
+  of another worktree at the same commit.
+- Low disk and cleanup outside the root: 33 fixtures for disk inventory, evidence identity, and the
+  scratch registry pass, including `test_refuses_path_outside_designated_scratch_root`.
+- Cost: the extra target used 1.6 GB after three package checks. A long-lived target used 24 GB.
+
+Two defects were found. Concurrent registration in the scratch registry failed on Windows because it
+read a byte before locking it; it now locks first. Two worktrees that shared one
+`CARGO_TARGET_DIR` reused each other's artifacts, so the guide now forbids that setup.
+
+The [DX-01 record](RFC-DX-01-validation-loops.md) has the script suite result. Decision: adopted.
