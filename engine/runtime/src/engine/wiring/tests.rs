@@ -18,6 +18,7 @@ use std::time::Instant as TimeInstant;
 use tokio::sync::Notify;
 use tokio::sync::RwLock as SyncRwLock;
 use tokio::task::yield_now as TaskYieldNow;
+use tokio::time::timeout as TimeTimeout;
 
 use crate::application::plan::{ScheduledNode, SkippedNode};
 use crate::contracts::ports::{
@@ -5283,6 +5284,80 @@ async fn shutdown_waits_for_a_heartbeat_that_already_changed_the_membership_revi
 
     // Assert
     outcome.expect("the late answer must not fail the shutdown");
+}
+
+/// An engine with an active membership whose authority uses the returned clock.
+async fn engine_with_expiring_membership(owner_id: &str) -> (Engine, Arc<VolatileClock>) {
+    let queue = VolatileJobQueue::new(1);
+    let clock = Arc::new(VolatileClock::at(Utc::now()));
+    let port: Arc<dyn EngineMembershipPort> = Arc::new(
+        InMemoryEngineMembership::new(clock.clone(), EngineMembershipConfig::default())
+            .expect("membership"),
+    );
+    let mut ports = RuntimePorts::default();
+    ports.insert_connector::<EngineMembershipConnectorKey>(port);
+    let engine = Engine::new(Options {
+        store: VolatileExecutionStore::new(Some(queue.clone())),
+        queue,
+        registry: Arc::new(BuiltinOperators::with_builtins().unwrap()),
+        cache: None,
+        clock: None,
+        id_gen: None,
+        ports,
+        claim_lease: Duration::from_secs(30),
+        owner_id: owner_id.into(),
+        planner: Default::default(),
+    })
+    .unwrap();
+    engine
+        .ensure_membership(&NodeContext::new())
+        .await
+        .expect("active membership");
+    (engine, clock)
+}
+
+#[tokio::test]
+async fn an_idle_host_registers_again_after_its_lease_expired() {
+    // Arrange
+    let (engine, clock) = engine_with_expiring_membership("idle-host").await;
+    let first_epoch = engine.engine_epoch().expect("first epoch");
+
+    // Act: the authority expires the lease, and no start or job arrives afterwards.
+    clock.set(Utc::now() + ChronoDuration::hours(1));
+    let rejoined = TimeTimeout(Duration::from_secs(5), async {
+        while engine.engine_epoch() == Some(first_epoch) || !engine.has_current_membership().await {
+            TaskYieldNow().await;
+        }
+    })
+    .await;
+
+    // Assert
+    rejoined.expect("the heartbeat registers the Host again");
+    assert!(engine.engine_epoch().expect("second epoch") > first_epoch);
+}
+
+#[tokio::test]
+async fn a_draining_host_does_not_register_again_after_its_lease_expired() {
+    // Arrange
+    let (engine, clock) = engine_with_expiring_membership("draining-host").await;
+    let first_epoch = engine.engine_epoch().expect("first epoch");
+    engine
+        .begin_membership_drain(&NodeContext::new(), None)
+        .await
+        .expect("drain");
+
+    // Act
+    clock.set(Utc::now() + ChronoDuration::hours(1));
+    let rejoined = TimeTimeout(Duration::from_millis(2_500), async {
+        while engine.engine_epoch() == Some(first_epoch) {
+            TaskYieldNow().await;
+        }
+    })
+    .await;
+
+    // Assert
+    assert!(rejoined.is_err());
+    assert!(!engine.has_current_membership().await);
 }
 
 #[tokio::test]

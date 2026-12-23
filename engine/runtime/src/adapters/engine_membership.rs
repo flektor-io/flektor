@@ -146,12 +146,15 @@ impl EngineMembershipPort for InMemoryEngineMembership {
         let mut state = self.lock()?;
         Self::expire_members(&mut state, now);
         if let Some(member) = state.members.get(&registration.instance_id) {
-            if member.registration == registration {
+            if member.registration != registration {
+                return Err(EngineMembershipError::Conflict(
+                    "engine instance_id is already registered with different data".into(),
+                ));
+            }
+            // An expired member registers again with a new epoch, as with the PostgreSQL authority.
+            if member.state != EngineMembershipState::Stale {
                 return Ok(Self::lease_for(member));
             }
-            return Err(EngineMembershipError::Conflict(
-                "engine instance_id is already registered with different data".into(),
-            ));
         }
         state.next_epoch = state.next_epoch.saturating_add(1).max(1);
         let member = Member {
