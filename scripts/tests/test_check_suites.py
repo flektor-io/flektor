@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -133,6 +134,16 @@ class CheckSuiteTests(unittest.TestCase):
 
         self.assertLess(native_host_build, skip_rebuild)
         self.assertLess(skip_rebuild, package_checks)
+
+    def test_every_script_test_module_runs_in_a_suite(self) -> None:
+        # The connectors and the policy table that these modules check were removed.
+        obsolete = {"test_capability_contracts", "test_connector_limits_policy"}
+        entry_points = (ROOT / "scripts/check.sh", ROOT / "scripts/internal/check_contracts.sh")
+        source = "\n".join(path.read_text(encoding="utf-8") for path in entry_points)
+        registered = set(re.findall(r"\btest_\w+", source))
+        modules = {path.stem for path in (ROOT / "scripts/tests").glob("test_*.py")}
+
+        self.assertEqual(modules - registered, obsolete)
 
 
 if __name__ == "__main__":

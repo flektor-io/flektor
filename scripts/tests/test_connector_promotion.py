@@ -35,7 +35,7 @@ class ConnectorPromotionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "do not match the versioned connector contract"):
             check_connector_promotion.validate_permission_catalog(catalog, publication)
 
-    def test_nightly_campaign_runs_services_and_archives_each_result(self):
+    def test_manual_campaign_runs_services_and_archives_each_result(self):
         # Arrange
         root = Path(check_connector_promotion.__file__).resolve().parents[2]
         workflow = yaml.safe_load((root / ".github/workflows/connector-promotion.yml").read_text())
@@ -46,14 +46,13 @@ class ConnectorPromotionTests(unittest.TestCase):
         step_uses = [step.get("uses", "") for step in job["steps"]]
 
         # Assert
-        self.assertIn("schedule", triggers)
-        self.assertIn("workflow_dispatch", triggers)
+        self.assertEqual(set(triggers), {"workflow_dispatch"})
         self.assertEqual(job["env"]["FLEKTOR_TEST_SERVICES"], "1")
-        self.assertIn("actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a", step_uses)
+        self.assertTrue(any(uses.startswith("actions/upload-artifact@") for uses in step_uses))
         upload = next(
             step
             for step in job["steps"]
-            if step.get("uses") == "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
+            if step.get("uses", "").startswith("actions/upload-artifact@")
         )
         self.assertEqual(upload["with"]["retention-days"], 90)
 

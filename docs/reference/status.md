@@ -83,5 +83,15 @@ Levels are defined by `contracts/1.0.0/sdk-capability-matrix.json`.
 | `host-admin-operation-host-schedule-trigger` — host.schedule.trigger | host | core | optional | optional |
 | `host-admin-operation-host-execution-migration-apply` — host.execution.migration.apply | host | core | optional | optional |
 | `host-admin-operation-host-execution-migration-receipt-read` — host.execution.migration.receipt.read | host | core | optional | optional |
+| `host-admin-operation-host-quota-set` — host.quota.set | host | core | optional | optional |
+| `host-admin-operation-host-usage-read` — host.usage.read | host | core | optional | optional |
+| `host-admin-operation-host-organization-offboard-preview` — host.organization.offboard.preview | host | core | optional | optional |
+| `host-admin-operation-host-organization-offboard-apply` — host.organization.offboard.apply | host | core | optional | optional |
+| `host-admin-operation-host-organization-offboard-receipt-read` — host.organization.offboard.receipt.read | host | core | optional | optional |
+| `host-admin-operation-host-egress-policy-read` — host.egress.policy.read | host | core | optional | optional |
+| `host-admin-operation-host-operators-allow_set-read` — host.operators.allow_set.read | host | core | optional | optional |
+| `host-admin-operation-host-operators-allow` — host.operators.allow | host | core | optional | optional |
+| `host-admin-operation-host-execution-pins-repin` — host.execution.pins.repin | host | core | optional | optional |
+| `host-admin-operation-host-execution-migration-plan` — host.execution.migration.plan | host | core | optional | optional |
 | `durable-schedules` — experimental durable schedule management, manual trigger, and bounded backfill on Hosts with a durable scheduler | control | core | optional | optional |
 | `kernel-host-free-workflow` — Host-free workflow interpretation with caller-owned operations, logical time, and bounded in-memory runs | execution | extended | optional | optional |

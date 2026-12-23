@@ -80,7 +80,7 @@ jobs:
       - name: Run the target
         working-directory: fuzz
         run: |
-          mkdir -p "work/$TARGET"
+          mkdir -p "work/$TARGET" "corpus/$TARGET"
           MAX_LEN=65536
           if [ "$TARGET" = "decimal_formula" ]; then MAX_LEN=4096; fi
           if [ "$TARGET" = "pgoutput_decoder" ] || [ "$TARGET" = "tier1_regex_json" ] \

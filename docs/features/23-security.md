@@ -674,6 +674,13 @@ reads/writes, and quota configuration.
 | `host.schedule.trigger` | remote | experimental |
 | `host.execution.migration.apply` | remote | experimental |
 | `host.execution.migration.receipt.read` | remote | experimental |
+| `host.quota.set` | local, remote | experimental |
+| `host.usage.read` | remote | experimental |
+| `host.organization.offboard.preview` | remote | experimental |
+| `host.organization.offboard.apply` | remote | experimental |
+| `host.organization.offboard.receipt.read` | remote | experimental |
+| `host.execution.pins.repin` | remote | experimental |
+| `host.execution.migration.plan` | remote | experimental |
 
 The `flektor-engine-host` binary uses separate engine, control, and administrative bearers.
 `FLEKTOR_ENGINE_AUTH_TOKEN` and `FLEKTOR_CONTROL_AUTH_TOKEN` are required;

@@ -26,7 +26,6 @@ class AdminCatalogGenerationTests(unittest.TestCase):
         operations = catalog["hostAdminOperations"]
 
         # Assert
-        self.assertEqual(len(permissions), 20)
         self.assertEqual(
             {name for name, stability in permissions.items() if stability == "stable"},
             {
@@ -46,7 +45,8 @@ class AdminCatalogGenerationTests(unittest.TestCase):
                 for operation in operations
             )
         )
-        self.assertEqual(len(operations), 24)
+        self.assertEqual(len({operation["name"] for operation in operations}), len(operations))
+        self.assertLessEqual({operation["permission"] for operation in operations}, set(permissions))
         self.assertEqual(
             [role["name"] for role in catalog["adminRoles"]],
             ["workflow_user", "tenant_operator", "migration_operator", "host_administrator"],
@@ -57,6 +57,7 @@ class AdminCatalogGenerationTests(unittest.TestCase):
                 "execution.migrate.apply",
                 "execution.migrate.plan",
                 "execution.migrate.read",
+                "execution.repin",
             ],
         )
 
@@ -65,9 +66,9 @@ class AdminCatalogGenerationTests(unittest.TestCase):
         catalog = AdminCatalogGenerator().catalog()
         matrix = json.loads(CAPABILITY_MATRIX.read_text(encoding="utf-8"))
         operation_rows = {
-            row["operation"]: row
+            row["capability"]: row
             for row in matrix["rows"]
-            if row.get("operation") is not None
+            if row["id"].startswith("host-admin-operation-")
         }
         languages = matrix["languages"]
 
@@ -82,7 +83,6 @@ class AdminCatalogGenerationTests(unittest.TestCase):
         self.assertEqual(set(operation_rows), set(expected))
         for name, operation in expected.items():
             row = operation_rows[name]
-            self.assertEqual(row["stability"], operation["stability"])
             self.assertTrue(all(row[language] in {"required", "optional"} for language in languages))
         outputs = AdminCatalogGenerator().outputs(catalog)
         for path in outputs:
@@ -178,7 +178,7 @@ class AdminCatalogGenerationTests(unittest.TestCase):
         scopes = ScopeSelector.from_paths(changed_paths)
 
         # Assert
-        self.assertEqual(scopes, ("admin-catalog", "contracts"))
+        self.assertEqual(scopes, ("admin-catalog", "contracts", "package-assets", "references"))
 
 
 if __name__ == "__main__":

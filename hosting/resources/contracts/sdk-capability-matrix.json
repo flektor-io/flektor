@@ -439,6 +439,86 @@
       "ring": "core"
     },
     {
+      "id": "host-admin-operation-host-quota-set",
+      "group": "host",
+      "capability": "host.quota.set",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-usage-read",
+      "group": "host",
+      "capability": "host.usage.read",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-organization-offboard-preview",
+      "group": "host",
+      "capability": "host.organization.offboard.preview",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-organization-offboard-apply",
+      "group": "host",
+      "capability": "host.organization.offboard.apply",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-organization-offboard-receipt-read",
+      "group": "host",
+      "capability": "host.organization.offboard.receipt.read",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-egress-policy-read",
+      "group": "host",
+      "capability": "host.egress.policy.read",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-operators-allow_set-read",
+      "group": "host",
+      "capability": "host.operators.allow_set.read",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-operators-allow",
+      "group": "host",
+      "capability": "host.operators.allow",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-execution-pins-repin",
+      "group": "host",
+      "capability": "host.execution.pins.repin",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "host-admin-operation-host-execution-migration-plan",
+      "group": "host",
+      "capability": "host.execution.migration.plan",
+      "rust": "optional",
+      "typescript": "optional",
+      "ring": "core"
+    },
+    {
       "id": "durable-schedules",
       "group": "control",
       "capability": "experimental durable schedule management, manual trigger, and bounded backfill on Hosts with a durable scheduler",

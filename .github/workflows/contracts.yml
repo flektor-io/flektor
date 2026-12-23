@@ -10,7 +10,7 @@ on:
       - "contracts/**"
       - "engine/host-api/**"
       - "engine/core/src/application/**"
-      - "extensions/code/**"
+      - "hosting/code-contracts/**"
       - "hosting/proto/**"
       - "plugins/api/**"
       - "sdk/rust/**"

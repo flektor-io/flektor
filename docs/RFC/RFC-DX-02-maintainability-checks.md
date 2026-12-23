@@ -102,6 +102,24 @@ reduced it from 79 s to 29 s on Windows and from 113 s to 33 s in the Linux cont
 with the same result. Its 56 fixtures pass, including the positive and negative cases for unsafe
 code, reexports, and function counts. DX-01 records the injected generated-file drift.
 
-**Finding left open.** `check.sh` lists script test modules by name, and 32 existing modules are not
-listed; a workflow runs one of them. Run one by one on Windows, 16 pass and 16 fail, mostly because they expect removed files or
-schedules. Each needs an owner decision: update and list it, or delete it.
+**Unlisted tests.** `check.sh` lists script test modules by name, and 32 modules were missing. By
+decision of the repository owner (2026-12-23), 30 now run: 16 passed unchanged and 14 were updated to
+the current sources. `test_every_script_test_module_runs_in_a_suite` fails when a new module is not
+listed. The review found four defects, now fixed:
+
+- Ten administrative operations were missing from the SDK capability matrix, and seven from the
+  security guide.
+- Five fuzz targets have no seed corpus, and the workflow passed them a directory that did not exist.
+- The contract workflow watched `extensions/code/**`, which no longer exists, instead of
+  `hosting/code-contracts/**`.
+- The dependency measurement needed `/usr/bin/time`, which is not always installed.
+
+Two modules check things that were removed, and their deletion is proposed to the owner:
+`test_capability_contracts` (no connector has the status `capability-forwarding`) and
+`test_connector_limits_policy` (the policy table left the connector guide). Two tests in
+`test_data_handling_doc` are skipped for the same reason, because `docs/package-names.md` was removed.
+The TypeScript `HostOptions` type has no `audit` section, unlike Rust; the test records that gap.
+
+The complete `./scripts/check.sh scripts` run on Linux executed 972 tests: 13 failed and 3 were skipped.
+Twelve failures need the `zstd` program, which the local container does not have. The other one was an
+outdated tooling inventory; it is generated again and its test passes. CI has not run this revision.

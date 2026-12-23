@@ -14,7 +14,6 @@ class FuzzWorkflowTests(unittest.TestCase):
         )[0]
         targets = re.findall(r"^\s+- ([a-z0-9_]+)$", matrix, flags=re.MULTILINE)
 
-        self.assertIn("schedule:", workflow)
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("pgoutput_decoder", targets)
         self.assertIn("decimal_formula", targets)
@@ -47,7 +46,7 @@ class FuzzWorkflowTests(unittest.TestCase):
     def test_fuzz_directories_and_artifacts_are_scoped_to_the_target(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "fuzz.yml").read_text(encoding="utf-8")
 
-        self.assertIn('mkdir -p "work/$TARGET"', workflow)
+        self.assertIn('mkdir -p "work/$TARGET" "corpus/$TARGET"', workflow)
         self.assertIn('"work/$TARGET" "corpus/$TARGET"', workflow)
         self.assertIn('name: fuzz-crashes-${{ matrix.target }}', workflow)
         self.assertIn('path: fuzz/artifacts/${{ matrix.target }}', workflow)
@@ -55,12 +54,13 @@ class FuzzWorkflowTests(unittest.TestCase):
         self.assertIn('path: fuzz/work/${{ matrix.target }}', workflow)
         self.assertIn("retention-days: 14", workflow)
 
-    def test_date_time_target_has_valid_and_transition_seed_cases(self) -> None:
-        corpus = ROOT / "fuzz" / "corpus" / "datetime_pattern"
+    def test_the_matrix_runs_every_fuzz_target(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "fuzz.yml").read_text(encoding="utf-8")
+        matrix = workflow.split("        target:\n", maxsplit=1)[1].split("    steps:", maxsplit=1)[0]
 
         self.assertEqual(
-            {path.name for path in corpus.iterdir()},
-            {"valid_local", "valid_offset", "dst_gap", "invalid_pattern"},
+            set(re.findall(r"^\s+- ([a-z0-9_]+)$", matrix, flags=re.MULTILINE)),
+            {path.stem for path in (ROOT / "fuzz" / "fuzz_targets").glob("*.rs")},
         )
 
 

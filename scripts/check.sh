@@ -331,10 +331,40 @@ run_script_tests() {
       test_check_codeowners \
       test_check_dco \
       test_governance_docs \
+      test_admin_catalog_generation \
+      test_certify_plugin_release_key \
+      test_compatibility_baseline \
+      test_conformance \
+      test_connector_promotion \
+      test_contract_workflow_paths \
+      test_data_handling_doc \
+      test_dependabot_config \
+      test_docs_lanes \
+      test_expression_catalog_generation \
+      test_fetch_plugin_registry \
+      test_fuzz_workflow \
+      test_generate_cli_docs \
+      test_generated_scopes \
+      test_glibc_floor \
+      test_heavy_dependency_measurement \
+      test_host_options_type_generation \
+      test_operation_authoring_schema \
+      test_owner_feature_graph \
+      test_perf12_cpu_guard \
+      test_proto_breaking_paths \
+      test_publish_crate_artifact \
+      test_quarterly_dependency_review \
+      test_reference_docs \
+      test_release_candidate_digests \
+      test_release_state \
+      test_schema_compatibility \
+      test_sdk_playground \
+      test_sdk_product_profiles \
+      test_sustained_load \
+      test_tool_inventory \
       test_changelog \
       test_release_version \
       test_release_notes \
-      test_release_state \
       test_release_workflow \
       test_commit_lint
   )

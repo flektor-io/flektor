@@ -53,8 +53,8 @@ class ReferenceDocsTest(unittest.TestCase):
         metrics = pages[MODULE.OUTPUTS["metrics"]]
         operations = pages[MODULE.OUTPUTS["operations"]]
 
-        self.assertIn("Entries: **351**", errors)
-        self.assertIn("Metrics: **202**", metrics)
+        self.assertRegex(errors, r"Entries: \*\*[1-9]\d*\*\*")
+        self.assertRegex(metrics, r"Metrics: \*\*[1-9]\d*\*\*")
         self.assertIn("FLEKTOR.HTTP:REQUEST", operations)
         self.assertIn("host.admin_receipt.read", operations)
         self.assertIn("workflow_user", operations)

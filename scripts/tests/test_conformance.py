@@ -141,8 +141,8 @@ class ConformanceTests(unittest.TestCase):
         )
         self.assertEqual(lane["timeoutSeconds"], 600)
         self.assertIn("contracts/1.0.0/fixtures/worker-protocol.json", lane["fixtures"])
-        self.assertIn("extensions/code/contracts/fixtures/code-worker.json", lane["fixtures"])
-        self.assertIn("extensions/code/contracts/fixtures/workflow-call.json", lane["fixtures"])
+        self.assertIn("hosting/code-contracts/fixtures/code-worker.json", lane["fixtures"])
+        self.assertIn("hosting/code-contracts/fixtures/workflow-call.json", lane["fixtures"])
 
     def test_manifest_preloads_rust_engine_utilities_for_typescript_facade_cases(self):
         manifest = conformance.load_manifest(MANIFEST)
@@ -205,7 +205,7 @@ class ConformanceTests(unittest.TestCase):
 
     def test_code_workflow_interoperability_fixture_lists_required_routes_and_sdks(self):
         # Arrange
-        fixture_path = ROOT / "extensions/code/contracts/fixtures/workflow-call.json"
+        fixture_path = ROOT / "hosting/code-contracts/fixtures/workflow-call.json"
 
         # Act
         fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
@@ -233,7 +233,7 @@ class ConformanceTests(unittest.TestCase):
         # Assert
         self.assertEqual(manifest["schemaVersion"], 1)
         self.assertEqual(len(manifest["lanes"]), 21)
-        self.assertEqual(len(lane["scenarioIds"]), 82)
+        self.assertEqual(len(lane["scenarioIds"]), 83)
 
 
 if __name__ == "__main__":

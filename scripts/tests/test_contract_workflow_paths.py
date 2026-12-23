@@ -15,29 +15,23 @@ class ContractWorkflowPathTests(unittest.TestCase):
             (ROOT / ".github/workflows/contracts.yml").read_text(encoding="utf-8")
         )
         triggers = workflow.get("on", workflow.get(True))
-        relevant = {"pull_request", "push"}
         expected = {
-            "apps/**",
-            "connectors/**",
-            "engine/**",
-            "extensions/**",
-            "hosting/**",
-            "infrastructure/**",
-            "plugins/**",
-            "sdk/**",
-            "transport/**",
             "contracts/**",
-            "scripts/**",
+            "engine/host-api/**",
+            "engine/core/src/application/**",
+            "hosting/code-contracts/**",
+            "hosting/proto/**",
+            "plugins/api/**",
+            "sdk/rust/**",
+            "sdk/typescript/**",
+            "sdk/wasm-authoring/**",
             "api/**",
         }
 
-        for event in relevant:
-            paths = set(triggers[event]["paths"])
-            self.assertTrue(expected <= paths, f"{event} misses {expected - paths}")
-            self.assertNotIn("src/**", paths)
-            self.assertNotIn("tests/**", paths)
-            self.assertNotIn("sdk/shared-core/**", paths)
-            self.assertNotIn("sdk/generated-manifest.json", paths)
+        paths = set(triggers["pull_request"]["paths"])
+        self.assertEqual(expected - paths, set())
+        missing = [path for path in paths if not any(ROOT.glob(path))]
+        self.assertEqual(missing, [])
 
 
 if __name__ == "__main__":

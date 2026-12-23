@@ -20,7 +20,7 @@ run_build() {
     local log="$output_dir/${label}.${run}.log"
     local timing="$output_dir/${label}.${run}.time"
     {
-        /usr/bin/time -p cargo build "$@"
+        time -p cargo build "$@"
     } >"$log" 2>"$timing"
 }
 

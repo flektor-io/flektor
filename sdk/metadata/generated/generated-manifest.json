@@ -15,10 +15,10 @@
     "errors": "sha256:2e8ad301df5426a8f9663655da3769cb3405d61b636c3bbb6302fa7d4059dd96",
     "retryCatalog": "sha256:c8efacd878e88d2b920113170c071e9e82172bc6cc18537d6afaf000acf66355",
     "proto": "sha256:8d17302903f5389c3593d5a079f000af132d974fc2f4e9cbbbdd5c37beb86b81",
-    "bundle": "sha256:533c7ac17e2c6d240f2a10380bffdca200158f05af04fcf045dcb1b9a6e81d65",
+    "bundle": "sha256:7688e83f5c79a095d3dc85a3a8f81494747db636138862990656956624b1e6f6",
     "bundleSchema": "sha256:ac6a0505fa8b80cceb17682da5e37b07b04ff311d8444628a3b9ba21a6dce7ac",
     "bundleBaseline": "sha256:04ee8bd6c4689e1d80f768dec6cbf73e04b86e3b51973169c3795deeab9d2205",
-    "neutralFixture": "sha256:6ab87d2e5dd5679f828fb148b066d0fe1ad5472fe7b7122f85212c0dc9570550",
+    "neutralFixture": "sha256:20e8d84e27ca78c06a0c5fc152ae36ded6d7f26b8edbc4e83cf258c0ded363a5",
     "fixtureSchema": "sha256:42b28f6df8a3a13a868d59fb3c8d97dcda105cd8c7743f9ac693e2624257dc13",
     "featureDecisionSnapshotSchema": "sha256:d529694f72469582c99f3909191cc2427c499620c31de3f18567b6f9bee8e577",
     "capabilityDescriptors": "sha256:2fabe7694f458ed2458e087deec71b468d434d8c026937f72726a2959583514c",
@@ -50,13 +50,13 @@
   ],
   "artifacts": {
     "sdk/rust/src/authoring_semantic.rs": "sha256:4a97b9d2d8090b76ea029602359a22150d551371af0f1b003adaf65baafcee5e",
-    "hosting/src/transport_impl/contract_bundle.rs": "sha256:6126bee8a3eaec11366941124679357ee07ff56e51f9cfbdffd178236236e3b9"
+    "hosting/src/transport_impl/contract_bundle.rs": "sha256:50a320c21771ea3b1f6ccaa2934c3d368888f849dd6df0de79ad0b333cf0a35c"
   },
-  "contractDigest": "sha256:533c7ac17e2c6d240f2a10380bffdca200158f05af04fcf045dcb1b9a6e81d65",
+  "contractDigest": "sha256:7688e83f5c79a095d3dc85a3a8f81494747db636138862990656956624b1e6f6",
   "contractBundleSource": "contracts/1.0.0/contract.json",
   "contractRelease": {
     "contractVersion": "1.0.0",
-    "contractDigest": "sha256:533c7ac17e2c6d240f2a10380bffdca200158f05af04fcf045dcb1b9a6e81d65",
+    "contractDigest": "sha256:7688e83f5c79a095d3dc85a3a8f81494747db636138862990656956624b1e6f6",
     "generator": "flektor-contract-bundle/1",
     "sdkArtifact": "published-sdk",
     "source": "contracts/1.0.0/contract.json",
