@@ -1,6 +1,6 @@
 # RFC OSS-08 · Provide a short first contribution path
 
-**Proposed · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -26,3 +26,38 @@ Rehearse documentation, Rust and TypeScript changes from clean forks with no sec
 ## Failure and recovery
 
 Retain the full documented path until shorter loops are verified. If selection misses a required suite, return that change class to full validation and correct the ownership mapping.
+
+## Implementation record
+
+Recorded on 2026-12-23.
+
+### Changes
+
+- The [contributor path](../development/contributor-path.md) starts with one change from a fork. It explains
+  the DCO, how to repair a missing sign-off, valid subjects, and the first check for each type of change.
+- It says that `fast` runs zero tests, and it separates the tools of a contributor from those of a user.
+- The pull request template asks for owners, commands with test counts, checks not run, limits, and steps to
+  reproduce.
+
+### Rehearsal
+
+The clone was anonymous, in a new directory, with a fictional identity, no token, and a new build directory.
+It used Windows 11 and Git Bash with Cargo packages already in the local cache.
+
+| Step | Result | Time |
+| --- | --- | --- |
+| Clone | Complete history | 6 s |
+| Documentation change, `check.sh docs-prose` | Passed | 13 s |
+| Commit without a sign-off, `check_dco.py` | Rejected, with the repair command | Under 1 s |
+| After `git commit --amend -s`, both history checks | Passed | Under 1 s |
+| Rust change, `check.sh fast flektor-plugin-sdk` | Passed, zero tests | 8 s |
+| Focused test of the same package | 83 passed | 8 s |
+
+The full `docs` command takes about 130 s, because it compiles the Rust examples.
+
+### Not covered
+
+- A TypeScript change from a clean fork. The commands passed earlier in a Linux clone that was already
+  prepared, so there is no time for a first installation.
+- No pull request was opened, so the checks in GitHub were not observed.
+- Starter issues need an owner who answers them. [OSS-09](RFC-OSS-09-community.md) has that decision.
