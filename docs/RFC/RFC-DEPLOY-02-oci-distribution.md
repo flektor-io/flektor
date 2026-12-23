@@ -1,6 +1,6 @@
 # RFC DEPLOY-02 · Package reproducible server images and Compose examples
 
-**Proposed · P2 · Server packaging and deployment**
+**Partially implemented · P2 · Server packaging and deployment**
 
 ## Context and problem
 
@@ -59,3 +59,46 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record
+
+Recorded on 2026-12-23. The [server image example](../../examples/deployment/server/README.md) is a local
+evaluation. No image was pushed.
+
+### Decisions
+
+- The Dockerfile has no default base image. The build needs one pinned by digest.
+- `stage-artifacts.sh` copies the binaries, license, and notices and records SHA-256 checksums. The image
+  build verifies them and stops on a change.
+- `flektor-server` is the first process and receives signals. The image runs as user 65532.
+- The server refuses a listener outside loopback, so the Compose client shares its network namespace
+  and no port is published.
+
+### Evidence
+
+Linux x86-64, Docker Desktop, base image Debian 12 slim with glibc 2.36, release binaries:
+
+| Check | Result |
+| --- | --- |
+| Image size | 187 MB, of which the binaries are 63 MB |
+| Container start to listening | About 85 ms in 5 runs |
+| Memory after 20 orders | 46 to 48 MB for the Host process and 3 MB for the server process |
+| 20 sequential orders, one new CLI process each | 110 to 128 ms in total in 5 runs |
+| Offline start, one order, volatile restart, `SIGTERM` | Passed. Exit status 0 within 1 s |
+| Read-only root, no capabilities, no network | Passed |
+| Token in the logs | Absent |
+| Changed artifact | The build fails |
+| Listener on `0.0.0.0` | Refused, exit status 1 |
+| Compose | `/livez` and `/readyz` answer 200 and no port is published |
+
+Two builds from the same inputs have the same files, modes, and owners. The digests differ because the
+last two layers record the build time.
+
+### Blocked and pending
+
+- **Durable profile.** `flektor-server` has no PostgreSQL configuration. ADR 0004 keeps the server out of
+  the release scope until its owner decides on durable storage and authentication. The Compose example
+  with PostgreSQL and a migration step depends on that decision.
+- **arm64.** Not built or tested.
+- **Bill of materials and signature.** The release tools make them for released packages; the server is
+  not one.
