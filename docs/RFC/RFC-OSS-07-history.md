@@ -1,6 +1,6 @@
 # RFC OSS-07 · Reconcile historical DCO and commit message checks
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Blocked · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -31,3 +31,31 @@ Exercise a valid sign-off, mismatched identity, absent trailer, platform merge, 
 ## Failure and recovery
 
 If consent or attribution remains unresolved, hold the affected integration and retain the original branches. Keep a private record of pending authors. Never rewrite public history automatically.
+
+## Implementation record
+
+Recorded on 2026-12-23 for the range `9986c0e..4f74bc9`. No history was changed and no declaration was added.
+
+| Check | Violations | Cause |
+| --- | --- | --- |
+| DCO | 126 | The commit has no valid `Signed-off-by` trailer |
+| Commit messages | 20 | 10 subjects over 72 characters, 5 types that are not allowed, 5 without the `type: summary` form |
+
+Four of the 20 are merges of `dev` into itself that Git created locally. The check ignores only merges that
+the platform creates for a pull request.
+
+Eight of the 20 come from the work on this RFC set. Its commits have a co-author trailer and no sign-off,
+because an agent cannot accept the DCO for a person. Later commits of that work have a valid subject.
+
+`test_check_dco` and `test_commit_lint` cover a valid sign-off, another identity, no trailer, a platform
+merge, a long subject, and a normal contribution.
+
+### Options for the owner
+
+1. **Integration branch.** Create a new branch from `main` with the same tree, corrected subjects, and the
+   declaration of the owner on each commit. Keep `dev` and a table from old to new commits. The final tree
+   must be `59010f1` for this range. This satisfies both checks without a change to shared history.
+2. **Recorded exception.** Add the range to an explicit baseline. The proposal advises against this, because
+   the DCO of the first public history would stay incomplete.
+
+Option 1 is the recommendation. Only the contributor can run the sign-off.
