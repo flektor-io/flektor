@@ -1,6 +1,6 @@
 # RFC OSS-09 · Define community conduct and maintainer responsibilities
 
-**Proposed · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Blocked · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -26,3 +26,29 @@ Walk through a new contributor issue, a moderation dispute, a report involving t
 ## Failure and recovery
 
 Pause optional discussion channels if staffing lapses. Preserve existing reporting routes and transfer open cases privately to an authorized responder. Do not advertise an unstaffed channel or imply paid support.
+
+## Implementation record
+
+Recorded on 2026-12-23. No policy was written, because the RFC requires agreement before it names
+responders. A policy that nobody has accepted to enforce would be a false promise.
+
+| Fictional case | Destination today | State |
+| --- | --- | --- |
+| New contributor with a question | [First change path](../../CONTRIBUTING.md) and the issue forms | Reachable |
+| Reproducible bug or feature request | Issue forms | Reachable |
+| Private vulnerability | Private form, then email | Reachable, see [OSS-11](RFC-OSS-11-reporting.md) |
+| Moderation dispute | None | Missing |
+| Report about the maintainer | None: every private route reaches the same person | Missing |
+
+The labels `good first issue`, `help wanted`, and `question` exist. A label for blocked items does not.
+`CODEOWNERS` names one team; its members are not public, so its review capacity is unknown.
+
+### Decisions for the owner
+
+1. **Policy.** Contributor Covenant 2.1 is the recommended base: it has a clear scope and enforcement
+   steps, and its license (CC BY 4.0) permits reuse with attribution.
+2. **Alternate contact.** Name a person who is not the primary maintainer and who agrees to receive reports
+   about them. Without one, the policy must say that no independent route exists.
+3. **Responsibilities.** Name people for triage, review, security, releases, and absences, or state that
+   the project has one maintainer.
+4. **Discussions.** Keep them off until a moderator accepts the work.
