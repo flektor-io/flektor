@@ -1,6 +1,6 @@
 # RFC OSS-01 · Show the product README on GitHub
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -26,3 +26,20 @@ In a fixture reproduce both README files and check default selection after the r
 ## Failure and recovery
 
 If the internal notes must stay at their original path, make that file a short accurate entry page linking to the canonical guide. Keep the explicit project status and avoid duplicating version tables.
+
+## Implementation record
+
+Recorded on 2026-12-23. The rename and the README already existed on `dev`. This record verifies them.
+
+| Request without a token | Selected file |
+| --- | --- |
+| README endpoint, default branch `main` | `.github/README.md`, the internal notes |
+| README endpoint, `ref=dev` | `README.md`, the product page |
+
+The README states what Flektor is, when PostgreSQL is needed, the order example with its expected JSON,
+the pre-release state, and one table that leads with Bun, then Node.js and Rust. It links the license, the
+target inventory, and the preparation for restricted networks. `./scripts/check.sh docs` checks its
+relative links; they resolve on this branch.
+
+**Pending.** The default branch changes only when `dev` is integrated into `main`
+([OSS-06](RFC-OSS-06-branches.md)). Repeat the first request after that.
