@@ -102,8 +102,8 @@ had already accepted the first start.
 
 - **Durable mode.** `flektor-server` has only a memory profile until the decision in
   [ADR 0004](../architecture/adr-0004-server-product.md) is accepted, so the second mode was not run.
-- **Generated wire types.** They need the reviewed contract from SDK-14. The pilot writes its few
-  requests by hand.
-- **Cancellation, timestamps, and bytes.** No scenario covers them yet.
+- **Generated wire types.** SDK-14 now has the reviewed contract, and an independent Python client passes
+  its shared scenarios. This pilot still uses the private service and writes its requests by hand.
+- **Timestamps and bytes.** No scenario covers them yet. The scenarios of SDK-14 cover a cancelled wait.
 - **Go client and workers.** They were not started. The RFC places them after the support decision.
 - **Automation.** No CI job starts a server for this command.

@@ -1,6 +1,6 @@
 # RFC SDK-14 · Specify a public cross-language workflow API
 
-**Contract accepted; implementation pending · P1 · Contracts, Host transport and SDK owners**
+**Implemented; release pending · P1 · Contracts, Host transport and SDK owners**
 
 ## Context and problem
 
@@ -84,4 +84,41 @@ fixture, listener, or generated code was added, and no code changed. No test was
 
 The owner accepted ADR 0005 with its four operations. In the first version, a result request for an execution
 that another Host owns fails with its own code; the Host does not route it. Handlers, fixtures, and generated
-code are not started.
+code were not started at that point.
+
+### Implementation, 2026-12-23
+
+- **Contract.** `flektor.api.v1.WorkflowService` in
+  [flektor_workflow_api_v1.proto](../../contracts/1.0.0/proto/flektor_workflow_api_v1.proto), and an
+  [OpenAPI document](../../contracts/1.0.0/openapi/flektor_workflow_api_v1.json) generated from it. Three new
+  error codes: `EXECUTION_RESULT_CONSUMED`, `EXECUTION_RESULT_EXPIRED`, and `EXECUTION_RESULT_NOT_OWNED`.
+- **Host.** Both transports call the same handlers in `hosting/src/embedded_host/control/workflow_api.rs`.
+  `ControlService`, the SDKs, and their behavior do not change.
+- **Listener.** Off by default. Only `flektor-server --workflow-api` serves it.
+- **Reference.** [Feature 19](../features/19-protocols-and-communication.md#public-workflow-api).
+
+| Criterion | Evidence | Result |
+| --- | --- | --- |
+| Rust client | `apps/cli/tests/workflow_api.rs` | 13 scenarios over gRPC and 14 over HTTP/JSON passed |
+| TypeScript client | `workflow-api-conformance.ts` with generated bindings | 13 scenarios passed |
+| Independent wire client | `workflow_api.py`, Python standard library | 14 scenarios passed |
+| Same error envelopes | The Rust test compares both transports without message and execution ID | Equal |
+| Negotiation, scope, duplicates, malformed data, lost response, expiry, unsupported mode, cancelled wait | Scenarios of the fixture | Passed in the three clients |
+| A result of another Host, the limit of open results, credentials | Host tests in `workflow_api.rs` | Passed |
+
+The scenario `unknown-json-field` exists only in JSON, so the typed clients skip it. This API has no stream;
+the cancellation scenario cancels a result wait, and the next request still receives the result.
+
+Compatibility and rollout:
+
+| Client | Host without the option, or older | Host with the API | Later Host with version 2 |
+| --- | --- | --- | --- |
+| Flektor SDKs | No change; they use the private control service | No change | No change |
+| Client of version 1 | `CAPABILITY_UNAVAILABLE` over HTTP, `UNIMPLEMENTED` over gRPC | Works | `Negotiate` succeeds only if the Host still serves version 1 |
+
+To roll out, start one Host with the option, run the scenarios, and then add clients. To roll back, start the
+Host without the option; executions continue, and results that nobody took stay readable only as status.
+
+Not verified: a durable Host, two Hosts with one database, and a listener outside loopback. The scenario for
+another Host uses a start through the private service on the same Host, which gives the same state. The
+clients ran from the repository, not from clean packages, because no released package contains this API.

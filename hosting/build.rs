@@ -64,6 +64,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         transport_proto.join("flektor_port_bridge_v1.proto"),
         transport_proto.join("flektor_capability_v1.proto"),
         contracts_proto.join("flektor_execution_v1.proto"),
+        contracts_proto.join("flektor_workflow_api_v1.proto"),
     ];
     let mut include_paths = vec![proto_root];
     if env::var_os("CARGO_FEATURE_CODE").is_some() {
@@ -84,6 +85,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         .file_descriptor_set_path(descriptor_path)
         .type_attribute(
             ".flektor.control.v1",
+            "#[derive(serde::Serialize, serde::Deserialize)]",
+        )
+        .type_attribute(
+            ".flektor.api.v1",
             "#[derive(serde::Serialize, serde::Deserialize)]",
         )
         .type_attribute(

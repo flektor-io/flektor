@@ -54,6 +54,7 @@ const paths = [
   'contracts/1.0.0/proto/flektor_engine_v1.proto',
   'contracts/1.0.0/proto/flektor_admin_v1.proto',
   'contracts/1.0.0/proto/flektor_execution_v1.proto',
+  'contracts/1.0.0/proto/flektor_workflow_api_v1.proto',
   'hosting/proto/transport/proto/flektor_control_v1.proto',
   'hosting/proto/code/flektor_code_v1.proto',
   'hosting/proto/transport/proto/flektor_runtime_control_v1.proto',

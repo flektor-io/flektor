@@ -90,6 +90,7 @@ pub use result_reservations::ResultReservationWindow;
 pub use scope_credentials::ScopedControlCredential;
 mod terminal_monitor;
 mod visibility;
+mod workflow_results;
 
 use message_admission::MessageAdmission;
 use promise_admission::PromiseCallbackRateLimiter;
@@ -99,6 +100,7 @@ use terminal_monitor::TerminalResultMonitor;
 use terminal_retention::TerminalRetention;
 use terminal_wakeups::TerminalWakeups;
 use visibility_rate_limit::VisibilityQueryRateLimiter;
+use workflow_results::WorkflowResults;
 
 const TERMINAL_RESULT_POLL_INTERVAL: Duration = Duration::from_millis(10);
 const TERMINAL_PURGE_RETRY_INITIAL: Duration = Duration::from_millis(50);
@@ -327,6 +329,7 @@ pub struct EmbeddedControlHost {
     disable_failed_attempt_input_capture: bool,
     retain_in_memory_execution_history: AtomicBool,
     result_reservations: Arc<ResultReservations>,
+    workflow_results: Arc<WorkflowResults>,
     terminal_notifications: Arc<TerminalNotifications>,
     terminal_signals_enabled: bool,
     terminal_wakeups: Arc<TerminalWakeups>,
@@ -779,6 +782,7 @@ impl EmbeddedControlHost {
             Err(_) => (true, false),
         };
         self.result_reservations.clear();
+        self.workflow_results.close();
         let pending_cleanup = !self.pending_ephemeral_purges.lock().await.is_empty();
         ShutdownPreparation {
             deadline_at,
@@ -1055,6 +1059,10 @@ impl EmbeddedControlHost {
             require_graph_admission: options.require_graph_admission,
             disable_failed_attempt_input_capture: options.disable_failed_attempt_input_capture,
             retain_in_memory_execution_history: AtomicBool::new(false),
+            workflow_results: Arc::new(WorkflowResults::new(
+                options.result_reservation.duration(),
+                usize::try_from(options.sessions.max_result_sessions).unwrap_or(usize::MAX),
+            )),
             result_reservations: Arc::new(ResultReservations::new(
                 options.result_reservation,
                 usize::try_from(options.sessions.max_result_sessions).unwrap_or(usize::MAX),
@@ -1840,7 +1848,7 @@ impl EmbeddedControlHost {
         version: &str,
         input: Value,
         start_options: StartOptions,
-    ) -> Result<CoreExecutionRef, ControlError> {
+    ) -> Result<RegisteredStart, ControlError> {
         self.ensure_registration(scope, workflow_id, version, Some(&start_options))
             .await?;
         let needs_serve = {
@@ -1916,6 +1924,7 @@ impl EmbeddedControlHost {
         let monitor = TerminalResultMonitor {
             runtime: Arc::clone(&self.runtime),
             reservations: Arc::clone(&self.result_reservations),
+            workflow_results: Arc::clone(&self.workflow_results),
             terminal_signal: self.terminal_signals_enabled.then(|| {
                 self.terminal_notifications
                     .subscribe(&result_session_key(&scope, &execution))
@@ -1987,6 +1996,13 @@ impl EmbeddedControlHost {
     }
 }
 
+/// Execution of an accepted start.
+struct RegisteredStart {
+    execution: CoreExecutionRef,
+    /// False when an earlier start with the same identity created it.
+    created: bool,
+}
+
 async fn start_on_handle(
     runtime: &FlektorRuntimeReadHandle,
     scope: &ControlScope,
@@ -1994,7 +2010,7 @@ async fn start_on_handle(
     version: &str,
     input: Value,
     mut start_options: StartOptions,
-) -> Result<CoreExecutionRef, ControlError> {
+) -> Result<RegisteredStart, ControlError> {
     let context = Value::Object(Map::from_iter([
         ("namespace".into(), Value::String(scope.namespace.clone())),
         (
@@ -2009,16 +2025,17 @@ async fn start_on_handle(
             .map_err(core_error)?;
     start_options.metadata.namespace = scope.namespace.clone();
     start_options.metadata.environment = scope.environment.clone();
-    let handle = runtime
-        .start_durable_versioned_with_options(workflow_id, version, input, context, start_options)
+    let (handle, created) = runtime
+        .start_versioned_with_outcome(workflow_id, version, input, context, start_options)
         .await
         .map_err(|error| ControlError::from_core(&error, ErrorPhase::Validation))?;
-    handle.execution.ok_or_else(|| {
+    let execution = handle.execution.ok_or_else(|| {
         ControlError::new(
             ControlErrorCode::Internal,
             "durable runtime did not return an execution reference",
         )
-    })
+    })?;
+    Ok(RegisteredStart { execution, created })
 }
 
 mod conversion;

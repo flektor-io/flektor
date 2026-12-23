@@ -64,7 +64,10 @@ use crate::transport_impl::panic_containment::PanicContainmentLayer;
 use crate::transport_impl::probes::{HostProbes, ProbeStatus};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::transport_impl::transport_io::{DEFAULT_RESPONSE_WRITE_TIMEOUT, ResponseWriteTimeoutIo};
-use crate::transport_impl::{flektor_control_v1 as control, flektor_engine_v1 as engine};
+use crate::transport_impl::{
+    flektor_control_v1 as control, flektor_engine_v1 as engine,
+    flektor_workflow_api_v1 as workflow_api,
+};
 use flektor_plugin_sdk::ConstantTimeToken;
 
 mod engine_handlers;
@@ -72,6 +75,9 @@ use engine_handlers::*;
 
 mod control_handlers;
 use control_handlers::*;
+
+mod workflow_handlers;
+use workflow_handlers::WorkflowRoute;
 
 pub(crate) mod json_codec;
 mod proto_json;
@@ -316,6 +322,18 @@ define_gateway_routes! {
             }),
     RestoreArchive => ("/flektor.control.v1.ControlService/RestoreArchive", control::RestoreArchiveRequest, control::RestoreArchiveResponse, {
                 restore_archive(&state, authorization.as_deref(), value).await
+            }),
+    WorkflowApiNegotiate => ("/flektor.api.v1.WorkflowService/Negotiate", workflow_api::NegotiateRequest, workflow_api::NegotiateResponse, {
+                WorkflowRoute::call(&state, authorization.as_deref(), &value, |mut client, request| async move { client.negotiate(request).await }).await
+            }),
+    WorkflowApiStart => ("/flektor.api.v1.WorkflowService/StartWorkflow", workflow_api::StartWorkflowRequest, workflow_api::StartWorkflowResponse, {
+                WorkflowRoute::call(&state, authorization.as_deref(), &value, |mut client, request| async move { client.start_workflow(request).await }).await
+            }),
+    WorkflowApiStatus => ("/flektor.api.v1.WorkflowService/GetWorkflowStatus", workflow_api::GetWorkflowStatusRequest, workflow_api::GetWorkflowStatusResponse, {
+                WorkflowRoute::call(&state, authorization.as_deref(), &value, |mut client, request| async move { client.get_workflow_status(request).await }).await
+            }),
+    WorkflowApiResult => ("/flektor.api.v1.WorkflowService/TakeWorkflowResult", workflow_api::TakeWorkflowResultRequest, workflow_api::TakeWorkflowResultResponse, {
+                WorkflowRoute::call(&state, authorization.as_deref(), &value, |mut client, request| async move { client.take_workflow_result(request).await }).await
             }),
     #[cfg(feature = "code")]
         RegisterCode => ("/flektor.code.v1.CodeService/RegisterWorkflow", code::RegisterWorkflowRequest, control::WorkflowRegistrationResponse, {
@@ -702,6 +720,10 @@ async fn readyz(State(state): State<ConnectJsonState>, method: Method) -> Respon
 
 async fn handle(State(state): State<ConnectJsonState>, request: Request<Body>) -> Response {
     let path = request.uri().path().to_owned();
+    let error_response = |status: StatusCode, message: &str| {
+        let message = WorkflowRoute::structured_error(&path, status, message.to_owned());
+        error_response(status, &message)
+    };
     let connect_json = request
         .headers()
         .get("content-type")
@@ -741,23 +763,13 @@ async fn handle(State(state): State<ConnectJsonState>, request: Request<Body>) -
         }
     };
     if let Err((status, message)) = proto_json::validate_request(&path, &value) {
-        return if connect_json {
-            connect_error_response(status, &message)
-        } else {
-            error_response(status, &message)
-        };
+        return error_response(status, &message);
     }
 
     let result = dispatch_gateway_method(gateway_method(&path), state, authorization, value).await;
     match result {
         Ok(value) => success_response(value, connect_json),
-        Err((status, message)) => {
-            if connect_json {
-                connect_error_response(status, &message)
-            } else {
-                error_response(status, &message)
-            }
-        }
+        Err((status, message)) => error_response(status, &message),
     }
 }
 
@@ -788,10 +800,6 @@ fn success_response(value: Value, connect_json: bool) -> Response {
             }),
         Err(error) => error_response(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
     }
-}
-
-fn connect_error_response(status: StatusCode, message: &str) -> Response {
-    error_response(status, message)
 }
 
 async fn call_engine<T, R, F, Fut>(

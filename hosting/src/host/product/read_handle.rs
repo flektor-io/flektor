@@ -8,7 +8,7 @@ use crate::application::validate::{ValidatedDocumentCache, WorkflowDocumentValid
 use crate::contracts::durable_record::DurableExecution;
 #[cfg(feature = "code")]
 use crate::contracts::durable_signals::UpdateCompletion;
-use crate::contracts::ports::{EngineMembershipState, ExecutionStore};
+use crate::contracts::ports::{EngineMembershipState, ExecutionStore, InvocationOutcome};
 use crate::core_runtime::execution::Orchestrator;
 #[cfg(any(test, feature = "testing", feature = "protocol"))]
 use crate::core_runtime::internal::VolatileExecutionCleanup;
@@ -642,8 +642,28 @@ impl FlektorRuntimeReadHandle {
         workflow_version: &str,
         event: Value,
         context: Value,
-        mut start_options: StartOptions,
+        start_options: StartOptions,
     ) -> Result<ExecutionHandle, CoreError> {
+        Box::pin(self.start_versioned_with_outcome(
+            workflow_id,
+            workflow_version,
+            event,
+            context,
+            start_options,
+        ))
+        .await
+        .map(|(handle, _)| handle)
+    }
+
+    /// Starts a workflow and also returns whether this call created the execution.
+    pub(crate) async fn start_versioned_with_outcome(
+        &self,
+        workflow_id: &str,
+        workflow_version: &str,
+        event: Value,
+        context: Value,
+        mut start_options: StartOptions,
+    ) -> Result<(ExecutionHandle, bool), CoreError> {
         let requested_version =
             workflow_version
                 .parse::<Version>()
@@ -714,8 +734,8 @@ impl FlektorRuntimeReadHandle {
                     reason: "workflow registry ledger is poisoned".into(),
                 })?
                 .start(&registry_key, idempotency_key.as_deref());
-            let execution_id = match worker
-                .start_registered_with_kernel_options(
+            let receipt = match worker
+                .start_registered_with_kernel_options_receipt(
                     &NodeContext::default(),
                     registration,
                     event.clone(),
@@ -724,7 +744,7 @@ impl FlektorRuntimeReadHandle {
                 )
                 .await
             {
-                Ok(execution_id) => execution_id,
+                Ok(receipt) => receipt,
                 Err(error) => {
                     if tracked && let Ok(mut ledger) = self.workflow_registry_ledger.lock() {
                         ledger.finish(&registry_key, idempotency_key.as_deref());
@@ -732,18 +752,20 @@ impl FlektorRuntimeReadHandle {
                     return Err(error);
                 }
             };
-            return Ok(ExecutionHandle {
+            let created = matches!(receipt.outcome, InvocationOutcome::Created);
+            let handle = ExecutionHandle {
                 workflow_id: workflow_id.into(),
                 workflow_digest,
                 input: Value::Object(event),
                 execution: Some(ExecutionRef::new(
-                    execution_id,
+                    &receipt.execution.execution_id,
                     requested_run_id
                         .as_ref()
                         .map(RunId::as_str)
                         .unwrap_or("run-0"),
                 )?),
-            });
+            };
+            return Ok((handle, created));
         }
         let definition = lookup_workflow_definition(
             &self.workflow_registry_ledger,
@@ -803,8 +825,8 @@ impl FlektorRuntimeReadHandle {
                 reason: "workflow registry ledger is poisoned".into(),
             })?
             .start(&registry_key, idempotency_key.as_deref());
-        let execution_id = match worker
-            .start_registered_with_kernel_options(
+        let receipt = match worker
+            .start_registered_with_kernel_options_receipt(
                 &node_context,
                 registration,
                 event,
@@ -813,7 +835,7 @@ impl FlektorRuntimeReadHandle {
             )
             .await
         {
-            Ok(execution_id) => execution_id,
+            Ok(receipt) => receipt,
             Err(error) => {
                 if tracked && let Ok(mut ledger) = self.workflow_registry_ledger.lock() {
                     ledger.finish(&registry_key, idempotency_key.as_deref());
@@ -822,13 +844,14 @@ impl FlektorRuntimeReadHandle {
             }
         };
         let execution = ExecutionRef::new(
-            execution_id,
+            &receipt.execution.execution_id,
             requested_run_id
                 .as_ref()
                 .map(RunId::as_str)
                 .unwrap_or("run-0"),
         )?;
-        Ok(ExecutionHandle {
+        let created = matches!(receipt.outcome, InvocationOutcome::Created);
+        let handle = ExecutionHandle {
             workflow_id: workflow_id.into(),
             workflow_digest: DocumentHash::definition_hash(&definition).map_err(|_error| {
                 CoreError::Message {
@@ -837,7 +860,8 @@ impl FlektorRuntimeReadHandle {
             })?,
             input,
             execution: Some(execution),
-        })
+        };
+        Ok((handle, created))
     }
 
     pub async fn control_execution(

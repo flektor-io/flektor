@@ -18,7 +18,9 @@ use serde_json::Value;
 use std::mem::take as MemTake;
 use tonic::{Request, Status};
 
-pub(super) fn grpc_context<T>(request: &Request<T>) -> ControlRequestContext {
+pub(in crate::transport_impl::engine_service) fn grpc_context<T>(
+    request: &Request<T>,
+) -> ControlRequestContext {
     ControlRequestContext {
         authorization: request
             .metadata()

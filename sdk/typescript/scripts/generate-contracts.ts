@@ -82,6 +82,8 @@ const protoSources: Record<string, string> = {
     'contracts/1.0.0/proto/flektor_admin_v1.proto',
   'contracts/1.0.0/proto/flektor_execution_v1.proto':
     'contracts/1.0.0/proto/flektor_execution_v1.proto',
+  'contracts/1.0.0/proto/flektor_workflow_api_v1.proto':
+    'contracts/1.0.0/proto/flektor_workflow_api_v1.proto',
   'transport/proto/flektor_control_v1.proto':
     'hosting/proto/transport/proto/flektor_control_v1.proto',
   'extensions/code/contracts/proto/flektor_code_v1.proto':

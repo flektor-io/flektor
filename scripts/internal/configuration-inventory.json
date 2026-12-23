@@ -10103,6 +10103,32 @@
       "owner": "hosting/src/embedded_host/control/mod.rs"
     },
     {
+      "id": "hosting/src/embedded_host/control/workflow_api.rs::constant:MAX_RESULT_WAIT:0",
+      "path": "hosting/src/embedded_host/control/workflow_api.rs",
+      "name": "MAX_RESULT_WAIT",
+      "value": "Duration::from_secs(30)",
+      "class": "A",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: limits one public result request to a thirty-second wait, below the idle limit of common proxies.",
+      "status": "reviewed",
+      "owner": "hosting/src/embedded_host/control/workflow_api.rs"
+    },
+    {
+      "id": "hosting/src/embedded_host/control/workflow_api.rs::inline:Duration::from_secs:0",
+      "path": "hosting/src/embedded_host/control/workflow_api.rs",
+      "name": "Duration::from_secs",
+      "value": "30",
+      "class": "C",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: limits one public result request to a thirty-second wait.",
+      "status": "reviewed",
+      "owner": "hosting/src/embedded_host/control/workflow_api.rs"
+    },
+    {
       "id": "hosting/src/embedded_host/message_control/common.rs::constant:DEFAULT_MESSAGE_DEADLINE_MS:0",
       "path": "hosting/src/embedded_host/message_control/common.rs",
       "name": "DEFAULT_MESSAGE_DEADLINE_MS",
@@ -17316,6 +17342,19 @@
       "reason": "Availability policy for hosting/src/server: listener connections is capped at 65_536 to bound concurrent or admitted work.",
       "status": "reviewed",
       "owner": "hosting/src/transport_impl/engine_service/server.rs"
+    },
+    {
+      "id": "hosting/src/transport_impl/engine_service/workflow_api.rs::constant:WORKFLOW_API_VERSION:0",
+      "path": "hosting/src/transport_impl/engine_service/workflow_api.rs",
+      "name": "WORKFLOW_API_VERSION",
+      "value": "1",
+      "class": "C",
+      "perfType": "T7",
+      "level": "L0",
+      "key": null,
+      "reason": "Current behavior: versions the public workflow API that a client negotiates.",
+      "status": "reviewed",
+      "owner": "hosting/src/transport_impl/engine_service/workflow_api.rs"
     },
     {
       "id": "hosting/testkit/src/provider_fault_kit.rs::constant:MAX_SEEDED_RESPONSE_BYTES:0",

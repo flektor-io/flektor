@@ -308,6 +308,7 @@ run_script_tests() {
       test_plugin_independent_release \
       test_first_release_scope \
       test_contract_bundle \
+      test_workflow_openapi \
       test_capacity_duration \
       test_gates_selftest \
       test_clippy_replacements \

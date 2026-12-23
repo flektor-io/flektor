@@ -236,13 +236,17 @@ pub(super) fn protobuf_message_name(rust_type_name: &str) -> Option<String> {
     let module = parts.iter().rev().find(|part| {
         matches!(
             **part,
-            "flektor_control_v1" | "flektor_engine_v1" | "flektor_code_v1"
+            "flektor_control_v1"
+                | "flektor_engine_v1"
+                | "flektor_code_v1"
+                | "flektor_workflow_api_v1"
         )
     })?;
     let package = match *module {
         "flektor_control_v1" => "flektor.control.v1",
         "flektor_engine_v1" => "flektor.engine.v1",
         "flektor_code_v1" => "flektor.code.v1",
+        "flektor_workflow_api_v1" => "flektor.api.v1",
         _ => return None,
     };
     Some(qualified(package, message_name))

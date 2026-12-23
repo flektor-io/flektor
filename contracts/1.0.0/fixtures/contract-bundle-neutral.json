@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "contractVersion": "1.0.0",
-  "contractDigest": "sha256:f4e11680bd242651d29572e0ed4c5b66b56c4f8af17ff3ae95044d8a7412e766",
+  "contractDigest": "sha256:ed1bb2a1cd83bddc5894e69a416250475df35cdb020e9e6fb2d507c7f15f12aa",
   "featureDecisionCatalogDigest": "sha256:ad689c6b4befef9f813477235c622932bb2455720dad9542d311a66dded98055",
   "featureDecisionCatalog": [],
   "featureDecisionLimits": {
@@ -498,6 +498,30 @@
     {
       "scope": "engine",
       "code": "EXECUTION_NOT_FOUND",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false
+    },
+    {
+      "scope": "engine",
+      "code": "EXECUTION_RESULT_CONSUMED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false
+    },
+    {
+      "scope": "engine",
+      "code": "EXECUTION_RESULT_EXPIRED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false
+    },
+    {
+      "scope": "engine",
+      "code": "EXECUTION_RESULT_NOT_OWNED",
       "category": "unavailable",
       "retryable": false,
       "terminal": true,

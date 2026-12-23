@@ -1,9 +1,12 @@
 //! Execution startup and result transfer operations.
 
 use super::super::node_test;
+use super::workflow_api::AcceptedStart;
 use super::*;
 use crate::domain::state::SemanticDecisionCatalog;
+use crate::embedded_host::RegisteredStart;
 use crate::embedded_host::start_admission::StatelessStartLease;
+use crate::embedded_host::workflow_results::ResultAdmission;
 use serde_json::Map;
 use std::mem::take as MemTake;
 use std::sync::atomic::Ordering as SyncAtomicOrdering;
@@ -104,8 +107,21 @@ impl EmbeddedControlHost {
     pub(super) async fn dispatch_start_execution(
         &self,
         context: ControlRequestContext,
-        mut request: pb::StartExecutionRequest,
+        request: pb::StartExecutionRequest,
     ) -> Result<pb::StartExecutionResponse, ControlError> {
+        Box::pin(self.accept_start_execution(context, request, None))
+            .await
+            .map(|accepted| accepted.response)
+    }
+
+    /// Starts an execution. With an `admission`, this Host also tracks the result of the execution
+    /// that it creates for the public workflow API.
+    pub(super) async fn accept_start_execution(
+        &self,
+        context: ControlRequestContext,
+        mut request: pb::StartExecutionRequest,
+        admission: Option<ResultAdmission>,
+    ) -> Result<AcceptedStart, ControlError> {
         let identity = self.verify_control_identity(&context).await?;
         let scope = control_scope(request.scope.clone())?;
         self.authorize_verified_control_scope(
@@ -303,7 +319,7 @@ impl EmbeddedControlHost {
             }
         }
         let admission_lease = self.reserve_stateless_start().await?;
-        let execution = match self
+        let RegisteredStart { execution, created } = match self
             .start_registered(
                 &scope,
                 &workflow_id,
@@ -313,7 +329,7 @@ impl EmbeddedControlHost {
             )
             .await
         {
-            Ok(execution) => execution,
+            Ok(start) => start,
             Err(error) => {
                 self.fail_requested_start_result(
                     &scope,
@@ -329,7 +345,8 @@ impl EmbeddedControlHost {
             requested_result_key.as_ref().unwrap_or(&actual_key),
             &actual_key,
         );
-        if self.in_memory || collect_result || activated {
+        let tracked = self.track_workflow_result(admission, created, &actual_key);
+        if self.in_memory || collect_result || activated || tracked {
             self.spawn_terminal_result_monitor(
                 scope,
                 execution.clone(),
@@ -339,10 +356,13 @@ impl EmbeddedControlHost {
             )
             .await?;
         }
-        Ok(pb::StartExecutionResponse {
-            execution: Some(core_ref(&execution)),
-            status: "submitted".into(),
-            submitted_at: Utc::now().to_rfc3339(),
+        Ok(AcceptedStart {
+            response: pb::StartExecutionResponse {
+                execution: Some(core_ref(&execution)),
+                status: "submitted".into(),
+                submitted_at: Utc::now().to_rfc3339(),
+            },
+            created,
         })
     }
 

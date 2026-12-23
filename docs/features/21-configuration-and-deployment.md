@@ -127,7 +127,8 @@ errors.
 and does not print it. Without a token it generates one and prints it once. `--organization` or
 `FLEKTOR_ORGANIZATION` selects the organization that the token can use; the default is `local`. The HTTP
 listener answers `/livez` and `/readyz` without a token. The server drains and stops on Ctrl-C and, on
-Unix, on SIGTERM. [ADR 0004](../architecture/adr-0004-server-product.md) explains its scope.
+Unix, on SIGTERM. `--workflow-api` adds the incubating
+[public workflow API](19-protocols-and-communication.md#public-workflow-api) to both listeners. [ADR 0004](../architecture/adr-0004-server-product.md) explains its scope.
 
 `HostStorage::migrate` and `HostStorage::status` expose the same operations to Rust consumers.
 The managed PostgreSQL Host composes `PostgresMembership` against the execution database for

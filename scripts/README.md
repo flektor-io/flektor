@@ -190,6 +190,7 @@ Do not hand-edit generated output. Update its source and regenerate the narrowes
 | HostOptions types | Rust registry and `sdk/metadata/inventory/host-options-inventory.json` | `./scripts/sync_generated.sh --write --only host-options-types` |
 | Expression builders and operator reference | `engine/core/src/expressions/catalog.rs` and `scripts/internal/generate_expression_catalog.py` | `python3 scripts/internal/generate_expression_catalog.py --write` |
 | Execution status types | `contracts/1.0.0/schemas/execution-status.schema.json` | `./scripts/sync_generated.sh --write --only execution-status` |
+| OpenAPI document of the public workflow API | `contracts/1.0.0/proto/flektor_workflow_api_v1.proto` | `./scripts/sync_generated.sh --write --only contracts` |
 | Standalone SDK protobuf modules and descriptor set | Rust SDK build generation from the protocol sources | `./scripts/sync_generated.sh --write --only protobuf` |
 | Standalone Contracts, Core, Runtime, Host, and SDK assets | Versioned catalog, error, capability, and fixture files under `contracts/1.0.0/` | `./scripts/sync_generated.sh --write --only package-assets` |
 | Fuzz seed corpora | Contract fixtures and fixed decimal-formula seeds under `fuzz/seed_corpus.py` | `python3 fuzz/seed_corpus.py`; use `--target <name>` to update one corpus |

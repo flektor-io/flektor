@@ -1250,6 +1250,10 @@
         "ring": "core"
       },
       {
+        "name": "contracts/1.0.0/fixtures/workflow-api-conformance.json",
+        "ring": "incubating"
+      },
+      {
         "name": "contracts/1.0.0/fixtures/workflow-ref.json",
         "ring": "core"
       },
@@ -1268,6 +1272,10 @@
       {
         "name": "contracts/1.0.0/native-bridge-abi.json",
         "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/openapi/flektor_workflow_api_v1.json",
+        "ring": "incubating"
       },
       {
         "name": "contracts/1.0.0/operation-catalog.json",
@@ -1300,6 +1308,10 @@
       {
         "name": "contracts/1.0.0/proto/flektor_execution_v1.proto",
         "ring": "core"
+      },
+      {
+        "name": "contracts/1.0.0/proto/flektor_workflow_api_v1.proto",
+        "ring": "incubating"
       },
       {
         "name": "contracts/1.0.0/retry-catalog.json",

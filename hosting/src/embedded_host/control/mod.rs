@@ -100,6 +100,7 @@ mod execution;
 mod ingress;
 mod queries;
 mod workflow;
+mod workflow_api;
 const DEFAULT_TIMELINE_PAGE_SIZE: usize = 50;
 
 #[derive(Deserialize, Serialize)]

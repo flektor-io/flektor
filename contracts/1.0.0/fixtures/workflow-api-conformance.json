@@ -1,0 +1,146 @@
+{
+  "schema": "flektor.workflow-api-conformance/v1",
+  "service": "flektor.api.v1.WorkflowService",
+  "workflows": {
+    "order": {
+      "apiVersion": "1.0.0",
+      "workflow": {"id": "api-order", "entry": ["finish"]},
+      "nodes": [
+        {"id": "finish", "operation": "core.end", "input": {"orderId": "@event.orderId", "status": "processed"}}
+      ]
+    },
+    "slow": {
+      "apiVersion": "1.0.0",
+      "workflow": {"id": "api-slow", "entry": ["wait"]},
+      "nodes": [
+        {"id": "wait", "operation": "core.delay", "input": {"durationMs": 1500}},
+        {"id": "finish", "operation": "core.end", "input": {"done": true}}
+      ],
+      "edges": [{"from": "wait", "to": "finish"}]
+    },
+    "failing": {
+      "apiVersion": "1.0.0",
+      "workflow": {"id": "api-failing", "entry": ["check"]},
+      "nodes": [
+        {"id": "check", "operation": "core.assert", "input": {"condition": false, "message": "rejected"}},
+        {"id": "finish", "operation": "core.end", "input": {"done": true}}
+      ],
+      "edges": [{"from": "check", "to": "finish"}]
+    }
+  },
+  "scenarios": [
+    {
+      "id": "negotiation",
+      "steps": [
+        {"call": "Negotiate", "request": {"clientMinVersion": 1, "clientMaxVersion": 1, "requiredCapabilities": ["workflow.start", "workflow.status", "workflow.result"]}, "expect": {"version": 1, "errorContractVersion": "1.0.0", "maxResultWaitMs": 30000}}
+      ]
+    },
+    {
+      "id": "negotiation-newer-client",
+      "steps": [
+        {"call": "Negotiate", "request": {"clientMinVersion": 2, "clientMaxVersion": 3}, "error": {"code": "CONTRACT_INCOMPATIBLE", "grpc": 10, "http": 409}}
+      ]
+    },
+    {
+      "id": "negotiation-unsupported-mode",
+      "steps": [
+        {"call": "Negotiate", "request": {"clientMinVersion": 1, "clientMaxVersion": 1, "requiredCapabilities": ["workflow.watch"]}, "error": {"code": "CAPABILITY_UNAVAILABLE", "grpc": 3, "http": 400}}
+      ]
+    },
+    {
+      "id": "result-is-delivered-once",
+      "steps": [
+        {"call": "StartWorkflow", "workflow": "order", "key": "order", "input": {"orderId": 9007199254740993}, "save": "order", "expect": {"created": true}},
+        {"call": "TakeWorkflowResult", "execution": "order", "request": {"waitMs": 10000}, "expect": {"pending": false, "status": "succeeded", "output": {"orderId": 9007199254740993, "status": "processed"}}},
+        {"call": "TakeWorkflowResult", "execution": "order", "error": {"code": "EXECUTION_RESULT_CONSUMED", "grpc": 10, "http": 409}},
+        {"call": "GetWorkflowStatus", "execution": "order", "expect": {"workflowId": "api-order", "workflowVersion": "1.0.0", "status": "succeeded", "terminal": true}},
+        {"call": "StartWorkflow", "workflow": "order", "key": "order", "input": {"orderId": 9007199254740993}, "same": "order", "expect": {"created": false}},
+        {"call": "TakeWorkflowResult", "execution": "order", "error": {"code": "EXECUTION_RESULT_CONSUMED", "grpc": 10, "http": 409}}
+      ]
+    },
+    {
+      "id": "lost-start-response",
+      "steps": [
+        {"call": "StartWorkflow", "workflow": "order", "key": "lost", "input": {"orderId": 7}, "dropResponse": true},
+        {"call": "StartWorkflow", "workflow": "order", "key": "lost", "input": {"orderId": 7}, "save": "lost"},
+        {"call": "StartWorkflow", "workflow": "order", "key": "lost", "input": {"orderId": 7}, "same": "lost", "expect": {"created": false}},
+        {"call": "TakeWorkflowResult", "execution": "lost", "request": {"waitMs": 10000}, "expect": {"pending": false, "status": "succeeded", "output": {"orderId": 7, "status": "processed"}}}
+      ]
+    },
+    {
+      "id": "conflicting-retry",
+      "steps": [
+        {"call": "StartWorkflow", "workflow": "order", "key": "conflict", "input": {"orderId": 1}, "save": "conflict", "expect": {"created": true}},
+        {"call": "StartWorkflow", "workflow": "order", "key": "conflict", "input": {"orderId": 2}, "error": {"code": "IDEMPOTENCY_CONFLICT", "grpc": 10, "http": 409}},
+        {"call": "TakeWorkflowResult", "execution": "conflict", "request": {"waitMs": 10000}, "expect": {"pending": false, "output": {"orderId": 1, "status": "processed"}}}
+      ]
+    },
+    {
+      "id": "pending-then-ready",
+      "steps": [
+        {"call": "StartWorkflow", "workflow": "slow", "key": "slow", "input": {}, "save": "slow", "expect": {"created": true}},
+        {"call": "TakeWorkflowResult", "execution": "slow", "expect": {"pending": true}},
+        {"call": "GetWorkflowStatus", "execution": "slow", "expect": {"terminal": false}},
+        {"call": "TakeWorkflowResult", "execution": "slow", "request": {"waitMs": 10000}, "cancelAfterMs": 200},
+        {"call": "TakeWorkflowResult", "execution": "slow", "request": {"waitMs": 10000}, "retryBusy": true, "expect": {"pending": false, "status": "succeeded", "output": {"done": true}}}
+      ]
+    },
+    {
+      "id": "failed-execution",
+      "steps": [
+        {"call": "StartWorkflow", "workflow": "failing", "key": "failing", "input": {}, "save": "failing", "expect": {"created": true}},
+        {"call": "TakeWorkflowResult", "execution": "failing", "request": {"waitMs": 10000}, "expect": {"pending": false, "status": "failed", "errorCode": "NODE_FAILED"}}
+      ]
+    },
+    {
+      "id": "expired-result",
+      "steps": [
+        {"call": "StartWorkflow", "workflow": "order", "key": "expired", "input": {"orderId": 3}, "save": "expired", "expect": {"created": true}},
+        {"call": "TakeWorkflowResult", "waitPastRetention": true, "execution": "expired", "error": {"code": "EXECUTION_RESULT_EXPIRED", "grpc": 5, "http": 404}}
+      ]
+    },
+    {
+      "id": "never-started",
+      "steps": [
+        {"call": "TakeWorkflowResult", "request": {"execution": {"executionId": "never-started", "runId": "run-0"}}, "error": {"code": "EXECUTION_NOT_FOUND", "grpc": 5, "http": 404}},
+        {"call": "GetWorkflowStatus", "request": {"execution": {"executionId": "never-started", "runId": "run-0"}}, "error": {"code": "EXECUTION_NOT_FOUND", "grpc": 5, "http": 404}}
+      ]
+    },
+    {
+      "id": "other-scope",
+      "steps": [
+        {"call": "StartWorkflow", "workflow": "order", "key": "scoped", "input": {"orderId": 5}, "save": "scoped", "expect": {"created": true}},
+        {"call": "GetWorkflowStatus", "execution": "scoped", "scope": {"project": "other"}, "error": {"code": "EXECUTION_NOT_FOUND", "grpc": 5, "http": 404}},
+        {"call": "TakeWorkflowResult", "execution": "scoped", "scope": {"project": "other"}, "error": {"code": "EXECUTION_NOT_FOUND", "grpc": 5, "http": 404}},
+        {"call": "StartWorkflow", "workflow": "order", "key": "scoped", "input": {"orderId": 5}, "scope": {"organization": "other"}, "error": {"code": "AUTHORIZATION_DENIED", "grpc": 7, "http": 403}},
+        {"call": "TakeWorkflowResult", "execution": "scoped", "scope": {"organization": "other"}, "error": {"code": "AUTHORIZATION_DENIED", "grpc": 7, "http": 403}},
+        {"call": "TakeWorkflowResult", "execution": "scoped", "request": {"waitMs": 10000}, "expect": {"pending": false, "output": {"orderId": 5, "status": "processed"}}}
+      ]
+    },
+    {
+      "id": "malformed-start",
+      "steps": [
+        {"call": "StartWorkflow", "workflow": "order", "input": {}, "error": {"code": "IDEMPOTENCY_REQUIRED", "grpc": 3, "http": 400}},
+        {"call": "StartWorkflow", "workflow": "order", "key": "malformed", "request": {"inputJson": "{"}, "error": {"code": "INVALID_INPUT", "grpc": 3, "http": 400}},
+        {"call": "StartWorkflow", "workflow": "order", "key": "malformed", "request": {"inputJson": "[]"}, "error": {"code": "INVALID_INPUT", "grpc": 3, "http": 400}},
+        {"call": "StartWorkflow", "workflow": "order", "key": "malformed", "input": {}, "request": {"workflowVersion": ""}, "error": {"code": "INVALID_INPUT", "grpc": 3, "http": 400}},
+        {"call": "StartWorkflow", "workflow": "order", "key": "malformed", "input": {}, "request": {"workflowId": "missing"}, "error": {"code": "WORKFLOW_NOT_FOUND", "grpc": 5, "http": 404}},
+        {"call": "StartWorkflow", "workflow": "order", "key": "malformed", "input": {}, "scope": {"project": ""}, "error": {"code": "INVALID_INPUT", "grpc": 3, "http": 400}},
+        {"call": "TakeWorkflowResult", "request": {"execution": {"executionId": "never-started", "runId": "run-0"}, "waitMs": 30001}, "error": {"code": "INVALID_INPUT", "grpc": 3, "http": 400}}
+      ]
+    },
+    {
+      "id": "wrong-token",
+      "steps": [
+        {"call": "Negotiate", "token": "wrong", "request": {"clientMinVersion": 1, "clientMaxVersion": 1}, "error": {"code": "AUTHORIZATION_DENIED", "grpc": 16, "http": 401}}
+      ]
+    },
+    {
+      "id": "unknown-json-field",
+      "transports": ["http"],
+      "steps": [
+        {"call": "Negotiate", "request": {"unknownField": true}, "error": {"code": "INVALID_INPUT", "http": 400}}
+      ]
+    }
+  ]
+}

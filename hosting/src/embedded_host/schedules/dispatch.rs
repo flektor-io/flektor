@@ -324,7 +324,7 @@ impl EmbeddedControlHost {
             )
             .await
         {
-            Ok(execution) => execution,
+            Ok(start) => start.execution,
             Err(error) if should_defer_schedule_start(error.envelope.code) => {
                 if port
                     .defer_schedule_occurrence_for_admission(lease, now)
@@ -965,7 +965,8 @@ mod tests {
                 },
             )
             .await
-            .expect("commit scheduled start before relay publication");
+            .expect("commit scheduled start before relay publication")
+            .execution;
         let outbox = PostgresJobOutbox::new(storage.as_ref().clone());
         let outbox_before_recovery = outbox.stats().await.expect("read pending outbox");
         let recovered_claim = dispatch
@@ -1001,7 +1002,8 @@ mod tests {
                 },
             )
             .await
-            .expect("repeat scheduled start after settlement");
+            .expect("repeat scheduled start after settlement")
+            .execution;
         let settled_schedule = store
             .get_schedule(&scope, "hourly")
             .await

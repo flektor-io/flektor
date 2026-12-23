@@ -97,6 +97,19 @@ verified identity and one permission decision before accessing their provider or
 for authentication and any operation-specific authorization before invoking it. Do not add an RPC
 route that calls it directly.
 
+## Public workflow API
+
+`flektor.api.v1.WorkflowService` has its own trait, `WorkflowApiHost`, implemented in
+`hosting/src/embedded_host/control/workflow_api.rs`. It uses mechanism D. A Host serves it only where its
+owner mounts it: `flektor-server` does so with `--workflow-api`.
+
+| Operation | Scope handling | AuthorizationPort | Effect |
+| --- | --- | --- | --- |
+| `negotiate` | none; it returns only versions and limits | no; a verified identity is enough | read |
+| `start_workflow` | identity-bound | yes: `workflow.start` | write |
+| `get_workflow_status` | identity-bound | yes: `workflow.read` | read |
+| `take_workflow_result` | identity-bound | yes: `workflow.read` | write; it consumes the result |
+
 ## Known limits
 
 - A Host is an operational multi-tenant boundary only between tenants that trust its operator. A

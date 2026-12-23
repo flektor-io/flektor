@@ -2256,6 +2256,7 @@ impl pb::control_service_server::ControlService for ControlGrpcService {
 }
 
 mod validation;
+pub(super) use validation::grpc_context;
 use validation::*;
 
 #[cfg(test)]

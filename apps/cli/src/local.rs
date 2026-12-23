@@ -42,8 +42,9 @@ use flektor_host::protocol_impl::{CONTRACT_DIGEST, SystemEgressResolver};
 use flektor_host::protocol_impl::{
     ControlDiscovery, ControlGrpcService, DirectWorkerAdmission, EmbeddedControlHost,
     EngineDispatcher, EngineGrpcService, GraphNodeActivationBroker, HostProbes,
-    ServerTransportLimits, WorkerActivationBroker, control_router, flektor_control_v1,
-    flektor_engine_v1,
+    ServerTransportLimits, WorkerActivationBroker, WorkflowApiGrpcService, control_router,
+    flektor_control_v1, flektor_engine_v1,
+    flektor_workflow_api_v1::workflow_service_server::WorkflowServiceServer,
 };
 use flektor_host::secrets::env::EnvSecretHandles;
 use flektor_plugin_sdk::{CapabilityInvoker, HTTP_GRAPHQL_CAPABILITY, HTTP_REQUEST_CAPABILITY};
@@ -144,6 +145,7 @@ impl LocalHostProcess {
             &Self::session_token(),
             Some(organization),
             false,
+            false,
         )
         .await
     }
@@ -153,8 +155,17 @@ impl LocalHostProcess {
         http_bind: &str,
         token: &str,
         organization: &str,
+        workflow_api: bool,
     ) -> Result<Self, OperationError> {
-        Self::spawn_with_bootstrap(grpc_bind, http_bind, token, Some(organization), false).await
+        Self::spawn_with_bootstrap(
+            grpc_bind,
+            http_bind,
+            token,
+            Some(organization),
+            false,
+            workflow_api,
+        )
+        .await
     }
 
     pub async fn spawn_for_conformance(
@@ -162,7 +173,15 @@ impl LocalHostProcess {
         http_bind: &str,
         token: &str,
     ) -> Result<Self, OperationError> {
-        Self::spawn_with_bootstrap(grpc_bind, http_bind, token, Some("example-org"), true).await
+        Self::spawn_with_bootstrap(
+            grpc_bind,
+            http_bind,
+            token,
+            Some("example-org"),
+            true,
+            false,
+        )
+        .await
     }
 
     async fn spawn_with_bootstrap(
@@ -171,6 +190,7 @@ impl LocalHostProcess {
         token: &str,
         organization: Option<&str>,
         retain_in_memory_execution_history: bool,
+        workflow_api: bool,
     ) -> Result<Self, OperationError> {
         let executable = Self::local_host_executable()?;
         let bootstrap = Bootstrap {
@@ -185,6 +205,7 @@ impl LocalHostProcess {
             timeouts: None,
             retain_in_memory_execution_history,
             organization: organization.map(str::to_owned),
+            workflow_api,
         };
         let process = ManagedHostProcess::spawn_json(
             &executable,
@@ -410,6 +431,15 @@ impl LocalHostRunner {
             .max_decoding_message_size(transport_limits.max_message_bytes)
             .max_encoding_message_size(transport_limits.max_message_bytes),
         );
+        let routes = if bootstrap.workflow_api {
+            routes.add_service(
+                WorkflowServiceServer::new(WorkflowApiGrpcService::new(host.clone()))
+                    .max_decoding_message_size(transport_limits.max_message_bytes)
+                    .max_encoding_message_size(transport_limits.max_message_bytes),
+            )
+        } else {
+            routes
+        };
         #[cfg(feature = "code")]
         let routes = routes.add_service(
             CodeServiceServer::new(CodeGrpcService::new(host.clone()))
@@ -590,6 +620,8 @@ struct Bootstrap {
     retain_in_memory_execution_history: bool,
     #[serde(default)]
     organization: Option<String>,
+    #[serde(default)]
+    workflow_api: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -758,6 +790,7 @@ mod tests {
             timeouts: None,
             retain_in_memory_execution_history: true,
             organization: None,
+            workflow_api: true,
         };
 
         // Act
@@ -768,6 +801,7 @@ mod tests {
         // Assert
         assert!(!minimal.retain_in_memory_execution_history);
         assert!(minimal.organization.is_none());
+        assert!(!minimal.workflow_api);
         assert!(decoded.retain_in_memory_execution_history);
     }
 

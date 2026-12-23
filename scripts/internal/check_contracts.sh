@@ -36,6 +36,7 @@ esac
 
 python3 "$repository_root/scripts/internal/generate_contract_bundle.py" --write
 python3 "$repository_root/scripts/internal/generate_execution_status.py" --check
+python3 "$repository_root/scripts/internal/generate_workflow_openapi.py" --check
 
 if [ "$contracts_phase" = all ] || [ "$contracts_phase" = checks ]; then
   python3 "$repository_root/scripts/internal/generate_contract_bundle.py" --check

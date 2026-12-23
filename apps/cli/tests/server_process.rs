@@ -2,9 +2,7 @@
 
 use std::env::temp_dir as EnvTempDir;
 use std::fs;
-use std::io::{BufRead, BufReader, Read};
-use std::process::{Child, Command, Stdio, id as ProcessId};
-use std::thread::{JoinHandle, spawn as ThreadSpawn};
+use std::process::{Command, Stdio, id as ProcessId};
 use std::time::Duration;
 
 use flektor_contracts::tls;
@@ -13,64 +11,9 @@ use flektor_sdk::{ExecutionStatus, Flektor, FlektorConnection, Scope};
 use reqwest::{Client, StatusCode};
 use serde_json::json;
 
-struct Server {
-    child: Child,
-    http: String,
-    stderr: Option<JoinHandle<String>>,
-}
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-impl Server {
-    fn start(arguments: &[&str], token: Option<&str>) -> Self {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_flektor-server"));
-        command
-            .args(["--grpc-bind", "127.0.0.1:0", "--http-bind", "127.0.0.1:0"])
-            .args(arguments)
-            .env(
-                "FLEKTORCTL_LOCAL_HOST_BIN",
-                env!("CARGO_BIN_EXE_flektorctl"),
-            )
-            .env_remove("FLEKTOR_TOKEN")
-            .env_remove("FLEKTOR_ORGANIZATION")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped());
-        if let Some(token) = token {
-            command.env("FLEKTOR_TOKEN", token);
-        }
-        let mut child = command.spawn().expect("start the server");
-        let mut reader = BufReader::new(child.stderr.take().expect("server stderr"));
-        let mut first = String::new();
-        reader.read_line(&mut first).expect("server startup line");
-        let endpoints: Vec<_> = first
-            .split_whitespace()
-            .filter(|word| word.starts_with("http://"))
-            .map(|word| word.trim_end_matches(';').to_owned())
-            .collect();
-        assert_eq!(endpoints.len(), 2, "unexpected startup output: {first}");
-        Self {
-            child,
-            http: endpoints[1].clone(),
-            stderr: Some(ThreadSpawn(move || {
-                reader.read_to_string(&mut first).expect("server stderr");
-                first
-            })),
-        }
-    }
-
-    fn stop(mut self) -> String {
-        self.child.kill().expect("stop the server");
-        self.child.wait().expect("reap the server");
-        let output = self.stderr.take().expect("server output reader");
-        output.join().expect("server output")
-    }
-}
+#[path = "support/server.rs"]
+mod server;
+use server::{Server, fixture_token};
 
 fn rejected(arguments: &[&str]) -> String {
     let output = Command::new(env!("CARGO_BIN_EXE_flektor-server"))
@@ -86,10 +29,6 @@ fn rejected(arguments: &[&str]) -> String {
         .expect("run the server");
     assert!(!output.status.success());
     String::from_utf8(output.stderr).expect("UTF-8 output")
-}
-
-fn fixture_token() -> String {
-    "fixture-token-".repeat(5)
 }
 
 async fn register(

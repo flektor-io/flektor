@@ -2693,6 +2693,48 @@
         },
         {
           "scope": "engine",
+          "code": "EXECUTION_RESULT_CONSUMED",
+          "category": "conflict",
+          "retryable": false,
+          "terminal": true,
+          "pausable": false,
+          "since": {
+            "major": 1,
+            "minor": 0
+          },
+          "description": "The Host already delivered the result of this execution, and it delivers a result once.",
+          "recommendedAction": "Read the execution status. Start the workflow with a new idempotency key if its output is still needed."
+        },
+        {
+          "scope": "engine",
+          "code": "EXECUTION_RESULT_EXPIRED",
+          "category": "unavailable",
+          "retryable": false,
+          "terminal": true,
+          "pausable": false,
+          "since": {
+            "major": 1,
+            "minor": 0
+          },
+          "description": "The Host discarded the result of this execution because nobody took it before its retention ended.",
+          "recommendedAction": "Take the result sooner after the start, or configure a longer result reservation on the Host."
+        },
+        {
+          "scope": "engine",
+          "code": "EXECUTION_RESULT_NOT_OWNED",
+          "category": "unavailable",
+          "retryable": false,
+          "terminal": true,
+          "pausable": false,
+          "since": {
+            "major": 1,
+            "minor": 0
+          },
+          "description": "Another Host process accepted the start of this execution, so this Host cannot deliver its result.",
+          "recommendedAction": "Send the result request to the Host that accepted the start, or read the execution status."
+        },
+        {
+          "scope": "engine",
           "code": "EXECUTION_STATE_INVALID",
           "category": "internal",
           "retryable": false,
@@ -9409,6 +9451,10 @@
             "ring": "core"
           },
           {
+            "name": "contracts/1.0.0/fixtures/workflow-api-conformance.json",
+            "ring": "incubating"
+          },
+          {
             "name": "contracts/1.0.0/fixtures/workflow-ref.json",
             "ring": "core"
           },
@@ -9427,6 +9473,10 @@
           {
             "name": "contracts/1.0.0/native-bridge-abi.json",
             "ring": "core"
+          },
+          {
+            "name": "contracts/1.0.0/openapi/flektor_workflow_api_v1.json",
+            "ring": "incubating"
           },
           {
             "name": "contracts/1.0.0/operation-catalog.json",
@@ -9459,6 +9509,10 @@
           {
             "name": "contracts/1.0.0/proto/flektor_execution_v1.proto",
             "ring": "core"
+          },
+          {
+            "name": "contracts/1.0.0/proto/flektor_workflow_api_v1.proto",
+            "ring": "incubating"
           },
           {
             "name": "contracts/1.0.0/retry-catalog.json",
@@ -10194,6 +10248,7 @@
       "contracts/1.0.0/proto/flektor_admin_v1.proto",
       "contracts/1.0.0/proto/flektor_engine_v1.proto",
       "contracts/1.0.0/proto/flektor_execution_v1.proto",
+      "contracts/1.0.0/proto/flektor_workflow_api_v1.proto",
       "crates/hosts/protocol/proto/flektor_capability_v1.proto",
       "crates/hosts/protocol/proto/flektor_control_v1.proto",
       "crates/hosts/protocol/proto/flektor_port_bridge_v1.proto",

@@ -29,6 +29,9 @@ struct ServerArgs {
     /// Organization that the token can use. `FLEKTOR_ORGANIZATION` sets it too.
     #[arg(long)]
     organization: Option<String>,
+    /// Serve the versioned workflow API for clients that are not Flektor SDKs.
+    #[arg(long)]
+    workflow_api: bool,
 }
 
 impl ServerArgs {
@@ -73,6 +76,7 @@ async fn main() -> ExitCode {
         &args.http_bind,
         &token,
         &organization,
+        args.workflow_api,
     )
     .await
     {

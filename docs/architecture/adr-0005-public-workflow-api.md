@@ -1,6 +1,6 @@
 # ADR 0005: One small versioned contract for remote workflow calls
 
-**Status:** Accepted by the owner on 2026-12-23. No schema or generated code exists yet. RFC
+**Status:** Accepted by the owner on 2026-12-23. The first version is implemented and incubating. RFC
 [SDK-14](../RFC/RFC-SDK-14-public-control-api.md) asked for this decision.
 
 ## Decision
@@ -39,23 +39,30 @@ All of them have a Host handler and a permission in the
 - After a lost response, the client sends the same start again with the same key.
 - `ControlService` also accepts an execution ID without a key. In that form a repeated start returns the
   existing execution and does not compare the input. The public contract does not offer it.
-- The response should say if the execution is new or already existed. `StartExecutionResponse` does not
-  carry this today.
+- The workflow version is required. The execution is also derived from the version, so a selector such as
+  "latest" could start a second execution when the client sends the same start again.
+- `created` says if the execution is new or already existed.
 
 ## Result
 
 `TakeExecutionResult` delivers once and the subscription lives in the memory of one Host. The public
-operation keeps the word "take" and must not look like a repeatable read. It returns these cases
-separately:
+operation keeps the word "take" and must not look like a repeatable read. The private RPC keeps its
+behavior; `TakeWorkflowResult` returns these cases separately:
 
-| Case | Behavior today | Needed |
+| Case | `TakeExecutionResult` | `TakeWorkflowResult` |
 | --- | --- | --- |
-| Pending | The call waits while the execution runs | A bounded wait that returns a pending state |
-| Never started | `NotFound` when the reservation window ends | Its own code |
-| Reservation expired | `NotFound` | Its own code |
-| Already taken, or purged | `NotFound` | Its own code, or one documented code for both |
-| Second subscriber | `Conflict` | Keep |
-| Another Host owns the execution | The wait does not end while it runs | Fail with its own code; no routing in the first version |
+| Pending | The call waits while the execution runs | A wait of at most 30 seconds, then `pending` |
+| Never started | `NotFound` when the reservation window ends | `EXECUTION_NOT_FOUND` |
+| Retention ended, or the execution was purged | `NotFound` | `EXECUTION_RESULT_EXPIRED` |
+| Already taken | `NotFound` | `EXECUTION_RESULT_CONSUMED` |
+| Second subscriber | `Conflict` | `EXECUTION_CONFLICT` |
+| Another Host accepted the start | The wait does not end while it runs | `EXECUTION_RESULT_NOT_OWNED`; no routing |
+
+The Host keeps a small state for each start that it accepted through the public API, without the result.
+It is lost when the Host restarts, and then the answer is `EXECUTION_RESULT_NOT_OWNED`. The number of
+results that can still be delivered has a limit, checked before the execution is created. Old states of
+delivered and expired results are forgotten first; after that, the answer for them is also
+`EXECUTION_RESULT_NOT_OWNED`.
 
 With PostgreSQL, a client that loses a result can still read the status. In memory, the result is lost
 with the process. The [production guide](../guides/production.md#choose-an-execution-profile)
@@ -71,7 +78,9 @@ describes both profiles.
 
 ## Before it can be released
 
-1. Handlers that tell the result cases apart, including an execution that another Host owns.
-2. Positive and negative fixtures, then code generation.
-3. The same fixtures through Rust, TypeScript, and an independent wire client.
-4. The server profile of [ADR 0004](adr-0004-server-product.md), so that a remote client has a Host.
+Done: handlers for every result case, shared fixtures, generated bindings, an OpenAPI document, and the
+same scenarios through Rust, TypeScript, and an independent Python client.
+
+Pending: the server profile of [ADR 0004](adr-0004-server-product.md), so that a remote client has a Host
+outside loopback, and a run against a durable Host. When the API is released, its protobuf file enters the
+compatibility baseline and its support ring changes from incubating.

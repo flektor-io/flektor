@@ -138,6 +138,7 @@ check_authoring() {
 write_contracts() {
   printf '%s\n' "Generating contract bundle outputs from canonical component files..."
   python3 "$repository_root/scripts/internal/generate_kernel_conformance.py"
+  python3 "$repository_root/scripts/internal/generate_workflow_openapi.py" --write
   python3 "$repository_root/scripts/internal/generate_contract_bundle.py" --write
 }
 
@@ -150,6 +151,7 @@ check_contracts() {
   printf '%s\n' "Checking contract bundle outputs..."
   python3 "$repository_root/scripts/internal/generate_kernel_conformance.py" --check
   python3 "$repository_root/scripts/internal/generate_execution_status.py" --check
+  python3 "$repository_root/scripts/internal/generate_workflow_openapi.py" --check
   if ! python3 "$repository_root/scripts/internal/generate_contract_bundle.py" --check; then
     fail "Contract bundle outputs are stale. Repair with: ./scripts/sync_generated.sh --write --only contracts"
   fi

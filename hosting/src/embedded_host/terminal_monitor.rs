@@ -38,6 +38,7 @@ use crate::protocol_impl::embedded_host::start_admission::StatelessStartLease;
 use crate::protocol_impl::embedded_host::terminal_cleanup::TerminalCleanup;
 use crate::protocol_impl::embedded_host::terminal_retention::{RetentionLease, TerminalRetention};
 use crate::protocol_impl::embedded_host::terminal_wakeups::TerminalWaiter;
+use crate::protocol_impl::embedded_host::workflow_results::WorkflowResults;
 use crate::protocol_impl::embedded_host::{
     ResultSessionKey, TERMINAL_PURGE_RETRY_INITIAL, TERMINAL_RESULT_POLL_INTERVAL,
     durable_error_envelope, log_terminal_cleanup_failure, result_session_key, span_export_enabled,
@@ -51,6 +52,7 @@ const TERMINAL_SIGNAL_FALLBACK_INTERVAL: Duration = Duration::from_secs(1);
 pub(super) struct TerminalResultMonitor {
     pub(super) runtime: Arc<RwLock<FlektorRuntime>>,
     pub(super) reservations: Arc<ResultReservations>,
+    pub(super) workflow_results: Arc<WorkflowResults>,
     pub(super) terminal_signal: Option<watch::Receiver<bool>>,
     /// Set when the store shares executions with other processes and sends hints.
     pub(super) terminal_waiter: Option<TerminalWaiter>,
@@ -117,6 +119,7 @@ impl TerminalResultMonitor {
                     } else {
                         (Self::terminal_response_with_trace(&view, &trace), None)
                     };
+                    let mut audit_failed = false;
                     if let Some(audit) = audit {
                         let mut context = NodeContext::new().with_execution(
                             &view.execution,
@@ -146,6 +149,7 @@ impl TerminalResultMonitor {
                             output_digest,
                         };
                         if audit.complete(&context, record).await.is_err() {
+                            audit_failed = true;
                             response = execution_audit_failed_response(response, &view);
                         }
                     }
@@ -153,6 +157,7 @@ impl TerminalResultMonitor {
                         self.pending_purges.lock().await.insert(key.clone());
                     }
                     self.reservations.complete(&key, response);
+                    self.workflow_results.finish(&key, audit_failed);
                     if self.purge_terminal_record {
                         self.cleanup(&key).await;
                     } else if let (Some(retention), Some((lease, evicted))) =
@@ -195,6 +200,7 @@ impl TerminalResultMonitor {
                         self.pending_purges.lock().await.insert(key.clone());
                         self.failed_purges.lock().await.insert(key.clone());
                         self.reservations.discard(&key);
+                        self.workflow_results.abandon(&key);
                         return;
                     }
                     if !self.pause(retry_delay).await {
@@ -203,6 +209,20 @@ impl TerminalResultMonitor {
                     retry_delay = retry_delay.saturating_mul(2).min(self.retry_max);
                 }
             }
+        }
+    }
+
+    /// Builds the response of a finished execution again, for a result that is taken after this
+    /// monitor ended. An execution whose audit record failed keeps its output withheld.
+    pub(super) fn deliverable_response(
+        view: &ExecutionView,
+        audit_failed: bool,
+    ) -> pb::TakeExecutionResultResponse {
+        let response = Self::terminal_response_with_trace(view, &trace_for_view(view, false));
+        if audit_failed {
+            execution_audit_failed_response(response, view)
+        } else {
+            response
         }
     }
 
