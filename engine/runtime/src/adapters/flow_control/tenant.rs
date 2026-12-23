@@ -520,7 +520,7 @@ impl TenantView {
     }
 
     fn clear_admission(&mut self) {
-        if self.admission.exists() {
+        if self.admission.value.is_some() {
             self.admission_write = Write::Clear;
         }
     }
@@ -556,8 +556,11 @@ impl TenantView {
                 value: encode_value(admission)?,
                 expected_revision: Some(self.admission.revision),
             }),
-            Write::Clear => operations.push(StateOperation::Clear {
+            // A durable store keeps the revision of a removed key, which no reader can see. An empty
+            // value keeps it readable, so the counts can be stored again later.
+            Write::Clear => operations.push(StateOperation::Set {
                 key: TenantAdmission::state_key()?,
+                value: Value::Null,
                 expected_revision: Some(self.admission.revision),
             }),
         }
@@ -567,7 +570,9 @@ impl TenantView {
                 Write::Set(value) => operations.push(StateOperation::Set {
                     key: key.clone(),
                     value: encode_value(value)?,
-                    expected_revision: Some(marker.revision),
+                    // An absent marker can have a revision that no reader sees. The shard in the
+                    // same mutation has its own expected revision and rejects a concurrent start.
+                    expected_revision: marker.exists().then_some(marker.revision),
                 }),
                 Write::Clear => operations.push(StateOperation::Clear {
                     key: key.clone(),
@@ -869,9 +874,10 @@ impl StateBackedFlowControlStore {
                 expected_revision: Some(revision),
             });
         }
-        if view.admission.exists() {
-            operations.push(StateOperation::Clear {
+        if view.admission.value.is_some() {
+            operations.push(StateOperation::Set {
                 key: TenantAdmission::state_key()?,
+                value: Value::Null,
                 expected_revision: Some(view.admission.revision),
             });
         }
@@ -1012,7 +1018,12 @@ impl StateBackedFlowControlStore {
             organization,
             ShardSelection::ExecutionAndActivations(execution),
             |view| {
-                let Some(started_at) = view.marker().map(|marker| marker.started_at) else {
+                // A marker with another start time belongs to the start that created the execution.
+                let Some(started_at) = view
+                    .marker()
+                    .map(|marker| marker.started_at)
+                    .filter(|started_at| *started_at == now)
+                else {
                     return Ok(TenantStep::Done(()));
                 };
                 let started_window = window_start(started_at, STARTS_WINDOW_MS)?;

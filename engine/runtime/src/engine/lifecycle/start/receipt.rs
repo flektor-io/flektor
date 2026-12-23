@@ -894,17 +894,19 @@ impl Engine {
             },
         )
         .await;
-        if start_result.is_err()
-            && let Some(flow_control) = quota_store
-        {
-            let persisted = self
-                .store
-                .load(&prepared.start_context, &tenant_execution)
-                .await
-                .ok()
-                .flatten()
-                .is_some();
-            if !persisted {
+        if let Some(flow_control) = quota_store {
+            let created = match &start_result {
+                Ok(receipt) => matches!(receipt.outcome, InvocationOutcome::Created),
+                Err(CoreError::IdempotencyConflict { .. }) => false,
+                Err(_) => self
+                    .store
+                    .load(&prepared.start_context, &tenant_execution)
+                    .await
+                    .ok()
+                    .flatten()
+                    .is_some(),
+            };
+            if !created {
                 self.rollback_tenant_quota(
                     Some(flow_control),
                     &prepared.start_context,

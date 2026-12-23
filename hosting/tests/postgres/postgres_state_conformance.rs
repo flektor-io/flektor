@@ -2,21 +2,25 @@
 
 use std::env::var as EnvVar;
 use std::process::Command;
+use std::sync::Arc;
 use std::time::Instant;
 
+use chrono::{Duration, Utc};
 use flektor_contracts::domain::context::{ExecutionRef, NodeContext};
 use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::domain::runtime::{TenantQuotaLimits, TenantUsageWindow};
 use flektor_contracts::domain::state::{
     StateHydration, StateKey, StateMutation, StateNamespace, StateOperation, StateScope,
 };
 use flektor_contracts::domain::utils::JsonMap;
-use flektor_contracts::ports::StateStorePort;
+use flektor_contracts::ports::{FlowControlStorePort, StateStorePort};
 use flektor_host::storage_postgres_implementation::{
     PostgresMigrator, PostgresOptions, PostgresStateStore, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use flektor_runtime::adapters::conformance::assert_state_store_conformance;
+use flektor_runtime::adapters::flow_control::StateBackedFlowControlStore;
 use futures::future::join_all;
 use serde_json::{Value, json};
 use testcontainers_modules::{postgres::Postgres, testcontainers::ContainerAsync};
@@ -88,6 +92,56 @@ async fn postgres_state_store_passes_shared_state_conformance() {
 
     // Act and assert
     assert_state_store_conformance(&state).await;
+}
+
+/// The store keeps the revision of a removed key, so a repeated write cannot expect revision 0.
+#[tokio::test]
+async fn tenant_quotas_can_repeat_an_execution_and_change_their_limits() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+    let quotas = StateBackedFlowControlStore::new(Arc::new(PostgresStateStore::new(storage)));
+    let context = NodeContext::new();
+    let execution = ExecutionRef::new("repeated", "run-0").expect("execution");
+    let limits = TenantQuotaLimits {
+        max_concurrent_executions: Some(1),
+        ..TenantQuotaLimits::default()
+    };
+    let first = Utc::now();
+    let repeated = first + Duration::seconds(1);
+
+    // Act
+    let mut admitted = Vec::new();
+    for (revision, started_at) in [(0, first), (1, repeated)] {
+        quotas
+            .configure_tenant_quota(&context, "acme", revision, &limits)
+            .await
+            .expect("configure limits");
+        admitted.push(
+            quotas
+                .admit_tenant_execution(&context, "acme", &execution, &limits, started_at)
+                .await
+                .expect("admission"),
+        );
+        // A start that did not create the execution releases only its own reservation.
+        quotas
+            .abort_tenant_execution(&context, "acme", &execution, first - Duration::seconds(1))
+            .await
+            .expect("abort another start");
+        quotas
+            .release_tenant_execution(&context, "acme", &execution, true, started_at)
+            .await
+            .expect("release");
+    }
+    let usage = quotas
+        .get_tenant_usage(&context, "acme", TenantUsageWindow::Hour, &limits, repeated)
+        .await
+        .expect("usage");
+
+    // Assert
+    assert_eq!(admitted, [None, None]);
+    assert_eq!(usage.executions_running, 0);
 }
 
 fn key(name: &str) -> StateKey {

@@ -542,6 +542,9 @@ versions as one record per organization migrates on first access; run old and ne
 one state store only after draining quota-limited organizations, because an old Host cannot
 release executions recorded in the new layout.
 
+Removing the shared limits leaves an empty value in the admission key. A start that repeats an existing
+execution releases only its own reservation, so it does not change the number of running executions.
+
 `GetTenantUsage` reads an organization's execution, activation, and current quota consumption
 through Host Admin. It accepts `PT1H`, `PT24H`, `P7D`, and `P30D` windows aligned to completed UTC
 hours. The flow-control store keeps at most 744 hourly buckets per organization; stateless Hosts use
