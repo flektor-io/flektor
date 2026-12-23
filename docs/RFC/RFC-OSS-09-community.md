@@ -1,6 +1,6 @@
 # RFC OSS-09 · Define community conduct and maintainer responsibilities
 
-**Blocked · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -52,3 +52,10 @@ The labels `good first issue`, `help wanted`, and `question` exist. A label for 
 3. **Responsibilities.** Name people for triage, review, security, releases, and absences, or state that
    the project has one maintainer.
 4. **Discussions.** Keep them off until a moderator accepts the work.
+
+### Owner decisions, 2026-12-23
+
+The owner adopted [Contributor Covenant 2.1](../../CODE_OF_CONDUCT.md) and declared one maintainer with no
+alternate contact. [CONTRIBUTING.md](../../CONTRIBUTING.md#conduct-and-maintainer-responsibilities) states the
+responsibilities and that Discussions stay off. A report about the maintainer still has no independent route
+inside the project, and the policy says so. **Pending:** a label for blocked items.

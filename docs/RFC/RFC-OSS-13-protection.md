@@ -1,6 +1,6 @@
 # RFC OSS-13 · Protect integration branches, release tags and environments
 
-**Blocked · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -60,3 +60,16 @@ These controls are free for a public repository.
 
 **Blocker.** Only an administrator can change these settings. Rules 1 to 3 without the required checks have
 no dependency and can be enabled at any time.
+
+### Rules enabled, 2026-12-23
+
+The owner authorized rules 1 to 3. Three active repository rulesets now apply:
+
+| Ruleset | Refs | Rules | Bypass |
+| --- | --- | --- | --- |
+| Protect integration branches | `main`, `dev` | No deletion, no force push | None |
+| Immutable version tags | `v*` | No deletion, update, or force push | None |
+| Maintainers create version tags | `v*` | Creation restricted | Maintain and admin roles |
+
+The API reports the deletion and force push rules on both branches. No push or tag was attempted against them.
+**Pending:** required checks after [OSS-07](RFC-OSS-07-history.md), and the environment rules of item 4.

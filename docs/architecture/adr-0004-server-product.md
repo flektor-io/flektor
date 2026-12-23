@@ -3,6 +3,10 @@
 **Status:** Accepted for the current source in December 2026. RFC
 [DEPLOY-01](../RFC/RFC-DEPLOY-01-server-product.md) asked for this decision.
 
+**Reopened on 2026-12-23:** the owner wants a server with durable storage, authentication, and a listener
+outside loopback, so that [DEPLOY-03](../RFC/RFC-DEPLOY-03-kubernetes.md) can continue. The text below describes
+the current source until a new design replaces it.
+
 ## Decision
 
 `flektor-server` is the candidate for a standalone server. Today it is a volatile, single-node server for

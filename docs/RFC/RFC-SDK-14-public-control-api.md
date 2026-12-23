@@ -1,6 +1,6 @@
 # RFC SDK-14 · Specify a public cross-language workflow API
 
-**Blocked: contract review pending · P1 · Contracts, Host transport and SDK owners**
+**Contract accepted; implementation pending · P1 · Contracts, Host transport and SDK owners**
 
 ## Context and problem
 
@@ -79,3 +79,9 @@ the retry rules. The review of the code found three facts that the contract must
 
 Blocker: item 4 and the acceptance criteria need the contract review that this RFC asks for. No schema,
 fixture, listener, or generated code was added, and no code changed. No test was run for this record.
+
+### Contract review, 2026-12-23
+
+The owner accepted ADR 0005 with its four operations. In the first version, a result request for an execution
+that another Host owns fails with its own code; the Host does not route it. Handlers, fixtures, and generated
+code are not started.

@@ -1,6 +1,6 @@
 # RFC OSS-12 · Review what became public with the repository
 
-**Blocked · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**In progress · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -50,3 +50,8 @@ A pattern scan cannot find a secret with an unknown format, customer data, or a 
 The owner must name an authorized reviewer and a private place for the evidence. The reviewer then confirms
 the seven fixture keys were never used elsewhere, reviews the unknown surfaces, and checks that GitHub secret
 scanning and push protection are on. Any cleanup of the history is a separate decision.
+
+### Reviewer named, 2026-12-23
+
+The repository owner is the authorized reviewer. The evidence stays on the owner's computer, outside the
+repository. The review itself is pending.

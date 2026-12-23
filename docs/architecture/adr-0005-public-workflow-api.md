@@ -1,7 +1,7 @@
 # ADR 0005: One small versioned contract for remote workflow calls
 
-**Status:** Proposed in December 2026. It needs contract review before any schema or generated code
-exists. RFC [SDK-14](../RFC/RFC-SDK-14-public-control-api.md) asked for this decision.
+**Status:** Accepted by the owner on 2026-12-23. No schema or generated code exists yet. RFC
+[SDK-14](../RFC/RFC-SDK-14-public-control-api.md) asked for this decision.
 
 ## Decision
 
@@ -55,7 +55,7 @@ separately:
 | Reservation expired | `NotFound` | Its own code |
 | Already taken, or purged | `NotFound` | Its own code, or one documented code for both |
 | Second subscriber | `Conflict` | Keep |
-| Another Host owns the execution | The wait does not end while it runs | Route to the owner, or fail with a clear code |
+| Another Host owns the execution | The wait does not end while it runs | Fail with its own code; no routing in the first version |
 
 With PostgreSQL, a client that loses a result can still read the status. In memory, the result is lost
 with the process. The [production guide](../guides/production.md#choose-an-execution-profile)
@@ -71,8 +71,7 @@ describes both profiles.
 
 ## Before it can be released
 
-1. Contract review of this record.
-2. Handlers that tell the result cases apart, and a decision for more than one Host.
-3. Positive and negative fixtures, then code generation.
-4. The same fixtures through Rust, TypeScript, and an independent wire client.
-5. The server profile of [ADR 0004](adr-0004-server-product.md), so that a remote client has a Host.
+1. Handlers that tell the result cases apart, including an execution that another Host owns.
+2. Positive and negative fixtures, then code generation.
+3. The same fixtures through Rust, TypeScript, and an independent wire client.
+4. The server profile of [ADR 0004](adr-0004-server-product.md), so that a remote client has a Host.

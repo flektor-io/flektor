@@ -59,3 +59,7 @@ merge, a long subject, and a normal contribution.
    the DCO of the first public history would stay incomplete.
 
 Option 1 is the recommendation. Only the contributor can run the sign-off.
+
+### Owner decision, 2026-12-23
+
+The owner chose option 1. `dev` stays unchanged, and the owner runs the sign-off on the integration branch.

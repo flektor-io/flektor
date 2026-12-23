@@ -29,6 +29,14 @@ of the Developer Certificate of Origin (DCO). Contributions are distributed unde
 the repository does not require a CLA. Report vulnerabilities privately through
 [`SECURITY.md`](SECURITY.md).
 
+## Conduct and maintainer responsibilities
+
+The [code of conduct](CODE_OF_CONDUCT.md) applies to every project space.
+
+Flektor has one maintainer, who handles triage, review, security reports, conduct reports, and releases. Nobody
+covers absences, and replies are best effort except for the times in [`SECURITY.md`](SECURITY.md). Ask questions
+and report bugs through the issue forms. GitHub Discussions stay off until a moderator accepts that work.
+
 ## Before changing code
 
 1. Read [AGENTS.md](AGENTS.md) and the nearest crate or package README.

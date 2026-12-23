@@ -92,3 +92,7 @@ reference, and a read-only root filesystem.
 3. Then validate one replica and a controlled drain before any chart. Use the recovery limits recorded in
    [DEPLOY-05](RFC-DEPLOY-05-recovery-upgrades.md), in particular that a Host without PostgreSQL keeps its
    Kafka partitions while its readiness probe fails.
+
+### Owner decision, 2026-12-23
+
+The owner reopened ADR 0004. The server work comes first; a cluster test follows it.
