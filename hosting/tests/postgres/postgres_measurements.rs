@@ -1260,17 +1260,19 @@ async fn storage_growth_lane(
     .fetch_one(storage.pool())
     .await
     .expect("final view bytes");
-    let (journal_rows, journal_stored, journal_text): (i64, i64, i64) = sqlx::query_as(
-        "SELECT COUNT(*)::BIGINT,
+    let (journal_rows, journal_stored, journal_text, journal_envelope_text): (i64, i64, i64, i64) =
+        sqlx::query_as(
+            "SELECT COUNT(*)::BIGINT,
                 COALESCE(SUM(pg_column_size(event_json)), 0)::BIGINT,
-                COALESCE(SUM(octet_length(event_json::TEXT)), 0)::BIGINT
+                COALESCE(SUM(octet_length(event_json::TEXT)), 0)::BIGINT,
+                COALESCE(SUM(octet_length((event_json - 'after')::TEXT)), 0)::BIGINT
          FROM flektor_execution_events WHERE execution_id = $1 AND run_id = $2",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(storage.pool())
-    .await
-    .expect("journal bytes");
+        )
+        .bind(execution.execution_id.as_str())
+        .bind(execution.run_id.as_str())
+        .fetch_one(storage.pool())
+        .await
+        .expect("journal bytes");
     json!({
         "lane": "storage_growth",
         "size": transitions,
@@ -1282,6 +1284,7 @@ async fn storage_growth_lane(
             "journalRows": journal_rows,
             "journalStoredBytes": journal_stored,
             "journalTextBytes": journal_text,
+            "journalEnvelopeTextBytes": journal_envelope_text,
             "finalViewStoredBytes": final_view_stored,
             "finalViewTextBytes": final_view_text,
             "journalToFinalViewStoredRatio": journal_stored as f64 / final_view_stored as f64,

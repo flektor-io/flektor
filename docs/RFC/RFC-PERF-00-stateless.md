@@ -109,6 +109,8 @@ A microbenchmark alone cannot establish a public Host improvement.
   synchronization are implemented and measured; the planner cache was not adopted.
 - [PERF-14](RFC-PERF-14-planner-inputs.md): each reduction prepares its inputs once, and planners,
   node snapshots, and retry inputs share the event and the context; measured with large events.
+- [PERF-17](RFC-PERF-17-durable-journal.md): journal, view, and WAL bytes are measured; a patch
+  encoding changes the persisted format and waits for the repository owner's decision.
 - [PERF-24](RFC-PERF-24-replay-memory.md): PostgreSQL replay decodes one row at a time; measured with
   small and large histories.
 - [PERF-03](RFC-PERF-03-volatile-accounting.md) is implemented and measured.
