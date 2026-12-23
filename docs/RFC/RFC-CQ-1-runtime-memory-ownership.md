@@ -498,7 +498,7 @@ cost that phase 3 claims is real, and it grows with the square of the node count
 **Implemented.** The first two rows had defects that need no type change:
 
 - `then_some((name.clone(), …))` evaluates its argument for every node. Both calls in
-  `from_transition` now use `then` with a closure, so only changed nodes are copied.
+  `from_transition` now filter first and then map, so only changed nodes are copied.
 - The completion commit and the pending-invocation check read one node's status directly.
 
 The probe counts 17 % fewer name copies at 40 nodes and 19 % fewer at 160. Clean release binaries of

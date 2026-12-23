@@ -203,18 +203,18 @@ impl TransitionDelta {
         let status_changes = after
             .nodes
             .iter()
-            .filter_map(|(name, node)| {
-                (before.nodes.get(name).map(|old| old.status) != Some(node.status))
-                    .then(|| (name.clone(), node.status))
+            .filter(|(name, node)| {
+                before.nodes.get(*name).map(|old| old.status) != Some(node.status)
             })
+            .map(|(name, node)| (name.clone(), node.status))
             .collect();
         let outputs = after
             .nodes
             .iter()
-            .filter_map(|(name, node)| {
-                (before.nodes.get(name).map(|old| &old.output) != Some(&node.output))
-                    .then(|| (name.clone(), node.output.clone()))
+            .filter(|(name, node)| {
+                before.nodes.get(*name).map(|old| &old.output) != Some(&node.output)
             })
+            .map(|(name, node)| (name.clone(), node.output.clone()))
             .collect();
         let state_ops = state_mutation
             .as_ref()
