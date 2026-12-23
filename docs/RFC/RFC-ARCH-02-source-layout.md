@@ -1,6 +1,6 @@
 # RFC ARCH-02 · Align source paths with component ownership
 
-**Proposed · P2 · Workspace layout and developer tooling**
+**Implemented as navigation; move rejected · P2 · Workspace layout and developer tooling**
 
 ## Context and problem
 
@@ -59,3 +59,25 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Decision (2026-12-23)
+
+Adopted: the navigation outcome. No directory moves.
+
+| Path today | Package | Proposed path | Consumers of the path | Decision |
+| --- | --- | --- | --- | --- |
+| `engine/host-api` | `flektor-contracts` | `engine/contracts` | 92 tracked files, 1,655 references: 4 manifests, 26 Python tools, 11 JSON inventories (1,330 references), 43 documents, 3 shell scripts, 1 workflow, `CODEOWNERS` | Keep. The first lines of its README already give the package name and the reason |
+| `plugins/host`, `plugins/manager` | `flektor-host` | None | Protocol and guest fixtures, publication catalog | Keep. Their README files point to `hosting/src/plugin_host` and `hosting/src/plugin_manager` |
+| `extensions` | None | None | One README | Keep. It now points to the Code sources |
+| `transport/proto`, `contracts/1.0.0/proto` | `flektor-host` | None | Private inputs and versioned contracts | Keep. They have different owners and lifecycles |
+
+The rename would only make one name more obvious. It would also rewrite generated inventories, path
+filters, and history lookups. A reader needs one sentence, which exists.
+
+Changes: 24 guides named removed directories such as `plugins/host/src`, `plugins/manager/src`,
+`plugins/sandbox-linux`, `extensions/code`, and `infrastructure/storage/postgres`. They now name current
+files. `AGENTS.md` and `extensions/README.md` give the real place of the Code sources. The report added by
+[DOCS-03](RFC-DOCS-03-documentation-quality.md) finds the next stale path.
+
+Because nothing moved, Cargo graphs, package contents, API snapshots, and contract digests are the same.
+Reopen this decision if the package changes its owner or its name.

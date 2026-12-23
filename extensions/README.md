@@ -2,7 +2,8 @@
 
 ## Owns
 
-Optional workflow authoring and execution integrations such as Code.
+Optional workflow authoring and execution integrations. No package lives here now: the Code sources are
+in [`hosting/src/code`](../hosting/src/code/mod.rs) and [`hosting/code-contracts`](../hosting/code-contracts/).
 
 ## Depends on
 
