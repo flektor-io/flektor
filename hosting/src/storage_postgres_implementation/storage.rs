@@ -64,6 +64,13 @@ pub(crate) struct ExecutionRow {
     known: KnownDefinitions,
 }
 
+impl ExecutionRow {
+    /// Returns the stored text of the view.
+    pub(crate) fn view_text(&self) -> Result<&[u8], CoreError> {
+        PostgresStorage::json_text(&self.row, "view_json")
+    }
+}
+
 /// PostgreSQL execution authority for durable storage adapters.
 #[derive(Clone)]
 pub struct PostgresStorage {

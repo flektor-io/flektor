@@ -1379,11 +1379,12 @@ impl PostgresVisibilityIndexer {
         let candidate_limit = limit.min(MAX_VISIBILITY_BATCH);
         let rows = sqlx::query(
             "SELECT executions.execution_id, executions.run_id,
-                    latest.event_json -> 'after' AS view_json,
+                    CASE WHEN latest.created_at IS NOT NULL THEN executions.view_json END
+                        AS view_json,
                     executions.definition_json, latest.created_at
              FROM flektor_executions AS executions
              LEFT JOIN LATERAL (
-                 SELECT event_json, created_at
+                 SELECT created_at
                  FROM flektor_execution_events
                  WHERE execution_id = executions.execution_id
                    AND run_id = executions.run_id

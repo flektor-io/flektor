@@ -1,6 +1,6 @@
 # RFC PERF-17 · Reduce PostgreSQL journal write amplification
 
-**Step 1 measured · Steps 2 to 4 need a decision about the persisted format · Host PostgreSQL · [Shared measurement and rollout plan](RFC-PERF-second-round.md)**
+**Implemented · Steps 1, 2 and 4 adopted, step 3 not adopted · Host PostgreSQL · [Shared measurement and rollout plan](RFC-PERF-second-round.md)**
 
 ## Evidence and cost model
 
@@ -44,11 +44,11 @@ downgrade cannot read committed history or if fencing, replay or atomicity diver
 
 | Field | Record |
 | --- | --- |
-| Decision | Pending. The measured amplification justifies a new event encoding, but steps 2 to 4 change a persisted format, which [PERF-00](RFC-PERF-00-stateless.md) does not authorize. The repository owner has to approve that change first |
+| Decision | The repository owner approved a single format change before the first publication (2026-12-23). A transition stores its changes instead of the complete view. Step 3 is not adopted, see below |
 | Reproduction | `FLEKTOR_TEST_SERVICES=1 FLEKTOR_BENCH_LANE=storage_growth FLEKTOR_BENCH_SIZE=160 cargo test -p flektor-host --all-features --locked --test postgres -- postgres_measurement_lanes --ignored --nocapture`, with sizes 10, 40, and 160; Linux x86_64 container on Windows 11, PostgreSQL 11. Byte counts do not depend on the build profile |
-| Correctness | No production code changed |
-| Performance | See the tables. One run per case: the lane counts bytes, not time |
-| Deployment | Nothing to deploy |
+| Correctness | Unit tests round-trip every pair of 12 JSON shapes and reject patches of another document. Service tests compare every event and every page against the committed views, repeat transitions, compact at successive cuts with commits in between and at the same time, append to events of an earlier version, and damage or remove the base of a patch |
+| Performance | See the tables. The first table is the previous format, one run per case because the lane counts bytes. The second compares both formats |
+| Deployment | Migration 52 adds the column `patched_bytes` with the default zero, which marks a complete event. Existing databases therefore stay readable without a backfill. An earlier build refuses the new schema version |
 
 Each transition adds one variable of the given size with data that does not compress. "Envelope" is the
 event text without `after`, that is, what a patch journal would keep besides the changed values.
@@ -71,19 +71,49 @@ Two conclusions follow for the case of 160 transitions of 2 KiB:
   on each commit, and that part stays quadratic. Step 2 alone fixes the retained storage; the write
   volume also needs step 3.
 
-### Proposed encoding for the decision
+### Adopted encoding
 
-1. Add an `encoding` column to `flektor_execution_events`. Existing rows keep the full event. New
-   rows hold the event without `after`, plus the ordered changes against the previous revision. Every
-   25th event, or earlier when the patches exceed the size of the last full event, stays complete.
-2. Three readers need the reconstruction: replay in `replay_event_values`, the duplicate-transition
-   receipt, and the visibility rebuild, which reads `event_json -> 'after'` in SQL. Compaction must
-   keep the last full event before its cut.
-3. A page starts at the last full event before its cursor, so a random page decodes at most 24 extra
-   events.
-4. Release the readers in one version and enable the writer in the next one. Until the writer is
-   enabled, a downgrade can still read every row. After that, a downgrade needs a backfill.
+An event row holds either the complete event or the event without `after`, plus a `patch` with the
+values to set and remove against the view of the previous event. `patched_bytes` adds up the stored
+text since the last complete event and is zero for a complete one.
 
-The decision is whether to accept that two-version rollout before the first publication, or to break
-the stored format once while no published version exists. The second option needs no `encoding`
-column and no backfill, but existing development databases must be recreated.
+- A new event is complete when that sum would exceed the text of its own view. This replaces the
+  proposed interval of 25 events. Checkpoints at a fixed interval still grow quadratically; with this
+  rule they grow with the changes, and a reader decodes at most one view of patches before a page.
+- An event is also complete when the journal is empty or its last revision is not the one that the
+  transition replaces.
+- Replay, pages, and the receipt of a repeated transition start at the last complete event before the
+  first one they need. The visibility rebuild reads the current view, which the same statement stores
+  with the event.
+- Compaction locks the execution, stores the first remaining event complete, and removes the rest.
+
+The implementation is in [journal.rs](../../hosting/src/storage_postgres_implementation/journal.rs).
+
+### Comparison
+
+Commit `3d094d0` against the candidate, Release without LTO, Linux x86_64 container on Windows 11,
+PostgreSQL 11, five pairs in alternating order; medians. Data that does not compress, added by
+`storage_growth` transitions as above:
+
+| Transitions | Bytes changed | Journal | WAL | Commit p50 | Full replay p50 | Last event p50 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 2 KiB | 142 → 41 KB (−71 %) | 315 → 207 KB (−34 %) | 2.1 → 2.0 ms (overlap) | 1.5 → 0.7 ms | 0.53 → 0.54 ms |
+| 40 | 2 KiB | 1.80 → 0.12 MB (−94 %) | 3.94 → 2.13 MB (−46 %) | 4.0 → 3.1 ms (−23 %) | 12.6 → 1.3 ms | 1.00 → 1.00 ms |
+| 160 | 256 B | 3.92 → 0.17 MB (−96 %) | 8.60 → 4.56 MB (−47 %) | 2.8 → 2.3 ms (−16 %) | 28.1 → 4.1 ms | 0.80 → 0.92 ms (+15 %) |
+| 160 | 2 KiB | 27.0 → 0.54 MB (−98 %) | 58.7 → 30.4 MB (−48 %) | 11.4 → 8.5 ms (−25 %) | 169 → 6.8 ms | 2.8 → 3.1 ms (+9 %) |
+| 160 | 16 KiB | 211.7 → 2.8 MB (−99 %) | 459 → 236 MB (−49 %) | 83.9 → 57.2 ms (−32 %) | 1,250 → 25 ms | 16.2 → 18.3 ms (+13 %) |
+
+With data that compresses, the journal falls by 48 to 96 % and commits by 0 to 17 %. Replay is 14 to
+98 % faster in every case. Reading a single event from the end of a long journal is up to 15 %
+slower, because the reader applies the patches before it. The lane checks the payload size of every
+replayed event.
+
+Limits: one client on a local database, and transitions that only add a variable. A transition that
+rewrites most of the view stores a complete event, as before.
+
+### Step 3
+
+The current view is still rewritten by each commit. That is now almost all of the remaining WAL, and
+it stays quadratic. Removing it is not adopted: the claim, delivery, schedule, visibility, and
+deployment queries read fields of `view_json` in SQL, so each of them would need a reconstructed view
+or its own columns. That is a new design with a new recovery model, not an extension of this one.

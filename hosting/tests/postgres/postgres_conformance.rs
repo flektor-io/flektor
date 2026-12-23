@@ -1861,8 +1861,8 @@ async fn run_postgres_conformance() {
     assert!(readiness_resource.health().await.is_err());
     let migration = migrator.migrate().await.expect("apply schema migrations");
     let ready = store.verify_ready().await.expect("verify host readiness");
-    assert_eq!(migration.applied_versions, (1_i64..=51).collect::<Vec<_>>());
-    assert_eq!(ready.version, 51);
+    assert_eq!(migration.applied_versions, (1_i64..=52).collect::<Vec<_>>());
+    assert_eq!(ready.version, 52);
     assert!(ready.checksums_valid && ready.privileges_valid);
     readiness_resource
         .health()

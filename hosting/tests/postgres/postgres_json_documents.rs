@@ -66,7 +66,7 @@ pub(crate) fn view(execution: &ExecutionRef) -> ExecutionView {
     view
 }
 
-fn context(view: &ExecutionView) -> NodeContext {
+pub(crate) fn context(view: &ExecutionView) -> NodeContext {
     let mut context = NodeContext::new();
     context.execution.scope = view.metadata.scope.clone();
     context.execution.execution = view.execution.clone();
@@ -150,10 +150,11 @@ async fn stored_documents_equal_the_ones_written_from_a_json_tree() {
         .commit_delta(&context(&before), delta(), Effects::default())
         .await
         .expect("commit");
-    let stored = [
-        stores(&storage, "view", &execution, tree(&committed.view)).await,
-        stores(&storage, "event", &execution, tree(&committed.view)).await,
-    ];
+    let stored = stores(&storage, "view", &execution, tree(&committed.view)).await;
+    let events = storage
+        .replay_events(&context(&before), &execution)
+        .await
+        .expect("replay");
     let duplicate = storage
         .commit_delta(&context(&before), delta(), Effects::default())
         .await
@@ -161,7 +162,8 @@ async fn stored_documents_equal_the_ones_written_from_a_json_tree() {
 
     // Assert
     assert_eq!(started, [true; 3]);
-    assert_eq!(stored, [true; 2]);
+    assert!(stored);
+    assert_eq!(tree(&*events[1].after), tree(&committed.view));
     assert!(committed.committed && !duplicate.committed);
     assert_eq!(tree(&duplicate.view), tree(&committed.view));
 }

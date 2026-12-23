@@ -1133,8 +1133,8 @@ async fn execution_outbox_cleanup_migration_records_deleted_row_count() {
     .expect("read per-kind migration counts");
 
     assert_eq!(report.previous_version, 49);
-    assert_eq!(report.current_version, 51);
-    assert_eq!(report.applied_versions, vec![50, 51]);
+    assert_eq!(report.current_version, 52);
+    assert_eq!(report.applied_versions, vec![50, 51, 52]);
     assert_eq!(deleted_rows, 2);
     assert_eq!(after, 4);
     assert_eq!(

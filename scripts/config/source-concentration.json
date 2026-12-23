@@ -47,7 +47,7 @@
       "reason": "Reviewed 2026-12-23; next review after 2027-06-11; keep plugin admission, lifecycle transitions, endpoint setup, restart policy, and shutdown together in the supervisor state machine; filesystem and authorization details already live in submodules."
     },
     "hosting/src/storage_postgres_implementation/execution.rs": {
-      "lines": 3384,
+      "lines": 3053,
       "reason": "Review after 2027-06-11; keep execution transactions, journal state, and row mapping together to preserve transactional ownership."
     },
     "hosting/src/transport_impl/engine_service/control.rs": {

@@ -80,12 +80,18 @@ Artifact transfer capabilities declare `awaitsExternal` when they wait on a remo
 The worker releases its executor slot during that provider wait while retaining the separate bound
 on in-flight activations.
 
+PostgreSQL stores a journal event complete, or as the changes against the previous event. The
+`patched_bytes` column is zero for a complete event. An event is stored complete again when the
+changes since the last complete one would exceed the size of the current view, so the journal grows
+with the changes and not with the view. Read events through `ExecutionJournalStore`; an SQL query on
+`event_json -> 'after'` finds only the complete ones.
+
 <a id="retención-y-borrado"></a>
 ## Retention and deletion
 
 `RetentionPolicy` windows default to `None`. Expiry marks affect reads or make journal compaction
 eligible; they are not a general deletion scheduler. `PostgresStorage::compact_journal` removes only
-the event prefix below the supplied safe point. `PostgresStorage::purge_execution` requires a
+the event prefix below the supplied safe point, and stores the first remaining event complete. `PostgresStorage::purge_execution` requires a
 terminal execution and removes execution-owned data transactionally, subject to archive and
 outstanding-obligation guards. Shared state, promises, audit records, backups, and external provider
 data have their own retention or deletion boundaries.

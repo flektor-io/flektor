@@ -147,6 +147,11 @@ Graph execution views retain their prior JSON bytes. This pre-release storage ch
 dual-read path: local snapshots containing the earlier Code journal must be regenerated before
 being opened by the new build. The Code worker task contract remains byte-shape compatible.
 
+PostgreSQL schema 52, also before that publication, lets a journal event hold only the changes
+against the previous one. Events that an earlier build stored stay readable, and the serialized
+`ExecutionEvent` that callers receive does not change. An earlier build refuses schema 52, so going
+back requires a backup taken before the migration.
+
 These constants govern different records and handshakes:
 
 | Constant | Governs | Current value |

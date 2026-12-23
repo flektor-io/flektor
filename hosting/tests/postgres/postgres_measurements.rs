@@ -1210,6 +1210,7 @@ async fn storage_growth_lane(
         .await
         .expect("start growth execution")
         .view;
+    let mut commits = Vec::with_capacity(transitions);
     for step in 0..transitions {
         let mut next = current.clone();
         next.revision += 1;
@@ -1227,11 +1228,13 @@ async fn storage_growth_lane(
             None,
         )
         .expect("growth transition");
+        let started = Instant::now();
         current = storage
             .commit_delta(&context, delta, Effects::default())
             .await
             .expect("commit growth transition")
             .view;
+        commits.push(started.elapsed().as_micros());
     }
     let wal_bytes: i64 =
         sqlx::query_scalar("SELECT pg_wal_lsn_diff(pg_current_wal_lsn(), $1::pg_lsn)::BIGINT")
@@ -1239,6 +1242,33 @@ async fn storage_growth_lane(
             .fetch_one(storage.pool())
             .await
             .expect("WAL bytes for lane");
+    let (mut replays, mut last_events) = (Vec::new(), Vec::new());
+    for _ in 0..21 {
+        let started = Instant::now();
+        let events = storage
+            .replay_events(&context, &execution)
+            .await
+            .expect("replay growth execution");
+        replays.push(started.elapsed().as_micros());
+        assert_eq!(events.len(), transitions + 1);
+        for (step, event) in events.iter().enumerate() {
+            let payload: usize = event
+                .after
+                .variables
+                .values()
+                .filter_map(Value::as_str)
+                .map(str::len)
+                .sum();
+            assert_eq!(payload, step * payload_bytes);
+        }
+        let started = Instant::now();
+        let page = storage
+            .replay_events_page(&context, &execution, Some(transitions as u64 - 1), 1)
+            .await
+            .expect("read the last event");
+        last_events.push(started.elapsed().as_micros());
+        assert_eq!(page.events.len(), 1);
+    }
     let (executions_live_after, executions_dead_after) =
         dead_and_live_bytes(storage, "flektor_executions").await;
     let (executions_table_dirty, executions_index_dirty) =
@@ -1289,6 +1319,10 @@ async fn storage_growth_lane(
             "finalViewTextBytes": final_view_text,
             "journalToFinalViewStoredRatio": journal_stored as f64 / final_view_stored as f64,
             "walBytes": wal_bytes,
+            "commitP50Micros": percentile(&mut commits, 50),
+            "commitP95Micros": percentile(&mut commits, 95),
+            "replayP50Micros": percentile(&mut replays, 50),
+            "lastEventP50Micros": percentile(&mut last_events, 50),
             "executionsDeadTupleBytesAdded": executions_dead_after - executions_dead_before,
             "executionsLiveTupleBytesAdded": executions_live_after - executions_live_before,
             "executionsTableBytesAdded": executions_table_dirty - executions_table_before,

@@ -173,7 +173,7 @@ async fn blob_upload_payload_is_recovered_before_the_reference_is_exposed() {
 
     // Assert
     assert!(hidden_before_upload.is_none());
-    assert_eq!(ready.version, 51);
+    assert_eq!(ready.version, 52);
     assert!(ready.checksums_valid && ready.privileges_valid);
     assert!(catalog_table_present);
     assert!(artifact_tables_present);

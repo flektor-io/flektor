@@ -14,6 +14,7 @@ mod execution;
 mod human_tasks;
 mod ingress;
 mod job_outbox;
+mod journal;
 mod locks;
 mod membership;
 mod migrations;

@@ -218,18 +218,15 @@ async fn fences(storage: &PostgresStorage, view: &ExecutionView) -> i64 {
     .expect("read the claim fence counter")
 }
 
-async fn journal(storage: &PostgresStorage, view: &ExecutionView) -> Vec<(i64, i64, Value)> {
-    let rows: Vec<(i64, i64, Value)> = sqlx::query_as(
-        "SELECT sequence, revision, event_json FROM flektor_execution_events
-         WHERE execution_id = $1 AND run_id = $2 ORDER BY sequence",
-    )
-    .bind(view.execution.execution_id.as_str())
-    .bind(view.execution.run_id.as_str())
-    .fetch_all(storage.pool())
-    .await
-    .expect("read the journal rows");
-    rows.into_iter()
-        .map(|(sequence, revision, mut event)| {
+async fn journal(storage: &PostgresStorage, view: &ExecutionView) -> Vec<(u64, i64, Value)> {
+    let events = storage
+        .replay_events(&NodeContext::new(), &view.execution)
+        .await
+        .expect("replay the journal");
+    events
+        .into_iter()
+        .map(|stored| {
+            let mut event = serde_json::to_value(&stored).expect("journal event");
             if let Value::Object(map) = &mut event {
                 for key in ["definition", "definition_hash", "target", "program", "pins"] {
                     map.remove(key);
@@ -242,7 +239,7 @@ async fn journal(storage: &PostgresStorage, view: &ExecutionView) -> Vec<(i64, i
                 .replace("inline-chain-off", "DEFINITION")
                 .replace("inline-chain-on", "DEFINITION");
             let event = serde_json::from_str(&normalized).expect("normalized journal event");
-            (sequence, revision, event)
+            (stored.sequence, stored.revision, event)
         })
         .collect()
 }

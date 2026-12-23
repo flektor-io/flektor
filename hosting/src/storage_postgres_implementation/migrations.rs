@@ -3,7 +3,7 @@ use sqlx::{Connection, PgConnection, PgPool, Postgres, Row, Transaction};
 
 use crate::storage_postgres_implementation::PostgresStorageError;
 
-pub const LATEST_SCHEMA_VERSION: i64 = 51;
+pub const LATEST_SCHEMA_VERSION: i64 = 52;
 const MIGRATION_LOCK_ID: i64 = 0x464c_454b_544f_5250;
 const MIGRATIONS: &[(i64, &str)] = &[
     (
@@ -171,6 +171,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
         51,
         include_str!("../migrations/0051_processed_row_sweep_indexes.sql"),
     ),
+    (52, include_str!("../migrations/0052_journal_patches.sql")),
 ];
 
 #[derive(Clone)]

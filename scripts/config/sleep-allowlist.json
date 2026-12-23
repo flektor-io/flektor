@@ -73,8 +73,8 @@
     },
     {
       "path": "hosting/tests/postgres/postgres_terminal_wakeups.rs",
-      "count": 5,
-      "reason": "The ignored measurement samples real PostgreSQL transaction rates over fixed wall-clock intervals while callers wait; Tokio virtual time cannot advance the database."
+      "count": 7,
+      "reason": "One test waits until PostgreSQL holds an execution before a second Host subscribes to it. The ignored measurement samples real PostgreSQL transaction rates over fixed wall-clock intervals while callers wait; Tokio virtual time cannot advance the database."
     },
     {
       "path": "infrastructure/telemetry/tests/otlp_collector.rs",

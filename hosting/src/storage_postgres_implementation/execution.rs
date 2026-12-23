@@ -1,6 +1,7 @@
 use std::time::Duration as TimeDuration;
 use std::{collections::BTreeSet, sync::Arc};
 
+use crate::storage_postgres_implementation::journal::JournalPosition;
 use crate::storage_postgres_implementation::query_keys::{BindKeys, push_scope};
 use crate::storage_postgres_implementation::terminal_wakeups::TerminalWakeListener;
 use async_trait::async_trait;
@@ -30,17 +31,16 @@ use flektor_contracts::ports::{
     ExecutionScanCursor, ExecutionScanPage, ExecutionWorkflowRegistryStore,
     ExternalExecutionJournalClaim, ExternalExecutionJournalClaimOutcome,
     ExternalExecutionJournalRequest, FlowControlReleaseStats, InvocationOutcome, InvocationReceipt,
-    MAX_EXECUTION_SCAN_PAGE_SIZE, MAX_EXTERNAL_EXECUTION_RECEIPT_BYTES, MAX_REPLAY_PAGE_SIZE,
-    MigrationReceiptRecord, NodeClaimRelease, NodeClaimRenewal, NodeClaimRequest,
-    NormalizedTransition, OrganizationRegistrationRemoval, PersistenceCapabilities, PurgeReport,
-    PurgeScope, ReleaseFlowControl, RetainedObligation, StartRequest, SuccessfulExecutionRef,
-    TransitionCommit, TransitionDelta,
+    MAX_EXECUTION_SCAN_PAGE_SIZE, MAX_EXTERNAL_EXECUTION_RECEIPT_BYTES, MigrationReceiptRecord,
+    NodeClaimRelease, NodeClaimRenewal, NodeClaimRequest, NormalizedTransition,
+    OrganizationRegistrationRemoval, PersistenceCapabilities, PurgeReport, PurgeScope,
+    ReleaseFlowControl, RetainedObligation, StartRequest, SuccessfulExecutionRef, TransitionCommit,
+    TransitionDelta,
 };
 use flektor_contracts::telemetry::Metrics;
-use futures::TryStreamExt;
 use futures::stream::BoxStream;
 use serde_json::Value;
-use sqlx::{PgConnection, Postgres, QueryBuilder, Row, ValueRef, postgres::PgRow, types::Json};
+use sqlx::{PgConnection, Postgres, QueryBuilder, Row, postgres::PgRow, types::Json};
 
 use crate::storage_postgres_implementation::storage::{
     ExecutionRow, MAX_CONTROL_RECEIPTS_PER_SCOPE, MAX_OUTBOX_BATCH,
@@ -357,14 +357,13 @@ impl PostgresStorage {
         if let Some(state_migration) = &delta.state_migration {
             view.definition = Arc::clone(&state_migration.target_definition);
         }
-        let sequence: i64 = position.try_get("next_sequence").map_err(Self::core_sqlx)?;
         let migration = delta
             .state_migration
             .as_ref()
             .map(|state_migration| state_migration.event());
         let event = ExecutionEvent {
             event_schema_version: EVENT_SCHEMA_VERSION,
-            sequence: u64::try_from(sequence).map_err(|_| CoreError::ExecutionConflict)?,
+            sequence: position.next_sequence()?,
             transition_id: delta.transition_id.clone(),
             execution: delta.execution.clone(),
             generation: view.generation,
@@ -382,7 +381,7 @@ impl PostgresStorage {
             error: None,
             migration,
         };
-        Self::store_transition_on(&mut *tx, &delta, &event).await?;
+        Self::store_transition_on(&mut *tx, &delta, &event, &position, locked.view_text()?).await?;
         let view = Arc::unwrap_or_clone(event.after);
         if let Some(control_receipt) = &delta.control_receipt {
             let claim = &control_receipt.claim;
@@ -465,90 +464,6 @@ impl PostgresStorage {
         })
     }
 
-    /// Reads the next event sequence and the event that already holds this transition, if any.
-    async fn journal_position_on(
-        connection: &mut PgConnection,
-        delta: &TransitionDelta,
-    ) -> Result<PgRow, CoreError> {
-        sqlx::query(
-            "SELECT (SELECT COALESCE(MAX(sequence) + 1, 0) FROM flektor_execution_events
-                     WHERE execution_id = $1 AND run_id = $2) AS next_sequence,
-                    (SELECT event_json FROM flektor_execution_events
-                     WHERE execution_id = $1 AND run_id = $2 AND transition_id = $3) AS event_json",
-        )
-        .bind_execution(&delta.execution)
-        .bind(&delta.transition_id)
-        .fetch_one(connection)
-        .await
-        .map_err(Self::core_sqlx)
-    }
-
-    /// Replaces the view with the one in `event` and appends the event. The view travels once: the
-    /// server takes it from the event.
-    async fn store_transition_on(
-        connection: &mut PgConnection,
-        delta: &TransitionDelta,
-        event: &ExecutionEvent,
-    ) -> Result<(), CoreError> {
-        let view = &event.after;
-        let definition = delta
-            .state_migration
-            .as_ref()
-            .map(|state_migration| Json(&*state_migration.target_definition));
-        let stored = sqlx::query(
-            "WITH updated AS (
-                UPDATE flektor_executions
-                SET revision = $1, view_json = $2::jsonb -> 'after',
-                    definition_json = COALESCE($3::jsonb, definition_json),
-                    workflow_id = $4, status = $5, finished_at = $6, updated_at = $7
-                WHERE execution_id = $8 AND run_id = $9 AND revision = $10
-                RETURNING execution_id, run_id
-             )
-             INSERT INTO flektor_execution_events
-                (execution_id, run_id, sequence, transition_id, revision, event_json, created_at)
-             SELECT execution_id, run_id, $11, $12, $1, $2::jsonb, $7 FROM updated",
-        )
-        .bind(view.revision)
-        .bind(Json(event))
-        .bind(definition)
-        .bind(&view.metadata.workflow_id)
-        .bind(view.status.as_str())
-        .bind(view.finished_at)
-        .bind(event.at)
-        .bind_execution(&event.execution)
-        .bind(delta.expected_revision)
-        .bind(i64::try_from(event.sequence).map_err(|_| CoreError::ExecutionConflict)?)
-        .bind(&event.transition_id)
-        .execute(connection)
-        .await
-        .map_err(Self::core_sqlx)?;
-        if stored.rows_affected() != 1 {
-            return Err(CoreError::ExecutionConflict);
-        }
-        Ok(())
-    }
-
-    async fn append_event(
-        connection: &mut PgConnection,
-        event: &ExecutionEvent,
-    ) -> Result<(), CoreError> {
-        sqlx::query(
-            "INSERT INTO flektor_execution_events
-             (execution_id, run_id, sequence, transition_id, revision, event_json, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)",
-        )
-        .bind_execution(&event.execution)
-        .bind(i64::try_from(event.sequence).map_err(|_| CoreError::ExecutionConflict)?)
-        .bind(&event.transition_id)
-        .bind(event.revision)
-        .bind(Json(event))
-        .bind(event.at)
-        .execute(connection)
-        .await
-        .map_err(Self::core_sqlx)?;
-        Ok(())
-    }
-
     async fn workflow_call_parent_state_on(
         &self,
         connection: &mut PgConnection,
@@ -616,72 +531,6 @@ impl PostgresStorage {
         Ok(())
     }
 
-    async fn replay_event_values(
-        &self,
-        execution: &ExecutionRef,
-        after_sequence: Option<u64>,
-        limit: Option<usize>,
-    ) -> Result<(Vec<ExecutionEvent>, Option<u64>), CoreError> {
-        let available_from = sqlx::query_scalar::<_, Option<i64>>(
-            "SELECT MIN(sequence) FROM flektor_execution_events
-             WHERE execution_id = $1 AND run_id = $2",
-        )
-        .bind_execution(execution)
-        .fetch_one(&self.pool)
-        .await
-        .map_err(Self::core_sqlx)?
-        .map(u64::try_from)
-        .transpose()
-        .map_err(|_| CoreError::Store {
-            reason: "negative journal sequence".into(),
-        })?;
-        let after_sequence = after_sequence
-            .map(i64::try_from)
-            .transpose()
-            .map_err(|_| CoreError::ExecutionConflict)?
-            .unwrap_or(-1);
-        let limit = limit
-            .map(|limit| i64::try_from(limit.min(MAX_REPLAY_PAGE_SIZE)))
-            .transpose()
-            .map_err(|_| CoreError::ExecutionConflict)?;
-        let mut events = Vec::<ExecutionEvent>::new();
-        {
-            // One statement keeps one snapshot. Decoding each row as it arrives keeps a single
-            // encoded event in memory instead of the whole history. A null limit reads every row.
-            let mut rows = sqlx::query(
-                "SELECT event_json FROM flektor_execution_events
-                 WHERE execution_id = $1 AND run_id = $2 AND sequence > $3
-                 ORDER BY sequence LIMIT $4",
-            )
-            .bind_execution(execution)
-            .bind(after_sequence)
-            .bind(limit)
-            .fetch(&self.pool);
-            while let Some(row) = rows.try_next().await.map_err(Self::core_sqlx)? {
-                events.push(Self::decode_column(&row, "event_json")?);
-            }
-        }
-        if !events.is_empty() {
-            let definition = sqlx::query(
-                "SELECT definition_json FROM flektor_executions
-                 WHERE execution_id = $1 AND run_id = $2",
-            )
-            .bind_execution(execution)
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(Self::core_sqlx)?
-            .ok_or(CoreError::ExecutionNotFound)?;
-            let definition = Arc::new(Self::decode_column(&definition, "definition_json")?);
-            for event in &mut events {
-                Arc::make_mut(&mut event.after).definition = Arc::clone(&definition);
-                if let Some(before) = &mut event.before {
-                    Arc::make_mut(before).definition = Arc::clone(&definition);
-                }
-            }
-        }
-        Ok((events, available_from))
-    }
-
     async fn claim_fence(
         connection: &mut PgConnection,
         execution: &ExecutionRef,
@@ -728,17 +577,14 @@ impl PostgresStorage {
         &self,
         connection: &mut PgConnection,
         delta: &TransitionDelta,
-        position: &PgRow,
+        position: &JournalPosition,
         locked: &ExecutionRow,
     ) -> Result<Option<TransitionCommit>, CoreError> {
-        if position
-            .try_get_raw("event_json")
-            .map_err(Self::core_sqlx)?
-            .is_null()
-        {
+        let Some(sequence) = position.duplicate else {
             return Ok(None);
-        }
-        let stored: ExecutionEvent = Self::decode_column(position, "event_json")?;
+        };
+        let stored: ExecutionEvent =
+            Self::journal_event_on(&mut *connection, &delta.execution, sequence).await?;
         if stored.revision != delta.revision {
             return Err(CoreError::ExecutionConflict);
         }
@@ -3001,16 +2847,7 @@ impl ExecutionRetentionStore for PostgresStorage {
         }
         let below = i64::try_from(safe_point.compactable_below)
             .map_err(|_| CoreError::ExecutionConflict)?;
-        let removed = sqlx::query(
-            "DELETE FROM flektor_execution_events
-             WHERE execution_id = $1 AND run_id = $2 AND sequence < $3",
-        )
-        .bind_execution(execution)
-        .bind(below)
-        .execute(&self.pool)
-        .await
-        .map_err(Self::core_sqlx)?
-        .rows_affected();
+        let removed = self.remove_events_below(execution, below).await?;
         let removed = usize::try_from(removed).map_err(|_| CoreError::ExecutionConflict)?;
         if removed > 0 {
             Metrics::journal_events_compacted(removed);
