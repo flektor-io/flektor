@@ -1,6 +1,6 @@
 # RFC REL-11 · Release only affected connector variants
 
-**Proposed · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,20 @@ Use a documentation-only change, one provider, a shared SDK change, a changed bu
 ## Failure and recovery
 
 Default to a full clean build on unknown impact. A previous generation with invalid trust requires recovery before reuse. Keep independent version promotion disabled until the compatibility and complete-catalog tests pass.
+
+## Implementation record (December 2026)
+
+[PLUGIN-02](RFC-PLUGIN-02-independent-releases.md) added `--update-package` and a promotion check. The operator
+names the changed providers. A version that is already published cannot change, and a changed provider that was
+not named stops the command.
+
+### Decision
+
+The tool does not infer which providers changed. A wrong cache hit would publish old bytes for new source, and
+no clean baseline exists for any target. Until the first release gives that baseline, a named selection is the
+safe rule.
+
+### Not covered
+
+- A build identity from sources, features, compiler, and image for each variant.
+- The five selection scenarios and their measured time. The 93.1% in this proposal is an estimate.
