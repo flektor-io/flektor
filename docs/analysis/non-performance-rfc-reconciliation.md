@@ -43,7 +43,7 @@ candidate revision.
 | [OSS-06](../RFC/RFC-OSS-06-branches.md) | The integration guide records a pinned review procedure and identifies the first handoff as pending. | Refresh the branch range, complete owner review and DCO reconciliation, and obtain the integration decision. No prerequisite. |
 | [OSS-11](../RFC/RFC-OSS-11-reporting.md) | `SECURITY.md` documents private reporting and an email fallback. | Privately verify delivery, notification coverage, and backup responsibility. No prerequisite. |
 | [OSS-16](../RFC/RFC-OSS-16-baselines.md) | Both references name one commit that is in the public history of main and dev. The resolver finds it in a fresh full clone and fails clearly in a shallow clone. | The Rust SemVer comparison for the frozen candidate, in CI. |
-| [OSS-17](../RFC/RFC-OSS-17-scope.md) | The checked scope derives 193 planned items; the current availability report keeps external state unknown. | Signed candidate artifacts, consumer checks, and anonymous read-back remain pending. No prerequisite. |
+| [OSS-17](../RFC/RFC-OSS-17-scope.md) | One checker derives the 193 planned items, the Cargo deferral, and the public read-back list from the inventories. Windows and Linux give the same result. | Regenerate the changelog from the final history, and validate signed candidate files. |
 | [OSS-18](../RFC/RFC-OSS-18-versions.md) | The shared version schema exists and its release-version test suite passed 19 tests on the recorded Windows checkout. | Rehearse on each supported builder and complete the cross-platform evidence. No prerequisite. |
 
 ## Remaining source pointers

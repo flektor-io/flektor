@@ -1,6 +1,6 @@
 # RFC OSS-17 · Use one product and target inventory for 0.1.0
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,25 @@ Test six versus eight targets, a missing provider, a stale changelog, deferred C
 ## Failure and recovery
 
 Discard inconsistent plans and revalidate after an approved scope change. Preserve published identities. Do not silently shrink the matrix when compilation fails.
+
+## Implementation record
+
+Recorded on 2026-12-23. The mechanism came with
+[RELEASE-01](RFC-RELEASE-01-version-availability.md) and earlier release work. This record verifies it
+against this RFC and changes no code.
+
+| Requirement | Evidence |
+| --- | --- |
+| One scope from existing inventories | `check_first_release_scope.py` reads the native inventory, the publication catalog, and the package manifests. It passed |
+| 193 items | One SDK, six runtime packages, six CLI archives, six Host archives, 87 providers, and 87 bills of materials |
+| Six CLI targets, not eight | The scope and the CLI job matrix come from the same inventory |
+| A target or provider is missing | `test_scope_checker_rejects_a_missing_release_target` and `test_public_inventory_is_exact_for_both_staging_layouts` |
+| Cargo is deferred | `--published-cargo v0.1.0` prints no package, so the read-back job sends no request to crates.io. `--stage-cargo` still lists six packages for the source checks |
+| No unclaimed target appears as supported | `test_an_unsupported_target_cannot_have_a_receipt` and the user guide check |
+| Same inventory on each builder | The JSON scope has the same digest on Windows and Linux |
+
+The scope, version, changelog, workflow, and release state tests passed: 85 on Windows and 85 on Linux.
+
+**Pending.** `changelog.py --check --tag v0.1.0` fails now because new commits are not in the candidate
+section. This is the expected failure for a stale changelog. Regenerate it from the final integration
+history, not before. No signed candidate exists, so `--staged` and `--flat` did not run on real files.
