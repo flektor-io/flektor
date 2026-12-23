@@ -645,11 +645,10 @@ describe('managed Host lifecycle', () => {
     }
   });
 
-  it('accepts the close timeout extremes and stops the Host with them', async () => {
+  it('accepts the close timeout extremes and applies them when it closes', async () => {
     // Arrange
     const extremes = [1, 300_000];
 
-    // Act
     const hosts = await Promise.all(
       extremes.map((closeTimeoutMs) =>
         Flektor.create({
@@ -663,9 +662,19 @@ describe('managed Host lifecycle', () => {
       ),
     );
 
+    // Act
+    const [shortest, longest] = await Promise.all(
+      hosts.map((host) =>
+        host.close().then(
+          () => 'closed',
+          (error: unknown) => (error as { code?: string }).code,
+        ),
+      ),
+    );
+
     // Assert
-    expect(hosts).toHaveLength(2);
-    await Promise.all(hosts.map((host) => host.close()));
+    expect(shortest).toMatch(/^(closed|EMBEDDED_SHUTDOWN_TIMEOUT)$/);
+    expect(longest).toBe('closed');
   });
 
   it('rejects invalid response budgets before starting the managed Host', async () => {

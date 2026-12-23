@@ -2,6 +2,13 @@
   "extends": "../../../sdk/typescript/tsconfig.base.json",
   "include": ["./decision-load.ts"],
   "compilerOptions": {
+    "paths": {
+      "@flektor-io/client/*": ["../../../sdk/typescript/packages/client/src/*.ts"],
+      "@flektor-io/core/*": ["../../../sdk/typescript/packages/core/src/*.ts"],
+      "@flektor-io/runtime/*": ["../../../sdk/typescript/packages/runtime/src/*.ts"],
+      "@flektor-io/plugins": ["../../../sdk/typescript/packages/plugin-api/src/index.ts"],
+      "@flektor-io/*": ["../../../sdk/typescript/packages/*/src/index.ts"]
+    },
     "typeRoots": ["../../../sdk/typescript/node_modules/@types"],
     "allowImportingTsExtensions": true
   }

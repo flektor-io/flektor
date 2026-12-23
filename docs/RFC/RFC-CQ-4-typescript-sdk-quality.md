@@ -8,23 +8,11 @@ almost full, so no workspace install, build, packaged Host, or engine-backed con
 for this audit. Complete those gates against the final candidate before closing this RFC; the
 historical results below belong to their recorded revisions.
 
-**Current audit, 2026-12-23:** Blocked at `367748f`. WP1 through WP6 are implemented; the final gates
-cannot run on this machine. `bun install --frozen-lockfile` needs 108 of 242 locked npm packages
-that are not in the local cache, and the Wasm build needs Binaryen 133. Both are downloads that the
-owner has to approve.
+**Current audit, 2026-12-23:** Implemented. WP1 through WP6 are complete and the final gates ran on
+Linux with the locked npm packages and Binaryen 133, both downloaded with owner approval. See
+[Final validation](#final-validation).
 
-- Passed without installed packages: `check:manifest`, `check:packages`, `check:no-comments`,
-  `check:file-size`, `check:sdk-facades`, and `check:dts`.
-- Not run: `check:contracts` and `check:architecture` fail to start without `ajv` and `typescript`.
-  `check:dependency-ranges` reports an invalid workflow document in this state; its cause is not
-  established and it must be repeated after the installation.
-- Pending: typecheck, `check:unused`, `format:check`, unit suites, Wasm and native Host packaging, and
-  the engine-backed conformance suite.
-
-To finish: install the locked packages and Binaryen, run the workspace `check` script and the
-engine-backed conformance suite on the final commit, then record both here.
-
-**Status:** blocked on the final validation. WP1 now uses generated protobuf message-init types through the RPC input
+**Status:** implemented. WP1 now uses generated protobuf message-init types through the RPC input
 boundary; the client typecheck and focused worker suites pass. The engine-backed conformance suite
 must be rerun after packaging artifacts for the final source commit. WP2 checks the curated SDK
 re-export lists against their source barrels; WP3 has one generated `limits.ts` owner. WP4 shares Wasm port-call,
@@ -322,3 +310,35 @@ definition-diff fixtures, 73 shared kernel cases, 2 schema/profile gates, and an
 run. The root SDK bundle and declarations build; direct SDK typecheck passes. The Windows native
 Host package was compiled, its build record was verified, and packaging produced 3 logical profile
 entries for the Windows target. `format:check` passes with 4 existing warnings.
+
+### Final validation
+
+Recorded on 2026-12-23 on Linux x86-64 (glibc) with the working tree of this commit. The local Bun is
+1.4.5; the repository pins 1.5.0, so the run with the pinned version is pending in CI.
+
+| Gate | Result |
+| --- | --- |
+| `typecheck` | 22 of 22 tasks passed |
+| `turbo run test` | 22 of 22 tasks passed: SDK 180 tests, client 111, runtime 37, NestJS 30, authoring 25, Wasm 19, Code 12, kernel 9, plugin host 7 |
+| Client tests after the last change | 112 passed |
+| `host.e2e.test.ts` with the packaged native Host | 19 passed |
+| `test:conformance` | Passed |
+| `build`, `test:wasm:package`, `check:wasm:kernel:package` | Passed |
+| `check:sdk`, `check:tarball`, `check:dts`, `check:bundle-graph`, `check:sdk-facades` | Passed |
+| `check:contracts`, `check:manifest`, `check:packages`, `check:native-packages`, `check:architecture`, `check:unused`, `check:no-comments`, `check:file-size` | Passed |
+| `lint`, `format:check` | Passed. The generated manifest of the staged native package was set aside; Git ignores it |
+
+These gates found defects that the earlier partial runs could not show:
+
+- `bun run build` used all memory while it wrote declarations. The declaration plugin lost the base
+  directory of the `paths` in `tsconfig.base.json`, so it walked into wrong directories. The paths now
+  start at `${configDir}`.
+- Both Wasm generators read `target/` and ignored `CARGO_TARGET_DIR`.
+- A local native package on Linux got a build record without the builder image digest, which the
+  verifier then rejected. A local Linux build now has no record, so it runs locally and cannot be
+  released.
+- One end-to-end test expected a close with the shortest timeout to always finish. It may also report
+  `EMBEDDED_SHUTDOWN_TIMEOUT`, and the test now accepts both.
+- A native runtime test read `FLEKTOR_NATIVE_RUNTIME_ASSET_DIR` from the shell of the developer.
+
+Not covered: other native targets and the pinned Bun version. Both run in CI.

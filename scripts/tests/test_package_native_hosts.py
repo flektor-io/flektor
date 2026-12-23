@@ -140,6 +140,26 @@ class PackageNativeHostsTests(unittest.TestCase):
             self.assertIsNone(record["dockerImage"])
             self.assertFalse((root / ".rustc-vV.txt").exists())
 
+    def test_a_local_linux_build_has_no_record_and_cannot_be_released(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            library = root / "libflektor_host_loopback.so"
+            process_host = root / "flektor-process-host"
+            library.write_bytes(b"bridge")
+            process_host.write_bytes(b"launcher")
+            (root / "build-record.json").write_text("{}", encoding="utf-8")
+            target = "x86_64-unknown-linux-gnu"
+
+            package_native_hosts.write_local_build_record(target, "a" * 40, library, process_host)
+
+            self.assertFalse((root / "build-record.json").exists())
+            package_native_hosts.verify_native_build_record(target, library, process_host, "a" * 40, [])
+            with patch.dict("os.environ", {"FLEKTOR_REQUIRE_NATIVE_BUILD_RECORDS": "1"}):
+                with self.assertRaisesRegex(FileNotFoundError, "required"):
+                    package_native_hosts.verify_native_build_record(
+                        target, library, process_host, "a" * 40, []
+                    )
+
     def test_local_build_flags_remap_checkout_cargo_and_rustup_paths(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

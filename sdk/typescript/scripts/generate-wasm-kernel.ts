@@ -60,7 +60,8 @@ const bindgen = spawnSync(
   [
     resolve(
       root,
-      'target/wasm32-unknown-unknown/release-size/flektor_core.wasm',
+      process.env.CARGO_TARGET_DIR ?? 'target',
+      'wasm32-unknown-unknown/release-size/flektor_core.wasm',
     ),
     '--target',
     'web',

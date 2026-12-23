@@ -81,6 +81,10 @@ def write_local_build_record(
     if library.parent.resolve() != process_host.parent.resolve():
         raise ValueError("native library and process Host must share a build directory")
     record_path = library.parent / "build-record.json"
+    if "-unknown-linux-" in target:
+        # Only the container builders know the image digest that a Linux record must name.
+        record_path.unlink(missing_ok=True)
+        return
     rustc_version_path = library.parent / ".rustc-vV.txt"
     rustc_version = subprocess.run(
         ["rustc", "-vV"], cwd=ROOT, check=False, capture_output=True, text=True

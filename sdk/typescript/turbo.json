@@ -1,5 +1,6 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "globalPassThroughEnv": ["CARGO_TARGET_DIR"],
   "globalDependencies": [
     "packages/client/.generated/contracts/manifest.json",
     ".generated/wasm/**",

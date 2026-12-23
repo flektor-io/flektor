@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { FlektorError } from '@flektor-io/core';
 import {
   createPackage,
@@ -28,6 +28,10 @@ import {
 
 const testRoots: string[] = [];
 const originalAssetDirectory = process.env.FLEKTOR_NATIVE_RUNTIME_ASSET_DIR;
+
+beforeEach(() => {
+  delete process.env.FLEKTOR_NATIVE_RUNTIME_ASSET_DIR;
+});
 
 afterEach(() => {
   if (originalAssetDirectory === undefined)

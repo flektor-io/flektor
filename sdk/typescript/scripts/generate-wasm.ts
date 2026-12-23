@@ -58,7 +58,8 @@ if (cargo.status !== 0) process.exit(cargo.status ?? 1);
 
 const sourceWasm = resolve(
   root,
-  'target/wasm32-unknown-unknown/release-size/flektor_sdk_wasm_authoring.wasm',
+  process.env.CARGO_TARGET_DIR ?? 'target',
+  'wasm32-unknown-unknown/release-size/flektor_sdk_wasm_authoring.wasm',
 );
 const bindgen = spawnSync(
   'wasm-bindgen',
