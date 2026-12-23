@@ -1,12 +1,10 @@
 # RFC CQ-1: Runtime memory ownership
 
-**Status:** in progress. WP0 and WP1 are recorded, WP1b is closed as not adopted, WP2
-(`nodes`, `state`, and `variables`) and WP4 (borrowed `Value` deserialization) are implemented.
-WP4's same-machine B39 before/after measurement is recorded; it showed no material allocation
-change. WP3 phases 2 and 4 already exist in the baseline; phases 1 and 3 remain open. WP5's Runtime
-ownership audit found no safe internal candidates after the lints passed. WP6 is closed without a
-source change: every candidate trait is used through dynamic dispatch, and all 18 public API
-profiles match their snapshots on the current Windows source. See [Measurements](#measurements).
+**Status:** complete, 2026-12-23. WP0, WP1, WP2, and WP4 are implemented and measured. WP3 phases 2
+and 4 were already in the baseline; phase 3 is closed with three targeted fixes in place of the
+type migration; phase 1 is closed as not adopted, because no workload shows its cost. WP1b, WP5, and
+WP6 are closed without source changes. See [Measurements](#measurements) and
+[the WP3 decision](#wp3-decision-2026-12-23).
 
 **Owners:** `engine/host-api` (`ExecutionView`, identifier newtypes, error types), `engine/runtime`
 (commit loop, transition closures, control and stream commands), `hosting` (storage adapters that
@@ -48,7 +46,7 @@ field, or stable error code:
 | WP1 | Stop copying the owned view on the completion path (done) | −9 % to −12 % allocated blocks and −8 % to −9 % bytes on B39 (measured) | none (internal) |
 | WP1b | Mutate the owned snapshot in other transition closures instead of cloning it (closed; not adopted) | no allocation reduction in the B39 gate workload | none (internal) |
 | WP2 | Copy-on-write `nodes`, `state`, `variables`, and `TimelineEntry::matched_trigger` (done) | at 320 nodes versus WP1: store loads −57 %, allocated bytes −28 %, blocks −34 %, and end to end −21 % (measured) | public type change (D1 accepted); serialization unchanged |
-| WP3 | `Arc<str>`-backed identifier newtypes | phases 2 and 4 already in baseline; phases 1 and 3 remain | medium: canonical forms, public API |
+| WP3 | `Arc<str>`-backed identifier newtypes | phases 2 and 4 already in baseline; phase 3 replaced by targeted fixes: −1.5 % to −3.7 % blocks on B39 (measured); phase 1 not adopted | medium: canonical forms, public API |
 | WP4 | Deserialize from `&Value` instead of a cloned `Value` | implementation complete; B39 showed no material allocation change | none |
 | WP5 | Borrowing signatures and static error text in internal types | closed; no eligible internal candidates after audit | low (internal only) |
 | WP6 | Native `async fn` in traits that are never used as `dyn` (closed; not adopted) | no eligible traits | none (no source change) |
@@ -478,3 +476,53 @@ The B39 workload does not show the allocation reduction this WP requires. Close 
 adopting its source changes; keep the benchmark captures in the ignored `target/profiling/` folder
 as local evidence. Reopen the WP only with a representative transition workload that demonstrates
 the cost of the affected closures and a same-machine before/after comparison.
+
+### WP3 decision, 2026-12-23
+
+**Gate.** A temporary probe gave every B39 node name a unique length, counted the allocations of that
+size, and sampled one call stack in 499. Before this change, copies of node names were 44,740 of
+529,383 blocks per execution at 40 nodes (8.5 %) and 600,800 of 3,139,779 at 160 nodes (19.1 %). The
+cost that phase 3 claims is real, and it grows with the square of the node count.
+
+**Attribution** at 80 nodes, 3,307 samples:
+
+| Source | Share of name copies | Would `NodeId` map keys remove it? |
+| --- | ---: | --- |
+| `TransitionDelta::from_transition` clones the name of every node, changed or not | 11 % | not needed |
+| `StateKeys::status_map` builds a full map to read one status | 11 % | not needed |
+| Copies of the `nodes` map when a shared view is written | 12 % | yes |
+| Copies of timeline entries | 11 % | yes, with a change to `TimelineEntry` |
+| Planner snapshots and shared outputs | 6 % | yes |
+| JSON state maps, whose keys are always `String` | most of the rest | no |
+
+**Implemented.** The first two rows had defects that need no type change:
+
+- `then_some((name.clone(), …))` evaluates its argument for every node. Both calls in
+  `from_transition` now use `then` with a closure, so only changed nodes are copied.
+- The completion commit and the pending-invocation check read one node's status directly.
+
+The probe counts 17 % fewer name copies at 40 nodes and 19 % fewer at 160. Clean release binaries of
+`ab05272` with and without the change ran three alternating pairs of 30 executions, on the same
+Windows 11 machine with Rust 1.100.1, 10,240 response bytes, and 1 ms HTTP latency:
+
+| Nodes | Blocks per execution | Bytes per execution | p50 end to end |
+| ---: | ---: | ---: | ---: |
+| 40 | 529,160 → 521,368 (−1.5 %) | 110.5 MB → 110.3 MB (−0.2 %) | 95.5 ms → 95.5 ms |
+| 160 | 3,131,767 → 3,016,519 (−3.7 %) | 619.5 MB → 616.0 MB (−0.6 %) | 393.1 ms → 393.0 ms |
+
+The allocation ranges do not overlap for blocks at either size. End-to-end and CPU times show no
+measurable change.
+
+**Phase 3 is not adopted.** `NodeId` keys could still remove at most about 31 % of the original name
+copies, which is 3 % of all blocks at 40 nodes and 6 % at 160. In exchange, they change the public
+types `ExecutionView`, `TimelineEntry`, and `TransitionDelta` and every map lookup by name. Given
+that a 3.7 % reduction did not change any measured time, the cost is larger than the expected gain.
+Reopen this phase if a workload shows node-name allocation in its CPU profile.
+
+**Phase 1 is not adopted.** No benchmark, and no test that drives the engine, runs the control and
+stream commit closures, so this RFC has no measurement for `ControlId` or `DeliveryId`. The number of
+those clones is fixed per commit and does not grow with the execution, unlike the node names above.
+As with WP1b, reopen the phase with a representative stream workload and a before measurement.
+
+Validation: `flektor-contracts` library suite 1,655 passed; `flektor-runtime` library suite 1,249
+passed, 4 ignored; none failed.

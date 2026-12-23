@@ -258,25 +258,24 @@ impl RuntimeJobExt for Job {
         if invocation_id != self.invocation_id.as_ref() {
             return false;
         }
-        let statuses = StateKeys::status_map(&snapshot.nodes);
+        let node_status = snapshot
+            .nodes
+            .get(self.node.id.as_ref())
+            .map(|node| node.status);
         match &self.kind {
             JobKind::Hook { moment } => !snapshot
                 .hook_results
                 .iter()
                 .any(|result| result.moment == *moment),
-            JobKind::Run | JobKind::Compensate { .. } => {
-                statuses.get(self.node.id.as_ref()) == Some(&NodeStatus::Running)
-            }
-            JobKind::Wake { .. } => {
-                statuses.get(self.node.id.as_ref()) == Some(&NodeStatus::Waiting)
-            }
+            JobKind::Run | JobKind::Compensate { .. } => node_status == Some(NodeStatus::Running),
+            JobKind::Wake { .. } => node_status == Some(NodeStatus::Waiting),
             JobKind::ExtensionWake { extension_id, .. } => {
-                statuses.get(self.node.id.as_ref()) == Some(&NodeStatus::Waiting)
+                node_status == Some(NodeStatus::Waiting)
                     || (snapshot
                         .program
                         .as_ref()
                         .is_some_and(|program| program.owner_key == *extension_id)
-                        && statuses.get(self.node.id.as_ref()) == Some(&NodeStatus::Running))
+                        && node_status == Some(NodeStatus::Running))
             }
             JobKind::CancelOn { .. } => !snapshot.status.is_terminal(),
             JobKind::ControlStep { .. } => true,

@@ -1127,10 +1127,11 @@ impl Engine {
                         let (output, mut run_err, attempt_history) =
                             redact_completion_payload(&plan, output, run_err, attempt_history);
                         Metrics::redaction_observed(redaction_started.elapsed());
-                        let current_statuses = StateKeys::status_map(&current.nodes);
-                        if !job.is_current_in(&current)
-                            || current_statuses.get(job.node.id.as_ref())
-                                != Some(&NodeStatus::Running)
+                        let node_status = current
+                            .nodes
+                            .get(job.node.id.as_ref())
+                            .map(|node| node.status);
+                        if !job.is_current_in(&current) || node_status != Some(NodeStatus::Running)
                         {
                             return Ok(TxnOutcome::Noop {
                                 snapshot: Box::new(current),
