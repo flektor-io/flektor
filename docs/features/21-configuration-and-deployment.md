@@ -305,7 +305,7 @@ and CommonJS without NestJS peers. Evidence is in `sdk/typescript/scripts/check-
 
 `flektorctl plugin` operates on packages installed in a local root and does not expose remote
 administration. Its `init`, `test`, `validate`, and `package` commands work on a connector project; see
-[Write a connector](../guides/write-a-connector.md#package-it-as-a-separate-process). `plugin run` verifies the executable against the digest in the package manifest,
+[Package a connector](../guides/package-a-connector.md). `plugin run` verifies the executable against the digest in the package manifest,
 then reuses the loopback sidecar host in development mode for a smoke run; production isolation
 remains the responsibility of the Linux host. Installation consent is stored under the plugin root
 and scoped to the registry, platform, actor, package major, and normalized permissions hash.

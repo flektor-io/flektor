@@ -7,6 +7,7 @@ Choose a guide for the task, then use the linked feature chapter for behavior an
 - [Write and test a workflow](write-and-test-a-workflow.md)
 - [Choose how to extend Flektor](choose-an-extension.md)
 - [Write a connector](write-a-connector.md)
+- [Package a connector as a separate process](package-a-connector.md)
 - [Debug an execution](debug-a-stuck-workflow.md)
 - [Deploy and operate Flektor](production.md)
 

@@ -67,7 +67,7 @@ decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e
 
 `flektorctl plugin` has four new commands for a connector project: `init`, `test`, `validate`, and
 `package`. They work on local files and need no context or organization. The
-[author guide](../guides/write-a-connector.md#package-it-as-a-separate-process) describes them.
+[author guide](../guides/package-a-connector.md) describes them.
 
 - `init` writes an echo operator, two fixtures, and a manifest that asks for no permission. It never
   writes into a directory that contains files and never runs code. `--sdk-source` selects a checkout
