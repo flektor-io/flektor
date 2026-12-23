@@ -59,6 +59,8 @@ pub enum ServerProfileError {
     Storage,
     #[error("the identity provider keys are unavailable")]
     IdentityKeys,
+    #[error("the HTTP client could not start: check that the system has CA certificates")]
+    HttpClient,
     #[error("the runtime could not start")]
     Runtime,
     #[error(transparent)]
@@ -185,7 +187,7 @@ impl ServerProfile {
         // Workflow authors choose HTTP requests, so this provider can read no secret of the server.
         let http: Arc<dyn CapabilityInvoker> = Arc::new(
             HttpProvider::new([HTTP_REQUEST_CAPABILITY, HTTP_GRAPHQL_CAPABILITY])
-                .map_err(|_| ServerProfileError::Runtime)?,
+                .map_err(|_| ServerProfileError::HttpClient)?,
         );
         let mut builder = RuntimeBuilder::new()
             .with_config(normalized.runtime)

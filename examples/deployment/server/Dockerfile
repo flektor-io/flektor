@@ -1,4 +1,5 @@
-# The base image has no default: pass one pinned by digest. It needs glibc 2.36 or newer and libgcc.
+# The base image has no default: pass one pinned by digest. It needs glibc 2.36 or newer, libgcc,
+# and, for the server profile, CA certificates.
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE} AS verify
 WORKDIR /stage

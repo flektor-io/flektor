@@ -71,7 +71,7 @@ evaluation. No image was pushed.
 - `stage-artifacts.sh` copies the binaries, license, and notices and records SHA-256 checksums. The image
   build verifies them and stops on a change.
 - `flektor-server` is the first process and receives signals. The image runs as user 65532.
-- The server refuses a listener outside loopback, so the Compose client shares its network namespace
+- In local mode, the server refuses a listener outside loopback, so the Compose client shares its network namespace
   and no port is published.
 
 ### Evidence
@@ -94,11 +94,25 @@ Linux x86-64, Docker Desktop, base image Debian 12 slim with glibc 2.36, release
 Two builds from the same inputs have the same files, modes, and owners. The digests differ because the
 last two layers record the build time.
 
-### Blocked and pending
+### Durable profile, 2026-12-23
 
-- **Durable profile.** `flektor-server` has no PostgreSQL configuration. ADR 0004 keeps the server out of
-  the release scope until its owner decides on durable storage and authentication. The Compose example
-  with PostgreSQL and a migration step depends on that decision.
+[`durable/compose.yaml`](../../examples/deployment/server/durable/compose.yaml) runs PostgreSQL 16 over TLS, one
+migration step, and servers with verified callers. `smoke-durable.sh` passed in 21 s on Linux x86-64 with
+unoptimized binaries:
+
+| Check | Result |
+| --- | --- |
+| Start before the migration | Refused |
+| Kill one of two servers during an 8 s delay | The other server finished the same execution 8 s after the kill |
+| `SIGTERM` | Exit status 0 within 1 s |
+| Restart of PostgreSQL and the server | The execution kept its identity and status |
+| Token and database password in the server log | Absent |
+
+The profile needs CA certificates in the base image. Without them it stops and says so.
+
+### Pending
+
+- **Release measurements.** Size, start time, and memory of the durable profile with release binaries.
 - **arm64.** Not built or tested.
 - **Bill of materials and signature.** The release tools make them for released packages; the server is
   not one.
