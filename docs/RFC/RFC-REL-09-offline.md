@@ -1,6 +1,6 @@
 # RFC REL-09 · Prepare project bundles for disconnected networks
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,24 @@ Move an HTTP project to a clean machine with public DNS and egress blocked. Meas
 ## Failure and recovery
 
 Keep previous verified bundles and locks as matching sets. Restore only a still-approved set without discarding known revocations. If revocation freshness exceeds organizational policy, require a new authenticated transfer. Offline clients cannot discover newly issued revocations by themselves.
+
+## Implementation record (December 2026)
+
+The commands exist, and [Plugins](../features/17-plugins.md) describes them. This review collected the
+evidence for each criterion.
+
+| Criterion | Evidence |
+| --- | --- |
+| Offline update refused | The CLI rejects `--update` with `--offline` |
+| Reuse after the index expires | `offline_index_reuse_keeps_the_accepted_sequence_after_metadata_expires` |
+| Known revocation | `known_revocations_from_another_cache_ledger_block_offline_index_reuse` |
+| Absent consent | `lock_requires_consent_from_the_trusted_local_store` |
+| Consent is not transferred | `prepare_records_only_the_explicit_destination_local_grants_hash` |
+| Changed bytes | `cache_rejects_corrupt_content_before_returning_it` |
+| Consumers without a network | [OSS-04](RFC-OSS-04-bun-node.md) for TypeScript and [OSS-19](RFC-OSS-19-cargo.md) for Rust |
+
+### Not covered
+
+The complete scenario needs a signed index with real archives. Nothing is published, and the official index
+needs the production key. No transfer size and no download count exist for a project with a provider. The Bun
+and npm stores were not moved between computers.
