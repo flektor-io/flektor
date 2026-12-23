@@ -18,6 +18,17 @@ and the [repository structure map](../../ARCHITECTURE.md).
 | **Run** | An API operation that starts or resumes workflow execution and returns or exposes its result. In prose, use *execution* for the durable instance and *run* for the operation or API method. |
 | **Scope** | The product identity boundary, represented by organization, project, and environment, used to partition workflow and execution data and related authorization. |
 
+## Recovery concepts
+
+These four terms apply to durable executions, which use PostgreSQL.
+
+| Term | Meaning |
+|---|---|
+| **Journal** | The ordered record of what an execution decided and received. It is kept with the execution state. |
+| **Replay** | Rebuilding the state of an execution from its snapshot and journal after a restart. Replay reads recorded results; it does not repeat the external calls that produced them. |
+| **Lease** | Permission to work on one activation for a limited time. When it expires, another owner can take the work. |
+| **Fence** | A number that identifies the current owner of a piece of work. Storage rejects a result that carries an older one, so a stale owner cannot change the execution. |
+
 ## Extension and integration concepts
 
 | Term | Meaning |

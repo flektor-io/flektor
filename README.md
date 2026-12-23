@@ -42,7 +42,10 @@ release targets from development platforms. A remote client connects to a runnin
 
 ## Learn and contribute
 
+- [Understand the architecture in ten minutes](docs/guides/architecture-in-ten-minutes.md)
 - [Write and test workflows](docs/guides/write-and-test-a-workflow.md)
+- [Add an operation](docs/guides/choose-an-extension.md)
+- [Find a guide for a task](docs/guides/index.md)
 - [Deploy and operate Flektor](docs/guides/production.md)
 - [Contribute to Flektor](docs/development/contributor-path.md)
 - [Browse the guides and references](docs/README.md)
