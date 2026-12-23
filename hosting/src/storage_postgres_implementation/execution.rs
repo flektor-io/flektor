@@ -41,7 +41,7 @@ use serde_json::Value;
 use sqlx::{PgConnection, Postgres, QueryBuilder, Row, ValueRef, postgres::PgRow, types::Json};
 
 use crate::storage_postgres_implementation::storage::{
-    MAX_CONTROL_RECEIPTS_PER_SCOPE, MAX_OUTBOX_BATCH,
+    ExecutionRow, MAX_CONTROL_RECEIPTS_PER_SCOPE, MAX_OUTBOX_BATCH,
 };
 use crate::storage_postgres_implementation::visibility::PostgresVisibilityIndexer;
 use crate::storage_postgres_implementation::{PostgresJobOutbox, PostgresStorage};
@@ -138,17 +138,19 @@ impl PostgresStorage {
         if let Some(state_migration) = &delta.state_migration {
             state_migration.validate(&delta)?;
         }
-        let locked = Self::execution_row_on(&mut *tx, &delta.execution, true)
+        let locked = self
+            .execution_row_on(&mut *tx, &delta.execution, true)
             .await?
             .ok_or(CoreError::ExecutionNotFound)?;
         // Only a statement that starts after the lock sees the events of the writers it waited for.
         let position = Self::journal_position_on(&mut *tx, &delta).await?;
-        if let Some(commit) =
-            Self::duplicate_commit_on(&mut *tx, &delta, &position, &locked).await?
+        if let Some(commit) = self
+            .duplicate_commit_on(&mut *tx, &delta, &position, &locked)
+            .await?
         {
             return Ok(commit);
         }
-        let before = self.restore_row(&locked)?;
+        let before = self.restore_execution(&locked)?;
         if before.revision != delta.expected_revision {
             return Err(CoreError::ExecutionConflict);
         }
@@ -659,10 +661,11 @@ impl PostgresStorage {
     /// Returns the commit that already stored this transition, read from its journal `position` and
     /// the `locked` execution row.
     async fn duplicate_commit_on(
+        &self,
         connection: &mut PgConnection,
         delta: &TransitionDelta,
         position: &PgRow,
-        locked: &PgRow,
+        locked: &ExecutionRow,
     ) -> Result<Option<TransitionCommit>, CoreError> {
         if position
             .try_get_raw("event_json")
@@ -708,7 +711,7 @@ impl PostgresStorage {
             }
         }
         let mut view = Arc::unwrap_or_clone(stored.after);
-        view.definition = Arc::new(Self::decode_column(locked, "definition_json")?);
+        view.definition = self.restore_known_definition(&view.definition_hash, locked)?;
         Ok(Some(TransitionCommit {
             view,
             committed: false,

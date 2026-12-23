@@ -30,12 +30,38 @@ use crate::storage_postgres_implementation::MigrationStatus;
 use crate::storage_postgres_implementation::PostgresMigrator;
 use crate::storage_postgres_implementation::SchemaStatus;
 use crate::storage_postgres_implementation::definition_cache::{
-    PARSED_DEFINITION_CACHE_CAPACITY, ParsedDefinitionCache,
+    KnownDefinitions, PARSED_DEFINITION_CACHE_CAPACITY, ParsedDefinitionCache,
 };
 use crate::storage_postgres_implementation::{PostgresOptions, PostgresStorageError, TlsMode};
 
 pub(crate) const MAX_OUTBOX_BATCH: usize = 4096;
 pub(crate) const MAX_CONTROL_RECEIPTS_PER_SCOPE: i64 = 4096;
+
+/// Selects `definition_json` as the definition of the `executions` row, or as its position in the
+/// digests that `$3` binds when one of them matches.
+///
+/// It is a subquery of the select list for the same reason as in
+/// [`PostgresStorage::lock_claimable_on`]. A stored number is not a definition, and becomes `null`
+/// so that it cannot pass for a position.
+macro_rules! unknown_definition {
+    () => {
+        "(SELECT CASE
+                     WHEN known.position IS NOT NULL THEN to_jsonb(known.position)
+                     WHEN jsonb_typeof(executions.definition_json) = 'number' THEN 'null'::jsonb
+                     ELSE executions.definition_json
+                 END
+          FROM (SELECT CASE WHEN cardinality($3::bytea[]) > 0 THEN array_position(
+                           $3::bytea[],
+                           sha256(convert_to(executions.definition_json::text, 'UTF8')))
+                       END AS position OFFSET 0) AS known) AS definition_json"
+    };
+}
+
+/// A row that [`PostgresStorage::execution_row_on`] read, with the definitions known at that time.
+pub(crate) struct ExecutionRow {
+    row: PgRow,
+    known: KnownDefinitions,
+}
 
 /// PostgreSQL execution authority for durable storage adapters.
 #[derive(Clone)]
@@ -196,46 +222,74 @@ impl PostgresStorage {
         execution: &ExecutionRef,
         for_update: bool,
     ) -> Result<Option<ExecutionView>, CoreError> {
-        Self::execution_row_on(connection, execution, for_update)
+        self.execution_row_on(connection, execution, for_update)
             .await?
-            .map(|row| self.restore_row(&row))
+            .map(|row| self.restore_execution(&row))
             .transpose()
     }
 
-    /// Reads the columns that [`Self::restore_row`] needs.
+    /// Reads one execution. Its definition is sent only when this store does not know it yet.
     pub(crate) async fn execution_row_on(
+        &self,
         connection: &mut PgConnection,
         execution: &ExecutionRef,
         for_update: bool,
-    ) -> Result<Option<PgRow>, CoreError> {
-        sqlx::query(if for_update {
-            "SELECT view_json, definition_json FROM flektor_executions
-             WHERE execution_id = $1 AND run_id = $2 FOR UPDATE"
+    ) -> Result<Option<ExecutionRow>, CoreError> {
+        let known = self.definitions.known();
+        let row = sqlx::query(if for_update {
+            concat!(
+                "SELECT view_json, ",
+                unknown_definition!(),
+                " FROM flektor_executions AS executions
+                 WHERE execution_id = $1 AND run_id = $2 FOR UPDATE"
+            )
         } else {
-            "SELECT view_json, definition_json FROM flektor_executions
-             WHERE execution_id = $1 AND run_id = $2"
+            concat!(
+                "SELECT view_json, ",
+                unknown_definition!(),
+                " FROM flektor_executions AS executions
+                 WHERE execution_id = $1 AND run_id = $2"
+            )
         })
         .bind(execution.execution_id.as_str())
         .bind(execution.run_id.as_str())
+        .bind(known.digests())
         .fetch_optional(connection)
         .await
-        .map_err(Self::core_sqlx)
+        .map_err(Self::core_sqlx)?;
+        Ok(row.map(|row| ExecutionRow { row, known }))
+    }
+
+    /// Restores the view of a row that [`Self::execution_row_on`] read.
+    pub(crate) fn restore_execution(&self, row: &ExecutionRow) -> Result<ExecutionView, CoreError> {
+        let mut view = Self::decode_view(&row.row)?;
+        view.definition = self.restore_known_definition(&view.definition_hash, row)?;
+        Ok(view)
+    }
+
+    pub(crate) fn restore_known_definition(
+        &self,
+        hash: &DefinitionHash,
+        ExecutionRow { row, known }: &ExecutionRow,
+    ) -> Result<Arc<WorkflowDocument>, CoreError> {
+        let position = str::from_utf8(Self::json_text(row, "definition_json")?)
+            .ok()
+            .and_then(|text| text.parse::<usize>().ok());
+        match position {
+            Some(position) => self
+                .definitions
+                .resolve_known(known, position)
+                .ok_or(CoreError::StorageFailure(StorageFailureKind::Permanent)),
+            None => self.restore_definition(hash, row),
+        }
     }
 
     pub(crate) async fn load_view(
         &self,
         execution: &ExecutionRef,
     ) -> Result<Option<ExecutionView>, CoreError> {
-        let row = sqlx::query(
-            "SELECT view_json, definition_json FROM flektor_executions
-             WHERE execution_id = $1 AND run_id = $2",
-        )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(Self::core_sqlx)?;
-        row.map(|row| self.restore_row(&row)).transpose()
+        let mut connection = self.pool.acquire().await.map_err(Self::core_sqlx)?;
+        self.load_view_on(&mut connection, execution, false).await
     }
 
     /// Reads the delivery facts of an execution without transferring its complete view.
@@ -247,25 +301,29 @@ impl PostgresStorage {
         &self,
         execution: &ExecutionRef,
     ) -> Result<Option<ExecutionDeliveryView>, CoreError> {
-        let Some(row) = sqlx::query(
+        let known = self.definitions.known();
+        let Some(row) = sqlx::query(concat!(
             "SELECT facts.status, facts.definition_hash, facts.pins -> 'deployment' AS deployment,
-                    facts.incidents, executions.definition_json
-             FROM flektor_executions AS executions
+                    facts.incidents, ",
+            unknown_definition!(),
+            " FROM flektor_executions AS executions
              CROSS JOIN LATERAL jsonb_to_record(executions.view_json)
                  AS facts(status JSONB, definition_hash JSONB, pins JSONB, incidents JSONB)
-             WHERE executions.execution_id = $1 AND executions.run_id = $2",
-        )
+             WHERE executions.execution_id = $1 AND executions.run_id = $2"
+        ))
         .bind(execution.execution_id.as_str())
         .bind(execution.run_id.as_str())
+        .bind(known.digests())
         .fetch_optional(&self.pool)
         .await
         .map_err(Self::core_sqlx)?
         else {
             return Ok(None);
         };
+        let row = ExecutionRow { row, known };
         let (Some(status), Some(definition_hash)) = (
-            Self::optional_json::<WorkflowStatus>(&row, "status")?,
-            Self::optional_json::<DefinitionHash>(&row, "definition_hash")?,
+            Self::optional_json::<WorkflowStatus>(&row.row, "status")?,
+            Self::optional_json::<DefinitionHash>(&row.row, "definition_hash")?,
         ) else {
             return self
                 .load_view(execution)
@@ -277,9 +335,9 @@ impl PostgresStorage {
         ExecutionDeliveryView::from_facts(
             execution,
             status,
-            self.restore_definition(&definition_hash, &row)?,
-            Self::optional_json(&row, "deployment")?,
-            &Self::optional_json::<Vec<Incident>>(&row, "incidents")?.unwrap_or_default(),
+            self.restore_known_definition(&definition_hash, &row)?,
+            Self::optional_json(&row.row, "deployment")?,
+            &Self::optional_json::<Vec<Incident>>(&row.row, "incidents")?.unwrap_or_default(),
         )
         .map(Some)
     }
@@ -337,14 +395,18 @@ impl PostgresStorage {
     /// Restores a view from its `view_json` and `definition_json` columns. The definition is
     /// shared through the parsed-definition cache when its stored bytes are unchanged.
     pub(crate) fn restore_row(&self, row: &PgRow) -> Result<ExecutionView, CoreError> {
+        let mut view = Self::decode_view(row)?;
+        view.definition = self.restore_definition(&view.definition_hash, row)?;
+        Ok(view)
+    }
+
+    fn decode_view(row: &PgRow) -> Result<ExecutionView, CoreError> {
         let text = Self::json_text(row, "view_json")?;
-        let mut view = Self::decode_text::<ExecutionView>(text).or_else(|error| {
+        Self::decode_text::<ExecutionView>(text).or_else(|error| {
             // Only a rejected view needs the tree, to tell an unknown node status apart.
             validate_node_statuses(&Self::decode_text::<Value>(text)?)?;
             Err(error)
-        })?;
-        view.definition = self.restore_definition(&view.definition_hash, row)?;
-        Ok(view)
+        })
     }
 
     fn restore_definition(

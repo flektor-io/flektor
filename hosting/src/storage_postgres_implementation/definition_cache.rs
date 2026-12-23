@@ -5,10 +5,14 @@
 //! parsed documents by definition hash. A hit also requires the stored bytes to match the cached
 //! bytes exactly, because the definition hash leaves out trigger ids and is not a content digest;
 //! equal bytes always decode to the same document, so a hit cannot differ from a fresh decode.
+//!
+//! Frequent reads also send the SHA-256 digests of the cached bytes. PostgreSQL compares them with
+//! the stored definition and answers with a position instead of the bytes when it finds one.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
 use hashlink::LruCache;
+use sha2::{Digest, Sha256};
 
 use flektor_contracts::domain::context::DefinitionHash;
 use flektor_contracts::domain::workflow::WorkflowDocument;
@@ -16,9 +20,25 @@ use flektor_contracts::domain::workflow::WorkflowDocument;
 /// Parsed definitions kept per PostgreSQL store; each entry also holds its stored bytes.
 pub(crate) const PARSED_DEFINITION_CACHE_CAPACITY: usize = 32;
 
+type DefinitionDigest = [u8; 32];
+
 struct CachedDefinition {
+    digest: DefinitionDigest,
     bytes: Box<[u8]>,
     document: Arc<WorkflowDocument>,
+}
+
+/// The definitions that were cached when a read started. It keeps them alive, so an eviction
+/// during the read cannot leave its answer without a document.
+pub(crate) struct KnownDefinitions {
+    digests: Vec<DefinitionDigest>,
+    documents: Vec<(DefinitionHash, Arc<WorkflowDocument>)>,
+}
+
+impl KnownDefinitions {
+    pub(crate) fn digests(&self) -> &[DefinitionDigest] {
+        &self.digests
+    }
 }
 
 pub(crate) struct ParsedDefinitionCache {
@@ -60,11 +80,35 @@ impl ParsedDefinitionCache {
             .insert(
                 hash.clone(),
                 CachedDefinition {
+                    digest: Sha256::digest(bytes).into(),
                     bytes: bytes.into(),
                     document: Arc::clone(&document),
                 },
             );
         Ok(document)
+    }
+
+    pub(crate) fn known(&self) -> KnownDefinitions {
+        let entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
+        let (digests, documents) = entries
+            .iter()
+            .map(|(hash, cached)| (cached.digest, (hash.clone(), Arc::clone(&cached.document))))
+            .unzip();
+        KnownDefinitions { digests, documents }
+    }
+
+    /// Returns the document at a one-based `position` of `known` and marks it as recently used.
+    pub(crate) fn resolve_known(
+        &self,
+        known: &KnownDefinitions,
+        position: usize,
+    ) -> Option<Arc<WorkflowDocument>> {
+        let (hash, document) = known.documents.get(position.checked_sub(1)?)?;
+        self.entries
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(hash);
+        Some(Arc::clone(document))
     }
 
     #[cfg(test)]
@@ -195,6 +239,37 @@ mod tests {
 
         // Assert
         assert_eq!(cache.len(), 2);
+    }
+
+    #[test]
+    fn a_known_definition_survives_eviction_and_stays_recently_used() {
+        // Arrange
+        let cache = ParsedDefinitionCache::new(2);
+        let stored: Vec<Vec<u8>> = FIXTURES.iter().filter_map(|f| stored_bytes(f)).collect();
+        let add = |name: &str| {
+            cache
+                .resolve(&hash(name), &stored[0], decode)
+                .expect("decode")
+        };
+        let first = add("first");
+        add("second");
+        let known = cache.known();
+
+        // Act
+        let touched = cache.resolve_known(&known, 1);
+        add("third");
+        let kept = add("first");
+        add("fourth");
+        add("fifth");
+        let evicted = cache.resolve_known(&known, 1);
+
+        // Assert
+        for document in [touched, Some(kept), evicted] {
+            assert!(Arc::ptr_eq(&document.expect("known document"), &first));
+        }
+        assert_eq!(known.digests().len(), 2);
+        assert!(cache.resolve_known(&known, 0).is_none());
+        assert!(cache.resolve_known(&known, 3).is_none());
     }
 
     #[test]

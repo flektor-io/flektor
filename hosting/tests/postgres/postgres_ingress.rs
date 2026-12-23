@@ -363,9 +363,16 @@ async fn postgres_views_of_one_definition_share_the_parsed_document() {
     let first = ExecutionRef::new("postgres-definition-a", "run-0").expect("execution");
     let second = ExecutionRef::new("postgres-definition-b", "run-0").expect("execution");
     let legacy = ExecutionRef::new("postgres-definition-legacy", "run-0").expect("execution");
-    for execution in [&first, &second, &legacy] {
+    let legacy_same = ExecutionRef::new("postgres-definition-same", "run-0").expect("execution");
+    let expected = execution_view(&first, scope.clone()).definition;
+    let mut legacy_expected = Arc::clone(&expected);
+    Arc::make_mut(&mut legacy_expected).workflow.sensitive_data = vec!["legacy".into()];
+    for execution in [&first, &second, &legacy, &legacy_same] {
         let mut view = execution_view(execution, scope.clone());
         if execution == &legacy {
+            view.definition = Arc::clone(&legacy_expected);
+        }
+        if execution == &legacy || execution == &legacy_same {
             view.definition_hash = DefinitionHash::legacy_empty();
         }
         storage
@@ -376,11 +383,9 @@ async fn postgres_views_of_one_definition_share_the_parsed_document() {
             .await
             .expect("start execution");
     }
-    let expected = execution_view(&first.clone(), scope.clone()).definition;
-
     // Act
     let mut loaded = Vec::new();
-    for execution in [&first, &second, &legacy, &legacy] {
+    for execution in [&first, &second, &legacy, &legacy, &legacy_same] {
         loaded.push(
             storage
                 .load(&context(&scope, execution), execution)
@@ -393,11 +398,13 @@ async fn postgres_views_of_one_definition_share_the_parsed_document() {
     // Assert
     assert!(Arc::ptr_eq(&loaded[0].definition, &loaded[1].definition));
     assert!(!Arc::ptr_eq(&loaded[2].definition, &loaded[3].definition));
-    for view in &loaded {
-        assert_eq!(
-            serde_json::to_value(&*view.definition).expect("loaded definition"),
-            serde_json::to_value(&*expected).expect("expected definition")
-        );
+    assert!(Arc::ptr_eq(&loaded[0].definition, &loaded[4].definition));
+    for (index, view) in loaded.iter().enumerate() {
+        let expected = match index {
+            2 | 3 => &legacy_expected,
+            _ => &expected,
+        };
+        assert_eq!(&view.definition, expected);
     }
 }
 
