@@ -1,6 +1,6 @@
 # RFC PERF-06 · Limit sorting during volatile timer bursts
 
-**Implemented; latency evidence pending · Runtime volatile queue · Scheduled work only**
+**Implemented and measured · Runtime volatile queue · Scheduled work only**
 
 ## Existing ordering
 
@@ -51,7 +51,7 @@ behavior. Reject any material slowdown in immediate-only or full-batch controls.
 ## Implementation record
 
 After the age phase, the queue now retains at most the remaining batch size of due execution
-keys and due sequence numbers. For limits below 64 it uses a bounded max-heap and sorts the
+keys and due sequence numbers. For limits below 512 it uses a bounded max-heap and sorts the
 retained prefix; for larger limits it collects and sorts the full due set. Immediate jobs are
 merged with the retained scheduled prefix in arrival order. This preserves the first `L`
 eligible execution keys and each queue's first `L` eligible sequences while using O(L)
@@ -61,6 +61,28 @@ temporary selection state for small batches. The existing age-first path is unch
 addition to aged-ready candidates. A deterministic probe with 128 due executions and limit 1
 reports 129 candidates: the 128-key scan plus the one selected execution's timer scan.
 The 600-seed differential test (240 queue operations per seed) matches the pre-index reference;
-an additional 1/8/64/200-limit differential covers both 180 executions with one timer each and
-180 timers on one execution. Future-timer and queue-shape probes also pass. The heap cutoff of 64 is an implementation
-threshold without a dedicated before/after latency benchmark yet; no latency gain is claimed.
+an additional 1/8/64/200/512-limit differential covers both 180 executions with one timer each and
+180 timers on one execution. Future-timer and queue-shape probes also pass.
+
+### Measurements
+
+`measure_due_selection_against_a_full_sort` compares the previous full sort of cloned keys with the
+bounded selection on the same index: one timer per execution, random deadlines, 101 alternating
+samples per cell. Linux x86_64 container on Windows 11, rustc 1.100.1, Release without LTO. Median
+microseconds to select the due executions of one batch:
+
+| Due executions | Limit 1 (default) | Limit 8 | Limit 32 | Limit 64 | Limit 256 | Limit 1,024 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 128 | 5.1 → 1.6 | 5.1 → 1.8 | 5.1 → 2.8 | 5.0 → 4.0 | 4.7 → 5.4 | 4.7 → 5.3 |
+| 1,024 | 53 → 13 | 53 → 14 | 53 → 15 | 53 → 18 | 53 → 32 | 49 → 68 |
+| 8,192 | 750 → 139 | 748 → 137 | 744 → 145 | 747 → 149 | 761 → 189 | 800 → 359 |
+
+The table always uses the heap. It led to two changes:
+
+- The candidates are now borrowed, and only the selected keys are copied. With cloned candidates the
+  selection took 454 µs instead of 139 µs for 8,192 due executions and limit 1.
+- The cutoff for the full sort moved from 64 to 512. The heap is slower only when the limit is close
+  to the number of due executions, by about 1 µs for 128 of them.
+
+The selection holds the queue lock, so these times are also the lock time that it adds to each
+delivery during a burst. A burst through a complete Host was not measured.

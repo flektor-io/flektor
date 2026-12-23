@@ -157,8 +157,11 @@ impl TerminalRetention {
 
 #[cfg(test)]
 mod tests {
-    use super::TerminalRetention;
+    use std::collections::VecDeque;
+    use std::hint::black_box;
     use std::time::{Duration, Instant};
+
+    use super::{ResultSessionKey, TerminalRetention};
 
     fn key(id: &str) -> (String, String, String, String, String) {
         (
@@ -274,5 +277,152 @@ mod tests {
         assert_eq!(evicted, vec![key("expired")]);
         assert!(first.cancellation.is_cancelled());
         assert!(!second.cancellation.is_cancelled());
+    }
+
+    /// The store before it kept indexes: every operation reads all retained executions.
+    #[derive(Default)]
+    struct ScannedRetention {
+        executions: VecDeque<(ResultSessionKey, u64, Instant)>,
+        next_generation: u64,
+    }
+
+    impl ScannedRetention {
+        fn retain(
+            &mut self,
+            key: ResultSessionKey,
+            now: Instant,
+            duration: Duration,
+            capacity: usize,
+        ) -> (u64, Vec<ResultSessionKey>) {
+            let mut evicted = Vec::new();
+            self.executions.retain(|(current, _, expires_at)| {
+                if *expires_at <= now {
+                    evicted.push(current.clone());
+                    false
+                } else {
+                    *current != key
+                }
+            });
+            while self.executions.len() >= capacity.max(1) {
+                if let Some((oldest, _, _)) = self.executions.pop_front() {
+                    evicted.push(oldest);
+                }
+            }
+            self.next_generation += 1;
+            self.executions
+                .push_back((key, self.next_generation, now + duration));
+            (self.next_generation, evicted)
+        }
+
+        fn expire(&mut self, key: &ResultSessionKey, generation: u64, now: Instant) -> bool {
+            let position = self
+                .executions
+                .iter()
+                .position(|(current, held, expires_at)| {
+                    current == key && *held == generation && *expires_at <= now
+                });
+            position
+                .and_then(|index| self.executions.remove(index))
+                .is_some()
+        }
+    }
+
+    struct Schedule(u64);
+
+    impl Schedule {
+        fn next(&mut self, bound: u64) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0 % bound
+        }
+    }
+
+    #[test]
+    fn indexes_match_a_full_scan_on_random_schedules() {
+        for seed in 1..=200u64 {
+            // Arrange
+            let mut schedule = Schedule(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+            let indexed = TerminalRetention::new();
+            let mut scanned = ScannedRetention::default();
+            let mut now = Instant::now();
+            let mut leases = Vec::new();
+
+            for _ in 0..200 {
+                // Act and assert
+                if leases.is_empty() || schedule.next(3) > 0 {
+                    let name = key(&format!("execution-{}", schedule.next(12)));
+                    let duration = Duration::from_millis(schedule.next(400));
+                    let capacity = schedule.next(9) as usize;
+                    let (lease, evicted) = indexed.retain(name.clone(), now, duration, capacity);
+                    let (generation, expected) =
+                        scanned.retain(name.clone(), now, duration, capacity);
+                    assert_eq!((lease.generation, evicted), (generation, expected));
+                    leases.push((name, generation));
+                } else {
+                    let index = schedule.next(leases.len() as u64) as usize;
+                    let (name, generation) = &leases[index];
+                    assert_eq!(
+                        indexed.expire(name, *generation, now),
+                        scanned.expire(name, *generation, now)
+                    );
+                }
+                now += Duration::from_millis(schedule.next(60));
+            }
+        }
+    }
+
+    /// Prints the time per operation of the full scan and of the indexes. Run it in Release with
+    /// `--ignored --nocapture`.
+    #[test]
+    #[ignore = "measurement"]
+    fn measure_retention_against_a_full_scan() {
+        const OPERATIONS: usize = 4_096;
+        let window = Duration::from_secs(300);
+        for capacity in [1usize, 64, 1_024, 8_192] {
+            for pattern in ["distinct", "renewal", "expiry"] {
+                let names = if pattern == "renewal" {
+                    capacity
+                } else {
+                    usize::MAX
+                };
+                let mut samples = [Vec::new(), Vec::new()];
+                for round in 0..10 {
+                    let start = Instant::now();
+                    let keys = (0..capacity + OPERATIONS)
+                        .map(|index| key(&format!("execution-{}", index % names)))
+                        .collect::<Vec<_>>();
+                    // An expiry burst retains everything until one instant and then drains it.
+                    let later = if pattern == "expiry" {
+                        start + window
+                    } else {
+                        start
+                    };
+                    let indexed = TerminalRetention::new();
+                    let mut scanned = ScannedRetention::default();
+                    for name in &keys[..capacity] {
+                        indexed.retain(name.clone(), start, window, capacity);
+                        scanned.retain(name.clone(), start, window, capacity);
+                    }
+                    for side in [round % 2, 1 - round % 2] {
+                        let inputs = keys[capacity..].to_vec();
+                        let started = Instant::now();
+                        for name in inputs {
+                            if side == 0 {
+                                black_box(scanned.retain(name, later, window, capacity));
+                            } else {
+                                black_box(indexed.retain(name, later, window, capacity));
+                            }
+                        }
+                        samples[side].push(started.elapsed().as_secs_f64() * 1e6);
+                    }
+                }
+                let [scan, index] = samples.map(|mut values| {
+                    values.sort_by(f64::total_cmp);
+                    values[values.len() / 2] / OPERATIONS as f64
+                });
+                println!("capacity={capacity} {pattern} scan_us={scan:.2} index_us={index:.2}");
+            }
+        }
     }
 }

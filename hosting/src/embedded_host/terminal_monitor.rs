@@ -441,16 +441,20 @@ fn execution_audit_failed_response(
 
 #[cfg(test)]
 mod tests {
+    use std::hint::black_box;
+    use std::time::Instant;
+
     use serde_json::json;
 
     use super::{
         TerminalResultMonitor, execution_audit_failed_response, execution_output_digest,
         trace_for_view,
     };
+    use crate::domain::node::{NodeDefinition, Operation};
     use crate::domain::state::{
-        ExecutionView, FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot,
+        ExecutionView, FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot, NodeState,
     };
-    use crate::domain::workflow::WorkflowStatus;
+    use crate::domain::workflow::{NodeStatus, WorkflowStatus};
     use crate::protocol_impl::flektor_control_v1 as pb;
 
     fn failed_view(trace_id: &str) -> ExecutionView {
@@ -559,5 +563,96 @@ mod tests {
         assert_eq!(error["code"], "AUDIT_RECORD_FAILED");
         assert_eq!(error["details"]["executionId"], "execution-1");
         assert_eq!(error["details"]["effectsMayExist"], true);
+    }
+
+    /// A succeeded graph whose end node returns `rows` records.
+    fn succeeded_view(rows: usize) -> ExecutionView {
+        let mut view = failed_view("");
+        view.status = WorkflowStatus::Succeeded;
+        let mut definition = view.definition.as_ref().clone();
+        definition.nodes.push(NodeDefinition {
+            id: "done".into(),
+            operation: Operation::End,
+            ..NodeDefinition::default()
+        });
+        view.definition = definition.into();
+        let records = (0..rows)
+            .map(|index| json!({"id": index, "name": format!("customer-{index}"), "active": true}))
+            .collect::<Vec<_>>();
+        let output = json!({"kind": "data", "records": records});
+        view.nodes.insert(
+            "done".into(),
+            NodeState {
+                status: NodeStatus::Succeeded,
+                output: output.as_object().cloned().expect("end output").into(),
+                ..NodeState::default()
+            },
+        );
+        view
+    }
+
+    #[test]
+    fn audited_graph_output_keeps_its_response_and_digest() {
+        // Arrange
+        let view = succeeded_view(3);
+        let trace = trace_for_view(&view, false);
+
+        // Act
+        let (response, digest) =
+            TerminalResultMonitor::terminal_response_with_trace_and_digest(&view, &trace);
+
+        // Assert
+        let output: serde_json::Value =
+            serde_json::from_slice(&response.result_json).expect("terminal output");
+        assert_eq!(output["records"].as_array().map(Vec::len), Some(3));
+        assert!(digest.is_some());
+        assert_eq!(digest, execution_output_digest(&view));
+    }
+
+    /// Prints the time to build an audited response when the digest resolves the output again and
+    /// when it reuses the output. Run it in Release with `--ignored --nocapture`.
+    #[test]
+    #[ignore = "measurement"]
+    fn measure_audited_responses_with_and_without_a_second_resolution() {
+        for rows in [10usize, 1_000, 20_000] {
+            let view = succeeded_view(rows);
+            let trace = trace_for_view(&view, false);
+            let twice = || {
+                let started = Instant::now();
+                let response = TerminalResultMonitor::terminal_response_with_trace(&view, &trace);
+                let digest = execution_output_digest(&view);
+                let elapsed = started.elapsed();
+                black_box((response, digest));
+                elapsed
+            };
+            let once = || {
+                let started = Instant::now();
+                let result =
+                    TerminalResultMonitor::terminal_response_with_trace_and_digest(&view, &trace);
+                let elapsed = started.elapsed();
+                black_box(result);
+                elapsed
+            };
+            let (mut before, mut after) = (Vec::new(), Vec::new());
+            for round in 0..101 {
+                if round % 2 == 0 {
+                    before.push(twice());
+                    after.push(once());
+                } else {
+                    after.push(once());
+                    before.push(twice());
+                }
+            }
+            before.sort_unstable();
+            after.sort_unstable();
+            println!(
+                "rows={rows} bytes={} twice_us={:.1} once_us={:.1}",
+                TerminalResultMonitor::terminal_response(&view, false)
+                    .result_json
+                    .len(),
+                before[50].as_secs_f64() * 1e6,
+                after[50].as_secs_f64() * 1e6
+            );
+        }
     }
 }

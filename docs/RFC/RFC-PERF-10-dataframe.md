@@ -1,6 +1,6 @@
 # RFC PERF-10 · Bound DataFrame schema lookup costs
 
-**Implemented · DataFrame provider · Wide schemas and many references**
+**Implemented and measured · DataFrame provider · Wide schemas and many references**
 
 ## Evidence
 
@@ -56,11 +56,11 @@ faster than constructing either index. A 1024-entry borrowed vector occupies 8 K
 references on 64-bit targets; the hash index has greater allocation overhead, so it is
 reserved for high reference counts. No column strings are copied into either index.
 
-`cargo test --locked -p flektor-connector-dataframe-provider --features dataframe --lib
-schema_validation_end_to_end_benchmark -- --ignored --nocapture` measured a 256-column,
-2,048-row artifact in the development profile: 1,051,392 input and output bytes, median
-preflight 14.033 ms, schema validation 0.211 ms, and total execution 310.691 ms. This is a
-single candidate measurement, not a baseline comparison; Polars dominates this fixture, and
-the isolated Release benchmark is the evidence for selecting the lookup crossover. An
-attempted Release run of the end-to-end case did not return a test result in this Windows
-session, so the end-to-end share remains measured in the development profile only.
+`cargo test --release --locked -p flektor-connector-dataframe-provider --features dataframe --lib
+schema_validation_end_to_end_benchmark -- --ignored --nocapture` measured a 256-column, 2,048-row
+artifact with 1,051,392 input and output bytes. Three runs in a Linux x86_64 container on Windows
+11, rustc 1.100.1, Release without LTO, gave median times of 2.82 to 2.86 ms for preflight, 0.039 to
+0.044 ms for schema validation, and 61.4 to 67.8 ms for the whole execution. Schema validation is
+less than 0.1 % of this fixture, so the change cannot improve its total time in a way that can be
+measured. This is a measurement of the implementation, not a comparison with the previous version;
+the isolated benchmark above is the evidence for the lookup thresholds.

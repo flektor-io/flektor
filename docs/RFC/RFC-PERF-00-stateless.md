@@ -88,17 +88,18 @@ A microbenchmark alone cannot establish a public Host improvement.
 ## Current implementation record
 
 - [PERF-01](RFC-PERF-01-registered-start.md): registered graph start now moves the registration
-  and document through the Host and Runtime paths; Host latency comparison remains unmeasured.
+  and document through the Host and Runtime paths; the measured latency does not change.
 - [PERF-04](RFC-PERF-04-readiness.md): sparse frontier allocation and within-call `Any` branch
   reuse are implemented and covered by Core tests; persistent join counters were measured and not
   adopted.
-- [PERF-06](RFC-PERF-06-timer-selection.md): small due batches use bounded selection heaps;
-  differential and candidate-count tests pass, while before/after latency remains unmeasured.
+- [PERF-05](RFC-PERF-05-trace-capture.md) is implemented; its record has the counters and tests.
+- [PERF-06](RFC-PERF-06-timer-selection.md): due batches use bounded selection heaps over borrowed
+  keys; measured against a full sort.
 - [PERF-07](RFC-PERF-07-terminal-delivery.md): audited output reuse and retention indexes are
-  implemented; output-size and retention-capacity performance measurements remain open.
+  implemented and measured by output size and by retention capacity.
 - [PERF-09](RFC-PERF-09-kernel.md) is implemented with its benchmark and validation record.
-- [PERF-10](RFC-PERF-10-dataframe.md) has Release strategy measurements and a development-profile
-  end-to-end breakdown; its Release end-to-end command returned no test result on this Windows run.
+- [PERF-10](RFC-PERF-10-dataframe.md) has Release measurements of the lookup strategies and of
+  the whole execution, where schema validation takes less than 0.1 % of the time.
 - [PERF-11](RFC-PERF-11-worker-queues.md) retains the existing queues because synthetic results
   do not show a consistent cross-runtime win; production depth and bridge measurements remain
   blocked by missing telemetry.
@@ -115,9 +116,8 @@ A microbenchmark alone cannot establish a public Host improvement.
   small and large histories.
 - [PERF-03](RFC-PERF-03-volatile-accounting.md) is implemented and measured.
 - [PERF-08](RFC-PERF-08-cleanup.md): the root index was measured and not adopted.
-
-PERF-05 still needs its first discriminating counters or benchmark fixtures before a safe
-optimization can be selected.
+- [PERF-13](RFC-PERF-13-timeline-facts.md): one pass reads the timeline facts; the projection of
+  step 3 was not adopted.
 
 ## Release rule
 

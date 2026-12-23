@@ -1,9 +1,10 @@
 # RFC PERF · Second round of stateless and durable performance work
 
-**Proposed · Source baseline `efb826235009595cfb0c880f8d18b29722e70c5a`**
+**Implemented except PERF-17 · Source baseline `efb826235009595cfb0c880f8d18b29722e70c5a`**
 
 This register extends [PERF-00](RFC-PERF-00-stateless.md). All examples in PERF-13
-through PERF-27 are cost models. No candidate speedup has been measured for this round.
+through PERF-27 are cost models. The owning RFCs record what was implemented and measured. Steps 2
+to 4 of PERF-17 wait for a decision about the persisted format.
 Check current source and active work before editing. Record measurements and decisions
 in the owning RFC. Leave the original baseline intact for comparison.
 

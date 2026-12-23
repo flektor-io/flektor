@@ -150,6 +150,9 @@ impl ExecutionJobs {
     }
 }
 
+/// From this batch size a full sort is about as fast as the bounded heap.
+const FULL_SORT_LIMIT: usize = 512;
+
 /// The smallest candidates in ascending order and the number of candidates read to find them.
 struct SmallestCandidates<T> {
     selected: Vec<T>,
@@ -164,7 +167,7 @@ impl<T: Ord> SmallestCandidates<T> {
                 examined: 0,
             };
         }
-        if limit >= 64 {
+        if limit >= FULL_SORT_LIMIT {
             let mut selected = candidates.collect::<Vec<_>>();
             let examined = selected.len();
             selected.sort_unstable();
@@ -435,9 +438,11 @@ impl QueueState {
                 self.scheduled_executions
                     .iter()
                     .take_while(|(due_at, _)| *due_at <= now)
-                    .map(|(_, queue_key)| queue_key.clone()),
+                    .map(|(_, queue_key)| queue_key),
                 remaining,
             );
+            // Taking jobs changes the index, so only the selected keys leave it as copies.
+            let due_timers = due_timers.into_iter().cloned().collect::<Vec<_>>();
             #[cfg(any(test, feature = "testing", feature = "memory-diagnostics"))]
             {
                 entries_examined = entries_examined.saturating_add(_due_keys_examined);

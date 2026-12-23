@@ -1,6 +1,6 @@
 # RFC PERF-01 · Move the registered graph through start admission
 
-**Implemented for graph registrations; latency evidence pending · Host and Runtime**
+**Implemented for graph registrations and measured · Host and Runtime**
 
 ## Evidence and scope
 
@@ -65,6 +65,20 @@ Validation run on Windows x86_64 with rustc 1.100.1:
 - `cargo test --locked -p flektor-host --features host,testing --lib source_trigger_starts_ -- --nocapture` passed, 2 tests.
 
 The structural copy count for the two targeted graph objects is zero after the change.
-The Host public benchmark's before/after latency and allocation comparison has not been run,
-so this change makes no latency claim; the rest of the acceptance matrix remains covered by
-the existing registered-start and replay tests.
+The rest of the acceptance matrix is covered by the existing registered-start and replay tests.
+
+### Measurements
+
+The "before" version is commit `486c779` with both copies restored. Windows 11 x86_64, 16 threads,
+rustc 1.100.1, Release, separate target directories, five pairs in alternating order. Public Host
+lane `stateless_load` with one client, 4 seconds per run; the definition embeds the payload:
+
+| Workload | p50 | p99 | Peak RSS |
+| --- | ---: | ---: | ---: |
+| 10 nodes, 1 KiB | 3.68 → 3.69 ms (+0.3 %) | 4.43 → 4.54 ms | 95.1 → 94.7 MB |
+| 10 nodes, 64 KiB | 5.24 → 5.24 ms (+0.1 %) | 6.33 → 6.00 ms | 280.0 → 279.6 MB |
+| 40 nodes, 64 KiB | 19.4 → 19.4 ms (+0.4 %) | 22.6 → 23.1 ms | 499.1 → 495.3 MB |
+
+The ranges of both versions overlap in every cell. In B39 `decision_stages` the allocated bytes fall
+0.4 % with 40 nodes and 0.2 % with 160 (two pairs). The change removes two copies per start, which is
+too little to show in the latency. It stays because the code is simpler and nothing regresses.

@@ -1,6 +1,6 @@
 # RFC PERF-13 · Derive planner facts from history once
 
-**Steps 1 and 2 implemented · Core and Runtime · Both modes · [Shared measurement and rollout plan](RFC-PERF-second-round.md)**
+**Implemented · Steps 1 and 2 adopted, step 3 not adopted · Core and Runtime · Both modes · [Shared measurement and rollout plan](RFC-PERF-second-round.md)**
 
 ## Evidence and cost model
 
@@ -43,8 +43,13 @@ misses and retained bytes, and keep the single pass if caching loses under short
 failure routes, timeouts, and errors in one forward pass. `Planner::resume_from_timeline` builds a
 planner from that pass, and both the reducer and `Engine::new_planner_for_view` use it. The reducer
 goes from five passes per completion to one, and the other planner setups from four to one. The
-public accessors keep their signatures. Step 3, an execution-local projection, is not started: the
-remaining cost of one pass has not been measured.
+public accessors keep their signatures.
+
+Step 3, an execution-local projection, is not adopted. The whole restoration of the planner, which
+includes this pass, takes 1.6 ms of the 350 ms of CPU of an execution with 160 nodes, and 0.14 ms of
+about 60 ms with 40 nodes ([PERF-14](RFC-PERF-14-planner-inputs.md) runs, stage counter
+`restoreNanos`). Removing it completely would save less than 0.5 %, which does not justify a cache
+that has to be invalidated.
 
 | Field | Record |
 | --- | --- |
