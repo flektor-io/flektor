@@ -26,6 +26,18 @@ Do not mix them. A candidate frozen in one mode is a different candidate from th
 The checks are shared. Both modes use the same scripts for the scope, sizes, notices, bills of
 materials, connector signatures, and the [npm comparison](#resume-an-interrupted-publication).
 
+## Check that you can start
+
+Before the first command of a runbook, run:
+
+```sh
+python3.14 scripts/internal/release_prepare.py --tag v0.1.0
+```
+
+It checks the source, the disk, the tools, and the version, scope, baseline, changelog, and trust gates.
+It prints each failure with its reason, the targets to build, and the next command. It changes nothing
+and reads no credential. Add `--json` for a machine-readable summary.
+
 ## Track a manual candidate
 
 `scripts/internal/release_state.py` keeps the candidate and its stages in a directory outside Git. It
