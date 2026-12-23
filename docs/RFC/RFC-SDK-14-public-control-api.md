@@ -1,6 +1,6 @@
 # RFC SDK-14 · Specify a public cross-language workflow API
 
-**Proposed · P1 · Contracts, Host transport and SDK owners**
+**Blocked: contract review pending · P1 · Contracts, Host transport and SDK owners**
 
 ## Context and problem
 
@@ -62,3 +62,20 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation record (December 2026)
+
+Initial state: every lifecycle operation has a Host handler, but only in the private ControlService. The
+prerequisites are done: PLATFORM-01 and RELEASE-01 have their records, and DEPLOY-04 has its matrix.
+
+[ADR 0005](../architecture/adr-0005-public-workflow-api.md) covers items 1 to 3 of the proposed work. It
+classifies the operations, limits the first version to negotiation, start, status, and result, and states
+the retry rules. The review of the code found three facts that the contract must address:
+
+- `NotFound` covers a start that never happened, an expired reservation, and a result that was taken.
+- A start with an execution ID and without a key returns the existing execution without comparing the
+  input. With a key, another input fails with `IDEMPOTENCY_CONFLICT`.
+- The start response does not say whether the execution is new.
+
+Blocker: item 4 and the acceptance criteria need the contract review that this RFC asks for. No schema,
+fixture, listener, or generated code was added, and no code changed. No test was run for this record.
