@@ -331,7 +331,7 @@ The TypeScript `structuralDiff` remains available for a value-free JSON structur
 report semantic compatibility classes or version-bump suggestions; use `compareDefinitions` when
 reviewing workflow behavior and compatibility.
 
-Sources: `apps/cli/src/commands/workflow.rs` and `apps/cli/src/operations.rs`. Golden coverage and
+Sources: `apps/cli/src/commands/workflow.rs` and `apps/cli/src/operations/mod.rs`. Golden coverage and
 format-stability tests are in `apps/cli/tests/operations.rs` and
 `apps/cli/tests/fixtures/workflow-{digest,explain}.json`.
 
@@ -430,8 +430,8 @@ emits `edges`, not control-flow node fields. Sources:
 <a id="código-fuente-y-tests-relacionados"></a>
 ## Related source code and tests
 
-- `engine/host-api/src/domain/workflow/{document,definition,registration,program,graph}.rs`.
-- `engine/core/src/application/{validate,semantic,plan/compiler,plan/planner}.rs`.
+- `engine/host-api/src/domain/workflow/{document/mod,definition,registration,program,graph/mod}.rs`.
+- `engine/core/src/application/{validate/mod,semantic/mod,plan/compiler,plan/planner}.rs`.
 - `engine/core/src/application/plan/fixtures.rs` and `contracts/1.0.0/fixtures/authoring-structural.json`.
 - The Code module is documented separately in [31](31-code-extension.md).
 
@@ -449,7 +449,7 @@ while the Host retains semantic validation authority.
 The public TypeScript SDK routes synchronous structural preflight, operation JSON Schema checks,
 offline semantic diagnostics, strict YAML parse/emit, and SHA-256 to private Rust Wasm utilities. Node registers these utilities
 from the SDK entrypoints and loads the Wasm module on first use. The owner paths are
-`sdk/rust/src/wasm_binding.rs`, `sdk/typescript/packages/types/src/engine.ts`, and
+`engine/core/src/kernel/wasm_binding.rs`, `sdk/typescript/packages/types/src/engine.ts`, and
 `sdk/typescript/packages/core/src/`; focused Rust utility tests and the TypeScript Core suite live
 beside those owners. The Wasm target build and final package-size measurement remain unverified
 because the existing Host egress module uses `reqwest` APIs unavailable on `wasm32-unknown-unknown`..
@@ -527,7 +527,7 @@ invocation key when the provider supports it. See [09](09-deterministic-replay-a
 ### Related source code and tests
 
 - `engine/host-api/src/domain/node/{definition,operation,control_node}.rs`.
-- `engine/core/src/application/operators/{registry,config,executors/}.rs`.
+- `engine/core/src/application/operators/{registry,config}.rs`.
 - `engine/core/src/application/operators/executors/*`: tests for each built-in.
 
 <a id="control-de-flujo"></a>
@@ -735,6 +735,6 @@ export/persistence according to policy; secrets must not remain in the journal o
 
 ### Source code and references
 
-- `engine/host-api/src/domain/{context,state,node/input,workflow/status}.rs`.
+- `engine/host-api/src/domain/{context/mod,state/mod,node/input,workflow/status}.rs`.
 - `engine/host-api/src/{durable_record,durable_types,ports/execution,ports/state}.rs`.
 - `engine/core/src/application/plan/planner.rs`.

@@ -111,7 +111,7 @@ to `None`, and expiry marks do not schedule deletion. Archive/export remains opt
 enabled by default. The PostgreSQL operator owns database-capacity alerts, backup retention, and
 storage sizing because Flektor does not publish a portable database-free-space metric or a
 deployment-capacity guarantee. The integration coverage for export and purge is in
-`infrastructure/storage/postgres/tests/postgres_archive.rs`.
+`hosting/tests/postgres/postgres_archive.rs`.
 
 The Host observes the pending count and oldest age of six durable PostgreSQL outboxes. It warns when
 the oldest item exceeds five minutes, pauses admission of new starts after 30 minutes, and resumes
@@ -152,7 +152,7 @@ pending for retry after lease expiry; PostgreSQL and S3 do not share an atomic t
 service-backed boundary tests are in
 [`postgres_s3_blob_recovery.rs`](../../apps/playground/tests/postgres_s3_blob_recovery.rs).
 
-Focused PostgreSQL coverage lives under `infrastructure/storage/postgres/tests/`. The service-backed
+Focused PostgreSQL coverage lives under `hosting/tests/postgres/`. The service-backed
 suites require a real PostgreSQL service and set `FLEKTOR_TEST_SERVICES=1`; Docker-backed tests are
 skipped when the service is unavailable. The `postgres_adapters` external-consumer suite exercises
 provider ports outside their crate. A successful compile or a skipped service test is not evidence

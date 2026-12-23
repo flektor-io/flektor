@@ -11,6 +11,41 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class DocLinkCheckerTests(unittest.TestCase):
+    def test_stale_inline_paths_are_reported_without_false_positives(self):
+        # Arrange
+        document = """`engine/src/lib.rs:12` `engine/src/{lib,model}.rs` `engine/src/lib.rs::name`
+`engine/src/old.rs`
+`engine/src/{lib,gone}.rs`
+`engine/src/Lib.rs`
+`engine/<name>/lib.rs` `engine/src/*.rs` `bash engine/src/old.rs` `https://host/engine/a.rs`
+`other/src/old.rs` `target/report.json` `engine/src/` `engine/src/...rs`
+`engine/src/old.rs` <!-- inline-path: removed in 2026 -->
+```sh
+`engine/src/old.rs`
+```
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "engine/src").mkdir(parents=True)
+            (root / "engine/examples").mkdir()
+            for name in ("src/lib.rs", "src/model.rs", "examples/demo.rs"):
+                (root / "engine" / name).write_text("", encoding="utf-8")
+            (root / "examples").mkdir()
+            (root / "target").mkdir()
+            (root / "docs/RFC").mkdir(parents=True)
+            (root / "docs/RFC/old.md").write_text("`engine/src/old.rs`\n", encoding="utf-8")
+            (root / "guide.md").write_text(document, encoding="utf-8")
+            (root / "engine/README.md").write_text("`examples/demo.rs`\n", encoding="utf-8")
+
+            # Act
+            stale = DocLinkChecker(root).stale_inline_paths([root])
+
+        # Assert
+        self.assertEqual(
+            [(item.reference.line, item.reference.target) for item in stale],
+            [(2, "engine/src/old.rs"), (3, "engine/src/gone.rs"), (4, "engine/src/Lib.rs")],
+        )
+
     def test_broken_relative_link_is_reported_with_file_and_line(self):
         # Arrange
         with tempfile.TemporaryDirectory() as temporary:

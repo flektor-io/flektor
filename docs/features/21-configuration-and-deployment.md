@@ -89,7 +89,7 @@ and consumer below. Environment names and their existing defaults remain support
 | `FLEKTOR_ENGINE_POD_UID` | `RuntimeBuilder` | Optional pod identifier in engine membership registration. |
 | `FLEKTOR_ENGINE_CONTRACT_DIGEST` | `RuntimeBuilder` | Contract digest in engine membership registration; defaults to the compiled engine digest. |
 | `FLEKTOR_ENGINE_MEMBERSHIP_SAFETY_MARGIN_PERCENT` | `RuntimeBuilder` | Engine membership lease safety margin; read only when membership is configured. |
-| `FLEKTOR_CONFORMANCE_POSTGRES_URL` | `sdk/rust/src/conformance.rs` conformance profile | Optional PostgreSQL connection for SQL conformance capabilities. |
+| `FLEKTOR_CONFORMANCE_POSTGRES_URL` | `apps/loopback/src/conformance.rs` conformance profile | Optional PostgreSQL connection for SQL conformance capabilities. |
 | `FLEKTORCTL_LOCAL_HOST_BIN` | `apps/cli/src/local.rs` | Optional local CLI host executable path. |
 
 `FLEKTOR_ENGINE_MEMBERSHIP_SAFETY_MARGIN_PERCENT` is owned by

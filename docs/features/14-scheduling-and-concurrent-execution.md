@@ -109,7 +109,7 @@ backend.
 ## Related source code and tests
 
 - `engine/runtime/src/queue/{scheduler,backlog,status}.rs`.
-- `engine/runtime/src/{scheduling,placement,worker,engine/membership}.rs`.
+- `engine/runtime/src/{scheduling,placement/mod,worker/mod,engine/membership}.rs`.
 - `engine/runtime/src/worker/{loop,slot}.rs` and `engine/runtime/src/adapters/plugin/slot_release.rs`.
 - `engine/host-api/src/domain/node/flow_control.rs`.
 - `engine/host-api/src/{ports/vqueue,ports/placement,ports/membership,ports/worker_activation}.rs`.
@@ -164,6 +164,6 @@ their effect semantics remain at-least-once under retry.
 ### Source code and references
 
 - `plugins/api/src/api/neutral.rs`.
-- `engine/host-api/src/domain/node/{definition,policies}.rs`.
+- `engine/host-api/src/domain/node/{definition,policies/mod}.rs`.
 - `engine/host-api/src/ports/worker_activation.rs`.
 - `plugins/host/README.md` and `transport/README.md`.

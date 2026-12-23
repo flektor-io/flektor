@@ -69,12 +69,12 @@ remains an explicit fallback for profiles without Wasm settings. Promotion tests
 - `connectors/python/provider/src/{provider,registry,wasm}.rs`: profile parsing, registration,
   digest verification, Wasm ABI, limits, and execution.
 - `engine/host-api/src/ports/external_execution_reservation.rs` and
-  `hosting/src/external_execution.rs`: Host reservation seam.
+  `hosting/src/support/external_execution.rs`: Host reservation seam.
 - `sdk/rust/src/runtime/builder.rs`: opt-in profile composition.
 - `connectors/python/provider/src/registry.rs` and `connectors/python/provider/tests/promotion.rs`:
   fixture and provider execution tests; `sdk/rust/src/runtime/builder/tests.rs` checks profile
   selection.
-- `infrastructure/storage/postgres/tests/external_execution_journal.rs`: PostgreSQL external
+- `hosting/tests/postgres/external_execution_journal.rs`: PostgreSQL external
   invocation journal persistence and recovery coverage.
 
 ## First-party release package

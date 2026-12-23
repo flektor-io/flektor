@@ -397,7 +397,7 @@ async queue's benchmark scenario uses 1,024 events, a 1 MiB bound, drop-newest, 
 maximum drain. This scenario describes the workload only; it does not report a production
 throughput or latency result and has no release threshold.
 
-The `apps/loopback/src/bin/host_public_benchmark.rs` binary provides two separate lanes: `host_startup`
+The `apps/benchmarks/benches/host_public_benchmark.rs` binary provides two separate lanes: `host_startup`
 times `Flektor::create` with a local handshake, and `public_execution` times the public
 `Worker.start` call through its terminal result over HTTP/JSON Connect, excluding registration and
 startup. It includes no providers and does not test capacity under an open-loop rate.
@@ -413,7 +413,7 @@ serialization and before publishing a blob, without holding locks across `await`
 
 No OTEL/metrics backend configured by default or dashboard/UI is claimed. CLI modules are private;
 generated help lives in `docs/reference/cli.md`. Sources:
-`engine/runtime/src/{telemetry,sinks,policy/redaction}.rs`,
+`engine/runtime/src/{telemetry/mod,sinks,policy/redaction}.rs`,
 `engine/host-api/src/telemetry/`, `apps/cli/`.
 Implementation and tests are in `engine/runtime/src/telemetry/sampling.rs`,
 `telemetry/spans.rs`, `worker/loop.rs`, and `bin/telemetry_span_benchmark.rs`.

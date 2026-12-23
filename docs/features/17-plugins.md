@@ -66,7 +66,7 @@ trust.
 
 The Rust `conformance` profile also installs the first-party package
 `flektor-plugin-conformance`. Its validation, execution, and lifecycle operators are invoked as
-public workflow nodes (`FLEKTOR.PLUGIN:*`); the logic remains in `sdk/rust/src/conformance.rs`, and
+public workflow nodes (`FLEKTOR.PLUGIN:*`); the logic remains in `apps/loopback/src/conformance.rs`, and
 TypeScript only builds the document and projects the response.
 
 The TypeScript managed Host also accepts trusted in-process operators through
@@ -120,7 +120,7 @@ Verified sidecars are keyed by package ID, version, artifact digest, target, and
 two versions can run during replacement with separate credentials and directories. Remote
 endpoints are not owned or terminated by the Host.
 
-The Linux implementation lives in `plugins/sandbox-linux/src/lib.rs`, a private unit absorbed by
+The Linux implementation lives in `plugins/api/src/sandbox_linux.rs`, a private unit absorbed by
 the SDK through `plugin_sandbox_linux`; it is not an independent Cargo package. Its
 `PreparedEnforcement` and `Generation` types encapsulate preparation, installation in the child
 process, and cgroup cleanup. The Host uses this safe API from `supervisor.rs`. Module unit tests and
@@ -143,9 +143,9 @@ The Wasm host advances Wasmtime epochs from a dedicated 10 ms system thread, so 
 also interrupt guests that do not yield to Tokio. Fuel, epoch, stack, and memory failures retain
 typed categories. `PluginPidRegistry` records sidecar PID, start time, executable, working directory,
 and supervisor identity; Linux additionally arms `PR_SET_PDEATHSIG` in the authorized sandbox
-owner. Sources are `plugins/host/src/wasm.rs`,
-`plugins/host/src/plugin_host/supervisor/pid_registry.rs`, and
-`plugins/sandbox-linux/src/lib.rs`. The hostile guest suite is
+owner. Sources are `hosting/src/plugin_host/wasm.rs`,
+`hosting/src/plugin_host/supervisor/pid_registry.rs`, and
+`plugins/api/src/sandbox_linux.rs`. The hostile guest suite is
 `sh scripts/tests/test_wasm_guest_fixture.sh`; native crash recovery runs in the platform nightly
 workflow. The startup campaign and its current recommendations are in.
 
@@ -278,8 +278,8 @@ installation remains. Indexes and the publication catalog reject repeated operat
 registry; packages may share a namespace when their operator kinds are distinct. Consent records the
 source registry and is not reused across registries. The [registry operations guide](../security/plugin-registry-operations.md)
 covers offline root custody, key certification, signature verification before upload, rotation,
-emergency revocation, and ledger recovery. Evidence: `plugins/manager/src/{verification.rs,manager.rs,manager/installer.rs,manager/manifest.rs}`,
-`plugins/manager/src/manager/tests.rs`, `scripts/internal/publish_plugin_packages.py`,
+emergency revocation, and ledger recovery. Evidence: `hosting/src/plugin_manager/{verification.rs,manager.rs,manager/installer.rs,manager/manifest.rs}`,
+`hosting/src/plugin_manager/manager/tests.rs`, `scripts/internal/publish_plugin_packages.py`,
 `scripts/tests/test_publish_plugin_packages.py`, `scripts/tests/test_package_native_hosts.py`,
 `hosting/src/plugin_host/server.rs`, the first-party provider sidecar binaries,
 `tests/plugin_trust.rs`, and `.github/workflows/release.yml`.
@@ -322,7 +322,7 @@ archive limits, and four concurrent downloads. The command spelling is `--bundle
 and consent without distribution network access; it honors recorded acceptance time and all known
 local or bundled root revocations. The shipped CLI supports `components prepare` and `components verify`; it does not expose garbage
 collection until a provider-neutral active-pin authority is available. Evidence:
-`plugins/manager/src/plugin_manager/{cache.rs,resolver.rs}`, their adjacent tests, and
+`hosting/src/plugin_manager/{cache.rs,resolver.rs}`, their adjacent tests, and
 `apps/cli/src/commands/components.rs`.
 
 The installer accepts at most 512 raw tar entries (including directories and GNU/PAX metadata),

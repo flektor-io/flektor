@@ -75,6 +75,6 @@ limited to operation outcome or the typed blocker name.
 
 Source and test evidence is in `engine/core/src/application/archive.rs`,
 `engine/core/src/application/archive_reader.rs`, `hosting/src/archive_control.rs`, and
-`hosting/tests/local_archive.rs`. PostgreSQL service tests live in
-`infrastructure/storage/postgres/tests/postgres_archive.rs`; they require the configured test
+`hosting/tests/s3_artifact_store.rs`. PostgreSQL service tests live in
+`hosting/tests/postgres/postgres_archive.rs`; they require the configured test
 services to run and must not be treated as executed when they are skipped.

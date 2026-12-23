@@ -1,6 +1,6 @@
 # RFC DOCS-03 · Verify live references, versions and accessibility
 
-**Proposed · P1 · Documentation tooling and API site**
+**Implemented; reader checks pending · P1 · Documentation tooling and API site**
 
 ## Context and problem
 
@@ -61,3 +61,24 @@ Check permanent Markdown with `bash ./scripts/check.sh docs`. Follow
 [contract policy](../features/24-versioning-compatibility-and-contracts.md) for public changes.
 Record the revision, changed owners, commands, results, unresolved risks and adoption
 decision in this RFC. [Series index](RFC-product-roadmap.md) · Source review `e863040`.
+
+## Implementation (2026-12-23)
+
+| Field | Result |
+| --- | --- |
+| Inline paths | `check_doc_links.py` lists code spans that name a missing repository file, with file, line, and reason. It accepts paths relative to the root or to a directory above the document, expands braces, and compares names with their case on every platform |
+| Not reported | Links, commands, placeholders, patterns, generated directories, fenced examples, and lines marked `<!-- inline-path: reason -->` |
+| Historical documents | `docs/RFC`, `docs/analysis`, and the retired rows of the hidden bridge inventory keep their old paths. The list and its reasons are in the script |
+| Findings | 126 spans at the first run: 11 are historical, 5 were false positives solved by relative resolution, and the others were corrected in 24 guides. Two cited tests no longer existed, and the text now names the current ones |
+| Mode | Advisory. The step prints findings and does not fail. There are none now, so the owner can make it blocking |
+| API site | A build says it is a preview unless the release workflow passes `--release`. Index pages have a language, a viewport, one heading, descriptive links, and the status in text |
+| Rust pages | The site copied only the crate directory, so the pages had no styles, scripts, or search. It now keeps the shared rustdoc files. No site was published, so no public link changes |
+| Preview workflow | It installed packages in a directory without a manifest and asked for the Pages permission. Both are fixed |
+
+Tests: `test_doc_links` covers missing and valid paths, wrong case, braces, line suffixes, placeholders,
+examples, exceptions, and historical documents. `test_guides` builds a small crate with rustdoc and
+checks that every file its page loads exists. It also checks the preview and release labels.
+
+Not done: a session with a keyboard and a screen reader needs a person. Contrast, focus, and search
+inside the reference pages belong to rustdoc and TypeDoc. No translation exists, so English stays
+canonical.

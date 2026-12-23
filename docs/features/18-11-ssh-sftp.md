@@ -148,7 +148,6 @@ the matching Host capability. These versioned fixtures describe that route.
   codes and do not disclose secret or payload contents.
 - **Fixture:** [request](../../connectors/ssh/tests/fixtures/capability-ssh-exec.request.json),
   [response](../../connectors/ssh/tests/fixtures/capability-ssh-exec.response.json).
-- **Host example:** `sdk/rust/tests/capability_examples.rs`.
 
 ### `flektor.ssh.transfer.v1`
 
@@ -161,7 +160,6 @@ the matching Host capability. These versioned fixtures describe that route.
   duration, and redacts credentials from diagnostics.
 - **Fixture:** [request](../../connectors/ssh/tests/fixtures/capability-ssh-transfer.request.json),
   [response](../../connectors/ssh/tests/fixtures/capability-ssh-transfer.response.json).
-- **Host example:** `sdk/rust/tests/capability_examples.rs`.
 
 ## First-party release package
 

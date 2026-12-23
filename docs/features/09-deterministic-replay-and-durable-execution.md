@@ -113,21 +113,20 @@ authoring definition or external provider.
 
 The apply path is in `hosting/src/embedded_host/control/mod.rs`; the atomic store contract is in
 `engine/host-api/src/ports/execution/{effects,store}.rs`; the durable implementation is in
-`hosting/src/storage_postgres_implementation/execution.rs`. Host recovery, conflict, fencing and
-reverse-migration evidence is
-`sdk/rust/tests/protocol/embedded_host.rs::durable_migration_apply_revalidates_atomically_recovers_and_chains_receipts`;
-PostgreSQL connection-cut and reopen evidence is
-`infrastructure/storage/postgres/tests/migration_apply.rs::migration_commit_persists_target_snapshot_journal_and_receipt_together`.
+`hosting/src/storage_postgres_implementation/execution.rs`. The Host lifecycle test is
+`sdk/rust/tests/migration_live_host.rs::migration_lifecycle_uses_the_durable_live_host`, and the batch
+test is `apps/playground/tests/batch_recovery_startup.rs`. PostgreSQL connection-cut and reopen evidence is
+`hosting/tests/postgres/migration_apply.rs::migration_commit_persists_target_snapshot_journal_and_receipt_together`.
 
 <a id="código-fuente-y-tests-relacionados"></a>
 ## Related source code and tests
 
-- `engine/runtime/src/{transition,engine,restart,durable}.rs`.
+- `engine/runtime/src/{transition,engine/mod,restart/mod,durable/mod}.rs`.
 - `engine/host-api/src/domain/state/feature_decision.rs` and `engine/host-api/src/domain/context/node.rs`.
 - `engine/runtime/src/adapters/replay/{model,redaction}.rs`.
 - `engine/host-api/src/{durable_record,durable_migration,ports/worker_activation}.rs`.
 - `engine/runtime/src/engine/execution/node/run.rs` and
-  `extensions/code/src/{code,code_host}.rs`, plus the packages
+  `hosting/src/code/{mod,code_host}.rs`, plus the packages
   `sdk/typescript/packages/code` / `sdk/typescript/packages/client/src/code.ts`.
 
 <a id="retries-backoff-y-recuperación"></a>
@@ -264,4 +263,4 @@ tests and a durable Host. See [25](25-testing-and-validation.md) for the test-se
 
 - `engine/host-api/src/domain/runtime/idempotency.rs`.
 - `engine/host-api/src/ports/execution.rs`: starts, store, and commits.
-- `engine/runtime/src/engine/{admission,claims,commit}.rs`.
+- `engine/runtime/src/engine/{execution/admission,claims,commit}.rs`.

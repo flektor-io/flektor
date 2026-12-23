@@ -61,7 +61,7 @@ Verified plugin activation checks the package's signed operating-system requirem
 starting a native sidecar or Wasm component. External service names and minimum versions are
 declarative metadata; the Host does not install or probe those services.
 
-The enforcement owner is `plugins/sandbox-linux/src/lib.rs`, absorbed into the published SDK
+The enforcement owner is `plugins/api/src/sandbox_linux.rs`, absorbed into the published SDK
 as the private `plugin_sandbox_linux` module. `PreparedEnforcement` owns the temporary cgroup and
 Landlock descriptors until the child is spawned; `commit` transfers cgroup cleanup to `Generation`.
 The module documents descriptor lifetime, partial-failure cleanup, and the pre-exec syscall

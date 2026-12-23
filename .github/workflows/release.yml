@@ -555,6 +555,7 @@ jobs:
         run: |
           python3 scripts/internal/build_api_reference.py \
             --version "$RELEASE_TAG" \
+            --release \
             --output-dir target/release-site
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.confirm == 'VALIDATE'

@@ -138,8 +138,8 @@ on the existing protocol path. Blob transfers use `BlobTransferStore` from
 1 MiB chunk bounds, and a 256 KiB default. The runtime reexports shared wire types and bridge limits
 from contracts. NestJS adapts to this service and keeps its compatibility registrar export; the
 generic SDK Host imports the registrar from client and does not reach NestJS. Evidence: the client
-and NestJS PortBridge tests, `scripts/check-sdk-bundle-graph.ts`, and the peerless ESM package
-consumer in `scripts/check-sdk-tarball.ts`.
+and NestJS PortBridge tests, `sdk/typescript/scripts/check-sdk-bundle-graph.ts`, and the peerless ESM package
+consumer in `sdk/typescript/scripts/check-sdk-tarball.ts`.
 
 ## Server transport limits
 

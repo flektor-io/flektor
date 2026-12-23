@@ -94,8 +94,7 @@ under `/run/secrets/` as read-only volumes.
 Sources and test evidence: `connectors/kubernetes/src/lib.rs`,
 `connectors/kubernetes/provider/src/{lib,client,profile,runner}.rs`,
 `connectors/kubernetes/provider/tests/promotion.rs`, the provider's 22 unit tests and 14
-promotion tests (one ignored), `sdk/rust/src/runtime/builder.rs` and its tests, and
-`sdk/rust/tests/capability_examples.rs`. Workspace Kubernetes provider line coverage is 85.82%.
+promotion tests (one ignored), `sdk/rust/src/runtime/builder.rs` and its tests. Workspace Kubernetes provider line coverage is 85.82%.
 The provider enables `flektor-host/external-execution` without the embedded `host` feature; its
 normal Cargo graph excludes `flektor-runtime`, `flektor-core`, and `flektor-host`.
 

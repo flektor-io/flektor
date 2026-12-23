@@ -18,7 +18,7 @@ Verified source paths:
   and command runner.
 - `engine/runtime/src/entity/in_memory.rs`: local testkit adapter.
 - `hosting/src/host/product/mod.rs`: registration, invocation, queries, and command draining.
-- `sdk/rust/src/authoring.rs`: public builders for entities, targets, and source bindings.
+- `sdk/rust/src/authoring/mod.rs`: public builders for entities, targets, and source bindings.
 
 The in-memory inbox indexes non-terminal commands per entity for claim, capacity, and statistics
 queries. It retains terminal commands and receipts for deduplication. Pending outbox events also

@@ -42,7 +42,7 @@ install providers in the default SDK profile.
 Focused evidence includes the stream contract tests in `engine/host-api/src/ports/stream.rs`, the
 coordinator slot test in `engine/runtime/src/engine/control/stream.rs`, the ArtifactStore adapter
 replay/digest/idempotency tests in `engine/runtime/src/adapters/stream.rs`, and PostgreSQL blob-reference tests in
-`infrastructure/storage/postgres/tests/postgres_blob_refs.rs`. The PostgreSQL adapter is the only durable execution backend.
+`hosting/tests/postgres/postgres_blob_refs.rs`. The PostgreSQL adapter is the only durable execution backend.
 The synthetic bounded-window workload is runnable with the `stream_runtime_benchmark` binary;
 `scripts/README.md` documents its input parameters and measurement limitations.
 
@@ -325,9 +325,9 @@ I/O are intentional and serialize operations that would otherwise race.
 
 | Owner and lock | Protected state | Acquisition and await behavior |
 | --- | --- | --- |
-| `engine/sharded_map.rs`: one `sync::Mutex` per shard | Active claims, cancellation registrations, and lane entries | A key operation holds only its hashed shard. `drain_all` and `len` visit shards in vector order and release each before taking the next. No operation holds two shards or awaits while a shard is locked. The normal build uses `std`; the Loom harness substitutes Loom primitives. |
-| `engine/wiring.rs`: `engine_membership_start` (`tokio::sync::Mutex`) | Single-flight engine recovery, registration, and activation | Held across the membership port's `recover_stale`, `register`, and optional `activate` awaits so startup is single-flight. While held, startup briefly acquires `engine_membership_lease` to store the active lease: the sole lock order is `start → lease`. |
-| `engine/wiring.rs`: `engine_membership_lease` and `engine_drain_started` (`tokio::sync::Mutex`) | Current engine lease and the local start time of draining | Lease guards only clone or replace a lease; they are released before port calls. Drain timing is read or written separately. Neither lock nests with the other. |
+| `engine/runtime/src/engine/sharded_map.rs`: one `sync::Mutex` per shard | Active claims, cancellation registrations, and lane entries | A key operation holds only its hashed shard. `drain_all` and `len` visit shards in vector order and release each before taking the next. No operation holds two shards or awaits while a shard is locked. The normal build uses `std`; the Loom harness substitutes Loom primitives. |
+| `engine/runtime/src/engine/wiring.rs`: `engine_membership_start` (`tokio::sync::Mutex`) | Single-flight engine recovery, registration, and activation | Held across the membership port's `recover_stale`, `register`, and optional `activate` awaits so startup is single-flight. While held, startup briefly acquires `engine_membership_lease` to store the active lease: the sole lock order is `start → lease`. |
+| `engine/runtime/src/engine/wiring.rs`: `engine_membership_lease` and `engine_drain_started` (`tokio::sync::Mutex`) | Current engine lease and the local start time of draining | Lease guards only clone or replace a lease; they are released before port calls. Drain timing is read or written separately. Neither lock nests with the other. |
 | `policy/admission_gate.rs`: `ledger` (`std::sync::Mutex`), `active_starts` (`AtomicUsize`), and `starts_changed` (`Notify`) | Bounded pause selectors, monotonic revision, and admitted start count | The ledger lock serializes gate checks with pause/resume; the active-start increment occurs under that same lock. No ledger guard crosses an await. Permit drop decrements the counter and notifies drain waiters. |
 | `tools.rs`: `install_lock` (`tokio::sync::Mutex`) | Installation of tool files sharing a digest | Held across asynchronous filesystem reads, writes, flush, and rename to prevent concurrent installs from exposing partial files. No other runtime lock is acquired inside this section. |
 | `runtime_config.rs`: `state` (`tokio::sync::RwLock`) | Current snapshot, resolved config, and reload status | Read for snapshots/config/status. Provider loading happens before a write guard is acquired. Write sections update memory and publish to the watch channel without awaiting. |
@@ -338,8 +338,8 @@ I/O are intentional and serialize operations that would otherwise race.
 | `entity/in_memory.rs`: `states`, `outbox_index`, and `outbox_entities`; registry `cache` maps (`std::sync::Mutex`) | Volatile entity state, active-command IDs, outbox lookup indexes, and registry caches | Entity mutations acquire `states → outbox_index → outbox_entities` when they must update multiple maps. Guards are released before awaits; registry locks are independent. |
 | `in_memory_scheduler.rs`: `pending` (`std::sync::Mutex<Timers>`) | Timers indexed by schedule ID and execution | Schedule and fire update both indexes under the same lock. Execution cancellation removes only its indexed IDs, then signals their tasks after releasing the lock. |
 | `telemetry/sampling.rs`: per-shard `std::sync::Mutex` | Sampling cache entries | A sample touches one shard at a time; guards cover cache access only and never cross an await. |
-| `engine/commit.rs`: `CAS_RETRY_POLICY` (`OnceLock<std::sync::RwLock<_>>`) | Process-wide CAS retry policy | Synchronous policy reads/updates only; no other lock is nested and no await occurs. |
-| `engine/redaction.rs`: `REDACTION_PLANS` (`OnceLock<std::sync::Mutex<_>>`) | Bounded compiled redaction-plan cache | Synchronous cache lookup/insertion only; no await or nested lock. |
+| `engine/runtime/src/engine/commit.rs`: `CAS_RETRY_POLICY` (`OnceLock<std::sync::RwLock<_>>`) | Process-wide CAS retry policy | Synchronous policy reads/updates only; no other lock is nested and no await occurs. |
+| `engine/runtime/src/engine/redaction.rs`: `REDACTION_PLANS` (`OnceLock<std::sync::Mutex<_>>`) | Bounded compiled redaction-plan cache | Synchronous cache lookup/insertion only; no await or nested lock. |
 | `worker/batching_model.rs`: `batch_sizes`, `jobs`, and `revoked` (`std::sync::Mutex`) | Model counters and test consumer queue/revocation observations | Guards cover only counter or queue mutations and are released before asynchronous consumer operations. |
 | `local/fault_injection.rs`: `armed` (`std::sync::Mutex`, testing support) | Remaining test fault barriers and their actions | The map is updated under a short synchronous guard, which is explicitly dropped before a barrier parks or returns an error. It is not used by normal production configuration. |
 
@@ -357,7 +357,7 @@ Unit-test configuration retains the fixture event log. Other volatile state incl
 `VolatileCache.values`. Test-only fakes in
 `durable/router.rs` (`record`, `closed_children`, `scheduled`, `completion_status`, `migrations`),
 `durable/schedule.rs` (`reservations`, `starts`), `source_ingress.rs` (request/seen/sequence/batch/
-command records), `tools.rs` (fake blob values and counters), `entity/invoke.rs`, `engine/events.rs`,
+command records), `tools.rs` (fake blob values and counters), `entity/invoke.rs`, `engine/runtime/src/engine/events.rs`,
 and `execute/panic.rs` protect their corresponding fixtures and recorders. Their guards cover
 synchronous snapshots or mutations and are released before async port calls; they do not impose a
 runtime lock order. The runtime's production lock behavior is exercised by the multi-threaded lane
@@ -382,16 +382,16 @@ receipt recovery, and worker rollout steps.
 <a id="código-fuente-y-tests-relacionados"></a>
 ## Source code and related tests
 
-- `engine/runtime/src/{engine,execute,kernel,local,worker,queue,durable,in_memory_scheduler}.rs`.
+- `engine/runtime/src/{engine/mod,execute/mod,kernel/mod,local/mod,worker/mod,queue/mod,durable/mod,in_memory_scheduler}.rs`.
 - `engine/runtime/src/execute/cache_policy.rs` (node result cache),
   `engine/runtime/src/local/volatile/cache.rs` (process-local TTL provider).
-- `engine/runtime/src/{workflow_registry,event_ingress,restart,runtime_config}.rs`.
+- `engine/runtime/src/{workflow_registry,event_ingress,restart/mod,runtime_config}.rs`.
 - `engine/runtime/src/adapters/remote/execution.rs` (remote workflow-registry operations).
 - `sdk/typescript/packages/runtime/src/rust-port-adapters.ts` (typed PortBridge dispatch).
-- `hosting/src/host/{builder,config,product}.rs`.
+- `hosting/src/host/{builder,config,product/mod}.rs`.
 - `hosting/src/host/{persistence,queue,observability}.rs`.
 - `sdk/rust/src/test_session.rs` (engine-backed volatile session for SDK workflow tests).
-- `sdk/rust/src/runtime/internal.rs`.
+- `sdk/rust/src/host/internal.rs`.
 
 ## Archive export configuration
 
@@ -400,5 +400,5 @@ delay. It requires an injected `AuthorizationPort` and checks `WorkflowRead` for
 scope using the principal carried by `NodeContext`. Pending graph-node activations are filtered by
 the execution id in their correlation id; unlinked activations still block exports globally.
 PostgreSQL-backed archive claims and the S3-compatible exporter pass service tests. The
-local export integration test covers the manifest digest, retry, and live visibility in
-`hosting/tests/local_archive.rs`.
+S3 export test that checks objects before it commits the archived visibility is in
+`hosting/tests/s3_artifact_store.rs`.

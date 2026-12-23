@@ -163,7 +163,7 @@ The Code registrar under `extensions/code/src/` returns typed `CodeWorkerError` 
 registrations project to `CODE_WORKER_INVALID`, but the registrar does not expose a diagnostic path
 or remediation field; the audit records location as `none`. SDK preflight coverage and gaps are
 declared per case in the shared fixture. The Code registration test is in
-`extensions/code/src/code_host.rs`. BPMN parsing is outside the published product scope.
+`hosting/src/code/code_host.rs`. BPMN parsing is outside the published product scope.
 
 The shared Rust and TypeScript facade corpus checks the generated error catalog through each public
 error API and executes `errorProjection`. The
@@ -175,7 +175,7 @@ before/after remediation evidence.
 
 - `engine/host-api/src/domain/error/{core,envelope,code,validation}.rs`.
 - `engine/runtime/src/execute/retry/{execution,tests}.rs`.
-- `hosting/src/transport_impl/{control.rs,control/rest.rs,engine_service/conversion.rs}` y
+- `hosting/src/transport_impl/{engine_service/control.rs,engine_service/control/rest.rs,engine_service/conversion.rs}` y
   `hosting/src/transport_impl/engine_service/tests.rs`.
 - `sdk/typescript/packages/client/src/{connect.ts,connect-errors.ts,retry.ts,transport.ts}` y
   `sdk/typescript/packages/client/src/__tests__/retry.test.ts`.
@@ -183,15 +183,15 @@ before/after remediation evidence.
 - `plugins/api/src/api/neutral/error_message.rs`: private wrappers and formatting tests; `plugins/api/src/api/neutral/invocation.rs`: redacted `OperatorError` debug output.
 - `scripts/internal/check_error_messages.py`, `scripts/internal/error_message_scanner.py`, and `scripts/tests/test_check_error_messages.py`: interpolation policy and fixtures.
 - `docs/security/error-message-audit.md`: baseline, current counts, and scanner limitations.
-- `sdk/rust/src/client/mod.rs`, `sdk/rust/src/lib.rs` y `hosting/src/transport_impl/{connect_json/control.rs,embedded_host.rs}`.
-- `sdk/rust/src/wasm_binding.rs`.
+- `sdk/rust/src/client/mod.rs`, `sdk/rust/src/lib.rs` y `hosting/src/{transport_impl/connect_json/control_handlers.rs,embedded_host.rs}`.
+- `engine/core/src/kernel/wasm_binding.rs`.
 - `contracts/1.0.0/fixtures/error-envelopes.json` y `schemas/error-envelopes.schema.json`.
 - `sdk/typescript/packages/core/src/errors.ts` y
   `sdk/typescript/packages/core/src/__tests__/errors.test.ts`.
 - `engine/core/src/application/semantic/authoring.rs`,
   `engine/core/src/application/semantic/authoring/diagnostics.rs`, and
   `sdk/rust/tests/validation_diagnostics.rs`: Graph diagnostic remediation and corpus checks.
-- `extensions/code/src/code_host.rs`: Code registrar error projection and redaction test.
+- `hosting/src/code/code_host.rs`: Code registrar error projection and redaction test.
 - `contracts/1.0.0/fixtures/validation-diagnostics{,-rules}.json`: diagnostic audit corpus and
   location policy.
 - `sdk/metadata/conformance/facade-conformance.json` and the six `facade-corpus` runners: per-lane error projection.

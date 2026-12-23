@@ -139,6 +139,45 @@ class GuideTests(unittest.TestCase):
             self.assertNotIn("jvm/index.html", api_index)
             self.assertNotIn("pkg.go.dev", api_index)
 
+    def test_api_reference_is_a_preview_unless_it_is_built_for_a_release(self) -> None:
+        for release, expected in ((False, "Preview"), (True, "Latest release")):
+            with self.subTest(release=release), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory)
+                builder = ApiReferenceBuilder("0.1.0", output, ROOT, release=release)
+
+                builder._write_site_index()
+
+                index = (output / "index.html").read_text(encoding="utf-8")
+                self.assertIn(f">{expected} (0.1.0)</a>", index)
+                self.assertEqual("not the documentation of a published release" in index, not release)
+
+    def test_rust_reference_keeps_the_files_its_pages_load(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "demo.rs"
+            source.write_text("//! Demo.\n/// A type.\npub struct A;\n", encoding="utf-8")
+            subprocess.run(
+                ["rustdoc", str(source), "--crate-name", "flektor_sdk", "-o", str(root / "doc")],
+                check=True,
+                capture_output=True,
+            )
+            site = root / "rust"
+
+            # Act
+            ApiReferenceBuilder("0.1.0", root / "site", ROOT)._copy_rustdoc(root / "doc", site)
+
+            # Assert
+            page = (site / "flektor_sdk/index.html").read_text(encoding="utf-8")
+            loaded = [
+                path
+                for path in re.findall(r'(?:href|src)="(\.\./[^"#$]+\.\w+)[#"]', page)
+                if not (site / "flektor_sdk" / path).resolve().is_file()
+            ]
+            self.assertIn("../static.files/", page)
+            self.assertEqual(loaded, [])
+            self.assertTrue((site / "index.html").is_file())
+
     def test_production_guide_documents_postgres_requirements_and_limits(self) -> None:
         # Arrange
         guide = (ROOT / "docs/guides/production.md").read_text(encoding="utf-8")

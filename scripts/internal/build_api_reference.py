@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -13,13 +14,30 @@ from typing import Sequence
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 VERSION_PATTERN = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-.][0-9A-Za-z.-]+)?$")
+RUST_CRATE = "flektor_sdk"
+# Rustdoc pages load these from the directory above the crate.
+RUSTDOC_SHARED = (
+    "static.files",
+    "search.index",
+    "trait.impl",
+    "crates.js",
+    "src-files.js",
+    "help.html",
+    "settings.html",
+)
+SUPPORT_STATUS_URL = "https://github.com/flektor-io/flektor/blob/main/docs/reference/status.md"
+
+
 class ApiReferenceBuilder:
-    def __init__(self, version: str, output: Path, root: Path = REPOSITORY_ROOT) -> None:
+    def __init__(
+        self, version: str, output: Path, root: Path = REPOSITORY_ROOT, release: bool = False
+    ) -> None:
         normalized_version = version[1:] if version.startswith("v") else version
         if VERSION_PATTERN.fullmatch(normalized_version) is None:
             raise ValueError("version must use X.Y.Z or X.Y.Z-prerelease format")
         self.root = root
         self.version = normalized_version
+        self.release = release
         self.output = output.resolve()
         self.version_output = self.output / self.version
 
@@ -46,7 +64,8 @@ class ApiReferenceBuilder:
             ["cargo", "doc", "-p", "flektor-sdk", "--all-features", "--no-deps", "--locked"],
             self.root,
         )
-        self._copy(self.root / "target/doc/flektor_sdk", self.version_output / "rust")
+        target = self.root / os.environ.get("CARGO_TARGET_DIR", "target")
+        self._copy_rustdoc(target / "doc", self.version_output / "rust")
 
     def _build_typescript(self) -> None:
         self._run(
@@ -66,34 +85,54 @@ class ApiReferenceBuilder:
             self.root / "sdk/typescript",
         )
 
+    @property
+    def _status(self) -> str:
+        if self.release:
+            return "Release documentation."
+        return "Preview. This is not the documentation of a published release."
+
     def _write_index(self, destination: Path) -> None:
-        links = (
-            ("Rust", "rust/index.html"),
-            ("TypeScript", "typescript/index.html"),
-        )
-        rows = "\n".join(f'<li><a href="{url}">{name}</a></li>' for name, url in links)
-        (destination / "index.html").write_text(
-            f"<!doctype html>\n<html lang=\"en\"><meta charset=\"utf-8\">"
-            f"<title>Flektor API {self.version}</title><h1>Flektor API {self.version}</h1>"
-            f"<ul>\n{rows}\n</ul></html>\n",
-            encoding="utf-8",
+        self._write_page(
+            destination / "index.html",
+            f"Flektor API {self.version}",
+            '<ul>\n<li><a href="rust/index.html">Rust API reference</a></li>\n'
+            '<li><a href="typescript/index.html">TypeScript API reference</a></li>\n</ul>',
         )
 
     def _write_site_index(self) -> None:
-        version_links = f'<li><a href="{self.version}/">{self.version}</a></li>'
-        (self.output / "index.html").write_text(
-            "<!doctype html>\n<html lang=\"en\"><meta charset=\"utf-8\">"
-            "<title>Flektor API references</title><h1>Flektor API references</h1>"
-            f'<p><a href="latest/">Latest release ({self.version})</a></p>'
-            f"<ul>\n{version_links}\n</ul></html>\n",
+        latest = "Latest release" if self.release else "Preview"
+        self._write_page(
+            self.output / "index.html",
+            "Flektor API references",
+            f'<ul>\n<li><a href="latest/">{latest} ({self.version})</a></li>\n'
+            f'<li><a href="{self.version}/">Permanent address of {self.version}</a></li>\n</ul>',
+        )
+
+    def _write_page(self, path: Path, title: str, body: str) -> None:
+        path.write_text(
+            '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+            f"<title>{title}</title>\n</head>\n<body>\n<main>\n<h1>{title}</h1>\n"
+            f"<p>{self._status} Version {self.version}. Language: English.</p>\n{body}\n"
+            f'<p><a href="{SUPPORT_STATUS_URL}">Support level of each component</a></p>\n'
+            "</main>\n</body>\n</html>\n",
             encoding="utf-8",
         )
 
-    @staticmethod
-    def _copy(source: Path, destination: Path) -> None:
-        if not (source / "index.html").is_file():
-            raise RuntimeError(f"API generator did not produce {source / 'index.html'}")
-        shutil.copytree(source, destination, dirs_exist_ok=True)
+    def _copy_rustdoc(self, source: Path, destination: Path) -> None:
+        """Copy the SDK pages together with the styles, scripts and search index they load."""
+        if not (source / RUST_CRATE / "index.html").is_file():
+            raise RuntimeError(f"API generator did not produce {source / RUST_CRATE}")
+        for name in (RUST_CRATE, f"src/{RUST_CRATE}", *RUSTDOC_SHARED):
+            if (source / name).is_dir():
+                shutil.copytree(source / name, destination / name, dirs_exist_ok=True)
+            else:
+                shutil.copy2(source / name, destination / name)
+        self._write_page(
+            destination / "index.html",
+            f"Flektor Rust API {self.version}",
+            f'<p><a href="{RUST_CRATE}/index.html">Open the <code>{RUST_CRATE}</code> crate</a></p>',
+        )
 
     @staticmethod
     def _run(command: list[str], directory: Path) -> None:
@@ -118,6 +157,9 @@ def parse_arguments(arguments: Sequence[str] | None = None) -> argparse.Namespac
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", default=None, help="release tag or semantic version")
     parser.add_argument("--output-dir", type=Path, default=Path("target/api-reference"))
+    parser.add_argument(
+        "--release", action="store_true", help="label the site as a release instead of a preview"
+    )
     parser.add_argument("--root", type=Path, default=REPOSITORY_ROOT)
     return parser.parse_args(arguments)
 
@@ -127,7 +169,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     root = options.root.resolve()
     version = options.version or ApiReferenceBuilder.current_version(root)
     output = options.output_dir if options.output_dir.is_absolute() else root / options.output_dir
-    ApiReferenceBuilder(version, output, root).build()
+    ApiReferenceBuilder(version, output, root, release=options.release).build()
     return 0
 
 

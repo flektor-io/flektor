@@ -181,7 +181,7 @@ Kernel callbacks receive JSON values; represent exact decimal values as strings.
 Owners and evidence: `engine/core/src/expressions/{function,env,budget,plan/operator_eval}.rs`,
 `engine/core/src/application/validate/`, `engine/runtime/src/execute/executor.rs`,
 `engine/runtime/src/adapters/remote/expression_functions.rs`,
-`engine/kernel/src/{profile,run,wasm_binding}.rs`, `sdk/rust/src/runtime/builder.rs`,
+`engine/core/src/kernel/{profile,run,wasm_binding}.rs`, `sdk/rust/src/runtime/builder.rs`,
 `sdk/typescript/packages/sdk/src/expression-functions.ts`,
 `sdk/typescript/packages/sdk/src/__tests__/application-functions.conformance.test.ts`, and
 `contracts/1.0.0/schemas/authoring.schema.json`.
@@ -256,7 +256,7 @@ In the explicit `conformance` profile, the Rust Host also exposes the operator
 expression name and value, delegates to this same `OperatorEvaluator`, and returns the evaluated
 value with the `rust-host-expression-evaluator` provenance. TypeScript only builds the document and
 adapts the result; it does not replicate the evaluator's semantics or errors. The package is
-installed from `sdk/rust/src/conformance.rs` and is not part of the minimum application composition.
+installed from `apps/loopback/src/conformance.rs` and is not part of the minimum application composition.
 
 <a id="operadores-de-strings-y-fechas"></a>
 ### String and date operators

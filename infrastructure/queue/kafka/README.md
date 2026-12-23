@@ -45,5 +45,5 @@ PostgreSQL conformance covers both receipt/offset failure boundaries.
 
 Source owners are `src/ingress.rs` and `hosting/src/storage_postgres_implementation/quarantine.rs`.
 Focused tests are `src/ingress.rs` unit tests, `tests/kafka_ingress.rs`, and
-`infrastructure/storage/postgres/tests/postgres_quarantine.rs`. Service tests use
+`hosting/tests/postgres/postgres_quarantine.rs`. Service tests use
 `FLEKTOR_TEST_SERVICES=1` and Docker.

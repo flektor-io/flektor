@@ -37,7 +37,7 @@ SDK imports do not load native assets. See
 | Graph JSON/YAML, validation, and Graph compilation | `flektor-core` and `flektor-contracts` |
 | Code context, manifests, VM, and codecs | `hosting/src/code/` in `flektor-host` |
 | Neutral seam between runtime and extensions | `engine/core/src/engine_api/` |
-| Optional public Rust facade | `sdk/rust/src/code.rs` |
+| Optional public Rust facade | `hosting/src/code/mod.rs` |
 | Portable VM and envelopes | `hosting/src/code/shared_core/` |
 | Host-free kernel Wasm binding | `engine/core/src/kernel/wasm_binding.rs` |
 
@@ -240,7 +240,7 @@ handlers use `CodeUpdateHandler::new(validate, execute)` so payload validation r
 admission and the execution callback runs under a persisted claim; PostgreSQL commits the result and
 replacement snapshot atomically. The mounted Code extension resolves Signal declarations; the Host
 persists an idempotent receipt and recoverable `ExtensionWake` in PostgreSQL, and the next Code
-activation receives the signal envelope as its input. Evidence: `extensions/code/src/code_host.rs`,
+activation receives the signal envelope as its input. Evidence: `hosting/src/code/code_host.rs`,
 `hosting/src/embedded_host/message_control.rs`,
 `hosting/src/storage_postgres_implementation/ingress.rs`,
 `hosting/src/storage_postgres_implementation/execution.rs`,
@@ -281,8 +281,8 @@ both restrict the reference to the same `ProductScope`. The TypeScript Code API 
 references as `CodeExecutionRef` (`executionId` + `runId`); the reference `LocalFlektorRuntime` does
 not resolve durable execution and leaves `attach`/`outputOf` without an adapter, so it fails
 explicitly instead of treating an execution as a workflow target. Evidence is in
-`sdk/typescript/packages/runtime/src/local-runtime.ts` and
-`sdk/typescript/packages/runtime/src/__tests__/local-runtime.test.ts`. A Code v2 task contains
+`sdk/typescript/packages/runtime/src/local.ts` and
+`sdk/typescript/packages/runtime/src/__tests__/runtime.test.ts`. A Code v2 task contains
 `workflowId`, `workflowVersion`, and an `activationId` bound to invocation identity; it does not
 duplicate `leaseToken` or `fence`, which belong to the shared Worker envelope. The task's
 `activationId` identifies the logical Code invocation and remains stable during replay; the Worker
@@ -311,7 +311,7 @@ An execution pin with a missing owner fails with `extension_unavailable`. Changi
 owner, digest, or binding does not replace the executable already mounted; identity conflicts end
 with `RegistrationConflict`. Checks are in `engine/runtime/src/engine/wiring.rs`,
 `engine/runtime/src/engine/wiring/tests.rs` y
-`extensions/code/src/code_host.rs`.
+`hosting/src/code/code_host.rs`.
 
 <a id="contratos-y-verificacion"></a>
 <a id="contratos-y-verificación"></a>

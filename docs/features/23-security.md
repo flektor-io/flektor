@@ -144,7 +144,7 @@ when that namespace is unavailable. Other targets allow the runner only in Devel
 a warning; hermetic networking remains unavailable. The runner has no filesystem sandbox and
 commands retain the Host user's filesystem permissions, so only trusted executable files belong in
 the allowlist. Evidence: `connectors/shell/provider/src/{profile,runner}.rs` and
-`plugins/sandbox-linux/src/lib.rs`;.
+`plugins/api/src/sandbox_linux.rs`;.
 
 <a id="controles-existentes"></a>
 ## Existing controls
@@ -180,7 +180,7 @@ The local component downloader caps indexes at 8 MiB and archives at 64 MiB, lim
 limits concurrent artifact fetches to four. It does not log URLs or transport credentials. The
 content-addressed cache publishes only verified bytes through atomic writes; process leases prevent
 active artifacts from being removed. Owner evidence: `apps/cli/src/commands/components.rs` and
-`plugins/manager/src/plugin_manager/cache.rs`.
+`hosting/src/plugin_manager/cache.rs`.
 
 ### HTTP source ingress
 
@@ -215,8 +215,8 @@ and both sides of plugin sidecar authorization use this type. The directly const
 `CapabilityGrpcService::for_listener` requires a token of at least 64 bytes for non-loopback listeners; loopback remains optional.
 The former `FLEKTOR_GRAPH_NODE_DEBUG` worker-command dump has been removed, and architecture checks prevent production payload
 traces from being reintroduced. Evidence: `plugins/api/src/api/neutral/credential.rs`,
-`hosting/src/transport_impl/capability_service.rs`, `plugins/host/src/server.rs`,
-`plugins/host/src/supervisor.rs`, SDK PortBridge tests, and `scripts/tests/test_check_architecture.py`.
+`hosting/src/transport_impl/capability_service.rs`, `hosting/src/plugin_host/server.rs`,
+`hosting/src/plugin_host/supervisor.rs`, SDK PortBridge tests, and `scripts/tests/test_check_architecture.py`.
 
 ## Panic containment and fallible input
 
@@ -250,7 +250,7 @@ normal test suite after the decoder is fixed to return a typed error instead of 
 sockets, reject oversized inputs before decoding them, and are compiled only under `cfg(fuzzing)` or in unit tests, so the
 control adds nothing to production builds. See [25](25-testing-and-validation.md#fuzzing-external-decoders) for
 commands and evidence; the source is `sdk/rust/src/fuzzing.rs` and `fuzz/`.
-The plugin archive unpacker caps compressed input at 64 MiB, total tar entries at 512 (including directories), regular files at 256, and unpacked file contents at 256 MiB. Its initial per-file buffer reservation is capped at 64 KiB and grows only as bounded input is read. Fuzzing uses tighter limits of 1 MiB compressed input, 64 archive entries, 32 regular files, and 8 MiB unpacked data. The implementation and directory-entry regression test are in `plugins/manager/src/plugin_manager/manager/installer.rs`.
+The plugin archive unpacker caps compressed input at 64 MiB, total tar entries at 512 (including directories), regular files at 256, and unpacked file contents at 256 MiB. Its initial per-file buffer reservation is capped at 64 KiB and grows only as bounded input is read. Fuzzing uses tighter limits of 1 MiB compressed input, 64 archive entries, 32 regular files, and 8 MiB unpacked data. The implementation and directory-entry regression test are in `hosting/src/plugin_manager/manager/installer.rs`.
 
 Dependency security is checked weekly and when Cargo or npm manifests and lockfiles change.
 OSV-Scanner audits the Rust workspace and TypeScript packages, including native implementation crates such as `openssl-src` and `rdkafka-sys`. Findings at CVSS 7.0 or above block
@@ -400,7 +400,7 @@ credential.
 
 Production `unsafe` code has two owners: the Core bridge at
 `apps/loopback/src/ffi.rs` and Linux sidecar cgroups/Landlock enforcement at
-`plugins/sandbox-linux/src/lib.rs`. The sandbox implementation is a private SDK path module,
+`plugins/api/src/sandbox_linux.rs`. The sandbox implementation is a private SDK path module,
 not a separately published Cargo package; `plugins/host` uses its safe API and contains no
 unsafe code. The `check_unsafe_owners` architecture gate scans production code, unit tests, and
 integration-test sources while ignoring comments and literals. The only source exception is the
@@ -455,7 +455,7 @@ secret. It reads at most 64 KiB by default (configurable up to 1 MiB) from that 
 one extra byte to reject an oversized or concurrently growing file before UTF-8 conversion. Errors
 do not include secret contents. On platforms without safe opening, the provider fails closed.
 Evidence for bounded reads and symlink rejection is beside the implementation in
-`infrastructure/secrets/file/src/lib.rs`.
+`hosting/src/secrets/file/mod.rs`.
 
 ## Secret rotation and pinned versions
 
@@ -465,7 +465,7 @@ to a protected temporary file in the same directory, apply the provider's requir
 and rename it over the configured secret path. An attempt that already received the old
 `SecretString` keeps that value; the next attempt opens the replacement file. The focused atomic
 replacement test is `file_secret_rotation_applies_to_next_attempt_and_not_to_inflight` in
-`infrastructure/secrets/file/src/lib.rs`.
+`hosting/src/secrets/file/mod.rs`.
 
 The private `flektor-infrastructure-secrets-vault` package resolves Vault/OpenBao KV v2 values by
 `mount/path#field` for every request; it does not cache secret values. Token, AppRole, and Kubernetes

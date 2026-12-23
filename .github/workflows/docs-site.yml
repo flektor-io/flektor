@@ -6,7 +6,7 @@ on:
       release_tag:
         description: Release version to build as a preview
         required: true
-        default: "1.0.0"
+        default: "0.1.0"
         type: string
 
 permissions:
@@ -17,11 +17,8 @@ jobs:
     name: Build versioned SDK API reference
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    permissions:
-      contents: read
-      pages: write
     env:
-      RELEASE_VERSION: ${{ github.event.release.tag_name || inputs.release_tag || '1.0.0' }}
+      RELEASE_VERSION: ${{ inputs.release_tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,6 +34,7 @@ jobs:
         with:
           bun-version: 1.5.0
       - name: Install locked documentation tools
+        working-directory: sdk/typescript
         run: bun install --frozen-lockfile
       - name: Build release documentation
         run: |

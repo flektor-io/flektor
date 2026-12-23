@@ -165,7 +165,7 @@ caller principal as their actor; when the Host uses a static bearer credential, 
 stable digest-based service subject rather than the credential.
 The PostgreSQL adapter commits a scoped control receipt, transition, and journal through its durable
 execution authority. Service-backed conformance is in
-`infrastructure/storage/postgres/tests/postgres_conformance.rs` and the external consumer suites;
+`hosting/tests/postgres/postgres_conformance.rs` and the external consumer suites;
 those checks require a running PostgreSQL service. The router's in-memory fixtures verify protocol
 identity and fail-closed behavior, not PostgreSQL crash recovery.
 
@@ -270,7 +270,7 @@ ports and a manual clock; it does not publish another TypeScript runtime or simu
 `sdk/typescript/packages/runtime/src/adapter-composition.ts`,
 `sdk/typescript/packages/runtime/src/rust-port-adapters.ts`,
 `sdk/typescript/packages/sdk/src/testing.ts`,
-`sdk/typescript/packages/sdk/src/__tests__/host.native.test.ts`, and
+`sdk/typescript/packages/sdk/src/host.native.test.ts`, and
 `sdk/typescript/scripts/check-architecture.ts`.
 
 Managed startup uses a configurable deadline that defaults to 30 s and ranges from 1 ms to 5 min.
@@ -524,7 +524,7 @@ identical redeliveries return 200 with the same receipt, and changed content und
 returns 409. Signature failures share one
 401 response; denial, malformed payload, and oversize use bounded 4xx codes. GitHub requests default
 to the existing 1 MiB body limit and can use up to 25 MiB; CloudEvents keeps its 10 MiB maximum.
-Errors and bounded metrics contain no header values, keys, or body content. The local fixtures are in `hosting/ingress-http/tests/github.rs`; PostgreSQL response-loss/restart
+Errors and bounded metrics contain no header values, keys, or body content. The local fixtures are in `hosting/tests/ingress_http_github.rs`; PostgreSQL response-loss/restart
 coverage is in `apps/playground/tests/http_ingress.rs`..
 
 Required durable activation authorities and incomplete required capabilities prevent startup or
@@ -604,9 +604,9 @@ lease, and returns the shared terminal result. `second_host_reclaims_and_complet
 in `hosting/src/transport_impl/engine_service/engine_worker/broker.rs` exercises two brokers over one authority;
 the PostgreSQL status lifecycle is covered by
 `durable_activations_preserve_fences_replay_and_terminal_cleanup` in
-`infrastructure/storage/postgres/tests/postgres_conformance.rs`. The PostgreSQL projection is also asserted by
+`hosting/tests/postgres/postgres_conformance.rs`. The PostgreSQL projection is also asserted by
 `deployment_registry_is_shared_and_fenced` in
-`infrastructure/storage/postgres/tests/postgres_conformance.rs`.
+`hosting/tests/postgres/postgres_conformance.rs`.
 
 | Surface | Projection and lifecycle evidence |
 |---|---|

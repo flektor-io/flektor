@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import os
 import re
 import sys
 import unicodedata
@@ -50,6 +51,18 @@ REFERENCE_DEFINITION = re.compile(r"^\s{0,3}\[([^\]]+)\]:\s*(?:<([^>]+)>|(\S+))"
 REFERENCE_USE = re.compile(r"!?\[[^\]]*\]\s*\[([^\]]*)\]")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 ATX_HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$")
+CODE_SPAN = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")
+BRACES = re.compile(r"\{([^{}]*)\}")
+SOURCE_SUFFIX = re.compile(r"\.(?:rs|py|ts|mjs|md|toml|json|ya?ml|sh|proto|sql|wit|h)$")
+# A span with one of these is a pattern, a placeholder or a command, not a literal path.
+NOT_LITERAL = re.compile(r"[<>*$?|()\[\]\s]|\.\.\.|…")
+INLINE_PATH_EXCEPTION = "<!-- inline-path:"
+# These documents keep paths of removed or proposed files on purpose.
+HISTORICAL_PATHS = {
+    "docs/RFC": "proposals and records of earlier revisions",
+    "docs/analysis": "audits of earlier revisions",
+    "docs/architecture/hidden-bridges.md": "retired rows keep the removed source path",
+}
 HTML_ANCHOR = re.compile(r"\b(?:id|name)=[\"']([^\"']+)[\"']", re.IGNORECASE)
 
 
@@ -83,6 +96,7 @@ class DocLinkChecker:
 
     def __init__(self, root: Path = REPOSITORY_ROOT) -> None:
         self.root = root.resolve()
+        self._listings: dict[Path, set[str]] = {}
 
     def collect(self, roots: Sequence[Path]) -> list[LinkRef]:
         """Collect inline links and reference definitions from Markdown files."""
@@ -144,6 +158,65 @@ class DocLinkChecker:
             if anchor not in anchors:
                 broken.append(BrokenLink(reference, "heading anchor does not exist"))
         return broken
+
+    def stale_inline_paths(self, roots: Sequence[Path]) -> list[BrokenLink]:
+        """Report code spans that name a repository file which does not exist.
+
+        A span counts only when it starts with a directory of the repository root and ends in a
+        source suffix. It may be relative to the root or to a directory that contains the document.
+        A line with ``<!-- inline-path: reason -->`` is skipped.
+        """
+        top_level = {
+            entry.name
+            for entry in self.root.iterdir()
+            if entry.is_dir() and entry.name not in EXCLUDED_DIRECTORIES
+        }
+        stale: list[BrokenLink] = []
+        for source in self._markdown_files(roots):
+            relative = source.relative_to(self.root).as_posix()
+            if any(relative == item or relative.startswith(item + "/") for item in HISTORICAL_PATHS):
+                continue
+            bases = [parent for parent in source.parents if parent.is_relative_to(self.root)]
+            lines = self._visible_lines(source.read_text(encoding="utf-8").splitlines())
+            for index, line in enumerate(lines):
+                if INLINE_PATH_EXCEPTION in line:
+                    continue
+                for span in CODE_SPAN.findall(line):
+                    literal = re.split(r":\d|::|#", span, maxsplit=1)[0]
+                    if NOT_LITERAL.search(literal) or literal.split("/", 1)[0] not in top_level:
+                        continue
+                    for path in self._expand_braces(literal):
+                        if SOURCE_SUFFIX.search(path) and not any(
+                            self._exists_exactly(base, path) for base in bases
+                        ):
+                            stale.append(
+                                BrokenLink(LinkRef(source, index + 1, path), "file does not exist")
+                            )
+        return stale
+
+    @classmethod
+    def _expand_braces(cls, path: str) -> list[str]:
+        match = BRACES.search(path)
+        if match is None:
+            return [path]
+        return [
+            expanded
+            for option in match.group(1).split(",")
+            for expanded in cls._expand_braces(path[: match.start()] + option + path[match.end() :])
+        ]
+
+    def _exists_exactly(self, base: Path, path: str) -> bool:
+        """Match every component by name, so a wrong case also fails on Windows and macOS."""
+        current = base
+        for part in path.split("/"):
+            names = self._listings.get(current)
+            if names is None:
+                names = set(os.listdir(current)) if current.is_dir() else set()
+                self._listings[current] = names
+            if part not in names:
+                return False
+            current = current / part
+        return True
 
     def _markdown_files(self, roots: Sequence[Path]) -> Iterable[Path]:
         found: set[Path] = set()
@@ -225,6 +298,8 @@ def main() -> int:
     roots = arguments.paths or tuple(Path(path) for path in DEFAULT_ROOTS)
     references = checker.collect(roots)
     broken = checker.check(references)
+    for item in checker.stale_inline_paths(roots):
+        print("Advisory: %s" % item)
     if broken:
         for item in broken:
             print(item, file=sys.stderr)
