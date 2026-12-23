@@ -1,6 +1,6 @@
 # RFC REL-12 · Validate on standard GitHub runners with local fallback
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,24 @@ Simulate exhausted Actions quota, missing workflow artifacts, a failed security 
 ## Failure and recovery
 
 Keep existing workflow protections until parity is demonstrated per gate. Revert scheduling changes if required evidence disappears. If a free path cannot satisfy policy, leave the release pending and document the blocker.
+
+## Implementation record (December 2026)
+
+[OSS-14](RFC-OSS-14-actions.md) holds the inventory of workflows, events, and permissions, and a test compares
+it with the files.
+
+### Current state
+
+- The public repository reports **zero workflow runs**. The validation workflows start on a pull request to
+  `main` or manually. A push to `dev` starts nothing.
+- For that reason, every check that a record in this repository defers to CI is pending. A pull request from
+  `dev` to `main` would start them.
+- Standard hosted runners are free for a public repository. No workflow needs a larger runner. No billing
+  setting was read or changed.
+- `./scripts/check.sh` runs the same suites locally and prints the duration of each step. The local release
+  path in the manual runbook does not need Actions.
+
+### Not covered
+
+- Job minutes, storage, and retries. There is no run to measure.
+- A complete local rehearsal of the release. It depends on [REL-03](RFC-REL-03-builders.md).

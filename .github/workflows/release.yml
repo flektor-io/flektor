@@ -781,7 +781,7 @@ jobs:
           runtime_filename="${runtime_filename//\//-}-${sdk_version}.tgz"
           cd "$consumer_dir"
           npm init --yes
-          npm install --omit=optional \
+          npm install \
             "$pack_dir/flektor-io-sdk-${sdk_version}.tgz" \
             "$pack_dir/$runtime_filename"
           cp "$GITHUB_WORKSPACE/sdk/typescript/scripts/smoke-installed-package.mjs" ./smoke.mjs
@@ -815,7 +815,7 @@ jobs:
           mkdir -p "$consumer_dir"
           cd "$consumer_dir"
           npm init --yes
-          npm install --omit=optional "$sdk_tarball" "$runtime_tarball"
+          npm install "$sdk_tarball" "$runtime_tarball"
           cp "$GITHUB_WORKSPACE/sdk/typescript/scripts/smoke-installed-package.mjs" ./smoke.mjs
           for profile in runtime service testing; do
             FLEKTOR_SMOKE_PROFILE="$profile" node ./smoke.mjs

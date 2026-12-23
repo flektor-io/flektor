@@ -35,12 +35,12 @@ tag. It has two stages:
 1. `VALIDATE` builds the release artifacts, runs their checks, verifies sizes, and creates signed
    inventory evidence. It does not publish packages or make a GitHub Release public.
 2. `PUBLISH` requires the successful validation run ID for the same tag commit. It reuses that run's
-   artifacts, verifies the inventory, publishes registry packages, deploys the signed connector
-   index, then makes the GitHub Release public.
+   artifacts, signs the inventory, and verifies the complete set in the draft. Only then it makes the
+   GitHub Release public, publishes the registry packages, and deploys the signed connector index.
 
 Validation artifacts expire after 14 days. Re-run `VALIDATE` if that window expires. Registry
 versions are immutable: a retry verifies an existing version's contents and stops if they differ.
-A partial publication may leave some registries updated while the GitHub Release remains a draft.
+A partial publication may leave the GitHub Release public while some registries are not updated yet.
 
 The release requires trusted publishing for crates.io and npm, protected GitHub environments, and
 the production signing key and trust root for the connector index. Store credentials in GitHub

@@ -1,6 +1,6 @@
 # RFC OSS-20 · Decide whether to announce the first release
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Blocked · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,46 @@ Exercise a complete local rehearsal, a skipped target, an expired index, a missi
 ## Failure and recovery
 
 Withhold announcement on any required failure. Preserve receipts, identify affected users and authorize a corrected release or higher index generation where needed. Never advertise a rollback of already public bytes or claim compatibility without evidence.
+
+## Launch evidence (December 2026)
+
+**Decision supported by this table: do not publish yet.** Several P0 requirements are blocked or pending.
+"Passed" means that the check ran here on the stated system. A result does not transfer to another target or to a
+later candidate. Freeze the candidate first, and then repeat every row for its commit.
+
+| Requirement | Status | Evidence or missing part | Who |
+| --- | --- | --- | --- |
+| Scope and version consistency | Passed | [OSS-17](RFC-OSS-17-scope.md), [OSS-18](RFC-OSS-18-versions.md): 193 planned items, on Windows and Linux | |
+| Compatibility baselines | Partial | [OSS-16](RFC-OSS-16-baselines.md): both references resolve. The SemVer comparison is pending | CI |
+| Changelog | Failed | `changelog.py --check --tag v0.1.0`: the last commits are missing. Generate it from the frozen history | Release owner |
+| Contributor declarations | Failed | [OSS-07](RFC-OSS-07-history.md): the DCO check fails on the current history | Contributor |
+| Integration into `main` | Blocked | [OSS-06](RFC-OSS-06-branches.md) | Owner |
+| Branch and tag protection | Failed | [OSS-13](RFC-OSS-13-protection.md): no rule is active | Owner |
+| Exposure review | Blocked | [OSS-12](RFC-OSS-12-exposure.md): local scan only | Named reviewer |
+| Private reporting | Partial | [OSS-11](RFC-OSS-11-reporting.md): enabled, delivery not confirmed | Owner |
+| License and notices | Partial | [OSS-15](RFC-OSS-15-licensing.md): generated and checked, legal review pending | Owner |
+| Signing | Partial | [REL-05](RFC-REL-05-signing.md): rehearsed with disposable keys | Key owner |
+| Hosted checks | Pending | [REL-12](RFC-REL-12-ci.md): no workflow has run in the public repository | Owner |
+| Bun, Linux x64 GNU | Passed | [OSS-04](RFC-OSS-04-bun-node.md) | |
+| Node.js, Linux x64 GNU | Passed | [OSS-04](RFC-OSS-04-bun-node.md) | |
+| Bun and Node.js, five other targets | Pending | [REL-03](RFC-REL-03-builders.md), [REL-08](RFC-REL-08-consumer-tests.md) | Release owner |
+| Durable restart from a clean consumer | Pending | Host tests pass on PostgreSQL. No packaged consumer ran it | |
+| Offline project with a provider | Pending | [REL-09](RFC-REL-09-offline.md) | |
+| Promotion order and recovery | Partial | [REL-07](RFC-REL-07-promotion.md): order and npm reconciliation tested | |
+| Registry renewal | Partial | [REL-06](RFC-REL-06-registry-renewal.md): tested with a controlled clock | Key owner |
+| Repository description and front page | Pending | [OSS-01](RFC-OSS-01-landing.md), [OSS-02](RFC-OSS-02-discovery.md) | Owner |
+| npm account and publisher | Blocked | [REL-15](RFC-REL-15-npm-identity.md) | Owner |
+| Cargo channel | Out of scope | [OSS-19](RFC-OSS-19-cargo.md): deferred for 0.1.0 | |
+
+### Rehearsed failures
+
+An expired index, a missing file, expired evidence, different public bytes, and an interruption after one
+upload have tests. They stop the release or keep it resumable. A skipped target cannot appear as complete,
+because the plan compares every expected file. No rehearsal of the complete launch ran.
+
+### Order to unblock
+
+1. The owner decides on the declarations for the existing commits, names the exposure reviewer, and enables
+   the protection rules.
+2. A pull request from `dev` to `main` starts the hosted checks for the first time.
+3. The owner freezes the candidate and builds the six targets. Every row is then checked again.

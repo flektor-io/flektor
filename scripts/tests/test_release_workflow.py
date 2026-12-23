@@ -817,6 +817,18 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("deploy-plugin-registry", finalize["needs"])
         self.assertEqual(jobs["sign-release-artifacts"]["environment"], "release-signing")
 
+    def test_consumer_installs_keep_the_native_parts_of_dependencies(self) -> None:
+        # Koffi delivers its native library as an optional package of its own.
+        for path in (
+            ".github/workflows/release.yml",
+            "docs/releasing/0.1.0-manual-runbook.md",
+            "examples/deployment/typescript-service/Dockerfile",
+        ):
+            with self.subTest(path):
+                text = (REPOSITORY_ROOT / path).read_text(encoding="utf-8")
+                self.assertIn("npm install", text)
+                self.assertNotIn("--omit=optional", text)
+
     def test_nothing_is_public_before_the_signed_set_is_complete(self) -> None:
         jobs = yaml.safe_load(
             (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")

@@ -1385,6 +1385,27 @@ pub enum OperationError {
 }
 
 impl OperationError {
+    pub(crate) fn io(path: &PathPath, source: IoError) -> Self {
+        Self::Io {
+            path: path.to_path_buf(),
+            source,
+        }
+    }
+
+    pub(crate) fn checks_failed(code: &str, message: &str) -> Self {
+        Self::PluginChecks {
+            report: json!({"valid": false, "code": code, "message": message}),
+        }
+    }
+
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
+    pub(crate) fn package_invalid(error: impl ToString) -> Self {
+        Self::checks_failed("PACKAGE_INVALID", &error.to_string())
+    }
+
     pub fn exit_code(&self) -> CliExitCode {
         match self {
             Self::Usage(_)

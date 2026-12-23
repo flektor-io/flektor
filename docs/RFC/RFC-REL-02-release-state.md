@@ -1,6 +1,6 @@
 # RFC REL-02 · Freeze inputs and resume interrupted work
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,29 @@ Reject an unrelated successful run and an expired artifact. Inject a crash after
 ## Failure and recovery
 
 Quarantine unreadable state and reconstruct it from verified receipts and local artifacts. If identity cannot be proved, start a fresh candidate and reconcile any existing public versions before authorizing a write.
+
+## Implementation record (December 2026)
+
+[RELEASE-02](RFC-RELEASE-02-release-orchestration.md) added
+[`release_state.py`](../../scripts/internal/release_state.py). This review compared it with the criteria here
+and added the missing tests. The tool did not need a change.
+
+| Criterion | Evidence |
+| --- | --- |
+| Crash after a write and before the journal commit | `test_a_crash_before_the_journal_commit_keeps_the_previous_state` |
+| Moved checkout | `test_a_moved_checkout_and_candidate_keep_their_identity` |
+| Unknown schema | `test_an_unknown_plan_schema_is_rejected` |
+| Changed byte and removed target | `test_missing_target_and_changed_bytes_are_rejected` |
+| Two coordinators and an edited plan | `test_edited_plan_and_second_coordinator_are_rejected` |
+| Expired evidence | `test_expired_validation_stops_approval_and_new_publications` |
+| Stale tag | `test_freeze_needs_the_tagged_clean_checkout_and_its_own_state` |
+| No repeated upload after an interruption | `test_interrupted_publication_resumes_with_the_same_identity` |
+| Unrelated workflow run | `test_workflow_trust` runs the check of the `PUBLISH` job |
+
+`test_release_state` passed 12 tests on Windows with a local registry.
+
+### Not covered
+
+- The journal has no result file for each builder. [REL-03](RFC-REL-03-builders.md) must first define the transfer.
+- A process that is killed leaves `coordinator.lock`. The operator removes it after a check, as the message says.
+- The second copy of the state directory is an instruction, not a tool.

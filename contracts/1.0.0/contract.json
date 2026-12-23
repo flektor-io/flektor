@@ -8855,6 +8855,30 @@
           {
             "name": "@flektor-io/sdk",
             "ring": "core"
+          },
+          {
+            "name": "@flektor-io/runtime-darwin-arm64",
+            "ring": "core"
+          },
+          {
+            "name": "@flektor-io/runtime-linux-arm64-gnu",
+            "ring": "core"
+          },
+          {
+            "name": "@flektor-io/runtime-linux-arm64-musl",
+            "ring": "core"
+          },
+          {
+            "name": "@flektor-io/runtime-linux-x64-gnu",
+            "ring": "core"
+          },
+          {
+            "name": "@flektor-io/runtime-linux-x64-musl",
+            "ring": "core"
+          },
+          {
+            "name": "@flektor-io/runtime-win32-x64-msvc",
+            "ring": "core"
           }
         ],
         "operatorKinds": [

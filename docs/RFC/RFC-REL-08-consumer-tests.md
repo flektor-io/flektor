@@ -1,6 +1,6 @@
 # RFC REL-08 · Prove a clean personal and enterprise install
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,34 @@ The six-target TypeScript scope requires at least twelve distinct target and run
 ## Failure and recovery
 
 Hold stable promotion for failed required cells. Preserve evidence and reproduce using identical staged bytes. Fix instructions if preparation was undocumented. If binaries change, issue a new candidate and repeat affected checks.
+
+## Implementation record (December 2026)
+
+[OSS-04](RFC-OSS-04-bun-node.md) added isolated consumers that see one interpreter only. This review looked for the
+same coverage in the release procedure.
+
+### Defect found
+
+The release smokes, the manual runbook, and the TypeScript service image installed the SDK with
+`--omit=optional`. The purpose was to skip Flektor runtimes that are not published yet. The option also
+removes the native library of Koffi, which the SDK needs to load the Host. An experiment with npm 11.13 and a
+local registry confirmed both effects:
+
+| Installation | Transitive native package | Unpublished optional packages |
+| --- | --- | --- |
+| With `--omit=optional` | Missing | Skipped |
+| Without the option | Installed | Skipped, exit status 0 |
+
+All six commands now omit the option, and a test keeps it out. The service image removes the Flektor runtime
+package itself after the installation.
+
+### Coverage
+
+| Target | Bun | Node.js |
+| --- | --- | --- |
+| Linux x64 GNU | Passed | Passed |
+| Linux x64 musl, Linux arm64 GNU and musl, macOS arm64, Windows x64 | Pending | Pending |
+
+A missing runtime package gives an error with the remedy on both runtimes. The Host tests cover absent
+consent and a corrupted package. The release workflow does not run a Bun consumer yet, and the changed smokes
+have not run.

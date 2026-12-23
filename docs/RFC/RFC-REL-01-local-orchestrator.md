@@ -1,6 +1,6 @@
 # RFC REL-01 · One release procedure for Actions and local builds
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,31 @@ Compare matching hosted and local plan digests, including Bun and Node.js test r
 ## Failure and recovery
 
 Keep the manual path until every gate maps to equivalent evidence. On failure export a sanitized checklist of completed work for manual recovery. Do not add a second implementation of package validation.
+
+## Implementation record (December 2026)
+
+Initial state: [release stages](../releasing/release-stages.md) already mapped each stage to the manual
+procedure and the workflow. Nothing checked a computer before the first command.
+
+[`release_prepare.py`](../../scripts/internal/release_prepare.py) runs 18 checks and prints each failure with
+its reason, the six targets, and the next command. `--json` gives the same result for a machine. The
+interface of this proposal maps to these commands:
+
+| Proposed | Command |
+| --- | --- |
+| `prepare` | `release_prepare.py --tag <tag>` |
+| `build --local` | The build sections of the manual runbook. They need two computers, so no single command runs them |
+| `verify`, `status`, `resume` | `release_state.py status` and `reconcile-npm` |
+| `publish` | Manual and separate. No tool here can publish |
+
+### Evidence
+
+- `test_release_prepare`: 4 passed. The tests check that each command is read-only, that each problem has its
+  reason, and that each gate names an existing script.
+- A real run on the Windows computer took 3 s. It reported two correct failures: an unclean tree, and a
+  changelog that does not contain the last commits.
+
+### Not covered
+
+- The workflow does not read a frozen plan, so hosted and local plan digests cannot be compared.
+- No beginner followed the procedure, and the operator commands were not counted in a real release.

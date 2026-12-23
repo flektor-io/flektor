@@ -359,6 +359,7 @@ run_script_tests() {
       test_quarterly_dependency_review \
       test_reference_docs \
       test_release_candidate_digests \
+      test_release_prepare \
       test_release_state \
       test_schema_compatibility \
       test_sdk_playground \

@@ -1,6 +1,6 @@
 # RFC REL-03 · Recover six target builds on two computers
 
-**Proposed · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Blocked · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -32,3 +32,22 @@ Require six native build records, six CLI and Host distributions each, six runti
 ## Failure and recovery
 
 Retry a failed target on another approved equivalent builder. Preserve verified siblings. If a claimed platform cannot be tested, block promotion and retain the existing documented matrix.
+
+## Implementation record (December 2026)
+
+Status: blocked. This work had one Windows PC with Docker and no Apple Silicon Mac.
+
+| Builder | State |
+| --- | --- |
+| Windows x64 PC | 16 threads, WSL2, and Docker with 13 GB of memory. The Host, the CLI, and Linux x64 GNU containers build here |
+| Apple Silicon Mac | Not available. macOS, Linux arm64, and their consumer tests cannot start |
+
+[REL-08](RFC-REL-08-consumer-tests.md) lists the consumer results for Linux x64. `release_state.py` already
+binds every imported file to one plan and rejects a changed, missing, or additional file.
+
+### To unblock
+
+1. Run `release_prepare.py` on both computers and record its output.
+2. Build the six targets with sections 2 to 4 of the
+   [manual runbook](../releasing/0.1.0-manual-runbook.md), and record time, memory, and disk.
+3. Import the Windows archives on the Mac and freeze the plan. Then write the import tool from that experience.

@@ -15,6 +15,7 @@ import unittest
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "internal"))
 
@@ -196,6 +197,34 @@ class ReleaseStateTests(unittest.TestCase):
         self._git("tag", "-f", "v0.1.0")
 
         self.assert_rejected("another candidate", self._freeze)
+
+    def test_a_crash_before_the_journal_commit_keeps_the_previous_state(self) -> None:
+        self._freeze()
+        with patch.object(release_state.os, "replace", side_effect=OSError("interrupted")):
+            with self.assertRaises(OSError):
+                self._run("record", "validate", "--evidence", "run 1")
+
+        self.assertIn("validate pending", self._run("status"))
+        self.assertIn("validate done: run 1", self._run("record", "validate", "--evidence", "run 1"))
+
+    def test_a_moved_checkout_and_candidate_keep_their_identity(self) -> None:
+        plan = self._freeze()
+        for name in ("root", "artifacts", "state"):
+            path = getattr(self, name)
+            setattr(self, name, path.rename(path.with_name(f"moved-{path.name}")))
+
+        self.assertEqual(self._freeze(), plan)
+        self.assertIn("prepare  done", self._run("status"))
+
+    def test_an_unknown_plan_schema_is_rejected(self) -> None:
+        self._freeze()
+        path = self.state / "plan.json"
+        plan = json.loads(path.read_text(encoding="utf-8"))
+        plan["candidate"]["schema"] = "flektor.release-plan/v2"
+        plan["digest"] = release_state.canonical_digest(plan["candidate"])
+        path.write_text(json.dumps(plan), encoding="utf-8")
+
+        self.assert_rejected("unknown schema", self._run, "status")
 
     def test_edited_plan_and_second_coordinator_are_rejected(self) -> None:
         self._freeze()

@@ -2,6 +2,11 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "path": "sdk/rust/tests/extension_levels.rs",
+      "count": 1,
+      "reason": "The packaged operator is a separate operating-system process. The test retries the loopback connection until the process listens, under a bounded timeout; Tokio virtual time cannot advance that process."
+    },
+    {
       "path": "apps/playground/tests/telemetry_volume.rs",
       "count": 3,
       "reason": "The telemetry integration matrix polls asynchronous Host delivery and PostgreSQL execution and schedule state; virtual Tokio time cannot advance the database clock or external transactions."
@@ -63,8 +68,8 @@
     },
     {
       "path": "apps/tests/cluster-tests/tests/cluster_harness.rs",
-      "count": 3,
-      "reason": "The capacity drain polls PostgreSQL-backed terminal and claim-release state, and its soak paces real-time load and samples across external services. Tokio virtual time cannot advance those service clocks or provide a valid wall-clock campaign measurement."
+      "count": 6,
+      "reason": "The takeover tests poll effect and execution state in PostgreSQL and in Host processes, and wait for late acknowledgements after a partition. The capacity drain polls PostgreSQL-backed terminal and claim-release state, and its soak paces real-time load and samples across external services. Tokio virtual time cannot advance those service clocks or provide a valid wall-clock campaign measurement."
     },
     {
       "path": "apps/playground/tests/postgres_s3_blob_recovery.rs",

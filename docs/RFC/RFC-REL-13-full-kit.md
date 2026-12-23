@@ -1,6 +1,6 @@
 # RFC REL-13 · Offer an optional full kit for each target
 
-**Proposed · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Blocked · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,15 @@ Recompute compressed and unpacked sizes on all six release builds. Historical to
 ## Failure and recovery
 
 Withdraw the optional kit from recommended downloads if validation fails. Retain standard packages and the project-specific offline path. Do not silently place the full kit in optional runtime dependencies.
+
+## Implementation record (December 2026)
+
+Status: blocked by missing inputs. The kit must reuse the immutable release artifacts, and none exist.
+
+For a selected subset, `flektorctl components prepare --bundle` already exports the lock, the verified packages,
+the index, and the trust ledger. It does not transfer consent. Tests of the package installer cover extraction
+limits, unsafe paths, target identity, and corrupted entries.
+
+The [footprint report](SDK-12-connector-footprint-measurements.md) has sizes for 44 of the packages from an
+earlier commit. They are not sizes of a release. This optional format can wait until the first release: the
+[roadmap](RFC-release-roadmap.md) does not require it for the launch.
