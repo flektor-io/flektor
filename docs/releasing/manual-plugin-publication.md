@@ -23,11 +23,12 @@ Confirm that the version output starts with `OpenSSL 3`; do not continue if it r
 
 The release configuration establishes two destinations. `scripts/internal/publish_plugin_packages.py`
 uses the catalog repository plus `/releases/download/<tag>` for package URLs; the release workflow
-passes that same GitHub Release base URL explicitly. `flektorctl components prepare` now checks the
-latest GitHub Release for `index.json` and `index.json.sig` first. It retains the existing GitHub
-Pages URL as a fallback for the automated release path. This manual procedure puts the signed index
-beside the versioned package assets in the GitHub Release, so it does not require GitHub Actions or
-a Pages deployment.
+passes that same GitHub Release base URL explicitly. `flektorctl components prepare` reads the
+GitHub Pages index first, because renewals update only that copy. It uses `index.json` and
+`index.json.sig` from the latest GitHub Release if the Pages pair is missing, expired, or older than
+the sequence that it already accepted. This manual procedure puts the signed index beside the
+versioned package assets in the GitHub Release, so it does not require GitHub Actions or a Pages
+deployment.
 
 For tag `v0.1.0`, the final URLs are:
 

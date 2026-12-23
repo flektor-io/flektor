@@ -17,7 +17,8 @@ PAGES_INDEX_URL = (
     "https://flektor-io.github.io/flektor/"
     "plugin-registry/first-party/index.json"
 )
-INDEX_URLS = (INDEX_URL, PAGES_INDEX_URL)
+# Renewals update only Pages. The index in a release is a snapshot of its publication day.
+INDEX_URLS = (PAGES_INDEX_URL, INDEX_URL)
 MAX_INDEX_BYTES = 16 * 1024 * 1024
 SIGNATURE_BYTES = 64
 USER_AGENT = "flektor-release-registry-bootstrap/1.0"
@@ -67,20 +68,13 @@ def _fetch(url: str, maximum_bytes: int) -> bytes | None:
     return body
 
 
-def fetch_previous_generation(output_directory: Path) -> bool:
-    """Return True for an existing pair, or False only when both URLs return 404."""
-    index_bytes = None
-    signature_bytes = None
-    for index_url in INDEX_URLS:
-        index_bytes = _fetch(index_url, MAX_INDEX_BYTES)
-        signature_bytes = _fetch(index_url + ".sig", SIGNATURE_BYTES)
-        if index_bytes is None and signature_bytes is None:
-            continue
-        if index_bytes is None or signature_bytes is None:
-            raise RegistryFetchError("public registry index and signature must both exist")
-        break
+def _fetch_generation(index_url: str) -> tuple[int, bytes, bytes] | None:
+    index_bytes = _fetch(index_url, MAX_INDEX_BYTES)
+    signature_bytes = _fetch(index_url + ".sig", SIGNATURE_BYTES)
     if index_bytes is None and signature_bytes is None:
-        return False
+        return None
+    if index_bytes is None or signature_bytes is None:
+        raise RegistryFetchError("public registry index and signature must both exist")
     if not index_bytes or len(signature_bytes) != SIGNATURE_BYTES:
         raise RegistryFetchError("public registry index or Ed25519 signature has an invalid size")
     try:
@@ -96,6 +90,26 @@ def fetch_previous_generation(output_directory: Path) -> bool:
         or index["sequence"] <= 0
     ):
         raise RegistryFetchError("public registry index has an invalid schema, identity, or sequence")
+    return index["sequence"], index_bytes, signature_bytes
+
+
+def fetch_previous_generation(output_directory: Path) -> bool:
+    """Save the newest public pair. Return False only when every URL returns 404.
+
+    A request failure at any URL stops the fetch, because an unread source can hold a newer
+    generation. The caller verifies the signature before it trusts the sequence.
+    """
+    generations = [
+        generation for url in INDEX_URLS if (generation := _fetch_generation(url)) is not None
+    ]
+    if not generations:
+        return False
+    sequence, index_bytes, signature_bytes = max(generations, key=lambda generation: generation[0])
+    if any(
+        other_sequence == sequence and other_bytes != index_bytes
+        for other_sequence, other_bytes, _ in generations
+    ):
+        raise RegistryFetchError("public registry sources disagree about the newest generation")
     if output_directory.exists() and any(output_directory.iterdir()):
         raise RegistryFetchError("previous registry output directory is not empty")
     output_directory.mkdir(parents=True, exist_ok=True)

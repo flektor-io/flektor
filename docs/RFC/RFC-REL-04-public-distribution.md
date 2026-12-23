@@ -1,6 +1,6 @@
 # RFC REL-04 · Distribute public binaries from flektor-io/flektor
 
-**Proposed · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -27,3 +27,45 @@ Use fixtures for a fresh Pages generation with a stale latest release, mixed sig
 ## Failure and recovery
 
 Keep previous signed URLs reachable. Stop publication if free public distribution or redistribution rights are unavailable. Offer local transfer for evaluation and mark public availability pending. A paid CDN or storage account requires a future explicit decision.
+
+## Implementation record
+
+Recorded on 2026-12-23.
+
+### Decisions
+
+- `flektorctl components prepare` reads the Pages pair first and then the pair of the latest release.
+  It goes to the next copy only when a pair is unavailable, expired, or older than the accepted
+  sequence. A bad signature, another registry identity, or different bytes for an accepted sequence
+  stops the command.
+- `fetch_plugin_registry.py`, which prepares the next generation, reads both copies. It uses the higher
+  sequence and stops when one source cannot be read or the two disagree.
+- A pair is one unit: an index without its signature, or the reverse, is an error. Redirects are limited
+  to the approved origins.
+- The locked and offline paths did not change.
+
+### Evidence
+
+| Scenario | Result |
+| --- | --- |
+| Fresh Pages index and an older latest release | The Pages index is used |
+| Pages unavailable or expired | The release index is used if it is current |
+| Signature failure or sequence conflict | The command stops |
+| No published generation: both pairs answer 404 | Reported as a first generation by the fetcher |
+| Partial pair, denied redirect, one unreachable source | The fetcher stops |
+
+- `components` tests in the CLI library: 15 passed on Windows. Clippy passed for the CLI.
+- `test_fetch_plugin_registry`: 9 passed on Windows.
+
+### Public state on 2026-12-23
+
+Anonymous requests to the npm package, the Rust crate, the latest release index, and the Pages index all
+answered 404. Nothing is published, so public read-back could not be verified.
+
+### Pending
+
+- **Asset limit.** GitHub accepts at most 1,000 assets in one release. The current catalog needs 174 for
+  archives and bills of materials. Full coverage of 84 providers on six targets needs 1,008. The
+  [independent provider update](RFC-PLUGIN-02-independent-releases.md#implementation-record) allows
+  releases to be split; the owner must choose the split before the catalog grows.
+- **Publication.** Uploads, signatures, and the anonymous read-back need an authorized launch.

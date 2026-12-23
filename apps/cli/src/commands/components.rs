@@ -26,7 +26,7 @@ use std::time::Duration;
 use tokio::fs::canonicalize as FsCanonicalize;
 use tokio::fs::read as FsRead;
 use tokio::task::spawn_blocking as TaskSpawnBlocking;
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout, timeout_at};
 use url::Url;
 
 use crate::operations::OperationError;
@@ -36,10 +36,12 @@ const MAX_ARCHIVE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_REGISTRY_URLS: usize = 8;
 const MAX_COMPONENTS: usize = 256;
 const MAX_CONCURRENT_DOWNLOADS: usize = 4;
+/// The renewed generation comes first. The index in a release is a snapshot that expires.
 const DEFAULT_INDEX_URLS: [&str; 2] = [
-    "https://github.com/flektor-io/flektor/releases/latest/download/index.json",
     "https://flektor-io.github.io/flektor/plugin-registry/first-party/index.json",
+    "https://github.com/flektor-io/flektor/releases/latest/download/index.json",
 ];
+const INDEX_FETCH_BUDGET: Duration = Duration::from_secs(300);
 
 #[derive(Clone, Debug, Subcommand)]
 pub enum ComponentCommand {
@@ -217,23 +219,14 @@ impl ComponentNetwork {
 
     async fn fetch_index_pair(
         &self,
-        urls: &[String],
+        url: &str,
+        allowed_origins: &BTreeSet<String>,
     ) -> Result<(Vec<u8>, Vec<u8>), OperationError> {
-        let allowed_origins = Self::origins(urls)?;
-        timeout(Duration::from_secs(300), async {
-            for url in urls {
-                let signature_url = format!("{url}.sig");
-                let Ok(bytes) = self.fetch(url, &allowed_origins, MAX_INDEX_BYTES).await else {
-                    continue;
-                };
-                if let Ok(signature) = self.fetch(&signature_url, &allowed_origins, 1024).await {
-                    return Ok((bytes, signature));
-                }
-            }
-            Err(Self::failure())
-        })
-        .await
-        .map_err(|_| Self::failure())?
+        let bytes = self.fetch(url, allowed_origins, MAX_INDEX_BYTES).await?;
+        let signature = self
+            .fetch(&format!("{url}.sig"), allowed_origins, 1024)
+            .await?;
+        Ok((bytes, signature))
     }
 
     async fn fetch_artifact(
@@ -544,35 +537,65 @@ impl ComponentCommands {
             let network = network.clone();
             let cache_root = cache_root.clone();
             async move {
-                let (bytes, signature) = network.fetch_index_pair(&source.index_urls).await?;
-                let accepted_at = chrono::Utc::now();
-                let registry = source.id;
-                let roots = source.roots;
-                Self::blocking(move || {
-                    let cache = ComponentCache::new(&cache_root).map_err(Self::cache_error)?;
-                    let ledger = cache.trust_ledger_path(&registry);
-                    let known_ledger =
-                        ComponentCache::trust_ledger_path_at(Self::default_cache_path(), &registry);
-                    let mut trust = PluginTrustStore::with_sequence_ledger_and_known_revocations(
-                        roots,
-                        ledger,
-                        [known_ledger],
-                    )
-                    .map_err(Self::plugin_error)?;
-                    let verified = trust
-                        .verify_index(&registry, &bytes, &signature)
-                        .map_err(Self::plugin_error)?;
-                    cache
-                        .store_verified_index(&verified, &bytes, accepted_at)
-                        .map_err(Self::cache_error)?;
-                    Ok(verified)
-                })
-                .await
+                let origins = ComponentNetwork::origins(&source.index_urls)?;
+                Self::accept_current_index(&network, source, &origins, &cache_root).await
             }
         }))
         .buffer_unordered(MAX_CONCURRENT_DOWNLOADS)
         .try_collect()
         .await
+    }
+
+    /// Accepts the first source with a current generation.
+    ///
+    /// A source that is unavailable, expired, or older than the accepted sequence is skipped. Any
+    /// other refusal, such as a bad signature or a conflicting generation, stops the search.
+    async fn accept_current_index(
+        network: &ComponentNetwork,
+        source: ComponentRegistrySource,
+        allowed_origins: &BTreeSet<String>,
+        cache_root: &Path,
+    ) -> Result<VerifiedPluginIndex, OperationError> {
+        let deadline = Instant::now() + INDEX_FETCH_BUDGET;
+        let mut refusal = Self::failure();
+        for url in &source.index_urls {
+            let Ok(Ok((bytes, signature))) =
+                timeout_at(deadline, network.fetch_index_pair(url, allowed_origins)).await
+            else {
+                continue;
+            };
+            let accepted_at = chrono::Utc::now();
+            let registry = source.id.clone();
+            let roots = source.roots.clone();
+            let cache_root = cache_root.to_path_buf();
+            let accepted = Self::blocking(move || {
+                let cache = ComponentCache::new(&cache_root).map_err(Self::cache_error)?;
+                let ledger = cache.trust_ledger_path(&registry);
+                let known_ledger =
+                    ComponentCache::trust_ledger_path_at(Self::default_cache_path(), &registry);
+                let mut trust = PluginTrustStore::with_sequence_ledger_and_known_revocations(
+                    roots,
+                    ledger,
+                    [known_ledger],
+                )
+                .map_err(Self::plugin_error)?;
+                let verified = match trust.verify_index(&registry, &bytes, &signature) {
+                    Ok(verified) => verified,
+                    Err(PluginError::Expired | PluginError::Rollback { .. }) => return Ok(None),
+                    Err(error) => return Err(Self::plugin_error(error)),
+                };
+                cache
+                    .store_verified_index(&verified, &bytes, accepted_at)
+                    .map_err(Self::cache_error)?;
+                Ok(Some(verified))
+            })
+            .await?;
+            match accepted {
+                Some(verified) => return Ok(verified),
+                None => refusal = OperationError::ComponentTrust,
+            }
+        }
+        Err(refusal)
     }
 
     fn registries_for_project(project: &ComponentProject) -> BTreeSet<String> {
@@ -1327,6 +1350,7 @@ mod tests {
 
     use super::{
         ComponentArtifactSpec, ComponentCommands, ComponentNetwork, ComponentRegistrySource,
+        DEFAULT_INDEX_URLS,
     };
     use crate::host_error::CliExitCode;
     use crate::operations::{Cli, CliCommand, OperationError};
@@ -1684,6 +1708,156 @@ mod tests {
             }
         });
         Some((format!("http://127.0.0.1:{port}/index.json"), server))
+    }
+
+    /// Serves signed index pairs by origin name: `/<name>/index.json` and its `.sig`.
+    async fn serve_indexes(pairs: Vec<(&'static str, Vec<u8>, Vec<u8>)>) -> Option<String> {
+        let listener = fixture_listener().await?;
+        let port = listener.local_addr().expect("fixture address").port();
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let mut request = [0; 4096];
+                let length = stream.read(&mut request).await.expect("read request");
+                let request = String::from_utf8_lossy(&request[..length]).into_owned();
+                let path = request.split_whitespace().nth(1).unwrap_or_default();
+                let body = pairs.iter().find_map(|(name, index, signature)| {
+                    if path == format!("/{name}/index.json") {
+                        Some(index)
+                    } else if path == format!("/{name}/index.json.sig") {
+                        Some(signature)
+                    } else {
+                        None
+                    }
+                });
+                let (status, body) = match body {
+                    Some(body) => ("200 OK", body.as_slice()),
+                    None => ("404 Not Found", b"missing".as_slice()),
+                };
+                let head = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                stream.write_all(head.as_bytes()).await.expect("write head");
+                stream.write_all(body).await.expect("write body");
+            }
+        });
+        Some(format!("http://127.0.0.1:{port}"))
+    }
+
+    const SELECTION_REGISTRY: &str = "selection-fixture";
+
+    fn signed_index(
+        key: &SignatureEd25519KeyPair,
+        sequence: u64,
+        valid_for: ChronoDuration,
+    ) -> (Vec<u8>, Vec<u8>) {
+        let expires_at = Utc::now() + valid_for;
+        let mut index = PluginIndex::for_registry(
+            SELECTION_REGISTRY,
+            "v1.0.0",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            expires_at - ChronoDuration::days(30),
+            expires_at,
+            Vec::new(),
+        )
+        .expect("valid index");
+        index.sequence = sequence;
+        let bytes = serde_json::to_vec(&index).expect("serialize index");
+        let signature = key.sign(&bytes).as_ref().to_vec();
+        (bytes, signature)
+    }
+
+    #[tokio::test]
+    async fn index_selection_skips_stale_sources_and_stops_on_integrity_failures() {
+        // Arrange
+        let pkcs8 = SignatureEd25519KeyPair::generate_pkcs8(&RandSystemRandom::new())
+            .expect("generated signing key");
+        let key = SignatureEd25519KeyPair::from_pkcs8(pkcs8.as_ref()).expect("signing key");
+        let month = ChronoDuration::days(29);
+        let (current, current_signature) = signed_index(&key, 7, month);
+        let (conflict, conflict_signature) =
+            signed_index(&key, 7, month - ChronoDuration::hours(1));
+        let (older, older_signature) = signed_index(&key, 6, month);
+        let (expired, expired_signature) = signed_index(&key, 5, ChronoDuration::hours(-1));
+        let Some(base) = serve_indexes(vec![
+            ("current", current.clone(), current_signature),
+            ("conflict", conflict, conflict_signature),
+            ("older", older, older_signature),
+            ("expired", expired, expired_signature),
+            ("forged", current, vec![0; 64]),
+        ])
+        .await
+        else {
+            return;
+        };
+        let cache = EnvTempDir().join(format!("flektor-index-selection-{}", ProcessId()));
+        let network = fixture_network();
+        let select = async |names: &[&str]| {
+            let source = ComponentRegistrySource {
+                id: SELECTION_REGISTRY.into(),
+                index_urls: names
+                    .iter()
+                    .map(|name| format!("{base}/{name}/index.json"))
+                    .collect(),
+                roots: vec![TrustRoot {
+                    id: "selection-root".into(),
+                    public_key: key.public_key().as_ref().to_vec(),
+                    status: RootStatus::Active,
+                    not_after: None,
+                }],
+            };
+            ComponentCommands::accept_current_index(
+                &network,
+                source,
+                &BTreeSet::from([base.clone()]),
+                &cache,
+            )
+            .await
+            .map(|verified| verified.index().sequence)
+        };
+
+        // Act
+        let only_expired = select(&["expired"]).await;
+        let after_expired = select(&["missing", "expired", "current"]).await;
+        let only_older = select(&["older"]).await;
+        let after_older = select(&["older", "current"]).await;
+        let after_forged = select(&["forged", "current"]).await;
+        let after_conflict = select(&["conflict", "current"]).await;
+        let only_missing = select(&["missing"]).await;
+        let removed = fs::remove_dir_all(&cache);
+
+        // Assert
+        assert!(matches!(only_expired, Err(OperationError::ComponentTrust)));
+        assert_eq!(after_expired.expect("skip the expired source"), 7);
+        assert!(matches!(only_older, Err(OperationError::ComponentTrust)));
+        assert_eq!(after_older.expect("skip the older source"), 7);
+        assert!(matches!(after_forged, Err(OperationError::ComponentTrust)));
+        assert!(matches!(
+            after_conflict,
+            Err(OperationError::ComponentTrust)
+        ));
+        assert!(matches!(
+            only_missing,
+            Err(OperationError::ComponentInvalid)
+        ));
+        assert!(removed.is_ok());
+    }
+
+    #[test]
+    fn official_index_prefers_the_renewed_generation_over_the_release_snapshot() {
+        // Arrange
+        let hosts = DEFAULT_INDEX_URLS.map(|url| {
+            Url::parse(url)
+                .expect("default index URL")
+                .host_str()
+                .map(str::to_owned)
+        });
+
+        // Act
+        let order = hosts.each_ref().map(Option::as_deref);
+
+        // Assert
+        assert_eq!(order, [Some("flektor-io.github.io"), Some("github.com")]);
     }
 
     #[test]

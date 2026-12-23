@@ -186,8 +186,11 @@ manual connector procedure instead packages CycloneDX SBOMs and a root-certified
 inventory with the signed index pair, catalog, provenance, checksums, and connector packages in one
 GitHub Release. That connector-only inventory binds source provenance and exact files, but does not
 claim the full SDK release workflow's validation-run identity or whole-repository SBOM report.
-`flektorctl` checks the latest release's index first and uses the Pages URL as a fallback for the
-automated workflow. The separate documentation workflow is preview-only and cannot replace the
+`flektorctl` reads the Pages index first and uses the latest release's index if the Pages pair is
+missing, expired, or older than the accepted sequence. An invalid signature, another registry
+identity, or different bytes for an accepted sequence stops the command; it does not try the next
+source. The release job reads both copies, keeps the higher sequence, and stops if they disagree. The
+separate documentation workflow is preview-only and cannot replace the
 production Pages site. The signed index uses the stable registry identity `official`; the URL
 directory remains an implementation path. A failed publication or signature check does not publish
 the new index.

@@ -17,7 +17,7 @@ class FakeResponse:
     def __init__(self, body: bytes, *, status: int = 200, url: str | None = None) -> None:
         self.body = body
         self.status = status
-        self.url = url or fetcher.INDEX_URL
+        self.url = url or fetcher.PAGES_INDEX_URL
 
     def __enter__(self) -> FakeResponse:
         return self
@@ -37,9 +37,7 @@ class FetchPluginRegistryTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix="flektor-registry-fetch-")
         self.addCleanup(self.temporary.cleanup)
         self.output = Path(self.temporary.name) / "registry"
-        self.index = json.dumps(
-            {"schema": "flektor.plugin-index/v1", "registry": "official", "sequence": 4}
-        ).encode()
+        self.index = self._index(4)
         self.signature = b"s" * fetcher.SIGNATURE_BYTES
 
     def test_both_404_responses_are_an_explicit_first_generation(self) -> None:
@@ -52,6 +50,8 @@ class FetchPluginRegistryTests(unittest.TestCase):
             fetcher,
             "urlopen",
             side_effect=[
+                FakeResponse(self.index, url=fetcher.PAGES_INDEX_URL),
+                FakeResponse(self.signature, url=fetcher.PAGES_INDEX_URL + ".sig"),
                 FakeResponse(
                     self.index,
                     url="https://release-assets.githubusercontent.com/index.json",
@@ -66,17 +66,59 @@ class FetchPluginRegistryTests(unittest.TestCase):
         self.assertEqual((self.output / "index.json").read_bytes(), self.index)
         self.assertEqual((self.output / "index.json.sig").read_bytes(), self.signature)
 
-    def test_missing_release_pair_falls_back_to_the_pages_mirror(self) -> None:
+    def test_one_missing_source_uses_the_other_pair(self) -> None:
+        for responses in (
+            [None, None, self.index, self.signature],
+            [self.index, self.signature, None, None],
+        ):
+            with self.subTest(responses=responses), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory) / "registry"
+                with patch.object(fetcher, "_fetch", side_effect=responses) as fetch:
+                    self.assertTrue(fetcher.fetch_previous_generation(output))
+                self.assertEqual((output / "index.json").read_bytes(), self.index)
+                self.assertEqual(
+                    [call.args[0] for call in fetch.call_args_list],
+                    [
+                        fetcher.PAGES_INDEX_URL,
+                        fetcher.PAGES_INDEX_URL + ".sig",
+                        fetcher.INDEX_URL,
+                        fetcher.INDEX_URL + ".sig",
+                    ],
+                )
+
+    def test_newest_sequence_wins_over_a_stale_source(self) -> None:
+        renewed = self._index(5)
+        for responses in (
+            [renewed, b"r" * 64, self.index, self.signature],
+            [self.index, self.signature, renewed, b"r" * 64],
+        ):
+            with self.subTest(first=responses[0]), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory) / "registry"
+                with patch.object(fetcher, "_fetch", side_effect=responses):
+                    self.assertTrue(fetcher.fetch_previous_generation(output))
+                self.assertEqual((output / "index.json").read_bytes(), renewed)
+                self.assertEqual((output / "index.json.sig").read_bytes(), b"r" * 64)
+
+    def test_different_bytes_for_the_newest_sequence_fail_closed(self) -> None:
+        conflicting = self._index(4, release="other")
         with patch.object(
             fetcher,
             "_fetch",
-            side_effect=[None, None, self.index, self.signature],
-        ) as fetch:
-            self.assertTrue(fetcher.fetch_previous_generation(self.output))
-        self.assertEqual(fetch.call_args_list[0].args[0], fetcher.INDEX_URL)
-        self.assertEqual(fetch.call_args_list[1].args[0], fetcher.INDEX_URL + ".sig")
-        self.assertEqual(fetch.call_args_list[2].args[0], fetcher.PAGES_INDEX_URL)
-        self.assertEqual(fetch.call_args_list[3].args[0], fetcher.PAGES_INDEX_URL + ".sig")
+            side_effect=[self.index, self.signature, conflicting, self.signature],
+        ):
+            with self.assertRaisesRegex(fetcher.RegistryFetchError, "disagree"):
+                fetcher.fetch_previous_generation(self.output)
+        self.assertFalse(self.output.exists())
+
+    def test_an_unreachable_source_fails_closed(self) -> None:
+        with patch.object(
+            fetcher,
+            "_fetch",
+            side_effect=[self.index, self.signature, fetcher.RegistryFetchError("failed")],
+        ):
+            with self.assertRaises(fetcher.RegistryFetchError):
+                fetcher.fetch_previous_generation(self.output)
+        self.assertFalse(self.output.exists())
 
     def test_partial_generation_fails_closed(self) -> None:
         with patch.object(
@@ -84,7 +126,7 @@ class FetchPluginRegistryTests(unittest.TestCase):
             "urlopen",
             side_effect=[
                 FakeResponse(self.index),
-                self._http_404(fetcher.INDEX_URL + ".sig"),
+                self._http_404(fetcher.PAGES_INDEX_URL + ".sig"),
             ],
         ):
             with self.assertRaisesRegex(fetcher.RegistryFetchError, "must both exist"):
@@ -111,6 +153,17 @@ class FetchPluginRegistryTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(fetcher.RegistryFetchError, "redirected outside"):
                 fetcher.fetch_previous_generation(self.output)
+
+    @staticmethod
+    def _index(sequence: int, **extra: str) -> bytes:
+        return json.dumps(
+            {
+                "schema": "flektor.plugin-index/v1",
+                "registry": "official",
+                "sequence": sequence,
+                **extra,
+            }
+        ).encode()
 
     @staticmethod
     def _http_404(url: str) -> HTTPError:
