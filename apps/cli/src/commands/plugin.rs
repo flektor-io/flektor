@@ -406,6 +406,107 @@ pub(super) struct SidecarSession {
     health: HealthCheckResponse,
 }
 
+impl SidecarSession {
+    async fn call(
+        supervisor: &PluginProcessSupervisor,
+        plugin_id: &str,
+        endpoint: &str,
+        manifest: &PluginPackageManifest,
+        calls: &[(String, Value)],
+    ) -> Result<Self, OperationError> {
+        let token = supervisor.launch_token(plugin_id).await.ok_or_else(|| {
+            OperationError::Message("plugin host did not expose a launch token".into())
+        })?;
+        let transport = connect_with_retry(endpoint, token.clone()).await?;
+        let nonce = Uuid::new_v4().to_string();
+        supervisor
+            .handshake(
+                plugin_id,
+                &transport,
+                HandshakeRequest {
+                    protocol: PROTOCOL_NAME.into(),
+                    host_version: env!("CARGO_PKG_VERSION").into(),
+                    package_id: manifest.package_id.clone(),
+                    package_version: manifest.version.clone(),
+                    nonce: nonce.clone(),
+                    required_features: vec!["execute".into()],
+                },
+            )
+            .await
+            .map_err(|error| OperationError::Message(error.to_string()))?;
+        let described = supervisor
+            .describe(
+                plugin_id,
+                &transport,
+                DescribeRequest {
+                    package_id: manifest.package_id.clone(),
+                    package_version: manifest.version.clone(),
+                },
+            )
+            .await
+            .map_err(|error| OperationError::Message(error.to_string()))?;
+        supervisor
+            .mark_capabilities_verified(plugin_id)
+            .await
+            .map_err(|error| OperationError::Message(error.to_string()))?;
+        supervisor
+            .mark_ready(plugin_id)
+            .await
+            .map_err(|error| OperationError::Message(error.to_string()))?;
+        let health = supervisor
+            .health(plugin_id, &transport)
+            .await
+            .map_err(|error| OperationError::Message(error.to_string()))?;
+        if !health.ready {
+            return Err(OperationError::Message(format!(
+                "plugin host reported not ready: {}",
+                "<redacted>"
+            )));
+        }
+        let mut responses = Vec::with_capacity(calls.len());
+        for (operator, input) in calls {
+            let response = supervisor
+                .execute(
+                    plugin_id,
+                    &transport,
+                    ExecuteNodeRequest {
+                        execution_id: "flektorctl-plugin-smoke".into(),
+                        invocation_id: Uuid::new_v4().to_string(),
+                        invocation_token: String::new(),
+                        node_id: "plugin-smoke".into(),
+                        extension_id: manifest.package_id.clone(),
+                        extension_version: manifest.version.clone(),
+                        attempt: 1,
+                        deadline_ms: 30_000,
+                        idempotency_key: Uuid::new_v4().to_string(),
+                        hermetic: false,
+                        egress_policy_json: Vec::new(),
+                        resolved_input: serde_json::to_vec(input)
+                            .map_err(|error| OperationError::Message(error.to_string()))?,
+                        extension_state: b"{}".to_vec(),
+                        resume_signal: ResumeSignal::default(),
+                        capabilities: Vec::new(),
+                        redacted_context: b"{}".to_vec(),
+                        secret_handles: Vec::new(),
+                        operator_kind: operator.clone(),
+                        schema_version: 1,
+                        traceparent: String::new(),
+                        tracestate: String::new(),
+                        baggage: String::new(),
+                    },
+                )
+                .await
+                .map_err(|error| OperationError::Message(error.to_string()))?;
+            responses.push(response);
+        }
+        Ok(Self {
+            descriptors_sha256: described.descriptors_sha256,
+            responses,
+            health,
+        })
+    }
+}
+
 /// Starts the sidecar, sends the calls in order, and stops it, also after a failure.
 pub(super) async fn run_sidecar(
     manifest: &PluginPackageManifest,
@@ -446,7 +547,7 @@ pub(super) async fn run_sidecar(
         .start()
         .await
         .map_err(|error| OperationError::Message(error.to_string()))?;
-    let result = call_sidecar(&supervisor, &plugin_id, &endpoint, manifest, calls).await;
+    let result = SidecarSession::call(&supervisor, &plugin_id, &endpoint, manifest, calls).await;
     let stopped = supervisor
         .stop(Duration::from_secs(5))
         .await
@@ -461,105 +562,6 @@ pub(super) async fn run_sidecar(
             stop_error = "<redacted>"
         ))),
     }
-}
-
-async fn call_sidecar(
-    supervisor: &PluginProcessSupervisor,
-    plugin_id: &str,
-    endpoint: &str,
-    manifest: &PluginPackageManifest,
-    calls: &[(String, Value)],
-) -> Result<SidecarSession, OperationError> {
-    let token = supervisor.launch_token(plugin_id).await.ok_or_else(|| {
-        OperationError::Message("plugin host did not expose a launch token".into())
-    })?;
-    let transport = connect_with_retry(endpoint, token.clone()).await?;
-    let nonce = Uuid::new_v4().to_string();
-    supervisor
-        .handshake(
-            plugin_id,
-            &transport,
-            HandshakeRequest {
-                protocol: PROTOCOL_NAME.into(),
-                host_version: env!("CARGO_PKG_VERSION").into(),
-                package_id: manifest.package_id.clone(),
-                package_version: manifest.version.clone(),
-                nonce: nonce.clone(),
-                required_features: vec!["execute".into()],
-            },
-        )
-        .await
-        .map_err(|error| OperationError::Message(error.to_string()))?;
-    let described = supervisor
-        .describe(
-            plugin_id,
-            &transport,
-            DescribeRequest {
-                package_id: manifest.package_id.clone(),
-                package_version: manifest.version.clone(),
-            },
-        )
-        .await
-        .map_err(|error| OperationError::Message(error.to_string()))?;
-    supervisor
-        .mark_capabilities_verified(plugin_id)
-        .await
-        .map_err(|error| OperationError::Message(error.to_string()))?;
-    supervisor
-        .mark_ready(plugin_id)
-        .await
-        .map_err(|error| OperationError::Message(error.to_string()))?;
-    let health = supervisor
-        .health(plugin_id, &transport)
-        .await
-        .map_err(|error| OperationError::Message(error.to_string()))?;
-    if !health.ready {
-        return Err(OperationError::Message(format!(
-            "plugin host reported not ready: {}",
-            "<redacted>"
-        )));
-    }
-    let mut responses = Vec::with_capacity(calls.len());
-    for (operator, input) in calls {
-        let response = supervisor
-            .execute(
-                plugin_id,
-                &transport,
-                ExecuteNodeRequest {
-                    execution_id: "flektorctl-plugin-smoke".into(),
-                    invocation_id: Uuid::new_v4().to_string(),
-                    invocation_token: String::new(),
-                    node_id: "plugin-smoke".into(),
-                    extension_id: manifest.package_id.clone(),
-                    extension_version: manifest.version.clone(),
-                    attempt: 1,
-                    deadline_ms: 30_000,
-                    idempotency_key: Uuid::new_v4().to_string(),
-                    hermetic: false,
-                    egress_policy_json: Vec::new(),
-                    resolved_input: serde_json::to_vec(input)
-                        .map_err(|error| OperationError::Message(error.to_string()))?,
-                    extension_state: b"{}".to_vec(),
-                    resume_signal: ResumeSignal::default(),
-                    capabilities: Vec::new(),
-                    redacted_context: b"{}".to_vec(),
-                    secret_handles: Vec::new(),
-                    operator_kind: operator.clone(),
-                    schema_version: 1,
-                    traceparent: String::new(),
-                    tracestate: String::new(),
-                    baggage: String::new(),
-                },
-            )
-            .await
-            .map_err(|error| OperationError::Message(error.to_string()))?;
-        responses.push(response);
-    }
-    Ok(SidecarSession {
-        descriptors_sha256: described.descriptors_sha256,
-        responses,
-        health,
-    })
 }
 
 async fn connect_with_retry(

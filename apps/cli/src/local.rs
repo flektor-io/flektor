@@ -98,20 +98,6 @@ fn worker_concurrency_from_env() -> Result<Option<usize>, Box<dyn Error + Send +
     }
 }
 
-#[cfg(unix)]
-async fn shutdown_signal() -> IoResult<()> {
-    let mut terminate = signal(SignalKind::terminate())?;
-    tokio::select! {
-        result = SignalCtrlC() => result,
-        _ = terminate.recv() => Ok(()),
-    }
-}
-
-#[cfg(not(unix))]
-async fn shutdown_signal() -> IoResult<()> {
-    SignalCtrlC().await
-}
-
 enum LocalHostExit {
     Command(IoResult<()>),
     Grpc(IoResult<()>),
@@ -123,6 +109,23 @@ pub struct LocalHostProcess {
     endpoint: String,
     http_endpoint: String,
     token: String,
+}
+
+impl LocalHostExit {
+    /// Resolves when the operator stops the process.
+    #[cfg(unix)]
+    async fn shutdown_signal() -> IoResult<()> {
+        let mut terminate = signal(SignalKind::terminate())?;
+        tokio::select! {
+            result = SignalCtrlC() => result,
+            _ = terminate.recv() => Ok(()),
+        }
+    }
+
+    #[cfg(not(unix))]
+    async fn shutdown_signal() -> IoResult<()> {
+        SignalCtrlC().await
+    }
 }
 
 impl LocalHostProcess {
@@ -227,7 +230,7 @@ impl LocalHostProcess {
     }
 
     pub async fn wait_until_interrupted(self) -> Result<(), OperationError> {
-        shutdown_signal().await.map_err(|_error| {
+        LocalHostExit::shutdown_signal().await.map_err(|_error| {
             OperationError::Message(format!(
                 "could not wait for shutdown signal: {error}",
                 error = "<redacted>"
