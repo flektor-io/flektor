@@ -80,6 +80,12 @@ because they change the installed schema and public types.
 
 STORAGE-02 and STORAGE-03 ship together. STORAGE-04 can follow the first release.
 
+## Final measurement
+
+[PERF-28 · Measure the maximum throughput of every execution mode](RFC-PERF-28-maximum-throughput-baseline.md)
+runs last, after every RFC that changes shipped runtime code is closed or excluded in writing. It is a
+baseline: it changes no product code and does not block the public launch.
+
 ## Independent starting assignments
 
 | Session | Initial result | Files to coordinate |

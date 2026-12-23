@@ -38,6 +38,12 @@ companion RFCs.
 | [26 · Avoid redundant runtime event ownership and enrichment](RFC-PERF-26-event-ownership.md) | Next | Copies and loads per event | Independent telemetry path |
 | [27 · Reduce intermediate JSON trees at PostgreSQL boundaries](RFC-PERF-27-postgres-json.md) | First | Intermediate allocation bytes | One binding at a time, before 17 |
 
+## Final throughput baseline
+
+[PERF-28](RFC-PERF-28-maximum-throughput-baseline.md) is proposed and is not part of this
+implemented round. It measures the maximum request rate of every execution mode after all other
+changes are closed. It records possible improvements without implementing them.
+
 ## Common experiment protocol
 
 Use [the public Host benchmark](../../apps/benchmarks/benches/host_public_benchmark.rs)
