@@ -305,6 +305,7 @@ run_script_tests() {
       test_package_cli \
       test_sign_release_artifacts \
       test_publish_plugin_packages \
+      test_plugin_independent_release \
       test_first_release_scope \
       test_contract_bundle \
       test_capacity_duration \
