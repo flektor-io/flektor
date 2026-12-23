@@ -1,0 +1,109 @@
+apiVersion: "1.0.0"
+workflow:
+  id: "order-fulfillment"
+  entry: ["price"]
+
+nodes:
+  # The total comes from the items, so nobody can send a wrong one.
+  - id: "price"
+    operation: "core.mapping"
+    input:
+      total:
+        $sumBy:
+          from: "@event.items"
+          select: { $mul: ["@item.quantity", "@item.price"] }
+
+  - id: "reserve_stock"
+    operation: "APP.INVENTORY:RESERVE"
+    input: { orderId: "@event.orderId", items: "@event.items" }
+    compensateWith: "release_stock"
+
+  - id: "score_risk"
+    operation: "APP.RISK:SCORE"
+    input: { customer: "@event.customer", total: "@node.price.output.total" }
+
+  - id: "decide"
+    operation: "core.mapping"
+    input:
+      needsReview:
+        $any:
+          - { $gte: ["@node.price.output.total", 1000] }
+          - { $gte: ["@node.score_risk.output.score", 70] }
+
+  # A person decides about expensive or suspicious orders.
+  - id: "review"
+    operation: "core.wait_event"
+    input:
+      eventName: "order.reviewed"
+      correlationKey: "@event.orderId"
+      timeoutMs: 86400000
+
+  # A rejection fails this step, and the reserved stock is released.
+  - id: "check_review"
+    operation: "core.assert"
+    input:
+      condition: { $eq: ["@node.review.output.event.approved", true] }
+
+  - id: "charge"
+    operation: "APP.PAYMENT:CHARGE"
+    input: { customer: "@event.customer", total: "@node.price.output.total" }
+    compensateWith: "refund"
+    acknowledgeDuplicateEffects: true
+    retries:
+      maxAttempts: 4
+      backoffMs: 500
+      backoffMultiplier: 2
+      maxBackoffMs: 10000
+      onMaxAttempts: "fail"
+
+  - id: "ship"
+    operation: "APP.SHIPPING:CREATE"
+    input:
+      orderId: "@event.orderId"
+      reservation: "@node.reserve_stock.output.reservation"
+
+  - id: "finish"
+    operation: "core.end"
+    input:
+      orderId: "@event.orderId"
+      total: "@node.price.output.total"
+      receipt: "@node.charge.output.receipt"
+      tracking: "@node.ship.output.tracking"
+
+  - id: "refund"
+    operation: "APP.PAYMENT:REFUND"
+    input: { receipt: "@node.charge.output.receipt" }
+
+  - id: "release_stock"
+    operation: "APP.INVENTORY:RELEASE"
+    input: { reservation: "@node.reserve_stock.output.reservation" }
+
+edges:
+  - from: "price"
+    to: { all: ["reserve_stock", "score_risk"] }
+  - from: { all: ["reserve_stock", "score_risk"] }
+    to: "decide"
+  - from: "decide"
+    to: "review"
+    when: { $eq: ["@node.decide.output.needsReview", true] }
+  - from: "decide"
+    to: "charge"
+    when: { $eq: ["@node.decide.output.needsReview", false] }
+  - from: "review"
+    to: "check_review"
+  - from: "check_review"
+    to: "charge"
+  - from: "charge"
+    to: "ship"
+  - from: "ship"
+    to: "finish"
+
+eventCatalog:
+  revision: "1"
+  events:
+    order.reviewed:
+      name: "order.reviewed"
+      schema:
+        type: "object"
+        required: ["approved"]
+        properties: { approved: { type: "boolean" } }

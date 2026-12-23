@@ -200,6 +200,12 @@ required-features = ["code", "protocol", "postgres", "testing"]
 
 
 [[test]]
+name = "order_fulfillment_example"
+path = "tests/order_fulfillment_example.rs"
+required-features = ["testing"]
+
+
+[[test]]
 name = "kernel_conformance"
 path = "tests/kernel_conformance.rs"
 required-features = ["testing"]

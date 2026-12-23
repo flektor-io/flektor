@@ -14,8 +14,9 @@ Engine test scenarios or private implementation APIs. Cross-layer engine scenari
 `apps/playground`.
 
 This directory contains runnable examples for the published Rust and TypeScript SDKs. Start with the
-[getting-started guides](../docs/getting-started/README.md), then use [message examples](messages/README.md)
-for equivalent Rust and TypeScript payloads, [quickstarts](quickstarts/README.md) for release
+[getting-started guides](../docs/getting-started/README.md), then read the
+[order fulfillment example](order-fulfillment/README.md) and use [message examples](messages/README.md)
+for equivalent Rust and TypeScript payloads, [quickstarts](quickstart/) for release
 verification, and the [TypeScript service container](deployment/typescript-service/README.md) for
 offline runtime staging and Kubernetes deployment.
 
