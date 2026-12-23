@@ -5235,9 +5235,8 @@ async fn unavailable_membership_authority_fails_engine_start_closed() {
     );
 }
 
-#[tokio::test]
-async fn shutdown_waits_for_a_heartbeat_that_already_changed_the_membership_revision() {
-    // Arrange
+/// An engine whose heartbeats are applied at once and answered only when the test allows it.
+fn engine_with_late_heartbeats(owner_id: &str) -> (Engine, Arc<LateHeartbeatMembership>) {
     let queue = VolatileJobQueue::new(1);
     let mut ports = RuntimePorts::default();
     let membership = Arc::new(LateHeartbeatMembership {
@@ -5260,10 +5259,17 @@ async fn shutdown_waits_for_a_heartbeat_that_already_changed_the_membership_revi
         id_gen: None,
         ports,
         claim_lease: Duration::from_secs(30),
-        owner_id: "late-heartbeat".into(),
+        owner_id: owner_id.into(),
         planner: Default::default(),
     })
     .unwrap();
+    (engine, membership)
+}
+
+#[tokio::test]
+async fn shutdown_waits_for_a_heartbeat_that_already_changed_the_membership_revision() {
+    // Arrange
+    let (engine, membership) = engine_with_late_heartbeats("late-heartbeat");
     let context = NodeContext::new();
     engine
         .ensure_membership(&context)
@@ -5334,6 +5340,23 @@ async fn an_idle_host_registers_again_after_its_lease_expired() {
     // Assert
     rejoined.expect("the heartbeat registers the Host again");
     assert!(engine.engine_epoch().expect("second epoch") > first_epoch);
+}
+
+#[tokio::test]
+async fn a_heartbeat_without_an_answer_does_not_stop_the_next_one() {
+    // Arrange
+    let (engine, membership) = engine_with_late_heartbeats("silent-authority");
+    engine
+        .ensure_membership(&NodeContext::new())
+        .await
+        .expect("active membership");
+    membership.applied.notified().await;
+
+    // Act: the first heartbeat never gets its answer.
+    let next = TimeTimeout(Duration::from_secs(8), membership.applied.notified()).await;
+
+    // Assert
+    next.expect("a later heartbeat reaches the authority");
 }
 
 #[tokio::test]

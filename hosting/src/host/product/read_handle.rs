@@ -12,6 +12,7 @@ use crate::contracts::ports::{EngineMembershipState, ExecutionStore, InvocationO
 use crate::core_runtime::execution::Orchestrator;
 #[cfg(any(test, feature = "testing", feature = "protocol"))]
 use crate::core_runtime::internal::VolatileExecutionCleanup;
+use crate::core_runtime::internal::WorkerLifecycle;
 use crate::core_runtime::internal::{
     ControlScope, EngineClusterMembershipStatus, ExecutionControlRequest, PendingExecutionStatus,
     StartOptions,
@@ -295,6 +296,16 @@ impl FlektorRuntimeReadHandle {
                     "host",
                     "Host admission is paused",
                     "resume admission before routing new work to this Host",
+                ));
+            }
+            if worker.handle().lifecycle() == WorkerLifecycle::Failed {
+                readiness.ready = false;
+                readiness.diagnostics.push(ReadinessDiagnostic::error(
+                    HostDiagnosticCode::UnhealthyResource,
+                    "worker",
+                    "worker",
+                    "The worker stopped after an error and processes no jobs",
+                    "restart this Host",
                 ));
             }
             let (membership_configured, membership_state, _) = worker.membership_status().await;

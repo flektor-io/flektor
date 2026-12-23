@@ -16,6 +16,8 @@ mod postgres_blob_refs;
 mod postgres_commit_round_trips;
 #[path = "postgres/postgres_conformance.rs"]
 mod postgres_conformance;
+#[path = "postgres/postgres_dead_connections.rs"]
+mod postgres_dead_connections;
 #[path = "postgres/postgres_definition_transfer.rs"]
 mod postgres_definition_transfer;
 #[path = "postgres/postgres_delivery_view.rs"]

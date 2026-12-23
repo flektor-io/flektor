@@ -370,7 +370,10 @@ traffic. Confirm that work resumes through normal fenced claims; do not replay o
 to clear stale ownership.
 
 **A Host that lost only PostgreSQL.** It becomes not ready. When PostgreSQL returns, the next heartbeat
-registers the Host with a new epoch, and it becomes ready without a restart. Until then its Kafka
+registers the Host with a new epoch, and it becomes ready without a restart. Its worker then receives jobs
+from PostgreSQL again. A job that the Host held when PostgreSQL stopped waits until its lease expires, at
+most 60 seconds. A Host whose worker ended with another error reports `unhealthy_resource` for `worker` and
+needs a restart. Until PostgreSQL returns, its Kafka
 connection stays open, so it remains in the consumer group and keeps its partitions. Jobs in those
 partitions wait, even when another Host is healthy. Readiness does not stop a process. If PostgreSQL does not return soon, stop the isolated
 Host. The others receive its partitions after a clean close, or after the Kafka session timeout (45

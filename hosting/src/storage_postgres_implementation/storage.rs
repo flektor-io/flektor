@@ -19,10 +19,11 @@ use flektor_plugin_sdk::SecretHandleResolver;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use sqlx::{
-    PgConnection, PgPool, Row, ValueRef,
+    Connection, Error as SqlxError, PgConnection, PgPool, Row, ValueRef,
     postgres::{PgConnectOptions, PgPoolOptions, PgRow, PgSslMode, PgValueFormat},
     types::Json,
 };
+use tokio::time::timeout as TimeTimeout;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::storage_postgres_implementation::MigrationReport;
@@ -35,6 +36,8 @@ use crate::storage_postgres_implementation::definition_cache::{
 use crate::storage_postgres_implementation::query_keys::BindKeys;
 use crate::storage_postgres_implementation::{PostgresOptions, PostgresStorageError, TlsMode};
 
+/// How long an idle connection can take to answer before the pool replaces it.
+const CONNECTION_CHECK_TIMEOUT: TimeDuration = TimeDuration::from_secs(1);
 pub(crate) const MAX_OUTBOX_BATCH: usize = 4096;
 pub(crate) const MAX_CONTROL_RECEIPTS_PER_SCOPE: i64 = 4096;
 
@@ -140,6 +143,16 @@ impl PostgresStorage {
             .map(|schema| format!("\"{schema}\""));
         let pool = PgPoolOptions::new()
             .max_connections(options.max_connections)
+            // Replaces the check of sqlx, which waits without a limit for a server that left the network.
+            .test_before_acquire(false)
+            .before_acquire(|connection, _metadata| {
+                Box::pin(async move {
+                    TimeTimeout(CONNECTION_CHECK_TIMEOUT, connection.ping())
+                        .await
+                        .map_err(|_| SqlxError::PoolTimedOut)??;
+                    Ok(true)
+                })
+            })
             .after_connect(move |connection, _metadata| {
                 let statement_timeout_ms = statement_timeout_ms.clone();
                 let lock_timeout_ms = lock_timeout_ms.clone();

@@ -8296,6 +8296,19 @@
       "owner": "engine/runtime/src/engine/lanes.rs"
     },
     {
+      "id": "engine/runtime/src/engine/membership.rs::constant:AUTHORITY_ANSWER_LIMIT:0",
+      "path": "engine/runtime/src/engine/membership.rs",
+      "name": "AUTHORITY_ANSWER_LIMIT",
+      "value": "Duration::from_millis(DEFAULT_ENGINE_LEASE_MS)",
+      "class": "A",
+      "perfType": "T3",
+      "level": "L0",
+      "key": null,
+      "reason": "Bounds one heartbeat or registration; a lease renewed later than its own length is of no use.",
+      "status": "reviewed",
+      "owner": "engine/runtime/src/engine/membership.rs"
+    },
+    {
       "id": "engine/runtime/src/engine/membership.rs::constant:DEFAULT_MEMBERSHIP_SAFETY_MARGIN_PERCENT:0",
       "path": "engine/runtime/src/engine/membership.rs",
       "name": "DEFAULT_MEMBERSHIP_SAFETY_MARGIN_PERCENT",

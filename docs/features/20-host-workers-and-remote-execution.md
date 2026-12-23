@@ -438,8 +438,9 @@ returns `healthy` or `not_ready`; a not-ready message contains only the bounded 
 `admission_paused`, and `maintenance`. The Connect-JSON gateway also serves
 unauthenticated `GET` and `HEAD` `/livez` and `/readyz` probes when enabled. Liveness stays
 successful through draining and fails at
-shutdown; readiness fails before start, while draining, or when an unhealthy resource has no
-profile capability classification.
+shutdown; readiness fails before start, while draining, after the local worker ended with an error, or when
+an unhealthy resource has no profile capability classification. A worker that cannot reach its storage does
+not end: it tries again after `worker.deliveryRetryDelayMs`.
 
 `HostOptions.listener.probeEndpoints` defaults to enabled on loopback and disabled on non-loopback
 listeners. Enabling it remotely is explicit and still requires the listener's non-loopback

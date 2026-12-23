@@ -1,7 +1,8 @@
 use crate::contracts::ports::{
-    DeploymentMutationIdentity, EngineActivation, EngineDrainRequest, EngineHeartbeat, EngineLease,
-    EngineMembershipError, EngineMembershipPort, EngineMembershipQuery, EngineMembershipState,
-    EngineRegistration, EngineTermination, MAX_ENGINE_LIST_LIMIT,
+    DEFAULT_ENGINE_LEASE_MS, DeploymentMutationIdentity, EngineActivation, EngineDrainRequest,
+    EngineHeartbeat, EngineLease, EngineMembershipError, EngineMembershipPort,
+    EngineMembershipQuery, EngineMembershipState, EngineRegistration, EngineTermination,
+    MAX_ENGINE_LIST_LIMIT,
 };
 use crate::engine::wiring::Engine;
 use crate::engine::{CoreError, Duration, NodeContext};
@@ -127,6 +128,10 @@ impl MembershipLease {
         *self.0.write().unwrap_or_else(PoisonError::into_inner) = guard;
     }
 }
+
+/// How long the heartbeat waits for the authority. A connection to a database that left the network can
+/// stay silent for many minutes, and a lease renewed later than its own length is of no use.
+const AUTHORITY_ANSWER_LIMIT: Duration = Duration::from_millis(DEFAULT_ENGINE_LEASE_MS);
 
 /// Membership authority and fencing state owned together by the Engine. The heartbeat task holds a
 /// clone, which shares every counter, lock, and flag.
@@ -453,7 +458,7 @@ impl Engine {
                             break;
                         }
                         let request_started = Instant::now();
-                        let result = port.heartbeat(
+                        let heartbeat = port.heartbeat(
                             &heartbeat_context,
                             EngineHeartbeat {
                                 instance_id: instance_id.clone(),
@@ -461,7 +466,10 @@ impl Engine {
                                 available_capacity: claim_capacity.saturating_sub(in_flight),
                                 in_flight,
                             },
-                        ).await;
+                        );
+                        let result = TimeTimeout(AUTHORITY_ANSWER_LIMIT, heartbeat)
+                            .await
+                            .unwrap_or(Err(EngineMembershipError::Unavailable));
                         match result {
                             Ok(updated) => {
                                 Metrics::engine_heartbeat("succeeded");
@@ -499,7 +507,12 @@ impl Engine {
                                 membership.authority_unavailable.store(unavailable, Ordering::Release);
                                 membership.ready.store(false, Ordering::Release);
                                 if matches!(error, EngineMembershipError::StaleEpoch) {
-                                    membership.rejoin(&heartbeat_context).await;
+                                    // Without an answer the Host stays out until the next heartbeat.
+                                    let _ = TimeTimeout(
+                                        AUTHORITY_ANSWER_LIMIT,
+                                        membership.rejoin(&heartbeat_context),
+                                    )
+                                    .await;
                                 }
                             }
                         }
