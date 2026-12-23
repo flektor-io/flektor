@@ -33,6 +33,7 @@ mod terminal_wakeups;
 mod visibility;
 mod visibility_query;
 mod vqueue;
+mod workflow_registry;
 
 pub use activation::PostgresDurableActivationStore;
 pub use archive::{
