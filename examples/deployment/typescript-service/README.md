@@ -22,7 +22,7 @@ docker buildx build --load \
 
 On a native ARM64 Linux host, use `--platform linux/arm64` and
 `--build-arg FLEKTOR_TARGET_TRIPLE=aarch64-unknown-linux-gnu`. The Dockerfile installs the SDK tarball
-created from this checkout, omits the optional platform package, and runs
+created from this checkout, removes the optional Flektor platform package, and runs
 `npx flektor runtime prepare --profile service --target <triple> --output /opt/flektor/runtime`.
 The CLI verifies the image-build asset against the SDK manifest. The runtime image keeps this
 directory read-only and uses the writable cache only to extract and verify the runtime archive.
