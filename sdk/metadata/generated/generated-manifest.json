@@ -17,7 +17,7 @@
     "proto": "sha256:3bc3df7928b6a7a5d7aba7798511c06dae5a97335b51e82d13a0d5bc67211fec",
     "bundle": "sha256:ed1bb2a1cd83bddc5894e69a416250475df35cdb020e9e6fb2d507c7f15f12aa",
     "bundleSchema": "sha256:ac6a0505fa8b80cceb17682da5e37b07b04ff311d8444628a3b9ba21a6dce7ac",
-    "bundleBaseline": "sha256:04ee8bd6c4689e1d80f768dec6cbf73e04b86e3b51973169c3795deeab9d2205",
+    "bundleBaseline": "sha256:98c6e4432577db762e544290e6842e85359d14d40dbf183b769a9f81ba4ab6ad",
     "neutralFixture": "sha256:d9f9a1bfeedd7d6dceee403c7cc45305ec86e6e935d9c2887a98cde21b18df57",
     "fixtureSchema": "sha256:42b28f6df8a3a13a868d59fb3c8d97dcda105cd8c7743f9ac693e2624257dc13",
     "featureDecisionSnapshotSchema": "sha256:d529694f72469582c99f3909191cc2427c499620c31de3f18567b6f9bee8e577",

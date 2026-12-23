@@ -372,7 +372,7 @@ class ContractBundleTests(unittest.TestCase):
         # Assert
         self.assertFalse(duplicate_identities)
         self.assertEqual(scopes, {"engine", "sdk"})
-        self.assertEqual(len(engine_codes), 212)
+        self.assertEqual(len(engine_codes), 215)
         self.assertTrue(
             {
                 "PLUGIN_SIDECAR_UNTRUSTED_UNSUPPORTED",
