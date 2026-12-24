@@ -34,7 +34,7 @@
     "flektor-connector-s3": 5,
     "flektor-connector-s3-provider": 13,
     "flektor-connector-shell": 2,
-    "flektor-connector-shell-provider": 36,
+    "flektor-connector-shell-provider": 11,
     "flektor-connector-sql": 3,
     "flektor-connector-sql-provider": 10,
     "flektor-connector-ssh": 4,

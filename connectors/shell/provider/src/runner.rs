@@ -636,8 +636,8 @@ impl ShellRunner {
     }
 }
 
-#[cfg(test)]
 #[cfg(unix)]
+#[cfg(test)]
 mod tests {
     use super::{ShellProviderProfile, ShellRunner};
     use flektor_hosting_testkit::RedactionProbe;
