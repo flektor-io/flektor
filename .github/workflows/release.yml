@@ -1687,7 +1687,7 @@ jobs:
         run: |
           set -euo pipefail
           while IFS= read -r tarball; do
-            [[ -n "$tarball" ]] && npm publish "$GITHUB_WORKSPACE/target/release-artifacts/typescript/$tarball" --access public
+            [[ -n "$tarball" ]] && npm publish "$GITHUB_WORKSPACE/target/release-artifacts/typescript/$tarball" --access public --tag candidate
           done <<< '${{ steps.npm-check.outputs.publish_tarballs }}'
 
   prepare-plugin-matrix:

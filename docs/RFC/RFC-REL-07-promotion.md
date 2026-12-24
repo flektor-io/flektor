@@ -49,6 +49,10 @@ purpose. The [runbook](../releasing/1.0-manual-runbook.md) describes the new ord
 
 ### Not covered
 
-- `npm publish` still moves the `latest` tag at once. A candidate tag needs a later `npm dist-tag` step with
-  an interactive credential, because trusted publishing covers only the upload. That is an owner decision.
 - No test interrupts the complete workflow after each stage. No job of this workflow has run.
+
+### Owner decision, 2026-12-24
+
+The workflow and the runbooks publish with the npm tag `candidate`. The owner moves `latest` with
+`npm dist-tag` after the registry checks and a clean install. npm points `latest` at the first version of a
+new package regardless of the tag, so this protects releases after the first one.

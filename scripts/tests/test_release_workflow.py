@@ -580,6 +580,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("bun ", npm_script)
         self.assertNotIn("run build", npm_script)
         self.assertIn("npm publish \"$GITHUB_WORKSPACE/target/release-artifacts/typescript/", npm_script)
+        self.assertIn("--access public --tag candidate", npm_script)
+        self.assertNotIn("dist-tag", npm_script)
         self.assertIn("release_state.py npm-plan", npm_script)
         self.assertNotIn("packages/kernel/package.json", npm_script)
 
