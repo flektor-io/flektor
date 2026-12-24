@@ -85,14 +85,11 @@ const hash = JSON.parse(
 };
 if (!hash.ok || hash.value !== createHash('sha256').update('abc').digest('hex'))
   throw new Error('Generated authoring Wasm SHA-256 differs from Node');
-const { installRustEngineUtilities: installSourceUtilities } = await import(
-  '../packages/types/src/engine.ts'
-);
-const { installRustEngineUtilities: installBuiltUtilities } = await import(
-  '@flektor-io/types'
-);
-if (!installSourceUtilities(wasmModule) || !installBuiltUtilities(wasmModule))
-  throw new Error('Unable to install generated Rust Wasm utilities');
+const sourceEngine = await import('../packages/types/src/engine.ts');
+const builtEngine = await import('@flektor-io/types');
+for (const engine of [sourceEngine, builtEngine])
+  if (!engine.installRustEngineUtilities(wasmModule))
+    throw new Error('Unable to install generated Rust Wasm utilities');
 const { Workflow } = await import('@flektor-io/sdk');
 const { OperationCatalog } = await import('../packages/core/src/testing.ts');
 const { validateDocument } = await import('../packages/core/src/validate.ts');
