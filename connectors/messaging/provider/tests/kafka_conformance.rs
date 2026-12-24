@@ -5,6 +5,9 @@ use std::env::var;
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::io::copy_bidirectional;
+use tokio::net::{TcpListener, TcpStream};
+use tokio::spawn as tokio_spawn;
 use tokio::task::spawn_blocking as TaskSpawnBlocking;
 use tokio::task::yield_now as TaskYieldNow;
 use tokio::time::Instant as TimeInstant;
@@ -41,6 +44,8 @@ use url::Url;
 mod localstack;
 use localstack::start_localstack;
 
+/// Deadline where delivery must succeed; a new broker can take over ten seconds on a loaded runner.
+const DELIVERY_DEADLINE_MS: u64 = 30_000;
 const EFFECT_KEY: &str = "fx:v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const EFFECT_HEADER: &str = "flektor-effect-key";
 const PUBLISH_CAPABILITY: &str = "flektor.messaging.publish.v1";
@@ -75,7 +80,7 @@ fn kafka_provider(
                     "maxConsumeBytes": 65536,
                     "maxInFlight": max_in_flight,
                     "maxInFlightBytes": 262144,
-                    "deliveryTimeoutMs": 10000
+                    "deliveryTimeoutMs": DELIVERY_DEADLINE_MS
                 }
             }
         }),
@@ -197,6 +202,25 @@ impl EgressResolver for LoopbackResolver {
     }
 }
 
+/// Forwards connections to `broker_port` after it closes the first one, as a restarting broker does.
+async fn interrupted_proxy(broker_port: u16) -> u16 {
+    let listener = TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .expect("bind Kafka proxy");
+    let port = listener.local_addr().expect("proxy address").port();
+    tokio_spawn(async move {
+        drop(listener.accept().await);
+        while let Ok((mut client, _)) = listener.accept().await {
+            tokio_spawn(async move {
+                if let Ok(mut broker) = TcpStream::connect(("127.0.0.1", broker_port)).await {
+                    let _ = copy_bidirectional(&mut client, &mut broker).await;
+                }
+            });
+        }
+    });
+    port
+}
+
 #[tokio::test]
 async fn real_kafka_consume_rejects_invalid_sasl_credentials() {
     // Arrange
@@ -236,6 +260,7 @@ async fn real_kafka_consume_rejects_invalid_sasl_credentials() {
         .get_host_port_ipv4(KAFKA_PORT)
         .await
         .expect("mapped Kafka port");
+    let port = interrupted_proxy(port).await;
     let bootstrap = format!("127.0.0.1:{port}");
     let mut policy = EgressPolicy {
         allow_private_networks: true,
@@ -266,7 +291,7 @@ async fn real_kafka_consume_rejects_invalid_sasl_credentials() {
                     "maxConsumeBytes": 65536,
                     "maxInFlight": 1,
                     "maxInFlightBytes": 131072,
-                    "deliveryTimeoutMs": 3000
+                    "deliveryTimeoutMs": 10000
                 }
             }
         }),
@@ -384,7 +409,7 @@ async fn real_kafka_dns_bootstrap_uses_egress_pins_and_verifies_the_original_hos
                     "maxBytes": 65536,
                     "maxInFlight": 4,
                     "maxInFlightBytes": 262144,
-                    "deliveryTimeoutMs": 10000
+                    "deliveryTimeoutMs": DELIVERY_DEADLINE_MS
                 }
             }
         }),
@@ -455,7 +480,7 @@ async fn real_kafka_publish_returns_broker_receipt_and_effect_header() {
                 "maxBytes": 65536,
                 "maxInFlight": 4,
                 "maxInFlightBytes": 262144,
-                "deliveryTimeoutMs": 10000
+                "deliveryTimeoutMs": DELIVERY_DEADLINE_MS
             }
         }
     });
@@ -582,7 +607,7 @@ async fn real_kafka_claim_check_round_trips_through_localstack_s3() {
                     "maxConsumeBytes": 65536,
                     "maxInFlight": 4,
                     "maxInFlightBytes": 262144,
-                    "deliveryTimeoutMs": 10000
+                    "deliveryTimeoutMs": DELIVERY_DEADLINE_MS
                 }
             }
         }),
@@ -813,7 +838,7 @@ async fn real_kafka_rejects_missing_topics_without_auto_creation() {
                     "maxBytes": 65536,
                     "maxInFlight": 2,
                     "maxInFlightBytes": 131072,
-                    "deliveryTimeoutMs": 10000
+                    "deliveryTimeoutMs": DELIVERY_DEADLINE_MS
                 }
             }
         }),
@@ -886,7 +911,7 @@ async fn real_kafka_rejects_payload_larger_than_binding_limit() {
                     "maxBytes": 32,
                     "maxInFlight": 2,
                     "maxInFlightBytes": 64,
-                    "deliveryTimeoutMs": 10000
+                    "deliveryTimeoutMs": DELIVERY_DEADLINE_MS
                 }
             }
         }),
@@ -1026,7 +1051,7 @@ async fn real_kafka_consumes_finite_windows_and_commits_only_after_ack() {
                     "maxConsumeBytes": 65536,
                     "maxInFlight": 1,
                     "maxInFlightBytes": 262144,
-                    "deliveryTimeoutMs": 10000
+                    "deliveryTimeoutMs": DELIVERY_DEADLINE_MS
                 }
             }
         }),
@@ -1371,7 +1396,7 @@ async fn real_kafka_restart_rejects_old_receipts_and_redelivers_without_loss() {
                 "maxConsumeBytes": 65536,
                 "maxInFlight": 4,
                 "maxInFlightBytes": 262144,
-                "deliveryTimeoutMs": 10000
+                "deliveryTimeoutMs": DELIVERY_DEADLINE_MS
             }
         }
     });

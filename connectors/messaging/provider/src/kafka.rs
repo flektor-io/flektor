@@ -825,10 +825,7 @@ impl KafkaMessagingProvider {
         let metadata = match metadata {
             Ok(metadata) => metadata,
             Err(error) => {
-                if let Ok(Err(consumer_error)) =
-                    TimeTimeout(Duration::from_secs(1), consumer.recv()).await
-                    && KafkaMessagingError::is_authentication_failure(&consumer_error)
-                {
+                if Self::reports_authentication_failure(&consumer).await {
                     return Err(KafkaMessagingError::auth());
                 }
                 return Err(KafkaMessagingError::map_connect(&error));
@@ -843,6 +840,20 @@ impl KafkaMessagingProvider {
             .map(|broker| (broker.host().to_owned(), broker.port()))
             .collect::<Vec<_>>();
         Self::authorize_brokers(egress, context, &brokers).await
+    }
+
+    /// Reads the queued client errors, because a lost connection can precede the broker's rejection.
+    async fn reports_authentication_failure(consumer: &KafkaStreamConsumer) -> bool {
+        TimeTimeout(Duration::from_secs(1), async {
+            while let Err(error) = consumer.recv().await {
+                if KafkaMessagingError::is_authentication_failure(&error) {
+                    return true;
+                }
+            }
+            false
+        })
+        .await
+        .unwrap_or(false)
     }
 
     async fn consume_window(&self, value: Value) -> Result<Value, OperatorError> {
