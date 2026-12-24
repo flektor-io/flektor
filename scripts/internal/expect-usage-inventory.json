@@ -532,8 +532,8 @@
       "expect": 1,
       "unwrap": 0
     },
-    "connectors/shell/provider/tests/promotion.rs::create_fifo": {
-      "expect": 2,
+    "connectors/shell/provider/tests/promotion.rs::process_with_argument": {
+      "expect": 1,
       "unwrap": 0
     },
     "connectors/shell/provider/tests/promotion.rs::shell_package": {
