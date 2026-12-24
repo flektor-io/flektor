@@ -354,6 +354,33 @@ class SchemaCompatibilityTests(unittest.TestCase):
             previous, current, identity, path
         )
 
+    def test_an_open_terminal_output_keeps_only_the_previous_http_limits(self) -> None:
+        # Arrange
+        status = {"type": "integer", "minimum": 100, "maximum": 599}
+        headers = {"type": "object", "additionalProperties": {"type": "string"}}
+        previous = {
+            "type": "object",
+            "properties": {"kind": {"type": "string"}, "statusCode": status, "headers": headers},
+            "required": ["kind"],
+            "additionalProperties": False,
+        }
+        current = {
+            "type": "object",
+            "properties": {"kind": {}, "statusCode": {}, "headers": {}},
+            "if": {"properties": {"kind": {"const": "http"}}, "required": ["kind"]},
+            "then": {"properties": {"statusCode": status, "headers": headers}},
+            "additionalProperties": True,
+        }
+        narrowed = copy.deepcopy(current)
+        narrowed["then"]["properties"]["statusCode"]["minimum"] = 200
+        identity = "contracts/1.0.0/schemas/authoring-operations.schema.json"
+        path = "$/$defs/authoringOperationInputs/core.end/schema"
+
+        # Act and assert
+        generate_contract_bundle.validate_schema_compatibility(previous, current, identity, path)
+        with self.assertRaisesRegex(generate_contract_bundle.BundleError, "unproven"):
+            generate_contract_bundle.validate_schema_compatibility(previous, narrowed, identity, path)
+
     def test_adds_additional_properties_restriction_is_rejected(self) -> None:
         previous = {
             "type": "object",

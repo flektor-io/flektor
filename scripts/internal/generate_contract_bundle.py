@@ -1274,6 +1274,10 @@ def validate_schema_compatibility(
         # PublishConfig has always used deny_unknown_fields; this schema only moves that
         # existing rejection from provider invocation to authoring validation.
         previous = {**previous, "additionalProperties": False}
+    if _terminal_output_condition_is_proven(previous, current, label):
+        # The condition repeats the HTTP limits of the previous schema, so it cannot reject an
+        # input that the previous schema accepted. The other keywords are compared as usual.
+        current = {key: value for key, value in current.items() if key not in {"if", "then"}}
     if previous is False:
         return
     if current is True:
@@ -1311,6 +1315,24 @@ def validate_schema_compatibility(
             _schema_keyword_compatible(old_value, None, keyword, identity, path)
             continue
         _schema_keyword_compatible(old_value, new_value, keyword, identity, path)
+
+
+def _terminal_output_condition_is_proven(previous: Any, current: Any, label: str) -> bool:
+    if (
+        label
+        != "contracts/1.0.0/schemas/authoring-operations.schema.json"
+        "#$/$defs/authoringOperationInputs/core.end/schema"
+        or not isinstance(previous, dict)
+        or not isinstance(current, dict)
+    ):
+        return False
+    previous_properties = previous.get("properties", {})
+    return current.get("if") == {
+        "properties": {"kind": {"const": "http"}},
+        "required": ["kind"],
+    } and current.get("then") == {
+        "properties": {name: previous_properties.get(name) for name in ("statusCode", "headers")}
+    }
 
 
 def _is_compatible_dataframe_decimal_schema_addition(

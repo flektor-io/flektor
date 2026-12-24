@@ -698,6 +698,47 @@ fn authoring_profile_default_preserves_legacy_wire_shape() {
 }
 
 #[test]
+fn semantic_validation_accepts_any_terminal_output_and_checks_an_http_response() {
+    // Arrange
+    let errors = |input: Value| {
+        let workflow = Workflow::from_json(
+            &json!({
+                "apiVersion": "1.0.0",
+                "workflow": {"id": "terminal-output", "entry": ["finish"]},
+                "nodes": [{"id": "finish", "operation": "core.end", "input": input}]
+            })
+            .to_string(),
+        )
+        .expect("structurally valid terminal fixture");
+        workflow
+            .validate_semantic_with_profile(None)
+            .diagnostics
+            .into_iter()
+            .filter(|diagnostic| diagnostic.severity == Some(DiagnosticSeverity::Error))
+            .map(|diagnostic| (diagnostic.code, diagnostic.path))
+            .collect::<Vec<_>>()
+    };
+
+    // Act
+    let business_output = errors(json!({"orderId": "@event.orderId", "status": "processed"}));
+    let business_kind = errors(json!({"kind": "gold", "payload": [1, 2]}));
+    let http = errors(json!({"kind": "http", "statusCode": 204}));
+    let invalid_http = errors(json!({"kind": "http", "statusCode": 99}));
+
+    // Assert
+    assert!(business_output.is_empty(), "{business_output:?}");
+    assert!(business_kind.is_empty(), "{business_kind:?}");
+    assert!(http.is_empty(), "{http:?}");
+    assert_eq!(
+        invalid_http,
+        [(
+            "operation_input_mismatch".to_owned(),
+            "nodes[0].input.statusCode".to_owned()
+        )]
+    );
+}
+
+#[test]
 fn host_options_authoring_profile_keeps_only_names_limits_and_selected_origins() {
     let mut options = HostOptions::default();
     options.security.token = Some("host-token-value-sentinel".into());

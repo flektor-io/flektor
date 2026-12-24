@@ -280,20 +280,25 @@ impl OperatorSchemaBuilder {
         }))
     }
 
+    /// The input of a terminal node is its output, so any field is valid. Only an HTTP response has
+    /// fields that the engine checks.
     pub fn end_schema() -> JsonMap {
-        Self::closed_schema(json!({
+        let mut schema = Self::closed_schema(json!({
             "type": "object",
             "properties": {
-                "kind": {"type": "string", "enum": ["http", "event", "data", "none"]},
-                "statusCode": {"type": "integer", "minimum": 100, "maximum": 599},
-                "body": {},
-                "headers": {"type": "object", "additionalProperties": {"type": "string"}},
-                "eventType": {"type": "string", "minLength": 1},
-                "payload": {"type": "object"},
-                "result": {}
+                "kind": {}, "statusCode": {}, "body": {}, "headers": {},
+                "eventType": {}, "payload": {}, "result": {}
             },
-            "required": ["kind"]
-        }))
+            "if": {"properties": {"kind": {"const": "http"}}, "required": ["kind"]},
+            "then": {
+                "properties": {
+                    "statusCode": {"type": "integer", "minimum": 100, "maximum": 599},
+                    "headers": {"type": "object", "additionalProperties": {"type": "string"}}
+                }
+            }
+        }));
+        schema.insert("additionalProperties".into(), Value::Bool(true));
+        schema
     }
 
     pub fn lock_schema() -> JsonMap {
@@ -518,7 +523,7 @@ mod tests {
     use serde_json::{Value, json};
 
     #[test]
-    fn every_builtin_schema_is_closed_and_has_the_expected_shape() {
+    fn configurable_builtin_schemas_are_closed_and_have_the_expected_shape() {
         // Arrange
         let schemas = [
             OperatorSchemaBuilder::workflow_call_schema(),
@@ -527,7 +532,6 @@ mod tests {
             OperatorSchemaBuilder::state_schema(),
             OperatorSchemaBuilder::wait_event_schema(),
             OperatorSchemaBuilder::signal_schema(),
-            OperatorSchemaBuilder::end_schema(),
             OperatorSchemaBuilder::for_each_schema(),
         ];
 
@@ -573,9 +577,9 @@ mod tests {
             schemas[5]["properties"]["onConflict"]["enum"],
             json!(["overwrite", "ignore", "enqueue"])
         );
-        assert!(schemas[7].get("anyOf").is_some());
+        assert!(schemas[6].get("anyOf").is_some());
         assert_eq!(
-            schemas[7]["properties"]["aggregate"]["properties"]["source"]["enum"],
+            schemas[6]["properties"]["aggregate"]["properties"]["source"]["enum"],
             json!(["results", "failed"])
         );
     }

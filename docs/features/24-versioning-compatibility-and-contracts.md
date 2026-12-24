@@ -186,6 +186,11 @@ versioned cache schema digests. This changes the `flektor-cache` package fingerp
 `sha256:0e943a5573be6d897ec46bfd27f8597526ad38dba95b2d528af12d5f7ae0b87d`. Existing local package
 pins and lockfiles must be regenerated; the Host does not accept the old pin as an alias.
 
+Before the first 1.0 publication, the input schema of `core.end` was corrected to accept any terminal
+output, as the engine does. This changes the identity of the `END` operator, whose schema version is now
+3. A development database with executions that started before this change must be recreated, or those
+executions must be re-pinned.
+
 Before the first 1.0 publication, LANG-01 activates the previously accepted but inactive
 `nodes[].policies.cache` behavior. The authoring schema keeps existing string `condition` values and
 widened `key` to deterministic JSON expressions; added policy fields are optional. Existing nodes

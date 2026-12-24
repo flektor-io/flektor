@@ -157,7 +157,7 @@ impl DescriptorBuilder {
 
     fn schema_version(kind: &str) -> i32 {
         match kind {
-            "DELAY" | "HUMAN_TASK" | "PROMISE" | "WAIT_CALLBACK" | "WAIT_EVENT"
+            "DELAY" | "END" | "HUMAN_TASK" | "PROMISE" | "WAIT_CALLBACK" | "WAIT_EVENT"
             | "WORKFLOW_CALL" => 3,
             _ => 2,
         }
