@@ -148,8 +148,8 @@ class GovernanceDocumentationTests(unittest.TestCase):
             for phrase in (
                 "Supported versions",
                 "private vulnerability",
-                "3 business days",
-                "10 business days",
+                "best-effort",
+                "No response time is guaranteed",
                 "Scope",
                 "disclosure",
                 "7 calendar days",

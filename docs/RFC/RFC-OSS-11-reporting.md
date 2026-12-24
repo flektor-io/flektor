@@ -49,3 +49,9 @@ Recorded on 2026-12-23. No report was sent and no setting was changed.
   days, which one person cannot guarantee.
 - **Delivery.** An enabled form does not prove that a notification arrives. Send one harmless report from
   an account that is not a maintainer.
+
+### Owner decision, 2026-12-24
+
+The project contact is `flektorsupport@gmail.com`. The security policy, the code of conduct, and the npm
+package metadata use it. With one maintainer, reports are handled on a best-effort basis, without a
+guaranteed response time and without a backup responder. The delivery check is still pending.

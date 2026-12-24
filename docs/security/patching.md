@@ -4,7 +4,7 @@ The Security maintainer coordinates dependency advisories, assigns a technical o
 results. Repository maintainers designate the person serving in this role; reports should not include credentials, customer
 payloads, or other private data.
 
-The response clock starts when the Security maintainer receives a credible advisory or a confirmed scanner finding.
+These windows are goals of a single maintainer, not guarantees. The response clock starts when the Security maintainer receives a credible advisory or a confirmed scanner finding.
 
 | Severity | Triage | Patch merged |
 | --- | --- | --- |

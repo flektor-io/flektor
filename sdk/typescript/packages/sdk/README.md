@@ -4,7 +4,7 @@ TypeScript SDK for authoring and running Flektor workflows.
 
 ## Security reports
 
-Email vulnerability reports to [dylanbarbona97@gmail.com](mailto:dylanbarbona97@gmail.com) with the
+Email vulnerability reports to [flektorsupport@gmail.com](mailto:flektorsupport@gmail.com) with the
 subject `Flektor security report`. Please do not disclose vulnerability details in a public issue.
 
 The SDK supports `create/local` through `Flektor.create` and `connect/remote` through `Flektor.connect`.

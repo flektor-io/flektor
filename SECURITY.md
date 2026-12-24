@@ -12,14 +12,14 @@ Older releases and development snapshots require an explicit support notice.
 Use [GitHub private vulnerability reporting](https://github.com/flektor-io/flektor/security/advisories/new)
 when the Security tab offers **Report a vulnerability**. If disabled, unavailable or you
 cannot sign in, email the security maintainer directly at
-[dylanbarbona97@gmail.com](mailto:dylanbarbona97@gmail.com) with the subject `Flektor security report`.
+[flektorsupport@gmail.com](mailto:flektorsupport@gmail.com) with the subject `Flektor security report`.
 Do not publish vulnerability details in a public issue, discussion, or pull request.
 
 Include the version or commit, platform, affected component, impact and a minimal
 sanitized reproduction. Omit credentials, customer records, production logs and private payloads.
 If GitHub reporting is unavailable, use the email above even when the repository is public.
 
-The Security maintainer will acknowledge a credible report within 3 business days and provide an initial assessment within 10 business days.
+Flektor has one maintainer, so reports are acknowledged and assessed on a best-effort basis. No response time is guaranteed.
 
 ## Scope
 
@@ -31,7 +31,7 @@ When the environment secret adapter is enabled, it has no per-name allowlist: a 
 
 ## Fix and disclosure
 
-Patch targets follow the [security patching policy](docs/security/patching.md):
+Patch goals follow the [security patching policy](docs/security/patching.md). They are not guarantees:
 
 | Severity | Triage | Patch merged |
 | --- | --- | --- |

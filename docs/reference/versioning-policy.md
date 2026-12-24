@@ -44,13 +44,11 @@ release programme and should be considered by adopters. General questions have n
 response time.
 
 Security reports follow the response expectations and reporting routes in [SECURITY.md](../../SECURITY.md):
-acknowledgment within 3 business days and an initial assessment within 10 business days. The route is
-GitHub private vulnerability reporting when enabled, with the published security email as
-fallback. Before release the maintainer must confirm mailbox monitoring and designate a backup.
-Check GitHub availability from a non-maintainer account. A login redirect or a configured address
-alone cannot prove delivery. Record the date, responder and outcome privately. Use only an
-authorized benign delivery test. If acknowledgment is overdue, the backup responder reviews
-the private queue and assumes coordination without moving the report to a public issue.
+best effort, with no guaranteed response time and no backup responder. The route is GitHub private
+vulnerability reporting when enabled, with the published security email as fallback. Before release the
+maintainer must confirm mailbox monitoring. Check GitHub availability from a non-maintainer account. A login
+redirect or a configured address alone cannot prove delivery. Record the date, responder and outcome
+privately. Use only an authorized benign delivery test.
 
 ## Compatibility baselines
 
