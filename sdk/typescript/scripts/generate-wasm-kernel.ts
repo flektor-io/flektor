@@ -163,23 +163,11 @@ function addWasmPathRemaps(environment: NodeJS.ProcessEnv): void {
     );
     return;
   }
-  if (process.platform === 'win32') {
-    const existing =
-      environment.RUSTFLAGS?.split(/\s+/u).filter((flag) => flag.length > 0) ??
-      [];
-    environment.CARGO_ENCODED_RUSTFLAGS = [...existing, ...flags].join(
-      '\u001f',
-    );
-    delete environment.RUSTFLAGS;
-    return;
-  }
-  const additions = pathMappings.map(
-    ([source, destination]) =>
-      `--remap-path-prefix '${`${source}=${destination}`.replaceAll("'", "'\\''")}'`,
-  );
-  environment.RUSTFLAGS = [environment.RUSTFLAGS?.trim(), ...additions]
-    .filter((value): value is string => value !== undefined && value.length > 0)
-    .join(' ');
+  const existing =
+    environment.RUSTFLAGS?.split(/\s+/u).filter((flag) => flag.length > 0) ??
+    [];
+  environment.CARGO_ENCODED_RUSTFLAGS = [...existing, ...flags].join('\u001f');
+  delete environment.RUSTFLAGS;
 }
 renameSync(optimized, generatedWasmFile);
 renameSync(generatedWasmFile, resolve(output, wasmFile));
