@@ -280,7 +280,7 @@ export type ListSchedulesRequest = {
 };
 
 export type ListSchedulesResponse = {
-  readonly schedules: readonly ScheduleRecord[];
+  readonly schedules?: readonly ScheduleRecord[];
   readonly nextCursor?: string;
 };
 
@@ -299,6 +299,7 @@ export type BackfillScheduleRequest = {
   readonly to: string;
   readonly maxOccurrences: number;
   readonly commandId: string;
+  readonly expectedRevision: string | number;
 };
 
 export type ControlExecutionRef = {

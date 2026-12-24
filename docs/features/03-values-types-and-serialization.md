@@ -170,6 +170,8 @@ clock reads, and random choices belong in operation nodes.
 
 The evaluator remains synchronous. Rust Host and kernel registrations run inline; a managed TypeScript
 Host resolves missing calls in batches through the PortBridge and reevaluates with memoized results.
+A TypeScript Host with PostgreSQL durability does not call application functions, and it rejects a
+workflow that declares one.
 The Wasm kernel invokes synchronous JavaScript callbacks and rejects Promise results. Kernel
 callbacks have no interruptible timeout; applications must keep them pure and fast. Defaults bound
 Host evaluations to 64 calls, 256 KiB for arguments and results, 100 ms per call, and eight

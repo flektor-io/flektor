@@ -34,7 +34,10 @@
       "durability.schema",
       "durability.base",
       "durability.modules",
-      "durability.modules[]"
+      "durability.modules[]",
+      "durability.promiseEscrowKey",
+      "durability.promiseEscrowKey.type",
+      "durability.promiseEscrowKey.ref"
     ],
     "runtime": [
       "runtime",
@@ -437,6 +440,7 @@
   },
   "registryKeys": [
     "durability.connection.ref",
+    "durability.promiseEscrowKey.ref",
     "runtime.host.lanes[].limits.maxTimerMs",
     "runtime.host.lanes[].limits.retainedPayloadBytes",
     "runtime.host.limits.maxTimerMs",
@@ -526,7 +530,10 @@
         "durability.schema",
         "durability.base",
         "durability.modules",
-        "durability.modules[]"
+        "durability.modules[]",
+        "durability.promiseEscrowKey",
+        "durability.promiseEscrowKey.type",
+        "durability.promiseEscrowKey.ref"
       ],
       "runtime": [
         "runtime",

@@ -227,8 +227,12 @@ postgres_modules! {
             "flektor_workflow_schedule_occurrences",
             "flektor_workflow_schedule_occurrence_commands",
             "flektor_workflow_schedule_occurrence_command_items",
+            "flektor_workflow_schedule_audit",
         ],
-        migrations: [1 => "../migrations/schedules/0001_baseline.sql"],
+        migrations: [
+            1 => "../migrations/schedules/0001_baseline.sql",
+            2 => "../migrations/schedules/0002_audit.sql",
+        ],
     }
     /// Resource locks and waiters.
     Locks {
@@ -480,7 +484,7 @@ mod tests {
 
         // Assert
         assert!(mismatches.is_empty(), "{mismatches:?}");
-        assert_eq!(assigned.len(), 74);
+        assert_eq!(assigned.len(), 75);
     }
 
     #[test]
@@ -550,7 +554,7 @@ mod tests {
         // Assert
         assert_eq!(table_count(minimal), 19);
         assert_eq!(table_count(PostgresBase::default().modules()), 29);
-        assert_eq!(table_count(PostgresModuleSet::all()), 74);
+        assert_eq!(table_count(PostgresModuleSet::all()), 75);
         assert!(batch.contains(PostgresModule::Visibility));
         assert!(batch.contains(PostgresModule::Retention));
         assert!(!batch.contains(PostgresModule::Cluster));

@@ -13,6 +13,7 @@ export interface HostDurabilityOptions {
   readonly schema?: string | null;
   readonly base?: HostSchemaSchemaHostDurabilityBase;
   readonly modules?: readonly HostSchemaSchemaHostDurabilityModulesItem[];
+  readonly promiseEscrowKey?: HostSchemaSecretRef;
 }
 
 export type HostSchemaSchemaHostDurabilityBackend = "stateless" | "postgres";

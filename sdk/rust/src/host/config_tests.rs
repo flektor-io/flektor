@@ -421,6 +421,43 @@ fn durability_selects_a_base_and_modules_and_rejects_unknown_names() {
 }
 
 #[test]
+fn the_promises_module_and_its_escrow_key_are_selected_together() {
+    // Arrange
+    let normalize = |modules: Value, key: Option<&str>| {
+        let mut durability = json!({
+            "backend": "postgres",
+            "connection": { "type": "secret_ref", "ref": "env:FLEKTOR_DATABASE_URL" },
+            "modules": modules
+        });
+        if let Some(reference) = key {
+            durability["promiseEscrowKey"] = json!({ "type": "secret_ref", "ref": reference });
+        }
+        HostConfigNormalizer::normalize(
+            HostConfigEnvelope::parse(&json!({ "durability": durability }))
+                .expect("durability envelope"),
+            HostConfigInputs::default(),
+        )
+    };
+
+    // Act
+    let complete = normalize(json!(["promises"]), Some("env:FLEKTOR_PROMISE_KEY"));
+    let without_key = normalize(json!(["promises"]), None);
+    let blank_key = normalize(json!(["promises"]), Some(" "));
+    let unused_key = normalize(json!(["schedules"]), Some("env:FLEKTOR_PROMISE_KEY"));
+
+    // Assert
+    assert!(complete.is_ok());
+    for rejected in [without_key, blank_key, unused_key] {
+        assert!(
+            rejected
+                .expect_err("incomplete promise options")
+                .to_string()
+                .contains("promiseEscrowKey")
+        );
+    }
+}
+
+#[test]
 fn the_options_schema_lists_every_storage_module() {
     // Arrange
     let path = concat!(

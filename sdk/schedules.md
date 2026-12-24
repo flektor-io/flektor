@@ -1,8 +1,10 @@
 # Durable schedules
 
-Schedules are opt-in Host operations. They require a configured durable schedule store and
-dispatcher; a stateless Host reports `SCHEDULES_UNAVAILABLE` for trigger and backfill. The Host is
-the authority for schedule validation, occurrence identity, and dispatch semantics.
+Schedules are opt-in Host operations. Select the PostgreSQL
+[`schedules` module](../hosting/postgres.md#schema-modules) in the durability options and in
+`flektorctl storage migrate postgres --module schedules`. The Host then connects the schedule store and
+runs its dispatcher until it closes. Any other Host reports `SCHEDULES_UNAVAILABLE`. The Host is the
+authority for schedule validation, occurrence identity, and dispatch semantics.
 
 ## Definition
 
@@ -42,8 +44,8 @@ If the resolved target version is disabled, the occurrence is skipped with the s
 ## Operations and limits
 
 The API supports `create`, `get`, `list`, `update`, `pause`, `resume`, `delete`, `trigger`, and
-`backfill`. Mutations use command IDs and typed receipts; revision-aware operations reject stale
-writes. Repeating a trigger ID returns the original receipt and does not advance the recurring
+`backfill`. Mutations use command IDs and typed receipts; update, pause, resume, delete,
+trigger, and backfill also need the current schedule revision and reject a stale one. Repeating a trigger ID returns the original receipt and does not advance the recurring
 schedule.
 
 Backfill covers `(from, to]`, requires a positive occurrence limit, and supports at most 31 days and

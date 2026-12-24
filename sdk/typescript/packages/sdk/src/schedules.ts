@@ -107,7 +107,7 @@ export class Schedules {
         : { status: scheduleStatusNumber(options.status) }),
     });
     return {
-      schedules: response.schedules.map(mapScheduleRecord),
+      schedules: (response.schedules ?? []).map(mapScheduleRecord),
       ...(response.nextCursor ? { nextCursor: response.nextCursor } : {}),
     };
   }
@@ -200,6 +200,7 @@ export class Schedules {
     to: string,
     maxOccurrences: number,
     commandId: string,
+    expectedRevision: string | number,
   ): Promise<ScheduleOccurrencesReceipt> {
     return mapScheduleOccurrencesReceipt(
       await this.runtime.backfillSchedule({
@@ -208,6 +209,7 @@ export class Schedules {
         to,
         maxOccurrences,
         commandId,
+        expectedRevision,
       }),
     );
   }

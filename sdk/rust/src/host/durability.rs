@@ -12,7 +12,8 @@ use crate::plugins::api::SecretHandleResolver;
 use flektor_contracts::domain::error::CoreError;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::{
-    DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, SchedulerAdapter, TimerPort,
+    DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, SCHEDULE_STORE_PORT_NAME,
+    ScheduleStorePort, SchedulerAdapter, SecretRef, TimerPort,
 };
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_contracts::ports::{EngineMembershipConfig, EngineMembershipPort};
@@ -22,13 +23,17 @@ use flektor_host::host::{PersistenceBundle, QueueBundle};
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::storage_postgres_implementation::{
     PostgresDurableActivationStore, PostgresJobQueue, PostgresMembership, PostgresModule,
-    PostgresOptions, PostgresScheduleDispatcher, PostgresScheduler, PostgresStateStore,
-    PostgresStorage, PostgresStorageError, PostgresTimer,
+    PostgresOptions, PostgresScheduleControlStore, PostgresScheduleDispatcher, PostgresScheduler,
+    PostgresStateStore, PostgresStorage, PostgresStorageError, PostgresTimer, PromiseEscrowKey,
 };
+use flektor_runtime::internal::PromiseLimitsConfig;
 
 /// Builds the storage and scheduling adapters selected by Host durability options.
+///
+/// `promises` has the promise limits of the runtime that receives the adapters.
 pub async fn configured_durability_adapters(
     durability: &HostDurabilityOptions,
+    promises: &PromiseLimitsConfig,
     secrets: Option<&dyn SecretHandleResolver>,
 ) -> Result<Option<AdapterBundle>, CoreError> {
     let secrets_directory = if secrets.is_none() {
@@ -38,6 +43,7 @@ pub async fn configured_durability_adapters(
     };
     configured_durability_adapters_with_secrets_directory(
         durability,
+        promises,
         secrets,
         secrets_directory.as_deref(),
     )
@@ -46,6 +52,7 @@ pub async fn configured_durability_adapters(
 
 pub(crate) async fn configured_durability_adapters_with_secrets_directory(
     durability: &HostDurabilityOptions,
+    promises: &PromiseLimitsConfig,
     secrets: Option<&dyn SecretHandleResolver>,
     secrets_directory: Option<&OsStr>,
 ) -> Result<Option<AdapterBundle>, CoreError> {
@@ -56,6 +63,7 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
             schema,
             base,
             modules,
+            promise_escrow_key,
         } => {
             #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
             {
@@ -121,12 +129,28 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                             .map_err(|_| DurabilityComposer::unavailable("engine membership"))?,
                     );
                     let activation: Arc<dyn DurableActivationPort> = Arc::new(
-                        PostgresDurableActivationStore::new(storage)
+                        PostgresDurableActivationStore::new(storage.clone())
                             .map_err(DurabilityComposer::storage_error)?,
                     );
                     adapters = adapters
                         .port("engine_membership", membership)
                         .port(DURABLE_ACTIVATION_PORT_NAME, activation);
+                }
+                if modules.contains(PostgresModule::Promises) {
+                    let key = DurabilityComposer::promise_escrow_key(
+                        promise_escrow_key.as_ref(),
+                        secrets,
+                        secrets_directory,
+                    )
+                    .await?;
+                    adapters = adapters.postgres_promises(storage.clone(), key, promises)?;
+                }
+                if modules.contains(PostgresModule::Schedules) {
+                    let schedules: Arc<dyn ScheduleStorePort> = Arc::new(
+                        PostgresScheduleControlStore::new(storage)
+                            .map_err(DurabilityComposer::storage_error)?,
+                    );
+                    adapters = adapters.port(SCHEDULE_STORE_PORT_NAME, schedules);
                 }
                 Ok(Some(adapters))
             }
@@ -137,6 +161,8 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                     schema,
                     base,
                     modules,
+                    promise_escrow_key,
+                    promises,
                     secrets,
                     secrets_directory,
                 );
@@ -182,6 +208,33 @@ impl DurabilityComposer {
     }
 
     #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+    async fn promise_escrow_key(
+        key: Option<&SecretRef>,
+        secrets: Option<&dyn SecretHandleResolver>,
+        secrets_directory: Option<&OsStr>,
+    ) -> Result<PromiseEscrowKey, CoreError> {
+        let reference = &key
+            .ok_or_else(|| CoreError::InvalidCommand {
+                reason: "the promises module requires durability.promiseEscrowKey".into(),
+            })?
+            .reference;
+        let encoded = match secrets {
+            Some(resolver) => resolver.resolve(reference),
+            None => {
+                let resolver =
+                    DefaultHostSecretResolver::from_reference(reference, secrets_directory)
+                        .await
+                        .map_err(|error| Self::secret_resolution_error(&error))?;
+                resolver.resolve(resolver.handle())
+            }
+        }
+        .map_err(|_| CoreError::Store {
+            reason: "promise escrow key secret is unavailable".into(),
+        })?;
+        PromiseEscrowKey::from_hex(encoded)
+    }
+
+    #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
     fn secret_resolution_error(error: &HostSecretResolutionError) -> CoreError {
         match error {
             HostSecretResolutionError::CapabilityUnavailable { capability } => {
@@ -189,7 +242,7 @@ impl DurabilityComposer {
             }
             #[cfg(all(feature = "secret-file", not(target_arch = "wasm32")))]
             HostSecretResolutionError::SecretUnavailable => CoreError::Store {
-                reason: "PostgreSQL connection secret is unavailable".into(),
+                reason: "durable storage secret is unavailable".into(),
             },
         }
     }

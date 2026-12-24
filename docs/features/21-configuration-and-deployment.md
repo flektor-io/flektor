@@ -165,8 +165,10 @@ retains its `hostConfig` envelope because the loopback Host consumes it on the w
 `engine/runtime/src/runtime_config_registry.rs` through
 `scripts/internal/generate_host_options_schema.py`.
 
-`HostOptions.durability` has `stateless` (default) and `postgres { connection, schema?, base?, modules? }` options.
-An unknown base or module name is a configuration error.
+`HostOptions.durability` has `stateless` (default) and `postgres { connection, schema?, base?, modules?, promiseEscrowKey? }` options.
+An unknown base or module name is a configuration error. `promiseEscrowKey` is a `SecretRef`; it is
+required with the `promises` module and rejected without it. See
+[Schema modules](../../hosting/postgres.md#schema-modules) for the modules that add an SDK feature.
 The removed `sqlite` backend is rejected as an unsupported configuration value. PortBridge
 configuration is exclusive with in-process durability. PostgreSQL accepts a `SecretRef`; startup
 does not apply pending migrations. Rust resolves `env:NAME` through the opt-in `secret-env` feature.
@@ -265,9 +267,10 @@ runtime/storage settings, not public `HostOptions` keys. The embedded ControlSer
 `limits.maxTimerMs` is the Host-wide maximum for workflow timers. It defaults to 24 hours on a
 stateless Host and 365 days on a durable Host; an explicit value may only lower that ceiling.
 `promises.maxTtlMs` uses the same bound so a PostgreSQL promise can support any allowed callback
-wait. Its registry hard maximum and the PostgreSQL provider hard maximum are both 365 days. The
-provider is installed explicitly with `HostBuilder::postgres_promises`; pass the normalized
-`EngineRuntimeConfig.promises` limits when installing it.
+wait. Its registry hard maximum and the PostgreSQL provider hard maximum are both 365 days. An
+SDK Host installs the provider when it selects the `promises` module. A Host that is composed with
+`HostBuilder` installs it with `HostBuilder::postgres_promises` and passes the normalized
+`EngineRuntimeConfig.promises` limits.
 
 When managed `HostOptions` omit `limits.retainedPayloadBytes`, the Host derives it as 25% of its
 effective memory limit, with a 256 MiB minimum. Linux uses cgroup v2 `memory.max`; other platforms,

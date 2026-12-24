@@ -79,9 +79,11 @@ fn declared_tables(modules: PostgresModuleSet) -> BTreeSet<String> {
         .collect()
 }
 
-fn first_versions(modules: impl Iterator<Item = PostgresModule>) -> Vec<ModuleVersion> {
+fn every_version(modules: impl Iterator<Item = PostgresModule>) -> Vec<ModuleVersion> {
     modules
-        .map(|module| ModuleVersion { module, version: 1 })
+        .flat_map(|module| {
+            (1..=module.latest_version()).map(move |version| ModuleVersion { module, version })
+        })
         .collect()
 }
 
@@ -119,7 +121,7 @@ async fn each_base_installs_only_the_tables_of_its_modules() {
     let selections = [
         ("minimal", PostgresBase::Minimal.modules(), 19),
         ("standard", PostgresBase::Standard.modules(), 29),
-        ("complete", PostgresModuleSet::all(), 74),
+        ("complete", PostgresModuleSet::all(), 75),
     ];
 
     for (name, modules, count) in selections {
@@ -134,7 +136,7 @@ async fn each_base_installs_only_the_tables_of_its_modules() {
         assert_eq!(installed, declared_tables(modules), "{name}");
         assert_eq!(installed.len(), count, "{name}");
         assert_eq!(report.previous, []);
-        assert_eq!(report.applied, first_versions(modules.iter()));
+        assert_eq!(report.applied, every_version(modules.iter()));
         assert_eq!(ready.installed, report.current);
         storage.pool().close().await;
     }
@@ -176,7 +178,7 @@ async fn each_module_is_added_to_a_minimal_database_that_keeps_its_data() {
         );
         assert_eq!(
             report.applied,
-            first_versions(selected.iter().filter(|item| !minimal.contains(*item))),
+            every_version(selected.iter().filter(|item| !minimal.contains(*item))),
             "{name}"
         );
         assert_eq!(tables(&after).await, declared_tables(selected), "{name}");
@@ -390,7 +392,7 @@ async fn concurrent_migrations_apply_each_file_once() {
     // Assert
     assert_eq!(
         left.applied.len() + right.applied.len(),
-        PostgresModule::ALL.len()
+        every_version(modules.iter()).len()
     );
     assert_eq!(repeated.applied, []);
     assert_eq!(repeated.previous, repeated.current);
@@ -431,10 +433,10 @@ async fn a_failed_file_leaves_no_table_and_no_record() {
     let mut expected = declared_tables(minimal);
     expected.insert((*last_table).to_owned());
     assert_eq!(left, expected);
-    assert_eq!(resumed.previous, first_versions(minimal.iter()));
+    assert_eq!(resumed.previous, every_version(minimal.iter()));
     assert_eq!(
         resumed.applied,
-        first_versions([PostgresModule::Artifacts].into_iter())
+        every_version([PostgresModule::Artifacts].into_iter())
     );
 }
 

@@ -1,13 +1,14 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 use chrono::{Duration, TimeZone, Utc};
-use flektor_contracts::domain::context::{ExecutionRef, ProductScope};
+use flektor_contracts::domain::context::{ExecutionRef, Principal, PrincipalKind, ProductScope};
 use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::domain::runtime::{AdminCommandId, AdminScope, AdminSelector, AdminState};
 use flektor_contracts::ports::{
-    ScheduleCatchUp, ScheduleMutation, ScheduleOccurrenceCommandKind,
-    ScheduleOccurrenceCommandRequest, ScheduleOccurrenceDisposition, ScheduleOccurrenceOutcome,
-    ScheduleOccurrenceSkipReason, SchedulePageRequest, ScheduleStatus, ScheduleStorePort,
-    ScheduleTarget, ScheduleWriteRequest,
+    AdminAuditEvent, AdminAuditKind, AdminAuditPolicy, AuthorizationPermission, ScheduleCatchUp,
+    ScheduleMutation, ScheduleOccurrenceCommandKind, ScheduleOccurrenceCommandRequest,
+    ScheduleOccurrenceDisposition, ScheduleOccurrenceOutcome, ScheduleOccurrenceSkipReason,
+    SchedulePageRequest, ScheduleStatus, ScheduleStorePort, ScheduleTarget, ScheduleWriteRequest,
 };
 use flektor_host::storage_postgres_implementation::{
     PostgresBase, PostgresModule, PostgresOptions, PostgresScheduleControlStore, PostgresStorage,
@@ -16,6 +17,7 @@ use flektor_host::storage_postgres_implementation::{
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use serde_json::json;
+use sqlx::types::Json;
 use std::env::var as EnvVar;
 use std::process::Command as ProcessCommand;
 use std::time::Duration as StdDuration;
@@ -882,5 +884,57 @@ async fn occurrence_commands_are_idempotent_bounded_and_resumable() {
     ));
     assert!(accepted_after_completion.is_ok());
     assert_eq!(schedule_after_commands.next_run_at, Some(next_run_at));
+    assert_schedule_audit_is_stored_by_scope(&storage, &store, &scope).await;
     drop(container);
+}
+
+async fn assert_schedule_audit_is_stored_by_scope(
+    storage: &PostgresStorage,
+    store: &PostgresScheduleControlStore,
+    scope: &ProductScope,
+) {
+    // Arrange
+    let event = AdminAuditEvent {
+        kind: AdminAuditKind::Requested,
+        scope: AdminScope::tenant(scope.project_id.clone()).expect("audit scope"),
+        command_id: AdminCommandId::new("pause-orders").expect("command id"),
+        actor: Principal {
+            subject: "schedule-test-operator".into(),
+            kind: PrincipalKind::User,
+            on_behalf_of: None,
+        },
+        permission: AuthorizationPermission::ScheduleControl,
+        selector: AdminSelector::Tenant {
+            tenant_id: scope.project_id.clone(),
+        },
+        expected_revision: Some(1),
+        applied_revision: None,
+        state: AdminState::Requested,
+    };
+    let audit = store.audit_port(scope).expect("the store keeps an audit");
+
+    // Act
+    audit
+        .record(event.clone(), AdminAuditPolicy::Required)
+        .await
+        .expect("record the audit event");
+    let stored: Vec<(String, String, String, String, Json<AdminAuditEvent>)> = sqlx::query_as(
+        "SELECT organization_id, project_id, environment, command_id, event_json
+         FROM flektor_workflow_schedule_audit",
+    )
+    .fetch_all(storage.pool())
+    .await
+    .expect("read the audit");
+
+    // Assert
+    assert_eq!(
+        stored,
+        [(
+            scope.organization_id.clone(),
+            scope.project_id.clone(),
+            scope.environment.clone(),
+            "pause-orders".into(),
+            Json(event)
+        )]
+    );
 }

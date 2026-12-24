@@ -50,6 +50,8 @@ To run the Host as a separate process instead of inside an application, see the 
 
 - [ ] Select the same [schema base and modules](../../hosting/postgres.md#schema-modules) for the
   migration and for every Host. Use the `minimal` base only for a single process.
+- [ ] With the `promises` module, keep the promise escrow key in the secret store and give every Host the
+  same one. A Host with another key cannot resume the workflows that wait for a callback.
 - [ ] Configure a secret resolver for the connection reference. Keep the DSN out of command-line
   arguments, logs, and checked-in configuration.
 - [ ] Keep PostgreSQL TLS certificate and hostname verification enabled. `synchronous_commit` is

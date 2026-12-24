@@ -61,8 +61,8 @@ The Code module defines its command journal, invocation identity, and boundary r
 Graph domain. The common runtime dispatches Code batches, persists the journal, and resumes timers,
 state, and child calls with replay and fencing. `Run` commits the boundary's actual result, and
 `CompletePromise` settles by its own reference with idempotent repetition. `CreateAwakeable` uses a
-separate escrow boundary and retains only a durable marker; the test implementation is in-memory,
-so each durable Host must inject an encrypted provider. `Attach` validates an explicit
+separate escrow boundary and retains only a durable marker; the stateless implementation is
+in-memory, and a durable Host needs the PostgreSQL `promises` module, which encrypts the token. `Attach` validates an explicit
 `ExecutionRef` within the same `ProductScope` and returns the reference; `GetOutput` waits for the
 terminal result/error through the common scheduler and replay. Code cancellation is delegated to
 the shared lifecycle and is accepted only as the final command in a batch. See

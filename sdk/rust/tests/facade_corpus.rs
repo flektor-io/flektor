@@ -784,6 +784,7 @@ impl FacadeCorpusRunner {
                         input["to"].as_str().unwrap_or_default(),
                         input["maxOccurrences"].as_u64().unwrap_or_default() as u32,
                         input["backfillCommandId"].as_str().unwrap_or_default(),
+                        input["expectedRevision"].as_u64().unwrap_or_default(),
                     )
                     .await
                     .map_err(|error| error.to_string())?;
@@ -887,6 +888,7 @@ impl FacadeCorpusRunner {
                         input["to"].as_str().unwrap_or_default(),
                         input["maxOccurrences"].as_u64().unwrap_or_default() as u32,
                         input["backfillCommandId"].as_str().unwrap_or_default(),
+                        input["expectedRevision"].as_u64().unwrap_or_default(),
                     )
                     .await
                 {

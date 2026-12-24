@@ -63,7 +63,9 @@ with the field path. `security` accepts only `{}`; `observability` supports `spa
 
 `HostOptions.durability` selects `stateless` (the default) or `postgres` for a local Host. PostgreSQL
 is Flektor 0.1.0's only durable backend. The optional `base` (`standard` or `minimal`) and `modules`
-fields select [schema modules](../../hosting/postgres.md#schema-modules). Run `flektorctl storage migrate postgres` before startup; the
+fields select [schema modules](../../hosting/postgres.md#schema-modules). The `schedules` module enables
+`app.workflows.schedules`. The `promises` module enables durable awakeables and `app.events.promises`,
+and also needs `promiseEscrowKey`. Run `flektorctl storage migrate postgres` before startup; the
 Rust bridge verifies schema version and checksums without applying migrations. PostgreSQL
 connections use a `SecretRef`; the native Host resolves `env:NAME` from the environment and
 `file:NAME` under `FLEKTOR_SECRETS_DIR`, or accepts a configured Rust secret resolver. TypeScript

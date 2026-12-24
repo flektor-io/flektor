@@ -6,13 +6,13 @@ use flektor_contracts::domain::error::CoreError;
 use flektor_contracts::domain::utils::Component;
 use flektor_contracts::durable_types::DEFAULT_MAX_SCHEDULE_BACKFILL;
 use flektor_contracts::ports::{
-    DurableScheduleDispatchPort, MAX_SCHEDULE_ID_BYTES, MAX_SCHEDULE_PAGE_SIZE,
-    ScheduleDispatchLease, ScheduleMutation, ScheduleOccurrenceCommandKind,
-    ScheduleOccurrenceCommandReceipt, ScheduleOccurrenceCommandRequest,
-    ScheduleOccurrenceDisposition, ScheduleOccurrenceOutcome, ScheduleOccurrenceResult,
-    ScheduleOccurrenceSkipReason, SchedulePage, SchedulePageRequest, ScheduleRecord,
-    ScheduleStatus, ScheduleStorePort, ScheduleTarget, ScheduleWriteReceipt, ScheduleWriteRequest,
-    SuccessfulScheduleExecution,
+    AdminAuditEvent, AdminAuditPolicy, AdminAuditPort, DurableScheduleDispatchPort,
+    MAX_SCHEDULE_ID_BYTES, MAX_SCHEDULE_PAGE_SIZE, ScheduleDispatchLease, ScheduleMutation,
+    ScheduleOccurrenceCommandKind, ScheduleOccurrenceCommandReceipt,
+    ScheduleOccurrenceCommandRequest, ScheduleOccurrenceDisposition, ScheduleOccurrenceOutcome,
+    ScheduleOccurrenceResult, ScheduleOccurrenceSkipReason, SchedulePage, SchedulePageRequest,
+    ScheduleRecord, ScheduleStatus, ScheduleStorePort, ScheduleTarget, ScheduleWriteReceipt,
+    ScheduleWriteRequest, SuccessfulScheduleExecution,
 };
 use serde_json::Value;
 use sqlx::postgres::PgRow as PostgresPgRow;
@@ -382,10 +382,47 @@ impl PostgresScheduleControlStore {
     }
 }
 
+/// Appends the audit events of schedule changes in one scope.
+struct PostgresScheduleAudit {
+    storage: PostgresStorage,
+    scope: ProductScope,
+}
+
+#[async_trait::async_trait]
+impl AdminAuditPort for PostgresScheduleAudit {
+    async fn record(
+        &self,
+        event: AdminAuditEvent,
+        _policy: AdminAuditPolicy,
+    ) -> Result<(), CoreError> {
+        event.validate()?;
+        sqlx::query(
+            "INSERT INTO flektor_workflow_schedule_audit
+             (organization_id, project_id, environment, command_id, event_json, occurred_at)
+             VALUES ($1, $2, $3, $4, $5, $6)",
+        )
+        .bind_scope(&self.scope)
+        .bind(event.command_id.as_str())
+        .bind(Json(&event))
+        .bind(Utc::now())
+        .execute(self.storage.pool())
+        .await
+        .map_err(|_| CoreError::AdminAuditUnavailable)?;
+        Ok(())
+    }
+}
+
 #[async_trait::async_trait]
 impl ScheduleStorePort for PostgresScheduleControlStore {
     fn dispatch_port(&self) -> Option<Arc<dyn DurableScheduleDispatchPort>> {
         Some(Arc::new(self.clone()))
+    }
+
+    fn audit_port(&self, scope: &ProductScope) -> Option<Arc<dyn AdminAuditPort>> {
+        Some(Arc::new(PostgresScheduleAudit {
+            storage: self.storage.clone(),
+            scope: scope.clone(),
+        }))
     }
 
     async fn apply_schedule_write(

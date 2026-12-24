@@ -1930,15 +1930,6 @@
         "rust",
         "method",
         "",
-        "pub async fn flektor_sdk::Schedules<'a>::backfill(&self, &str, &str, &str, u32, &str) -> core::result::Result<flektor_sdk::ScheduleOccurrencesReceipt, flektor_sdk::client::FlektorError>",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.Schedules",
-        "surface.rust.api.089350bf33318ce1"
-      ],
-      [
-        "rust",
-        "method",
-        "",
         "pub async fn flektor_sdk::Schedules<'a>::delete(&self, &str, u64, &str) -> core::result::Result<flektor_sdk::ScheduleWriteReceipt, flektor_sdk::client::FlektorError>",
         "api/public-api/flektor-sdk/all-features.txt",
         "integration.rust.Schedules",
@@ -19219,15 +19210,6 @@
         "rust",
         "method",
         "",
-        "pub async fn flektor_sdk::host::native::configured_durability_adapters(&flektor_sdk::host::HostDurabilityOptions, core::option::Option<&dyn flektor_plugin_sdk::api::neutral::invocation::SecretHandleResolver>) -> core::result::Result<core::option::Option<flektor_host::host::builder::adapters::AdapterBundle>, flektor_contracts::domain::error::core::CoreError>",
-        "api/public-api/flektor-sdk/all-features.txt",
-        "integration.rust.host",
-        "surface.rust.api.ab6255a9d416117c"
-      ],
-      [
-        "rust",
-        "method",
-        "",
         "pub async fn flektor_sdk::runtime::RuntimeBuilder::build(self) -> core::result::Result<flektor_host::host::product::FlektorRuntime, flektor_contracts::domain::error::core::CoreError>",
         "api/public-api/flektor-sdk/all-features.txt",
         "integration.rust.runtime",
@@ -25730,6 +25712,33 @@
         "api/public-api/flektor-sdk/all-features.txt",
         "integration.rust.host",
         "surface.rust.api.683a756943ad66ff"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::Schedules<'a>::backfill(&self, &str, &str, &str, u32, &str, u64) -> core::result::Result<flektor_sdk::ScheduleOccurrencesReceipt, flektor_sdk::client::FlektorError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.Schedules",
+        "surface.rust.api.3ac1aaa1c007be4c"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub async fn flektor_sdk::host::native::configured_durability_adapters(&flektor_sdk::host::HostDurabilityOptions, &flektor_runtime::operational_limits_impl::PromiseLimitsConfig, core::option::Option<&dyn flektor_plugin_sdk::api::neutral::invocation::SecretHandleResolver>) -> core::result::Result<core::option::Option<flektor_host::host::builder::adapters::AdapterBundle>, flektor_contracts::domain::error::core::CoreError>",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.34f1207d5156c14c"
+      ],
+      [
+        "rust",
+        "method",
+        "",
+        "pub const fn flektor_sdk::host::HostStorageModule::is_connected(self) -> bool",
+        "api/public-api/flektor-sdk/all-features.txt",
+        "integration.rust.host",
+        "surface.rust.api.804fbcb5f78bb502"
       ],
       [
         "typescript",

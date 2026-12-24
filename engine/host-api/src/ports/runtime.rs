@@ -795,8 +795,8 @@ pub trait DurablePromisePort: Send + Sync {
     ) -> Result<PromiseToken, CoreError>;
 
     /// Records the Worker's acknowledgment after its activation batch has committed. This is
-    /// idempotent; encrypted replay recovery remains available to the owning execution until the
-    /// promise settles or expires.
+    /// idempotent. Encrypted replay recovery remains available to the owning execution after the
+    /// promise settles or expires, because the replay that reads the outcome also reads the token.
     async fn acknowledge_awakeable_delivery(
         &self,
         context: &NodeContext,

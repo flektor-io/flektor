@@ -550,6 +550,7 @@ impl FlektorBuilder {
         if !normalized.durability.is_stateless() {
             let adapters = configured_durability_adapters_with_secrets_directory(
                 &normalized.durability,
+                &normalized.engine_runtime.promises,
                 secret_handle_resolver.as_deref(),
                 environment.secrets_directory.as_deref(),
             )

@@ -772,7 +772,8 @@ impl EmbeddedControlHost {
             state,
             applied_revision,
         } = transition;
-        let Some(audit) = self.schedule_audit.as_ref() else {
+        let store_audit = || self.schedule_store.as_ref()?.audit_port(scope);
+        let Some(audit) = self.schedule_audit.clone().or_else(store_audit) else {
             return if policy == AdminAuditPolicy::Required {
                 Err(Self::schedule_error(CoreError::AdminAuditUnavailable))
             } else {

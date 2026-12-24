@@ -2,7 +2,6 @@
 
 use crate::contracts::durable::{ExecutionCommandPort, InvocationPort};
 use crate::contracts::entity::{EntityCommandOutboxPort, EntityInboxPort};
-use crate::contracts::ports::DURABLE_ACTIVATION_PORT_NAME;
 use crate::contracts::ports::{
     ArtifactStorePort, AssetResolverPort, BatchBufferPort, BlobStorePort, CacheControlPort,
     CacheProvider, CircuitBreakerStore, ConfigProvider, DurableActivationConnectorKey,
@@ -11,11 +10,12 @@ use crate::contracts::ports::{
     ExecutionAuditBegin, ExecutionAuditCompletion, ExecutionAuditError, ExecutionAuditPort,
     ExecutionAuditReceipt, FlowControlStorePort, HumanTaskPort, LockPort, LogSink, MetricsSink,
     PersistenceCapabilities, QueueObservationPort, ResourceLifecycle, RuntimeEventSink,
-    RuntimeEventSource, RuntimePort, RuntimePorts, RuntimeProfilePort, SchedulerAdapter,
-    SchemaResolverPort, SecretProvider, SecretStorePort, SourceBindingRegistryPort, StateStorePort,
-    TOOL_PROVISIONING_PORT_NAME, TimerPort, ToolProvisioningPort, WorkflowCallPort,
-    WorkflowCircuitBreakerStore,
+    RuntimeEventSource, RuntimePort, RuntimePorts, RuntimeProfilePort, ScheduleStoreConnectorKey,
+    ScheduleStorePort, SchedulerAdapter, SchemaResolverPort, SecretProvider, SecretStorePort,
+    SourceBindingRegistryPort, StateStorePort, TOOL_PROVISIONING_PORT_NAME, TimerPort,
+    ToolProvisioningPort, WorkflowCallPort, WorkflowCircuitBreakerStore,
 };
+use crate::contracts::ports::{DURABLE_ACTIVATION_PORT_NAME, SCHEDULE_STORE_PORT_NAME};
 use crate::core_runtime::internal::ExecutionAuditConfig;
 use crate::domain::context::{Clock, NodeContext};
 use crate::domain::error::CoreError;
@@ -471,6 +471,17 @@ impl HostPort for dyn EngineMembershipPort {
 
     fn install(self: Arc<Self>, ports: &mut RuntimePorts) -> Result<(), CoreError> {
         ports.insert_connector::<EngineMembershipConnectorKey>(self);
+        Ok(())
+    }
+}
+
+impl HostPort for dyn ScheduleStorePort {
+    fn wire_name(&self) -> &str {
+        SCHEDULE_STORE_PORT_NAME
+    }
+
+    fn install(self: Arc<Self>, ports: &mut RuntimePorts) -> Result<(), CoreError> {
+        ports.insert_connector::<ScheduleStoreConnectorKey>(self);
         Ok(())
     }
 }

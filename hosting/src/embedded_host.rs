@@ -5,8 +5,8 @@ use crate::contracts::ports::{
     DurableActivationConnectorKey, DurableScheduleDispatchPort, EgressPolicyControlPort,
     ExecutionStore, ExecutionVisibilityQueryConnectorKey, ExecutionVisibilityQueryPort,
     HostAdminCommandsPort, HostAdminStoreConnectorKey, HostAdminStorePort, QuarantineReprocessPort,
-    RequestIdentityVerifier, RevocationList, ScheduleStorePort, ScopeGrant, TerminalWakeId,
-    VerifiedIdentity, WorkerSessionRevocationPort,
+    RequestIdentityVerifier, RevocationList, ScheduleStoreConnectorKey, ScheduleStorePort,
+    ScopeGrant, TerminalWakeId, VerifiedIdentity, WorkerSessionRevocationPort,
 };
 use crate::core_runtime::execution::ShutdownOutcome;
 #[cfg(any(test, feature = "testing"))]
@@ -925,7 +925,7 @@ impl EmbeddedControlHost {
         Arc::get_mut(&mut host)
             .expect("new host must be uniquely owned")
             .node_test_source = Some(Arc::new(source));
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 
@@ -978,7 +978,7 @@ impl EmbeddedControlHost {
             options,
             host_profile,
         )?;
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 
@@ -1023,6 +1023,11 @@ impl EmbeddedControlHost {
             .host()
             .ports()
             .connector::<HostAdminStoreConnectorKey>()
+            .ok();
+        let schedule_store = runtime
+            .host()
+            .ports()
+            .connector::<ScheduleStoreConnectorKey>()
             .ok();
         let worker_broker = worker_broker
             .or_else(|| {
@@ -1091,8 +1096,10 @@ impl EmbeddedControlHost {
             control_identity_verifier: StdRwLock::new(None),
             visibility_identity_verifier: None,
             visibility_rate_limiter: VisibilityQueryRateLimiter::default(),
-            schedule_store: None,
-            schedule_dispatcher: None,
+            schedule_dispatcher: schedule_store
+                .as_ref()
+                .and_then(|store| store.dispatch_port()),
+            schedule_store,
             schedule_dispatch_task: StdMutex::new(None),
             schedule_identity_verifier: None,
             schedule_audit: None,
@@ -1111,6 +1118,28 @@ impl EmbeddedControlHost {
             EmbeddedControlOptions::default(),
             None,
         )
+    }
+
+    /// Starts the background work of the durable stores that this Host has.
+    fn start_background_dispatchers(host: &Arc<Self>) -> Result<(), String> {
+        Self::start_schedule_dispatcher(host)?;
+        Self::start_batch_recovery_dispatcher(host)
+    }
+
+    fn start_schedule_dispatcher(host: &Arc<Self>) -> Result<(), String> {
+        let Some(dispatcher) = host.schedule_dispatcher.clone() else {
+            return Ok(());
+        };
+        let task = schedules::ScheduleDispatcher::spawn(
+            dispatcher,
+            Arc::downgrade(host),
+            host.background_cancel.clone(),
+        )?;
+        *host
+            .schedule_dispatch_task
+            .lock()
+            .map_err(|_| "schedule dispatcher task lock is poisoned".to_owned())? = Some(task);
+        Ok(())
     }
 
     fn start_batch_recovery_dispatcher(host: &Arc<Self>) -> Result<(), String> {
@@ -1139,7 +1168,7 @@ impl EmbeddedControlHost {
         let host_ref = Arc::get_mut(&mut host)
             .ok_or_else(|| "new embedded host must be uniquely owned".to_owned())?;
         host_ref.archive_control = Some(archive_control);
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 
@@ -1155,7 +1184,7 @@ impl EmbeddedControlHost {
             .ok_or_else(|| "new embedded host must be uniquely owned".to_owned())?;
         host_ref.admin_identity_verifier = Some(identity_verifier);
         host_ref.admin_audit = Some(audit);
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 
@@ -1167,29 +1196,17 @@ impl EmbeddedControlHost {
         audit: Option<Arc<dyn AdminAuditPort>>,
     ) -> Result<Arc<Self>, String> {
         let mut host = Self::from_runtime_unstarted(token, runtime)?;
-        let dispatcher = store.dispatch_port();
         {
             let host_ref = Arc::get_mut(&mut host)
                 .ok_or_else(|| "new embedded host must be uniquely owned".to_owned())?;
+            host_ref.schedule_dispatcher = store.dispatch_port();
             host_ref.schedule_store = Some(store);
-            host_ref.schedule_dispatcher.clone_from(&dispatcher);
             host_ref.schedule_identity_verifier = Some(Arc::clone(&identity_verifier));
             host_ref.schedule_audit = audit.as_ref().map(Arc::clone);
             host_ref.admin_identity_verifier = Some(identity_verifier);
             host_ref.admin_audit = audit;
         }
-        if let Some(dispatcher) = dispatcher {
-            let task = schedules::ScheduleDispatcher::spawn(
-                dispatcher,
-                Arc::downgrade(&host),
-                host.background_cancel.clone(),
-            )?;
-            *host
-                .schedule_dispatch_task
-                .lock()
-                .map_err(|_| "schedule dispatcher task lock is poisoned".to_owned())? = Some(task);
-        }
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 
@@ -1202,7 +1219,7 @@ impl EmbeddedControlHost {
         let host_ref = Arc::get_mut(&mut host)
             .ok_or_else(|| "new embedded host must be uniquely owned".to_owned())?;
         host_ref.visibility_query = Some(visibility_query);
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 
@@ -1215,7 +1232,7 @@ impl EmbeddedControlHost {
         let host_ref = Arc::get_mut(&mut host)
             .ok_or_else(|| "new embedded host must be uniquely owned".to_owned())?;
         host_ref.visibility_identity_verifier = Some(identity_verifier);
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 

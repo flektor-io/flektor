@@ -2646,6 +2646,8 @@ pub fn flektor_host::host::AdapterBundle::persistence(self, flektor_host::host::
 pub fn flektor_host::host::AdapterBundle::port<P>(self, impl core::convert::Into<alloc::string::String>, alloc::sync::Arc<P>) -> Self where P: flektor_host::host::HostPort + ?core::marker::Sized
 pub fn flektor_host::host::AdapterBundle::queue(self, flektor_host::host::queue::QueueBundle) -> Self
 pub fn flektor_host::host::AdapterBundle::resource(self, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ResourceLifecycle>) -> Self
+impl flektor_host::host::AdapterBundle
+pub fn flektor_host::host::AdapterBundle::postgres_promises(self, flektor_host::storage_postgres_implementation::PostgresStorage, flektor_host::storage_postgres_implementation::PromiseEscrowKey, &flektor_runtime::operational_limits_impl::PromiseLimitsConfig) -> core::result::Result<Self, flektor_contracts::domain::error::core::CoreError>
 impl core::default::Default for flektor_host::host::AdapterBundle
 pub fn flektor_host::host::AdapterBundle::default() -> flektor_host::host::AdapterBundle
 impl core::marker::Freeze for flektor_host::host::AdapterBundle
@@ -2853,6 +2855,9 @@ pub fn dyn flektor_contracts::ports::runtime::ingress::RuntimeEventSource::wire_
 impl flektor_host::host::HostPort for dyn flektor_contracts::ports::runtime::ingress::SourceBindingRegistryPort
 pub fn dyn flektor_contracts::ports::runtime::ingress::SourceBindingRegistryPort::install(alloc::sync::Arc<Self>, &mut flektor_contracts::ports::runtime::port_set::runtime_ports::RuntimePorts) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
 pub fn dyn flektor_contracts::ports::runtime::ingress::SourceBindingRegistryPort::wire_name(&self) -> &str
+impl flektor_host::host::HostPort for dyn flektor_contracts::ports::schedule::ScheduleStorePort
+pub fn dyn flektor_contracts::ports::schedule::ScheduleStorePort::install(alloc::sync::Arc<Self>, &mut flektor_contracts::ports::runtime::port_set::runtime_ports::RuntimePorts) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+pub fn dyn flektor_contracts::ports::schedule::ScheduleStorePort::wire_name(&self) -> &str
 impl flektor_host::host::HostPort for dyn flektor_contracts::ports::schema::SchemaResolverPort
 pub fn dyn flektor_contracts::ports::schema::SchemaResolverPort::install(alloc::sync::Arc<Self>, &mut flektor_contracts::ports::runtime::port_set::runtime_ports::RuntimePorts) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
 pub fn dyn flektor_contracts::ports::schema::SchemaResolverPort::wire_name(&self) -> &str
@@ -3851,6 +3856,8 @@ pub fn flektor_host::host::AdapterBundle::persistence(self, flektor_host::host::
 pub fn flektor_host::host::AdapterBundle::port<P>(self, impl core::convert::Into<alloc::string::String>, alloc::sync::Arc<P>) -> Self where P: flektor_host::host::HostPort + ?core::marker::Sized
 pub fn flektor_host::host::AdapterBundle::queue(self, flektor_host::host::queue::QueueBundle) -> Self
 pub fn flektor_host::host::AdapterBundle::resource(self, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::ResourceLifecycle>) -> Self
+impl flektor_host::host::AdapterBundle
+pub fn flektor_host::host::AdapterBundle::postgres_promises(self, flektor_host::storage_postgres_implementation::PostgresStorage, flektor_host::storage_postgres_implementation::PromiseEscrowKey, &flektor_runtime::operational_limits_impl::PromiseLimitsConfig) -> core::result::Result<Self, flektor_contracts::domain::error::core::CoreError>
 impl core::default::Default for flektor_host::host::AdapterBundle
 pub fn flektor_host::host::AdapterBundle::default() -> flektor_host::host::AdapterBundle
 impl core::marker::Freeze for flektor_host::host::AdapterBundle
@@ -4686,6 +4693,9 @@ pub fn dyn flektor_contracts::ports::runtime::ingress::RuntimeEventSource::wire_
 impl flektor_host::host::HostPort for dyn flektor_contracts::ports::runtime::ingress::SourceBindingRegistryPort
 pub fn dyn flektor_contracts::ports::runtime::ingress::SourceBindingRegistryPort::install(alloc::sync::Arc<Self>, &mut flektor_contracts::ports::runtime::port_set::runtime_ports::RuntimePorts) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
 pub fn dyn flektor_contracts::ports::runtime::ingress::SourceBindingRegistryPort::wire_name(&self) -> &str
+impl flektor_host::host::HostPort for dyn flektor_contracts::ports::schedule::ScheduleStorePort
+pub fn dyn flektor_contracts::ports::schedule::ScheduleStorePort::install(alloc::sync::Arc<Self>, &mut flektor_contracts::ports::runtime::port_set::runtime_ports::RuntimePorts) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
+pub fn dyn flektor_contracts::ports::schedule::ScheduleStorePort::wire_name(&self) -> &str
 impl flektor_host::host::HostPort for dyn flektor_contracts::ports::schema::SchemaResolverPort
 pub fn dyn flektor_contracts::ports::schema::SchemaResolverPort::install(alloc::sync::Arc<Self>, &mut flektor_contracts::ports::runtime::port_set::runtime_ports::RuntimePorts) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
 pub fn dyn flektor_contracts::ports::schema::SchemaResolverPort::wire_name(&self) -> &str
@@ -14933,6 +14943,7 @@ pub fn flektor_host::storage_postgres_implementation::PostgresScheduleControlSto
 impl flektor_contracts::ports::schedule::ScheduleStorePort for flektor_host::storage_postgres_implementation::PostgresScheduleControlStore
 pub fn flektor_host::storage_postgres_implementation::PostgresScheduleControlStore::apply_schedule_occurrence_command<'life0, 'async_trait>(&'life0 self, flektor_contracts::ports::schedule::ScheduleOccurrenceCommandRequest, chrono::datetime::DateTime<chrono::offset::utc::Utc>, u32) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::schedule::ScheduleOccurrenceCommandReceipt, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn flektor_host::storage_postgres_implementation::PostgresScheduleControlStore::apply_schedule_write<'life0, 'async_trait>(&'life0 self, flektor_contracts::ports::schedule::ScheduleWriteRequest, chrono::datetime::DateTime<chrono::offset::utc::Utc>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::schedule::ScheduleWriteReceipt, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_host::storage_postgres_implementation::PostgresScheduleControlStore::audit_port(&self, &flektor_contracts::domain::context::scope::ProductScope) -> core::option::Option<alloc::sync::Arc<dyn flektor_contracts::ports::admin::AdminAuditPort>>
 pub fn flektor_host::storage_postgres_implementation::PostgresScheduleControlStore::count_organization_schedules<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<usize, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub fn flektor_host::storage_postgres_implementation::PostgresScheduleControlStore::dispatch_port(&self) -> core::option::Option<alloc::sync::Arc<dyn flektor_contracts::ports::schedule::DurableScheduleDispatchPort>>
 pub fn flektor_host::storage_postgres_implementation::PostgresScheduleControlStore::get_schedule<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::scope::ProductScope, &'life2 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<flektor_contracts::ports::schedule::ScheduleRecord>, flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
@@ -15274,6 +15285,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::ProcessedRowSweepTotals
 pub struct flektor_host::storage_postgres_implementation::PromiseEscrowKey(_)
 impl flektor_host::storage_postgres_implementation::PromiseEscrowKey
+pub fn flektor_host::storage_postgres_implementation::PromiseEscrowKey::from_hex(alloc::vec::Vec<u8>) -> core::result::Result<Self, flektor_contracts::domain::error::core::CoreError>
 pub fn flektor_host::storage_postgres_implementation::PromiseEscrowKey::new([u8; 32]) -> Self
 impl core::fmt::Debug for flektor_host::storage_postgres_implementation::PromiseEscrowKey
 pub fn flektor_host::storage_postgres_implementation::PromiseEscrowKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result

@@ -798,6 +798,16 @@ export namespace HostOptionsProjection {
       : { nodeCachePolicy: options.nodeCachePolicy };
   }
 
+  /** A durable Host accepts a PortBridge only for Host operators, so it calls no functions. */
+  export function callsApplicationFunctions(
+    options: Pick<HostOptions, 'durability' | 'portBridgeEndpoint'>,
+  ): boolean {
+    return (
+      options.portBridgeEndpoint === undefined &&
+      (options.durability?.backend ?? 'stateless') === 'stateless'
+    );
+  }
+
   export function validateSections(options: HostOptions): void {
     if (options.hostOperators !== undefined)
       validateHostOperators(options.hostOperators);
@@ -1125,7 +1135,7 @@ export namespace SessionRuntimeFactory {
         configuredAdapters.size > 0 ||
         hostOperators.length > 0 ||
         (expressionFunctions !== undefined &&
-          options.portBridgeEndpoint === undefined)
+          HostOptionsProjection.callsApplicationFunctions(options))
       ) {
         const { startPortBridge } = await waitForManagedStartup(
           import('./host.js'),

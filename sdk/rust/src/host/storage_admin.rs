@@ -1,3 +1,5 @@
+#[cfg(feature = "postgres")]
+use std::collections::BTreeSet;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use std::env;
 #[cfg(feature = "postgres")]
@@ -49,6 +51,9 @@ pub struct HostStorageMigrationStatus {
     pub pending: Vec<HostStorageModuleVersion>,
     /// Whether installed migration checksums match their source definitions.
     pub checksums_valid: bool,
+    /// Installed or pending modules whose tables no SDK feature uses yet.
+    #[serde(default)]
+    pub unconnected: Vec<HostStorageModule>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -64,6 +69,9 @@ pub struct HostStorageMigrationReport {
     pub current: Vec<HostStorageModuleVersion>,
     /// Schema versions applied by this operation, in order.
     pub applied: Vec<HostStorageModuleVersion>,
+    /// Installed modules whose tables no SDK feature uses yet.
+    #[serde(default)]
+    pub unconnected: Vec<HostStorageModule>,
 }
 
 #[cfg(feature = "postgres")]
@@ -84,6 +92,16 @@ impl HostStorageModuleVersion {
                         PostgresStorageError::UnknownModule,
                     ))
             })
+            .collect()
+    }
+
+    fn unconnected<'a>(versions: impl IntoIterator<Item = &'a Self>) -> Vec<HostStorageModule> {
+        versions
+            .into_iter()
+            .map(|version| version.module)
+            .filter(|module| !module.is_connected())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
             .collect()
     }
 }
@@ -127,6 +145,7 @@ impl HostStorage {
                 schema,
                 base,
                 modules,
+                ..
             } => {
                 #[cfg(feature = "postgres")]
                 {
@@ -137,10 +156,15 @@ impl HostStorage {
                         .schema_status()
                         .await
                         .map_err(HostStorageError::from)?;
+                    let installed = HostStorageModuleVersion::from_postgres(&status.installed)?;
+                    let pending = HostStorageModuleVersion::from_postgres(&status.pending)?;
                     Ok(HostStorageMigrationStatus {
                         backend: HostStorageBackend::Postgres,
-                        installed: HostStorageModuleVersion::from_postgres(&status.installed)?,
-                        pending: HostStorageModuleVersion::from_postgres(&status.pending)?,
+                        unconnected: HostStorageModuleVersion::unconnected(
+                            installed.iter().chain(&pending),
+                        ),
+                        installed,
+                        pending,
                         checksums_valid: status.checksums_valid,
                     })
                 }
@@ -167,6 +191,7 @@ impl HostStorage {
                 schema,
                 base,
                 modules,
+                ..
             } => {
                 #[cfg(feature = "postgres")]
                 {
@@ -177,10 +202,12 @@ impl HostStorage {
                         .migrate_schema()
                         .await
                         .map_err(HostStorageError::from)?;
+                    let current = HostStorageModuleVersion::from_postgres(&report.current)?;
                     Ok(HostStorageMigrationReport {
                         backend: HostStorageBackend::Postgres,
                         previous: HostStorageModuleVersion::from_postgres(&report.previous)?,
-                        current: HostStorageModuleVersion::from_postgres(&report.current)?,
+                        unconnected: HostStorageModuleVersion::unconnected(&current),
+                        current,
                         applied: HostStorageModuleVersion::from_postgres(&report.applied)?,
                     })
                 }

@@ -2043,7 +2043,7 @@ Options:
       --base <BASE>
           Group of schema modules to start from: `standard` (the default) or `minimal`
       --module <MODULES>
-          Schema module to add to the base, such as `promises`. Repeat it for more modules
+          Schema module to add to the base, such as `promises`. Repeat it for more modules. The output lists in `unconnected` the modules that create tables but add no SDK feature yet
       --secrets-dir <SECRETS_DIR>
 
 
@@ -2091,7 +2091,7 @@ Options:
       --base <BASE>
           Group of schema modules to start from: `standard` (the default) or `minimal`
       --module <MODULES>
-          Schema module to add to the base, such as `promises`. Repeat it for more modules
+          Schema module to add to the base, such as `promises`. Repeat it for more modules. The output lists in `unconnected` the modules that create tables but add no SDK feature yet
       --secrets-dir <SECRETS_DIR>
 
 

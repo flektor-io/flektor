@@ -4257,7 +4257,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::ScheduleWriteRecei
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::ScheduleWriteReceipt
 #[non_exhaustive] pub struct flektor_sdk::client::Schedules<'a>
 impl<'a> flektor_sdk::Schedules<'a>
-pub async fn flektor_sdk::Schedules<'a>::backfill(&self, &str, &str, &str, u32, &str) -> core::result::Result<flektor_sdk::ScheduleOccurrencesReceipt, flektor_sdk::client::FlektorError>
+pub async fn flektor_sdk::Schedules<'a>::backfill(&self, &str, &str, &str, u32, &str, u64) -> core::result::Result<flektor_sdk::ScheduleOccurrencesReceipt, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::Schedules<'a>::create(&self, &str, &str, &flektor_sdk::client::ScheduleTarget, &serde_json::value::Value, &str) -> core::result::Result<flektor_sdk::ScheduleWriteReceipt, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::Schedules<'a>::delete(&self, &str, u64, &str) -> core::result::Result<flektor_sdk::ScheduleWriteReceipt, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::Schedules<'a>::get(&self, &str) -> core::result::Result<flektor_sdk::ScheduleRecord, flektor_sdk::client::FlektorError>
@@ -4828,7 +4828,7 @@ impl core::marker::Unpin for flektor_sdk::host::native::StartedHostServer
 impl core::marker::UnsafeUnpin for flektor_sdk::host::native::StartedHostServer
 impl !core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::native::StartedHostServer
 impl !core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::native::StartedHostServer
-pub async fn flektor_sdk::host::native::configured_durability_adapters(&flektor_sdk::host::HostDurabilityOptions, core::option::Option<&dyn flektor_plugin_sdk::api::neutral::invocation::SecretHandleResolver>) -> core::result::Result<core::option::Option<flektor_host::host::builder::adapters::AdapterBundle>, flektor_contracts::domain::error::core::CoreError>
+pub async fn flektor_sdk::host::native::configured_durability_adapters(&flektor_sdk::host::HostDurabilityOptions, &flektor_runtime::operational_limits_impl::PromiseLimitsConfig, core::option::Option<&dyn flektor_plugin_sdk::api::neutral::invocation::SecretHandleResolver>) -> core::result::Result<core::option::Option<flektor_host::host::builder::adapters::AdapterBundle>, flektor_contracts::domain::error::core::CoreError>
 pub mod flektor_sdk::host::ports
 pub use flektor_sdk::host::ports::CoreError
 pub use flektor_sdk::host::ports::EntityAccess
@@ -5050,6 +5050,7 @@ pub flektor_sdk::host::HostDurabilityOptions::Postgres
 pub flektor_sdk::host::HostDurabilityOptions::Postgres::base: core::option::Option<flektor_sdk::host::HostStorageBase>
 pub flektor_sdk::host::HostDurabilityOptions::Postgres::connection: flektor_contracts::ports::secrets::SecretRef
 pub flektor_sdk::host::HostDurabilityOptions::Postgres::modules: alloc::vec::Vec<flektor_sdk::host::HostStorageModule>
+pub flektor_sdk::host::HostDurabilityOptions::Postgres::promise_escrow_key: core::option::Option<flektor_contracts::ports::secrets::SecretRef>
 pub flektor_sdk::host::HostDurabilityOptions::Postgres::schema: core::option::Option<alloc::string::String>
 pub flektor_sdk::host::HostDurabilityOptions::Stateless
 impl flektor_sdk::host::HostDurabilityOptions
@@ -5195,6 +5196,8 @@ pub flektor_sdk::host::HostStorageModule::Visibility
 impl flektor_sdk::host::HostStorageModule
 pub const flektor_sdk::host::HostStorageModule::ALL: &'static [Self]
 pub const fn flektor_sdk::host::HostStorageModule::name(self) -> &'static str
+impl flektor_sdk::host::HostStorageModule
+pub const fn flektor_sdk::host::HostStorageModule::is_connected(self) -> bool
 impl core::clone::Clone for flektor_sdk::host::HostStorageModule
 pub fn flektor_sdk::host::HostStorageModule::clone(&self) -> flektor_sdk::host::HostStorageModule
 impl core::cmp::Eq for flektor_sdk::host::HostStorageModule
@@ -5799,6 +5802,7 @@ pub flektor_sdk::host::HostStorageMigrationReport::applied: alloc::vec::Vec<flek
 pub flektor_sdk::host::HostStorageMigrationReport::backend: flektor_sdk::host::HostStorageBackend
 pub flektor_sdk::host::HostStorageMigrationReport::current: alloc::vec::Vec<flektor_sdk::host::HostStorageModuleVersion>
 pub flektor_sdk::host::HostStorageMigrationReport::previous: alloc::vec::Vec<flektor_sdk::host::HostStorageModuleVersion>
+pub flektor_sdk::host::HostStorageMigrationReport::unconnected: alloc::vec::Vec<flektor_sdk::host::HostStorageModule>
 impl core::clone::Clone for flektor_sdk::host::HostStorageMigrationReport
 pub fn flektor_sdk::host::HostStorageMigrationReport::clone(&self) -> flektor_sdk::host::HostStorageMigrationReport
 impl core::cmp::Eq for flektor_sdk::host::HostStorageMigrationReport
@@ -5823,6 +5827,7 @@ pub flektor_sdk::host::HostStorageMigrationStatus::backend: flektor_sdk::host::H
 pub flektor_sdk::host::HostStorageMigrationStatus::checksums_valid: bool
 pub flektor_sdk::host::HostStorageMigrationStatus::installed: alloc::vec::Vec<flektor_sdk::host::HostStorageModuleVersion>
 pub flektor_sdk::host::HostStorageMigrationStatus::pending: alloc::vec::Vec<flektor_sdk::host::HostStorageModuleVersion>
+pub flektor_sdk::host::HostStorageMigrationStatus::unconnected: alloc::vec::Vec<flektor_sdk::host::HostStorageModule>
 impl core::clone::Clone for flektor_sdk::host::HostStorageMigrationStatus
 pub fn flektor_sdk::host::HostStorageMigrationStatus::clone(&self) -> flektor_sdk::host::HostStorageMigrationStatus
 impl core::cmp::Eq for flektor_sdk::host::HostStorageMigrationStatus
@@ -11210,7 +11215,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::ScheduleWriteRecei
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::ScheduleWriteReceipt
 #[non_exhaustive] pub struct flektor_sdk::Schedules<'a>
 impl<'a> flektor_sdk::Schedules<'a>
-pub async fn flektor_sdk::Schedules<'a>::backfill(&self, &str, &str, &str, u32, &str) -> core::result::Result<flektor_sdk::ScheduleOccurrencesReceipt, flektor_sdk::client::FlektorError>
+pub async fn flektor_sdk::Schedules<'a>::backfill(&self, &str, &str, &str, u32, &str, u64) -> core::result::Result<flektor_sdk::ScheduleOccurrencesReceipt, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::Schedules<'a>::create(&self, &str, &str, &flektor_sdk::client::ScheduleTarget, &serde_json::value::Value, &str) -> core::result::Result<flektor_sdk::ScheduleWriteReceipt, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::Schedules<'a>::delete(&self, &str, u64, &str) -> core::result::Result<flektor_sdk::ScheduleWriteReceipt, flektor_sdk::client::FlektorError>
 pub async fn flektor_sdk::Schedules<'a>::get(&self, &str) -> core::result::Result<flektor_sdk::ScheduleRecord, flektor_sdk::client::FlektorError>

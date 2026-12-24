@@ -181,9 +181,13 @@ impl ServerProfile {
         let normalized = HostConfigNormalizer::normalize_options(&options).map_err(|_| {
             ServerProfileError::Invalid("durability or egressOrigins has an invalid value")
         })?;
-        let adapters = configured_durability_adapters(&normalized.durability, None)
-            .await
-            .map_err(|_| ServerProfileError::Storage)?;
+        let adapters = configured_durability_adapters(
+            &normalized.durability,
+            &normalized.engine_runtime.promises,
+            None,
+        )
+        .await
+        .map_err(|_| ServerProfileError::Storage)?;
         // Workflow authors choose HTTP requests, so this provider can read no secret of the server.
         let http: Arc<dyn CapabilityInvoker> = Arc::new(
             HttpProvider::new([HTTP_REQUEST_CAPABILITY, HTTP_GRAPHQL_CAPABILITY])

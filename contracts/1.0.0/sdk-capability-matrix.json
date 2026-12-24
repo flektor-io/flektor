@@ -137,7 +137,7 @@
     {
       "id": "promise-callbacks",
       "group": "control",
-      "capability": "authenticated durable promise settlement, lookup, idempotency recovery, and typed receipts",
+      "capability": "authenticated durable promise settlement, lookup, idempotency recovery, and typed receipts; a durable Host needs the PostgreSQL promises module",
       "rust": "required",
       "typescript": "required",
       "ring": "core"
@@ -521,9 +521,17 @@
     {
       "id": "durable-schedules",
       "group": "control",
-      "capability": "experimental durable schedule management, manual trigger, and bounded backfill on Hosts with a durable scheduler",
+      "capability": "experimental durable schedule management, manual trigger, and bounded backfill on Hosts with the PostgreSQL schedules module",
       "rust": "optional",
       "typescript": "optional",
+      "ring": "core"
+    },
+    {
+      "id": "postgres-table-only-modules",
+      "group": "control",
+      "capability": "SDK features of the PostgreSQL modules artifacts, visibility, retention, batch, deployments, locks, queues, entities, human-tasks, and quarantine; selecting one creates its tables and adds no SDK feature",
+      "rust": "planned",
+      "typescript": "planned",
       "ring": "core"
     },
     {

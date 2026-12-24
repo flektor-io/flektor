@@ -8,8 +8,8 @@ bindings, durable event ingress, virtual queues, engine membership, worker place
 entities, and durable promises. `PostgresPromiseStore` persists scoped promise state and receipts,
 stores bearer digests, encrypts awakeable escrow with an injected AES-256-GCM key, expires bounded
 pages, and commits wake obligations with terminal state. Its key must be shared by every Host
-instance that can replay the same authority. The provider is not composed into a production Host
-profile, and the Kafka relay must deliver promise wake obligations. It implements contracts owned
+instance that can replay the same authority. A Host composes this store, and the store of recurring
+schedules, when it selects the `promises` or `schedules` module. The adapter implements contracts owned
 by `engine/ports` and domain types owned by `engine/domain`; it does not select a database for Host
 composition.
 
@@ -20,9 +20,10 @@ remain gated by the provider conformance tests; the router's descriptor handshak
 that PostgreSQL is a complete `durable-production` profile.
 
 Composition waiters are indexed by their promise leaves and reevaluated in the same transaction as
-terminal promise updates. Delivery acknowledgment retains encrypted escrow for deterministic replay;
-settlement or expiry deletes it. Promise rows, digests, and terminal receipts have no independent
-retention period in v1 and remain until their owning execution is deleted.
+terminal promise updates. Encrypted escrow of an awakeable token remains after delivery, settlement,
+and expiry, because a deterministic replay of the workflow reads the token again. A settled token
+cannot settle its promise a second time. Promise rows, escrow, digests, and terminal receipts have no
+independent retention period in v1 and remain until their owning execution is deleted.
 
 Database schema changes use checksummed, forward-only migrations in `src/migrations/<module>/`. A
 *module* is a group of tables that is installed, versioned, and checked together. Operators run
@@ -44,19 +45,27 @@ accepted as a literal in `PostgresOptions`.
 
 | Optional module | Contents | Also installs |
 | --- | --- | --- |
-| `promises` | Promises, compositions, callbacks, and awakeable tokens | None |
+| `promises` | Promises, compositions, callbacks, and awakeable tokens. **Connected** | None |
 | `artifacts` | Blob references, object catalog, and S3 records | None |
 | `visibility` | Search index | None |
 | `retention` | Policies, archives, and holds | None |
 | `batch` | Batch recovery previews and ledger | `visibility`, `retention` |
 | `deployments` | Worker builds, placement, and rollouts | `cluster` |
-| `schedules` | Recurring workflows | None |
+| `schedules` | Recurring workflows and the audit of their changes. **Connected** | None |
 | `locks` | Resource locks and waiters | None |
 | `queues` | Virtual queues | None |
 | `entities` | Entities and their command outbox | None |
 | `human-tasks` | Human tasks | None |
 | `quarantine` | Quarantined ingress payloads | None |
 
+- A *connected* module gives the Rust and TypeScript SDKs its feature as soon as a Host selects it.
+  Every other optional module only creates its tables: it adds no SDK feature yet. `flektorctl storage
+  migrate` and `flektorctl storage status` list the selected ones in `unconnected`.
+- `promises` requires `promiseEscrowKey`, a secret reference to a key of 64 hexadecimal characters.
+  Create one with `openssl rand -hex 32`. Every Host of the database must use the same key, and a
+  new key cannot read the tokens of the waiting workflows.
+- Without the module, an operation returns `PROMISE_DURABILITY_UNAVAILABLE` or
+  `SCHEDULES_UNAVAILABLE`.
 - The configuration says which modules a Host *requires*. Behavior that protects shared data, such as
   the search index and the archive check of a purge, depends on which modules the database has
   *installed*.

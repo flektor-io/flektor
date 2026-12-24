@@ -285,7 +285,8 @@ pub struct StoragePostgresArgs {
     /// Group of schema modules to start from: `standard` (the default) or `minimal`.
     #[arg(long, value_parser = StoragePostgresArgs::parse_name::<HostStorageBase>)]
     pub base: Option<HostStorageBase>,
-    /// Schema module to add to the base, such as `promises`. Repeat it for more modules.
+    /// Schema module to add to the base, such as `promises`. Repeat it for more modules. The
+    /// output lists in `unconnected` the modules that create tables but add no SDK feature yet.
     #[arg(long = "module", value_parser = StoragePostgresArgs::parse_name::<HostStorageModule>)]
     pub modules: Vec<HostStorageModule>,
     #[arg(long)]
@@ -322,6 +323,7 @@ impl StorageBackendCommand {
                 schema: args.schema,
                 base: args.base,
                 modules: args.modules,
+                promise_escrow_key: None,
             },
         }
     }

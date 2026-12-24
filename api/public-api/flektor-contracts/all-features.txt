@@ -29797,6 +29797,17 @@ impl core::marker::Unpin for flektor_contracts::ports::ScheduleRequest
 impl core::marker::UnsafeUnpin for flektor_contracts::ports::ScheduleRequest
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::ports::ScheduleRequest
 impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::ports::ScheduleRequest
+pub struct flektor_contracts::ports::ScheduleStoreConnectorKey
+impl flektor_contracts::ports::ConnectorKey for flektor_contracts::ports::ScheduleStoreConnectorKey
+pub type flektor_contracts::ports::ScheduleStoreConnectorKey::Port = dyn flektor_contracts::ports::ScheduleStorePort
+pub const flektor_contracts::ports::ScheduleStoreConnectorKey::NAME: &'static str
+impl core::marker::Freeze for flektor_contracts::ports::ScheduleStoreConnectorKey
+impl core::marker::Send for flektor_contracts::ports::ScheduleStoreConnectorKey
+impl core::marker::Sync for flektor_contracts::ports::ScheduleStoreConnectorKey
+impl core::marker::Unpin for flektor_contracts::ports::ScheduleStoreConnectorKey
+impl core::marker::UnsafeUnpin for flektor_contracts::ports::ScheduleStoreConnectorKey
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::ports::ScheduleStoreConnectorKey
+impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::ports::ScheduleStoreConnectorKey
 pub struct flektor_contracts::ports::ScheduleWriteReceipt
 pub flektor_contracts::ports::ScheduleWriteReceipt::duplicate: bool
 pub flektor_contracts::ports::ScheduleWriteReceipt::expected_revision: core::option::Option<u64>
@@ -32096,6 +32107,7 @@ pub const flektor_contracts::ports::PARQUET_FORMAT: &str
 pub const flektor_contracts::ports::PINNED_ADDRESSES_METADATA_KEY: &str
 pub const flektor_contracts::ports::REDACTED_PLACEHOLDER: &str
 pub const flektor_contracts::ports::REMOTE_OPERATOR_CONNECTOR_NAME: &str
+pub const flektor_contracts::ports::SCHEDULE_STORE_PORT_NAME: &str
 pub const flektor_contracts::ports::SCHEMA_MAX_ID_BYTES: usize
 pub const flektor_contracts::ports::SNAPSHOT_FORMAT_VERSION: i32
 pub const flektor_contracts::ports::SNAPSHOT_JSON_CONTENT_TYPE: &str
@@ -32271,6 +32283,9 @@ pub const flektor_contracts::ports::HostConnectorExecutionCatalogConnectorKey::N
 impl flektor_contracts::ports::ConnectorKey for flektor_contracts::ports::RemoteOperatorConnectorKey
 pub type flektor_contracts::ports::RemoteOperatorConnectorKey::Port = dyn flektor_contracts::ports::RemoteOperatorPort
 pub const flektor_contracts::ports::RemoteOperatorConnectorKey::NAME: &'static str
+impl flektor_contracts::ports::ConnectorKey for flektor_contracts::ports::ScheduleStoreConnectorKey
+pub type flektor_contracts::ports::ScheduleStoreConnectorKey::Port = dyn flektor_contracts::ports::ScheduleStorePort
+pub const flektor_contracts::ports::ScheduleStoreConnectorKey::NAME: &'static str
 impl flektor_contracts::ports::ConnectorKey for flektor_contracts::ports::WorkerActivationConnectorKey
 pub type flektor_contracts::ports::WorkerActivationConnectorKey::Port = dyn flektor_contracts::ports::WorkerActivationPort
 pub const flektor_contracts::ports::WorkerActivationConnectorKey::NAME: &'static str
@@ -32711,6 +32726,7 @@ pub fn flektor_contracts::ports::RuntimeProfilePort::resolve<'life0, 'life1, 'as
 pub trait flektor_contracts::ports::ScheduleStorePort: core::marker::Send + core::marker::Sync
 pub fn flektor_contracts::ports::ScheduleStorePort::apply_schedule_occurrence_command<'life0, 'async_trait>(&'life0 self, flektor_contracts::ports::ScheduleOccurrenceCommandRequest, chrono::datetime::DateTime<chrono::offset::utc::Utc>, u32) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::ScheduleOccurrenceCommandReceipt, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn flektor_contracts::ports::ScheduleStorePort::apply_schedule_write<'life0, 'async_trait>(&'life0 self, flektor_contracts::ports::ScheduleWriteRequest, chrono::datetime::DateTime<chrono::offset::utc::Utc>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::ScheduleWriteReceipt, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_contracts::ports::ScheduleStorePort::audit_port(&self, &flektor_contracts::ports::ProductScope) -> core::option::Option<alloc::sync::Arc<dyn flektor_contracts::ports::AdminAuditPort>>
 pub fn flektor_contracts::ports::ScheduleStorePort::count_organization_schedules<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<usize, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub fn flektor_contracts::ports::ScheduleStorePort::dispatch_port(&self) -> core::option::Option<alloc::sync::Arc<dyn flektor_contracts::ports::DurableScheduleDispatchPort>>
 pub fn flektor_contracts::ports::ScheduleStorePort::get_schedule<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::ports::ProductScope, &'life2 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<flektor_contracts::ports::ScheduleRecord>, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait

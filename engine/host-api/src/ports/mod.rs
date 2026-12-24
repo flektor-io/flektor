@@ -265,12 +265,13 @@ pub use runtime::{
 };
 pub use schedule::{
     DurableScheduleDispatchPort, MAX_SCHEDULE_CATCH_UP, MAX_SCHEDULE_ID_BYTES,
-    MAX_SCHEDULE_PAGE_SIZE, ScheduleCatchUp, ScheduleCommandReceipt, ScheduleDispatchLease,
-    ScheduleMutation, ScheduleOccurrenceCommandKind, ScheduleOccurrenceCommandReceipt,
-    ScheduleOccurrenceCommandRequest, ScheduleOccurrenceDisposition, ScheduleOccurrenceOutcome,
-    ScheduleOccurrenceResult, ScheduleOccurrenceSkipReason, SchedulePage, SchedulePageRequest,
-    ScheduleRecord, ScheduleStatus, ScheduleStorePort, ScheduleTarget, ScheduleWriteReceipt,
-    ScheduleWriteRequest, SuccessfulScheduleExecution,
+    MAX_SCHEDULE_PAGE_SIZE, SCHEDULE_STORE_PORT_NAME, ScheduleCatchUp, ScheduleCommandReceipt,
+    ScheduleDispatchLease, ScheduleMutation, ScheduleOccurrenceCommandKind,
+    ScheduleOccurrenceCommandReceipt, ScheduleOccurrenceCommandRequest,
+    ScheduleOccurrenceDisposition, ScheduleOccurrenceOutcome, ScheduleOccurrenceResult,
+    ScheduleOccurrenceSkipReason, SchedulePage, SchedulePageRequest, ScheduleRecord,
+    ScheduleStatus, ScheduleStoreConnectorKey, ScheduleStorePort, ScheduleTarget,
+    ScheduleWriteReceipt, ScheduleWriteRequest, SuccessfulScheduleExecution,
 };
 pub use schema::{ResolvedSchema, SCHEMA_MAX_ID_BYTES, SchemaRef, SchemaResolverPort};
 pub use secrets::{

@@ -598,6 +598,19 @@ async fn awakeable_tokens_are_recovered_from_authenticated_encrypted_escrow() {
     );
     force_promise_expired(&storage, &scope, &promise).await;
     assert_eq!(promises.expire_due().await.expect("expire awakeable"), 1);
+    assert_eq!(
+        promises
+            .recover_awakeable_token_owned(&context, &claim, &key)
+            .await
+            .expect("the replay after the expiry recovers the token"),
+        recovered
+    );
+    sqlx::query("DELETE FROM flektor_promises WHERE execution_id = $1 AND run_id = $2")
+        .bind(execution.execution_id.as_str())
+        .bind(execution.run_id.as_str())
+        .execute(storage.pool())
+        .await
+        .expect("delete the promise");
     let escrow_count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM flektor_awakeable_token_escrow
          WHERE execution_id = $1 AND run_id = $2 AND promise_name = $3",
@@ -607,7 +620,7 @@ async fn awakeable_tokens_are_recovered_from_authenticated_encrypted_escrow() {
     .bind(&promise.name)
     .fetch_one(storage.pool())
     .await
-    .expect("count expired escrow");
+    .expect("count the escrow of the deleted promise");
     assert_eq!(escrow_count, 0);
 }
 

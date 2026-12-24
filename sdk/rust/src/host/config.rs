@@ -462,8 +462,17 @@ pub enum HostDurabilityOptions {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         base: Option<HostStorageBase>,
         /// Schema modules to add to the base. The modules that they require are added too.
+        /// [`HostStorageModule::is_connected`] tells which ones add an SDK feature.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         modules: Vec<HostStorageModule>,
+        /// Secret with 64 hexadecimal characters that encrypts awakeable tokens. The `promises`
+        /// module requires it, and every Host of the database must use the same one.
+        #[serde(
+            default,
+            rename = "promiseEscrowKey",
+            skip_serializing_if = "Option::is_none"
+        )]
+        promise_escrow_key: Option<SecretRef>,
     },
 }
 
@@ -559,6 +568,25 @@ host_storage_modules! {
     Quarantine => "quarantine",
 }
 
+impl HostStorageModule {
+    /// Reports whether a Host uses the module when it is selected. The other modules create their
+    /// tables but add no SDK feature yet.
+    #[must_use]
+    pub const fn is_connected(self) -> bool {
+        matches!(
+            self,
+            Self::Core
+                | Self::State
+                | Self::Timers
+                | Self::Cluster
+                | Self::Events
+                | Self::Registry
+                | Self::Promises
+                | Self::Schedules
+        )
+    }
+}
+
 impl FmtDisplay for HostStorageModule {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
         formatter.write_str(self.name())
@@ -570,7 +598,11 @@ impl HostDurabilityOptions {
         match self {
             Self::Stateless => Ok(()),
             Self::Postgres {
-                connection, schema, ..
+                connection,
+                schema,
+                modules,
+                promise_escrow_key,
+                ..
             } => {
                 if connection.r#type != "secret_ref"
                     || connection.reference.trim().is_empty()
@@ -584,6 +616,17 @@ impl HostDurabilityOptions {
                     })
                 {
                     return Err(HostConfigError::invalid("hostConfig.durability"));
+                }
+                let key_is_valid = promise_escrow_key.as_ref().is_none_or(|key| {
+                    key.r#type == "secret_ref" && !key.reference.trim().is_empty()
+                });
+                if !key_is_valid
+                    || modules.contains(&HostStorageModule::Promises)
+                        != promise_escrow_key.is_some()
+                {
+                    return Err(HostConfigError::invalid(
+                        "hostConfig.durability.promiseEscrowKey",
+                    ));
                 }
                 Ok(())
             }

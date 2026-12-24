@@ -10,9 +10,9 @@ use std::time::Duration;
 use std::{env, path::Path, process::Command};
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use tokio::sync::Notify;
-#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-use tokio::time::sleep;
 use tokio::time::timeout as TimeTimeout;
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+use tokio::{task::yield_now, time::sleep};
 
 use async_trait::async_trait;
 use flektor_contracts::domain::error::ErrorCode;
@@ -23,9 +23,21 @@ use flektor_contracts::ports::SecretRef;
     not(target_arch = "wasm32")
 ))]
 use flektor_host::protocol_impl::WorkerActivationBroker;
+use flektor_runtime::internal::PromiseLimitsConfig;
 use flektor_sdk::adapters::ResourceLifecycle;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-use flektor_sdk::client::{ExecutionRef, ExecutionResult, StartOptions};
+use flektor_sdk::client::{
+    ExecutionRef, ExecutionResult, ExecutionSnapshot, ScheduleOccurrenceOutcome, ScheduleTarget,
+    StartOptions,
+};
+#[cfg(all(feature = "postgres", feature = "code", not(target_arch = "wasm32")))]
+use flektor_sdk::client::{MessageOptions, PromiseStatus, QueryOptions};
+#[cfg(all(feature = "postgres", feature = "code", not(target_arch = "wasm32")))]
+use flektor_sdk::code::host::{
+    CodeEntrypointFuture, CodeWorkerRegistry, CodeWorkflowDefinition, workflow_extension,
+};
+#[cfg(all(feature = "postgres", feature = "code", not(target_arch = "wasm32")))]
+use flektor_sdk::code::runtime::{CodeContext, CodeError, CodeFuture, ValueOrFailure};
 use flektor_sdk::host::native::configured_durability_adapters;
 use flektor_sdk::host::ports::CoreError;
 use flektor_sdk::host::{
@@ -262,13 +274,13 @@ struct PostgresHostSecretResolver(String);
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 impl SecretHandleResolver for PostgresHostSecretResolver {
     fn resolve(&self, handle: &str) -> Result<Vec<u8>, OperatorError> {
-        if handle == "postgres/test-host-dsn" {
-            Ok(self.0.as_bytes().to_vec())
-        } else {
-            Err(OperatorError::new(
+        match handle {
+            "postgres/test-host-dsn" => Ok(self.0.as_bytes().to_vec()),
+            "promises/test-escrow-key" => Ok("5a".repeat(32).into_bytes()),
+            _ => Err(OperatorError::new(
                 "secret.not_found",
                 "secret is unavailable",
-            ))
+            )),
         }
     }
 }
@@ -355,6 +367,7 @@ async fn configured_postgres_host_migrates_and_recovers_interrupted_work() {
         schema: Some("flektor_host_test".into()),
         base: None,
         modules: vec![HostStorageModule::Visibility],
+        promise_escrow_key: None,
     };
     let options = HostOptions::builder()
         .storage(StorageOptions::default().with_durability(
@@ -528,6 +541,20 @@ impl OperatorHandler for FailsOnce {
     }
 }
 
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+async fn wait_for_end(host: &Flektor, execution: &ExecutionRef) -> TestResult<ExecutionSnapshot> {
+    TimeTimeout(Duration::from_secs(30), async {
+        loop {
+            let current = host.executions().get(execution.clone()).await?;
+            if matches!(current.status.as_str(), "succeeded" | "failed") {
+                return Ok(current);
+            }
+            sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await?
+}
+
 /// Uses state, a retry, and a delay, so it needs every module of the minimal base.
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 #[tokio::test]
@@ -541,6 +568,7 @@ async fn a_minimal_postgres_host_resumes_state_retries_and_delays_after_a_restar
         schema: Some("flektor_minimal".into()),
         base: Some(HostStorageBase::Minimal),
         modules: Vec::new(),
+        promise_escrow_key: None,
     };
     let options = HostOptions::builder()
         .storage(StorageOptions::default().with_durability(
@@ -614,21 +642,9 @@ async fn a_minimal_postgres_host_resumes_state_retries_and_delays_after_a_restar
         .register(workflow)
         .await
         .expect("register the workflow in the new process");
-    let result = TimeTimeout(Duration::from_secs(30), async {
-        loop {
-            let current = reopened
-                .executions()
-                .get(execution.clone())
-                .await
-                .expect("read execution");
-            if matches!(current.status.as_str(), "succeeded" | "failed") {
-                break current;
-            }
-            sleep(Duration::from_millis(50)).await;
-        }
-    })
-    .await
-    .expect("the delay resumes");
+    let result = wait_for_end(&reopened, &execution)
+        .await
+        .expect("the delay resumes");
     reopened.close().await.expect("close reopened Host");
 
     // Assert
@@ -667,11 +683,13 @@ async fn a_minimal_postgres_host_refuses_remote_workers_while_it_is_built() {
         schema: None,
         base: Some(HostStorageBase::Minimal),
         modules: Vec::new(),
+        promise_escrow_key: None,
     };
     HostStorage::migrate(&durability, Some(resolver.as_ref()))
         .await
         .expect("install the minimal base");
-    let adapters = configured_durability_adapters(&durability, Some(resolver.as_ref()))
+    let limits = PromiseLimitsConfig::default();
+    let adapters = configured_durability_adapters(&durability, &limits, Some(resolver.as_ref()))
         .await
         .expect("compose minimal adapters")
         .expect("durable adapters");
@@ -699,10 +717,12 @@ async fn postgres_host_options_return_capability_unavailable_without_feature() {
         schema: None,
         base: None,
         modules: Vec::new(),
+        promise_escrow_key: None,
     };
 
     // Act
-    let result = configured_durability_adapters(&durability, None).await;
+    let result =
+        configured_durability_adapters(&durability, &PromiseLimitsConfig::default(), None).await;
 
     // Assert
     assert!(matches!(
@@ -1142,6 +1162,7 @@ async fn a_postgres_host_stores_the_state_that_a_workflow_writes() {
         schema: None,
         base: Some(HostStorageBase::Minimal),
         modules: Vec::new(),
+        promise_escrow_key: None,
     };
     HostStorage::migrate(&durability, Some(resolver.as_ref()))
         .await
@@ -1166,4 +1187,320 @@ async fn a_postgres_host_stores_the_state_that_a_workflow_writes() {
         .await
         .expect("run the state workflows");
     host.close().await.expect("close PostgreSQL Host");
+}
+
+/// Migrates a database for the options and builds Hosts that use it.
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+struct ModuleHost {
+    options: HostOptions,
+    resolver: Arc<dyn SecretHandleResolver>,
+}
+
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+impl ModuleHost {
+    async fn migrate(
+        modules: Vec<HostStorageModule>,
+        resolver: Arc<dyn SecretHandleResolver>,
+    ) -> TestResult<Self> {
+        let promise_escrow_key = modules
+            .contains(&HostStorageModule::Promises)
+            .then(|| SecretRef::new("promises/test-escrow-key"));
+        let durability = HostDurabilityOptions::Postgres {
+            connection: SecretRef::new("postgres/test-host-dsn"),
+            schema: None,
+            base: None,
+            modules,
+            promise_escrow_key,
+        };
+        HostStorage::migrate(&durability, Some(resolver.as_ref())).await?;
+        let options = HostOptions::builder()
+            .storage(StorageOptions::default().with_durability(
+                durability,
+                HostWorkerOptions::default(),
+                HostExecutionOptions::default(),
+            ))
+            .build()?;
+        Ok(Self { options, resolver })
+    }
+
+    async fn build(&self, composition: HostComposition) -> Result<Flektor, FlektorError> {
+        Flektor::builder(Scope::new("test-org", "test-project", "test"))
+            .options(self.options.clone())
+            .secret_handle_resolver(Arc::clone(&self.resolver))
+            .composition(composition)
+            .build()
+            .await
+    }
+}
+
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_postgres_host_runs_its_schedules_after_a_restart() {
+    // Arrange
+    let Some((_container, resolver)) = start_postgres().await.expect("start PostgreSQL") else {
+        return;
+    };
+    let module = ModuleHost::migrate(vec![HostStorageModule::Schedules], resolver)
+        .await
+        .expect("install the schedules module");
+    let host = module
+        .build(HostComposition::stateless())
+        .await
+        .expect("build PostgreSQL Host");
+    let workflow = json!({
+        "apiVersion": "1.0.0",
+        "workflow": {"id": "scheduled-report", "entry": ["finish"]},
+        "nodes": [{"id": "finish", "operation": "core.end", "input": {"answer": 42}}]
+    });
+    let registration = host
+        .register(workflow.clone())
+        .await
+        .expect("register the scheduled workflow");
+    let created = host
+        .workflows()
+        .schedules()
+        .create(
+            "report",
+            "scheduled-report",
+            &ScheduleTarget::Version(registration.workflow_version),
+            &json!({
+                "expression": {"kind": "interval", "everyMs": 1_000},
+                "timezone": "UTC",
+                "overlap": "allow",
+                "maxBackfill": 2
+            }),
+            "create-report",
+        )
+        .await
+        .expect("create the schedule");
+    host.close().await.expect("close the first Host");
+
+    // Act
+    let reopened = module
+        .build(HostComposition::stateless())
+        .await
+        .expect("reopen PostgreSQL Host");
+    reopened
+        .register(workflow)
+        .await
+        .expect("register the workflow in the new process");
+    let schedules = reopened.workflows().schedules();
+    let triggered = schedules
+        .trigger("report", "manual", "trigger-report", Some(1))
+        .await
+        .expect("trigger the schedule that the first Host created");
+    let execution = triggered.occurrences[0]
+        .execution
+        .clone()
+        .expect("the trigger starts an execution");
+    let result = wait_for_end(&reopened, &execution)
+        .await
+        .expect("the scheduled execution ends");
+    let dispatched = TimeTimeout(Duration::from_secs(30), async {
+        loop {
+            let schedule = schedules.get("report").await.expect("read the schedule");
+            if schedule.last_occurrence_at.is_some() {
+                break schedule;
+            }
+            yield_now().await;
+        }
+    })
+    .await
+    .expect("the background dispatcher runs the interval");
+    let backfilled = schedules
+        .backfill(
+            "report",
+            "2026-12-24T00:00:00Z",
+            "2026-12-24T00:00:02Z",
+            2,
+            "backfill-report",
+            created.revision,
+        )
+        .await
+        .expect("backfill two occurrences");
+    reopened.close().await.expect("close reopened Host");
+
+    // Assert
+    assert_eq!(created.revision, 1);
+    assert_eq!(backfilled.occurrences.len(), 2);
+    assert_eq!(
+        triggered.occurrences[0].outcome,
+        ScheduleOccurrenceOutcome::Created
+    );
+    assert_eq!(result.status.as_str(), "succeeded");
+    assert_eq!(dispatched.spec["expression"]["everyMs"], 1_000);
+}
+
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_postgres_host_without_the_modules_reports_the_missing_capability() {
+    // Arrange
+    let Some((_container, resolver)) = start_postgres().await.expect("start PostgreSQL") else {
+        return;
+    };
+    let module = ModuleHost::migrate(Vec::new(), resolver)
+        .await
+        .expect("install the standard base");
+    let host = module
+        .build(HostComposition::stateless())
+        .await
+        .expect("build PostgreSQL Host");
+
+    // Act
+    let schedule = host.workflows().schedules().get("report").await;
+    let trigger = host
+        .workflows()
+        .schedules()
+        .trigger("report", "manual", "trigger-report", Some(1))
+        .await;
+    let promise = host
+        .events()
+        .promises()
+        .resolve(&"ab".repeat(32), &json!(true), Default::default())
+        .await;
+    host.close().await.expect("close PostgreSQL Host");
+
+    // Assert
+    let code = |error: Option<FlektorError>| error.map(|error| error.code().to_owned());
+    assert_eq!(
+        code(schedule.err()).as_deref(),
+        Some("SCHEDULES_UNAVAILABLE")
+    );
+    assert_eq!(
+        code(trigger.err()).as_deref(),
+        Some("SCHEDULES_UNAVAILABLE")
+    );
+    assert_eq!(
+        code(promise.err()).as_deref(),
+        Some("PROMISE_DURABILITY_UNAVAILABLE")
+    );
+}
+
+/// Publishes the token of an awakeable and ends with the value that settles it.
+#[cfg(all(feature = "postgres", feature = "code", not(target_arch = "wasm32")))]
+fn approval_code(context: &mut CodeContext, _input: Value) -> CodeEntrypointFuture<'_> {
+    Box::pin(async move {
+        let awakeable = context.promise_create_awakeable("approval".into(), Some(600_000))?;
+        let token = resolved_json(context, &awakeable)?;
+        context
+            .boundary("publish-token", token, |token| async move {
+                if let Ok(mut published) = PUBLISHED_TOKEN.lock() {
+                    *published = token.as_str().map(ToOwned::to_owned);
+                }
+                Ok(json!({"published": true}))
+            })
+            .await?;
+        let approval = context.promise_get("approval".into())?;
+        resolved_json(context, &approval)
+    })
+}
+
+#[cfg(all(feature = "postgres", feature = "code", not(target_arch = "wasm32")))]
+static PUBLISHED_TOKEN: Mutex<Option<String>> = Mutex::new(None);
+
+#[cfg(all(feature = "postgres", feature = "code", not(target_arch = "wasm32")))]
+fn resolved_json(context: &mut CodeContext, future: &CodeFuture) -> Result<Value, CodeError> {
+    let bytes = match context.resolve(future)?.into_iter().next() {
+        Some(ValueOrFailure::Value { bytes, .. }) => bytes,
+        _ => Vec::new(),
+    };
+    Ok(serde_json::from_slice(&bytes).unwrap_or_default())
+}
+
+#[cfg(all(feature = "postgres", feature = "code", not(target_arch = "wasm32")))]
+fn approval_workflow() -> TestResult<(CodeWorkflowDefinition, HostComposition)> {
+    let definition = CodeWorkflowDefinition::builder("durable-approval", "1.0.0")
+        .boundaries(&["publish-token"])
+        .entrypoint("run", approval_code)?;
+    let mut workers = CodeWorkerRegistry::default();
+    workers.register_workflow(definition.clone())?;
+    let extension = workflow_extension(Arc::new(workers))?;
+    Ok((
+        definition,
+        HostComposition::stateless().mount_workflow_extension(extension),
+    ))
+}
+
+#[cfg(all(feature = "postgres", feature = "code", not(target_arch = "wasm32")))]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_postgres_host_settles_a_promise_after_a_restart() {
+    // Arrange
+    let Some((_container, resolver)) = start_postgres().await.expect("start PostgreSQL") else {
+        return;
+    };
+    let module = ModuleHost::migrate(vec![HostStorageModule::Promises], resolver)
+        .await
+        .expect("install the promises module");
+    let (definition, composition) = approval_workflow().expect("define the Code workflow");
+    let host = module
+        .build(composition)
+        .await
+        .expect("build PostgreSQL Host");
+    let workflow_id = host
+        .register(definition)
+        .await
+        .expect("register the Code workflow")
+        .workflow_id;
+    let started = host
+        .start(workflow_id, json!({}))
+        .await
+        .expect("start the Code workflow");
+    let execution = started
+        .snapshot_typed()
+        .await
+        .expect("read the started execution")
+        .execution;
+    let token = TimeTimeout(Duration::from_secs(30), async {
+        loop {
+            if let Some(token) = PUBLISHED_TOKEN.lock().expect("token lock").clone() {
+                break token;
+            }
+            yield_now().await;
+        }
+    })
+    .await
+    .expect("the workflow publishes the token");
+    host.close().await.expect("close the first Host");
+    drop(started);
+
+    // Act
+    let (definition, composition) = approval_workflow().expect("define the Code workflow");
+    let reopened = module
+        .build(composition)
+        .await
+        .expect("reopen PostgreSQL Host");
+    reopened
+        .register(definition)
+        .await
+        .expect("register the Code workflow in the new process");
+    let events = reopened.events();
+    let mut options = MessageOptions::default();
+    options.idempotency_key = Some("approve-order".into());
+    let receipt = events
+        .promises()
+        .resolve(&token, &json!({"approved": true}), options.clone())
+        .await
+        .expect("settle the promise that the first Host created");
+    let repeated = events
+        .promises()
+        .resolve(&token, &json!({"approved": true}), options)
+        .await
+        .expect("repeat the settlement");
+    let view = events
+        .promises()
+        .get(&receipt.promise, QueryOptions::default())
+        .await
+        .expect("read the settled promise");
+    let result = wait_for_end(&reopened, &execution)
+        .await
+        .expect("the settlement wakes the workflow");
+    reopened.close().await.expect("close reopened Host");
+
+    // Assert
+    assert_eq!(receipt.state, PromiseStatus::Resolved);
+    assert!(!receipt.duplicate);
+    assert!(repeated.duplicate);
+    assert_eq!(view.value, Some(json!({"approved": true})));
+    assert_eq!(result.status.as_str(), "succeeded");
+    assert_eq!(result.output, Some(json!({"approved": true})));
 }

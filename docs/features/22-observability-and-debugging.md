@@ -120,6 +120,13 @@ free-form provider errors. A failed reapplication increments `apply_failed_reloa
 does not advance the applied revision. `apply` continues to work when the `metrics` feature is
 disabled. `LogSink` does not transport these events because it requires an execution.
 
+### Schedule audit
+
+Schedule changes, triggers, and backfills use required audit. A Host with the PostgreSQL `schedules`
+module records them in `flektor_workflow_schedule_audit`, with the product scope, command ID, actor,
+permission, and expected and applied revision. An audit port that the Host installs takes precedence.
+If the audit cannot record a request, the change is not applied.
+
 ### Host administrative audit
 
 `SetAcceptedTokens`, `RevokeSession`, and `ApplyEgressPolicy` use required audit. Each operation

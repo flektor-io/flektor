@@ -57,6 +57,18 @@ impl PromiseEscrowKey {
         Self(Zeroizing::new(key))
     }
 
+    /// Reads an escrow key from its 64 hexadecimal characters.
+    pub fn from_hex(encoded: Vec<u8>) -> Result<Self, CoreError> {
+        let encoded = Zeroizing::new(encoded);
+        let mut key = Zeroizing::new([0_u8; 32]);
+        hex::decode_to_slice(encoded.as_slice(), key.as_mut()).map_err(|_| {
+            CoreError::InvalidCommand {
+                reason: "promise escrow key must have 64 hexadecimal characters".into(),
+            }
+        })?;
+        Ok(Self(key))
+    }
+
     fn encrypt(&self, token: &PromiseToken, aad: &[u8]) -> Result<Vec<u8>, CoreError> {
         let key = UnboundKey::new(&AES_256_GCM, self.0.as_ref())
             .map(LessSafeKey::new)
@@ -526,7 +538,6 @@ impl PostgresPromiseStore {
                 };
                 Self::persist_promise(&mut tx, &scope, &promise, Some(&receipt), now).await?;
                 Self::append_wakes(&mut tx, &scope, &receipt, now).await?;
-                Self::delete_escrow_for_promise(&mut tx, &scope, &promise.promise).await?;
                 expired_count += 1;
             }
         }
@@ -1091,7 +1102,6 @@ impl PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, &promise.promise).await?;
             if external {
                 Self::append_audit(&mut tx, scope, operation, "expired", now).await?;
             }
@@ -1131,7 +1141,6 @@ impl PostgresPromiseStore {
             if !receipt.duplicate {
                 Self::persist_promise(&mut tx, scope, &promise, Some(receipt), now).await?;
                 Self::append_wakes(&mut tx, scope, receipt, now).await?;
-                Self::delete_escrow_for_promise(&mut tx, scope, &promise.promise).await?;
             }
             if let Some((key_digest, content_digest)) = &callback_identity {
                 let inserted = Self::insert_external_callback_receipt(
@@ -1171,7 +1180,6 @@ impl PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, &promise.promise).await?;
         }
         if external {
             Self::append_audit(
@@ -1197,25 +1205,6 @@ impl PostgresPromiseStore {
             }
             receipt
         })
-    }
-
-    async fn delete_escrow_for_promise(
-        connection: &mut PgConnection,
-        scope: &ProductScope,
-        promise: &PromiseRef,
-    ) -> Result<(), CoreError> {
-        sqlx::query(
-            "DELETE FROM flektor_awakeable_token_escrow
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND execution_id = $4 AND run_id = $5 AND promise_name = $6",
-        )
-        .bind_scope(scope)
-        .bind_execution(&promise.execution)
-        .bind(&promise.name)
-        .execute(connection)
-        .await
-        .map_err(PostgresStorage::core_sqlx)?;
-        Ok(())
     }
 
     async fn settle_owned(
@@ -1249,7 +1238,6 @@ impl PostgresPromiseStore {
             if !receipt.duplicate {
                 Self::persist_promise(&mut tx, scope, &promise, Some(receipt), now).await?;
                 Self::append_wakes(&mut tx, scope, receipt, now).await?;
-                Self::delete_escrow_for_promise(&mut tx, scope, promise_ref).await?;
             }
         } else if matches!(promise.state, PromiseState::Expired { .. }) {
             let receipt = PromiseReceipt {
@@ -1259,7 +1247,6 @@ impl PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, promise_ref).await?;
         }
         tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
         if let Ok(receipt) = &result {
@@ -1342,7 +1329,6 @@ impl DurablePromisePort for PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, promise_ref).await?;
             tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
             return Ok(());
         }
@@ -1543,16 +1529,6 @@ impl DurablePromisePort for PostgresPromiseStore {
             .try_get("token_ciphertext")
             .map_err(PostgresStorage::core_sqlx)?;
         let promise = PromiseRef::new(key.execution.clone(), promise_name)?;
-        let durable = Self::find_promise(&mut tx, scope, &promise, false)
-            .await?
-            .ok_or(CoreError::PromiseNotFound)?;
-        if !durable.state.is_pending()
-            || durable
-                .expires_at
-                .is_some_and(|expires_at| expires_at <= now)
-        {
-            return Err(CoreError::PromiseExpired);
-        }
         let aad = Self::escrow_aad(scope, key, &promise)?;
         let token = self.escrow_key.decrypt(&ciphertext, &aad)?;
         tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
@@ -1681,7 +1657,6 @@ impl DurablePromisePort for PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, promise_ref).await?;
         }
         tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
         Ok(Some(promise.view()))
@@ -1718,7 +1693,6 @@ impl DurablePromisePort for PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, promise_ref).await?;
             tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
             return Ok(false);
         }
@@ -1731,7 +1705,6 @@ impl DurablePromisePort for PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, promise_ref).await?;
         }
         tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
         Ok(cancelled)
@@ -1926,6 +1899,26 @@ mod tests {
         DEFAULT_PROMISE_MAX_PENDING_PER_EXECUTION, DEFAULT_PROMISE_MAX_PENDING_PER_SCOPE,
         DEFAULT_PROMISE_MAX_TTL, MAX_PROMISE_MAX_TTL, PromiseEscrowKey, PromiseLimits,
     };
+
+    #[test]
+    fn an_escrow_key_is_read_from_64_hexadecimal_characters() {
+        // Arrange
+        let token = PromiseToken::generate();
+        let encrypted = PromiseEscrowKey::new([0x5a; 32])
+            .encrypt(&token, b"scope")
+            .expect("encrypt token");
+
+        // Act
+        let decrypted = PromiseEscrowKey::from_hex("5A".repeat(32).into_bytes())
+            .expect("hexadecimal key")
+            .decrypt(&encrypted, b"scope");
+        let rejected = ["5a".repeat(31), "5a".repeat(33), "zz".repeat(32)]
+            .map(|encoded| PromiseEscrowKey::from_hex(encoded.into_bytes()).is_err());
+
+        // Assert
+        assert_eq!(decrypted.expect("decrypt token"), token);
+        assert_eq!(rejected, [true; 3]);
+    }
 
     #[test]
     fn escrow_encrypts_tokens_and_authenticates_context() {

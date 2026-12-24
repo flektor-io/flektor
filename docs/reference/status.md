@@ -45,7 +45,7 @@ Levels are defined by `contracts/1.0.0/sdk-capability-matrix.json`.
 | `advanced-control` — rerun, saga resume, wake, human tasks, reschedule, dequeue, breakpoint resume | control | core | required | required |
 | `replay-restart-reset` — replay export, restart preview, restart-as-new, reset preview and reset-to-point on durable Hosts; stateless Hosts return HISTORY_NOT_RETAINED | replay | core | required | required |
 | `messages` — workflow signal, snapshot query, update submission and result lookup | control | core | required | required |
-| `promise-callbacks` — authenticated durable promise settlement, lookup, idempotency recovery, and typed receipts | control | core | required | required |
+| `promise-callbacks` — authenticated durable promise settlement, lookup, idempotency recovery, and typed receipts; a durable Host needs the PostgreSQL promises module | control | core | required | required |
 | `events-and-policy` — event publication and batch policy evaluation | control | core | required | required |
 | `plugin-clients` — plugin invocation, host capability invocation, secret resolution and artifact reads | plugins | core | required | required |
 | `durable-code-workers` — activation stream, lease, ack, cancel, reconnect, stale-stream, BlobRef | workers | extended | required | required |
@@ -93,5 +93,6 @@ Levels are defined by `contracts/1.0.0/sdk-capability-matrix.json`.
 | `host-admin-operation-host-operators-allow` — host.operators.allow | host | core | optional | optional |
 | `host-admin-operation-host-execution-pins-repin` — host.execution.pins.repin | host | core | optional | optional |
 | `host-admin-operation-host-execution-migration-plan` — host.execution.migration.plan | host | core | optional | optional |
-| `durable-schedules` — experimental durable schedule management, manual trigger, and bounded backfill on Hosts with a durable scheduler | control | core | optional | optional |
+| `durable-schedules` — experimental durable schedule management, manual trigger, and bounded backfill on Hosts with the PostgreSQL schedules module | control | core | optional | optional |
+| `postgres-table-only-modules` — SDK features of the PostgreSQL modules artifacts, visibility, retention, batch, deployments, locks, queues, entities, human-tasks, and quarantine; selecting one creates its tables and adds no SDK feature | control | core | planned | planned |
 | `kernel-host-free-workflow` — Host-free workflow interpretation with caller-owned operations, logical time, and bounded in-memory runs | execution | extended | optional | optional |
