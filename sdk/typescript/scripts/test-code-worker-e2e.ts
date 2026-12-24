@@ -5,7 +5,7 @@ import {
 } from '../packages/client/src/index.ts';
 import { Flektor } from '../packages/sdk/src/session.ts';
 import { Workflow as GraphWorkflow } from '../packages/sdk/src/authoring.ts';
-import { WorkflowRef } from '../packages/core/src/index.ts';
+import { WorkflowRef } from '@flektor-io/core';
 import { FlektorRegistry } from '../packages/nestjs/src/registry.ts';
 import { FlektorWorker } from '../packages/nestjs/src/worker.ts';
 import { createServer } from 'node:net';
