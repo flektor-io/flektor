@@ -360,6 +360,7 @@ run_script_tests() {
       test_quarterly_dependency_review \
       test_reference_docs \
       test_release_candidate_digests \
+      test_release_docker_scripts \
       test_release_prepare \
       test_release_state \
       test_server_helm_chart \
