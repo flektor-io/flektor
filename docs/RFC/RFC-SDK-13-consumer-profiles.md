@@ -125,10 +125,12 @@ second entry point or lazy loader.
 
 ### Open points
 
-- **Owner decision.** Offline validation reports three false `operation_input_mismatch` errors for the
-  canonical `workflow.yaml`. The catalog schema of `core.end` requires `kind` and rejects other
-  properties, while the executor accepts any input. The workflow registers and runs. A schema fix
-  changes a contract digest, so it was not made here.
+- **Terminal output, corrected on 2026-12-24.** Offline validation reported three false
+  `operation_input_mismatch` errors for the canonical `workflow.yaml`. The catalog schema of `core.end`
+  required `kind` and rejected other properties, while the executor accepts any input. By decision of the
+  repository owner, the schema now accepts any output. It checks `statusCode` and `headers` only when
+  `kind` is `http`. The catalog digest changed before the first publication. The compatibility check
+  proves that every input that the old schema accepted is still valid.
 - `npm install --omit=optional` also omits the native part of Koffi, the FFI dependency of the SDK. The
   installer then tries to compile it. A remote client does not use Koffi, but its install can still fail
   for this reason. RFC SDK-12 recorded the same result on macOS. The release workflow and the manual

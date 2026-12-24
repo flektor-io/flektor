@@ -1,6 +1,6 @@
 # RFC ARCH-04 · Retire unnecessary internal bridges and dependencies
 
-**Implemented for one bridge · P1 · Rust API and dependency owners**
+**Implemented · P1 · Rust API and dependency owners**
 
 ## Context and problem
 
@@ -68,7 +68,7 @@ Each name in it was classified separately.
 | --- | --- | --- |
 | Named by a file outside `engine/runtime/src` | the rest of the module | kept |
 | Used only inside Runtime, which reaches them through the owning module | 90 re-exports (72 in `lib.rs`, 18 in `composition_internal.rs`) | removed |
-| Not used by any production code | the items below, which the re-exports hide from the compiler | kept |
+| Not used by any production code | the items below, which the re-exports hide from the compiler | removed later |
 
 A name search only proposed the candidates. The compiler decided: Clippy with warnings denied passes
 for `flektor-runtime` with all features and targets, and `flektor-host` and `flektor-sdk` compile with
@@ -88,8 +88,10 @@ Removing their re-exports makes the compiler report these items as never used:
 - `scheduling.rs`: `ScheduleState`. `simulation.rs`: the suite runner and its result types.
 - `sinks.rs`: the sink catalog and its helpers. `budget.rs`: two `DecisionBudget` methods.
 
-They describe whole features rather than leftovers of a rename, so this RFC does not delete them.
-Their owner should either connect them to a caller or remove them with their tests.
+They describe whole features rather than leftovers of a rename, so the first change kept them. By decision
+of the repository owner (2026-12-24), they were removed with their tests, about 800 lines. `batch.rs` and
+`sinks.rs` no longer exist. `DecisionBudget` stays inside Runtime and left the bridge. The published simulation types (`SimulationSuiteV2`, `SimulationCaseV2`,
+`WorkflowPin`) stay. The compiler reports no unused item in Runtime with all features.
 
 ### Inventory correction
 

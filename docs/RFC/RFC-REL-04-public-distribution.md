@@ -67,5 +67,6 @@ answered 404. Nothing is published, so public read-back could not be verified.
 - **Asset limit.** GitHub accepts at most 1,000 assets in one release. The current catalog needs 174 for
   archives and bills of materials. Full coverage of 84 providers on six targets needs 1,008. The
   [independent provider update](RFC-PLUGIN-02-independent-releases.md#implementation-record) allows
-  releases to be split; the owner must choose the split before the catalog grows.
+  releases to be split. The repository owner chose one release for each provider (2026-12-24). The
+  current catalog fits in one release, so the split is made when the catalog approaches the limit.
 - **Publication.** Uploads, signatures, and the anonymous read-back need an authorized launch.

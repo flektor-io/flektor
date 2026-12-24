@@ -104,7 +104,7 @@ nothing was published.
 `test_plugin_independent_release` passed 5 tests and `test_publish_plugin_packages` passed 27 on
 Windows. Both run in `./scripts/check.sh scripts`.
 
-### Owner decision: locked projects that start online
+### Locked projects that start online
 
 A component lock names one exact index. The Host reopens it from the local cache, but only offline mode
 accepts an index that has expired or is older than the newest accepted one. In the default online mode
@@ -114,8 +114,11 @@ two cases fail, as the code of `PluginTrustStore::verify_index` shows:
 - Another project with the same cache accepted a newer index: `Rollback`.
 
 Independent updates raise the sequence more often, so the second case becomes more likely. The workaround
-is `offline: true` after `flektorctl components prepare`. Accepting an older index online is a security
-policy change, so it was not made here.
+is `offline: true` after `flektorctl components prepare`.
+
+The repository owner decided on 2026-12-24 to keep both refusals, because accepting an older index online
+would weaken the revocation policy. The two errors now name the remedies: `flektorctl components prepare
+--update`, or offline mode.
 
 ### Not covered
 
