@@ -1361,7 +1361,7 @@ async fn a_postgres_host_without_the_modules_reports_the_missing_capability() {
     host.close().await.expect("close PostgreSQL Host");
 
     // Assert
-    let code = |error: Option<FlektorError>| error.map(|error| error.code().to_owned());
+    let code = |error: Option<FlektorError>| error.map(|error| error.code());
     assert_eq!(
         code(schedule.err()).as_deref(),
         Some("SCHEDULES_UNAVAILABLE")
