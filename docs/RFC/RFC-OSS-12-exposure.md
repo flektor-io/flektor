@@ -55,3 +55,21 @@ scanning and push protection are on. Any cleanup of the history is a separate de
 
 The repository owner is the authorized reviewer. The evidence stays on the owner's computer, outside the
 repository. The review itself is pending.
+
+### Public surface sweep, 2026-12-24
+
+The owner authorized a read-only sweep. It ran on the owner's computer, and its findings stay outside the
+repository. It searched for cloud, GitHub, npm, Slack, Stripe and Google credentials, private keys, signed
+JWTs, URLs with a password, personal home paths, and addresses of common mail providers.
+
+| Surface | Coverage | Result |
+| --- | --- | --- |
+| Issues, pull requests, reviews, and comments | All | No match |
+| CI logs | 18 of 23 runs. Five cancelled or failed-at-start runs have no log | No match |
+| CI artifacts | All 12, with nested archives, 9,703 files and 6.0 GB in total with the other surfaces | Only URL passwords in compiled third-party libraries, with `localhost`, `127.0.0.1` or `example.com` hosts |
+| Releases, forks, discussions | None exist | Nothing to review |
+| GitHub secret scanning | Enabled | No open alert |
+
+Still pending: the owner accepts this result and confirms that the seven fixture keys were never used
+elsewhere. Push protection is off. Actions caches (36) cannot be downloaded and were not reviewed. A pattern
+scan cannot find a secret with an unknown format.
