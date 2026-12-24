@@ -98,6 +98,9 @@ impl ShellRunner {
         if profile.hermetic_network() {
             command.args(["--user", "--map-root-user", "--net", "--"]);
             command.arg(&executable);
+        } else {
+            #[cfg(unix)]
+            command.arg0(profile.declared_path(&executable));
         }
         command
             .args(&config.args)
@@ -1045,6 +1048,32 @@ mod tests {
 
         // Assert
         assert_eq!(output.stdout, "unset:expected");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn runner_names_the_program_by_its_allowlisted_path() {
+        // Arrange
+        let directory = tempfile::tempdir().expect("fixture directory");
+        let declared = directory.path().join("sh");
+        OsUnixFsSymlink("/bin/sh", &declared).expect("link the shell");
+        let profile = profile(&[&declared], false);
+        let mut config = config(&["-c", "printf '%s' \"$0\""]);
+        config.command = "/bin/sh".into();
+
+        // Act
+        let output = ShellRunner::run(
+            &config,
+            &profile,
+            &TestSecrets,
+            &CancellationContext::default(),
+            None,
+        )
+        .await
+        .expect("allowlisted command completes");
+
+        // Assert
+        assert_eq!(output.stdout, declared.to_string_lossy());
     }
 
     #[tokio::test]

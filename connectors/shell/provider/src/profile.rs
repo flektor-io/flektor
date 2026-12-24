@@ -58,6 +58,7 @@ pub(crate) struct ShellProviderProfile {
 #[derive(Clone, Debug)]
 struct AllowedExecutable {
     path: PathBuf,
+    declared: PathBuf,
     sha256: Option<String>,
 }
 
@@ -110,6 +111,7 @@ impl ShellProviderProfile {
             }
             let allowed = AllowedExecutable {
                 path,
+                declared: executable.path,
                 sha256: executable.sha256,
             };
             allowed.verify_digest()?;
@@ -172,6 +174,16 @@ impl ShellProviderProfile {
         };
         executable.verify_digest()?;
         Ok(path)
+    }
+
+    /// The path the operator allowlisted. Multi-call binaries such as BusyBox read their program
+    /// name from it, so a request must not choose that name.
+    #[cfg(unix)]
+    pub(crate) fn declared_path<'a>(&'a self, canonical: &'a Path) -> &'a Path {
+        self.executables
+            .iter()
+            .find(|item| item.path == canonical)
+            .map_or(canonical, |item| item.declared.as_path())
     }
 
     pub(crate) fn journal_fingerprint(
