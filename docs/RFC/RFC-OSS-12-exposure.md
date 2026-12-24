@@ -70,6 +70,6 @@ JWTs, URLs with a password, personal home paths, and addresses of common mail pr
 | Releases, forks, discussions | None exist | Nothing to review |
 | GitHub secret scanning | Enabled | No open alert |
 
-Still pending: the owner accepts this result and confirms that the seven fixture keys were never used
-elsewhere. Push protection is off. Actions caches (36) cannot be downloaded and were not reviewed. A pattern
-scan cannot find a secret with an unknown format.
+On 2026-12-24 the owner accepted this result and confirmed that the seven fixture keys were never used
+outside the tests. The review is closed with these limits: five runs without a log, the Actions caches, and
+secrets with an unknown format were not covered. Push protection stays off until the owner asks for it.
