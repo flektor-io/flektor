@@ -631,30 +631,99 @@ async fn events_reach_only_the_organization_that_published_them() {
 }
 
 #[tokio::test]
-async fn an_event_stored_without_its_organization_is_still_a_duplicate() {
+async fn each_organization_deduplicates_its_own_events() {
     // Arrange
     let Some((_container, storage)) = start_store().await else {
         return;
     };
     let now = Utc::now();
     let expires_at = now + Duration::hours(1);
-    let stored = event_request("event-upgrade", json!({"order": 7}));
-    let mut redelivered = stored.clone();
-    redelivered.event.scope =
-        Some(ProductScope::new("org-a", "test-project", "integration").expect("scope"));
-    storage
-        .persist_event_ingress(&NodeContext::new(), stored, now, expires_at)
-        .await
-        .expect("store the event of an earlier release");
+    let publish = |organization: Option<&str>, order: u64| {
+        let mut request = event_request("event-shared", json!({"order": order}));
+        request.event.scope = organization.map(|organization| {
+            ProductScope::new(organization, "test-project", "integration").expect("scope")
+        });
+        let storage = storage.clone();
+        async move {
+            storage
+                .persist_event_ingress(&NodeContext::new(), request, now, expires_at)
+                .await
+        }
+    };
 
     // Act
-    let plan = storage
-        .persist_event_ingress(&NodeContext::new(), redelivered, now, expires_at)
-        .await
-        .expect("accept the redelivery");
+    let mut first = Vec::new();
+    let mut repeated = Vec::new();
+    for (organization, order) in [(Some("org-a"), 1), (Some("org-b"), 2), (None, 3)] {
+        first.push(publish(organization, order).await.expect("first").duplicate);
+        repeated.push(
+            publish(organization, order)
+                .await
+                .expect("repeat")
+                .duplicate,
+        );
+    }
+    let changed = publish(Some("org-b"), 1).await;
 
     // Assert
-    assert!(plan.duplicate);
+    assert_eq!(first, [false; 3]);
+    assert_eq!(repeated, [true; 3]);
+    assert!(matches!(changed, Err(CoreError::ExecutionConflict)));
+}
+
+#[tokio::test]
+async fn expiry_keeps_the_wakes_of_a_live_event_with_the_same_id() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+    let now = Utc::now();
+    let later = now + Duration::minutes(2);
+    let mut delivered = Vec::new();
+    for (organization, lifetime) in [
+        ("org-a", Duration::minutes(1)),
+        ("org-b", Duration::hours(1)),
+    ] {
+        let scope = ProductScope::new(organization, "test-project", "integration").expect("scope");
+        let execution = ExecutionRef::new(organization, "run-0").expect("execution");
+        let mut view = execution_view(&execution, scope.clone());
+        view.state
+            .insert("subscriptions".into(), pending_order_wait());
+        let context = context(&scope, &execution);
+        storage
+            .start(&context, StartRequest::new(view, Vec::new()))
+            .await
+            .expect("start execution");
+        let mut request = event_request("event-shared", json!({"order": 7}));
+        request.event.scope = Some(scope);
+        let plan = storage
+            .persist_event_ingress(&context, request, now, now + lifetime)
+            .await
+            .expect("publish event");
+        for wake in plan.wakes {
+            storage
+                .settle_event_ingress_wake(&context, &wake.delivery_id)
+                .await
+                .expect("settle wake");
+            delivered.push(wake.delivery_id);
+        }
+    }
+
+    // Act
+    let expired = storage
+        .expire_event_ingress(&NodeContext::new(), later)
+        .await
+        .expect("expire events");
+
+    // Assert
+    let kept: Vec<String> =
+        sqlx::query_scalar("SELECT delivery_id FROM flektor_event_ingress_wakes")
+            .fetch_all(storage.pool())
+            .await
+            .expect("read wakes");
+    assert_eq!(delivered.len(), 2);
+    assert_eq!(expired, 1);
+    assert_eq!(kept, delivered[1..]);
 }
 
 #[tokio::test]

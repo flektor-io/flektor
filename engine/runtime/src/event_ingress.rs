@@ -189,6 +189,7 @@ mod tests {
     use crate::contracts::ports::{
         EventDeliveryPolicy, EventEnvelope, EventIngressPort, EventIngressRequest,
         EventIngressScope, EventPort, EventWaitRequest, ExecutionEventIngressStore,
+        SourceIngressIdentity,
     };
     use crate::domain::context::{
         Clock, ExecutionContext, ExecutionRef, NodeContext, ProductScope,
@@ -529,6 +530,45 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(woken, ["org-a"]);
         assert_eq!(buffered, [0, 1]);
+    }
+
+    #[tokio::test]
+    async fn each_organization_deduplicates_its_own_events() {
+        // Arrange
+        let store = VolatileExecutionStore::new(Some(VolatileJobQueue::new(64)));
+        let now = VolatileClock::default().now();
+        let expires_at = now + chrono::Duration::seconds(30);
+        let publish = |organization: Option<&str>| {
+            let mut request = request("shared-event");
+            request.source_identity = Some(SourceIngressIdentity {
+                source_id: "source".into(),
+                partition_key: "partition".into(),
+                sequence: 1,
+            });
+            request.event.scope = organization.map(|organization| {
+                ProductScope::new(organization, "test", "local").expect("product scope")
+            });
+            let store = store.clone();
+            async move {
+                store
+                    .persist_event_ingress(&context(), request, now, expires_at)
+                    .await
+                    .expect("persist event")
+                    .duplicate
+            }
+        };
+
+        // Act
+        let mut first = Vec::new();
+        let mut repeated = Vec::new();
+        for organization in [Some("org-a"), Some("org-b"), None] {
+            first.push(publish(organization).await);
+            repeated.push(publish(organization).await);
+        }
+
+        // Assert
+        assert_eq!(first, [false; 3]);
+        assert_eq!(repeated, [true; 3]);
     }
 
     #[tokio::test]

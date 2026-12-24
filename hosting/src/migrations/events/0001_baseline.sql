@@ -14,16 +14,18 @@ CREATE TABLE flektor_source_bindings (
 CREATE INDEX flektor_source_bindings_enabled_idx
     ON flektor_source_bindings (organization_id, project_id, environment, binding_id) WHERE enabled;
 
+-- organization_id is empty when the publisher did not state its organization.
 CREATE TABLE flektor_event_ingress_events (
     namespace TEXT NOT NULL,
     environment TEXT NOT NULL,
+    organization_id TEXT NOT NULL,
     event_id TEXT NOT NULL,
     source_key TEXT,
     request_digest TEXT NOT NULL,
     request_json JSONB NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
     buffered BOOLEAN NOT NULL DEFAULT true,
-    PRIMARY KEY (namespace, environment, event_id)
+    PRIMARY KEY (namespace, environment, organization_id, event_id)
 );
 
 CREATE INDEX flektor_event_ingress_buffer_idx
@@ -33,7 +35,7 @@ CREATE INDEX flektor_event_ingress_buffer_match_idx
     ON flektor_event_ingress_events (namespace, environment, ((request_json #>> '{event,eventType}'::text[])), ((request_json #>> '{event,correlationKey}'::text[])), expires_at, event_id) WHERE buffered;
 
 CREATE UNIQUE INDEX flektor_event_ingress_source_idx
-    ON flektor_event_ingress_events (namespace, environment, source_key)
+    ON flektor_event_ingress_events (namespace, environment, organization_id, source_key)
     WHERE source_key IS NOT NULL;
 
 -- Event wakes are durable work items and may outlive the event-ID deduplication window. They keep their
@@ -42,6 +44,7 @@ CREATE TABLE flektor_event_ingress_wakes (
     delivery_id TEXT NOT NULL,
     namespace TEXT NOT NULL,
     environment TEXT NOT NULL,
+    organization_id TEXT NOT NULL,
     event_id TEXT NOT NULL,
     wake_json JSONB NOT NULL,
     state TEXT NOT NULL,

@@ -119,8 +119,9 @@ pub(super) struct VolatileFlowControlRelease {
 
 #[derive(Default)]
 struct VolatileEventIngressState {
-    events: BTreeMap<(String, String, String), VolatileEventIngressEvent>,
-    source_keys: BTreeSet<(String, String, String, String, u64)>,
+    /// Keyed by namespace, environment, publishing organization, and event ID.
+    events: BTreeMap<(String, String, Option<String>, String), VolatileEventIngressEvent>,
+    source_keys: BTreeSet<(String, String, String, String, Option<String>, u64)>,
     wakes: BTreeMap<String, VolatileEventIngressWake>,
 }
 

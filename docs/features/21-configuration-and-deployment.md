@@ -814,6 +814,9 @@ A published event wakes the open executions of its organization, project and env
 in a terminal state are never woken. An embedded caller that leaves the event scope unset addresses
 every organization that shares the project and environment names.
 
+Event IDs and source positions identify an event within one organization, project and environment, so
+two organizations can publish the same ID. Events without an organization have their own identities.
+
 Event ingress receipt retention uses `EventDeliveryPolicy::buffer_ttl_ms`, set through
 `HostBuilder::event_delivery`; it is not an adapter-specific runtime key. See the
 [HTTP ingress reference](20-host-workers-and-remote-execution.md#http-cloudevents-source-ingress)

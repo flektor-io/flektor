@@ -251,6 +251,7 @@ impl ReferenceEventSource {
                 event_type: "__flektor_source_trigger_delivery".into(),
                 event_id,
                 payload,
+                scope: Some(binding.scope.clone()),
                 ..EventEnvelope::default()
             },
             target_execution: None,
@@ -278,6 +279,14 @@ impl ReferenceEventSource {
             envelope.partition_key,
             envelope.source_id
         ))
+    }
+
+    fn completed_key(binding: &SourceBinding, delivery_id: &str) -> String {
+        format!(
+            "{}\0{}\0{delivery_id}",
+            binding.scope.canonical_key(),
+            binding.binding_id
+        )
     }
 
     /// External delivery IDs identify events without claiming a broker partition position.
@@ -356,7 +365,7 @@ impl RuntimeEventSource for ReferenceEventSource {
             }
             SourceBindingTarget::WorkflowTrigger { .. } => {
                 let completed = (!envelope.has_external_delivery_id()?)
-                    .then(|| format!("{}\0{}", binding.reference().binding_id, delivery_id));
+                    .then(|| Self::completed_key(&binding, &delivery_id));
                 if let Some(key) = &completed
                     && self
                         .completed
@@ -402,7 +411,7 @@ impl RuntimeEventSource for ReferenceEventSource {
                 key,
             } => {
                 let completed = (!envelope.has_external_delivery_id()?)
-                    .then(|| format!("{}\0{}", binding.reference().binding_id, delivery_id));
+                    .then(|| Self::completed_key(&binding, &delivery_id));
                 if let Some(key) = &completed
                     && self
                         .completed
@@ -987,6 +996,56 @@ mod tests {
         assert_eq!(
             trigger.sequences.lock().expect("sequence lock").as_slice(),
             &[7]
+        );
+    }
+
+    #[tokio::test]
+    async fn organizations_with_the_same_binding_and_delivery_each_start_their_trigger() {
+        // Arrange
+        let queue = VolatileJobQueue::new(8);
+        let store = VolatileExecutionStore::new(Some(queue.clone()));
+        let broker = DurableEventBroker::new(
+            store.clone(),
+            queue,
+            Arc::new(SystemClock),
+            EventDeliveryPolicy::default(),
+        );
+        let registry = DurableSourceBindingRegistry::new(store);
+        let trigger = RecordingTrigger::new();
+        let source = ReferenceEventSource::new(registry.clone(), broker, Some(trigger.clone()));
+        let mut duplicates = Vec::new();
+
+        // Act
+        for organization in ["org-a", "org-b"] {
+            let mut binding = binding(
+                SourceBindingTarget::WorkflowTrigger {
+                    trigger_id: "orders-trigger".into(),
+                },
+                1,
+            );
+            binding.scope = ProductScope::new(organization, "project", "prod").expect("scope");
+            let binding = registry
+                .register(&NodeContext::new(), binding)
+                .await
+                .expect("binding");
+            for _ in 0..2 {
+                let receipt = source
+                    .ingest(
+                        &NodeContext::new(),
+                        binding.reference(),
+                        envelope(7, "event-7"),
+                    )
+                    .await
+                    .expect("ingest");
+                duplicates.push(receipt.duplicate);
+            }
+        }
+
+        // Assert
+        assert_eq!(duplicates, [false, true, false, true]);
+        assert_eq!(
+            trigger.sequences.lock().expect("sequence lock").as_slice(),
+            &[7, 7]
         );
     }
 

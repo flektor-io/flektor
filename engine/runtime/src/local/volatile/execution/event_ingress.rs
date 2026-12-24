@@ -11,6 +11,14 @@ impl VolatileExecutionStore {
             .as_ref()
             .is_none_or(|publisher| publisher.organization_id == scope.organization_id)
     }
+
+    fn publishing_organization(request: &EventIngressRequest) -> Option<String> {
+        request
+            .event
+            .scope
+            .as_ref()
+            .map(|publisher| publisher.organization_id.clone())
+    }
 }
 
 #[async_trait]
@@ -33,6 +41,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
         let key = (
             request.scope.namespace.clone(),
             request.scope.environment.clone(),
+            Self::publishing_organization(&request),
             request.event.event_id.clone(),
         );
         let mut ingress = self
@@ -54,6 +63,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                     identity.partition_key,
                     key.0,
                     key.1,
+                    key.2,
                     identity.sequence,
                 ));
             }
@@ -64,6 +74,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                 identity.partition_key.clone(),
                 request.scope.namespace.clone(),
                 request.scope.environment.clone(),
+                Self::publishing_organization(&request),
                 identity.sequence,
             )
         });
@@ -442,6 +453,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                     identity.partition_key,
                     key.0.clone(),
                     key.1.clone(),
+                    key.2.clone(),
                     identity.sequence,
                 ));
             }

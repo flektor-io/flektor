@@ -50,13 +50,6 @@ fn event_request_digest(request: &EventIngressRequest) -> Result<String, CoreErr
     Ok(Component::fingerprint(request)?)
 }
 
-/// Digest of the same event as stored by a release that did not record its product scope.
-fn unscoped_event_request_digest(request: &EventIngressRequest) -> Result<String, CoreError> {
-    let mut unscoped = request.clone();
-    unscoped.event.scope = None;
-    event_request_digest(&unscoped)
-}
-
 /// Organization that published the event; `None` when the publisher did not state it.
 fn event_organization(request: &EventIngressRequest) -> Option<&str> {
     request
@@ -64,6 +57,11 @@ fn event_organization(request: &EventIngressRequest) -> Option<&str> {
         .scope
         .as_ref()
         .map(|scope| scope.organization_id.as_str())
+}
+
+/// Organization in the stored identity of the event; empty when the publisher did not state it.
+fn event_organization_key(request: &EventIngressRequest) -> &str {
+    event_organization(request).unwrap_or_default()
 }
 
 fn subscription_wait_id(subscription: &EventSubscription) -> String {
@@ -661,8 +659,8 @@ impl PostgresStorage {
         sqlx::query(
             "DELETE FROM flektor_event_ingress_wakes
              WHERE namespace = $1 AND environment = $2 AND state = 'delivered'
-               AND event_id IN (
-                 SELECT event_id FROM flektor_event_ingress_events
+               AND (organization_id, event_id) IN (
+                 SELECT organization_id, event_id FROM flektor_event_ingress_events
                  WHERE namespace = $1 AND environment = $2 AND expires_at <= $3
                )",
         )
@@ -685,8 +683,8 @@ impl PostgresStorage {
         let inserted = sqlx::query(
             "INSERT INTO flektor_event_ingress_events
                 (namespace, environment, event_id, source_key, request_digest,
-                 request_json, expires_at, buffered)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE)
+                 request_json, expires_at, buffered, organization_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, $8)
              ON CONFLICT DO NOTHING",
         )
         .bind(&request.scope.namespace)
@@ -696,6 +694,7 @@ impl PostgresStorage {
         .bind(&request_digest)
         .bind(Json(request_json))
         .bind(expires_at)
+        .bind(event_organization_key(request))
         .execute(&mut *connection)
         .await
         .map_err(Self::core_sqlx)?
@@ -703,22 +702,22 @@ impl PostgresStorage {
         if inserted == 0 {
             let existing = sqlx::query_scalar::<_, String>(
                 "SELECT request_digest FROM flektor_event_ingress_events
-                 WHERE (namespace = $1 AND environment = $2 AND event_id = $3)
-                    OR ($4::TEXT IS NOT NULL AND namespace = $1 AND environment = $2
-                        AND source_key = $4)
+                 WHERE namespace = $1 AND environment = $2 AND organization_id = $5
+                   AND (event_id = $3 OR source_key = $4)
                  LIMIT 1 FOR UPDATE",
             )
             .bind(&request.scope.namespace)
             .bind(&request.scope.environment)
             .bind(&request.event.event_id)
             .bind(source_key.as_deref())
+            .bind(event_organization_key(request))
             .fetch_optional(&mut *connection)
             .await
             .map_err(Self::core_sqlx)?;
             let Some(existing) = existing else {
                 return Err(CoreError::ExecutionConflict);
             };
-            if existing != request_digest && existing != unscoped_event_request_digest(request)? {
+            if existing != request_digest {
                 return Err(CoreError::ExecutionConflict);
             }
             return Ok(false);
@@ -734,8 +733,9 @@ impl PostgresStorage {
     ) -> Result<bool, CoreError> {
         let inserted = sqlx::query(
             "INSERT INTO flektor_event_ingress_wakes
-                (delivery_id, namespace, environment, event_id, wake_json, state)
-             VALUES ($1, $2, $3, $4, $5, 'pending')
+                (delivery_id, namespace, environment, event_id, wake_json, state,
+                 organization_id)
+             VALUES ($1, $2, $3, $4, $5, 'pending', $6)
              ON CONFLICT (delivery_id) DO NOTHING",
         )
         .bind(&wake.delivery_id)
@@ -743,6 +743,7 @@ impl PostgresStorage {
         .bind(&request.scope.environment)
         .bind(&request.event.event_id)
         .bind(Json(Self::encode(wake)?))
+        .bind(event_organization_key(request))
         .execute(connection)
         .await
         .map_err(Self::core_sqlx)?
@@ -756,11 +757,13 @@ impl PostgresStorage {
     ) -> Result<(), CoreError> {
         sqlx::query(
             "UPDATE flektor_event_ingress_events SET buffered = FALSE
-             WHERE namespace = $1 AND environment = $2 AND event_id = $3",
+             WHERE namespace = $1 AND environment = $2 AND event_id = $3
+               AND organization_id = $4",
         )
         .bind(&request.scope.namespace)
         .bind(&request.scope.environment)
         .bind(&request.event.event_id)
+        .bind(event_organization_key(request))
         .execute(connection)
         .await
         .map_err(Self::core_sqlx)?;
@@ -825,12 +828,14 @@ impl PostgresStorage {
                  WHERE namespace = $1 AND environment = $2 AND buffered
                    AND expires_at > $3
                    AND request_json #>> '{event,eventType}' = $4
+                   AND organization_id IN ('', $5)
                  ORDER BY event_id",
             )
             .bind(&view.metadata.namespace)
             .bind(&view.metadata.environment)
             .bind(now)
             .bind(&request.event_name)
+            .bind(&view.metadata.scope.organization_id)
             .fetch_all(&mut *transaction)
             .await
         } else {
@@ -841,6 +846,7 @@ impl PostgresStorage {
                    AND expires_at > $3
                    AND request_json #>> '{event,eventType}' = $4
                    AND request_json #>> '{event,correlationKey}' = $5
+                   AND organization_id IN ('', $6)
                  ORDER BY event_id",
             )
             .bind(&view.metadata.namespace)
@@ -848,6 +854,7 @@ impl PostgresStorage {
             .bind(now)
             .bind(&request.event_name)
             .bind(&request.correlation_key)
+            .bind(&view.metadata.scope.organization_id)
             .fetch_all(&mut *transaction)
             .await
         }
@@ -861,12 +868,10 @@ impl PostgresStorage {
                     .0,
             )?;
             let expires_at: DateTime<Utc> = row.try_get("expires_at").map_err(Self::core_sqlx)?;
-            if event_organization(&event_request)
-                .is_some_and(|organization| organization != view.metadata.scope.organization_id)
-                || event_request
-                    .target_execution
-                    .as_ref()
-                    .is_some_and(|target| target != &request.execution)
+            if event_request
+                .target_execution
+                .as_ref()
+                .is_some_and(|target| target != &request.execution)
                 || event_request
                     .target_node
                     .as_deref()
@@ -900,32 +905,8 @@ impl PostgresStorage {
                     cancel_on,
                 },
             )?;
-            let inserted = sqlx::query(
-                "INSERT INTO flektor_event_ingress_wakes
-                    (delivery_id, namespace, environment, event_id, wake_json, state)
-                 VALUES ($1, $2, $3, $4, $5, 'pending')
-                 ON CONFLICT (delivery_id) DO NOTHING",
-            )
-            .bind(&wake.delivery_id)
-            .bind(&event_request.scope.namespace)
-            .bind(&event_request.scope.environment)
-            .bind(&event_id)
-            .bind(Json(Self::encode(&wake)?))
-            .execute(&mut *transaction)
-            .await
-            .map_err(Self::core_sqlx)?
-            .rows_affected();
-            if inserted == 1 {
-                sqlx::query(
-                    "UPDATE flektor_event_ingress_events SET buffered = FALSE
-                     WHERE namespace = $1 AND environment = $2 AND event_id = $3",
-                )
-                .bind(&event_request.scope.namespace)
-                .bind(&event_request.scope.environment)
-                .bind(&event_id)
-                .execute(&mut *transaction)
-                .await
-                .map_err(Self::core_sqlx)?;
+            if Self::insert_wake_on(&mut transaction, &event_request, &wake).await? {
+                Self::mark_event_delivered_on(&mut transaction, &event_request).await?;
                 wakes.push(wake);
             }
         }
@@ -1013,9 +994,11 @@ impl PostgresStorage {
         let mut transaction = self.pool.begin().await.map_err(Self::core_sqlx)?;
         sqlx::query(
             "DELETE FROM flektor_event_ingress_wakes
-             WHERE state = 'delivered' AND event_id IN (
-               SELECT event_id FROM flektor_event_ingress_events WHERE expires_at <= $1
-             )",
+             WHERE state = 'delivered'
+               AND (namespace, environment, organization_id, event_id) IN (
+                 SELECT namespace, environment, organization_id, event_id
+                 FROM flektor_event_ingress_events WHERE expires_at <= $1
+               )",
         )
         .bind(now)
         .execute(&mut *transaction)

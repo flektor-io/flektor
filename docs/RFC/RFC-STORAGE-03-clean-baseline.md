@@ -104,6 +104,9 @@ because the migrator does. The script found only that and the allowed difference
 After the comparison, [STORAGE-02](RFC-STORAGE-02-schema-modules.md) merged the revisions of the state
 keys into the table of the values. A complete installation has 74 tables, with the migration table.
 
+The keys of `flektor_event_ingress_events` later gained the publishing organization, and
+`flektor_event_ingress_wakes` records it. A database with the earlier `events` file must be recreated.
+
 **Seed row.** The comparison did not cover rows, and the old chain had one: the first engine epoch.
 Without it, no Host could register. `cluster/0001_baseline.sql` inserts it, and the test that enforces
 the create-only rule allows only that statement.
