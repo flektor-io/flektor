@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use sysinfo::{
-    Pid, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind, get_current_pid,
+    Pid, Process, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind,
+    get_current_pid,
 };
 use uuid::Uuid;
 
@@ -20,6 +21,7 @@ const REGISTRY_EXTENSION: &str = "pid";
 const MAX_RECORD_BYTES: u64 = 16 * 1024;
 const EXIT_WAIT: Duration = Duration::from_secs(5);
 const EXIT_POLL: Duration = Duration::from_millis(10);
+const RECORD_VERSION: u8 = 2;
 
 /// Persists sidecar identities beside their private working directories for crash recovery.
 pub(super) struct PluginPidRegistry {
@@ -40,6 +42,7 @@ struct ProcessRecord {
     version: u8,
     plugin_id: String,
     pid: u32,
+    boot_id: Option<String>,
     start_time: u64,
     executable: PathBuf,
     working_directory: PathBuf,
@@ -50,6 +53,65 @@ struct ProcessRecord {
 impl ProcessRecord {
     fn canonical_executable(path: &Path) -> PathBuf {
         path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+    }
+
+    /// Identifies the running system, because Linux start times restart at each boot.
+    fn current_boot_id() -> Option<String> {
+        #[cfg(target_os = "linux")]
+        {
+            fs::read_to_string("/proc/sys/kernel/random/boot_id")
+                .ok()
+                .map(|value| value.trim().to_owned())
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            None
+        }
+    }
+
+    /// Returns a start time that a clock adjustment cannot change.
+    ///
+    /// Linux derives the wall-clock value from a boot time that moves with the system clock, so
+    /// this reads the kernel value in clock ticks since boot.
+    fn start_time_of(process: &Process) -> Option<u64> {
+        #[cfg(target_os = "linux")]
+        {
+            let stat = fs::read(format!("/proc/{}/stat", process.pid())).ok()?;
+            Self::start_ticks(&String::from_utf8_lossy(&stat))
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            Some(process.start_time())
+        }
+    }
+
+    /// Reads field 22 of `/proc/<pid>/stat`. The name in field 2 can contain spaces and `)`.
+    #[cfg(target_os = "linux")]
+    fn start_ticks(stat: &str) -> Option<u64> {
+        let (_, fields) = stat.rsplit_once(')')?;
+        fields.split_ascii_whitespace().nth(19)?.parse().ok()
+    }
+
+    fn sidecar_is_running(&self, system: &System) -> bool {
+        system
+            .process(Pid::from_u32(self.pid))
+            .is_some_and(|process| {
+                process.status() != ProcessStatus::Zombie
+                    && self.boot_id == Self::current_boot_id()
+                    && Self::start_time_of(process) == Some(self.start_time)
+                    && process
+                        .exe()
+                        .is_some_and(|path| Self::canonical_executable(path) == self.executable)
+            })
+    }
+
+    fn owner_is_running(&self, system: &System) -> bool {
+        system
+            .process(Pid::from_u32(self.owner_pid))
+            .is_some_and(|process| {
+                self.boot_id == Self::current_boot_id()
+                    && Self::start_time_of(process) == Some(self.owner_start_time)
+            })
     }
 }
 
@@ -152,15 +214,22 @@ impl PluginPidRegistry {
                 "host process metadata is unavailable",
             )
         })?;
+        let start_time = ProcessRecord::start_time_of(sidecar).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::NotFound, "sidecar start time is unavailable")
+        })?;
+        let owner_start_time = ProcessRecord::start_time_of(owner).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::NotFound, "host start time is unavailable")
+        })?;
         let record = ProcessRecord {
-            version: 1,
+            version: RECORD_VERSION,
             plugin_id: plugin_id.into(),
             pid: pid.as_u32(),
-            start_time: sidecar.start_time(),
+            boot_id: ProcessRecord::current_boot_id(),
+            start_time,
             executable: ProcessRecord::canonical_executable(executable),
             working_directory: working_directory.to_path_buf(),
             owner_pid: owner_pid.as_u32(),
-            owner_start_time: owner.start_time(),
+            owner_start_time,
         };
         self.write_record(&record)
     }
@@ -207,7 +276,7 @@ impl PluginPidRegistry {
             }
         };
         records.retain(|(_, record)| {
-            let trusted = record.version == 1
+            let trusted = record.version == RECORD_VERSION
                 && valid_plugin_id(&record.plugin_id)
                 && self.owns_working_directory(&record.working_directory, &record.plugin_id)
                 && self.has_owned_working_directory(&record.working_directory);
@@ -240,16 +309,8 @@ impl PluginPidRegistry {
 
         for (record_path, record) in records {
             let pid = Pid::from_u32(record.pid);
-            let sidecar_matches = system.process(pid).is_some_and(|process| {
-                process.status() != ProcessStatus::Zombie
-                    && process.start_time() == record.start_time
-                    && process.exe().is_some_and(|path| {
-                        ProcessRecord::canonical_executable(path) == record.executable
-                    })
-            });
-            let owner_matches = system
-                .process(Pid::from_u32(record.owner_pid))
-                .is_some_and(|process| process.start_time() == record.owner_start_time);
+            let sidecar_matches = record.sidecar_is_running(&system);
+            let owner_matches = record.owner_is_running(&system);
             if sidecar_matches && owner_matches {
                 report.skipped_processes += 1;
                 continue;
@@ -382,14 +443,7 @@ impl PluginPidRegistry {
                 true,
                 ProcessRefreshKind::nothing().with_exe(UpdateKind::Always),
             );
-            let still_same_process = system.process(pid).is_some_and(|process| {
-                process.status() != ProcessStatus::Zombie
-                    && process.start_time() == record.start_time
-                    && process.exe().is_some_and(|path| {
-                        ProcessRecord::canonical_executable(path) == record.executable
-                    })
-            });
-            if !still_same_process {
+            if !record.sidecar_is_running(system) {
                 return true;
             }
             if Instant::now() >= deadline {
@@ -406,7 +460,7 @@ mod tests {
     use std::fs;
     use std::io;
     use std::path::PathBuf;
-    use std::process::{Child, Command, Stdio};
+    use std::process::{Child, Command, ExitStatus, Stdio};
     use std::thread;
     use std::time::{Duration, Instant};
 
@@ -417,7 +471,7 @@ mod tests {
     };
     use uuid::Uuid;
 
-    use super::{PluginPidRegistry, ProcessRecord};
+    use super::{EXIT_WAIT, PluginPidRegistry, ProcessRecord, RECORD_VERSION};
     use crate::plugin_host::supervisor::private_root::PrivateRoot;
 
     struct RegistryWorkspace {
@@ -446,9 +500,10 @@ mod tests {
 
         fn record(plugin_id: &str, working_directory: PathBuf) -> ProcessRecord {
             ProcessRecord {
-                version: 1,
+                version: RECORD_VERSION,
                 plugin_id: plugin_id.into(),
                 pid: 1,
+                boot_id: ProcessRecord::current_boot_id(),
                 start_time: 1,
                 executable: PathBuf::from("/bin/true"),
                 working_directory,
@@ -490,6 +545,18 @@ mod tests {
             ))
         }
 
+        /// Waits because a killed process can only be reaped after its last thread ends.
+        fn exit_status(child: &mut Child) -> Option<ExitStatus> {
+            let deadline = Instant::now() + EXIT_WAIT;
+            loop {
+                let status = child.try_wait().expect("inspect the sidecar process");
+                if status.is_some() || Instant::now() >= deadline {
+                    return status;
+                }
+                thread::yield_now();
+            }
+        }
+
         fn process_details(pid: u32) -> io::Result<(u64, PathBuf)> {
             let pid = Pid::from_u32(pid);
             let mut system = System::new().map_err(io::Error::other)?;
@@ -504,7 +571,10 @@ mod tests {
             let executable = process.exe().ok_or_else(|| {
                 io::Error::new(io::ErrorKind::NotFound, "process executable is unavailable")
             })?;
-            Ok((process.start_time(), executable.to_path_buf()))
+            let start_time = ProcessRecord::start_time_of(process).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::NotFound, "process start time is unavailable")
+            })?;
+            Ok((start_time, executable.to_path_buf()))
         }
 
         fn write_record(
@@ -519,9 +589,10 @@ mod tests {
                 get_current_pid().map_err(|error| io::Error::other(error.to_string()))?;
             let (owner_start_time, _) = Self::process_details(owner_pid.as_u32())?;
             registry.write_record(&ProcessRecord {
-                version: 1,
+                version: RECORD_VERSION,
                 plugin_id: plugin_id.into(),
                 pid,
+                boot_id: ProcessRecord::current_boot_id(),
                 start_time,
                 executable,
                 working_directory,
@@ -565,9 +636,10 @@ mod tests {
         let registry = workspace.registry();
         registry
             .write_record(&ProcessRecord {
-                version: 1,
+                version: RECORD_VERSION,
                 plugin_id: "matching".into(),
                 pid,
+                boot_id: ProcessRecord::current_boot_id(),
                 start_time,
                 executable: ProcessRecord::canonical_executable(&executable),
                 working_directory: working_directory.clone(),
@@ -578,7 +650,7 @@ mod tests {
 
         // Act
         let report = registry.sweep_stale();
-        let swept_status = child.try_wait().expect("inspect the sidecar process");
+        let swept_status = PidRegistryFixture::exit_status(&mut child);
         // A sidecar that survived the sweep would otherwise outlive this test.
         let _ = child.kill();
         let _ = child.wait();
@@ -588,6 +660,56 @@ mod tests {
         assert_eq!(report.terminated_processes, 1);
         assert_eq!(report.removed_directories, 1);
         assert!(!working_directory.exists());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn start_ticks_skip_a_process_name_with_spaces_and_parentheses() {
+        // Arrange
+        let stat = "42 (a) b (c) S 1 42 42 0 -1 4194560 1 0 0 0 1 2 0 0 20 0 3 0 987654 1000 5";
+
+        // Act
+        let ticks = ProcessRecord::start_ticks(stat);
+
+        // Assert
+        assert_eq!(ticks, Some(987_654));
+    }
+
+    #[test]
+    fn sweep_does_not_terminate_a_process_recorded_in_another_boot() {
+        // Arrange
+        let workspace = RegistryWorkspace::new().expect("temporary registry workspace");
+        let working_directory = workspace
+            .working_directory("rebooted")
+            .expect("sidecar working directory");
+        let mut child = PidRegistryFixture::child_process().expect("unrelated process");
+        let (start_time, executable) =
+            PidRegistryFixture::process_details(child.id()).expect("process identity");
+        let registry = workspace.registry();
+        registry
+            .write_record(&ProcessRecord {
+                version: RECORD_VERSION,
+                plugin_id: "rebooted".into(),
+                pid: child.id(),
+                boot_id: Some("another-boot".into()),
+                start_time,
+                executable: ProcessRecord::canonical_executable(&executable),
+                working_directory,
+                owner_pid: u32::MAX,
+                owner_start_time: 0,
+            })
+            .expect("persist sidecar record");
+
+        // Act
+        let report = registry.sweep_stale();
+        let status = child.try_wait().expect("inspect the unrelated process");
+        let _ = child.kill();
+        let _ = child.wait();
+
+        // Assert
+        assert!(status.is_none());
+        assert_eq!(report.terminated_processes, 0);
+        assert_eq!(report.skipped_processes, 1);
     }
 
     #[test]

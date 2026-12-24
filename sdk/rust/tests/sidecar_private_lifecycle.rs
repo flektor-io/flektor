@@ -121,8 +121,14 @@ fn process_details(pid: u32) -> (u64, PathBuf) {
     );
     let process = system.process(pid).expect("victim process metadata");
     let executable = process.exe().expect("victim executable");
+    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).expect("victim process stat");
+    let start_ticks = stat
+        .rsplit_once(')')
+        .and_then(|(_, fields)| fields.split_ascii_whitespace().nth(19))
+        .and_then(|value| value.parse().ok())
+        .expect("victim start time");
     (
-        process.start_time(),
+        start_ticks,
         executable
             .canonicalize()
             .unwrap_or_else(|_| executable.to_path_buf()),
@@ -220,9 +226,12 @@ async fn other_user_cannot_plant_a_record_that_makes_startup_signal_the_victim()
     let working_directory = workspace.root.join("flektor-plugin-victim-forged");
     let record_path = workspace.root.join("victim-forged.pid");
     let forged_record = serde_json::json!({
-        "version": 1,
+        "version": 2,
         "plugin_id": "victim",
         "pid": victim_pid,
+        "boot_id": fs::read_to_string("/proc/sys/kernel/random/boot_id")
+            .expect("current boot id")
+            .trim(),
         "start_time": start_time,
         "executable": executable,
         "working_directory": &working_directory,

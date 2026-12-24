@@ -17279,6 +17279,19 @@
       "owner": "hosting/src/plugin_host/supervisor/pid_registry.rs"
     },
     {
+      "id": "hosting/src/plugin_host/supervisor/pid_registry.rs::constant:RECORD_VERSION:0",
+      "path": "hosting/src/plugin_host/supervisor/pid_registry.rs",
+      "name": "RECORD_VERSION",
+      "value": "2",
+      "class": "C",
+      "perfType": "T7",
+      "level": "L0",
+      "key": null,
+      "reason": "Format version of the sidecar recovery record; a record with another version is not trusted.",
+      "status": "reviewed",
+      "owner": "hosting/src/plugin_host/supervisor/pid_registry.rs"
+    },
+    {
       "id": "hosting/src/secrets/file/mod.rs::constant:DEFAULT_SECRET_FILE_MAX_BYTES:0",
       "path": "hosting/src/secrets/file/mod.rs",
       "name": "DEFAULT_SECRET_FILE_MAX_BYTES",

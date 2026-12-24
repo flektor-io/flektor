@@ -160,7 +160,8 @@ instance ID. Other platforms reject a symlinked root but make no Unix ownership 
 The recovery sweep reads only regular, Host-owned records without group/world write permission and
 caps each record at 16 KiB. Before signaling a process or removing its working directory it verifies
 the recorded directory is a real, Host-owned direct child of the root, then matches PID, start time,
-executable, and supervisor identity. Untrusted records are counted and left untouched. Stale files
+executable, and supervisor identity. On Linux, the start time is the kernel value in clock ticks and
+the record also has the boot id, so a clock adjustment does not change the identity. Untrusted records are counted and left untouched. Stale files
 from the old shared temporary-directory layout are not swept after upgrade; operators remove those
 legacy `flektor-plugin-*` entries manually. During stale cleanup, zombie process entries count as
 already terminated and are never signaled; their trusted working directory can still be removed.
