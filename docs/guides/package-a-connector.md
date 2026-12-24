@@ -22,6 +22,11 @@ flektorctl plugin package . --out dist
 - `package` writes an archive that `flektorctl plugin install` can read. Equal inputs produce equal
   bytes. The archive is unsigned; publishing and signing are separate steps.
 
+On macOS and Windows, `flektorctl plugin install` refuses an unsigned native package with
+`PLUGIN_SIDECAR_UNTRUSTED_UNSUPPORTED`. Those platforms need a signed index beside the archive and
+`--trust-root-key`. Linux can install the unsigned archive after you accept its permissions. The
+[plugin trust model](../security/plugin-trust-model.md) explains the difference.
+
 `init` never runs code. The other commands run the executable of the project, so use them only with
 code that you trust.
 

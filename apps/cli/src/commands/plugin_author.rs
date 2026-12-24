@@ -21,7 +21,7 @@ use sha2::{Digest, Sha256};
 use tokio::process::Command;
 use tokio::time::timeout;
 
-use crate::commands::plugin::{manifest_summary, plugin_error, run_sidecar};
+use crate::commands::plugin::{manifest_summary, run_sidecar};
 use crate::operations::OperationError;
 
 const PROJECT_FILE: &str = "flektor-plugin.json";
@@ -344,7 +344,7 @@ impl PluginProjectArgs {
             PluginPackageManifest::native_from_executable(NativePluginPackageInput {
                 package_id: metadata.manifest.identity.package_id,
                 version: metadata.manifest.identity.package_version,
-                target_triple: ComponentBootstrap::host_target().map_err(plugin_error)?,
+                target_triple: ComponentBootstrap::host_target().map_err(OperationError::from)?,
                 executable: packaged_name,
                 executable_path: executable.clone(),
                 execution_profile: ComponentExecutionPolicy::TrustedNative,
@@ -440,11 +440,11 @@ impl PluginPackageArgs {
         let manifest = &project.manifest;
         let archive = manifest
             .encode_tar_zst(&project.files)
-            .map_err(plugin_error)?;
+            .map_err(OperationError::from)?;
         // The installer applies its own limits, so an archive that it refuses is never written.
         let read_back = PluginInstaller::new(&self.out)
             .inspect_tar_zst(&archive)
-            .map_err(plugin_error)?;
+            .map_err(OperationError::from)?;
         fs::create_dir_all(&self.out).map_err(|source| OperationError::io(&self.out, source))?;
         let path = self.out.join(format!(
             "{}-{}-{}.tar.zst",

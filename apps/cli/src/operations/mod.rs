@@ -23,6 +23,7 @@ use flektor_contracts::configuration::RuntimeConfigSnapshot;
 use flektor_contracts::domain::utils::{CanonicalJsonError, Component};
 use flektor_contracts::ports::{EgressPolicy, SecretProvider, SecretRef, SecretString};
 use flektor_decision_table::DecisionTableCoverageError;
+use flektor_host::plugin_manager::PluginError;
 use flektor_host::protocol_impl::flektor_admin_v1 as admin_pb;
 use flektor_host::protocol_impl::flektor_control_v1 as control_pb;
 use flektor_host::protocol_impl::flektor_control_v1::{ScheduleStatus, Scope};
@@ -1340,6 +1341,9 @@ pub enum OperationError {
     /// Storage errors never carry connection values.
     #[error(transparent)]
     Storage(#[from] HostStorageError),
+    /// Plugin errors redact package contents and I/O details themselves.
+    #[error(transparent)]
+    Plugin(#[from] PluginError),
     #[error("I/O failed for {path}: <redacted>")]
     Io {
         path: PathBuf,
@@ -1406,6 +1410,7 @@ impl OperationError {
             Self::Usage(_)
             | Self::Message(_)
             | Self::Storage(_)
+            | Self::Plugin(_)
             | Self::Io { .. }
             | Self::Json { .. }
             | Self::ComponentIncompatible
