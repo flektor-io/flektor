@@ -9,7 +9,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".generated/**"]
+      "outputs": ["dist/**"]
     },
     "@flektor-io/sdk#build": {
       "dependsOn": [

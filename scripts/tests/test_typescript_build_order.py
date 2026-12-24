@@ -38,6 +38,13 @@ class TypeScriptBuildOrderTests(unittest.TestCase):
                 if "packages/kernel" in commands:
                     self.assertRegex(before, r"(?m)^\s*bun run generate:wasm-kernel$")
 
+    def test_the_build_cache_never_restores_generated_sources(self) -> None:
+        """Turbo deletes and rewrites changed outputs while other packages are type-checked."""
+        tasks = json.loads((ROOT / "sdk/typescript/turbo.json").read_text(encoding="utf-8"))["tasks"]
+        for name, task in tasks.items():
+            with self.subTest(task=name):
+                self.assertFalse([path for path in task.get("outputs", []) if "generated" in path])
+
     def test_the_api_reference_tool_is_a_locked_dependency(self) -> None:
         sdk = ROOT / "sdk/typescript"
         builder = (ROOT / "scripts/internal/build_api_reference.py").read_text(encoding="utf-8")
