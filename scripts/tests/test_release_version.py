@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "internal"))
 
-from release_versioning import ReleaseVersionError, ReleaseVersions, VersionMapping
+from release_versioning import ReleaseManifest, ReleaseVersionError, ReleaseVersions, VersionMapping
 from release_notes_builder import ReleaseNotesBuilder
 from release_test_support import ReleaseRepositoryFixture
 
@@ -25,6 +25,34 @@ class ReleaseVersionsTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.repository.cleanup()
+
+    def test_crlf_reads_and_writes_preserve_line_endings_and_no_final_newline(self) -> None:
+        paths = {self.repository.root / item.path for item in self.versions.manifests()}
+        for path in paths:
+            text = path.read_text(encoding="utf-8").rstrip("\n")
+            path.write_bytes(text.replace("\n", "\r\n").encode())
+        before = {path: path.read_bytes() for path in paths}
+        self.assertEqual(self.versions.check(), [])
+        self.assertEqual(self.versions.set("1.2.3"), [])
+        self.assertEqual(before, {path: path.read_bytes() for path in paths})
+        self.versions.set("1.2.4")
+        self.assertEqual(self.versions.check(tag="v1.2.4"), [])
+        self.assertTrue(self.versions.check(tag="v1.2.3"))
+        for path in paths:
+            contents = path.read_bytes()
+            self.assertNotIn(b"\n", contents.replace(b"\r\n", b""))
+            self.assertFalse(contents.endswith(b"\n"))
+
+    def test_archive_version_matches_owner_and_rejects_duplicate_fields(self) -> None:
+        root = self.repository.root
+        relative = "sdk/rust/Cargo.toml"
+        self.assertEqual(ReleaseManifest.package_version(root, relative, "flektor-sdk"), "1.2.3")
+        with self.assertRaises(ReleaseVersionError):
+            ReleaseManifest.package_version(root, relative, "other")
+        manifest = root / relative
+        manifest.write_text('[package]\nname="flektor-sdk"\nversion="1.2.3"\nversion="2.0.0"', encoding="utf-8")
+        with self.assertRaises(ReleaseVersionError):
+            ReleaseManifest.package_version(root, relative, "flektor-sdk")
 
     def test_check_reports_the_manifest_whose_version_differs(self) -> None:
         # Arrange

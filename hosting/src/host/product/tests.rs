@@ -1,9 +1,10 @@
+use chrono::{DateTime, Utc};
 use futures::future::join_all as FutureJoinAll;
 use std::collections::BTreeSet as CollectionsBTreeSet;
 use std::sync::atomic::AtomicUsize as SyncAtomicAtomicUsize;
 use std::sync::atomic::Ordering as SyncAtomicOrdering;
-#[cfg(feature = "code")]
-use tokio::time::Instant as TimeInstant;
+use tokio::time::Instant as TokioInstant;
+use tokio::time::advance as TokioAdvance;
 use tokio::time::timeout as TimeTimeout;
 #[path = "tests/reload_concurrency.rs"]
 mod reload_concurrency;
@@ -39,7 +40,7 @@ use crate::core_runtime::internal::{
 use crate::core_runtime::local::settle::Settle;
 use crate::core_runtime::restart::PreviewToken;
 use crate::domain::context::{
-    EntityAccess, EntityKey, EntityRef, ExecutionContext, ExecutionRef, InvocationTarget,
+    Clock, EntityAccess, EntityKey, EntityRef, ExecutionContext, ExecutionRef, InvocationTarget,
     NodeContext, Principal, PrincipalKind, ProductScope,
 };
 use crate::domain::entity::{EntityDefinition, EntityHandlerDefinition, EntityRegistration};
@@ -557,7 +558,7 @@ impl EntityHandlerPort for SourceEntityHandler {
     }
 }
 
-fn test_document(value: serde_json::Value) -> WorkflowDocument {
+fn test_document(value: &serde_json::Value) -> WorkflowDocument {
     let mut root = value
         .as_object()
         .cloned()
@@ -576,7 +577,7 @@ impl RuntimeEventSink for NoopRuntimeEventSink {
 }
 
 fn document() -> WorkflowDocument {
-    test_document(json!({
+    test_document(&json!({
         "workflow": {
             "id": "runtime-test",
             "entry": ["start"],
@@ -657,7 +658,7 @@ fn workflow_promotion_requires_validated_live_catalog_compatibility() {
     let staged = registration();
     let mut valid = registration();
     valid.lifecycle = DefinitionLifecycle::Validated;
-    let invalid_document = test_document(json!({
+    let invalid_document = test_document(&json!({
         "workflow": {"id": "runtime-test", "entry": ["start"]},
         "nodes": [{"id": "start", "operation": "missing.operator", "input": {}}]
     }));
@@ -787,7 +788,7 @@ fn extension_registration_for(owner: &str, workflow_id: &str) -> WorkflowRegistr
 }
 
 fn graph_registration_for(workflow_id: &str) -> WorkflowRegistration {
-    let document = test_document(json!({
+    let document = test_document(&json!({
         "workflow": {"id": workflow_id, "entry": ["start"]},
         "nodes": [{"id": "start", "operation": "mapping"}]
     }));
@@ -1331,7 +1332,7 @@ async fn graph_workflow_call_dispatches_to_code_and_persists_the_child_pin() {
         .register_workflow(child.clone())
         .await
         .expect("register Code child");
-    let parent_document = test_document(json!({
+    let parent_document = test_document(&json!({
         "workflow": {"id": "graph-caller", "entry": ["callCode"]},
         "nodes": [{
             "id": "callCode",
@@ -1924,7 +1925,7 @@ async fn graph_workflow_call_executes_a_mounted_code_entrypoint() {
         )
         .await
         .expect("register Code workflow");
-    let parent_document = test_document(json!({
+    let parent_document = test_document(&json!({
         "workflow": {"id": "graph-real-caller", "entry": ["callCode"]},
         "nodes": [{
             "id": "callCode",
@@ -2039,7 +2040,7 @@ async fn graph_workflow_call_starts_a_registered_graph_child() {
         .register_workflow(graph_registration_for("graph-child-real"))
         .await
         .expect("register Graph child");
-    let parent_document = test_document(json!({
+    let parent_document = test_document(&json!({
         "workflow": {"id": "graph-parent-real", "entry": ["callGraph"]},
         "nodes": [{
             "id": "callGraph",
@@ -2144,11 +2145,11 @@ async fn graph_workflow_call_starts_a_registered_graph_child() {
 #[tokio::test]
 async fn graph_workflow_call_returns_the_stable_weighted_version_and_output() {
     let mut runtime = FlektorRuntime::in_memory().expect("runtime");
-    let first = test_document(json!({
+    let first = test_document(&json!({
         "workflow": {"id": "weighted-target", "entry": ["finish"], "response_node": "finish"},
         "nodes": [{"id": "finish", "operation": "end", "input": {"result": "first"}}]
     }));
-    let second = test_document(json!({
+    let second = test_document(&json!({
         "workflow": {"id": "weighted-target", "entry": ["finish"], "response_node": "finish"},
         "nodes": [{"id": "finish", "operation": "end", "input": {"result": "second"}}]
     }));
@@ -2166,7 +2167,7 @@ async fn graph_workflow_call_returns_the_stable_weighted_version_and_output() {
         ))
         .await
         .expect("register second target version");
-    let parent = test_document(json!({
+    let parent = test_document(&json!({
         "workflow": {"id": "weighted-router", "entry": ["route"], "response_node": "route"},
         "nodes": [{
             "id": "route",
@@ -2228,7 +2229,7 @@ async fn graph_workflow_call_returns_the_stable_weighted_version_and_output() {
 #[tokio::test]
 async fn host_registration_rejects_unknown_weighted_workflow_versions() {
     let mut runtime = FlektorRuntime::in_memory().expect("runtime");
-    let parent = test_document(json!({
+    let parent = test_document(&json!({
         "workflow": {"id": "unknown-weighted-router", "entry": ["route"]},
         "nodes": [{
             "id": "route",
@@ -2265,14 +2266,32 @@ async fn host_registration_rejects_unknown_weighted_workflow_versions() {
         .expect("shutdown");
 }
 
-#[tokio::test]
+/// Reads the time that Tokio reports, so that a paused runtime also pauses the Host.
+struct TokioClock {
+    started_at: DateTime<Utc>,
+    started: TokioInstant,
+}
+
+impl Clock for TokioClock {
+    fn now(&self) -> DateTime<Utc> {
+        self.started_at + self.started.elapsed()
+    }
+}
+
+// Paused time advances only while every task is idle: the measured latency holds the waits of the
+// runtime, such as a poll interval, and none of the load of the machine.
+#[tokio::test(start_paused = true)]
 async fn synchronous_local_workflow_call_wakes_within_five_milliseconds() {
     let host = HostBuilder::in_memory()
         .builtins_all()
+        .clock(Arc::new(TokioClock {
+            started_at: Utc::now(),
+            started: TokioInstant::now(),
+        }))
         .build()
         .expect("compose Host");
     let mut runtime = FlektorRuntime::from_host(host).expect("runtime");
-    let child = test_document(json!({
+    let child = test_document(&json!({
         "workflow": {"id": "latency-child", "entry": ["pause"], "response_node": "result"},
         "nodes": [
             {"id": "pause", "operation": "delay", "input": {"durationMs": 25}},
@@ -2287,7 +2306,7 @@ async fn synchronous_local_workflow_call_wakes_within_five_milliseconds() {
         ))
         .await
         .expect("register child");
-    let parent = test_document(json!({
+    let parent = test_document(&json!({
         "workflow": {"id": "latency-parent", "entry": ["call"], "response_node": "call"},
         "nodes": [{
             "id": "call",
@@ -2314,7 +2333,22 @@ async fn synchronous_local_workflow_call_wakes_within_five_milliseconds() {
         .await
         .expect("start parent");
     let parent_ref = started.execution.expect("parent execution");
-    let completed = wait_for_terminal(&runtime, &parent_ref).await;
+    // A loop that only yields keeps the runtime busy, so the paused time is advanced by hand.
+    let completed = TimeTimeout(Duration::from_secs(3), async {
+        loop {
+            let view = runtime
+                .load_execution(&parent_ref)
+                .await
+                .expect("load execution")
+                .expect("parent execution exists");
+            if view.status.is_terminal() {
+                break view;
+            }
+            TokioAdvance(Duration::from_millis(1)).await;
+        }
+    })
+    .await
+    .expect("parent completes");
     assert_eq!(completed.status, WorkflowStatus::Succeeded);
     let child_ref = ExecutionRef::new(
         completed.nodes["call"].output["executionId"]
@@ -2370,7 +2404,7 @@ async fn detached_workflow_call_reports_saturation_without_failing_parent() {
         .register_workflow(graph_registration_for("saturated-child"))
         .await
         .expect("register child");
-    let parent = test_document(json!({
+    let parent = test_document(&json!({
         "workflow": {"id": "saturated-parent", "entry": ["shadow"], "response_node": "shadow"},
         "nodes": [{
             "id": "shadow",
@@ -2426,7 +2460,7 @@ async fn detached_child_failure_does_not_fail_the_caller() {
         .apply(snapshot)
         .await
         .expect("configure four worker slots");
-    let child = test_document(json!({
+    let child = test_document(&json!({
         "workflow": {"id": "failing-shadow", "entry": ["check"]},
         "nodes": [{
             "id": "check",
@@ -2441,7 +2475,7 @@ async fn detached_child_failure_does_not_fail_the_caller() {
         ))
         .await
         .expect("register failing child");
-    let parent = test_document(json!({
+    let parent = test_document(&json!({
         "workflow": {"id": "failing-shadow-parent", "entry": ["shadow"], "response_node": "shadow"},
         "nodes": [{
             "id": "shadow",
@@ -2518,7 +2552,7 @@ async fn graph_workflow_call_circuit_open_uses_the_existing_failure_route() {
         .expect("compose Host");
     let mut runtime = FlektorRuntime::from_host(host).expect("runtime");
     let scope = ProductScope::default();
-    let child_document = test_document(json!({
+    let child_document = test_document(&json!({
         "workflow": {
             "id": "blocked-child",
             "entry": ["start"],
@@ -2546,7 +2580,7 @@ async fn graph_workflow_call_circuit_open_uses_the_existing_failure_route() {
         })
         .await
         .expect("register child workflow");
-    let parent_document = test_document(json!({
+    let parent_document = test_document(&json!({
         "workflow": {"id": "breaker-router-parent", "entry": ["callChild"]},
         "nodes": [
             {
@@ -2752,7 +2786,7 @@ async fn graph_workflow_call_timeout_fails_while_code_child_is_still_running() {
         )
         .await
         .expect("register Code workflow");
-    let parent_document = test_document(json!({
+    let parent_document = test_document(&json!({
         "workflow": {"id": "graph-timeout-caller", "entry": ["callCode"]},
         "nodes": [{
             "id": "callCode",
@@ -2799,7 +2833,7 @@ async fn graph_workflow_call_timeout_fails_while_code_child_is_still_running() {
         .await
         .expect("start Graph parent");
     let parent_ref = started.execution.expect("parent ref");
-    let started_at = TimeInstant::now();
+    let started_at = TokioInstant::now();
     let parent = TimeTimeout(Duration::from_secs(2), async {
         loop {
             if let Some(view) = runtime
@@ -3034,7 +3068,7 @@ async fn graph_defer_starts_a_registered_code_workflow() {
         .register_workflow(child.clone())
         .await
         .expect("register Code child");
-    let mut parent_document = test_document(json!({
+    let mut parent_document = test_document(&json!({
         "workflow": {"id": "defer-parent", "entry": ["start"]},
         "nodes": [{"id": "start", "operation": "mapping"}]
     }));
@@ -3144,7 +3178,7 @@ async fn graph_defer_executes_and_pins_a_real_code_entrypoint() {
         .await
         .expect("register Code child");
 
-    let mut parent_document = test_document(json!({
+    let mut parent_document = test_document(&json!({
         "workflow": {"id": "real-defer-parent", "entry": ["start"]},
         "nodes": [{"id": "start", "operation": "mapping"}]
     }));
@@ -3620,7 +3654,7 @@ fn runtime_registers_before_starting_and_requires_serve_for_start() {
 #[tokio::test]
 async fn graph_registration_rejects_semantic_errors_with_paths() {
     let mut runtime = FlektorRuntime::in_memory().expect("runtime");
-    let invalid_document = test_document(json!({
+    let invalid_document = test_document(&json!({
         "workflow": {"id": "invalid-entry", "entry": ["nowhere"]},
         "nodes": [{"id": "start", "operation": "mapping", "input": {}}]
     }));
@@ -3663,7 +3697,7 @@ async fn graph_registration_rejects_semantic_errors_with_paths() {
             })
     ));
 
-    let dangling_edge = test_document(json!({
+    let dangling_edge = test_document(&json!({
         "workflow": {"id": "dangling-edge", "entry": ["start"]},
         "nodes": [{"id": "start", "operation": "mapping", "input": {}}],
         "edges": [{"from": "start", "to": "missing"}]
@@ -3865,7 +3899,7 @@ async fn graph_registration_rejects_semantic_errors_with_paths() {
                 |path| actual == path,
             )
         };
-        let document = test_document(value);
+        let document = test_document(&value);
         let in_process_error = runtime
             .register(WorkflowSource::Document(document.clone()))
             .expect_err("in-process registration rejects invalid workflow semantics");

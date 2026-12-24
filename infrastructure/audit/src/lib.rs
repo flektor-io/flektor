@@ -414,6 +414,10 @@ fn trusted_context(
         .ok_or_else(|| authorization_denied("trusted audit context is unavailable"))
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Error adapters are passed directly to map_err"
+)]
 fn operator_error(error: AuditError) -> OperatorError {
     let kind = match error {
         AuditError::Invalid(_) | AuditError::QueryInvalid(_) | AuditError::CursorInvalid => {

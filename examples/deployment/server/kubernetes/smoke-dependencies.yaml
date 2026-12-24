@@ -1,0 +1,103 @@
+# Only for scripts/smoke-kubernetes.sh: a database, an identity provider, and a client.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: database
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      containers:
+        - name: postgres
+          image: POSTGRES_IMAGE
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              install -o postgres -m 0600 /fixture/database.key /var/lib/postgresql/server.key
+              exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/fixture/database.pem \
+                -c ssl_key_file=/var/lib/postgresql/server.key
+          env:
+            - {name: POSTGRES_DB, value: flektor}
+            - {name: POSTGRES_PASSWORD_FILE, value: /fixture/database-password}
+            - {name: PGDATA, value: /var/lib/postgresql/data/files}
+          readinessProbe:
+            exec: {command: [pg_isready, --host, 127.0.0.1, --username, postgres, --dbname, flektor]}
+            periodSeconds: 1
+          volumeMounts:
+            - {name: fixture, mountPath: /fixture}
+            - {name: data, mountPath: /var/lib/postgresql/data}
+      volumes:
+        - {name: fixture, secret: {secretName: smoke-fixture}}
+        - {name: data, persistentVolumeClaim: {claimName: database}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: {app: postgres}
+  ports: [{port: 5432}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: issuer
+  labels: {app: issuer}
+spec:
+  containers:
+    - name: issuer
+      image: PYTHON_IMAGE
+      command: ["/bin/sh", "-ec", "cp /fixture/* /keys/ && cd /keys && exec python3 issuer.py"]
+      readinessProbe: {tcpSocket: {port: 8443}, periodSeconds: 1}
+      volumeMounts:
+        - {name: fixture, mountPath: /fixture}
+        - {name: keys, mountPath: /keys}
+  volumes:
+    - {name: fixture, secret: {secretName: smoke-issuer}}
+    - {name: keys, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: issuer
+spec:
+  selector: {app: issuer}
+  ports: [{port: 8443}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: client
+  labels: {flektor-client: "true"}
+spec:
+  terminationGracePeriodSeconds: 0
+  containers:
+    - name: python
+      image: PYTHON_IMAGE
+      command: [sleep, infinity]
+      volumeMounts: [{name: files, mountPath: /files}]
+    - name: cli
+      image: flektor-server:local
+      command: [sleep, infinity]
+      volumeMounts: [{name: files, mountPath: /files}]
+  volumes:
+    - {name: files, configMap: {name: smoke-client}}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: stranger
+spec:
+  terminationGracePeriodSeconds: 0
+  containers:
+    - {name: python, image: PYTHON_IMAGE, command: [sleep, infinity]}

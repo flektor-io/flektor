@@ -313,14 +313,16 @@ fn limits_reject_each_zero_boundary_and_timeout() {
     limits.execution_timeout = Duration::ZERO;
 
     // Act
-    let results = invalid_limits
-        .iter()
-        .map(WasmComponentLimits::validate)
-        .collect::<Vec<_>>();
+
     let timeout_result = limits.validate();
 
     // Assert
-    assert!(results.into_iter().all(|result| result.is_err()));
+    assert!(
+        invalid_limits
+            .iter()
+            .map(WasmComponentLimits::validate)
+            .all(|result| result.is_err())
+    );
     assert!(timeout_result.is_err());
 }
 

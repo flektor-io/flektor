@@ -47,8 +47,9 @@ pub use engine_service::{
     WorkerActivationEvents, WorkerActivationStream, WorkerActivationStreamRequest,
     WorkerStreamError, WorkerStreamErrorKind, control, engine, execution_client, flektor_admin_v1,
     flektor_control_v1, flektor_engine_v1, flektor_execution_v1, flektor_port_bridge_v1,
-    flektor_runtime_control_v1, port_bridge, runtime, runtime_control_placement, serve,
-    serve_host_admin, serve_with_authenticator, serve_with_options, types, validate_listener,
+    flektor_runtime_control_v1, flektor_workflow_api_v1, port_bridge, runtime,
+    runtime_control_placement, serve, serve_host_admin, serve_with_authenticator,
+    serve_with_options, types, validate_listener,
 };
 
 pub use engine_service::port_bridge::{
@@ -64,7 +65,12 @@ pub use contract_bundle::{
     CLIENT_CAPABILITIES, CONTRACT_DIGEST, CONTRACT_VERSION, FEATURE_DECISION_CAPABILITY,
     FEATURE_DECISION_CATALOG, FEATURE_DECISION_CATALOG_DIGEST,
 };
-pub use control::{ControlDiscovery, ControlGrpcService, ControlHost, control_router};
+pub use control::{
+    CONTROL_PROTOCOL, ControlDiscovery, ControlGrpcService, ControlHost, control_router,
+};
+pub use engine_service::workflow_api::{
+    WORKFLOW_API_VERSION, WorkflowApiGrpcService, WorkflowApiHost,
+};
 pub use identity::FileIdentitySigner;
 pub use node_test::{DraftRevision, DraftRevisionError, DraftRevisionSource};
 pub use probes::{HostProbes, ProbeStatus};

@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::var as EnvVar;
 use std::{collections::BTreeSet, process::Command, sync::Arc, time::Duration};
 use testcontainers_modules::testcontainers::runners::AsyncRunner;
@@ -21,7 +22,7 @@ use flektor_contracts::ports::{DurablePromisePort, ExecutionJournalStore};
 use flektor_host::host::HostBuilder;
 use flektor_host::host::{FlektorRuntime, QueueBundle};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobOutbox, PostgresMigrator, PostgresOptions, PostgresPromiseStore,
+    PostgresBase, PostgresJobOutbox, PostgresModule, PostgresOptions, PostgresPromiseStore,
     PostgresPromiseWakeResource, PostgresStorage, PostgresTls, PromiseEscrowKey, TlsMode,
 };
 use flektor_queue_kafka::{KafkaOptions, KafkaQueueBundle};
@@ -189,7 +190,9 @@ async fn postgres_promise_wait_resumes_once_after_wake_handoff_restart_and_callb
     let kafka = Kafka::default().start().await.expect("start Kafka");
     let kafka_host = kafka.get_host().await.expect("Kafka host");
     let kafka_port = kafka.get_host_port_ipv4(9092).await.expect("Kafka port");
-    let postgres = Postgres::default().start().await.expect("start PostgreSQL");
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let postgres_host = postgres.get_host().await.expect("PostgreSQL host");
     let postgres_port = postgres
         .get_host_port_ipv4(5432)
@@ -199,6 +202,11 @@ async fn postgres_promise_wait_resumes_once_after_wake_handoff_restart_and_callb
         "postgres://postgres:postgres@{postgres_host}:{postgres_port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Standard
+                .modules()
+                .with(PostgresModule::Promises),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -207,8 +215,8 @@ async fn postgres_promise_wait_resumes_once_after_wake_handoff_restart_and_callb
         })
         .expect("configure PostgreSQL test TLS");
     let storage = connect_storage(&options, &resolver).await;
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     let kafka_options = KafkaOptions::new(
@@ -253,7 +261,8 @@ async fn postgres_promise_wait_resumes_once_after_wake_handoff_restart_and_callb
         .expect("start durable promise workflow");
     assert_eq!(start.execution.as_ref(), Some(&execution));
     let first_promises =
-        PostgresPromiseStore::new(storage.clone(), PromiseEscrowKey::new([0x14; 32]));
+        PostgresPromiseStore::new(storage.clone(), PromiseEscrowKey::new([0x14; 32]))
+            .expect("selected schema module");
     let (_, token) = first_promises
         .create(
             &context,
@@ -291,7 +300,8 @@ async fn postgres_promise_wait_resumes_once_after_wake_handoff_restart_and_callb
     .await
     .expect("connect relay after pre-settlement restart");
     let restarted_promises =
-        PostgresPromiseStore::new(restarted_storage.clone(), PromiseEscrowKey::new([0x14; 32]));
+        PostgresPromiseStore::new(restarted_storage.clone(), PromiseEscrowKey::new([0x14; 32]))
+            .expect("selected schema module");
     let mut second_runtime =
         build_runtime(&restarted_storage, &restarted_bundle, &workflow, true).await;
     second_runtime
@@ -311,7 +321,8 @@ async fn postgres_promise_wait_resumes_once_after_wake_handoff_restart_and_callb
     let settlement_store = PostgresPromiseStore::new(
         settlement_storage.clone(),
         PromiseEscrowKey::new([0x14; 32]),
-    );
+    )
+    .expect("selected schema module");
     let content_digest = format!("sha256:{}", "a".repeat(64));
     let settlement = settlement_store
         .resolve_external_idempotent(
@@ -327,7 +338,8 @@ async fn postgres_promise_wait_resumes_once_after_wake_handoff_restart_and_callb
     settlement_storage.pool().close().await;
 
     let handoff_storage = connect_storage(&options, &resolver).await;
-    let wake_resource = PostgresPromiseWakeResource::new(handoff_storage.clone());
+    let wake_resource =
+        PostgresPromiseWakeResource::new(handoff_storage.clone()).expect("selected schema module");
     let dispatched = wake_resource
         .dispatch_pending(16)
         .await
@@ -353,7 +365,8 @@ async fn postgres_promise_wait_resumes_once_after_wake_handoff_restart_and_callb
     // Act
     let completed = wait_for_terminal(&recovered_storage, &context, &execution).await;
     let recovered_promises =
-        PostgresPromiseStore::new(recovered_storage.clone(), PromiseEscrowKey::new([0x14; 32]));
+        PostgresPromiseStore::new(recovered_storage.clone(), PromiseEscrowKey::new([0x14; 32]))
+            .expect("selected schema module");
     let duplicate_callback = recovered_promises
         .resolve_external_idempotent(
             &context,
@@ -364,7 +377,8 @@ async fn postgres_promise_wait_resumes_once_after_wake_handoff_restart_and_callb
         )
         .await
         .expect("replay callback after Runtime restart");
-    let wake_monitor = PostgresPromiseWakeResource::new(recovered_storage.clone());
+    let wake_monitor = PostgresPromiseWakeResource::new(recovered_storage.clone())
+        .expect("selected schema module");
     let duplicate_wakes = wake_monitor
         .dispatch_pending(16)
         .await

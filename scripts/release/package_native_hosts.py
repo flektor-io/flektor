@@ -81,6 +81,10 @@ def write_local_build_record(
     if library.parent.resolve() != process_host.parent.resolve():
         raise ValueError("native library and process Host must share a build directory")
     record_path = library.parent / "build-record.json"
+    if "-unknown-linux-" in target:
+        # Only the container builders know the image digest that a Linux record must name.
+        record_path.unlink(missing_ok=True)
+        return
     rustc_version_path = library.parent / ".rustc-vV.txt"
     rustc_version = subprocess.run(
         ["rustc", "-vV"], cwd=ROOT, check=False, capture_output=True, text=True
@@ -513,6 +517,9 @@ def main() -> None:
     for target in TARGETS:
         filename = LIBRARY_BY_TARGET[target]
         candidate = source_map.get(target)
+        local_build = (
+            native_cargo_target_root() / target / ARTIFACT_FEATURE_SET / target / "release" / filename
+        )
         if candidate is None:
             artifact = ROOT / "target/native-host-artifacts" / f"native-host-{target}-{ARTIFACT_PROFILE}" / filename
             quality_artifact = (
@@ -523,7 +530,6 @@ def main() -> None:
                 / "release"
                 / filename
             )
-            local_build = native_cargo_target_root() / target / ARTIFACT_FEATURE_SET / target / "release" / filename
             candidate = (
                 artifact
                 if artifact.is_file()
@@ -535,15 +541,11 @@ def main() -> None:
         build_local_target = target == local_target and (
             target not in source_map or force_local_build
         )
+        if os.environ.get("FLEKTOR_SKIP_NATIVE_BUILD") == "1" and not local_build.is_file():
+            # No build can produce the local library, so a downloaded artifact is the only source.
+            build_local_target = False
         if build_local_target:
-            candidate = (
-                native_cargo_target_root()
-                / target
-                / ARTIFACT_FEATURE_SET
-                / target
-                / "release"
-                / filename
-            )
+            candidate = local_build
             # Cargo rebuilds the bridge when FLEKTOR_SOURCE_REVISION changes. Always invoke it
             # for a local source build so the archive cannot claim a revision embedded by an
             # older cached library.

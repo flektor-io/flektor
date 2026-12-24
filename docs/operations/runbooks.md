@@ -244,8 +244,8 @@ backlog warning or admission pause.
 `ControlService.ListExecutions`. Review the consuming sink's health and capacity and distinguish the
 five observed durable outboxes: internal job, entity command, blob upload, promise wake, and
 flow-control release. The legacy `execution` label is retained by the Rust API for compatibility,
-but PostgreSQL no longer emits it because no relay consumes those rows. The Host warning threshold
-is five minutes of oldest pending age; new starts pause at 30 minutes and resume when all oldest
+but PostgreSQL no longer emits it because the table behind it is gone. The Host warning threshold is
+five minutes of oldest pending age; new starts pause at 30 minutes and resume when all oldest
 pending items are younger than five minutes. The generic starting alert rule is owned by OPS-01 WP2.
 Tune deployment-specific alerts to the delivery objective and PostgreSQL recovery capacity;
 provider-specific unpublished-job metrics do not replace the Host admission thresholds. Check
@@ -258,19 +258,6 @@ retryable `HOST_BACKLOG_PRESSURE` error. Once all oldest pending ages fall below
 Host resumes new starts automatically. If recovery is prolonged, pause additional upstream
 producers only as needed to protect PostgreSQL capacity while keeping recovery consumers running.
 Do not manually delete outbox rows, truncate history, or rewrite execution state to reduce storage.
-
-During a mixed-version rollout, rerun the bounded reconciliation after old instances stop writing.
-The command is safe to repeat; each run records deleted and retained counts by row kind:
-
-```sql
-SELECT flektor_reconcile_execution_outbox(500);
-SELECT row_kind, deleted_rows, kept_rows
-FROM flektor_execution_outbox_reconciliation_log
-WHERE reconciliation_id = (
-    SELECT MAX(reconciliation_id) FROM flektor_execution_outbox_reconciliation_log
-)
-ORDER BY row_kind;
-```
 
 **Verification.** The relevant pending and oldest-age gauges return to zero or below their warning
 thresholds, Host readiness clears the backlog note, and new starts resume automatically. Confirm
@@ -368,6 +355,16 @@ to every Host, treat the cluster as unavailable and follow the PostgreSQL recove
 **Verification.** The recovered Host reports active membership and readiness before it receives
 traffic. Confirm that work resumes through normal fenced claims; do not replay or mutate executions
 to clear stale ownership.
+
+**A Host that lost only PostgreSQL.** It becomes not ready. When PostgreSQL returns, the next heartbeat
+registers the Host with a new epoch, and it becomes ready without a restart. Its worker then receives jobs
+from PostgreSQL again. A job that the Host held when PostgreSQL stopped waits until its lease expires, at
+most 60 seconds. A Host whose worker ended with another error reports `unhealthy_resource` for `worker` and
+needs a restart. Until PostgreSQL returns, its Kafka
+connection stays open, so it remains in the consumer group and keeps its partitions. Jobs in those
+partitions wait, even when another Host is healthy. Readiness does not stop a process. If PostgreSQL does not return soon, stop the isolated
+Host. The others receive its partitions after a clean close, or after the Kafka session timeout (45
+seconds by default) if the process died.
 
 ## Repeated fencing rejections or claim recovery
 

@@ -11,6 +11,7 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 use std::slice::from_ref as SliceFromRef;
 use std::sync::Arc;
 
+use crate::expressions::SharedObject;
 #[cfg(feature = "decimal")]
 use crate::expressions::decimal::{DecimalProgram, DecimalSpec, MAX_DECIMAL_VARS, decimal_error};
 use crate::expressions::operators::{OperatorEvaluator, compile_plan_state};
@@ -305,6 +306,19 @@ impl OwnedPath {
         Ok(current)
     }
 
+    /// Looks the path up in the shared object, when there is one, or in `root`.
+    fn lookup_input<'a>(
+        &self,
+        root: &'a Value,
+        shared: Option<&'a SharedObject>,
+    ) -> Result<&'a Value, ExprError> {
+        match (shared, self.0.first()) {
+            (Some(shared), Some(OwnedSegment::Key(_))) => self.lookup_map(shared.fields()),
+            (Some(shared), _) => self.lookup(shared.whole()),
+            (None, _) => self.lookup(root),
+        }
+    }
+
     fn lookup_map<'a>(&self, map: &'a JsonMap) -> Result<&'a Value, ExprError> {
         let Some((first, rest)) = self.0.split_first() else {
             return Err(ExprError::msg("namespace root is not a borrowed path"));
@@ -351,7 +365,8 @@ impl CompiledReference {
     ) -> Result<Cow<'eval, Value>, ExprError> {
         let value = match &self.source {
             ReferenceSource::Event(path) => ExprPlan::resolve_missing_reference(
-                path.lookup(environment.event).map(Cow::Borrowed),
+                path.lookup_input(environment.event, environment.statuses.shared_event())
+                    .map(Cow::Borrowed),
                 environment,
             )?,
             ReferenceSource::Error(path) => {
@@ -368,7 +383,8 @@ impl CompiledReference {
                 }
             }
             ReferenceSource::Context(path) => ExprPlan::resolve_missing_reference(
-                path.lookup(environment.context).map(Cow::Borrowed),
+                path.lookup_input(environment.context, environment.statuses.shared_context())
+                    .map(Cow::Borrowed),
                 environment,
             )?,
             ReferenceSource::Consts(path) => ExprPlan::resolve_missing_reference(
@@ -697,7 +713,7 @@ impl ExprPlan {
                     }
                     let descriptor = OperatorCatalog::lookup(operator).ok_or_else(|| {
                         ExprError::UnknownOperator {
-                            operator: operator.to_string(),
+                            operator: operator.clone(),
                         }
                     })?;
                     ExprPlan::validate_operator_shape(descriptor.id, argument)?;

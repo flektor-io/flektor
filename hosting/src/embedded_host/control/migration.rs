@@ -17,7 +17,7 @@ impl EmbeddedControlHost {
             return Ok(pb::HostScheduleStatus {
                 durable: false,
                 observation: Some(status_observation_message(
-                    StatusObservation::process_local(),
+                    &StatusObservation::process_local(),
                 )),
                 ..pb::HostScheduleStatus::default()
             });
@@ -65,7 +65,7 @@ impl EmbeddedControlHost {
                 next_occurrence_at.map_or_else(String::new, |value| value.to_rfc3339())
             },
             truncated,
-            observation: Some(status_observation_message(StatusObservation::live())),
+            observation: Some(status_observation_message(&StatusObservation::live())),
         })
     }
 
@@ -177,7 +177,7 @@ impl EmbeddedControlHost {
                 ErrorPhase::Persistence,
             ));
         }
-        let fingerprint = Self::migration_command_fingerprint(MigrationFingerprintInput {
+        let fingerprint = Self::migration_command_fingerprint(&MigrationFingerprintInput {
             scope: product_scope,
             execution,
             request,
@@ -543,7 +543,7 @@ impl EmbeddedControlHost {
     }
 
     fn migration_command_fingerprint(
-        input: MigrationFingerprintInput<'_>,
+        input: &MigrationFingerprintInput<'_>,
     ) -> Result<String, ControlError> {
         let MigrationFingerprintInput {
             scope,
@@ -813,8 +813,10 @@ impl EmbeddedControlHost {
             ControlError::from_core(&CoreError::MigrationNotAvailable, ErrorPhase::Planning)
         })?);
         target_pins.definition_provenance = Some(target.artifact.provenance.clone());
-        target_pins.runtime_profile = view.pins.runtime_profile.clone();
-        target_pins.deployment = view.pins.deployment.clone();
+        target_pins
+            .runtime_profile
+            .clone_from(&view.pins.runtime_profile);
+        target_pins.deployment.clone_from(&view.pins.deployment);
         let plan = plan
             .with_target_pins(target_pins, pin_blockers)
             .map_err(Self::migration_planning_error)?;
@@ -885,6 +887,10 @@ impl EmbeddedControlHost {
         Ok(())
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
     pub(super) fn migration_planning_error(error: MigrationPlanningError) -> ControlError {
         let core = match error {
             MigrationPlanningError::NotAvailable | MigrationPlanningError::TargetNotAvailable => {

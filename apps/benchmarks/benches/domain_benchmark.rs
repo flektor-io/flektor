@@ -754,7 +754,7 @@ impl BenchmarkCommand {
             ))
             .into());
         }
-        let measurement = self.measure(&mut workload, expected)?;
+        let measurement = self.measure(&mut workload, &expected)?;
         let result = json!({
             "schemaVersion": 3,
             "benchmark": "domain-suspicion",
@@ -793,11 +793,11 @@ impl BenchmarkCommand {
     fn measure(
         &self,
         workload: &mut DomainWorkload,
-        expected: Value,
+        expected: &Value,
     ) -> Result<Value, Box<dyn Error>> {
         for _ in 0..self.warmup {
             let result = workload.execute()?;
-            if result != expected {
+            if result != *expected {
                 return Err(IoError::other("domain benchmark warmup changed its result").into());
             }
             black_box(result);
@@ -808,7 +808,7 @@ impl BenchmarkCommand {
             let started = Instant::now();
             let result = workload.execute()?;
             let elapsed = started.elapsed().as_nanos();
-            if result != expected {
+            if result != *expected {
                 return Err(
                     IoError::other("domain benchmark result changed during measurement").into(),
                 );

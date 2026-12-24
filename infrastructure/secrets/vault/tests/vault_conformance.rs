@@ -49,12 +49,11 @@ async fn vault_kv2_provider_and_store_conform_against_development_server() {
         .start()
         .await
         .expect("start Vault development server");
-    let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(8200)
         .await
         .expect("mapped Vault port");
-    let address = format!("http://{host}:{port}");
+    let address = format!("http://127.0.0.1:{port}");
     tls::initialize_tls_provider().expect("install the TLS provider");
     let client = Client::new();
     let seed = client
@@ -101,7 +100,7 @@ async fn vault_kv2_provider_and_store_conform_against_development_server() {
     );
     let provider =
         Arc::new(VaultSecretProvider::new(options, Arc::new(RootToken)).expect("Vault provider"));
-    let store = VaultSecretStore::new(Arc::clone(&provider));
+    let store = VaultSecretStore::new(&provider);
     let context = NodeContext::new();
 
     // Act
@@ -180,12 +179,11 @@ async fn vault_warm_resolution_latency() {
         .start()
         .await
         .expect("start Vault development server");
-    let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(8200)
         .await
         .expect("mapped Vault port");
-    let address = format!("http://{host}:{port}");
+    let address = format!("http://127.0.0.1:{port}");
     tls::initialize_tls_provider().expect("install the TLS provider");
     let seed = Client::new()
         .post(format!("{address}/v1/secret/data/flektor-measurement"))

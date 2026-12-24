@@ -380,7 +380,7 @@ impl AckConfig {
     clippy::expect_used,
     reason = "The function's established invariants are: versioned messaging capability."
 )]
-fn descriptor(kind: &str, capability: &str, config: serde_json::Value) -> OperatorDescriptor {
+fn descriptor(kind: &str, capability: &str, config: &serde_json::Value) -> OperatorDescriptor {
     OperatorDescriptor {
         kind: kind.into(),
         schema_version: 2,
@@ -427,7 +427,7 @@ pub fn publish_descriptor() -> OperatorDescriptor {
     descriptor(
         PUBLISH_KIND,
         PUBLISH_CAPABILITY,
-        json!({
+        &json!({
             "type": "object",
             "required": ["resource", "destination", "payload"],
             "properties": {
@@ -453,7 +453,7 @@ pub fn publish_batch_descriptor() -> OperatorDescriptor {
     descriptor(
         PUBLISH_BATCH_KIND,
         PUBLISH_BATCH_CAPABILITY,
-        json!({
+        &json!({
             "type": "object",
             "required": ["resource", "messages"],
             "properties": {
@@ -491,7 +491,7 @@ pub fn consume_descriptor() -> OperatorDescriptor {
     descriptor(
         CONSUME_WINDOW_KIND,
         CONSUME_CAPABILITY,
-        json!({
+        &json!({
             "type": "object",
             "required": ["subscription", "max_messages", "max_bytes", "max_wait_ms"],
             "properties": {
@@ -505,7 +505,7 @@ pub fn ack_descriptor() -> OperatorDescriptor {
     descriptor(
         ACK_KIND,
         ACK_CAPABILITY,
-        json!({
+        &json!({
             "type": "object",
             "required": ["receipts"],
             "properties": {

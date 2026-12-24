@@ -5,6 +5,10 @@ use std::process::{Child, Command, Output};
 
 use uuid::Uuid;
 
+const ATTACKER_PREFIX: &str = "flektor-sec-attacker-";
+/// Debian and Ubuntu reject user names longer than 32 characters.
+const ATTACKER_SUFFIX_LENGTH: usize = 32 - ATTACKER_PREFIX.len();
+
 pub struct MultiuserFixture {
     attacker: String,
     victim: Option<Child>,
@@ -35,7 +39,8 @@ impl MultiuserFixture {
             return None;
         }
 
-        let attacker = format!("flektor-sec-attacker-{}", Uuid::new_v4().simple());
+        let unique = Uuid::new_v4().simple().to_string();
+        let attacker = format!("{ATTACKER_PREFIX}{}", &unique[..ATTACKER_SUFFIX_LENGTH]);
         let output = Command::new("sudo")
             .args([
                 "-n",

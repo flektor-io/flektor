@@ -13,7 +13,7 @@ import {
   type NativePayloadFile,
 } from './native-host-package.js';
 
-export const MAX_RUNTIME_ASSET_BYTES = 512 * 1024 * 1024;
+const MAX_RUNTIME_ASSET_BYTES = 512 * 1024 * 1024;
 const MAX_RUNTIME_METADATA_BYTES = 64 * 1024;
 
 export type NativePayloadContents = {

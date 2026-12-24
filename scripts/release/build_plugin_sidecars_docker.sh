@@ -35,7 +35,11 @@ printf 'Using %s\n' "$image_reference"
 host_uid="$(id -u)"
 host_gid="$(id -g)"
 rustflags="-C debuginfo=0 --remap-path-prefix /workspace=/flektor --remap-path-prefix /rust-home/.cargo=/cargo --remap-path-prefix /rust-home/.rustup=/rustup"
-docker run --rm --platform "$docker_platform" \
+run_builder() {
+  local mode="$1"
+  shift
+  docker run --rm --platform "$docker_platform" -i "$@" \
+  --env SIDECAR_MODE="$mode" \
   --volume "$repository_root:/workspace" \
   --volume "$cache_root:/rust-home" \
   --workdir /workspace \
@@ -85,11 +89,21 @@ mkdir -p "$CARGO_HOME" "$RUSTUP_HOME" /workspace/target /workspace/dist/plugin-b
 chown -R "$HOST_UID:$HOST_GID" /rust-home
 chown "$HOST_UID:$HOST_GID" /workspace/target /workspace/dist/plugin-builds
 
+if [[ "$SIDECAR_MODE" == --only-privileged-tests ]]; then
+  . scripts/release/delegate_container_cgroups.sh
+  chown -R "$HOST_UID:$HOST_GID" "$FLEKTOR_PLUGIN_CGROUP_ROOT" /sys/fs/cgroup/init
+  chown "$HOST_UID:$HOST_GID" /sys/fs/cgroup/cgroup.procs
+fi
+
 runuser --user flektor-builder --preserve-environment -- bash -euo pipefail -s <<'BUILDER_SCRIPT'
 curl --fail --silent --show-error https://sh.rustup.rs \
   | sh -s -- -y --profile minimal --default-toolchain 1.100.1
 export PATH="$CARGO_HOME/bin:$PATH"
 rustup target add "$TARGET" --toolchain 1.100.1
-python3 scripts/release/build_plugin_sidecars.py "$TARGET"
+python3.12 scripts/release/build_plugin_sidecars.py "$TARGET" "$SIDECAR_MODE"
 BUILDER_SCRIPT
 CONTAINER_SCRIPT
+}
+
+run_builder --only-privileged-tests --privileged --cgroupns=private
+run_builder --without-privileged-tests

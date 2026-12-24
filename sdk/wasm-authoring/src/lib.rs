@@ -36,7 +36,7 @@ pub fn compare_definitions(base_json: &str, target_json: &str, options_json: &st
     };
     match compare_authoring_definitions(base_json, target_json, &options) {
         Ok(comparison) => match serde_json::to_value(comparison) {
-            Ok(value) => utility_success(value),
+            Ok(value) => utility_success(&value),
             Err(_) => utility_error(
                 "SERIALIZATION_FAILED",
                 "Workflow comparison result could not be serialized",
@@ -60,7 +60,7 @@ pub fn analyze_decision_table_coverage(asset_json: &str) -> String {
     };
     match analyze_coverage(&asset) {
         Ok(report) => match serde_json::to_value(report) {
-            Ok(value) => utility_success(value),
+            Ok(value) => utility_success(&value),
             Err(_) => utility_error(
                 "SERIALIZATION_FAILED",
                 "Decision table coverage report could not be serialized",
@@ -70,7 +70,7 @@ pub fn analyze_decision_table_coverage(asset_json: &str) -> String {
     }
 }
 
-fn utility_success(value: Value) -> String {
+fn utility_success(value: &Value) -> String {
     serde_json::to_string(&json!({
         "contractVersion": "1.0.0",
         "ok": true,

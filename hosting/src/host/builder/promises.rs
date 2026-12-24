@@ -9,29 +9,25 @@ use flektor_contracts::ports::DurablePromisePort;
 
 use crate::core_runtime::internal::PromiseLimitsConfig;
 
-use super::HostBuilder;
+use super::{AdapterBundle, HostBuilder};
 
-impl HostBuilder {
-    /// Installs the PostgreSQL promise provider, configured limits, and durable wake consumer.
+impl AdapterBundle {
+    /// Adds the PostgreSQL promise provider, configured limits, and durable wake consumer.
     ///
-    /// Pass the same promise settings supplied to `FlektorRuntime::from_host_with_runtime_config`.
-    /// The wake consumer writes promise wakes to the PostgreSQL job outbox; the configured job
-    /// relay remains responsible for publishing those jobs to the worker queue.
+    /// Pass the promise settings of the runtime that receives this bundle.
     pub fn postgres_promises(
         self,
         storage: PostgresStorage,
         escrow_key: PromiseEscrowKey,
         config: &PromiseLimitsConfig,
     ) -> Result<Self, CoreError> {
-        let limits = Self::promise_limits(config)?;
         let promises: Arc<dyn DurablePromisePort> = Arc::new(PostgresPromiseStore::with_limits(
             storage.clone(),
             escrow_key,
-            limits,
+            Self::promise_limits(config)?,
         )?);
-        let wake_resource = Arc::new(PostgresPromiseWakeResource::new(storage));
-        self.port("promises", promises)
-            .map(|builder| builder.resource(wake_resource))
+        let wake_resource = Arc::new(PostgresPromiseWakeResource::new(storage)?);
+        Ok(self.port("promises", promises).resource(wake_resource))
     }
 
     fn promise_limits(config: &PromiseLimitsConfig) -> Result<PromiseLimits, CoreError> {
@@ -54,11 +50,27 @@ impl HostBuilder {
     }
 }
 
+impl HostBuilder {
+    /// Installs the PostgreSQL promise provider, configured limits, and durable wake consumer.
+    ///
+    /// Pass the same promise settings supplied to `FlektorRuntime::from_host_with_runtime_config`.
+    /// The wake consumer writes promise wakes to the PostgreSQL job outbox; the configured job
+    /// relay remains responsible for publishing those jobs to the worker queue.
+    pub fn postgres_promises(
+        self,
+        storage: PostgresStorage,
+        escrow_key: PromiseEscrowKey,
+        config: &PromiseLimitsConfig,
+    ) -> Result<Self, CoreError> {
+        self.adapters(AdapterBundle::new().postgres_promises(storage, escrow_key, config)?)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::core_runtime::internal::PromiseLimitsConfig;
 
-    use super::HostBuilder;
+    use super::AdapterBundle;
 
     #[test]
     fn postgres_promise_limits_follow_runtime_configuration() {
@@ -71,7 +83,7 @@ mod tests {
         };
 
         // Act
-        let limits = HostBuilder::promise_limits(&config).expect("configured promise limits");
+        let limits = AdapterBundle::promise_limits(&config).expect("configured promise limits");
 
         // Assert
         assert_eq!(limits.max_ttl.as_millis(), 3_600_000);
@@ -88,7 +100,7 @@ mod tests {
         };
 
         // Act
-        let result = HostBuilder::promise_limits(&config);
+        let result = AdapterBundle::promise_limits(&config);
 
         // Assert
         assert!(result.is_err());

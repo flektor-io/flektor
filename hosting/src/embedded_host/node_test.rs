@@ -364,7 +364,7 @@ async fn prepare_node_test(
             ));
         }
         let mut node_runtime = NodeRuntime::with_ports(ports.clone());
-        node_runtime.cache = ports.cache.clone();
+        node_runtime.cache.clone_from(&ports.cache);
         node_runtime.registry = Some(Arc::clone(&registry));
         (document, node, node_runtime, ports, registry)
     };

@@ -74,7 +74,7 @@ class DiskInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "first.bin").write_bytes(b"first-data")
-            (root / "second.bin").write_bytes(b"second-data")
+            (root / "second.bin").write_bytes(b"first-data")
 
             with patch("disk_inventory._identity", return_value=(1, 2)):
                 totals, _, _, errors, partial, _ = scan(root)

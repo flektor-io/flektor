@@ -147,6 +147,12 @@ Graph execution views retain their prior JSON bytes. This pre-release storage ch
 dual-read path: local snapshots containing the earlier Code journal must be regenerated before
 being opened by the new build. The Code worker task contract remains byte-shape compatible.
 
+Also before that publication, the PostgreSQL schema started again from one clean file per module.
+There is no conversion: the migrator reports a schema of an earlier build and does not change it, so
+development databases must be recreated. In the new schema, a journal event can hold only the changes
+against the previous one; the serialized `ExecutionEvent` that callers receive does not change. After
+the first publication, published migration files are immutable.
+
 These constants govern different records and handshakes:
 
 | Constant | Governs | Current value |
@@ -180,6 +186,11 @@ versioned cache schema digests. This changes the `flektor-cache` package fingerp
 `sha256:d659b1abe19d7ff5efa38165b555262229376ef1c86ec95d228254344e67900f` to
 `sha256:0e943a5573be6d897ec46bfd27f8597526ad38dba95b2d528af12d5f7ae0b87d`. Existing local package
 pins and lockfiles must be regenerated; the Host does not accept the old pin as an alias.
+
+Before the first 1.0 publication, the input schema of `core.end` was corrected to accept any terminal
+output, as the engine does. This changes the identity of the `END` operator, whose schema version is now
+3. A development database with executions that started before this change must be recreated, or those
+executions must be re-pinned.
 
 Before the first 1.0 publication, LANG-01 activates the previously accepted but inactive
 `nodes[].policies.cache` behavior. The authoring schema keeps existing string `condition` values and
@@ -238,6 +249,14 @@ protocol field, error code, or revision rule changes. An adapter that overrides 
 conformance suite checks that agreement. A peer-visible form (a port-bridge capability and a wire
 response) would be a new contract and needs this review.
 
+## Shared start values in node snapshots
+
+Before the first publication, `ExecutionSnapshot::event` and `ExecutionSnapshot::context` changed
+from `JsonMap` to `Arc<JsonMap>`, the type that `ExecutionView` already uses for both. Code that
+reads them, or that calls `ResolvedInput::event` and `ResolvedInput::context`, does not change. Code
+that builds the snapshot wraps the maps. The type is not serialized, so no persisted or wire format
+changes.
+
 ## Public Rust API snapshots
 
 `api/public-api/` contains snapshots for the six published Rust packages: `flektor-contracts`,
@@ -253,17 +272,25 @@ released API. API checks compare snapshots without updating them; use the docume
 when an intentional API change is reviewed. Run the full workspace checks before completing a
 contract change.
 
-The v0.1.0 Rust API and protobuf checkpoints are pinned historical commits from before the
-pre-release squash. They remain separate from the two-commit `main`/`dev` history: the validator
-fetches each missing checkpoint through its pinned baseline tag and verifies the exact commit ID.
-Later published baselines must remain ancestors of the checkout. The reviewed pre-publication
-protobuf checkpoint is `6be0817a9d3f933423812c21e854c5c5801128e7`.
-It accepts the current Control protocol changes to schedule targets, the explicit organization and
+The owner selected the consolidated main commit `9986c0e620de6d4097f93bc5b175d41b7fe45f23`
+as the common pre-publication checkpoint for Rust and Protobuf. Each surface still
+has its own selector and check. This explicitly replaces historical Rust checkpoint
+`1c435cbad62ee2afcb9c312cd5705bae3d877520` and protocol checkpoint
+`6be0817a9d3f933423812c21e854c5c5801128e7`. The old objects predate the consolidation.
+The current gates cannot establish compatibility across changes between those snapshots
+and the consolidated tree. Preserve that distinction in release evidence.
+
+Use full history for both checks. In a shallow clone run `git fetch --unshallow origin`
+before retrying. A missing or unrelated checkpoint blocks validation. Never move the
+baseline to the candidate automatically. After publication both selectors must reference
+the actual immutable release tag.
+
+The consolidated tree includes the current Control protocol changes to schedule targets, the explicit organization and
 project scope fields, and `BatchSelector.pinned_workflow_version`. In particular, `ScheduleRecord`,
 `CreateScheduleRequest`, and `UpdateScheduleRequest` use `ScheduleTarget`; `Scope` uses
 `organization` and `project` with `environment`; and `BatchSelector` uses
 `pinned_workflow_version`. These draft fields have no legacy aliases or dual-read guarantee before
-the first publication. The Rust API baseline remains at `1c435cbad62ee2afcb9c312cd5705bae3d877520`.
+the first publication.
 
 Offline authoring validation adds public Rust report fields for `levels_run`, diagnostic
 `suggestions` and `docs`, plus `AuthoringProfile` and `ValidationLevel`. These additions are

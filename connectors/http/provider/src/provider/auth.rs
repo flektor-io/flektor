@@ -269,33 +269,49 @@ impl SecretHandleResolver for DeniedSecrets {
     }
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "Authentication receives independent request, secret, scope, timeout, cache, and egress policy inputs."
-)]
-pub(super) async fn apply_auth(
-    clients: &PinnedClientSession<'_>,
-    builder: reqwest::RequestBuilder,
-    auth: &Map<String, Value>,
-    secrets: &dyn SecretHandleResolver,
-    organization: Option<&str>,
+pub(super) struct AuthContext<'context, 'session> {
+    clients: &'context PinnedClientSession<'session>,
+    secrets: &'context dyn SecretHandleResolver,
+    organization: Option<&'context str>,
     deadline: Option<Duration>,
-    token_cache: &OAuthTokenCache,
-    egress_authorizer: Option<&dyn EgressAuthorizer>,
-) -> Result<(reqwest::RequestBuilder, Option<String>), OperatorError> {
-    let auth_type = auth.get("type").and_then(Value::as_str).unwrap_or("oauth2");
-    if auth_type == "token_exchange" {
-        return apply_token_exchange(
+    token_cache: &'context OAuthTokenCache,
+    egress_authorizer: Option<&'context dyn EgressAuthorizer>,
+}
+
+impl<'context, 'session> AuthContext<'context, 'session> {
+    pub(super) fn new(
+        clients: &'context PinnedClientSession<'session>,
+        secrets: &'context dyn SecretHandleResolver,
+        organization: Option<&'context str>,
+        deadline: Option<Duration>,
+        token_cache: &'context OAuthTokenCache,
+        egress_authorizer: Option<&'context dyn EgressAuthorizer>,
+    ) -> Self {
+        Self {
             clients,
-            builder,
-            auth,
             secrets,
             organization,
             deadline,
             token_cache,
             egress_authorizer,
-        )
-        .await;
+        }
+    }
+}
+
+pub(super) async fn apply_auth(
+    context: &AuthContext<'_, '_>,
+    builder: reqwest::RequestBuilder,
+    auth: &Map<String, Value>,
+) -> Result<(reqwest::RequestBuilder, Option<String>), OperatorError> {
+    let clients = context.clients;
+    let secrets = context.secrets;
+    let organization = context.organization;
+    let deadline = context.deadline;
+    let token_cache = context.token_cache;
+    let egress_authorizer = context.egress_authorizer;
+    let auth_type = auth.get("type").and_then(Value::as_str).unwrap_or("oauth2");
+    if auth_type == "token_exchange" {
+        return apply_token_exchange(context, builder, auth).await;
     }
     if auth_type == "bearer" {
         let token = secret_field(auth, "bearerToken", "bearer_token", secrets, organization)?;
@@ -421,17 +437,18 @@ pub(super) async fn apply_auth(
                     .and_then(Value::as_str)
             })
             .unwrap_or("");
-        let cache_key = oauth_cache_key(
-            token_url.as_str(),
+        let cache_key = OAuthCacheIdentity {
+            token_url: token_url.as_str(),
             grant_type,
-            client_id.as_str(),
-            form.get("assertion").map(String::as_str).unwrap_or(""),
-            client_secret_value.as_deref().unwrap_or(""),
-            auth.get("audience").and_then(Value::as_str).unwrap_or(""),
-            form.get("scope").map(String::as_str).unwrap_or(""),
-            organization.unwrap_or(""),
-            cache_namespace,
-        );
+            client_id: client_id.as_str(),
+            assertion: form.get("assertion").map(String::as_str).unwrap_or(""),
+            client_secret: client_secret_value.as_deref().unwrap_or(""),
+            audience: auth.get("audience").and_then(Value::as_str).unwrap_or(""),
+            scope: form.get("scope").map(String::as_str).unwrap_or(""),
+            organization: organization.unwrap_or(""),
+            namespace: cache_namespace,
+        }
+        .key();
         let cached = token_cache
             .get_or_fetch(cache_key.clone(), cache_enabled, || async {
                 let authorized_token_url = if let Some(authorizer) = egress_authorizer {
@@ -540,20 +557,17 @@ pub(super) async fn apply_auth(
     .with_kind(ConnectorErrorKind::Validation))
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "Token exchange keeps request, credential, scope, timeout, cache, and egress inputs explicit."
-)]
 async fn apply_token_exchange(
-    clients: &PinnedClientSession<'_>,
+    context: &AuthContext<'_, '_>,
     builder: reqwest::RequestBuilder,
     auth: &Map<String, Value>,
-    secrets: &dyn SecretHandleResolver,
-    organization: Option<&str>,
-    deadline: Option<Duration>,
-    token_cache: &OAuthTokenCache,
-    egress_authorizer: Option<&dyn EgressAuthorizer>,
 ) -> Result<(reqwest::RequestBuilder, Option<String>), OperatorError> {
+    let clients = context.clients;
+    let secrets = context.secrets;
+    let organization = context.organization;
+    let deadline = context.deadline;
+    let token_cache = context.token_cache;
+    let egress_authorizer = context.egress_authorizer;
     let request = auth
         .get("request")
         .and_then(Value::as_object)
@@ -938,21 +952,30 @@ async fn read_token_body(
         })
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "Request signing uses independent canonical request data, secret resolution, and organization scope."
-)]
-pub(super) fn sign_request(
-    auth: &Map<String, Value>,
-    method: &reqwest::Method,
-    url: &url::Url,
-    body: Option<&Value>,
-    encoding: Option<&str>,
-    max_bytes: usize,
-    headers: &mut HeaderHeaderMap,
-    secrets: &dyn SecretHandleResolver,
-    organization: Option<&str>,
-) -> Result<(), OperatorError> {
+pub(super) struct RequestSigningInput<'a> {
+    pub(super) auth: &'a Map<String, Value>,
+    pub(super) method: &'a reqwest::Method,
+    pub(super) url: &'a url::Url,
+    pub(super) body: Option<&'a Value>,
+    pub(super) encoding: Option<&'a str>,
+    pub(super) max_bytes: usize,
+    pub(super) headers: &'a mut HeaderHeaderMap,
+    pub(super) secrets: &'a dyn SecretHandleResolver,
+    pub(super) organization: Option<&'a str>,
+}
+
+pub(super) fn sign_request(input: RequestSigningInput<'_>) -> Result<(), OperatorError> {
+    let RequestSigningInput {
+        auth,
+        method,
+        url,
+        body,
+        encoding,
+        max_bytes,
+        headers,
+        secrets,
+        organization,
+    } = input;
     let auth_type = auth.get("type").and_then(Value::as_str).unwrap_or("");
     if auth_type == "aws_sigv4" {
         let access_key_id =
@@ -1133,38 +1156,38 @@ fn signing_error() -> OperatorError {
         .with_kind(ConnectorErrorKind::Authentication)
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "Every field contributes independently to the token-cache key to prevent cross-configuration reuse."
-)]
-fn oauth_cache_key(
-    token_url: &str,
-    grant_type: &str,
-    client_id: &str,
-    assertion: &str,
-    client_secret: &str,
-    audience: &str,
-    scope: &str,
-    organization: &str,
-    namespace: &str,
-) -> String {
-    let fields = [
-        token_url,
-        grant_type,
-        client_id,
-        assertion,
-        client_secret,
-        audience,
-        scope,
-        organization,
-        namespace,
-    ];
-    let mut material = Vec::new();
-    for field in fields {
-        material.extend_from_slice(&(field.len() as u64).to_be_bytes());
-        material.extend_from_slice(field.as_bytes());
+struct OAuthCacheIdentity<'a> {
+    token_url: &'a str,
+    grant_type: &'a str,
+    client_id: &'a str,
+    assertion: &'a str,
+    client_secret: &'a str,
+    audience: &'a str,
+    scope: &'a str,
+    organization: &'a str,
+    namespace: &'a str,
+}
+
+impl OAuthCacheIdentity<'_> {
+    fn key(&self) -> String {
+        let fields = [
+            self.token_url,
+            self.grant_type,
+            self.client_id,
+            self.assertion,
+            self.client_secret,
+            self.audience,
+            self.scope,
+            self.organization,
+            self.namespace,
+        ];
+        let mut material = Vec::new();
+        for field in fields {
+            material.extend_from_slice(&(field.len() as u64).to_be_bytes());
+            material.extend_from_slice(field.as_bytes());
+        }
+        sha256_hex(&material)
     }
-    sha256_hex(&material)
 }
 
 fn cache_unavailable() -> OperatorError {

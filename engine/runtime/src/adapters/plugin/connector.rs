@@ -58,14 +58,10 @@ pub fn connector_registration(
     registration: ports::OperatorRegistration,
 ) -> connector::OperatorRegistration {
     let descriptor = descriptor_to_connector(&registration.descriptor);
-    let backend = Arc::new(CoreOperatorBackend(registration.factory.clone()));
-    connector::OperatorRegistration::new(
-        descriptor,
-        Arc::new(CoreOperatorHandler {
-            factory: registration.factory.clone(),
-        }),
-    )
-    .with_backend(backend)
+    let factory = registration.factory;
+    let backend = Arc::new(CoreOperatorBackend(factory.clone()));
+    connector::OperatorRegistration::new(descriptor, Arc::new(CoreOperatorHandler { factory }))
+        .with_backend(backend)
 }
 
 pub fn connector_operator_definition(
@@ -856,7 +852,7 @@ async fn run_native_node(
         values,
         snapshot: Arc::new(ExecutionSnapshot {
             config: state,
-            context: metadata.clone().into_iter().collect(),
+            context: Arc::new(metadata.clone().into_iter().collect()),
             ..ExecutionSnapshot::default()
         }),
         ..ResolvedInput::default()
@@ -1110,7 +1106,6 @@ fn invocation_from_native_with_bounds_and_egress(
             .execution
             .trace_context()
             .tracestate
-            .clone()
             .unwrap_or_default(),
         baggage: context.execution.baggage.to_header(),
         principal: String::new(),
@@ -1162,7 +1157,6 @@ fn invocation_from_native_with_bounds_and_egress(
             .execution
             .trace_context()
             .tracestate
-            .clone()
             .unwrap_or_default(),
         baggage: context.execution.baggage.to_header(),
         input: Value::Object(input.values.clone()),

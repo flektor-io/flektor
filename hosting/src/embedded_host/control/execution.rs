@@ -1,10 +1,14 @@
 //! Execution startup and result transfer operations.
 
 use super::super::node_test;
+use super::workflow_api::AcceptedStart;
 use super::*;
 use crate::domain::state::SemanticDecisionCatalog;
+use crate::embedded_host::RegisteredStart;
 use crate::embedded_host::start_admission::StatelessStartLease;
+use crate::embedded_host::workflow_results::ResultAdmission;
 use serde_json::Map;
+use std::mem::take as MemTake;
 use std::sync::atomic::Ordering as SyncAtomicOrdering;
 
 impl EmbeddedControlHost {
@@ -105,6 +109,19 @@ impl EmbeddedControlHost {
         context: ControlRequestContext,
         request: pb::StartExecutionRequest,
     ) -> Result<pb::StartExecutionResponse, ControlError> {
+        Box::pin(self.accept_start_execution(context, request, None))
+            .await
+            .map(|accepted| accepted.response)
+    }
+
+    /// Starts an execution. With an `admission`, this Host also tracks the result of the execution
+    /// that it creates for the public workflow API.
+    pub(super) async fn accept_start_execution(
+        &self,
+        context: ControlRequestContext,
+        mut request: pb::StartExecutionRequest,
+        admission: Option<ResultAdmission>,
+    ) -> Result<AcceptedStart, ControlError> {
         let identity = self.verify_control_identity(&context).await?;
         let scope = control_scope(request.scope.clone())?;
         self.authorize_verified_control_scope(
@@ -142,9 +159,10 @@ impl EmbeddedControlHost {
                 ))
             })?
         };
-        let feature_decision_catalog_digest =
-            FeatureDecisionCatalogDigest::parse(request.feature_decision_catalog_digest)
-                .map_err(|error| ControlError::invalid(error.to_string()))?;
+        let feature_decision_catalog_digest = FeatureDecisionCatalogDigest::parse(MemTake(
+            &mut request.feature_decision_catalog_digest,
+        ))
+        .map_err(|error| ControlError::invalid(error.to_string()))?;
         SemanticDecisionCatalog::empty()
             .validate_negotiated(&feature_decision_catalog_digest, &feature_decision_snapshot)
             .map_err(|error| ControlError::invalid(error.to_string()))?;
@@ -171,128 +189,8 @@ impl EmbeddedControlHost {
         } else {
             None
         };
-        let (workflow_id, workflow_version) = if !request.workflow_json.is_empty() {
-            let authoring: AuthoringWorkflow = serde_json::from_slice(&request.workflow_json)
-                .map_err(|_error| {
-                    ControlError::invalid(format!(
-                        "workflow_json is invalid: {error}",
-                        error = "<redacted>"
-                    ))
-                })?;
-            let workflow_id = authoring.workflow.id.clone();
-            let version = if request.registered_workflow_version.is_empty() {
-                "1.0.0".to_string()
-            } else {
-                request.registered_workflow_version.clone()
-            };
-            let digest = canonical_document_digest(&authoring)?;
-            let registration = self
-                .register_graph(
-                    &scope,
-                    GraphRegistrationMetadata {
-                        workflow_id: workflow_id.clone(),
-                        version: version.clone(),
-                        digest,
-                        event_catalog_digest: String::new(),
-                        migration_map: None,
-                    },
-                    authoring,
-                    None,
-                )
-                .await?;
-            (workflow_id, registration.workflow_version)
-        } else if !request.registered_workflow_version_tag.trim().is_empty() {
-            let workflow_id = request.registered_workflow_id;
-            let product_scope =
-                ProductScope::new(&scope.organization, &scope.namespace, &scope.environment)
-                    .map_err(core_error)?;
-            let handle = {
-                let runtime = self.runtime.read().await;
-                runtime.read_handle()
-            };
-            let registration = match handle
-                .lookup_workflow_selector(
-                    &product_scope,
-                    &workflow_id,
-                    VersionSelector::Tag(request.registered_workflow_version_tag),
-                )
-                .await
-                .map_err(registry_error)
-                .and_then(|registration| {
-                    registration.ok_or_else(|| {
-                        ControlError::new(
-                            ControlErrorCode::NotFound,
-                            format!("workflow {workflow_id} tag is not registered in scope"),
-                        )
-                    })
-                }) {
-                Ok(registration) => registration,
-                Err(error) => {
-                    self.fail_requested_start_result(
-                        &scope,
-                        request.collect_result,
-                        &request.execution_id,
-                        &request.run_id,
-                    );
-                    return Err(error);
-                }
-            };
-            (workflow_id, registration.version.to_string())
-        } else {
-            if request.registered_workflow_id.trim().is_empty() {
-                return Err(ControlError::invalid("registered workflow id is required"));
-            }
-            let selector = if request.registered_workflow_version.trim().is_empty() {
-                VersionSelector::Latest
-            } else {
-                VersionSelector::Version(
-                    match request.registered_workflow_version.parse::<Version>() {
-                        Ok(version) => version,
-                        Err(_) => {
-                            self.fail_requested_start_result(
-                                &scope,
-                                request.collect_result,
-                                &request.execution_id,
-                                &request.run_id,
-                            );
-                            return Err(ControlError::invalid("workflow version is invalid"));
-                        }
-                    },
-                )
-            };
-            let workflow_id = request.registered_workflow_id;
-            let product_scope =
-                ProductScope::new(&scope.organization, &scope.namespace, &scope.environment)
-                    .map_err(core_error)?;
-            let handle = {
-                let runtime = self.runtime.read().await;
-                runtime.read_handle()
-            };
-            let registration = match handle
-                .lookup_workflow_selector(&product_scope, &workflow_id, selector)
-                .await
-                .map_err(registry_error)
-                .and_then(|registration| {
-                    registration.ok_or_else(|| {
-                        ControlError::new(
-                            ControlErrorCode::NotFound,
-                            "registered workflow selector was not found",
-                        )
-                    })
-                }) {
-                Ok(registration) => registration,
-                Err(error) => {
-                    self.fail_requested_start_result(
-                        &scope,
-                        request.collect_result,
-                        &request.execution_id,
-                        &request.run_id,
-                    );
-                    return Err(error);
-                }
-            };
-            (workflow_id, registration.version.to_string())
-        };
+        let (workflow_id, workflow_version) =
+            self.resolve_start_workflow(&scope, &mut request).await?;
         let mut start_options = StartOptions {
             include_node_outputs: request.include_node_outputs,
             timeout_ms: request.timeout_ms,
@@ -421,7 +319,7 @@ impl EmbeddedControlHost {
             }
         }
         let admission_lease = self.reserve_stateless_start().await?;
-        let execution = match self
+        let RegisteredStart { execution, created } = match self
             .start_registered(
                 &scope,
                 &workflow_id,
@@ -431,7 +329,7 @@ impl EmbeddedControlHost {
             )
             .await
         {
-            Ok(execution) => execution,
+            Ok(start) => start,
             Err(error) => {
                 self.fail_requested_start_result(
                     &scope,
@@ -447,7 +345,8 @@ impl EmbeddedControlHost {
             requested_result_key.as_ref().unwrap_or(&actual_key),
             &actual_key,
         );
-        if self.in_memory || collect_result || activated {
+        let tracked = self.track_workflow_result(admission, created, &actual_key);
+        if self.in_memory || collect_result || activated || tracked {
             self.spawn_terminal_result_monitor(
                 scope,
                 execution.clone(),
@@ -457,11 +356,143 @@ impl EmbeddedControlHost {
             )
             .await?;
         }
-        Ok(pb::StartExecutionResponse {
-            execution: Some(core_ref(&execution)),
-            status: "submitted".into(),
-            submitted_at: Utc::now().to_rfc3339(),
+        Ok(AcceptedStart {
+            response: pb::StartExecutionResponse {
+                execution: Some(core_ref(&execution)),
+                status: "submitted".into(),
+                submitted_at: Utc::now().to_rfc3339(),
+            },
+            created,
         })
+    }
+
+    async fn resolve_start_workflow(
+        &self,
+        scope: &ControlScope,
+        request: &mut pb::StartExecutionRequest,
+    ) -> Result<(String, String), ControlError> {
+        if !request.workflow_json.is_empty() {
+            let authoring: AuthoringWorkflow = serde_json::from_slice(&request.workflow_json)
+                .map_err(|_error| {
+                    ControlError::invalid(format!(
+                        "workflow_json is invalid: {error}",
+                        error = "<redacted>"
+                    ))
+                })?;
+            let workflow_id = authoring.workflow.id.clone();
+            let version = if request.registered_workflow_version.is_empty() {
+                "1.0.0".to_string()
+            } else {
+                request.registered_workflow_version.clone()
+            };
+            let digest = canonical_document_digest(&authoring)?;
+            let registration = self
+                .register_graph(
+                    scope,
+                    GraphRegistrationMetadata {
+                        workflow_id: workflow_id.clone(),
+                        version: version.clone(),
+                        digest,
+                        event_catalog_digest: String::new(),
+                        migration_map: None,
+                    },
+                    authoring,
+                    None,
+                )
+                .await?;
+            Ok((workflow_id, registration.workflow_version))
+        } else if !request.registered_workflow_version_tag.trim().is_empty() {
+            let workflow_id = MemTake(&mut request.registered_workflow_id);
+            let product_scope =
+                ProductScope::new(&scope.organization, &scope.namespace, &scope.environment)
+                    .map_err(core_error)?;
+            let handle = {
+                let runtime = self.runtime.read().await;
+                runtime.read_handle()
+            };
+            let registration = match handle
+                .lookup_workflow_selector(
+                    &product_scope,
+                    &workflow_id,
+                    VersionSelector::Tag(MemTake(&mut request.registered_workflow_version_tag)),
+                )
+                .await
+                .map_err(registry_error)
+                .and_then(|registration| {
+                    registration.ok_or_else(|| {
+                        ControlError::new(
+                            ControlErrorCode::NotFound,
+                            format!("workflow {workflow_id} tag is not registered in scope"),
+                        )
+                    })
+                }) {
+                Ok(registration) => registration,
+                Err(error) => {
+                    self.fail_requested_start_result(
+                        scope,
+                        request.collect_result,
+                        &request.execution_id,
+                        &request.run_id,
+                    );
+                    return Err(error);
+                }
+            };
+            Ok((workflow_id, registration.version.to_string()))
+        } else {
+            if request.registered_workflow_id.trim().is_empty() {
+                return Err(ControlError::invalid("registered workflow id is required"));
+            }
+            let selector = if request.registered_workflow_version.trim().is_empty() {
+                VersionSelector::Latest
+            } else {
+                VersionSelector::Version(
+                    match request.registered_workflow_version.parse::<Version>() {
+                        Ok(version) => version,
+                        Err(_) => {
+                            self.fail_requested_start_result(
+                                scope,
+                                request.collect_result,
+                                &request.execution_id,
+                                &request.run_id,
+                            );
+                            return Err(ControlError::invalid("workflow version is invalid"));
+                        }
+                    },
+                )
+            };
+            let workflow_id = MemTake(&mut request.registered_workflow_id);
+            let product_scope =
+                ProductScope::new(&scope.organization, &scope.namespace, &scope.environment)
+                    .map_err(core_error)?;
+            let handle = {
+                let runtime = self.runtime.read().await;
+                runtime.read_handle()
+            };
+            let registration = match handle
+                .lookup_workflow_selector(&product_scope, &workflow_id, selector)
+                .await
+                .map_err(registry_error)
+                .and_then(|registration| {
+                    registration.ok_or_else(|| {
+                        ControlError::new(
+                            ControlErrorCode::NotFound,
+                            "registered workflow selector was not found",
+                        )
+                    })
+                }) {
+                Ok(registration) => registration,
+                Err(error) => {
+                    self.fail_requested_start_result(
+                        scope,
+                        request.collect_result,
+                        &request.execution_id,
+                        &request.run_id,
+                    );
+                    return Err(error);
+                }
+            };
+            Ok((workflow_id, registration.version.to_string()))
+        }
     }
 
     pub(super) async fn dispatch_take_execution_result(
@@ -497,6 +528,25 @@ impl EmbeddedControlHost {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn start_workflow_resolution_requires_registered_workflow_id() {
+        let host = EmbeddedControlHost::new("d".repeat(64)).expect("embedded Host builds");
+        let scope = ControlScope {
+            organization: "test-org".into(),
+            namespace: "orders".into(),
+            environment: "production".into(),
+        };
+        let mut request = pb::StartExecutionRequest::default();
+
+        let error = host
+            .resolve_start_workflow(&scope, &mut request)
+            .await
+            .expect_err("missing registered workflow id");
+
+        assert_eq!(error.code, ControlErrorCode::InvalidArgument);
+        assert_eq!(error.message, "registered workflow id is required");
+    }
 
     #[tokio::test]
     async fn keyless_cleanup_gate_blocks_only_the_derived_execution_id() {

@@ -2693,6 +2693,48 @@
         },
         {
           "scope": "engine",
+          "code": "EXECUTION_RESULT_CONSUMED",
+          "category": "conflict",
+          "retryable": false,
+          "terminal": true,
+          "pausable": false,
+          "since": {
+            "major": 1,
+            "minor": 0
+          },
+          "description": "The Host already delivered the result of this execution, and it delivers a result once.",
+          "recommendedAction": "Read the execution status. Start the workflow with a new idempotency key if its output is still needed."
+        },
+        {
+          "scope": "engine",
+          "code": "EXECUTION_RESULT_EXPIRED",
+          "category": "unavailable",
+          "retryable": false,
+          "terminal": true,
+          "pausable": false,
+          "since": {
+            "major": 1,
+            "minor": 0
+          },
+          "description": "The Host discarded the result of this execution because nobody took it before its retention ended.",
+          "recommendedAction": "Take the result sooner after the start, or configure a longer result reservation on the Host."
+        },
+        {
+          "scope": "engine",
+          "code": "EXECUTION_RESULT_NOT_OWNED",
+          "category": "unavailable",
+          "retryable": false,
+          "terminal": true,
+          "pausable": false,
+          "since": {
+            "major": 1,
+            "minor": 0
+          },
+          "description": "Another Host process accepted the start of this execution, so this Host cannot deliver its result.",
+          "recommendedAction": "Send the result request to the Host that accepted the start, or read the execution status."
+        },
+        {
+          "scope": "engine",
           "code": "EXECUTION_STATE_INVALID",
           "category": "internal",
           "retryable": false,
@@ -8296,7 +8338,7 @@
         {
           "id": "promise-callbacks",
           "group": "control",
-          "capability": "authenticated durable promise settlement, lookup, idempotency recovery, and typed receipts",
+          "capability": "authenticated durable promise settlement, lookup, idempotency recovery, and typed receipts; a durable Host needs the PostgreSQL promises module",
           "rust": "required",
           "typescript": "required",
           "ring": "core"
@@ -8598,11 +8640,99 @@
           "ring": "core"
         },
         {
-          "id": "durable-schedules",
-          "group": "control",
-          "capability": "experimental durable schedule management, manual trigger, and bounded backfill on Hosts with a durable scheduler",
+          "id": "host-admin-operation-host-quota-set",
+          "group": "host",
+          "capability": "host.quota.set",
           "rust": "optional",
           "typescript": "optional",
+          "ring": "core"
+        },
+        {
+          "id": "host-admin-operation-host-usage-read",
+          "group": "host",
+          "capability": "host.usage.read",
+          "rust": "optional",
+          "typescript": "optional",
+          "ring": "core"
+        },
+        {
+          "id": "host-admin-operation-host-organization-offboard-preview",
+          "group": "host",
+          "capability": "host.organization.offboard.preview",
+          "rust": "optional",
+          "typescript": "optional",
+          "ring": "core"
+        },
+        {
+          "id": "host-admin-operation-host-organization-offboard-apply",
+          "group": "host",
+          "capability": "host.organization.offboard.apply",
+          "rust": "optional",
+          "typescript": "optional",
+          "ring": "core"
+        },
+        {
+          "id": "host-admin-operation-host-organization-offboard-receipt-read",
+          "group": "host",
+          "capability": "host.organization.offboard.receipt.read",
+          "rust": "optional",
+          "typescript": "optional",
+          "ring": "core"
+        },
+        {
+          "id": "host-admin-operation-host-egress-policy-read",
+          "group": "host",
+          "capability": "host.egress.policy.read",
+          "rust": "optional",
+          "typescript": "optional",
+          "ring": "core"
+        },
+        {
+          "id": "host-admin-operation-host-operators-allow_set-read",
+          "group": "host",
+          "capability": "host.operators.allow_set.read",
+          "rust": "optional",
+          "typescript": "optional",
+          "ring": "core"
+        },
+        {
+          "id": "host-admin-operation-host-operators-allow",
+          "group": "host",
+          "capability": "host.operators.allow",
+          "rust": "optional",
+          "typescript": "optional",
+          "ring": "core"
+        },
+        {
+          "id": "host-admin-operation-host-execution-pins-repin",
+          "group": "host",
+          "capability": "host.execution.pins.repin",
+          "rust": "optional",
+          "typescript": "optional",
+          "ring": "core"
+        },
+        {
+          "id": "host-admin-operation-host-execution-migration-plan",
+          "group": "host",
+          "capability": "host.execution.migration.plan",
+          "rust": "optional",
+          "typescript": "optional",
+          "ring": "core"
+        },
+        {
+          "id": "durable-schedules",
+          "group": "control",
+          "capability": "experimental durable schedule management, manual trigger, and bounded backfill on Hosts with the PostgreSQL schedules module",
+          "rust": "optional",
+          "typescript": "optional",
+          "ring": "core"
+        },
+        {
+          "id": "postgres-table-only-modules",
+          "group": "control",
+          "capability": "SDK features of the PostgreSQL modules artifacts, visibility, retention, batch, deployments, locks, queues, entities, human-tasks, and quarantine; selecting one creates its tables and adds no SDK feature",
+          "rust": "planned",
+          "typescript": "planned",
           "ring": "core"
         },
         {
@@ -8774,6 +8904,30 @@
         "typescriptPackages": [
           {
             "name": "@flektor-io/sdk",
+            "ring": "core"
+          },
+          {
+            "name": "@flektor-io/runtime-darwin-arm64",
+            "ring": "core"
+          },
+          {
+            "name": "@flektor-io/runtime-linux-arm64-gnu",
+            "ring": "core"
+          },
+          {
+            "name": "@flektor-io/runtime-linux-arm64-musl",
+            "ring": "core"
+          },
+          {
+            "name": "@flektor-io/runtime-linux-x64-gnu",
+            "ring": "core"
+          },
+          {
+            "name": "@flektor-io/runtime-linux-x64-musl",
+            "ring": "core"
+          },
+          {
+            "name": "@flektor-io/runtime-win32-x64-msvc",
             "ring": "core"
           }
         ],
@@ -9305,6 +9459,10 @@
             "ring": "core"
           },
           {
+            "name": "contracts/1.0.0/fixtures/workflow-api-conformance.json",
+            "ring": "incubating"
+          },
+          {
             "name": "contracts/1.0.0/fixtures/workflow-ref.json",
             "ring": "core"
           },
@@ -9323,6 +9481,10 @@
           {
             "name": "contracts/1.0.0/native-bridge-abi.json",
             "ring": "core"
+          },
+          {
+            "name": "contracts/1.0.0/openapi/flektor_workflow_api_v1.json",
+            "ring": "incubating"
           },
           {
             "name": "contracts/1.0.0/operation-catalog.json",
@@ -9355,6 +9517,10 @@
           {
             "name": "contracts/1.0.0/proto/flektor_execution_v1.proto",
             "ring": "core"
+          },
+          {
+            "name": "contracts/1.0.0/proto/flektor_workflow_api_v1.proto",
+            "ring": "incubating"
           },
           {
             "name": "contracts/1.0.0/retry-catalog.json",
@@ -10090,6 +10256,7 @@
       "contracts/1.0.0/proto/flektor_admin_v1.proto",
       "contracts/1.0.0/proto/flektor_engine_v1.proto",
       "contracts/1.0.0/proto/flektor_execution_v1.proto",
+      "contracts/1.0.0/proto/flektor_workflow_api_v1.proto",
       "crates/hosts/protocol/proto/flektor_capability_v1.proto",
       "crates/hosts/protocol/proto/flektor_control_v1.proto",
       "crates/hosts/protocol/proto/flektor_port_bridge_v1.proto",

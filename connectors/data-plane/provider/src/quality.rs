@@ -56,7 +56,7 @@ impl JsonSchemaDataPlaneQualityPort {
             .map_err(|_| Self::unsupported("QUALITY request is invalid"))?;
         self.check_control(context)?;
         let schema = self.resolve_schema(context, &request).await?;
-        let (validator, schema_fingerprint) = Self::compile_schema(schema)?;
+        let (validator, schema_fingerprint) = Self::compile_schema(&schema)?;
         let rows = self.read_rows(context, request.source).await?;
         let (artifact_rows, quarantine_rows, row_count, valid_rows, invalid_rows, report_digest) =
             self.validate_rows(
@@ -129,12 +129,12 @@ impl JsonSchemaDataPlaneQualityPort {
         Ok(Value::Object(schema))
     }
 
-    fn compile_schema(schema: Value) -> Result<(SchemaValidator, String), CoreError> {
-        let canonical = CanonicalJson::canonicalize(&schema);
+    fn compile_schema(schema: &Value) -> Result<(SchemaValidator, String), CoreError> {
+        let canonical = CanonicalJson::canonicalize(schema);
         let bytes = serde_json::to_vec(&canonical)
             .map_err(|_| Self::unsupported("QUALITY schema encoding failed"))?;
         let fingerprint = ArtifactScope::content_hash(&bytes);
-        let validator = SchemaValidator::compile_value(&schema, SchemaLimits::default())
+        let validator = SchemaValidator::compile_value(schema, SchemaLimits::default())
             .map_err(|_| Self::unsupported("QUALITY schema is outside the supported profile"))?;
         Ok((validator, fingerprint))
     }

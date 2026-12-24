@@ -2609,6 +2609,48 @@
     },
     {
       "scope": "engine",
+      "code": "EXECUTION_RESULT_CONSUMED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host already delivered the result of this execution, and it delivers a result once.",
+      "recommendedAction": "Read the execution status. Start the workflow with a new idempotency key if its output is still needed."
+    },
+    {
+      "scope": "engine",
+      "code": "EXECUTION_RESULT_EXPIRED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host discarded the result of this execution because nobody took it before its retention ended.",
+      "recommendedAction": "Take the result sooner after the start, or configure a longer result reservation on the Host."
+    },
+    {
+      "scope": "engine",
+      "code": "EXECUTION_RESULT_NOT_OWNED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "Another Host process accepted the start of this execution, so this Host cannot deliver its result.",
+      "recommendedAction": "Send the result request to the Host that accepted the start, or read the execution status."
+    },
+    {
+      "scope": "engine",
       "code": "EXECUTION_STATE_INVALID",
       "category": "internal",
       "retryable": false,
@@ -32852,6 +32894,68 @@
       "flektor.execution.v1.ExecutionJsonResponse": {
         "payload_json": 1,
         "failure": 2
+      }
+    },
+    "contracts/1.0.0/proto/flektor_workflow_api_v1.proto": {
+      "flektor.api.v1.WorkflowScope": {
+        "organization": 1,
+        "project": 2,
+        "environment": 3
+      },
+      "flektor.api.v1.WorkflowExecution": {
+        "execution_id": 1,
+        "run_id": 2
+      },
+      "flektor.api.v1.NegotiateRequest": {
+        "client_min_version": 1,
+        "client_max_version": 2,
+        "required_capabilities": 3
+      },
+      "flektor.api.v1.NegotiateResponse": {
+        "version": 1,
+        "capabilities": 2,
+        "product_version": 3,
+        "contract_digest": 4,
+        "error_contract_version": 5,
+        "max_request_bytes": 6,
+        "max_result_wait_ms": 7,
+        "result_retention_ms": 8
+      },
+      "flektor.api.v1.StartWorkflowRequest": {
+        "scope": 1,
+        "workflow_id": 2,
+        "workflow_version": 3,
+        "input_json": 4,
+        "idempotency_key": 5,
+        "execution_timeout_ms": 6
+      },
+      "flektor.api.v1.StartWorkflowResponse": {
+        "execution": 1,
+        "created": 2
+      },
+      "flektor.api.v1.GetWorkflowStatusRequest": {
+        "scope": 1,
+        "execution": 2
+      },
+      "flektor.api.v1.GetWorkflowStatusResponse": {
+        "execution": 1,
+        "workflow_id": 2,
+        "workflow_version": 3,
+        "status": 4,
+        "terminal": 5,
+        "started_at": 6,
+        "finished_at": 7
+      },
+      "flektor.api.v1.TakeWorkflowResultRequest": {
+        "scope": 1,
+        "execution": 2,
+        "wait_ms": 3
+      },
+      "flektor.api.v1.TakeWorkflowResultResponse": {
+        "pending": 1,
+        "status": 2,
+        "output_json": 3,
+        "error_json": 4
       }
     },
     "crates/hosts/protocol/proto/flektor_capability_v1.proto": {

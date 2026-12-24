@@ -6,7 +6,7 @@ use std::process::Command as ProcessCommand;
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{Duration as ChronoDuration, Utc};
+use chrono::{Duration as ChronoDuration, SubsecRound, Utc};
 use flektor_contracts::domain::{
     context::{
         DefinitionHash, ExecutionContext, ExecutionRef, InvocationId, NodeContext, ProductScope,
@@ -34,16 +34,14 @@ use flektor_contracts::ports::{
 };
 use flektor_host::storage_postgres_implementation::{
     ArchiveBlockReason, ArchiveClaim, ArchiveClaimRequest, ArchiveLease, ArchivePolicyWrite,
-    ArchivePurgeRequest, PostgresArchiveError, PostgresArchiveStore, PostgresJobOutbox,
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    ArchivePurgeRequest, PostgresArchiveError, PostgresArchiveStore, PostgresBase,
+    PostgresJobOutbox, PostgresModule, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use serde_json::json;
 use sqlx::{Row, types::Json};
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{ContainerAsync, runners::AsyncRunner},
-};
+use testcontainers_modules::{postgres::Postgres, testcontainers::ContainerAsync};
 
 struct TestSecretResolver(String);
 
@@ -72,7 +70,9 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
         eprintln!("SKIP PostgreSQL archive integration: Docker is unavailable");
         return None;
     }
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -82,6 +82,13 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Cluster)
+                .with(PostgresModule::Visibility)
+                .with(PostgresModule::Retention),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -92,10 +99,7 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("apply migrations");
+    storage.migrate_schema().await.expect("apply migrations");
     Some((container, storage))
 }
 
@@ -232,7 +236,7 @@ async fn seed_pending_job_outbox(
     .expect("seed pending job outbox row");
 }
 
-fn workflow_execution_view(execution: ExecutionRef, scope: ProductScope) -> ExecutionView {
+fn workflow_execution_view(execution: &ExecutionRef, scope: ProductScope) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
         "schema_version": 1,
@@ -372,7 +376,7 @@ async fn scope_policy_uses_cas_and_idempotent_receipts() {
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage);
+    let store = PostgresArchiveStore::new(storage).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let policy = ScopeRetentionPolicy {
         scope: scope.clone(),
@@ -438,11 +442,12 @@ async fn archive_export_records_the_manifest_before_visibility_and_is_idempotent
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage.clone());
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let execution = ExecutionRef::new("archive-lifecycle", "run-1").expect("execution");
     seed_execution(&storage, &scope, &execution, "succeeded", &[0, 1]).await;
-    let now = Utc::now();
+    // PostgreSQL keeps microseconds.
+    let now = Utc::now().trunc_subsecs(6);
     store
         .write_scope_policy(
             ArchivePolicyWrite {
@@ -590,7 +595,7 @@ async fn job_outbox_obligations_block_archive_until_acknowledged() {
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage.clone());
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let execution = ExecutionRef::new("archive-job-outbox-obligation", "run-1").expect("execution");
     seed_execution(&storage, &scope, &execution, "succeeded", &[0]).await;
@@ -763,7 +768,7 @@ async fn acknowledged_transition_jobs_allow_terminal_execution_purge() {
         .start(
             &context,
             StartRequest::new(
-                workflow_execution_view(execution.clone(), scope.clone()),
+                workflow_execution_view(&execution, scope.clone()),
                 vec![outbox_test_job(
                     &execution,
                     &scope,
@@ -800,17 +805,6 @@ async fn acknowledged_transition_jobs_allow_terminal_execution_purge() {
         )
         .await
         .expect("commit transition with a job");
-    let legacy_rows: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM flektor_execution_outbox
-         WHERE execution_id = $1 AND run_id = $2",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(storage.pool())
-    .await
-    .expect("count legacy execution outbox rows");
-    assert_eq!(legacy_rows, 0);
-
     let mut terminal = committed.view.clone();
     terminal.revision += 1;
     terminal.status = WorkflowStatus::Succeeded;
@@ -893,7 +887,7 @@ async fn concurrent_job_acknowledgement_and_purge_preserve_delivery_obligations(
         .start(
             &context,
             StartRequest::new(
-                workflow_execution_view(execution.clone(), scope.clone()),
+                workflow_execution_view(&execution, scope.clone()),
                 vec![outbox_test_job(
                     &execution,
                     &scope,
@@ -969,225 +963,61 @@ async fn concurrent_job_acknowledgement_and_purge_preserve_delivery_obligations(
 }
 
 #[tokio::test]
-async fn execution_outbox_cleanup_migration_records_deleted_row_count() {
+async fn archive_claim_accepts_every_terminal_status_and_no_open_one() {
+    // Arrange
     let Some((_container, storage)) = start_store().await else {
         return;
     };
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
-    let execution =
-        ExecutionRef::new("execution-outbox-migration-cleanup", "run-1").expect("execution");
-    seed_execution(&storage, &scope, &execution, "succeeded", &[]).await;
-    let migration_0020_at: chrono::DateTime<Utc> =
-        sqlx::query_scalar("SELECT applied_at FROM flektor_schema_migrations WHERE version = 20")
-            .fetch_one(storage.pool())
-            .await
-            .expect("read internal job outbox migration timestamp");
     let now = Utc::now();
-    seed_pending_job_outbox(
-        &storage,
-        &scope,
-        &execution,
-        "cleanup-pending-job",
-        "pending-job",
-        now,
-    )
-    .await;
-    for (transition_id, payload, created_at) in [
-        ("acked-job", json!({"kind": "job"}), now),
-        ("pending-job", json!({"kind": "job"}), now),
-        (
-            "pre-job-outbox-migration",
-            json!({"kind": "job"}),
-            migration_0020_at - ChronoDuration::seconds(1),
-        ),
-        (
-            "runtime-event",
-            json!({"kind": "runtimeEvent", "event": {}}),
+    store
+        .write_scope_policy(
+            ArchivePolicyWrite {
+                policy: policy(scope.clone()),
+                expected_revision: None,
+                command_id: "terminal-policy-create".into(),
+            },
             now,
-        ),
-        (
-            "acked-release",
-            json!({
-                "kind": "flowControlRelease",
-                "release": {"transitionId": "acked-release"}
-            }),
-            now,
-        ),
-        (
-            "pending-release",
-            json!({
-                "kind": "flowControlRelease",
-                "release": {"transitionId": "pending-release"}
-            }),
-            now,
-        ),
-    ] {
-        sqlx::query(
-            "INSERT INTO flektor_execution_outbox
-             (execution_id, run_id, transition_id, item_index, payload, created_at)
-             VALUES ($1, $2, $3, 0, $4, $5)",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
-        .bind(transition_id)
-        .bind(Json(payload))
-        .bind(created_at)
-        .execute(storage.pool())
         .await
-        .expect("seed legacy execution outbox row");
+        .expect("create policy");
+    let statuses = [
+        WorkflowStatus::Running,
+        WorkflowStatus::Pausing,
+        WorkflowStatus::Paused,
+        WorkflowStatus::Compensating,
+        WorkflowStatus::Compensated,
+        WorkflowStatus::Succeeded,
+        WorkflowStatus::Failed,
+        WorkflowStatus::Cancelled,
+        WorkflowStatus::ShortCircuited,
+    ];
+
+    // Act
+    let mut claimed = Vec::new();
+    for status in statuses {
+        let execution = ExecutionRef::new(status.as_str(), "run-1").expect("execution");
+        seed_execution(&storage, &scope, &execution, status.as_str(), &[0]).await;
+        let claim = store
+            .claim_archive(ArchiveClaimRequest {
+                max_concurrent_per_scope: 9,
+                ..claim_request(&scope, &execution, "exporter", 1, now)
+            })
+            .await;
+        match claim {
+            Ok(_) => claimed.push(status),
+            Err(PostgresArchiveError::Blocked(ArchiveBlockReason::ExecutionNotTerminal)) => {}
+            Err(error) => panic!("unexpected archive claim failure: {error}"),
+        }
     }
-    for (transition_id, acknowledged_at) in
-        [("acked-release", Some(now)), ("pending-release", None)]
-    {
-        sqlx::query(
-            "INSERT INTO flektor_flow_control_releases
-             (execution_id, run_id, transition_id, created_at, acknowledged_at)
-             VALUES ($1, $2, $3, $4, $5)",
-        )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
-        .bind(transition_id)
-        .bind(now)
-        .bind(acknowledged_at)
-        .execute(storage.pool())
-        .await
-        .expect("seed flow-control release state");
-    }
-    let before: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM flektor_execution_outbox
-         WHERE execution_id = $1 AND run_id = $2",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(storage.pool())
-    .await
-    .expect("count legacy rows before migration");
-    assert_eq!(before, 6);
-    sqlx::query("DELETE FROM flektor_schema_migrations WHERE version >= 50")
-        .execute(storage.pool())
-        .await
-        .expect("simulate a schema before migration 50");
 
-    let mut interrupted = storage
-        .pool()
-        .begin()
-        .await
-        .expect("begin migration attempt");
-    let interrupted_id: i64 = sqlx::query_scalar("SELECT flektor_reconcile_execution_outbox(500)")
-        .fetch_one(&mut *interrupted)
-        .await
-        .expect("run reconciliation before simulated interruption");
-    interrupted
-        .rollback()
-        .await
-        .expect("roll back interrupted migration");
-    let after_interruption: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM flektor_execution_outbox
-         WHERE execution_id = $1 AND run_id = $2",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(storage.pool())
-    .await
-    .expect("count rows after interrupted migration");
-    let interrupted_log_rows: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM flektor_execution_outbox_reconciliation_log
-         WHERE reconciliation_id = $1",
-    )
-    .bind(interrupted_id)
-    .fetch_one(storage.pool())
-    .await
-    .expect("check rolled-back reconciliation log");
-    assert_eq!(after_interruption, before);
-    assert_eq!(interrupted_log_rows, 0);
-
-    let report = PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("apply execution outbox cleanup migration");
-    let after: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM flektor_execution_outbox
-         WHERE execution_id = $1 AND run_id = $2",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(storage.pool())
-    .await
-    .expect("count legacy rows after migration");
-    let deleted_rows = before - after;
-    let migration_reconciliation_id: i64 = sqlx::query_scalar(
-        "SELECT MAX(reconciliation_id) FROM flektor_execution_outbox_reconciliation_log",
-    )
-    .fetch_one(storage.pool())
-    .await
-    .expect("read migration reconciliation id");
-    let migration_log: Vec<(String, i64, i64)> = sqlx::query_as(
-        "SELECT row_kind, deleted_rows, kept_rows
-         FROM flektor_execution_outbox_reconciliation_log
-         WHERE reconciliation_id = $1 ORDER BY row_kind",
-    )
-    .bind(migration_reconciliation_id)
-    .fetch_all(storage.pool())
-    .await
-    .expect("read per-kind migration counts");
-
-    assert_eq!(report.previous_version, 49);
-    assert_eq!(report.current_version, 51);
-    assert_eq!(report.applied_versions, vec![50, 51]);
-    assert_eq!(deleted_rows, 2);
-    assert_eq!(after, 4);
-    assert_eq!(
-        migration_log,
-        vec![
-            ("flow_control_release".into(), 1, 1),
-            ("job_or_outbox_message".into(), 1, 2),
-            ("runtime_event".into(), 0, 1),
-        ]
-    );
-    eprintln!("Migration 50 deleted {deleted_rows} rows; per-kind counts: {migration_log:?}");
-
-    sqlx::query(
-        "INSERT INTO flektor_execution_outbox
-         (execution_id, run_id, transition_id, item_index, payload, created_at)
-         VALUES ($1, $2, 'rolling-upgrade-late-job', 0, '{\"kind\":\"job\"}'::jsonb, $3)",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .bind(Utc::now())
-    .execute(storage.pool())
-    .await
-    .expect("simulate an old instance writing after migration 50");
-    let maintenance_id: i64 = sqlx::query_scalar("SELECT flektor_reconcile_execution_outbox(500)")
-        .fetch_one(storage.pool())
-        .await
-        .expect("run the repeatable reconciliation command");
-    let after_maintenance: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM flektor_execution_outbox
-         WHERE execution_id = $1 AND run_id = $2",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(storage.pool())
-    .await
-    .expect("count rows after repeatable reconciliation");
-    let maintenance_log: Vec<(String, i64, i64)> = sqlx::query_as(
-        "SELECT row_kind, deleted_rows, kept_rows
-         FROM flektor_execution_outbox_reconciliation_log
-         WHERE reconciliation_id = $1 ORDER BY row_kind",
-    )
-    .bind(maintenance_id)
-    .fetch_all(storage.pool())
-    .await
-    .expect("read repeatable reconciliation counts");
-    assert_eq!(after_maintenance, 4);
-    assert_eq!(
-        maintenance_log,
-        vec![
-            ("flow_control_release".into(), 0, 1),
-            ("job_or_outbox_message".into(), 1, 2),
-            ("runtime_event".into(), 0, 1),
-        ]
-    );
+    // Assert
+    let terminal = statuses
+        .into_iter()
+        .filter(|status| status.is_terminal())
+        .collect::<Vec<_>>();
+    assert_eq!(claimed, terminal);
 }
 
 #[tokio::test]
@@ -1196,7 +1026,7 @@ async fn archive_claim_rejects_invalid_incomplete_stale_and_over_quota_requests(
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage.clone());
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let running = ExecutionRef::new("archive-running", "run-1").expect("running execution");
     let missing_journal = ExecutionRef::new("archive-no-journal", "run-1").expect("execution");
@@ -1351,7 +1181,7 @@ async fn archived_purge_is_blocked_without_mutation_then_removes_only_active_his
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage.clone());
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let execution = ExecutionRef::new("archive-purge-lifecycle", "run-1").expect("execution");
     seed_execution(&storage, &scope, &execution, "succeeded", &[0, 1]).await;
@@ -1620,7 +1450,7 @@ async fn archive_claim_blocks_pending_obligations_but_ignores_other_execution_ac
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage.clone());
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let cases = [
         ("outbox", ArchiveBlockReason::PendingOutbox),
@@ -1815,7 +1645,7 @@ async fn archive_registration_rejects_manifest_mismatches_and_stale_fences() {
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage.clone());
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let execution = ExecutionRef::new("archive-invalid-registration", "run-1").expect("execution");
     seed_execution(&storage, &scope, &execution, "succeeded", &[0, 1]).await;

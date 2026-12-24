@@ -1,4 +1,4 @@
-import { LOOPBACK_MAX_STARTUP_TIMEOUT_MS } from '../limits.js';
+import { LOOPBACK_MAX_STARTUP_TIMEOUT_MS } from '@flektor-io/contracts';
 import { expect, test } from 'bun:test';
 import { startNativeBridgeHost } from '../native-host.js';
 

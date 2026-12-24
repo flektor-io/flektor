@@ -2,7 +2,7 @@ use reqwest::Response;
 
 use super::contextual_transport_error;
 use crate::client::FlektorError;
-use crate::domain::error::{ErrorPhase, FlektorError as ErrorEnvelope};
+use flektor_contracts::domain::error::{ErrorPhase, FlektorError as ErrorEnvelope};
 
 const MEBIBYTE: u64 = 1024 * 1024;
 const KIBIBYTE: u64 = 1024;
@@ -227,8 +227,8 @@ mod tests {
     use super::{BodyRead, BoundedBody, BoundedBodyError, ResponseLimits};
     use crate::client;
     use crate::client::{HostOptions, MAX_EVENT_FRAME_BYTES, http_semantic_error};
-    use crate::domain::error::{ErrorPhase, FlektorError as DomainError};
     use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use flektor_contracts::domain::error::{ErrorPhase, FlektorError as DomainError};
 
     struct HttpFixture {
         endpoint: String,

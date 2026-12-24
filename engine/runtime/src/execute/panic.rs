@@ -25,6 +25,10 @@ impl Display for PanicPayload {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Consume the panic payload at the containment boundary after extracting its message"
+)]
 fn describe(payload: Box<dyn Any + Send>) -> String {
     payload
         .downcast_ref::<&str>()

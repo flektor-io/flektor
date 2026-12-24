@@ -15,23 +15,18 @@ use crate::domain::state::{
     AttemptRecord, ErrorAttribution, ErrorEvent, ExecutionView, ExpressionFunctionMemoEntry, Job,
     JobKind, STATE_HISTORY_LIMIT_WARNING, STATE_LIFECYCLE_FAILED_NODE,
     STATE_LIFECYCLE_OUTCOME_STATUS, STATE_LIFECYCLE_TERMINAL_ERROR,
-    STATE_LIFECYCLE_TERMINAL_STATUS, STATE_SAGA, STATE_SUBSCRIPTIONS, StateKeys, StateMutation,
-    TimelineEntry,
+    STATE_LIFECYCLE_TERMINAL_STATUS, STATE_SAGA, StateMapExt, StateMutation, TimelineEntry,
 };
 use crate::domain::state::{NodeState, SagaOp};
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{AttemptStatus, WorkflowDocument};
 use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus};
+use crate::engine::boxed::boxed;
 use crate::engine::chain::{ChainState, DeferredCompletion};
-use crate::engine::claims::HookJobScope;
-use crate::engine::core::{
-    RuntimeJobExt, append_node_starts, apply_node_statuses, hook_node_id, hook_pending_key,
-    next_batch_index,
-};
+use crate::engine::claims::{HookJobBase, HookJobScope};
+use crate::engine::core::{HookMomentExt, RuntimeJobExt, RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::events::attempt_history_value;
-use crate::engine::transition::{
-    completion_batch_index, enqueue_compensation_jobs, evaluate_terminal_state,
-};
+use crate::engine::transition::enqueue_compensation_jobs;
 use crate::engine::{Arc, CompiledRedaction, Engine, OnceLock, put_subscriptions};
 use crate::engine_api::WorkflowOwnerKey;
 use crate::execute::FunctionMemoResolver;
@@ -46,7 +41,7 @@ use crate::transition::ExecutionState as RuntimeExecutionState;
 use crate::transition::{Command, CompletionCommand, reduce_with_pure};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::slice::from_ref as SliceFromRef;
 
@@ -208,7 +203,7 @@ fn push_terminal_timeline(
 ) {
     snapshot.finished_at = Some(at);
     snapshot.termination_error = desired_error.map(str::to_string);
-    snapshot.timeline.push(TimelineEntry {
+    snapshot.timeline_mut().push(TimelineEntry {
         kind: match next_status {
             WorkflowStatus::Cancelled => EventKind::ExecutionCancelled,
             WorkflowStatus::Failed => EventKind::ExecutionTerminated,
@@ -242,6 +237,42 @@ struct HookPlanCtx<'a> {
 }
 
 type HookPlanResult = Result<(Vec<Job>, BTreeMap<String, String>, WorkflowStatus), CoreError>;
+
+/// Values a completion reads from its base view after moving that view into the next snapshot.
+///
+/// Capturing them first lets the completion apply its delta to the owned base view instead of
+/// cloning the whole view only to keep these few fields readable.
+struct CompletionBase {
+    revision: i64,
+    terminal_cancelled: bool,
+    try_run_cancel_pending: bool,
+    history_warning: bool,
+    hook: HookJobBase,
+}
+
+impl CompletionBase {
+    fn of(view: &ExecutionView) -> Self {
+        Self {
+            revision: view.revision,
+            terminal_cancelled: view
+                .state
+                .get(STATE_LIFECYCLE_TERMINAL_STATUS)
+                .and_then(Value::as_str)
+                == Some(WorkflowStatus::Cancelled.as_str()),
+            try_run_cancel_pending: view
+                .control
+                .try_runs
+                .values()
+                .any(|run| run.cancel_requested && !run.finished),
+            history_warning: view
+                .state
+                .get(STATE_HISTORY_LIMIT_WARNING)
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            hook: HookJobBase::of(view),
+        }
+    }
+}
 
 fn redact_completion_payload(
     plan: &RedactionPlan,
@@ -323,7 +354,7 @@ fn append_hook_timeline(
         ErrorAttribution::from_failure(
             &format!("hook:{moment:?}:{}:{}", node.id, snapshot.timeline.len()),
             &node.operation.to_string(),
-            &hook_node_id(moment, &node.id),
+            &moment.node_id(&node.id),
             failure,
             snapshot
                 .timeline
@@ -332,9 +363,9 @@ fn append_hook_timeline(
                 .find_map(|entry| entry.attribution.as_ref().map(|item| item.id.clone())),
         )
     });
-    snapshot.timeline.push(TimelineEntry {
+    snapshot.timeline_mut().push(TimelineEntry {
         kind: EventKind::NodeFinished,
-        node_id: hook_node_id(moment, &node.id),
+        node_id: moment.node_id(&node.id),
         at,
         terminal_status: status.to_string(),
         error_message: error.unwrap_or_default().to_string(),
@@ -375,11 +406,7 @@ impl Engine {
 
     fn plan_init_hook_success(&self, ctx: &mut HookPlanCtx<'_>) -> HookPlanResult {
         let mut planner = self.new_planner_for_view(ctx.current)?;
-        planner.restore_with_variables(
-            &StateKeys::status_map(&ctx.current.nodes),
-            ctx.current.node_outputs(),
-            ctx.next.variables.clone(),
-        );
+        planner.restore_sharing_outputs(&ctx.current.nodes, (*ctx.next.variables).clone());
         let initial = planner.plan_initial_after_hook();
         let initial_skips = planner.take_skipped_events();
         if let Some(error) = planner.last_error() {
@@ -395,11 +422,11 @@ impl Engine {
             &ctx.current.metadata.namespace,
             &ctx.current.metadata.environment,
         )?;
-        let (statuses, _) = planner.snapshot();
-        ctx.next.state = StateKeys::state_map_preserving(&ctx.next.state, &statuses);
-        apply_node_statuses(ctx.next, &statuses);
+        let statuses = planner.statuses();
+        ctx.next.state = ctx.next.state.with_statuses(&statuses).into();
+        ctx.next.apply_node_statuses(&statuses);
         for skipped in initial_skips {
-            ctx.next.nodes.insert(
+            ctx.next.nodes_mut().insert(
                 skipped.name.clone(),
                 NodeState {
                     name: skipped.name.clone(),
@@ -408,7 +435,7 @@ impl Engine {
                     ..NodeState::default()
                 },
             );
-            ctx.next.timeline.push(TimelineEntry {
+            ctx.next.timeline_mut().push(TimelineEntry {
                 kind: EventKind::NodeSkipped,
                 node_id: skipped.name,
                 at: ctx.now,
@@ -416,8 +443,10 @@ impl Engine {
                 ..TimelineEntry::default()
             });
         }
-        let batch_index = next_batch_index(&ctx.next.timeline);
-        append_node_starts(&mut ctx.next.timeline, &initial, ctx.now, batch_index);
+        let batch_index = ctx.next.timeline.next_scheduling_batch_index();
+        ctx.next
+            .timeline_mut()
+            .append_node_starts(&initial, ctx.now, batch_index);
         clear_lifecycle_status_keys(&mut ctx.next.state);
         let mut next_status = WorkflowStatus::Running;
         if jobs.is_empty() {
@@ -442,19 +471,10 @@ impl Engine {
         fallback: WorkflowStatus,
     ) -> Result<(), CoreError> {
         if let Some(exit) = ctx.current.definition.hooks.exit.as_deref() {
-            let (job, invocation_id) = self.hook_job_for(
-                HookJobScope {
-                    execution: &ctx.current.execution,
-                    generation: ctx.current.generation,
-                    definition_hash: &ctx.current.definition_hash,
-                    namespace: &ctx.current.metadata.namespace,
-                    environment: &ctx.current.metadata.environment,
-                },
-                HookMoment::Exit,
-                exit,
-            )?;
+            let (job, invocation_id) =
+                self.hook_job_for(&HookJobScope::of(ctx.current), HookMoment::Exit, exit)?;
             jobs.push(job);
-            pending.insert(hook_pending_key(HookMoment::Exit), invocation_id);
+            pending.insert(HookMoment::Exit.pending_key(), invocation_id);
         } else {
             *next_status = fallback;
         }
@@ -488,7 +508,7 @@ impl Engine {
             ctx.next,
             ctx.desired_status,
             ctx.desired_error.as_deref(),
-            ctx.now,
+            self.terminal_time(ctx.now),
         );
     }
 
@@ -523,7 +543,7 @@ impl Engine {
                 let run_err = run_err.clone();
                 let attempt_history = attempt_history.clone();
                 async move {
-                    let key = hook_pending_key(moment);
+                    let key = moment.pending_key();
                     if !job.is_current_in(&current) {
                         return Ok(TxnOutcome::Noop {
                             snapshot: Box::new(current),
@@ -534,7 +554,9 @@ impl Engine {
                             ),
                         });
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
                             node: job.node.id.to_string(),
@@ -562,9 +584,8 @@ impl Engine {
                         run_err.as_deref(),
                     );
                     variables.apply_to(&mut next.variables);
-                    StateKeys::apply_extension_state_patches(&mut next, &extension_state)?;
-                    let mut subscriptions =
-                        StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    next.apply_extension_state_patches(&extension_state)?;
+                    let mut subscriptions = current.state.subscriptions();
                     let settled_registration = hook_settled_registration(&mut subscriptions, &job);
                     put_subscriptions(&mut next.state, &subscriptions);
                     let policy = node
@@ -577,7 +598,7 @@ impl Engine {
                     let mut desired_error = lifecycle_error_from_state(&current);
                     if hook_failed_fatally {
                         desired_status = WorkflowStatus::Failed;
-                        desired_error = run_err.clone();
+                        desired_error.clone_from(&run_err);
                     }
                     let mut ctx = HookPlanCtx {
                         current: &current,
@@ -595,7 +616,7 @@ impl Engine {
                             &mut next,
                             next_status,
                             desired_error.as_deref(),
-                            now,
+                            self.terminal_time(now),
                         );
                     }
                     next.pending_invocations = pending;
@@ -652,7 +673,7 @@ impl Engine {
                 &self.ports,
                 &self.sampling,
                 context,
-                &hook_node_id(moment, &job.node.id),
+                &moment.node_id(&job.node.id),
                 record,
                 started_at,
             )
@@ -673,7 +694,7 @@ impl Engine {
         self.emit_event_for_view(
             context,
             &result.snapshot,
-            Some(&hook_node_id(moment, &job.node.id)),
+            Some(&moment.node_id(&job.node.id)),
             EventKind::NodeFinished,
             finished_attributes,
         )
@@ -698,7 +719,7 @@ impl Engine {
                 self.emit_event_for_view(
                     context,
                     view,
-                    Some(&hook_node_id(moment, &job.node.id)),
+                    Some(&moment.node_id(&job.node.id)),
                     EventKind::NodeRetrying,
                     JsonMap::from_iter([
                         (
@@ -811,9 +832,18 @@ impl Engine {
         self.release_job_claim(context, job).await
     }
 
-    fn finalize_terminal_state(
+    /// Time at which the terminal transition is written.
+    ///
+    /// An operator can end long before its completion commits, because sibling completions wait for
+    /// each other. The result is never earlier than `operator_finished_at`, even when the operator
+    /// ran on a Host whose clock is ahead.
+    fn terminal_time(&self, operator_finished_at: DateTime<Utc>) -> DateTime<Utc> {
+        self.clock.now().max(operator_finished_at)
+    }
+
+    pub(in crate::engine) fn finalize_terminal_state(
         &self,
-        current: &ExecutionView,
+        scope: &HookJobScope<'_>,
         final_snapshot: &mut ExecutionView,
         mut status: WorkflowStatus,
         run_err: Option<String>,
@@ -848,20 +878,10 @@ impl Engine {
             if let Some((moment, node)) =
                 select_terminal_hook(&final_snapshot.definition, status, outcome_status)
             {
-                let (hook_job, invocation_id) = self.hook_job_for(
-                    HookJobScope {
-                        execution: &current.execution,
-                        generation: current.generation,
-                        definition_hash: &current.definition_hash,
-                        namespace: &current.metadata.namespace,
-                        environment: &current.metadata.environment,
-                    },
-                    moment,
-                    node,
-                )?;
+                let (hook_job, invocation_id) = self.hook_job_for(scope, moment, node)?;
                 final_snapshot
                     .pending_invocations
-                    .insert(hook_pending_key(moment), invocation_id);
+                    .insert(moment.pending_key(), invocation_id);
                 new_jobs.push(hook_job);
                 status = WorkflowStatus::Running;
                 final_snapshot.status = status;
@@ -872,7 +892,7 @@ impl Engine {
                     final_snapshot,
                     status,
                     termination_error.as_deref(),
-                    finished_at,
+                    self.terminal_time(finished_at),
                 );
             }
         } else if status.is_terminal() {
@@ -880,7 +900,7 @@ impl Engine {
                 final_snapshot,
                 status,
                 termination_error.as_deref(),
-                finished_at,
+                self.terminal_time(finished_at),
             );
         }
         Ok((status, new_jobs))
@@ -934,13 +954,25 @@ impl Engine {
             || !matches!(input.job.kind, JobKind::Run)
             || !self.store.supports_delta_chain()
         {
-            return Box::pin(self.persist_complete_plain(input)).await;
+            return boxed(|| self.persist_complete_plain(input)).await;
         }
         let retry = input.clone();
-        if Box::pin(self.persist_complete_chained(input, limit)).await? {
+        if boxed(|| self.persist_complete_chained(input, limit)).await? {
             return Ok(());
         }
-        Box::pin(self.persist_complete_plain(retry)).await
+        boxed(|| self.persist_complete_plain(retry)).await
+    }
+
+    /// Returns whether a chain may run `job` next on `view`.
+    fn runs_in_chain(job: &Job, view: &ExecutionView) -> bool {
+        matches!(job.kind, JobKind::Run)
+            && !view.control.cancellation_requested
+            && !view.control.pause_requested
+            && view
+                .program
+                .as_ref()
+                .is_none_or(|program| program.owner_key == WorkflowOwnerKey::GRAPH)
+            && InlineEligibility::admits(&job.node_spec_ref(view))
     }
 
     async fn persist_complete_chained(
@@ -968,40 +1000,14 @@ impl Engine {
             .await?;
         let state = ChainState::new(job.invocation_id.to_string(), claim);
         let collected = Box::pin(state.scope(async {
-            Box::pin(self.persist_complete_plain(input)).await?;
-            let mut frontier = VecDeque::<(usize, Job)>::new();
-            ChainState::with(|state| {
-                if let Some(step) = state.steps.last() {
-                    frontier.extend(step.effects.jobs.iter().cloned().map(|job| (0, job)));
-                }
-            });
+            boxed(|| self.persist_complete_plain(input)).await?;
+            ChainState::extend_frontier();
             let mut steps = ChainState::with(|state| state.steps.len()).unwrap_or(0);
             while steps < limit {
-                let Some((index, next)) = frontier.front().cloned() else {
+                let Some((next, view)) = ChainState::take_next(Self::runs_in_chain)? else {
                     break;
                 };
-                let Some(view) = ChainState::with(|state| state.current.clone()).flatten() else {
-                    break;
-                };
-                if !matches!(next.kind, JobKind::Run)
-                    || view.control.cancellation_requested
-                    || view.control.pause_requested
-                    || view
-                        .program
-                        .as_ref()
-                        .is_some_and(|program| program.owner_key != WorkflowOwnerKey::GRAPH)
-                    || !InlineEligibility::admits(&next.node_spec(&view))
-                {
-                    break;
-                }
-                frontier.pop_front();
-                ChainState::with(|state| {
-                    state.steps[index]
-                        .effects
-                        .jobs
-                        .retain(|queued| queued.invocation_id != next.invocation_id);
-                });
-                if !Box::pin(self.run_inline(context, next, view)).await? {
+                if !boxed(|| self.run_inline(context, next, view)).await? {
                     return Err(CoreError::ExecutionConflict);
                 }
                 let now_steps = ChainState::with(|state| state.steps.len()).unwrap_or(0);
@@ -1009,17 +1015,7 @@ impl Engine {
                     return Err(CoreError::ExecutionConflict);
                 }
                 steps = now_steps;
-                ChainState::with(|state| {
-                    if let Some(step) = state.steps.last() {
-                        frontier.extend(
-                            step.effects
-                                .jobs
-                                .iter()
-                                .cloned()
-                                .map(|job| (steps - 1, job)),
-                        );
-                    }
-                });
+                ChainState::extend_frontier();
             }
             Ok::<_, CoreError>(ChainState::take_all())
         }))
@@ -1054,7 +1050,7 @@ impl Engine {
                 .await?;
             if last.view.status.is_terminal() {
                 self.record_workflow_circuit_breaker(context, &last.view);
-                Box::pin(self.schedule_defers(context, &last.view)).await?;
+                boxed(|| self.schedule_defers(context, &last.view)).await?;
                 if let Some(flow_control) = self.ports.flow_control.as_deref() {
                     for release in &releases {
                         self.apply_flow_control_release(context, flow_control, release, &last.view)
@@ -1130,10 +1126,11 @@ impl Engine {
                         let (output, mut run_err, attempt_history) =
                             redact_completion_payload(&plan, output, run_err, attempt_history);
                         Metrics::redaction_observed(redaction_started.elapsed());
-                        let current_statuses = StateKeys::status_map(&current.nodes);
-                        if !job.is_current_in(&current)
-                            || current_statuses.get(job.node.id.as_ref())
-                                != Some(&NodeStatus::Running)
+                        let node_status = current
+                            .nodes
+                            .get(job.node.id.as_ref())
+                            .map(|node| node.status);
+                        if !job.is_current_in(&current) || node_status != Some(NodeStatus::Running)
                         {
                             return Ok(TxnOutcome::Noop {
                                 snapshot: Box::new(current),
@@ -1147,7 +1144,9 @@ impl Engine {
                                 ),
                             });
                         }
-                        let current = self.materialize_view_outputs(context, &current).await?;
+                        let current = self
+                            .materialize_owned_view_outputs(context, current)
+                            .await?;
                         let resolver = Arc::clone(resolver_slot.get_or_init(|| {
                             Arc::new(FunctionMemoResolver::new(
                                 Arc::clone(&resolver_base),
@@ -1159,15 +1158,15 @@ impl Engine {
                         }));
                         let compiled = self.compiled_workflow_for_view(&current)?;
                         let (batch, trigger_rule_index, matched_trigger) =
-                            completion_batch_index(&current, &job.node.id);
+                            current.completion_batch_index(&job.node.id);
                         let mut pending = current.pending_invocations.clone();
                         pending.remove(job.node.id.as_ref());
                         let mut planner_options = self.planner.clone();
                         planner_options.function_resolver = resolver.clone();
                         let reducer_state =
-                            RuntimeExecutionState::new(current.clone(), compiled, planner_options)
+                            RuntimeExecutionState::new(current, compiled, planner_options)
                                 .with_limits(self.ports.limits.clone());
-                        let reduced = match reduce_with_pure(
+                        let reduced = reduce_with_pure(
                             &reducer_state,
                             Command::Complete(CompletionCommand {
                                 job: job.clone(),
@@ -1201,26 +1200,24 @@ impl Engine {
                                     ..Effects::default()
                                 },
                             }),
-                        ) {
-                            Ok(reduced) => reduced,
-                            Err(error) => {
-                                let calls = resolver.pending_calls();
-                                if !calls.is_empty() {
-                                    return Ok(TxnOutcome::Noop {
-                                        snapshot: Box::new(current),
-                                        value: (
-                                            Vec::<(String, String)>::new(),
-                                            NodeStatus::default(),
-                                            WorkflowStatus::Running,
-                                            false,
-                                            Some(calls),
-                                            Vec::<String>::new(),
-                                        ),
-                                    });
-                                }
-                                return Err(error);
-                            }
-                        };
+                        );
+                        // A condition that called a function without a result yet is not final.
+                        let calls = resolver.pending_calls();
+                        if !calls.is_empty() {
+                            return Ok(TxnOutcome::Noop {
+                                snapshot: Box::new(reducer_state.view),
+                                value: (
+                                    Vec::<(String, String)>::new(),
+                                    NodeStatus::default(),
+                                    WorkflowStatus::Running,
+                                    false,
+                                    Some(calls),
+                                    Vec::<String>::new(),
+                                ),
+                            });
+                        }
+                        let reduced = reduced?;
+                        let current = reducer_state.view;
                         if reduced.history_limit_rejected {
                             extension_state = ExtensionStatePatches::default();
                             state_mutation = None;
@@ -1268,25 +1265,12 @@ impl Engine {
                         for (name, invocation_id) in &ready_pending {
                             pending.insert(name.clone(), invocation_id.clone());
                         }
-                        let mut final_snapshot = reduced.delta.materialize(&current)?;
-                        StateKeys::apply_extension_state_patches(
-                            &mut final_snapshot,
-                            &extension_state,
-                        )?;
-                        evaluate_terminal_state(&final_snapshot, &mut status);
-                        if status == WorkflowStatus::Compensated
-                            && current
-                                .state
-                                .get(STATE_LIFECYCLE_TERMINAL_STATUS)
-                                .and_then(Value::as_str)
-                                == Some(WorkflowStatus::Cancelled.as_str())
-                        {
-                            status = if current
-                                .control
-                                .try_runs
-                                .values()
-                                .any(|run| run.cancel_requested && !run.finished)
-                            {
+                        let base = CompletionBase::of(&current);
+                        let mut final_snapshot = reduced.delta.materialize_owned(current)?;
+                        final_snapshot.apply_extension_state_patches(&extension_state)?;
+                        status = final_snapshot.settled_status(status);
+                        if status == WorkflowStatus::Compensated && base.terminal_cancelled {
+                            status = if base.try_run_cancel_pending {
                                 WorkflowStatus::Compensating
                             } else {
                                 WorkflowStatus::Cancelled
@@ -1298,14 +1282,10 @@ impl Engine {
                             .get(STATE_HISTORY_LIMIT_WARNING)
                             .and_then(Value::as_bool)
                             .unwrap_or(false)
-                            && !current
-                                .state
-                                .get(STATE_HISTORY_LIMIT_WARNING)
-                                .and_then(Value::as_bool)
-                                .unwrap_or(false);
+                            && !base.history_warning;
 
                         let (status, terminal_jobs) = self.finalize_terminal_state(
-                            &current,
+                            &base.hook.scope(),
                             &mut final_snapshot,
                             status,
                             run_err.clone(),
@@ -1313,7 +1293,7 @@ impl Engine {
                         )?;
                         new_jobs.extend(terminal_jobs);
                         Ok(TxnOutcome::commit(TxnMutation {
-                            expected_revision: current.revision,
+                            expected_revision: base.revision,
                             snapshot: final_snapshot,
                             jobs: new_jobs,
                             write: WriteMode::SaveAndEnqueue,
@@ -1521,7 +1501,7 @@ impl Engine {
         let transition_context = self.context_at_transition(context);
         let result = self
             .commit_with_lane(&transition_context, execution, |current| async move {
-                let mut saga = StateKeys::saga_stack(current.state.get(STATE_SAGA));
+                let mut saga = current.state.saga_stack();
                 if !saga.resume() {
                     return Ok(TxnOutcome::Noop {
                         snapshot: Box::new(current),
@@ -1529,14 +1509,11 @@ impl Engine {
                     });
                 }
 
-                let current = self.materialize_view_outputs(context, &current).await?;
-                let current_statuses = StateKeys::status_map(&current.nodes);
+                let current = self
+                    .materialize_owned_view_outputs(context, current)
+                    .await?;
                 let mut planner = self.new_planner_for_view(&current)?;
-                planner.restore_with_variables(
-                    &current_statuses,
-                    current.node_outputs(),
-                    current.variables.clone(),
-                );
+                planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
 
                 let Some(step) = saga.next_pending().map(|step| step.node.clone()) else {
                     return Ok(TxnOutcome::Noop {
@@ -1582,9 +1559,9 @@ impl Engine {
 
                 let at = saga_now;
                 let mut next = current.clone();
-                let (statuses, _) = planner.snapshot();
-                next.state = StateKeys::state_map_preserving(&current.state, &statuses);
-                apply_node_statuses(&mut next, &statuses);
+                let statuses = planner.statuses();
+                next.state = current.state.with_statuses(&statuses).into();
+                next.apply_node_statuses(&statuses);
                 next.state.insert(
                     STATE_SAGA.into(),
                     serde_json::to_value(&saga).unwrap_or(Value::Array(Vec::new())),
@@ -1597,17 +1574,16 @@ impl Engine {
                     next.pending_invocations
                         .insert(name.clone(), invocation_id.clone());
                 }
-                next.timeline.push(TimelineEntry {
+                next.timeline_mut().push(TimelineEntry {
                     kind: EventKind::NodeCompensating,
                     node_id: step,
                     at,
                     ..TimelineEntry::default()
                 });
-                append_node_starts(
-                    &mut next.timeline,
+                next.timeline_mut().append_node_starts(
                     SliceFromRef(&scheduled),
                     at,
-                    next_batch_index(&current.timeline),
+                    current.timeline.next_scheduling_batch_index(),
                 );
 
                 Ok(TxnOutcome::commit(TxnMutation {

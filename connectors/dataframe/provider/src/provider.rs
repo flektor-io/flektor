@@ -12,6 +12,8 @@ use flektor_plugin_sdk::{
     OperatorRegistration, StaticConnectorPackage,
 };
 use serde_json::Value;
+#[cfg(not(feature = "dataframe"))]
+use tokio::time::{Instant as TokioInstant, sleep_until};
 
 #[cfg(feature = "dataframe")]
 use super::polars_engine::PolarsEngine;
@@ -41,7 +43,7 @@ impl OperatorHandler for DataFrameHandler {
         #[cfg(not(feature = "dataframe"))]
         let deadline = async {
             if let Some(deadline) = services.deadline {
-                tokio::time::sleep_until(tokio::time::Instant::from_std(deadline)).await;
+                sleep_until(TokioInstant::from_std(deadline)).await;
             } else {
                 pending::<()>().await;
             }

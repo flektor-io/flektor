@@ -11,7 +11,7 @@ use crate::adapters::state::{
     HydratedState, StateCommit, StateEntry, StateHydration, StateKey, StateKeyPage, StateLookup,
     StateMutation, StateScope, StateStorePort,
 };
-use crate::core_runtime::local::volatile::{VolatileJobQueue, VolatileStateStore};
+use flektor_runtime::local::volatile::{VolatileJobQueue, VolatileStateStore};
 
 mod activation;
 

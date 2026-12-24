@@ -58,18 +58,18 @@ impl CompatReplay {
         } = &self.transcripts;
         Self::expect(
             negotiate,
-            host.post(&negotiate.method, &negotiate.request).await,
+            &host.post(&negotiate.method, &negotiate.request).await,
         )?;
         Self::expect(
             register,
-            host.post(&register.method, &register.request).await,
+            &host.post(&register.method, &register.request).await,
         )?;
         let (started, taken) = tokio::join!(
             host.post(&start.method, &start.request),
             host.post(&result.method, &result.request)
         );
-        Self::expect(start, started)?;
-        Self::expect(result, taken)
+        Self::expect(start, &started)?;
+        Self::expect(result, &taken)
     }
 
     /// Current client against frozen Host responses.
@@ -150,9 +150,9 @@ impl CompatReplay {
         request
     }
 
-    fn expect(transcript: &Transcript, actual: TranscriptResponse) -> Result<(), ReplayFailure> {
+    fn expect(transcript: &Transcript, actual: &TranscriptResponse) -> Result<(), ReplayFailure> {
         transcript
-            .compare_response(&actual)
+            .compare_response(actual)
             .map_err(|diff| ReplayFailure::Diff {
                 method: transcript.method.clone(),
                 diff: Box::new(diff),

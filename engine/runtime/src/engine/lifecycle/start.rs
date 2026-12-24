@@ -12,11 +12,11 @@ use crate::domain::state::NodeProvenance;
 use crate::domain::state::{STATE_OUTPUTS, STATE_PROMISES};
 use crate::engine::Engine;
 use crate::engine::claims::HookJobScope;
-use crate::engine::core::{RuntimeJobExt, hook_pending_key};
+use crate::engine::core::{HookMomentExt, RuntimeJobExt};
 use crate::engine::{
     BTreeMap, BTreeSet, CoreError, EventKind, ExecutionRef, ExecutionView, HashMap, HookMoment,
     Job, JsonMap, NodeClaimRequest, NodeContext, NodeStatus, STATE_CLAIMS, STATE_SAGA,
-    STATE_STATUSES, STATE_SUBSCRIPTIONS, StateKeys, TimelineEntry, Value, WorkflowDocument,
+    STATE_STATUSES, STATE_SUBSCRIPTIONS, StateMapExt, TimelineEntry, Value, WorkflowDocument,
     WorkflowStatus,
 };
 use crate::restart::{
@@ -48,7 +48,7 @@ fn apply_reuse_plan(state: &mut ExecutionView, plan: &ReusePlan, source: &Execut
         .map(|entry| (entry.node_id.as_str(), entry))
         .collect::<BTreeMap<_, _>>();
 
-    state.nodes.retain(|name, _| {
+    state.nodes_mut().retain(|name, _| {
         reused.contains_key(name.as_str())
             || plan
                 .entries
@@ -56,7 +56,7 @@ fn apply_reuse_plan(state: &mut ExecutionView, plan: &ReusePlan, source: &Execut
                 .any(|entry| entry.node_id == *name && entry.decision != ReuseDecision::Reuse)
     });
 
-    for (name, node) in &mut state.nodes {
+    for (name, node) in state.nodes_mut().iter_mut() {
         if let Some(entry) = reused.get(name.as_str()) {
             node.provenance = Some(NodeProvenance::Reused {
                 source: source.clone(),
@@ -173,7 +173,7 @@ fn derive_restart_as_new_seed(
     let promises = if selector.promise_views.is_empty() {
         None
     } else {
-        let mut selected = StateKeys::promises(source.state.get(STATE_PROMISES));
+        let mut selected = source.state.promises();
         selected.retain(|promise| {
             selector
                 .promise_views
@@ -238,7 +238,7 @@ fn push_control_terminal(
 ) {
     snapshot.finished_at = Some(now);
     snapshot.termination_error = (!reason.is_empty()).then_some(reason.to_string());
-    snapshot.timeline.push(TimelineEntry {
+    snapshot.timeline_mut().push(TimelineEntry {
         kind: match status {
             WorkflowStatus::Cancelled => EventKind::ExecutionCancelled,
             WorkflowStatus::Failed => EventKind::ExecutionTerminated,
@@ -290,6 +290,9 @@ impl Engine {
             }
         };
         if !job.is_current_in(&initial) {
+            if job.precedes_suspension(&initial) {
+                return Err(CoreError::ExecutionConflict);
+            }
             return Ok(None);
         }
         let claim_context =
@@ -394,7 +397,7 @@ impl Engine {
                 .or_else(|| current.definition.hooks.get(HookMoment::Exit));
             if let Some(hook) = hook {
                 let (job, invocation_id) = self.hook_job_for(
-                    HookJobScope {
+                    &HookJobScope {
                         execution: &current.execution,
                         generation: current.generation,
                         definition_hash: &current.definition_hash,
@@ -405,7 +408,7 @@ impl Engine {
                     hook,
                 )?;
                 next.pending_invocations
-                    .insert(hook_pending_key(moment), invocation_id);
+                    .insert(moment.pending_key(), invocation_id);
                 jobs.push(job);
                 lifecycle_status = WorkflowStatus::Running;
                 next.finished_at = None;

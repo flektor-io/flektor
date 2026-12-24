@@ -1,5 +1,6 @@
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::env::var as EnvVar;
@@ -23,12 +24,15 @@ use flektor_contracts::configuration::RuntimeConfigSnapshot;
 use flektor_contracts::domain::utils::{CanonicalJsonError, Component};
 use flektor_contracts::ports::{EgressPolicy, SecretProvider, SecretRef, SecretString};
 use flektor_decision_table::DecisionTableCoverageError;
+use flektor_host::plugin_manager::PluginError;
 use flektor_host::protocol_impl::flektor_admin_v1 as admin_pb;
 use flektor_host::protocol_impl::flektor_control_v1 as control_pb;
 use flektor_host::protocol_impl::flektor_control_v1::{ScheduleStatus, Scope};
 use flektor_host::secrets::file::FileSecretProvider;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
-use flektor_sdk::host::{HostDurabilityOptions, HostStorage};
+use flektor_sdk::host::{
+    HostDurabilityOptions, HostStorage, HostStorageBase, HostStorageError, HostStorageModule,
+};
 
 use crate::admin_client::{
     HostAdminClient, HostAdminClientError, OffboardOrganizationOptions, SetAcceptedTokensOptions,
@@ -278,6 +282,13 @@ pub struct StoragePostgresArgs {
     pub connection_ref: String,
     #[arg(long)]
     pub schema: Option<String>,
+    /// Group of schema modules to start from: `standard` (the default) or `minimal`.
+    #[arg(long, value_parser = StoragePostgresArgs::parse_name::<HostStorageBase>)]
+    pub base: Option<HostStorageBase>,
+    /// Schema module to add to the base, such as `promises`. Repeat it for more modules. The
+    /// output lists in `unconnected` the modules that create tables but add no SDK feature yet.
+    #[arg(long = "module", value_parser = StoragePostgresArgs::parse_name::<HostStorageModule>)]
+    pub modules: Vec<HostStorageModule>,
     #[arg(long)]
     pub secrets_dir: Option<PathBuf>,
 }
@@ -296,17 +307,9 @@ impl StorageCommand {
             .map(|secret| secret as &dyn SecretHandleResolver);
         let durability = backend.into_durability();
         let value = if migrate {
-            serde_json::to_value(
-                HostStorage::migrate(&durability, resolver)
-                    .await
-                    .map_err(|error| OperationError::Message(error.to_string()))?,
-            )
+            serde_json::to_value(HostStorage::migrate(&durability, resolver).await?)
         } else {
-            serde_json::to_value(
-                HostStorage::status(&durability, resolver)
-                    .await
-                    .map_err(|error| OperationError::Message(error.to_string()))?,
-            )
+            serde_json::to_value(HostStorage::status(&durability, resolver).await?)
         };
         value.map_err(|_| OperationError::Internal)
     }
@@ -318,12 +321,20 @@ impl StorageBackendCommand {
             Self::Postgres(args) => HostDurabilityOptions::Postgres {
                 connection: SecretRef::new(args.connection_ref),
                 schema: args.schema,
+                base: args.base,
+                modules: args.modules,
+                promise_escrow_key: None,
             },
         }
     }
 }
 
 impl StoragePostgresArgs {
+    /// Parses a name as the Host configuration does, so both report the same accepted names.
+    fn parse_name<T: DeserializeOwned>(value: &str) -> Result<T, String> {
+        serde_json::from_value(Value::String(value.to_owned())).map_err(|error| error.to_string())
+    }
+
     async fn resolve_file_secret(&self) -> Result<Option<ResolvedStorageSecret>, OperationError> {
         let Some(name) = self.connection_ref.strip_prefix("file:") else {
             return Ok(None);
@@ -1345,6 +1356,12 @@ pub enum OperationError {
     Usage(&'static str),
     #[error("<redacted>")]
     Message(String),
+    /// Storage errors never carry connection values.
+    #[error(transparent)]
+    Storage(#[from] HostStorageError),
+    /// Plugin errors redact package contents and I/O details themselves.
+    #[error(transparent)]
+    Plugin(#[from] PluginError),
     #[error("I/O failed for {path}: <redacted>")]
     Io {
         path: PathBuf,
@@ -1379,20 +1396,47 @@ pub enum OperationError {
     ComponentInvalid,
     #[error("JSONPath did not match a value")]
     JsonPathNotFound,
+    /// The author's own package failed its checks. The report is JSON without input values.
+    #[error("{checks}")]
+    PluginChecks { checks: Value },
 }
 
 impl OperationError {
+    pub(crate) fn io(path: &PathPath, source: IoError) -> Self {
+        Self::Io {
+            path: path.to_path_buf(),
+            source,
+        }
+    }
+
+    pub(crate) fn checks_failed(code: &str, message: &str) -> Self {
+        Self::PluginChecks {
+            checks: json!({"valid": false, "code": code, "message": message}),
+        }
+    }
+
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
+    pub(crate) fn package_invalid(error: impl ToString) -> Self {
+        Self::checks_failed("PACKAGE_INVALID", &error.to_string())
+    }
+
     pub fn exit_code(&self) -> CliExitCode {
         match self {
             Self::Usage(_)
             | Self::Message(_)
+            | Self::Storage(_)
+            | Self::Plugin(_)
             | Self::Io { .. }
             | Self::Json { .. }
             | Self::ComponentIncompatible
             | Self::ComponentInvalid
             | Self::InvalidWorkflowDigest
             | Self::DecisionTableCoverage { .. }
-            | Self::JsonPathNotFound => CliExitCode::Usage,
+            | Self::JsonPathNotFound
+            | Self::PluginChecks { .. } => CliExitCode::Usage,
             Self::ComponentUnavailable => CliExitCode::Unavailable,
             Self::ComponentTrust => CliExitCode::Conflict,
             Self::HostRpc { failure } => failure.exit_code(failure.is_mutation()),
@@ -1441,6 +1485,17 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
     } = cli.command.clone()
     {
         let output = workflow::validate_decision_table_asset(&asset_file)?;
+        return output::render(
+            OutputPayload::Value(output).with_command(output_command_name(&cli.command)),
+            &cli.output,
+            color,
+        );
+    }
+    if let CliCommand::Plugin {
+        command: PluginCommand::Author(command),
+    } = cli.command.clone()
+    {
+        let output = command.execute().await?;
         return output::render(
             OutputPayload::Value(output).with_command(output_command_name(&cli.command)),
             &cli.output,
@@ -1500,7 +1555,170 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
     let scope = scope(&resolved);
     let output = match cli.command.clone() {
         CliCommand::Context { .. } | CliCommand::Dev(_) => unreachable!(),
-        CliCommand::Workflow { command } => match command {
+        CliCommand::Workflow { command } => command.execute(&resolved, scope).await?,
+        CliCommand::Execution { command } => match command {
+            ExecutionCommand::Start(args) => execute_run(&resolved, args).await?,
+            command => {
+                let mut client = connect_operational_context(&resolved).await?;
+                let payload = execute_remote(&mut client, scope, &resolved.run_id, command)
+                    .await?
+                    .with_command(output_command_name(&cli.command));
+                return output::render(payload, &cli.output, color);
+            }
+        },
+        CliCommand::Host { command } => command.execute(&resolved, scope).await?,
+        CliCommand::Storage { .. } => unreachable!(),
+        CliCommand::Worker { command } => match command {
+            WorkerCommand::List(args) => {
+                let mut client = connect_admin(&args.connection).await?;
+                client
+                    .list_workers(args.page_size, args.page_token)
+                    .await
+                    .map_err(OperationError::from)?
+            }
+        },
+        CliCommand::Queue { command } => match command {
+            QueueCommand::Status { execution_id } => {
+                let mut client = connect_operational_context(&resolved).await?;
+                client
+                    .pending_status(
+                        scope,
+                        control_pb::ExecutionRef {
+                            execution_id,
+                            run_id: resolved.run_id.clone(),
+                        },
+                    )
+                    .await?
+            }
+        },
+        CliCommand::Schedule { command } => command.execute(&resolved, scope).await?,
+        CliCommand::Info => {
+            let (mut client, local) = connect_context(&resolved, false).await?;
+            let result = client.info(scope).await;
+            if let Some(process) = local {
+                process.shutdown().await?;
+            }
+            result?
+        }
+        CliCommand::Run(args) => execute_run(&resolved, args).await?,
+        CliCommand::List { command } => {
+            let execution_command = match command {
+                ListCommand::Executions {
+                    limit,
+                    cursor,
+                    workflow_id,
+                    statuses,
+                } => ExecutionCommand::List {
+                    limit,
+                    cursor,
+                    workflow_id,
+                    statuses,
+                },
+            };
+            let mut client = connect_operational_context(&resolved).await?;
+            execute_remote(&mut client, scope, &resolved.run_id, execution_command)
+                .await?
+                .into_value()
+                .ok_or_else(|| OperationError::Message("unexpected stream result".into()))?
+        }
+        CliCommand::Get { command } => {
+            if matches!(&command, GetCommand::Info) {
+                let (mut client, local) = connect_context(&resolved, false).await?;
+                let result = client.info(scope).await;
+                if let Some(process) = local {
+                    process.shutdown().await?;
+                }
+                result?
+            } else {
+                let execution_command = match command {
+                    GetCommand::Execution { execution_id } => {
+                        ExecutionCommand::Get { execution_id }
+                    }
+                    GetCommand::Timeline {
+                        execution_id,
+                        reverse,
+                    } => ExecutionCommand::Timeline {
+                        execution_id,
+                        reverse,
+                        follow: false,
+                    },
+                    GetCommand::Receipt {
+                        execution_id,
+                        command_id,
+                    } => ExecutionCommand::Receipt {
+                        execution_id,
+                        command_id,
+                    },
+                    GetCommand::Info => unreachable!(),
+                };
+                let mut client = connect_operational_context(&resolved).await?;
+                execute_remote(&mut client, scope, &resolved.run_id, execution_command)
+                    .await?
+                    .into_value()
+                    .ok_or_else(|| OperationError::Message("unexpected stream result".into()))?
+            }
+        }
+        CliCommand::Control(args) => {
+            let (mut client, local) = connect_context(&resolved, false).await?;
+            let result = execute_remote(
+                &mut client,
+                scope,
+                &resolved.run_id,
+                ExecutionCommand::Control(args),
+            )
+            .await;
+            if let Some(process) = local {
+                process.shutdown().await?;
+            }
+            result?
+                .into_value()
+                .ok_or_else(|| OperationError::Message("unexpected stream result".into()))?
+        }
+        CliCommand::Register(args) => {
+            let (mut client, local) = connect_context(&resolved, false).await?;
+            let result = register(&mut client, scope, args).await;
+            if let Some(process) = local {
+                process.shutdown().await?;
+            }
+            result?
+        }
+        CliCommand::Snapshot { command } => match command {
+            SnapshotCommand::Export { execution_id, out } => {
+                let (mut client, local) = connect_context(&resolved, false).await?;
+                let result = execute_remote(
+                    &mut client,
+                    scope,
+                    &resolved.run_id,
+                    ExecutionCommand::ExportReplay { execution_id, out },
+                )
+                .await;
+                if let Some(process) = local {
+                    process.shutdown().await?;
+                }
+                result?
+                    .into_value()
+                    .ok_or_else(|| OperationError::Message("unexpected stream result".into()))?
+            }
+            SnapshotCommand::Import(args) => import_snapshot(&resolved, args).await?,
+            SnapshotCommand::Verify { .. } => unreachable!(),
+        },
+        CliCommand::Plugin { command } => execute_plugin(&resolved, command).await?,
+        CliCommand::Components { .. } => unreachable!(),
+    };
+    output::render(
+        OutputPayload::Value(output).with_command(output_command_name(&cli.command)),
+        &cli.output,
+        color,
+    )
+}
+
+impl WorkflowCommand {
+    async fn execute(
+        self,
+        resolved: &ResolvedContext,
+        scope: Scope,
+    ) -> Result<Value, OperationError> {
+        Ok(match self {
             WorkflowCommand::Validate {
                 definition_file,
                 remote,
@@ -1508,10 +1726,10 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
                 allow,
             } => {
                 if remote {
-                    let (mut client, mut local) = connect_context(&resolved, false).await?;
+                    let (mut client, mut local) = connect_context(resolved, false).await?;
                     let result = workflow::validate_with_options(
                         Some(&mut client),
-                        &resolved,
+                        resolved,
                         &definition_file,
                         true,
                         level,
@@ -1525,7 +1743,7 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
                 } else {
                     workflow::validate_with_options(
                         None,
-                        &resolved,
+                        resolved,
                         &definition_file,
                         false,
                         level,
@@ -1538,7 +1756,7 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
                 workflow::validate_decision_table_asset(&asset_file)?
             }
             WorkflowCommand::Register(args) => {
-                let (mut client, local) = connect_context(&resolved, false).await?;
+                let (mut client, local) = connect_context(resolved, false).await?;
                 let result = register(&mut client, scope, args).await;
                 if let Some(process) = local {
                     process.shutdown().await?;
@@ -1571,7 +1789,7 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
                 let mut client = connect_admin(&args.command.connection).await?;
                 client
                     .move_workflow_tag(
-                        workflow_admin_scope(&resolved.organization, &resolved, args.workflow_id),
+                        workflow_admin_scope(&resolved.organization, resolved, args.workflow_id),
                         args.command.command_id.unwrap_or_else(new_command_id),
                         Some(expected_revision),
                         args.command.reason,
@@ -1588,7 +1806,7 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
                 let mut client = connect_admin(&args.command.connection).await?;
                 client
                     .disable_workflow_version(
-                        workflow_admin_scope(&resolved.organization, &resolved, args.workflow_id),
+                        workflow_admin_scope(&resolved.organization, resolved, args.workflow_id),
                         args.command.command_id.unwrap_or_else(new_command_id),
                         Some(expected_revision),
                         args.command.reason,
@@ -1604,7 +1822,7 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
                 let mut client = connect_admin(&args.command.connection).await?;
                 client
                     .enable_workflow_version(
-                        workflow_admin_scope(&resolved.organization, &resolved, args.workflow_id),
+                        workflow_admin_scope(&resolved.organization, resolved, args.workflow_id),
                         args.command.command_id.unwrap_or_else(new_command_id),
                         Some(expected_revision),
                         args.command.reason,
@@ -1617,31 +1835,30 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
                 let mut client = connect_admin(&args.connection).await?;
                 client
                     .workflow_versions(
-                        workflow_admin_scope(&resolved.organization, &resolved, args.workflow_id),
+                        workflow_admin_scope(&resolved.organization, resolved, args.workflow_id),
                         args.after,
                         args.limit,
                     )
                     .await
                     .map_err(OperationError::from)?
             }
-        },
-        CliCommand::Execution { command } => match command {
-            ExecutionCommand::Start(args) => execute_run(&resolved, args).await?,
-            command => {
-                let mut client = connect_operational_context(&resolved).await?;
-                let payload = execute_remote(&mut client, scope, &resolved.run_id, command)
-                    .await?
-                    .with_command(output_command_name(&cli.command));
-                return output::render(payload, &cli.output, color);
-            }
-        },
-        CliCommand::Host { command } => match command {
+        })
+    }
+}
+
+impl HostCommand {
+    async fn execute(
+        self,
+        resolved: &ResolvedContext,
+        scope: Scope,
+    ) -> Result<Value, OperationError> {
+        Ok(match self {
             HostCommand::Status(args) => {
                 if args.is_configured() {
                     let mut client = connect_admin(&args).await?;
                     client.status().await.map_err(OperationError::from)?
                 } else {
-                    let mut client = connect_operational_context(&resolved).await?;
+                    let mut client = connect_operational_context(resolved).await?;
                     client.host_status(scope).await?
                 }
             }
@@ -1800,7 +2017,7 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
                         .map_err(OperationError::from)?
                 }
                 HostConfigCommand::Status => {
-                    let (mut client, local) = connect_context(&resolved, false).await?;
+                    let (mut client, local) = connect_context(resolved, false).await?;
                     let result = client.effective_config(scope).await;
                     if let Some(process) = local {
                         process.shutdown().await?;
@@ -1916,34 +2133,19 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
                     .await
                     .map_err(OperationError::from)?
             }
-        },
-        CliCommand::Storage { .. } => unreachable!(),
-        CliCommand::Worker { command } => match command {
-            WorkerCommand::List(args) => {
-                let mut client = connect_admin(&args.connection).await?;
-                client
-                    .list_workers(args.page_size, args.page_token)
-                    .await
-                    .map_err(OperationError::from)?
-            }
-        },
-        CliCommand::Queue { command } => match command {
-            QueueCommand::Status { execution_id } => {
-                let mut client = connect_operational_context(&resolved).await?;
-                client
-                    .pending_status(
-                        scope,
-                        control_pb::ExecutionRef {
-                            execution_id,
-                            run_id: resolved.run_id.clone(),
-                        },
-                    )
-                    .await?
-            }
-        },
-        CliCommand::Schedule { command } => {
-            let mut client = connect_operational_context(&resolved).await?;
-            match command {
+        })
+    }
+}
+
+impl ScheduleCommand {
+    async fn execute(
+        self,
+        resolved: &ResolvedContext,
+        scope: Scope,
+    ) -> Result<Value, OperationError> {
+        Ok({
+            let mut client = connect_operational_context(resolved).await?;
+            match self {
                 ScheduleCommand::Create(args) => {
                     let spec = read_json_file(&args.spec_file)?;
                     client
@@ -2066,125 +2268,8 @@ pub async fn execute_with_color(cli: Cli, color: bool) -> Result<String, Operati
                         .await?
                 }
             }
-        }
-        CliCommand::Info => {
-            let (mut client, local) = connect_context(&resolved, false).await?;
-            let result = client.info(scope).await;
-            if let Some(process) = local {
-                process.shutdown().await?;
-            }
-            result?
-        }
-        CliCommand::Run(args) => execute_run(&resolved, args).await?,
-        CliCommand::List { command } => {
-            let execution_command = match command {
-                ListCommand::Executions {
-                    limit,
-                    cursor,
-                    workflow_id,
-                    statuses,
-                } => ExecutionCommand::List {
-                    limit,
-                    cursor,
-                    workflow_id,
-                    statuses,
-                },
-            };
-            let mut client = connect_operational_context(&resolved).await?;
-            execute_remote(&mut client, scope, &resolved.run_id, execution_command)
-                .await?
-                .into_value()
-                .ok_or_else(|| OperationError::Message("unexpected stream result".into()))?
-        }
-        CliCommand::Get { command } => {
-            if matches!(&command, GetCommand::Info) {
-                let (mut client, local) = connect_context(&resolved, false).await?;
-                let result = client.info(scope).await;
-                if let Some(process) = local {
-                    process.shutdown().await?;
-                }
-                result?
-            } else {
-                let execution_command = match command {
-                    GetCommand::Execution { execution_id } => {
-                        ExecutionCommand::Get { execution_id }
-                    }
-                    GetCommand::Timeline {
-                        execution_id,
-                        reverse,
-                    } => ExecutionCommand::Timeline {
-                        execution_id,
-                        reverse,
-                        follow: false,
-                    },
-                    GetCommand::Receipt {
-                        execution_id,
-                        command_id,
-                    } => ExecutionCommand::Receipt {
-                        execution_id,
-                        command_id,
-                    },
-                    GetCommand::Info => unreachable!(),
-                };
-                let mut client = connect_operational_context(&resolved).await?;
-                execute_remote(&mut client, scope, &resolved.run_id, execution_command)
-                    .await?
-                    .into_value()
-                    .ok_or_else(|| OperationError::Message("unexpected stream result".into()))?
-            }
-        }
-        CliCommand::Control(args) => {
-            let (mut client, local) = connect_context(&resolved, false).await?;
-            let result = execute_remote(
-                &mut client,
-                scope,
-                &resolved.run_id,
-                ExecutionCommand::Control(args),
-            )
-            .await;
-            if let Some(process) = local {
-                process.shutdown().await?;
-            }
-            result?
-                .into_value()
-                .ok_or_else(|| OperationError::Message("unexpected stream result".into()))?
-        }
-        CliCommand::Register(args) => {
-            let (mut client, local) = connect_context(&resolved, false).await?;
-            let result = register(&mut client, scope, args).await;
-            if let Some(process) = local {
-                process.shutdown().await?;
-            }
-            result?
-        }
-        CliCommand::Snapshot { command } => match command {
-            SnapshotCommand::Export { execution_id, out } => {
-                let (mut client, local) = connect_context(&resolved, false).await?;
-                let result = execute_remote(
-                    &mut client,
-                    scope,
-                    &resolved.run_id,
-                    ExecutionCommand::ExportReplay { execution_id, out },
-                )
-                .await;
-                if let Some(process) = local {
-                    process.shutdown().await?;
-                }
-                result?
-                    .into_value()
-                    .ok_or_else(|| OperationError::Message("unexpected stream result".into()))?
-            }
-            SnapshotCommand::Import(args) => import_snapshot(&resolved, args).await?,
-            SnapshotCommand::Verify { .. } => unreachable!(),
-        },
-        CliCommand::Plugin { command } => execute_plugin(&resolved, command).await?,
-        CliCommand::Components { .. } => unreachable!(),
-    };
-    output::render(
-        OutputPayload::Value(output).with_command(output_command_name(&cli.command)),
-        &cli.output,
-        color,
-    )
+        })
+    }
 }
 
 pub fn render_command_output(
@@ -2356,6 +2441,7 @@ fn output_command_name(command: &CliCommand) -> &'static str {
             PluginCommand::Inspect(_) => "plugin inspect",
             PluginCommand::Install(_) => "plugin install",
             PluginCommand::Run(_) => "plugin run",
+            PluginCommand::Author(command) => command.name(),
         },
         CliCommand::Components { command } => match command {
             ComponentCommand::Prepare(_) => "components prepare",
@@ -2833,112 +2919,6 @@ fn parse_json_path(value: &str) -> Result<Vec<JsonPathToken>, String> {
         }
     }
     Ok(tokens)
-}
-
-#[cfg(test)]
-fn render_output(
-    value: &Value,
-    format: &OutputFormat,
-    color: bool,
-) -> Result<String, OperationError> {
-    output::render(OutputPayload::Value(value.clone()), format, color)
-}
-
-#[cfg(test)]
-fn render_name(value: &Value, color: bool) -> String {
-    if let Some(executions) = value.get("executions").and_then(Value::as_array) {
-        let mut lines = vec!["EXECUTION_ID\tSTATUS\tWORKFLOW\tREVISION".to_owned()];
-        for execution in executions {
-            lines.push(format!(
-                "{}\t{}\t{}\t{}",
-                field(execution, "execution", "executionId"),
-                status(field_text(execution, "status"), color),
-                field_text(execution, "workflowId"),
-                field_text(execution, "revision"),
-            ));
-        }
-        return lines.join("\n");
-    }
-    if let Some(events) = value.get("events").and_then(Value::as_array) {
-        let execution = value
-            .get("execution")
-            .and_then(|item| item.get("execution"))
-            .map(|item| field_text(item, "executionId"))
-            .unwrap_or_default();
-        let terminal = events
-            .iter()
-            .filter_map(|event| event.get("terminal"))
-            .filter_map(|terminal| terminal.get("status"))
-            .filter_map(Value::as_str)
-            .next_back()
-            .unwrap_or("watching");
-        return format!(
-            "EXECUTION_ID\tSTATUS\n{execution}\t{}",
-            status(terminal.to_owned(), color)
-        );
-    }
-    if value.get("commandId").is_some() {
-        return format!(
-            "COMMAND_ID\tSTATUS\tEXECUTION_ID\tREVISION\n{}\t{}\t{}\t{}",
-            field_text(value, "commandId"),
-            field_text(value, "status"),
-            value
-                .get("execution")
-                .map(|execution| field_text(execution, "executionId"))
-                .unwrap_or_default(),
-            field_text(value, "appliedRevision")
-        );
-    }
-    if let Some(execution) = value.get("execution") {
-        let execution_id = execution
-            .get("executionId")
-            .or_else(|| {
-                execution
-                    .get("execution")
-                    .and_then(|reference| reference.get("executionId"))
-            })
-            .and_then(Value::as_str);
-        if let Some(execution_id) = execution_id {
-            return format!(
-                "EXECUTION_ID\tSTATUS\n{execution_id}\t{}",
-                status(field_text(value, "status"), color)
-            );
-        }
-    }
-    serde_json::to_string_pretty(value).unwrap_or_else(|_| "{}".into())
-}
-
-#[cfg(test)]
-fn field(value: &Value, parent: &str, child: &str) -> String {
-    value
-        .get(parent)
-        .map(|item| field_text(item, child))
-        .unwrap_or_default()
-}
-
-#[cfg(test)]
-fn field_text(value: &Value, key: &str) -> String {
-    value
-        .get(key)
-        .map(|item| match item {
-            Value::String(value) => value.clone(),
-            other => other.to_string(),
-        })
-        .unwrap_or_default()
-}
-
-#[cfg(test)]
-fn status(value: String, color: bool) -> String {
-    if !color {
-        return value;
-    }
-    let code = match value.to_ascii_uppercase().as_str() {
-        "COMPLETED" | "SUCCEEDED" => "32",
-        "FAILED" | "CANCELLED" | "TERMINATED" => "31",
-        "PAUSED" => "33",
-        _ => "36",
-    };
-    format!("\u{1b}[{code}m{value}\u{1b}[0m")
 }
 
 impl From<ControlClientError> for OperationError {

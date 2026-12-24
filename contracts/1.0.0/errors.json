@@ -829,6 +829,48 @@
     },
     {
       "scope": "engine",
+      "code": "EXECUTION_RESULT_CONSUMED",
+      "category": "conflict",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host already delivered the result of this execution, and it delivers a result once.",
+      "recommendedAction": "Read the execution status. Start the workflow with a new idempotency key if its output is still needed."
+    },
+    {
+      "scope": "engine",
+      "code": "EXECUTION_RESULT_EXPIRED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "The Host discarded the result of this execution because nobody took it before its retention ended.",
+      "recommendedAction": "Take the result sooner after the start, or configure a longer result reservation on the Host."
+    },
+    {
+      "scope": "engine",
+      "code": "EXECUTION_RESULT_NOT_OWNED",
+      "category": "unavailable",
+      "retryable": false,
+      "terminal": true,
+      "pausable": false,
+      "since": {
+        "major": 1,
+        "minor": 0
+      },
+      "description": "Another Host process accepted the start of this execution, so this Host cannot deliver its result.",
+      "recommendedAction": "Send the result request to the Host that accepted the start, or read the execution status."
+    },
+    {
+      "scope": "engine",
       "code": "EXECUTION_STATE_INVALID",
       "category": "internal",
       "retryable": false,

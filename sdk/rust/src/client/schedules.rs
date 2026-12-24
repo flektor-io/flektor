@@ -2,6 +2,9 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use flektor_host::protocol_impl::flektor_control_v1 as pb;
+
+use super::host_status::deserialize_u64;
 use super::{ExecutionRef, FlektorError, Worker};
 
 const SCHEDULE_SERVICE: &str = "/flektor.control.v1.ControlService";
@@ -29,6 +32,46 @@ pub enum ScheduleTarget {
     VersionTag(String),
 }
 
+/// Protobuf JSON writes an enum value as its name or as its number.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ProtoJsonEnum {
+    Number(i32),
+    Name(String),
+}
+
+impl ProtoJsonEnum {
+    fn known<T: ProtoEnum>(&self) -> Result<T, FlektorError> {
+        match self {
+            Self::Number(number) => T::try_from(*number).ok(),
+            Self::Name(name) => T::from_name(name),
+        }
+        .ok_or_else(FlektorError::execution_result_decode_failed)
+    }
+}
+
+trait ProtoEnum: TryFrom<i32> {
+    fn from_name(name: &str) -> Option<Self>;
+}
+
+impl ProtoEnum for pb::ScheduleStatus {
+    fn from_name(name: &str) -> Option<Self> {
+        Self::from_str_name(name)
+    }
+}
+
+impl ProtoEnum for pb::ScheduleOccurrenceOutcome {
+    fn from_name(name: &str) -> Option<Self> {
+        Self::from_str_name(name)
+    }
+}
+
+impl ProtoEnum for pb::ScheduleOccurrenceSkipCode {
+    fn from_name(name: &str) -> Option<Self> {
+        Self::from_str_name(name)
+    }
+}
+
 impl ScheduleStatus {
     fn wire_value(self) -> i32 {
         match self {
@@ -38,11 +81,11 @@ impl ScheduleStatus {
         }
     }
 
-    fn from_wire(value: i32) -> Result<Self, FlektorError> {
-        match value {
-            1 => Ok(Self::Active),
-            2 => Ok(Self::Paused),
-            3 => Ok(Self::Deleted),
+    fn from_wire(value: &ProtoJsonEnum) -> Result<Self, FlektorError> {
+        match value.known()? {
+            pb::ScheduleStatus::Active => Ok(Self::Active),
+            pb::ScheduleStatus::Paused => Ok(Self::Paused),
+            pb::ScheduleStatus::Deleted => Ok(Self::Deleted),
             _ => Err(FlektorError::execution_result_decode_failed()),
         }
     }
@@ -185,8 +228,9 @@ struct ScheduleRecordWire {
     workflow_id: String,
     target: ScheduleTarget,
     spec_json: String,
+    #[serde(deserialize_with = "deserialize_u64")]
     revision: u64,
-    status: i32,
+    status: ProtoJsonEnum,
     #[serde(default)]
     next_run_at: String,
     #[serde(default)]
@@ -201,15 +245,16 @@ struct ScheduleRecordWire {
 #[serde(rename_all = "camelCase")]
 struct ScheduleWriteReceiptWire {
     schedule_id: String,
+    #[serde(deserialize_with = "deserialize_u64")]
     revision: u64,
-    status: i32,
+    status: ProtoJsonEnum,
     duplicate: bool,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ScheduleOccurrenceSkipReasonWire {
-    code: i32,
+    code: ProtoJsonEnum,
     execution: Option<ExecutionRef>,
     #[serde(default)]
     replaced_occurrence_at: String,
@@ -223,7 +268,7 @@ struct ScheduleOccurrenceSkipReasonWire {
 #[serde(rename_all = "camelCase")]
 struct ScheduleOccurrenceResultWire {
     occurrence_at: String,
-    outcome: i32,
+    outcome: ProtoJsonEnum,
     skip_reason: Option<ScheduleOccurrenceSkipReasonWire>,
     execution: Option<ExecutionRef>,
     #[serde(default)]
@@ -412,7 +457,8 @@ impl<'a> Schedules<'a> {
         .await
     }
 
-    /// Triggers one schedule occurrence with an idempotent trigger identifier.
+    /// Triggers one schedule occurrence with an idempotent trigger identifier. The Host rejects the
+    /// command without the current schedule revision.
     pub async fn trigger(
         &self,
         schedule_id: &str,
@@ -434,7 +480,8 @@ impl<'a> Schedules<'a> {
         decode_occurrences_receipt(response)
     }
 
-    /// Processes scheduled occurrences between two timestamps up to a fixed limit.
+    /// Processes scheduled occurrences between two timestamps up to a fixed limit when the expected
+    /// revision matches.
     pub async fn backfill(
         &self,
         schedule_id: &str,
@@ -442,6 +489,7 @@ impl<'a> Schedules<'a> {
         to: &str,
         max_occurrences: u32,
         command_id: &str,
+        expected_revision: u64,
     ) -> Result<ScheduleOccurrencesReceipt, FlektorError> {
         let response = self
             .call(
@@ -452,6 +500,7 @@ impl<'a> Schedules<'a> {
                     "to": to,
                     "maxOccurrences": max_occurrences,
                     "commandId": command_id,
+                    "expectedRevision": expected_revision,
                 }),
             )
             .await?;
@@ -508,7 +557,7 @@ fn decode_schedule_record_wire(wire: ScheduleRecordWire) -> Result<ScheduleRecor
         target: wire.target,
         spec,
         revision: wire.revision,
-        status: ScheduleStatus::from_wire(wire.status)?,
+        status: ScheduleStatus::from_wire(&wire.status)?,
         next_run_at: (!wire.next_run_at.is_empty()).then_some(wire.next_run_at),
         last_occurrence_at: (!wire.last_occurrence_at.is_empty())
             .then_some(wire.last_occurrence_at),
@@ -522,7 +571,7 @@ fn decode_write_receipt(value: Value) -> Result<ScheduleWriteReceipt, FlektorErr
     Ok(ScheduleWriteReceipt {
         schedule_id: wire.schedule_id,
         revision: wire.revision,
-        status: ScheduleStatus::from_wire(wire.status)?,
+        status: ScheduleStatus::from_wire(&wire.status)?,
         duplicate: wire.duplicate,
     })
 }
@@ -533,24 +582,36 @@ fn decode_occurrences_receipt(value: Value) -> Result<ScheduleOccurrencesReceipt
         .occurrences
         .into_iter()
         .map(|occurrence| {
-            let outcome = match occurrence.outcome {
-                1 => ScheduleOccurrenceOutcome::Created,
-                2 => ScheduleOccurrenceOutcome::Duplicate,
-                3 => ScheduleOccurrenceOutcome::Skipped,
-                4 => ScheduleOccurrenceOutcome::Buffered,
-                5 => ScheduleOccurrenceOutcome::Pending,
+            let outcome = match occurrence.outcome.known()? {
+                pb::ScheduleOccurrenceOutcome::Created => ScheduleOccurrenceOutcome::Created,
+                pb::ScheduleOccurrenceOutcome::Duplicate => ScheduleOccurrenceOutcome::Duplicate,
+                pb::ScheduleOccurrenceOutcome::Skipped => ScheduleOccurrenceOutcome::Skipped,
+                pb::ScheduleOccurrenceOutcome::Buffered => ScheduleOccurrenceOutcome::Buffered,
+                pb::ScheduleOccurrenceOutcome::Pending => ScheduleOccurrenceOutcome::Pending,
                 _ => return Err(FlektorError::execution_result_decode_failed()),
             };
             let skip_reason = occurrence
                 .skip_reason
                 .map(|reason| {
-                    let code = match reason.code {
-                        1 => ScheduleOccurrenceSkipCode::Overlap,
-                        2 => ScheduleOccurrenceSkipCode::Buffered,
-                        3 => ScheduleOccurrenceSkipCode::CatchupWindowExpired,
-                        4 => ScheduleOccurrenceSkipCode::AlreadySucceeded,
-                        5 => ScheduleOccurrenceSkipCode::SkippedByAdmission,
-                        6 => ScheduleOccurrenceSkipCode::TargetDisabled,
+                    let code = match reason.code.known()? {
+                        pb::ScheduleOccurrenceSkipCode::Overlap => {
+                            ScheduleOccurrenceSkipCode::Overlap
+                        }
+                        pb::ScheduleOccurrenceSkipCode::Buffered => {
+                            ScheduleOccurrenceSkipCode::Buffered
+                        }
+                        pb::ScheduleOccurrenceSkipCode::CatchupWindowExpired => {
+                            ScheduleOccurrenceSkipCode::CatchupWindowExpired
+                        }
+                        pb::ScheduleOccurrenceSkipCode::AlreadySucceeded => {
+                            ScheduleOccurrenceSkipCode::AlreadySucceeded
+                        }
+                        pb::ScheduleOccurrenceSkipCode::SkippedByAdmission => {
+                            ScheduleOccurrenceSkipCode::SkippedByAdmission
+                        }
+                        pb::ScheduleOccurrenceSkipCode::TargetDisabled => {
+                            ScheduleOccurrenceSkipCode::TargetDisabled
+                        }
                         _ => return Err(FlektorError::execution_result_decode_failed()),
                     };
                     Ok(ScheduleOccurrenceSkipReason {
@@ -580,4 +641,72 @@ fn decode_occurrences_receipt(value: Value) -> Result<ScheduleOccurrencesReceipt
         occurrences,
         duplicate: wire.duplicate,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{
+        ScheduleOccurrenceOutcome, ScheduleOccurrenceSkipCode, ScheduleStatus,
+        decode_occurrences_receipt, decode_schedule_record, decode_write_receipt,
+    };
+
+    #[test]
+    fn schedule_responses_decode_the_protobuf_json_of_a_host() {
+        // Arrange
+        let record = json!({
+            "scheduleId": "report", "workflowId": "report", "target": {"version": "1.0.0"},
+            "specJson": "e30=", "revision": "2", "status": "SCHEDULE_STATUS_PAUSED"
+        });
+        let write = json!({
+            "scheduleId": "report", "revision": "3", "status": "SCHEDULE_STATUS_ACTIVE",
+            "duplicate": false
+        });
+        let occurrences = json!({
+            "scheduleId": "report", "commandId": "trigger", "duplicate": false,
+            "occurrences": [{
+                "occurrenceAt": "2026-12-24T00:00:00Z",
+                "outcome": "SCHEDULE_OCCURRENCE_OUTCOME_SKIPPED",
+                "skipReason": {"code": "SCHEDULE_OCCURRENCE_SKIP_CODE_TARGET_DISABLED"}
+            }]
+        });
+
+        // Act
+        let record = decode_schedule_record(record).expect("schedule record");
+        let write = decode_write_receipt(write).expect("write receipt");
+        let occurrences = decode_occurrences_receipt(occurrences).expect("occurrences receipt");
+
+        // Assert
+        assert_eq!(
+            (record.revision, record.status),
+            (2, ScheduleStatus::Paused)
+        );
+        assert_eq!((write.revision, write.status), (3, ScheduleStatus::Active));
+        assert_eq!(
+            occurrences.occurrences[0].outcome,
+            ScheduleOccurrenceOutcome::Skipped
+        );
+        assert_eq!(
+            occurrences.occurrences[0]
+                .skip_reason
+                .as_ref()
+                .map(|reason| &reason.code),
+            Some(&ScheduleOccurrenceSkipCode::TargetDisabled)
+        );
+    }
+
+    #[test]
+    fn an_unknown_schedule_status_is_a_decoding_error() {
+        // Arrange
+        let receipt = |status| json!({"scheduleId": "report", "revision": 1, "status": status, "duplicate": false});
+
+        // Act
+        let unspecified = decode_write_receipt(receipt(json!(0)));
+        let unknown = decode_write_receipt(receipt(json!("SCHEDULE_STATUS_ARCHIVED")));
+
+        // Assert
+        assert!(unspecified.is_err());
+        assert!(unknown.is_err());
+    }
 }

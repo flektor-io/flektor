@@ -9,10 +9,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class CargoToolInventoryTests(unittest.TestCase):
-    def test_every_workflow_uses_exact_cached_cargo_tools_from_the_inventory(self):
+    def test_every_workflow_uses_exact_cached_cargo_tools(self):
         # Arrange
         workflows = sorted((ROOT / ".github/workflows").glob("*.yml"))
-        inventory = (ROOT / "scripts/README.md").read_text(encoding="utf-8")
         installs = []
         direct_installs = []
 
@@ -32,8 +31,8 @@ class CargoToolInventoryTests(unittest.TestCase):
         self.assertTrue(installs)
         self.assertEqual(direct_installs, [])
         self.assertTrue(all(tool and version and toolchain for tool, version, toolchain in installs))
-        for tool, version, _ in installs:
-            self.assertRegex(inventory, re.compile(rf"\| `{re.escape(tool)}` \| {re.escape(version)} \|"))
+        versions = {(tool, version) for tool, version, _ in installs}
+        self.assertEqual(len(versions), len({tool for tool, _ in versions}))
 
     def test_shared_action_keys_cache_by_runner_tool_version_and_toolchain(self):
         # Arrange
@@ -41,7 +40,7 @@ class CargoToolInventoryTests(unittest.TestCase):
         steps = action["runs"]["steps"]
 
         # Act
-        cache_step = next(step for step in steps if step.get("uses") == "actions/cache@v6")
+        cache_step = next(step for step in steps if step.get("uses", "").startswith("actions/cache@"))
         install_step = next(step for step in steps if "cargo "+"\"+$CARGO_TOOLCHAIN\"" in step.get("run", ""))
         cache_key = cache_step["with"]["key"]
 

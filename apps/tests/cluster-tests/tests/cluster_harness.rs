@@ -1,6 +1,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 #![recursion_limit = "256"]
 
+use flektor_hosting_testkit::FixturePort;
 use sqlx::postgres::PgPoolOptions as PostgresPgPoolOptions;
 use std::borrow::Cow as BorrowCow;
 use std::collections::BTreeSet;
@@ -15,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command as ProcessCommand, Stdio};
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicU64, Ordering},
 };
 use std::thread::available_parallelism as ThreadAvailableParallelism;
 use std::time::{Duration, Instant};
@@ -35,7 +36,7 @@ use flektor_contracts::ports::{
 };
 use flektor_control_redis::{RedisControlPlane, RedisFlowControlStore, RedisOptions};
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use serde_json::{Value, json};
@@ -43,7 +44,7 @@ use testcontainers_modules::{
     postgres::Postgres,
     redis::Redis,
     testcontainers::{
-        ContainerAsync, Image, ImageExt,
+        ContainerAsync, ContainerRequest, Image, ImageExt,
         core::{ContainerPort, ContainerState, ExecCommand, WaitFor},
         runners::AsyncRunner,
     },
@@ -78,6 +79,8 @@ struct FixtureEffectLedger {
     effects: AtomicU64,
     keys: Mutex<BTreeSet<String>>,
     attempts_changed: Notify,
+    hold_first_acknowledgement: AtomicBool,
+    release_first_acknowledgement: Notify,
 }
 
 impl FixtureEffectLedger {
@@ -167,9 +170,12 @@ impl FixtureEffectDestination {
                         "fixture/non-deduplicating" => (non_deduplicating_ledger, false),
                         _ => return,
                     };
-                    let lose_first_acknowledgement =
-                        ledger.apply(effect_key.to_owned(), deduplicates);
-                    if !lose_first_acknowledgement {
+                    let hold_first = ledger.hold_first_acknowledgement.load(Ordering::Acquire);
+                    let first_attempt = ledger.apply(effect_key.to_owned(), deduplicates);
+                    if first_attempt && hold_first {
+                        ledger.release_first_acknowledgement.notified().await;
+                    }
+                    if !first_attempt || hold_first {
                         let _ = stream.write_all(b"ACK\n").await;
                     }
                 });
@@ -191,6 +197,19 @@ impl FixtureEffectDestination {
         }
     }
 
+    /// Applies the first effect and keeps its acknowledgement until the test releases it.
+    fn hold_first_acknowledgement(&self) {
+        self.deduplicating
+            .hold_first_acknowledgement
+            .store(true, Ordering::Release);
+    }
+
+    fn release_first_acknowledgement(&self) {
+        self.deduplicating
+            .release_first_acknowledgement
+            .notify_one();
+    }
+
     async fn wait_for_attempts(&self, deduplicates: bool, minimum: u64) {
         if deduplicates {
             self.deduplicating.wait_for_attempts(minimum).await;
@@ -205,6 +224,9 @@ impl Drop for FixtureEffectDestination {
         self.task.abort();
     }
 }
+
+/// Kafka reassigns the partition of an unreachable consumer only after its 45-second session timeout.
+const KAFKA_FAILOVER_TIMEOUT: Duration = Duration::from_secs(70);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ProxyMode {
@@ -357,6 +379,15 @@ impl ClusterKafka {
             host_listener_addresses,
             exposed_ports,
         }
+    }
+
+    fn request(self) -> Result<ContainerRequest<Self>, String> {
+        let ports = self.exposed_ports.clone();
+        ports
+            .into_iter()
+            .try_fold(ContainerRequest::from(self), |request, port| {
+                Ok(request.with_mapped_port(ClusterHarness::free_port()?, port))
+            })
     }
 }
 
@@ -598,17 +629,25 @@ pub struct ClusterHarness {
 }
 
 impl ClusterHarness {
+    fn free_port() -> Result<u16, String> {
+        FixturePort::free()
+            .map(FixturePort::number)
+            .map_err(|_| "fixture host port could not be reserved".to_owned())
+    }
+
     pub async fn start(host_count: usize) -> Result<Self, String> {
         if host_count == 0 {
             return Err("cluster harness requires at least one Host".into());
         }
         let effect_destination = FixtureEffectDestination::start().await?;
         let postgres = Postgres::default()
+            .with_mapped_port(Self::free_port()?, ContainerPort::Tcp(5432))
             .start()
             .await
             .map_err(|_| "PostgreSQL fixture could not start".to_owned())?;
         let redis = Redis::default()
             .with_tag("7.4")
+            .with_mapped_port(Self::free_port()?, ContainerPort::Tcp(6379))
             .start()
             .await
             .map_err(|_| "Redis fixture could not start".to_owned())?;
@@ -646,6 +685,7 @@ impl ClusterHarness {
             );
         }
         let kafka = ClusterKafka::new(kafka_proxies.iter().map(FaultProxy::address).collect())
+            .request()?
             .start()
             .await
             .map_err(|_| "Kafka fixture could not start".to_owned())?;
@@ -725,8 +765,8 @@ impl ClusterHarness {
         let storage = PostgresStorage::connect(options, &secrets)
             .await
             .map_err(|_| "PostgreSQL fixture connection failed".to_owned())?;
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
+        storage
+            .migrate_schema()
             .await
             .map_err(|_| "PostgreSQL fixture migrations failed".to_owned())?;
         Ok(storage.pool().clone())
@@ -1066,7 +1106,7 @@ impl ClusterHarness {
 
     async fn wait_for_execution_id(&self, reader: usize, execution_id: &str) -> Value {
         let mut last_status = Value::Null;
-        let completed = timeout(Duration::from_secs(30), async {
+        let completed = timeout(KAFKA_FAILOVER_TIMEOUT, async {
             loop {
                 let status = self
                     .execution_status_by_id(reader, execution_id)
@@ -1179,6 +1219,51 @@ impl ClusterHarness {
                 "delayed workflow did not persist a pending wakeup within 30 seconds; execution status={execution_status:?}, schedules={schedules:?}"
             );
         }
+    }
+
+    /// Starts one publication that only Host A can run, and returns when its effect is applied and its
+    /// acknowledgement is still pending. Host B can take work again afterwards.
+    async fn hold_effect_on_host_a(&self) -> String {
+        self.effect_destination.hold_first_acknowledgement();
+        self.partition(1, Dependency::Kafka, ProxyMode::Drop);
+        let started = self
+            .start_effect_work(0, true)
+            .await
+            .expect("start the publication");
+        assert_eq!(started["started"], true);
+        self.effect_destination.wait_for_attempts(true, 1).await;
+        self.partition(1, Dependency::Kafka, ProxyMode::Pass);
+        assert_eq!(self.effect_counts(true), (1, 1));
+        format!(
+            "{}-effect-deduplicating",
+            self.hosts[0].process.environment.owner_id
+        )
+    }
+
+    async fn wait_for_effect_reclaim(&self, execution_id: &str) -> Instant {
+        timeout(Duration::from_secs(180), async {
+            while self.effect_counts(true).0 < 2 {
+                TimeSleep(Duration::from_millis(10)).await;
+            }
+            Instant::now()
+        })
+        .await
+        .unwrap_or_else(|_| panic!("Host B did not repeat the effect: {execution_id}"))
+    }
+
+    async fn wait_for_execution_terminal_on_host_b(&self, execution_id: &str) -> Value {
+        timeout(Duration::from_secs(60), async {
+            loop {
+                if let Ok(status) = self.execution_status_by_id(1, execution_id).await
+                    && status["terminal"] == true
+                {
+                    return status;
+                }
+                TimeSleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("Host B did not finish the execution: {execution_id}"))
     }
 
     async fn wait_for_execution_terminal_on_any_host(&self, execution_id: &str) -> Value {
@@ -1555,7 +1640,7 @@ async fn kafka_partition_recovers_confirmed_outbox_work_on_the_other_host() {
         .start_work(0)
         .await
         .expect("commit work to the PostgreSQL outbox");
-    let completed_result = timeout(Duration::from_secs(20), async {
+    let completed_result = timeout(KAFKA_FAILOVER_TIMEOUT, async {
         loop {
             let status = harness
                 .execution_status_for(1, 0)
@@ -1777,7 +1862,7 @@ async fn draining_host_a_transfers_its_durable_timer_to_host_b() {
     .await
     .expect("advance the durable timer after Host A has stopped");
     assert_eq!(due_timer.rows_affected(), 1);
-    let completed = timeout(Duration::from_secs(70), async {
+    let completed = timeout(KAFKA_FAILOVER_TIMEOUT, async {
         loop {
             let status = harness
                 .execution_status_by_id(1, &execution_id)
@@ -1932,6 +2017,75 @@ async fn external_redelivery_reuses_effect_identity_but_needs_destination_dedupl
     assert_eq!(non_deduplicating_completed["terminal"], true);
     assert!(non_deduplicating_counts.0 >= 2);
     assert_eq!(non_deduplicating_counts.1, non_deduplicating_counts.0);
+    harness.shutdown().await;
+}
+
+#[tokio::test]
+async fn host_b_finishes_an_effect_that_host_a_applied_before_it_died() {
+    // Arrange
+    let mut harness = ClusterHarness::start(2)
+        .await
+        .expect("start fixture services and Host processes");
+    let execution_id = harness.hold_effect_on_host_a().await;
+
+    // Act
+    let died_at = Instant::now();
+    harness.kill(0).await;
+    let reclaim = harness.wait_for_effect_reclaim(&execution_id).await;
+    let completed = harness
+        .wait_for_execution_terminal_on_host_b(&execution_id)
+        .await;
+    let recovered_after = died_at.elapsed();
+    let (attempts, applied) = harness.effect_counts(true);
+
+    // Assert
+    eprintln!(
+        "Host death after the effect: second attempt after {} ms, terminal after {} ms",
+        reclaim.duration_since(died_at).as_millis(),
+        recovered_after.as_millis()
+    );
+    assert_eq!(completed["status"], "Succeeded", "{completed}");
+    assert_eq!((attempts, applied), (2, 1));
+    harness.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_late_acknowledgement_cannot_advance_work_that_host_b_took_over() {
+    // Arrange
+    let harness = ClusterHarness::start(2)
+        .await
+        .expect("start fixture services and Host processes");
+    let execution_id = harness.hold_effect_on_host_a().await;
+
+    // Act
+    // Without PostgreSQL alone, Host A stays in the consumer group and can keep the job's partition.
+    let isolated_at = Instant::now();
+    harness.partition(0, Dependency::Postgres, ProxyMode::Drop);
+    harness.partition(0, Dependency::Kafka, ProxyMode::Drop);
+    let reclaim = harness.wait_for_effect_reclaim(&execution_id).await;
+    let completed = harness
+        .wait_for_execution_terminal_on_host_b(&execution_id)
+        .await;
+    let recovered_after = isolated_at.elapsed();
+    let events_after_takeover = harness.event_count_for(&execution_id).await;
+    harness.partition(0, Dependency::Postgres, ProxyMode::Pass);
+    harness.partition(0, Dependency::Kafka, ProxyMode::Pass);
+    harness.effect_destination.release_first_acknowledgement();
+    let rejoined = harness.wait_for_ready(0).await;
+    TimeSleep(Duration::from_secs(2)).await;
+    let events_after_late_acknowledgement = harness.event_count_for(&execution_id).await;
+    let (attempts, applied) = harness.effect_counts(true);
+
+    // Assert
+    eprintln!(
+        "isolated Host: second attempt after {} ms, terminal after {} ms",
+        reclaim.duration_since(isolated_at).as_millis(),
+        recovered_after.as_millis()
+    );
+    assert_eq!(completed["status"], "Succeeded", "{completed}");
+    assert_eq!(rejoined["ready"], true);
+    assert_eq!(events_after_late_acknowledgement, events_after_takeover);
+    assert_eq!((attempts, applied), (2, 1));
     harness.shutdown().await;
 }
 

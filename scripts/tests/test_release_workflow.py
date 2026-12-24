@@ -11,7 +11,7 @@ import yaml
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DOWNLOAD_ARTIFACT_REF = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
-UPLOAD_ARTIFACT_REF = "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
+UPLOAD_ARTIFACT_REF = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
 PLUGIN_BUILD_SPEC = importlib.util.spec_from_file_location(
     "flektor_build_plugin_sidecars",
     Path(__file__).resolve().parents[1] / "release/build_plugin_sidecars.py",
@@ -176,6 +176,12 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(
             first_release_products,
             {
+                "flektor-sdk",
+                "flektor-plugin-sdk",
+                "flektor-contracts",
+                "flektor-core",
+                "flektor-runtime",
+                "flektor-host",
                 "@flektor-io/sdk",
                 "@flektor-io/runtime-darwin-arm64",
                 "@flektor-io/runtime-linux-arm64-gnu",
@@ -186,7 +192,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
             },
         )
 
-    def test_first_publication_stages_rust_but_defers_crates_io_publication(self) -> None:
+    def test_first_publication_stages_rust_and_leaves_the_crate_upload_to_the_owner(self) -> None:
         # Arrange
         workflow = yaml.safe_load(
             (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
@@ -211,6 +217,9 @@ class ReleaseWorkflowTests(unittest.TestCase):
             self.assertIn(package_name, sbom_source)
         self.assertIn("sdk/typescript/packages/sdk && npm pack", validate_script)
         self.assertNotIn("packages/kernel && npm pack", validate_script)
+        self.assertIn("check_first_release_scope.py --published-cargo", verify_script)
+        self.assertIn('done < "$RUNNER_TEMP/public-cargo.tsv"', verify_script)
+        self.assertIn("check_first_release_scope.py --stage-cargo", validate_script)
         self.assertNotIn("publish-rust", workflow["jobs"])
         self.assertNotIn("rust-sdk-installed-smokes", workflow["jobs"])
         self.assertNotIn("publish_crate_artifact.py", npm_script)
@@ -347,16 +356,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertLess(stage_index, check_index)
         self.assertIn("CARGO_TARGET_DIR", staging)
         self.assertIn("cargo +1.100.1 package", staging)
-        for package in (
-            "flektor-plugin-sdk",
-            "flektor-contracts",
-            "flektor-core",
-            "flektor-runtime",
-            "flektor-host",
-            "flektor-sdk",
-        ):
-            with self.subTest(package=package):
-                self.assertIn(package, staging)
+        self.assertIn("check_first_release_scope.py --stage-cargo", staging)
+        self.assertNotIn("tomllib.load", staging)
         self.assertNotIn("flektor-assemble", staging)
         self.assertIn("npm pack", staging)
 
@@ -585,7 +586,9 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("bun ", npm_script)
         self.assertNotIn("run build", npm_script)
         self.assertIn("npm publish \"$GITHUB_WORKSPACE/target/release-artifacts/typescript/", npm_script)
-        self.assertIn("packages/sdk/package.json", npm_script)
+        self.assertIn("--access public --tag candidate", npm_script)
+        self.assertNotIn("dist-tag", npm_script)
+        self.assertIn("release_state.py npm-plan", npm_script)
         self.assertNotIn("packages/kernel/package.json", npm_script)
 
     def test_existing_runtime_assets_are_preflighted_before_publication(self) -> None:
@@ -652,12 +655,12 @@ class ReleaseWorkflowTests(unittest.TestCase):
         released_native_targets = sum(target.get("release", True) for target in support["targets"])
         matrix_count = (
             released_native_targets
-            + len(support["targets"])
+            + released_native_targets
             + released_native_targets
             + len(catalog["targets"])
         )
         estimated_validation_jobs = len(jobs) - 4 + matrix_count
-        self.assertEqual(estimated_validation_jobs, 44)
+        self.assertEqual(estimated_validation_jobs, 42)
         self.assertNotIn("for profile in support[\"profiles\"]", "\n".join(step.get("run", "") for step in jobs["prepare-native-matrix"]["steps"]))
 
         smoke_job = jobs["native-sdk-smokes"]
@@ -668,6 +671,18 @@ class ReleaseWorkflowTests(unittest.TestCase):
         )
         self.assertIn("for profile in runtime service testing", smoke_scripts)
         self.assertNotIn("profile: ${{ matrix.profile }}", json.dumps(smoke_job))
+
+    def test_linux_provider_tests_receive_delegated_cgroups(self) -> None:
+        # Arrange
+        workflow = (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+
+        # Act
+        delegation = workflow.find("uses: ./.github/actions/delegate-cgroups")
+        providers = workflow.find("Test, build, and stage every provider for the target")
+
+        # Assert
+        self.assertNotEqual(delegation, -1)
+        self.assertLess(delegation, providers)
 
     def test_plugin_build_plan_preserves_provider_features_and_runner_checks(self) -> None:
         catalog = json.loads((REPOSITORY_ROOT / "plugins/manager/publication-catalog.json").read_text(encoding="utf-8"))
@@ -683,6 +698,41 @@ class ReleaseWorkflowTests(unittest.TestCase):
         ])
         self.assertTrue(all("x86_64-unknown-linux-gnu" in command for command in sql_commands))
         self.assertEqual(len(sql_commands), 2)
+
+    def test_privileged_provider_tests_run_apart_from_the_release_binaries(self) -> None:
+        # Arrange
+        catalog = json.loads((REPOSITORY_ROOT / "plugins/manager/publication-catalog.json").read_text(encoding="utf-8"))
+        packages = PLUGIN_BUILD.packages_for_target(catalog, "x86_64-unknown-linux-musl")
+
+        # Act
+        privileged = PLUGIN_BUILD.privileged_test_commands(packages)
+        unprivileged = [
+            command for package in packages for command in PLUGIN_BUILD.unprivileged_commands(package)
+        ]
+
+        # Assert
+        self.assertEqual([command[command.index("--package") + 1] for command in privileged],
+                         ["flektor-connector-shell-provider"])
+        self.assertTrue(all(command[2] == "test" for command in privileged))
+        self.assertFalse([command for command in unprivileged if command in privileged])
+        self.assertEqual(
+            len(unprivileged) + len(privileged),
+            sum(len(PLUGIN_BUILD.cargo_commands(package)) for package in packages),
+        )
+
+    def test_only_the_cgroup_test_container_is_privileged(self) -> None:
+        for script in ("build_plugin_sidecars_docker.sh", "build_plugin_sidecars_alpine.sh"):
+            with self.subTest(script=script):
+                # Arrange
+                text = (REPOSITORY_ROOT / "scripts/release" / script).read_text(encoding="utf-8")
+
+                # Act
+                privileged = [line.strip() for line in text.splitlines() if "--privileged " in line]
+
+                # Assert
+                self.assertEqual(privileged, ["run_builder --only-privileged-tests --privileged --cgroupns=private"])
+                self.assertIn("run_builder --without-privileged-tests\n", text)
+                self.assertIn("delegate_container_cgroups.sh", text)
 
     def test_manual_linux_connector_builders_pin_gnu_and_musl_inputs(self) -> None:
         gnu_builder = (REPOSITORY_ROOT / "scripts/release/build_plugin_sidecars_docker.sh").read_text(
@@ -700,6 +750,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn('manylinux_2_28_aarch64', gnu_builder)
         self.assertIn('default-toolchain 1.100.1', gnu_builder)
         self.assertIn('libprotoc 33.0', gnu_builder)
+        # The image's system python3 is 3.6; the sidecar builder needs a newer one.
+        self.assertIn('python3.12 scripts/release/build_plugin_sidecars.py', gnu_builder)
         self.assertIn('x86_64-unknown-linux-musl', musl_builder)
         self.assertIn('aarch64-unknown-linux-musl', musl_builder)
         self.assertIn('rust:1.100.1-alpine', musl_builder)
@@ -733,7 +785,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         npm_script = "\n".join(
             step.get("run", "") for step in jobs["publish-npm"]["steps"]
         )
-        self.assertIn("packages/sdk/package.json", npm_script)
+        self.assertIn("release_state.py npm-plan", npm_script)
         self.assertNotIn("packages/kernel/package.json", npm_script)
         runtime_script = "\n".join(
             step.get("run", "") for step in jobs["publish-native-runtimes"]["steps"]
@@ -764,8 +816,6 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("curl --fail", runtime_script)
         self.assertIn('cmp --silent "$asset" "$download_dir/$name"', runtime_script)
         self.assertIn('cmp --silent "$downloaded" "target/release-artifacts/native/$asset"', runtime_script)
-        self.assertIn("publish-npm", jobs["sign-release-artifacts"]["needs"])
-        self.assertIn("publish-npm", jobs["publish-release-assets"]["needs"])
         self.assertIn("sign_release_artifacts.py verify", "\n".join(
             step.get("run", "") for step in jobs["finalize-release"]["steps"]
         ))
@@ -816,7 +866,6 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("draft=false", runtime_script)
         self.assertIn("publish-release-assets", jobs["publish-plugins"]["needs"])
         self.assertIn("release_candidate_digests.py verify", "\n".join(step.get("run", "") for step in jobs["publish-plugins"]["steps"]))
-        self.assertIn("publish-npm", jobs["sign-release-artifacts"]["needs"])
         self.assertIn("verify-published-artifacts", finalize["needs"])
         self.assertIn("sign_release_artifacts.py verify", finalize_script)
         self.assertNotIn("--method PATCH", finalize_script)
@@ -824,6 +873,40 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("verify-published-artifacts", jobs["deploy-plugin-registry"]["needs"])
         self.assertIn("deploy-plugin-registry", finalize["needs"])
         self.assertEqual(jobs["sign-release-artifacts"]["environment"], "release-signing")
+
+    def test_consumer_installs_keep_the_native_parts_of_dependencies(self) -> None:
+        # Koffi delivers its native library as an optional package of its own.
+        for path in (
+            ".github/workflows/release.yml",
+            "docs/releasing/0.1.0-manual-runbook.md",
+            "examples/deployment/typescript-service/Dockerfile",
+        ):
+            with self.subTest(path):
+                text = (REPOSITORY_ROOT / path).read_text(encoding="utf-8")
+                self.assertIn("npm install", text)
+                self.assertNotIn("--omit=optional", text)
+
+    def test_nothing_is_public_before_the_signed_set_is_complete(self) -> None:
+        jobs = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )["jobs"]
+
+        def before(name: str) -> set[str]:
+            needs = jobs[name].get("needs", [])
+            needs = [needs] if isinstance(needs, str) else needs
+            return set(needs).union(*(before(need) for need in needs))
+
+        self.assertIn("publish-release-assets", before("publish-native-runtimes"))
+        self.assertIn("sign-release-artifacts", before("publish-release-assets"))
+        for name in ("publish-npm", "publish-plugins"):
+            self.assertIn("publish-native-runtimes", before(name))
+        self.assertLessEqual(
+            {"publish-npm", "publish-plugins", "verify-published-artifacts"}, before("deploy-plugin-registry")
+        )
+        for name in before("publish-native-runtimes"):
+            script = "\n".join(step.get("run", "") for step in jobs[name].get("steps", []))
+            self.assertNotIn("-F draft=false", script)
+            self.assertNotIn("npm publish", script)
 
     def test_release_deploys_the_validated_api_site_with_the_signed_registry(self) -> None:
         workflow = yaml.safe_load(
@@ -860,7 +943,10 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotIn("ref: gh-pages", plugin_script + deploy_script)
         self.assertNotIn("git archive HEAD", deploy_script)
         self.assertEqual(api_download["with"]["run-id"], "${{ inputs.validation_run_id }}")
-        self.assertEqual(api_download["with"]["path"], "target/site")
+        self.assertEqual(api_download["with"]["path"], "target/site-docs")
+        self.assertIn("fetch_plugin_registry.py", deploy_script)
+        self.assertIn("compose_pages_site.py", deploy_script)
+        self.assertEqual(jobs["deploy-plugin-registry"]["concurrency"]["group"], "github-pages")
         self.assertIn("signed-plugin-registry-${{ env.RELEASE_TAG }}", deploy_job)
         self.assertIn("actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9", "\n".join(
             step.get("uses", "") for step in deploy_steps
@@ -930,12 +1016,11 @@ class ReleaseWorkflowTests(unittest.TestCase):
             if job.get("permissions", {}).get("contents") == "write":
                 self.assertEqual(job.get("environment"), "release-publication", job_name)
 
-    def test_manual_first_release_runbook_publishes_only_the_declared_npm_packages(self) -> None:
+    def test_manual_first_release_runbook_publishes_the_declared_packages(self) -> None:
         runbook = (REPOSITORY_ROOT / "docs/releasing/0.1.0-manual-runbook.md").read_text(
             encoding="utf-8"
         )
-        self.assertNotIn("publish_crate_artifact.py", runbook)
-        self.assertIn("Cargo publication is deferred", runbook)
+        self.assertIn("publish_crate_artifact.py", runbook)
         self.assertIn("@flektor-io/runtime-darwin-arm64", runbook)
         self.assertIn("@flektor-io/runtime-linux-x64-gnu", runbook)
         self.assertIn("@flektor-io/runtime-win32-x64-msvc", runbook)

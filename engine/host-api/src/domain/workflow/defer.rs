@@ -212,7 +212,7 @@ pub fn terminal_context(view: &ExecutionView) -> Value {
         .ok()
         .flatten()
         .map(|terminal| Value::Object(terminal.payload))
-        .unwrap_or_else(|| Value::Object(view.variables.clone()));
+        .unwrap_or_else(|| Value::Object((*view.variables).clone()));
     json!({
         "execution": {
             "id": view.execution.execution_id,

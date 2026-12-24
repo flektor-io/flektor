@@ -1,10 +1,11 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::slice::from_ref as SliceFromRef;
 
-use crate::domain::error::FailureBehavior;
+use crate::domain::context::ExecutionRef;
+use crate::domain::error::{CoreError, FailureBehavior};
 use crate::domain::state::{NodeState, TimelineEntry};
 use crate::domain::utils::{Component, redact_text};
 use crate::domain::workflow::EventKind;
@@ -43,6 +44,38 @@ pub struct Incident {
 }
 
 impl Incident {
+    /// Validates the incidents of one execution, including that their keys and ids are unique.
+    pub(crate) fn validate_all(
+        incidents: &[Self],
+        execution: &ExecutionRef,
+    ) -> Result<(), CoreError> {
+        let mut keys = BTreeSet::new();
+        let mut ids = BTreeSet::new();
+        for incident in incidents {
+            incident
+                .validate()
+                .map_err(|error| CoreError::InvalidCommand {
+                    reason: error.into(),
+                })?;
+            if incident.execution_id.as_str() != execution.execution_id.as_ref() {
+                return Err(CoreError::InvalidCommand {
+                    reason: "incident execution_id does not match the snapshot".into(),
+                });
+            }
+            if !keys.insert(incident.key()) {
+                return Err(CoreError::InvalidCommand {
+                    reason: "duplicate incident key in the snapshot".into(),
+                });
+            }
+            if !ids.insert(incident.incident_id) {
+                return Err(CoreError::InvalidCommand {
+                    reason: "duplicate incident id in the snapshot".into(),
+                });
+            }
+        }
+        Ok(())
+    }
+
     #[expect(
         clippy::unwrap_used,
         reason = "SHA-256 always provides at least eight bytes for the fixed-width incident identifier."
@@ -372,7 +405,7 @@ mod tests {
         };
         assert!(!is_incident_candidate(&TimelineEntry {
             kind: EventKind::NodeFinished,
-            cause: Some(cause.clone()),
+            cause: Some(cause),
             ..TimelineEntry::default()
         }));
         assert!(!is_incident_candidate(&TimelineEntry {

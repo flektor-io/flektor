@@ -5,8 +5,8 @@ use crate::contracts::ports::{
     DurableActivationConnectorKey, DurableScheduleDispatchPort, EgressPolicyControlPort,
     ExecutionStore, ExecutionVisibilityQueryConnectorKey, ExecutionVisibilityQueryPort,
     HostAdminCommandsPort, HostAdminStoreConnectorKey, HostAdminStorePort, QuarantineReprocessPort,
-    RequestIdentityVerifier, RevocationList, ScheduleStorePort, ScopeGrant, VerifiedIdentity,
-    WorkerSessionRevocationPort,
+    RequestIdentityVerifier, RevocationList, ScheduleStoreConnectorKey, ScheduleStorePort,
+    ScopeGrant, TerminalWakeId, VerifiedIdentity, WorkerSessionRevocationPort,
 };
 use crate::core_runtime::execution::ShutdownOutcome;
 #[cfg(any(test, feature = "testing"))]
@@ -83,12 +83,14 @@ mod scope_credentials;
 mod start_admission;
 mod terminal_cleanup;
 mod terminal_retention;
+mod terminal_wakeups;
 mod visibility_rate_limit;
 
 pub use result_reservations::ResultReservationWindow;
 pub use scope_credentials::ScopedControlCredential;
 mod terminal_monitor;
 mod visibility;
+mod workflow_results;
 
 use message_admission::MessageAdmission;
 use promise_admission::PromiseCallbackRateLimiter;
@@ -96,7 +98,9 @@ use result_reservations::{ReservationStart, ResultReservations};
 use start_admission::{StatelessStartAdmission, StatelessStartLease};
 use terminal_monitor::TerminalResultMonitor;
 use terminal_retention::TerminalRetention;
+use terminal_wakeups::TerminalWakeups;
 use visibility_rate_limit::VisibilityQueryRateLimiter;
+use workflow_results::WorkflowResults;
 
 const TERMINAL_RESULT_POLL_INTERVAL: Duration = Duration::from_millis(10);
 const TERMINAL_PURGE_RETRY_INITIAL: Duration = Duration::from_millis(50);
@@ -325,8 +329,10 @@ pub struct EmbeddedControlHost {
     disable_failed_attempt_input_capture: bool,
     retain_in_memory_execution_history: AtomicBool,
     result_reservations: Arc<ResultReservations>,
+    workflow_results: Arc<WorkflowResults>,
     terminal_notifications: Arc<TerminalNotifications>,
     terminal_signals_enabled: bool,
+    terminal_wakeups: Arc<TerminalWakeups>,
     node_test_sessions: Arc<Mutex<BTreeMap<ResultSessionKey, Arc<NodeTestSession>>>>,
     pending_ephemeral_purges: Arc<Mutex<BTreeSet<ResultSessionKey>>>,
     failed_ephemeral_purges: Arc<Mutex<BTreeSet<ResultSessionKey>>>,
@@ -776,6 +782,7 @@ impl EmbeddedControlHost {
             Err(_) => (true, false),
         };
         self.result_reservations.clear();
+        self.workflow_results.close();
         let pending_cleanup = !self.pending_ephemeral_purges.lock().await.is_empty();
         ShutdownPreparation {
             deadline_at,
@@ -918,7 +925,7 @@ impl EmbeddedControlHost {
         Arc::get_mut(&mut host)
             .expect("new host must be uniquely owned")
             .node_test_source = Some(Arc::new(source));
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 
@@ -971,13 +978,13 @@ impl EmbeddedControlHost {
             options,
             host_profile,
         )?;
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 
     fn from_runtime_with_profile_unstarted(
         token: String,
-        mut runtime: FlektorRuntime,
+        runtime: FlektorRuntime,
         worker_broker: Option<Arc<WorkerActivationBroker>>,
         options: EmbeddedControlOptions,
         host_profile: Option<(String, u32)>,
@@ -1017,6 +1024,11 @@ impl EmbeddedControlHost {
             .ports()
             .connector::<HostAdminStoreConnectorKey>()
             .ok();
+        let schedule_store = runtime
+            .host()
+            .ports()
+            .connector::<ScheduleStoreConnectorKey>()
+            .ok();
         let worker_broker = worker_broker
             .or_else(|| {
                 runtime
@@ -1031,7 +1043,7 @@ impl EmbeddedControlHost {
             runtime: Arc::new(RwLock::new(runtime)),
             #[cfg(test)]
             runtime_read_gate: None,
-            token: ConstantTimeToken::new(token.clone()),
+            token: ConstantTimeToken::new(token),
             scope_credentials: Arc::new(StdRwLock::new(Arc::from([]))),
             worker_broker,
             receipts: Arc::new(Mutex::new(BTreeMap::new())),
@@ -1052,12 +1064,17 @@ impl EmbeddedControlHost {
             require_graph_admission: options.require_graph_admission,
             disable_failed_attempt_input_capture: options.disable_failed_attempt_input_capture,
             retain_in_memory_execution_history: AtomicBool::new(false),
+            workflow_results: Arc::new(WorkflowResults::new(
+                options.result_reservation.duration(),
+                usize::try_from(options.sessions.max_result_sessions).unwrap_or(usize::MAX),
+            )),
             result_reservations: Arc::new(ResultReservations::new(
                 options.result_reservation,
                 usize::try_from(options.sessions.max_result_sessions).unwrap_or(usize::MAX),
             )),
             terminal_notifications,
             terminal_signals_enabled,
+            terminal_wakeups: Arc::new(TerminalWakeups::default()),
             node_test_sessions: Arc::new(Mutex::new(BTreeMap::new())),
             pending_ephemeral_purges: Arc::new(Mutex::new(BTreeSet::new())),
             failed_ephemeral_purges: Arc::new(Mutex::new(BTreeSet::new())),
@@ -1079,8 +1096,10 @@ impl EmbeddedControlHost {
             control_identity_verifier: StdRwLock::new(None),
             visibility_identity_verifier: None,
             visibility_rate_limiter: VisibilityQueryRateLimiter::default(),
-            schedule_store: None,
-            schedule_dispatcher: None,
+            schedule_dispatcher: schedule_store
+                .as_ref()
+                .and_then(|store| store.dispatch_port()),
+            schedule_store,
             schedule_dispatch_task: StdMutex::new(None),
             schedule_identity_verifier: None,
             schedule_audit: None,
@@ -1099,6 +1118,28 @@ impl EmbeddedControlHost {
             EmbeddedControlOptions::default(),
             None,
         )
+    }
+
+    /// Starts the background work of the durable stores that this Host has.
+    fn start_background_dispatchers(host: &Arc<Self>) -> Result<(), String> {
+        Self::start_schedule_dispatcher(host)?;
+        Self::start_batch_recovery_dispatcher(host)
+    }
+
+    fn start_schedule_dispatcher(host: &Arc<Self>) -> Result<(), String> {
+        let Some(dispatcher) = host.schedule_dispatcher.clone() else {
+            return Ok(());
+        };
+        let task = schedules::ScheduleDispatcher::spawn(
+            dispatcher,
+            Arc::downgrade(host),
+            host.background_cancel.clone(),
+        )?;
+        *host
+            .schedule_dispatch_task
+            .lock()
+            .map_err(|_| "schedule dispatcher task lock is poisoned".to_owned())? = Some(task);
+        Ok(())
     }
 
     fn start_batch_recovery_dispatcher(host: &Arc<Self>) -> Result<(), String> {
@@ -1127,7 +1168,7 @@ impl EmbeddedControlHost {
         let host_ref = Arc::get_mut(&mut host)
             .ok_or_else(|| "new embedded host must be uniquely owned".to_owned())?;
         host_ref.archive_control = Some(archive_control);
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 
@@ -1143,7 +1184,7 @@ impl EmbeddedControlHost {
             .ok_or_else(|| "new embedded host must be uniquely owned".to_owned())?;
         host_ref.admin_identity_verifier = Some(identity_verifier);
         host_ref.admin_audit = Some(audit);
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 
@@ -1155,29 +1196,17 @@ impl EmbeddedControlHost {
         audit: Option<Arc<dyn AdminAuditPort>>,
     ) -> Result<Arc<Self>, String> {
         let mut host = Self::from_runtime_unstarted(token, runtime)?;
-        let dispatcher = store.dispatch_port();
         {
             let host_ref = Arc::get_mut(&mut host)
                 .ok_or_else(|| "new embedded host must be uniquely owned".to_owned())?;
+            host_ref.schedule_dispatcher = store.dispatch_port();
             host_ref.schedule_store = Some(store);
-            host_ref.schedule_dispatcher = dispatcher.clone();
             host_ref.schedule_identity_verifier = Some(Arc::clone(&identity_verifier));
             host_ref.schedule_audit = audit.as_ref().map(Arc::clone);
             host_ref.admin_identity_verifier = Some(identity_verifier);
             host_ref.admin_audit = audit;
         }
-        if let Some(dispatcher) = dispatcher {
-            let task = schedules::ScheduleDispatcher::spawn(
-                dispatcher,
-                Arc::downgrade(&host),
-                host.background_cancel.clone(),
-            )?;
-            *host
-                .schedule_dispatch_task
-                .lock()
-                .map_err(|_| "schedule dispatcher task lock is poisoned".to_owned())? = Some(task);
-        }
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 
@@ -1190,7 +1219,7 @@ impl EmbeddedControlHost {
         let host_ref = Arc::get_mut(&mut host)
             .ok_or_else(|| "new embedded host must be uniquely owned".to_owned())?;
         host_ref.visibility_query = Some(visibility_query);
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 
@@ -1203,7 +1232,7 @@ impl EmbeddedControlHost {
         let host_ref = Arc::get_mut(&mut host)
             .ok_or_else(|| "new embedded host must be uniquely owned".to_owned())?;
         host_ref.visibility_identity_verifier = Some(identity_verifier);
-        Self::start_batch_recovery_dispatcher(&host)?;
+        Self::start_background_dispatchers(&host)?;
         Ok(host)
     }
 
@@ -1518,6 +1547,18 @@ impl EmbeddedControlHost {
         }
         *current = Some(verifier);
         Ok(())
+    }
+
+    /// Verifies the bearer token of a client that has at least one scope grant.
+    #[doc(hidden)]
+    pub async fn verified_caller(&self, token: &str) -> Option<VerifiedIdentity> {
+        let context = ControlRequestContext {
+            authorization: Some(format!("Bearer {token}")),
+        };
+        let identity = self.verify_control_identity(&context).await.ok()?;
+        self.scope_grants_for_identity(&identity)
+            .is_some()
+            .then_some(identity)
     }
 
     #[doc(hidden)]
@@ -1836,7 +1877,7 @@ impl EmbeddedControlHost {
         version: &str,
         input: Value,
         start_options: StartOptions,
-    ) -> Result<CoreExecutionRef, ControlError> {
+    ) -> Result<RegisteredStart, ControlError> {
         self.ensure_registration(scope, workflow_id, version, Some(&start_options))
             .await?;
         let needs_serve = {
@@ -1902,12 +1943,24 @@ impl EmbeddedControlHost {
                 idempotency_key.to_owned(),
             );
         }
+        let hints = if self.in_memory {
+            None
+        } else {
+            self.control_receipt_store()
+                .await
+                .and_then(|store| store.terminal_wakeups())
+        };
         let monitor = TerminalResultMonitor {
             runtime: Arc::clone(&self.runtime),
             reservations: Arc::clone(&self.result_reservations),
+            workflow_results: Arc::clone(&self.workflow_results),
             terminal_signal: self.terminal_signals_enabled.then(|| {
                 self.terminal_notifications
                     .subscribe(&result_session_key(&scope, &execution))
+            }),
+            terminal_waiter: hints.is_some().then(|| {
+                self.terminal_wakeups
+                    .register(TerminalWakeId::for_execution(&execution))
             }),
             receipts: Arc::clone(&self.receipts),
             pending_purges: Arc::clone(&self.pending_ephemeral_purges),
@@ -1938,6 +1991,18 @@ impl EmbeddedControlHost {
             ));
         }
         while tasks.try_join_next().is_some() {}
+        if let Some(hints) = hints
+            && self.terminal_wakeups.claim_listener()
+        {
+            let wakeups = Arc::clone(&self.terminal_wakeups);
+            let cancellation = self.background_cancel.clone();
+            tasks.spawn(async move {
+                tokio::select! {
+                    () = cancellation.cancelled() => {}
+                    () = wakeups.forward(hints) => {}
+                }
+            });
+        }
         tasks.spawn(monitor.run());
         Ok(())
     }
@@ -1960,6 +2025,13 @@ impl EmbeddedControlHost {
     }
 }
 
+/// Execution of an accepted start.
+struct RegisteredStart {
+    execution: CoreExecutionRef,
+    /// False when an earlier start with the same identity created it.
+    created: bool,
+}
+
 async fn start_on_handle(
     runtime: &FlektorRuntimeReadHandle,
     scope: &ControlScope,
@@ -1967,7 +2039,7 @@ async fn start_on_handle(
     version: &str,
     input: Value,
     mut start_options: StartOptions,
-) -> Result<CoreExecutionRef, ControlError> {
+) -> Result<RegisteredStart, ControlError> {
     let context = Value::Object(Map::from_iter([
         ("namespace".into(), Value::String(scope.namespace.clone())),
         (
@@ -1982,16 +2054,17 @@ async fn start_on_handle(
             .map_err(core_error)?;
     start_options.metadata.namespace = scope.namespace.clone();
     start_options.metadata.environment = scope.environment.clone();
-    let handle = runtime
-        .start_durable_versioned_with_options(workflow_id, version, input, context, start_options)
+    let (handle, created) = runtime
+        .start_versioned_with_outcome(workflow_id, version, input, context, start_options)
         .await
         .map_err(|error| ControlError::from_core(&error, ErrorPhase::Validation))?;
-    handle.execution.ok_or_else(|| {
+    let execution = handle.execution.ok_or_else(|| {
         ControlError::new(
             ControlErrorCode::Internal,
             "durable runtime did not return an execution reference",
         )
-    })
+    })?;
+    Ok(RegisteredStart { execution, created })
 }
 
 mod conversion;

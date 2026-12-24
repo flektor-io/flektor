@@ -45,12 +45,12 @@ use std::sync::Mutex;
 use crate::local::runner::resolve_suspend_locally;
 use crate::local::runner::{
     Arc, BTreeMap, BudgetScratch, Clock, CompletedNode, Duration, ErrorEvent, EventKind,
-    EventScratch, HookMoment, IdGenerator, LocalHookOutcome, LocalReducerInput, NodeContext,
-    NodeDefinition, NodeRuntime, NodeState, NodeStatus, OnBudgetExhausted, OutcomeState,
-    OutputValidation, ResolvedInput, RunOutcome, RunScope, Runner, RuntimePortSet, SagaStack,
-    ScheduledNode, SchemaMode, Semaphore, SuspensionCause, SystemClock, TimelineEntry, VecDeque,
-    VolatileRegistry, WaveEnv, WorkflowCompiler, WorkflowDocument, WorkflowStatus,
-    already_started_in_batch, append_unique_scheduled, apply_init_hook_status,
+    EventScratch, HookMoment, IdGenerator, LocalHookExecutionContext, LocalHookOutcome,
+    LocalReducerInput, NodeContext, NodeDefinition, NodeRuntime, NodeState, NodeStatus,
+    OnBudgetExhausted, OutcomeState, OutputValidation, ResolvedInput, RunOutcome, RunScope, Runner,
+    RuntimePortSet, SagaStack, ScheduledNode, SchemaMode, Semaphore, SuspensionCause, SystemClock,
+    TimelineEntry, VecDeque, VolatileRegistry, WaveEnv, WorkflowCompiler, WorkflowDocument,
+    WorkflowStatus, already_started_in_batch, append_unique_scheduled, apply_init_hook_status,
     apply_terminal_output, await_next_wake, budget_exhausted_node, execute_local_hook,
     execute_node, failed_result, finalize_local_status, initial_pending, local_execution_ref,
     local_hook_name, local_produces_output, local_reducer_state, local_runtime_event_id,
@@ -1815,7 +1815,7 @@ fn local_helpers_redact_completed_items_choose_outputs_and_select_initial_pendin
     };
     let mut item = CompletedNode {
         scheduled: scheduled.clone(),
-        spec: spec.clone(),
+        spec,
         result: NodeState {
             name: "mapping".into(),
             output: JsonMap::from_iter([("secret".into(), json!("value"))]).into(),
@@ -1842,7 +1842,7 @@ fn local_helpers_redact_completed_items_choose_outputs_and_select_initial_pendin
     .as_object()
     .cloned()
     .expect("definition view");
-    let first = vec![scheduled.clone()];
+    let first = vec![scheduled];
     let second = vec![ScheduledNode {
         spec: Arc::new(NodeDefinition {
             id: "second".into(),
@@ -2172,7 +2172,6 @@ async fn local_helpers_cover_skips_elapsed_wakes_terminal_variables_and_reducer_
     assert!(error.unwrap().contains("unreachable"));
 
     let validated = definition
-        .clone()
         .into_validated(registry().as_operator_registry())
         .unwrap();
     let compiled = WorkflowCompiler::global()
@@ -2204,7 +2203,7 @@ async fn local_helpers_cover_skips_elapsed_wakes_terminal_variables_and_reducer_
     let pending = VecDeque::from([(current.scheduled.clone(), 1, None)]);
     let mut limits = RuntimePorts::default().limits;
     limits.timeline_entries = 2;
-    let reducer = local_reducer_state(LocalReducerInput {
+    let reducer = local_reducer_state(&LocalReducerInput {
         execution_id: "helper-execution",
         context: &context,
         event: &JsonMap::new(),
@@ -2306,19 +2305,19 @@ async fn local_runner_reports_missing_hook_registry_and_wake_time() {
     let planner = runner()
         .new_planner(&definition, JsonMap::new(), JsonMap::new())
         .expect("planner");
-    let hook = execute_local_hook(
-        &Runner::new(),
-        &NodeContext::new(),
-        &definition,
-        &planner,
-        &NodeDefinition::default(),
-        HookMoment::Exit,
-        LocalHookOutcome {
+    let hook = execute_local_hook(&LocalHookExecutionContext {
+        runner: &Runner::new(),
+        context: &NodeContext::new(),
+        definition: &definition,
+        planner: &planner,
+        hook: &NodeDefinition::default(),
+        moment: HookMoment::Exit,
+        outcome: LocalHookOutcome {
             status: "failed",
             failed_node: None,
             error: None,
         },
-    )
+    })
     .await;
     assert!(hook.is_err());
 

@@ -84,7 +84,7 @@ pub(crate) fn evaluate_regex_with_state(
         OperatorPlanState::RegexLiteral(regex) => Some(regex),
         _ => None,
     };
-    tier1::evaluate_regex_with_compiled(id, raw, budget, compiled)
+    tier1::evaluate_regex_with_compiled(tier1::RawOperatorInput::new(id, raw, budget), compiled)
 }
 
 fn is_literal_input(value: Option<&Value>) -> bool {

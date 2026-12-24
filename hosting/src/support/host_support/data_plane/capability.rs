@@ -50,27 +50,30 @@ impl DataPlaneInvocationContext {
         let execution = ExecutionRef::new(self.execution_id.clone(), run_id)?;
         let mut context = NodeContext::new();
         context.execution.execution = execution;
-        context.execution.invocation_id = self.invocation_id.clone();
+        context
+            .execution
+            .invocation_id
+            .clone_from(&self.invocation_id);
         context.execution.attempt = i64::from(self.attempt);
-        context.execution.idempotency_key = self.idempotency_key.clone();
-        context.execution.workflow_id = self
-            .metadata
+        context
+            .execution
+            .idempotency_key
+            .clone_from(&self.idempotency_key);
+        self.metadata
             .get("workflowId")
             .and_then(Value::as_str)
             .unwrap_or_default()
-            .to_owned();
-        context.execution.namespace = self
-            .metadata
+            .clone_into(&mut context.execution.workflow_id);
+        self.metadata
             .get("namespace")
             .and_then(Value::as_str)
             .unwrap_or_default()
-            .to_owned();
-        context.execution.environment = self
-            .metadata
+            .clone_into(&mut context.execution.namespace);
+        self.metadata
             .get("environment")
             .and_then(Value::as_str)
             .unwrap_or_default()
-            .to_owned();
+            .clone_into(&mut context.execution.environment);
         context.execution.scope = ProductScope::new(
             self.scope_value("organizationId").unwrap_or("local"),
             self.scope_value("projectId").unwrap_or("local"),

@@ -4,10 +4,14 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
-import { PORT_BRIDGE_MAX_BODY_BYTES } from './limits.js';
 import { PluginHost, type PluginHostOptions } from './host.js';
+import {
+  closeServer,
+  listenServer,
+  serverAddress,
+} from './http-server-utils.js';
 
-const MAX_BODY_BYTES = PORT_BRIDGE_MAX_BODY_BYTES;
+const MAX_PLUGIN_REQUEST_BYTES = 16 * 1024 * 1024;
 
 export type PluginHostJsonServerOptions = PluginHostOptions & {
   host?: string;
@@ -27,14 +31,11 @@ export class PluginHostJsonServer {
     this.server = createServer((request, response) => {
       void this.handle(request, response);
     });
-    await new Promise<void>((resolve, reject) => {
-      this.server?.once('error', reject);
-      this.server?.listen(
-        this.options.port ?? 0,
-        this.options.host ?? '127.0.0.1',
-        resolve,
-      );
-    });
+    await listenServer(
+      this.server,
+      this.options.port ?? 0,
+      this.options.host ?? '127.0.0.1',
+    );
     this.host.start();
   }
 
@@ -43,15 +44,11 @@ export class PluginHostJsonServer {
     const server = this.server;
     this.server = undefined;
     if (!server) return;
-    await new Promise<void>((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve())),
-    );
+    await closeServer(server);
   }
 
   address(): { host: string; port: number } | undefined {
-    const address = this.server?.address();
-    if (!address || typeof address === 'string') return undefined;
-    return { host: address.address, port: address.port };
+    return serverAddress(this.server);
   }
 
   private async handle(
@@ -82,12 +79,12 @@ export class PluginHostJsonServer {
         result,
         'code' in result && 'message' in result ? 400 : 200,
       );
-    } catch (error) {
+    } catch {
       writeJson(
         response,
         {
           code: 'PLUGIN_HOST_REQUEST_FAILED',
-          message: error instanceof Error ? error.message : String(error),
+          message: 'plugin host request could not be processed',
         },
         400,
       );
@@ -107,7 +104,7 @@ function readBody(request: IncomingMessage): Promise<string> {
     const chunks: Buffer[] = [];
     request.on('data', (chunk: Buffer) => {
       size += chunk.byteLength;
-      if (size > MAX_BODY_BYTES) {
+      if (size > MAX_PLUGIN_REQUEST_BYTES) {
         reject(new Error('plugin host request exceeds the 16 MiB limit'));
         request.destroy();
         return;

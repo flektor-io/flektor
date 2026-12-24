@@ -8,9 +8,27 @@ their separate signed target catalog.
 
 Use the [0.1.0 manual release runbook](0.1.0-manual-runbook.md) as the single procedure for the
 first release. It builds and publishes the six supported npm runtime targets and the connector
-catalog without GitHub Actions. Cargo publication is deferred. The detailed
+catalog without GitHub Actions. The owner publishes the six Cargo packages from their
+staged archives. [Release modes and stages](release-stages.md)
+explains the stages and how to resume an interrupted publication. The detailed
 [connector signing procedure](manual-plugin-publication.md) is an appendix to that runbook; the
 workflow-based guides below are for a later release when GitHub Actions is available.
+
+Run `python3 scripts/internal/check_first_release_scope.py --json` before freezing a candidate.
+The checked scope below reconciles the registry allowlist, native inventory and plugin catalog.
+For a per-artifact view, use `python3 scripts/internal/check_first_release_scope.py --availability-json`;
+its scope labels are planned selections, and availability remains unknown until a
+[receipt](#publication-receipts) records it. The generated
+[release availability](../reference/release-availability.md) page shows the same data per target.
+The same six targets apply to CLI, Host and npm runtimes. Intel macOS and Windows ARM64
+remain outside local support. Each target needs an independent Bun consumer check first
+and a separate Node.js check. A mixed build counts for neither standalone installation.
+
+The 199 public items comprise six Cargo packages, seven npm packages, six CLI and six Host archives, 87
+connector packages and 87 connector SBOMs. Inventory signatures, registry metadata
+are separate. Cargo source checks, size limits and
+internal SBOMs apply to the six crates. Cargo needs the complete reviewed set of owners and public
+read-back evidence.
 
 <!-- BEGIN FIRST RELEASE SCOPE -->
 ```json
@@ -22,7 +40,13 @@ workflow-based guides below are for a later release when GitHub Actions is avail
     "@flektor-io/runtime-linux-x64-gnu",
     "@flektor-io/runtime-linux-x64-musl",
     "@flektor-io/runtime-win32-x64-msvc",
-    "@flektor-io/sdk"
+    "@flektor-io/sdk",
+    "flektor-contracts",
+    "flektor-core",
+    "flektor-host",
+    "flektor-plugin-sdk",
+    "flektor-runtime",
+    "flektor-sdk"
   ],
   "runtimeTargets": [
     "aarch64-apple-darwin",
@@ -33,6 +57,15 @@ workflow-based guides below are for a later release when GitHub Actions is avail
     "x86_64-unknown-linux-musl"
   ],
   "cli": ["flektorctl"],
+  "consumers": ["bun", "node"],
+  "variantCounts": {
+    "aarch64-apple-darwin": 14,
+    "aarch64-unknown-linux-gnu": 15,
+    "aarch64-unknown-linux-musl": 15,
+    "x86_64-pc-windows-msvc": 13,
+    "x86_64-unknown-linux-gnu": 15,
+    "x86_64-unknown-linux-musl": 15
+  },
   "connectors": [
     "flektor-cache",
     "flektor-data-plane",
@@ -53,6 +86,44 @@ workflow-based guides below are for a later release when GitHub Actions is avail
 }
 ```
 <!-- END FIRST RELEASE SCOPE -->
+
+## Publication receipts
+
+A receipt records what was observed for a release. Add one JSON file per release step to
+`docs/releasing/receipts/`, regenerate the page with
+`./scripts/sync_generated.sh --write --only references`, and never edit an older receipt.
+
+```json
+{
+  "schemaVersion": 1,
+  "candidate": "0.1.0",
+  "revision": "<full commit SHA>",
+  "artifacts": [
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:<64 hexadecimal digits>",
+      "evidence": "<where the observation is recorded>",
+      "consumerCheck": "<where the clean consumer check is recorded>"
+    }
+  ]
+}
+```
+
+The states are `built`, `validated`, `published`, and `withdrawn`; the latest one wins. The check
+rejects a receipt when the artifact is outside the scope, its version differs from the source, its
+digest changes, a deferred product is reported as published, a publication has no consumer
+check, or the TypeScript SDK is published before one of its runtime packages. Publish the runtime
+packages first. Add `--artifacts <directory>` to compare the digests with the candidate archives.
+
+A receipt states what a person or a job observed. The check does not query a registry.
+
+A connector may ship with its own version and receipt. Its catalog ranges decide whether a Host
+accepts it: `engineCompatibility` and `abiCompatibility` are compared with the contract version of
+the CLI or Host, now `1.0.0`, and not with the package version `0.1.0`.
 
 ## Prepare and validate
 
@@ -115,8 +186,8 @@ new patch version; retirement does not erase artifacts already present in a regi
 5. Publish in the order in the runbook: make the validated runtime release assets public, publish
    the exact runtime npm packages declared for that release, then publish `@flektor-io/sdk`. The host-free Kernel API ships
    from the SDK's `/kernel` subpath; its separate
-   workspace implementation package remains private and is not a release subject. Cargo publication
-   remains deferred. Verify the npm checksum and the final signed inventory. If any immutable subject
+   workspace implementation package remains private and is not a release subject. Publish the Cargo
+   packages in the order in the runbook. Verify the npm checksum and the final signed inventory. If any immutable subject
    differs, stop and use another patch version.
 
 For a package that was not yet published, do not yank or deprecate it; resume only when the

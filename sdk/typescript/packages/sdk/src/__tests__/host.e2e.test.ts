@@ -17,7 +17,6 @@ import {
   type RuntimeConfigSnapshot,
 } from '@flektor-io/client';
 import { defineHostOperator, Flektor, Workflow } from '../index.js';
-import { SessionRuntimeFactory } from '../runtime-api.js';
 
 setDefaultTimeout(30_000);
 
@@ -646,11 +645,10 @@ describe('managed Host lifecycle', () => {
     }
   });
 
-  it('accepts the close timeout extremes and stops the Host with them', async () => {
+  it('accepts the close timeout extremes and applies them when it closes', async () => {
     // Arrange
     const extremes = [1, 300_000];
 
-    // Act
     const hosts = await Promise.all(
       extremes.map((closeTimeoutMs) =>
         Flektor.create({
@@ -664,9 +662,19 @@ describe('managed Host lifecycle', () => {
       ),
     );
 
+    // Act
+    const [shortest, longest] = await Promise.all(
+      hosts.map((host) =>
+        host.close().then(
+          () => 'closed',
+          (error: unknown) => (error as { code?: string }).code,
+        ),
+      ),
+    );
+
     // Assert
-    expect(hosts).toHaveLength(2);
-    await Promise.all(hosts.map((host) => host.close()));
+    expect(shortest).toMatch(/^(closed|EMBEDDED_SHUTDOWN_TIMEOUT)$/);
+    expect(longest).toBe('closed');
   });
 
   it('rejects invalid response budgets before starting the managed Host', async () => {
@@ -1003,13 +1011,7 @@ describe('managed Host lifecycle', () => {
       ): Promise<unknown>;
     };
     const originalUnary = transportPrototype.unary;
-    const remoteCreator = SessionRuntimeFactory as unknown as {
-      createRemote(
-        connection: { endpoint: string; token?: string; timeoutMs?: number },
-        signal?: AbortSignal,
-      ): Promise<unknown>;
-    };
-    const originalCreateRemote = remoteCreator.createRemote;
+    const originalFetch = globalThis.fetch;
     transportPrototype.unary = (_path, _request, options) => {
       observedSignal = options?.signal;
       notifyNegotiationStarted();
@@ -1029,10 +1031,18 @@ describe('managed Host lifecycle', () => {
         else signal.addEventListener('abort', rejectCancelled, { once: true });
       });
     };
-    remoteCreator.createRemote = (connection, signal) => {
-      endpoint = connection.endpoint;
-      return originalCreateRemote.call(Flektor, connection, signal);
-    };
+    globalThis.fetch = Object.assign(
+      (...request: Parameters<typeof fetch>) => {
+        const [target] = request;
+        if (
+          target instanceof URL &&
+          target.pathname.startsWith('/.well-known/')
+        )
+          endpoint = target.origin;
+        return originalFetch(...request);
+      },
+      { preconnect: originalFetch.preconnect },
+    );
 
     let creation: Promise<unknown> | undefined;
     try {
@@ -1062,7 +1072,7 @@ describe('managed Host lifecycle', () => {
       controller.abort();
       await creation?.catch(() => undefined);
       transportPrototype.unary = originalUnary;
-      remoteCreator.createRemote = originalCreateRemote;
+      globalThis.fetch = originalFetch;
     }
   });
 });

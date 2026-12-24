@@ -72,7 +72,7 @@ impl HttpRemoteResolver {
         self
     }
 
-    fn map_egress_error(error: EgressError) -> RemoteResolveError {
+    fn map_egress_error(error: &EgressError) -> RemoteResolveError {
         match error {
             EgressError::OriginNotAllowed(_)
             | EgressError::PrivateAddress { .. }
@@ -85,7 +85,7 @@ impl HttpRemoteResolver {
         }
     }
 
-    fn map_client_error(error: PinnedClientError) -> RemoteResolveError {
+    fn map_client_error(error: &PinnedClientError) -> RemoteResolveError {
         match error {
             PinnedClientError::MissingPin
             | PinnedClientError::InvalidMetadata
@@ -115,12 +115,12 @@ impl HttpRemoteResolver {
         let mut authorized = self
             .authorize(url.clone())
             .await
-            .map_err(Self::map_egress_error)?;
+            .map_err(|error| Self::map_egress_error(&error))?;
         for redirect_count in 0..=self.max_redirects {
             let client = self
                 .pinned_clients
                 .client_for_authorized(&authorized)
-                .map_err(Self::map_client_error)?;
+                .map_err(|error| Self::map_client_error(&error))?;
             let response = client
                 .get(authorized.url().clone())
                 .timeout(self.timeout)
@@ -150,7 +150,7 @@ impl HttpRemoteResolver {
                     .authorizer
                     .authorize_redirect(&authorized, url.clone())
                     .await
-                    .map_err(Self::map_egress_error)?;
+                    .map_err(|error| Self::map_egress_error(&error))?;
                 continue;
             }
             if response.status() == reqwest::StatusCode::NOT_FOUND {

@@ -30,6 +30,7 @@ serde_json.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "process", "rt-multi-thread", "sync", "time"] }
 
 [dev-dependencies]
+flektor-hosting-testkit = { workspace = true, features = ["containers"] }
 testcontainers-modules = { version = "0.15.0", features = ["kafka", "postgres", "redis"] }
 sqlx = { workspace = true, features = ["postgres"] }
 socket2 = "0.6.5"

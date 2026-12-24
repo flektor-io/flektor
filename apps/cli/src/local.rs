@@ -20,6 +20,8 @@ use std::time::Duration;
 use tokio::io::stdin as IoStdin;
 use tokio::net::TcpListener as NetTcpListener;
 use tokio::signal::ctrl_c as SignalCtrlC;
+#[cfg(unix)]
+use tokio::signal::unix::{SignalKind, signal};
 
 use async_trait::async_trait;
 use flektor_contracts::ports::{AdminRole, ScopeGrant};
@@ -39,8 +41,10 @@ use flektor_host::protocol_impl::transport_io::{
 use flektor_host::protocol_impl::{CONTRACT_DIGEST, SystemEgressResolver};
 use flektor_host::protocol_impl::{
     ControlDiscovery, ControlGrpcService, DirectWorkerAdmission, EmbeddedControlHost,
-    EngineDispatcher, EngineGrpcService, GraphNodeActivationBroker, ServerTransportLimits,
-    WorkerActivationBroker, control_router, flektor_control_v1, flektor_engine_v1,
+    EngineDispatcher, EngineGrpcService, GraphNodeActivationBroker, HostProbes,
+    ServerTransportLimits, WorkerActivationBroker, WorkflowApiGrpcService, control_router,
+    flektor_control_v1, flektor_engine_v1,
+    flektor_workflow_api_v1::workflow_service_server::WorkflowServiceServer,
 };
 use flektor_host::secrets::env::EnvSecretHandles;
 use flektor_plugin_sdk::{CapabilityInvoker, HTTP_GRAPHQL_CAPABILITY, HTTP_REQUEST_CAPABILITY};
@@ -56,7 +60,9 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, BufReader};
 use tokio::sync::watch;
 use tokio_stream::StreamExt;
+use tonic::service::Routes;
 use tonic::transport::{Server, server::TcpIncoming};
+use tower::ServiceBuilder;
 use uuid::Uuid;
 
 use crate::operations::OperationError;
@@ -64,6 +70,8 @@ use crate::operations::OperationError;
 const MAX_BOOTSTRAP_BYTES: usize = 1024 * 1024;
 const READINESS_TIMEOUT: Duration = Duration::from_secs(30);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
+/// Longer than the drain limit of the helper, so that a slow drain is not cut short.
+const HELPER_EXIT_TIMEOUT: Duration = Duration::from_secs(10);
 
 fn worker_concurrency_from_env() -> Result<Option<usize>, Box<dyn Error + Send + Sync>> {
     match EnvVar("FLEKTOR_WORKER_CONCURRENCY") {
@@ -91,7 +99,8 @@ fn worker_concurrency_from_env() -> Result<Option<usize>, Box<dyn Error + Send +
     }
 }
 
-enum LocalHostExit {
+/// The event that ends a local Host.
+pub enum LocalHostExit {
     Command(IoResult<()>),
     Grpc(IoResult<()>),
     Http(IoResult<()>),
@@ -104,7 +113,28 @@ pub struct LocalHostProcess {
     token: String,
 }
 
+impl LocalHostExit {
+    /// Resolves when the operator stops the process.
+    #[cfg(unix)]
+    pub async fn shutdown_signal() -> IoResult<()> {
+        let mut terminate = signal(SignalKind::terminate())?;
+        tokio::select! {
+            result = SignalCtrlC() => result,
+            _ = terminate.recv() => Ok(()),
+        }
+    }
+
+    #[cfg(not(unix))]
+    /// Resolves when the operator stops the process.
+    pub async fn shutdown_signal() -> IoResult<()> {
+        SignalCtrlC().await
+    }
+}
+
 impl LocalHostProcess {
+    /// Shortest bearer token that a server accepts.
+    pub const MIN_TOKEN_BYTES: usize = 64;
+
     pub async fn spawn(organization: &str) -> Result<Self, OperationError> {
         Self::spawn_with_options("127.0.0.1:0", "127.0.0.1:0", organization).await
     }
@@ -120,6 +150,7 @@ impl LocalHostProcess {
             &Self::session_token(),
             Some(organization),
             false,
+            false,
         )
         .await
     }
@@ -128,8 +159,18 @@ impl LocalHostProcess {
         grpc_bind: &str,
         http_bind: &str,
         token: &str,
+        organization: &str,
+        workflow_api: bool,
     ) -> Result<Self, OperationError> {
-        Self::spawn_with_bootstrap(grpc_bind, http_bind, token, None, false).await
+        Self::spawn_with_bootstrap(
+            grpc_bind,
+            http_bind,
+            token,
+            Some(organization),
+            false,
+            workflow_api,
+        )
+        .await
     }
 
     pub async fn spawn_for_conformance(
@@ -137,7 +178,15 @@ impl LocalHostProcess {
         http_bind: &str,
         token: &str,
     ) -> Result<Self, OperationError> {
-        Self::spawn_with_bootstrap(grpc_bind, http_bind, token, Some("example-org"), true).await
+        Self::spawn_with_bootstrap(
+            grpc_bind,
+            http_bind,
+            token,
+            Some("example-org"),
+            true,
+            false,
+        )
+        .await
     }
 
     async fn spawn_with_bootstrap(
@@ -146,6 +195,7 @@ impl LocalHostProcess {
         token: &str,
         organization: Option<&str>,
         retain_in_memory_execution_history: bool,
+        workflow_api: bool,
     ) -> Result<Self, OperationError> {
         let executable = Self::local_host_executable()?;
         let bootstrap = Bootstrap {
@@ -160,6 +210,7 @@ impl LocalHostProcess {
             timeouts: None,
             retain_in_memory_execution_history,
             organization: organization.map(str::to_owned),
+            workflow_api,
         };
         let process = ManagedHostProcess::spawn_json(
             &executable,
@@ -197,7 +248,7 @@ impl LocalHostProcess {
     pub async fn shutdown(mut self) -> Result<(), OperationError> {
         match self.process.take() {
             Some(process) => process
-                .shutdown(SHUTDOWN_TIMEOUT)
+                .shutdown(HELPER_EXIT_TIMEOUT)
                 .await
                 .map_err(|error| OperationError::Message(error.to_string())),
             None => Ok(()),
@@ -205,7 +256,7 @@ impl LocalHostProcess {
     }
 
     pub async fn wait_until_interrupted(self) -> Result<(), OperationError> {
-        SignalCtrlC().await.map_err(|_error| {
+        LocalHostExit::shutdown_signal().await.map_err(|_error| {
             OperationError::Message(format!(
                 "could not wait for shutdown signal: {error}",
                 error = "<redacted>"
@@ -308,7 +359,7 @@ impl LocalHostRunner {
         }
         let token = bootstrap
             .engine_token
-            .filter(|value| value.len() >= 64)
+            .filter(|value| value.len() >= LocalHostProcess::MIN_TOKEN_BYTES)
             .ok_or("local host engine token is missing or too short")?;
         let bind: SocketAddr = bootstrap
             .bind
@@ -363,50 +414,66 @@ impl LocalHostRunner {
         let transport_limits = ServerTransportLimits::default()
             .normalize(&LimitSet::default())
             .map_err(|error| error.to_string())?;
-        let connect_json_router = ConnectJsonOptions {
-            grpc_endpoint: endpoint.clone(),
-            bearer_token: Some(token.clone()),
-            max_request_bytes: MAX_REQUEST_BYTES,
-            probes: None,
-        }
-        .into_router_with_transport_limits(transport_limits)
-        .map_err(|error| error.to_string())?;
-        let control_router = control_router(host.clone(), discovery).merge(connect_json_router);
         let host_for_shutdown = host.clone();
         let worker_broker = host.worker_broker();
         let dispatcher: SyncArc<dyn EngineDispatcher> = SyncArc::new(LocalEngineDispatcher);
-        let mut engine_service = EngineGrpcService::new(dispatcher)
-            .with_contract_digest(CONTRACT_DIGEST)
-            .map_err(|error| error.to_string())?;
+        let mut engine_service =
+            EngineGrpcService::new(dispatcher).with_contract_digest(CONTRACT_DIGEST)?;
         engine_service =
             engine_service.with_worker_admission(Arc::new(DirectWorkerAdmission::new("default")));
         if let Some(worker_broker) = worker_broker {
             engine_service = engine_service.with_worker_broker(worker_broker);
         }
+        let routes = Routes::new(
+            flektor_engine_v1::engine_service_server::EngineServiceServer::new(engine_service)
+                .max_decoding_message_size(transport_limits.max_message_bytes)
+                .max_encoding_message_size(transport_limits.max_message_bytes),
+        )
+        .add_service(
+            flektor_control_v1::control_service_server::ControlServiceServer::new(
+                ControlGrpcService::new(host.clone()),
+            )
+            .max_decoding_message_size(transport_limits.max_message_bytes)
+            .max_encoding_message_size(transport_limits.max_message_bytes),
+        );
+        let routes = if bootstrap.workflow_api {
+            routes.add_service(
+                WorkflowServiceServer::new(WorkflowApiGrpcService::new(host.clone()))
+                    .max_decoding_message_size(transport_limits.max_message_bytes)
+                    .max_encoding_message_size(transport_limits.max_message_bytes),
+            )
+        } else {
+            routes
+        };
+        #[cfg(feature = "code")]
+        let routes = routes.add_service(
+            CodeServiceServer::new(CodeGrpcService::new(host.clone()))
+                .max_decoding_message_size(transport_limits.max_message_bytes)
+                .max_encoding_message_size(transport_limits.max_message_bytes),
+        );
+        // Result requests stay open until their execution ends, so the gateway calls the services
+        // directly instead of sharing the streams of one connection to the gRPC listener.
+        let connect_json_router = ConnectJsonOptions {
+            grpc_endpoint: endpoint.clone(),
+            bearer_token: Some(token.clone()),
+            max_request_bytes: MAX_REQUEST_BYTES,
+            probes: Some(Arc::new(HostProbes::new(host.readiness_handle().await))),
+        }
+        .into_in_process_router_with_transport_limits(
+            transport_limits,
+            ServiceBuilder::new()
+                .layer(PanicContainmentLayer::new())
+                .service(routes.clone()),
+        )
+        .map_err(|error| error.to_string())?;
+        let control_router = control_router(host, discovery).merge(connect_json_router);
         let server = Server::builder()
             .layer(PanicContainmentLayer::new())
             .concurrency_limit_per_connection(transport_limits.concurrency_per_connection)
             .max_concurrent_streams(Some(transport_limits.http2_max_concurrent_streams))
             .http2_keepalive_interval(Some(transport_limits.http2_keepalive_interval))
             .http2_keepalive_timeout(Some(transport_limits.http2_keepalive_timeout))
-            .add_service(
-                flektor_engine_v1::engine_service_server::EngineServiceServer::new(engine_service)
-                    .max_decoding_message_size(transport_limits.max_message_bytes)
-                    .max_encoding_message_size(transport_limits.max_message_bytes),
-            )
-            .add_service(
-                flektor_control_v1::control_service_server::ControlServiceServer::new(
-                    ControlGrpcService::new(host.clone()),
-                )
-                .max_decoding_message_size(transport_limits.max_message_bytes)
-                .max_encoding_message_size(transport_limits.max_message_bytes),
-            );
-        #[cfg(feature = "code")]
-        let server = server.add_service(
-            CodeServiceServer::new(CodeGrpcService::new(host))
-                .max_decoding_message_size(transport_limits.max_message_bytes)
-                .max_encoding_message_size(transport_limits.max_message_bytes),
-        );
+            .add_routes(routes);
         let (shutdown_tx, shutdown_rx) = watch::channel(false);
         let mut command_task = tokio::spawn(async move {
             loop {
@@ -558,6 +625,8 @@ struct Bootstrap {
     retain_in_memory_execution_history: bool,
     #[serde(default)]
     organization: Option<String>,
+    #[serde(default)]
+    workflow_api: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -726,6 +795,7 @@ mod tests {
             timeouts: None,
             retain_in_memory_execution_history: true,
             organization: None,
+            workflow_api: true,
         };
 
         // Act
@@ -736,6 +806,7 @@ mod tests {
         // Assert
         assert!(!minimal.retain_in_memory_execution_history);
         assert!(minimal.organization.is_none());
+        assert!(!minimal.workflow_api);
         assert!(decoded.retain_in_memory_execution_history);
     }
 

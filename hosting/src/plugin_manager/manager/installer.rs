@@ -585,7 +585,7 @@ impl PluginInstaller {
         }
         self.install_verified_manifest_with_trust(
             &manifest,
-            files,
+            &files,
             index.registry_id(),
             &artifact.sha256,
         )
@@ -620,13 +620,13 @@ impl PluginInstaller {
                 "accepted permissions hash does not match the signed package".into(),
             ));
         }
-        self.install_verified_manifest_with_trust(&manifest, files, registry_id, &artifact.sha256)
+        self.install_verified_manifest_with_trust(&manifest, &files, registry_id, &artifact.sha256)
     }
 
     fn install_verified_manifest_with_trust(
         &self,
         manifest: &PluginPackageManifest,
-        files: BTreeMap<String, Vec<u8>>,
+        files: &BTreeMap<String, Vec<u8>>,
         registry_id: &str,
         artifact_digest: &str,
     ) -> Result<(PathBuf, VerifiedPluginInstall), PluginError> {
@@ -642,7 +642,7 @@ impl PluginInstaller {
             .ok_or_else(|| PluginError::Invalid("package executable digest is missing".into()))?;
         let descriptors_sha256 = DescriptorDigest::from_descriptors(&manifest.operators)?;
         let installed_path =
-            self.install_manifest_from_registry(manifest, &files, registry_id, artifact_digest)?;
+            self.install_manifest_from_registry(manifest, files, registry_id, artifact_digest)?;
         let executable_path = installed_path.join(&manifest.executable);
         Ok((
             installed_path,
@@ -1559,7 +1559,7 @@ fn collect_installed_files(
             continue;
         }
         validate_relative_path(&relative)?;
-        if files.insert(relative.clone(), fs::read(path)?).is_some() {
+        if files.insert(relative, fs::read(path)?).is_some() {
             return Err(PluginError::Invalid(format!(
                 "installed package contains a duplicate path: {relative}",
                 relative = "<redacted>"

@@ -1,3 +1,5 @@
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use std::{collections::BTreeMap, fmt, str::from_utf8, sync::Mutex, time::Duration};
 use tokio::runtime::Handle as RuntimeHandle;
 
@@ -29,6 +31,7 @@ use tokio::{
 };
 use zeroize::Zeroizing;
 
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 use crate::storage_postgres_implementation::{PostgresJobOutbox, PostgresStorage};
 
 pub const DEFAULT_PROMISE_MAX_TTL: Duration = Duration::from_secs(24 * 60 * 60);
@@ -52,6 +55,18 @@ impl PromiseEscrowKey {
     #[must_use]
     pub fn new(key: [u8; 32]) -> Self {
         Self(Zeroizing::new(key))
+    }
+
+    /// Reads an escrow key from its 64 hexadecimal characters.
+    pub fn from_hex(encoded: Vec<u8>) -> Result<Self, CoreError> {
+        let encoded = Zeroizing::new(encoded);
+        let mut key = Zeroizing::new([0_u8; 32]);
+        hex::decode_to_slice(encoded.as_slice(), key.as_mut()).map_err(|_| {
+            CoreError::InvalidCommand {
+                reason: "promise escrow key must have 64 hexadecimal characters".into(),
+            }
+        })?;
+        Ok(Self(key))
     }
 
     fn encrypt(&self, token: &PromiseToken, aad: &[u8]) -> Result<Vec<u8>, CoreError> {
@@ -190,12 +205,12 @@ pub struct PostgresPromiseWakeResource {
 }
 
 impl PostgresPromiseWakeResource {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self {
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Promises)?;
+        Ok(Self {
             storage,
             task: Mutex::new(None),
-        }
+        })
     }
 
     /// Dispatches one bounded page, which is also useful for deterministic service checks.
@@ -445,13 +460,16 @@ impl ResourceLifecycle for PostgresPromiseWakeResource {
 
 impl PostgresPromiseStore {
     /// Creates a provider with the RFC defaults for TTL and pending promises.
-    #[must_use]
-    pub fn new(storage: PostgresStorage, escrow_key: PromiseEscrowKey) -> Self {
-        Self {
+    pub fn new(
+        storage: PostgresStorage,
+        escrow_key: PromiseEscrowKey,
+    ) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Promises)?;
+        Ok(Self {
             storage,
             limits: PromiseLimits::default(),
             escrow_key,
-        }
+        })
     }
 
     /// Creates a provider with validated operational limits.
@@ -460,6 +478,7 @@ impl PostgresPromiseStore {
         escrow_key: PromiseEscrowKey,
         limits: PromiseLimits,
     ) -> Result<Self, CoreError> {
+        storage.require_module(PostgresModule::Promises)?;
         let limits = PromiseLimits::new(
             limits.max_ttl,
             limits.max_pending_per_execution,
@@ -519,7 +538,6 @@ impl PostgresPromiseStore {
                 };
                 Self::persist_promise(&mut tx, &scope, &promise, Some(&receipt), now).await?;
                 Self::append_wakes(&mut tx, &scope, &receipt, now).await?;
-                Self::delete_escrow_for_promise(&mut tx, &scope, &promise.promise).await?;
                 expired_count += 1;
             }
         }
@@ -543,11 +561,8 @@ impl PostgresPromiseStore {
                AND execution_id = $4 AND run_id = $5 AND promise_name = $6"
         };
         let row = sqlx::query(query)
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
-            .bind(promise.execution.execution_id.as_str())
-            .bind(promise.execution.run_id.as_str())
+            .bind_scope(scope)
+            .bind_execution(&promise.execution)
             .bind(&promise.name)
             .fetch_optional(connection)
             .await
@@ -571,9 +586,7 @@ impl PostgresPromiseStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND token_digest = $4 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(token.digest())
         .fetch_optional(connection)
         .await
@@ -607,11 +620,8 @@ impl PostgresPromiseStore {
         .bind(promise.expires_at)
         .bind(Json(promise_json))
         .bind(receipt_json.map(Json))
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(promise.promise.execution.execution_id.as_str())
-        .bind(promise.promise.execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(&promise.promise.execution)
         .bind(&promise.promise.name)
         .execute(&mut *connection)
         .await
@@ -645,11 +655,8 @@ impl PostgresPromiseStore {
                AND leaf.promise_name = $6
              FOR UPDATE OF composition",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(promise_ref.execution.execution_id.as_str())
-        .bind(promise_ref.execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(&promise_ref.execution)
         .bind(&promise_ref.name)
         .fetch_all(&mut *connection)
         .await
@@ -691,11 +698,8 @@ impl PostgresPromiseStore {
                      WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                        AND execution_id = $4 AND run_id = $5 AND digest = $6",
                 )
-                .bind(&scope.organization_id)
-                .bind(&scope.project_id)
-                .bind(&scope.environment)
-                .bind(receipt.promise.execution.execution_id.as_str())
-                .bind(receipt.promise.execution.run_id.as_str())
+                .bind_scope(scope)
+                .bind_execution(&receipt.promise.execution)
                 .bind(&digest)
                 .execute(&mut *connection)
                 .await
@@ -707,9 +711,7 @@ impl PostgresPromiseStore {
                    AND execution_id = $5 AND run_id = $6 AND digest = $7",
             )
             .bind(Json(PostgresStorage::encode(&record)?))
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(&execution_id)
             .bind(&run_id)
             .bind(&digest)
@@ -735,14 +737,10 @@ impl PostgresPromiseStore {
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
                  ON CONFLICT DO NOTHING",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
-            .bind(receipt.promise.execution.execution_id.as_str())
-            .bind(receipt.promise.execution.run_id.as_str())
+            .bind_scope(scope)
+            .bind_execution(&receipt.promise.execution)
             .bind(&receipt.promise.name)
-            .bind(waiter.execution.execution_id.as_str())
-            .bind(waiter.execution.run_id.as_str())
+            .bind_execution(&waiter.execution)
             .bind(&waiter.invocation_id)
             .bind(&waiter.node)
             .bind(now)
@@ -765,9 +763,7 @@ impl PostgresPromiseStore {
              (organization_id, project_id, environment, operation, outcome, occurred_at)
              VALUES ($1, $2, $3, $4, $5, $6)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(operation)
         .bind(outcome)
         .bind(now)
@@ -808,11 +804,8 @@ impl PostgresPromiseStore {
                AND organization_id = $3 AND project_id = $4 AND environment = $5"
         };
         Ok(sqlx::query(query)
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_execution(execution)
+            .bind_scope(scope)
             .fetch_optional(connection)
             .await
             .map_err(PostgresStorage::core_sqlx)?
@@ -839,8 +832,7 @@ impl PostgresPromiseStore {
                AND engine_epoch IS NOT DISTINCT FROM $8
                AND fencing_token = $9 AND expires_at > $10 FOR UPDATE",
         )
-        .bind(claim.execution.execution_id.as_str())
-        .bind(claim.execution.run_id.as_str())
+        .bind_execution(&claim.execution)
         .bind(&claim.invocation_id)
         .bind(&claim.node)
         .bind(claim.generation)
@@ -878,11 +870,8 @@ impl PostgresPromiseStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND status = 'pending'",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(promise_ref.execution.execution_id.as_str())
-        .bind(promise_ref.execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(&promise_ref.execution)
         .fetch_one(&mut **tx)
         .await
         .map_err(PostgresStorage::core_sqlx)?;
@@ -895,9 +884,7 @@ impl PostgresPromiseStore {
             "SELECT count(*) FROM flektor_promises
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND status = 'pending'",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_one(&mut **tx)
         .await
         .map_err(PostgresStorage::core_sqlx)?;
@@ -915,11 +902,8 @@ impl PostgresPromiseStore {
               token_digest, status, created_at, expires_at, promise_json)
              VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(promise_ref.execution.execution_id.as_str())
-        .bind(promise_ref.execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(&promise_ref.execution)
         .bind(&promise_ref.name)
         .bind(durable.token_digest.clone())
         .bind(now)
@@ -1019,9 +1003,7 @@ impl PostgresPromiseStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND idempotency_key_digest = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(idempotency_key_digest)
         .fetch_optional(&mut *connection)
         .await
@@ -1061,14 +1043,11 @@ impl PostgresPromiseStore {
              ON CONFLICT (organization_id, project_id, environment, idempotency_key_digest)
              DO NOTHING",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(idempotency_key_digest)
         .bind(token_digest)
         .bind(content_digest)
-        .bind(receipt.promise.execution.execution_id.as_str())
-        .bind(receipt.promise.execution.run_id.as_str())
+        .bind_execution(&receipt.promise.execution)
         .bind(&receipt.promise.name)
         .bind(Json(receipt_json))
         .bind(now)
@@ -1123,7 +1102,6 @@ impl PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, &promise.promise).await?;
             if external {
                 Self::append_audit(&mut tx, scope, operation, "expired", now).await?;
             }
@@ -1163,7 +1141,6 @@ impl PostgresPromiseStore {
             if !receipt.duplicate {
                 Self::persist_promise(&mut tx, scope, &promise, Some(receipt), now).await?;
                 Self::append_wakes(&mut tx, scope, receipt, now).await?;
-                Self::delete_escrow_for_promise(&mut tx, scope, &promise.promise).await?;
             }
             if let Some((key_digest, content_digest)) = &callback_identity {
                 let inserted = Self::insert_external_callback_receipt(
@@ -1203,7 +1180,6 @@ impl PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, &promise.promise).await?;
         }
         if external {
             Self::append_audit(
@@ -1229,28 +1205,6 @@ impl PostgresPromiseStore {
             }
             receipt
         })
-    }
-
-    async fn delete_escrow_for_promise(
-        connection: &mut PgConnection,
-        scope: &ProductScope,
-        promise: &PromiseRef,
-    ) -> Result<(), CoreError> {
-        sqlx::query(
-            "DELETE FROM flektor_awakeable_token_escrow
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND execution_id = $4 AND run_id = $5 AND promise_name = $6",
-        )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(promise.execution.execution_id.as_str())
-        .bind(promise.execution.run_id.as_str())
-        .bind(&promise.name)
-        .execute(connection)
-        .await
-        .map_err(PostgresStorage::core_sqlx)?;
-        Ok(())
     }
 
     async fn settle_owned(
@@ -1284,7 +1238,6 @@ impl PostgresPromiseStore {
             if !receipt.duplicate {
                 Self::persist_promise(&mut tx, scope, &promise, Some(receipt), now).await?;
                 Self::append_wakes(&mut tx, scope, receipt, now).await?;
-                Self::delete_escrow_for_promise(&mut tx, scope, promise_ref).await?;
             }
         } else if matches!(promise.state, PromiseState::Expired { .. }) {
             let receipt = PromiseReceipt {
@@ -1294,7 +1247,6 @@ impl PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, promise_ref).await?;
         }
         tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
         if let Ok(receipt) = &result {
@@ -1377,7 +1329,6 @@ impl DurablePromisePort for PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, promise_ref).await?;
             tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
             return Ok(());
         }
@@ -1474,11 +1425,8 @@ impl DurablePromisePort for PostgresPromiseStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND invocation_id = $6 AND command_index = $7 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(key.execution.execution_id.as_str())
-        .bind(key.execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(&key.execution)
         .bind(&key.invocation_id)
         .bind(command_index)
         .fetch_optional(&mut *tx)
@@ -1525,11 +1473,8 @@ impl DurablePromisePort for PostgresPromiseStore {
               command_index, promise_name, expires_at, token_ciphertext, created_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(key.execution.execution_id.as_str())
-        .bind(key.execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(&key.execution)
         .bind(&key.invocation_id)
         .bind(command_index)
         .bind(&durable.promise.name)
@@ -1569,11 +1514,8 @@ impl DurablePromisePort for PostgresPromiseStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND invocation_id = $6 AND command_index = $7 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(key.execution.execution_id.as_str())
-        .bind(key.execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(&key.execution)
         .bind(&key.invocation_id)
         .bind(i64::from(key.command_index))
         .fetch_optional(&mut *tx)
@@ -1587,16 +1529,6 @@ impl DurablePromisePort for PostgresPromiseStore {
             .try_get("token_ciphertext")
             .map_err(PostgresStorage::core_sqlx)?;
         let promise = PromiseRef::new(key.execution.clone(), promise_name)?;
-        let durable = Self::find_promise(&mut tx, scope, &promise, false)
-            .await?
-            .ok_or(CoreError::PromiseNotFound)?;
-        if !durable.state.is_pending()
-            || durable
-                .expires_at
-                .is_some_and(|expires_at| expires_at <= now)
-        {
-            return Err(CoreError::PromiseExpired);
-        }
         let aad = Self::escrow_aad(scope, key, &promise)?;
         let token = self.escrow_key.decrypt(&ciphertext, &aad)?;
         tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
@@ -1620,11 +1552,8 @@ impl DurablePromisePort for PostgresPromiseStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND invocation_id = $6 AND command_index = $7",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(key.execution.execution_id.as_str())
-        .bind(key.execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(&key.execution)
         .bind(&key.invocation_id)
         .bind(i64::from(key.command_index))
         .execute(&self.storage.pool)
@@ -1728,7 +1657,6 @@ impl DurablePromisePort for PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, promise_ref).await?;
         }
         tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
         Ok(Some(promise.view()))
@@ -1765,7 +1693,6 @@ impl DurablePromisePort for PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, promise_ref).await?;
             tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
             return Ok(false);
         }
@@ -1778,7 +1705,6 @@ impl DurablePromisePort for PostgresPromiseStore {
             };
             Self::persist_promise(&mut tx, scope, &promise, Some(&receipt), now).await?;
             Self::append_wakes(&mut tx, scope, &receipt, now).await?;
-            Self::delete_escrow_for_promise(&mut tx, scope, promise_ref).await?;
         }
         tx.commit().await.map_err(PostgresStorage::core_sqlx)?;
         Ok(cancelled)
@@ -1809,11 +1735,8 @@ impl DurablePromisePort for PostgresPromiseStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND digest = $6 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(&execution)
         .bind(&digest)
         .fetch_optional(&mut *tx)
         .await
@@ -1835,11 +1758,8 @@ impl DurablePromisePort for PostgresPromiseStore {
                   composition_json, created_at)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
+            .bind_scope(scope)
+            .bind_execution(&execution)
             .bind(&digest)
             .bind(record_json)
             .bind(now)
@@ -1853,11 +1773,8 @@ impl DurablePromisePort for PostgresPromiseStore {
                    AND execution_id = $5 AND run_id = $6 AND digest = $7",
             )
             .bind(record_json)
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
+            .bind_scope(scope)
+            .bind_execution(&execution)
             .bind(&digest)
             .execute(&mut *tx)
             .await
@@ -1875,14 +1792,10 @@ impl DurablePromisePort for PostgresPromiseStore {
                      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
                      ON CONFLICT DO NOTHING",
                 )
-                .bind(&scope.organization_id)
-                .bind(&scope.project_id)
-                .bind(&scope.environment)
-                .bind(execution.execution_id.as_str())
-                .bind(execution.run_id.as_str())
+                .bind_scope(scope)
+                .bind_execution(&execution)
                 .bind(&digest)
-                .bind(promise_ref.execution.execution_id.as_str())
-                .bind(promise_ref.execution.run_id.as_str())
+                .bind_execution(&promise_ref.execution)
                 .bind(&promise_ref.name)
                 .execute(&mut *tx)
                 .await
@@ -1915,11 +1828,8 @@ impl DurablePromisePort for PostgresPromiseStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND digest = $6 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(&execution)
         .bind(&digest)
         .fetch_optional(&mut *tx)
         .await
@@ -1955,11 +1865,8 @@ impl DurablePromisePort for PostgresPromiseStore {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND execution_id = $4 AND run_id = $5 AND digest = $6",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
+            .bind_scope(scope)
+            .bind_execution(&execution)
             .bind(&digest)
             .execute(&mut *tx)
             .await
@@ -1971,11 +1878,8 @@ impl DurablePromisePort for PostgresPromiseStore {
                AND execution_id = $5 AND run_id = $6 AND digest = $7",
         )
         .bind(Json(PostgresStorage::encode(&record)?))
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(&execution)
         .bind(&digest)
         .execute(&mut *tx)
         .await
@@ -1995,6 +1899,26 @@ mod tests {
         DEFAULT_PROMISE_MAX_PENDING_PER_EXECUTION, DEFAULT_PROMISE_MAX_PENDING_PER_SCOPE,
         DEFAULT_PROMISE_MAX_TTL, MAX_PROMISE_MAX_TTL, PromiseEscrowKey, PromiseLimits,
     };
+
+    #[test]
+    fn an_escrow_key_is_read_from_64_hexadecimal_characters() {
+        // Arrange
+        let token = PromiseToken::generate();
+        let encrypted = PromiseEscrowKey::new([0x5a; 32])
+            .encrypt(&token, b"scope")
+            .expect("encrypt token");
+
+        // Act
+        let decrypted = PromiseEscrowKey::from_hex("5A".repeat(32).into_bytes())
+            .expect("hexadecimal key")
+            .decrypt(&encrypted, b"scope");
+        let rejected = ["5a".repeat(31), "5a".repeat(33), "zz".repeat(32)]
+            .map(|encoded| PromiseEscrowKey::from_hex(encoded.into_bytes()).is_err());
+
+        // Assert
+        assert_eq!(decrypted.expect("decrypt token"), token);
+        assert_eq!(rejected, [true; 3]);
+    }
 
     #[test]
     fn escrow_encrypts_tokens_and_authenticates_context() {

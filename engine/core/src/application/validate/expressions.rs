@@ -198,8 +198,8 @@ mod tests {
     use crate::validate::expressions::ExpressionSyntaxValidator;
     use serde_json::{Value, json};
 
-    fn check(value: Value) -> Result<(), (String, String)> {
-        ExpressionSyntaxValidator::validate(&value, "input")
+    fn check(value: &Value) -> Result<(), (String, String)> {
+        ExpressionSyntaxValidator::validate(value, "input")
     }
 
     #[test]
@@ -226,10 +226,10 @@ mod tests {
             }
         });
 
-        assert!(check(valid).is_ok());
-        assert!(check(computed).is_ok());
+        assert!(check(&valid).is_ok());
+        assert!(check(&computed).is_ok());
         assert_eq!(
-            check(invalid)
+            check(&invalid)
                 .expect_err("zero-sum choices fail during authoring")
                 .0,
             "input.$weightedPick.choices"
@@ -251,8 +251,8 @@ mod tests {
             "$decimal": {"formula": "sin(amount)", "vars": {"amount": 2}}
         });
 
-        assert!(check(valid).is_ok());
-        assert!(check(invalid).is_err());
+        assert!(check(&valid).is_ok());
+        assert!(check(&invalid).is_err());
     }
 
     #[test]
@@ -267,7 +267,7 @@ mod tests {
             json!({"$sum": {"where": true}}),
         ];
         // Act
-        let results = inputs.into_iter().map(check).collect::<Vec<_>>();
+        let results = inputs.iter().map(check).collect::<Vec<_>>();
         // Assert
         assert!(results[..5].iter().all(Result::is_ok));
         assert!(results[5].is_err(), "un agregado sin from debe rechazarse");
@@ -302,10 +302,10 @@ mod tests {
             "$lower",
         ];
         // Act
-        let results = inputs.into_iter().map(check).collect::<Vec<_>>();
+        let results = inputs.iter().map(check).collect::<Vec<_>>();
         let unary_results = unary
             .into_iter()
-            .map(|operator| check(json!({operator: "@event.value"})))
+            .map(|operator| check(&json!({operator: "@event.value"})))
             .collect::<Vec<_>>();
         // Assert
         assert!(results.iter().enumerate().all(|(index, result)| {
@@ -323,7 +323,7 @@ mod tests {
         // Arrange
         let input = json!({"$nope": [1, 2]});
         // Act
-        let result = check(input);
+        let result = check(&input);
         // Assert
         assert!(result.is_ok());
     }
@@ -337,7 +337,7 @@ mod tests {
             json!({"$ALL": [true, false]}),
         ];
         // Act
-        let results = inputs.into_iter().map(check).collect::<Vec<_>>();
+        let results = inputs.iter().map(check).collect::<Vec<_>>();
         // Assert
         assert!(results.iter().all(Result::is_ok));
     }
@@ -347,7 +347,7 @@ mod tests {
         // Arrange
         let input = json!({"$eq": [1, 2], "extra": 1});
         // Act
-        let result = check(input);
+        let result = check(&input);
         // Assert
         assert!(result.is_ok());
     }
@@ -357,7 +357,7 @@ mod tests {
         // Arrange
         let input = json!({"$all": [{"$eq": [1]}]});
         // Act
-        let err = check(input).expect_err("should reject");
+        let err = check(&input).expect_err("should reject");
         // Assert
         assert_eq!(err.0, "input.$all[0]");
     }
@@ -371,7 +371,7 @@ mod tests {
             json!({"nested": {"list": ["@"]}}),
         ];
         // Act
-        let results = inputs.into_iter().map(check).collect::<Vec<_>>();
+        let results = inputs.iter().map(check).collect::<Vec<_>>();
         // Assert
         assert!(results[0].is_ok());
         assert!(results[1].is_ok());
@@ -383,7 +383,7 @@ mod tests {
         // Arrange
         let input = json!({"a": 1, "b": [true, null, "text"]});
         // Act
-        let result = check(input);
+        let result = check(&input);
         // Assert
         assert!(result.is_ok());
     }

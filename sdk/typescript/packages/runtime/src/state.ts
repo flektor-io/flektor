@@ -15,6 +15,12 @@ import type {
   StateScope,
   StateStorePort,
 } from '@flektor-io/contracts';
+import {
+  cloneStateValue,
+  diffState,
+  getManyStates,
+  pageStateKeys,
+} from './state-store-helpers.js';
 
 export type FileStateStoreOptions = { readonly path: string };
 
@@ -41,7 +47,7 @@ export class FileStateStore implements StateStorePort {
     const values = this.scope(scope);
     const entries = Object.entries(values).map(([key, item]) => ({
       key,
-      ...clone(item),
+      ...cloneStateValue(item),
     }));
     return {
       scope,
@@ -66,7 +72,7 @@ export class FileStateStore implements StateStorePort {
   ): Promise<StateLookup> {
     await this.ready;
     const item = this.scope(scope)[key];
-    return item ? { key, ...clone(item) } : undefined;
+    return item ? { key, ...cloneStateValue(item) } : undefined;
   }
 
   async diff(
@@ -76,11 +82,7 @@ export class FileStateStore implements StateStorePort {
     candidate: JsonValue,
   ): Promise<StateDiff> {
     const current = await this.get(context, scope, key);
-    return {
-      changed: JSON.stringify(current?.value) !== JSON.stringify(candidate),
-      ...(current?.value === undefined ? {} : { previous: current.value }),
-      revision: current?.revision ?? 0,
-    };
+    return diffState(current, candidate);
   }
 
   async getMany(
@@ -88,9 +90,7 @@ export class FileStateStore implements StateStorePort {
     scope: StateScope,
     keys: readonly StateKey[],
   ) {
-    return (
-      await Promise.all(keys.map((key) => this.get(context, scope, key)))
-    ).filter((value) => value !== undefined);
+    return getManyStates((key) => this.get(context, scope, key), keys);
   }
 
   async listKeys(
@@ -100,16 +100,7 @@ export class FileStateStore implements StateStorePort {
     limit: number,
   ): Promise<StateKeyPage> {
     await this.ready;
-    const keys = Object.keys(this.scope(scope))
-      .filter((key) => !after || key > after)
-      .slice(0, limit);
-    const lastKey = keys.at(-1);
-    return {
-      keys,
-      ...(keys.length === limit && lastKey !== undefined
-        ? { nextKey: lastKey }
-        : {}),
-    };
+    return pageStateKeys(Object.keys(this.scope(scope)), after, limit);
   }
 
   async apply(
@@ -122,7 +113,7 @@ export class FileStateStore implements StateStorePort {
       if (operation.kind === 'delete') delete values[operation.key];
       else
         values[operation.key] = {
-          value: clone(operation.value ?? null),
+          value: cloneStateValue(operation.value ?? null),
           revision: (values[operation.key]?.revision ?? 0) + 1,
         };
     }
@@ -162,10 +153,6 @@ export class FileStateStore implements StateStorePort {
     this.writeTail = write.catch(() => undefined);
     await write;
   }
-}
-
-function clone<T>(value: T): T {
-  return structuredClone(value);
 }
 
 async function atomicWrite(path: string, content: string): Promise<void> {

@@ -30,7 +30,7 @@ export type HostAdminTenantQuotaOptions = {
   readonly maxConcurrentActivations?: number;
 };
 
-export type HostAdminOperatorGrant = {
+type HostAdminOperatorGrant = {
   readonly kind: string;
   readonly packageId?: string;
 };
@@ -133,7 +133,7 @@ export type HostDeploymentBuild = {
   readonly updatedAt: string;
 };
 
-export type HostAdminDeploymentOptions = {
+type HostAdminDeploymentOptions = {
   readonly scope: HostAdminScope;
   readonly productScope: HostDeploymentProductScope;
 };

@@ -154,7 +154,7 @@ mod tests {
         // Act
         let first_key = identity.batch_key().expect("key");
         let second_key = identity.batch_key().expect("key");
-        let mut invalid = identity.clone();
+        let mut invalid = identity;
         invalid.end_position.source_version = "v2".into();
         let invalid_key = invalid.batch_key();
 

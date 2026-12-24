@@ -10,10 +10,12 @@ use tokio::net::TcpListener;
 use tokio::process::Command;
 use uuid::Uuid;
 
+#[cfg(target_arch = "x86_64")]
+use super::X32_SYSCALL_BIT;
 use super::{
     CgroupDirectory, CgroupLimits, FileDescriptor, Generation, LandlockRuleset,
     PreparedEnforcement, ProcessId, ProcessSecurity, REQUIRED_LANDLOCK_ABI, SHELL_SOCKET_POLICY,
-    SIDECAR_SOCKET_POLICY, SocketPolicy, X32_SYSCALL_BIT,
+    SIDECAR_SOCKET_POLICY, SocketPolicy,
 };
 
 struct TestWorkspace {
@@ -253,6 +255,10 @@ fn filter_instruction(code: u32, jt: u8, jf: u8, k: u32) -> (u16, u8, u8, u32) {
 }
 
 fn filter_base() -> Vec<(u16, u8, u8, u32)> {
+    #[cfg_attr(
+        not(target_arch = "x86_64"),
+        expect(unused_mut, reason = "Only x86_64 adds the x32 instructions.")
+    )]
     let mut instructions = vec![
         filter_instruction(libc::BPF_LD | libc::BPF_W | libc::BPF_ABS, 0, 0, 4),
         filter_instruction(
@@ -536,7 +542,9 @@ mod linux_integration {
 
     use uuid::Uuid;
 
-    use super::super::{SHELL_REQUIRED_LANDLOCK_ABI, X32_SYSCALL_BIT};
+    use super::super::SHELL_REQUIRED_LANDLOCK_ABI;
+    #[cfg(target_arch = "x86_64")]
+    use super::super::X32_SYSCALL_BIT;
     use super::{
         CgroupDirectory, CgroupLimits, Command, LandlockRuleset, PreparedEnforcement, Stdio,
         TcpListener, TestWorkspace, fs,
@@ -545,7 +553,7 @@ mod linux_integration {
     use tokio::time::timeout;
 
     const PROBE_ENV: &str = "FLEKTOR_SEC02_SANDBOX_PROBE";
-    const PROBE_TEST_NAME: &str = "tests::linux_integration::sandbox_probe_child";
+    const PROBE_TEST_NAME: &str = "sandbox_linux::tests::linux_integration::sandbox_probe_child";
 
     fn sidecar_enforcement(
         workspace: &TestWorkspace,
@@ -582,7 +590,17 @@ mod linux_integration {
             command.env(key, value);
         }
         prepared.install_in_child(&mut command);
-        command.status().await.expect("run sidecar sandbox probe")
+        let output = command.output().await.expect("run sidecar sandbox probe");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stdout.contains("running 1 test"),
+            "the sandbox probe did not run: {stdout}{stderr}"
+        );
+        if !output.status.success() {
+            println!("{stdout}{stderr}");
+        }
+        output.status
     }
 
     fn assert_socket_denied(domain: libc::c_int, socket_type: libc::c_int, protocol: libc::c_int) {
@@ -643,13 +661,11 @@ mod linux_integration {
                     .expect("bind the sidecar endpoint port");
             }
             "unix" => {
-                let working_directory = env::current_dir().expect("sidecar working directory");
-                let stream_path = working_directory.join("unix-stream.sock");
-                let datagram_path = working_directory.join("unix-datagram.sock");
+                let stream_path = Path::new("unix-stream.sock");
+                let datagram_path = Path::new("unix-datagram.sock");
                 let (_stream, _peer) = UnixStream::pair().expect("Unix stream socketpair");
-                let listener = UnixListener::bind(&stream_path).expect("pathname stream socket");
-                let datagram =
-                    UnixDatagram::bind(&datagram_path).expect("pathname datagram socket");
+                let listener = UnixListener::bind(stream_path).expect("pathname stream socket");
+                let datagram = UnixDatagram::bind(datagram_path).expect("pathname datagram socket");
                 drop((listener, datagram));
                 fs::remove_file(stream_path).expect("remove stream socket");
                 fs::remove_file(datagram_path).expect("remove datagram socket");

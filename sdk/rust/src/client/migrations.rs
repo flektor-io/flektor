@@ -3,8 +3,8 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::{ExecutionRef, FlektorError, Worker};
-use crate::domain::error;
-use crate::domain::error::ErrorPhase;
+use flektor_contracts::domain::error;
+use flektor_contracts::domain::error::ErrorPhase;
 
 const MIGRATION_SERVICE: &str = "/flektor.control.v1.ControlService";
 const MIGRATION_CAPABILITY: &str = "execution_migration.v1";

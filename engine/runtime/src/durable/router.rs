@@ -26,9 +26,7 @@ use crate::domain::workflow::{
 };
 use crate::durable::schedule::{ScheduleDefinition, ScheduleOccurrence};
 use crate::durable::store::DurableExecutionStore;
-use crate::policy::redaction::{
-    RedactionPlan, default_redaction_plan, redaction_plan_for_document,
-};
+use crate::policy::redaction::RedactionPlan;
 use async_trait::async_trait;
 use serde_json::Value;
 
@@ -247,7 +245,7 @@ impl<S: DurableExecutionStore> DurableCommandRouter<S> {
         document: Arc<WorkflowDocument>,
     ) {
         let key = (workflow_id.into(), version.into());
-        let redaction_plan = redaction_plan_for_document(&document);
+        let redaction_plan = Arc::new(RedactionPlan::for_document(&document));
         self.definitions
             .write()
             .unwrap_or_else(|error| error.into_inner())
@@ -341,10 +339,12 @@ impl<S: DurableExecutionStore> DurableCommandRouter<S> {
             return self.cache_execution_redaction_plan(execution, plan);
         }
         if let Some(document) = self.document_for_execution(execution) {
-            return self
-                .cache_execution_redaction_plan(execution, redaction_plan_for_document(&document));
+            return self.cache_execution_redaction_plan(
+                execution,
+                Arc::new(RedactionPlan::for_document(&document)),
+            );
         }
-        self.cache_execution_redaction_plan(execution, default_redaction_plan())
+        self.cache_execution_redaction_plan(execution, RedactionPlan::shared_default())
     }
 
     pub async fn preview_migration(
@@ -493,7 +493,7 @@ impl<S: DurableExecutionStore> DurableCommandRouter<S> {
             snapshot
                 .as_ref()
                 .map(|execution| self.redaction_plan_for_execution(execution))
-                .unwrap_or_else(default_redaction_plan)
+                .unwrap_or_else(RedactionPlan::shared_default)
         };
         let redacted = plan.redact_cow(value);
         let bytes = serde_json::to_vec(&redacted).map_err(|_error| CoreError::Message {
@@ -836,7 +836,7 @@ mod tests {
     use crate::contracts::durable_types::DurableInvocationReceipt;
     use crate::domain::state::FencingToken;
 
-    use super::{ExecutionRedactionPlanCache, default_redaction_plan};
+    use super::{ExecutionRedactionPlanCache, RedactionPlan};
     use crate::contracts::durable_signals::UpdateCompletion;
     use crate::contracts::durable_types::ChildWorkflowRequest;
     use crate::contracts::ports::InvocationOutcome;
@@ -1894,7 +1894,7 @@ mod tests {
         let mut cache = ExecutionRedactionPlanCache::new(2);
         let first = ExecutionRef::new("first", "run-0").expect("first execution");
         let second = ExecutionRef::new("second", "run-0").expect("second execution");
-        let plan = default_redaction_plan();
+        let plan = RedactionPlan::shared_default();
         cache.insert(
             first.clone(),
             ("workflow".into(), "1.0.0".into()),

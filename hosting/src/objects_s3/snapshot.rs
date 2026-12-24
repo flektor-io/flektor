@@ -1,4 +1,4 @@
-use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::{PostgresStorage, PostgresStorageError};
 use chrono::{DateTime, Utc};
 use flektor_contracts::domain::{context::NodeContext, error::CoreError};
 use flektor_contracts::ports::{
@@ -32,14 +32,14 @@ struct SnapshotIndexRecord {
 }
 
 impl S3SnapshotStore {
-    #[must_use]
-    pub fn new(client: S3Client, storage: PostgresStorage) -> Self {
+    /// Creates a snapshot store. It requires the `artifacts` module.
+    pub fn new(client: S3Client, storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
         let part_size = client.options().part_size;
-        Self {
-            artifacts: Arc::new(S3ArtifactStore::new(client, storage.clone())),
+        Ok(Self {
+            artifacts: Arc::new(S3ArtifactStore::new(client, storage.clone())?),
             storage,
             part_size,
-        }
+        })
     }
 
     pub async fn save(

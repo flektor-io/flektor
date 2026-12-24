@@ -15,9 +15,9 @@ pub struct ExecutionSnapshot {
     /// Whether this registered workflow rejects null or missing decision operands.
     pub strict_null_comparisons: bool,
     /// Event payload that started the workflow or run.
-    pub event: JsonMap,
+    pub event: Arc<JsonMap>,
     /// Workflow context values visible to the node.
-    pub context: JsonMap,
+    pub context: Arc<JsonMap>,
     /// Runtime configuration values visible to the node.
     pub config: JsonMap,
     /// Constant values compiled with the workflow definition.
@@ -129,7 +129,7 @@ mod tests {
     fn a_resolved_input_dereferences_into_its_snapshot() {
         // Arrange
         let snapshot = Arc::new(ExecutionSnapshot {
-            event: JsonMap::from_iter([("a".into(), serde_json::json!(1))]),
+            event: Arc::new(JsonMap::from_iter([("a".into(), serde_json::json!(1))])),
             node_outputs: HashMap::from([(
                 "load".to_string(),
                 JsonMap::from_iter([("rows".into(), serde_json::json!(1))]),
@@ -208,8 +208,14 @@ mod tests {
     fn resolved_input_accessors_expose_the_snapshot_without_copying_values() {
         // Arrange
         let snapshot = Arc::new(ExecutionSnapshot {
-            event: JsonMap::from_iter([("event".into(), serde_json::json!(true))]),
-            context: JsonMap::from_iter([("tenant".into(), serde_json::json!("ar"))]),
+            event: Arc::new(JsonMap::from_iter([(
+                "event".into(),
+                serde_json::json!(true),
+            )])),
+            context: Arc::new(JsonMap::from_iter([(
+                "tenant".into(),
+                serde_json::json!("ar"),
+            )])),
             config: JsonMap::from_iter([("mode".into(), serde_json::json!("safe"))]),
             variables: JsonMap::from_iter([("count".into(), serde_json::json!(2))]),
             ..ExecutionSnapshot::default()

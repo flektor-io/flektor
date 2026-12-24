@@ -41,16 +41,18 @@ pub use capacity::{
 pub use composition::{ConnectorProviderContext, HostComposition, HostCompositionError};
 #[cfg(feature = "runtime")]
 pub(crate) use composition::{ConnectorProviderFactory, HostCompositionParts, StorageMode};
+#[cfg(feature = "runtime")]
+pub(crate) use config::PortBridgeEndpoint;
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use config::{
     AdapterDeclaration, AdapterFailurePolicy, CacheCapacityOptions, CasRetryOptions,
     CredentialIdentity, HostAuditOptions, HostConfigEnvelope, HostConfigError, HostConfigInputs,
     HostConfigNormalizer, HostDurabilityOptions, HostExecutionOptions, HostOtlpOptions,
-    HostQueueOptions, HostWorkerOptions, NativeAdminConfig, NormalizedHostConfig,
-    ObservabilityOptions, OperatorBinding, OperatorVersion, OtlpExportProfile, OtlpSignalKind,
-    PortBridgeProtocol, RemoteAdapterConfig, ScopeCredentialOptions, SecurityOptions,
-    TelemetrySpansOptions,
+    HostQueueOptions, HostStorageBase, HostStorageModule, HostWorkerOptions, NativeAdminConfig,
+    NormalizedHostConfig, ObservabilityOptions, OperatorBinding, OperatorVersion,
+    OtlpExportProfile, OtlpSignalKind, PortBridgeProtocol, RemoteAdapterConfig,
+    ScopeCredentialOptions, SecurityOptions, TelemetrySpansOptions,
 };
 pub use flektor_contracts::domain::state::RetentionPolicy;
 pub use flektor_contracts::domain::workflow::LimitSet;
@@ -91,7 +93,7 @@ pub use host_profile::{
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use storage_admin::{
     HostStorage, HostStorageBackend, HostStorageError, HostStorageMigrationReport,
-    HostStorageMigrationStatus,
+    HostStorageMigrationStatus, HostStorageModuleVersion,
 };
 
 pub(crate) mod internal;

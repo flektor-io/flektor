@@ -1,11 +1,16 @@
 # Production deployment guide
 
-This guide covers Flektor 1.0's stateless and PostgreSQL durable profiles. It documents deployment
+This guide covers Flektor 0.1.0's stateless and PostgreSQL durable profiles. It documents deployment
 requirements and operational boundaries; it does not make an availability, backup, restore, or
-exactly-once external-effect guarantee. Flektor 1.0 also publishes no throughput, latency, or
+exactly-once external-effect guarantee. Flektor 0.1.0 also publishes no throughput, latency, or
 deployment-capacity guarantee. Runtime limits are safety ceilings; the static capacity estimator
 does not measure a deployment. PostgreSQL topology and recovery procedures remain the operator's
 responsibility.
+
+## Choose an execution profile
+
+See the [execution profile matrix](../operations/execution-profiles.md) for managed Hosts,
+durability, worker placement, isolation, and result routing.
 
 ## Checklist
 
@@ -32,6 +37,9 @@ responsibility.
 
 ## PostgreSQL durable deployment checklist
 
+To run the Host as a separate process instead of inside an application, see the source-only
+[server profile](../features/21-configuration-and-deployment.md#server-profile).
+
 - [ ] Use PostgreSQL 16 or later for the `durable-production` profile.
 - [ ] Apply the forward-only, checksummed schema migrations explicitly before starting a Host:
 
@@ -40,6 +48,10 @@ responsibility.
   flektorctl storage status postgres --connection-ref env:FLEKTOR_DATABASE_URL
   ```
 
+- [ ] Select the same [schema base and modules](../../hosting/postgres.md#schema-modules) for the
+  migration and for every Host. Use the `minimal` base only for a single process.
+- [ ] With the `promises` module, keep the promise escrow key in the secret store and give every Host the
+  same one. A Host with another key cannot resume the workflows that wait for a callback.
 - [ ] Configure a secret resolver for the connection reference. Keep the DSN out of command-line
   arguments, logs, and checked-in configuration.
 - [ ] Keep PostgreSQL TLS certificate and hostname verification enabled. `synchronous_commit` is
@@ -50,7 +62,7 @@ responsibility.
 - [ ] Configure connector idempotency or reconciliation for external effects. A durable workflow
   does not turn an external provider call into an exactly-once effect.
 
-PostgreSQL is Flektor 1.0's only durable execution backend. See
+PostgreSQL is Flektor 0.1.0's only durable execution backend. See
 [Persistence and storage](../features/15-persistence-and-storage.md) for the durable authority,
 retention and recovery boundaries, and [Host configuration](../features/21-configuration-and-deployment.md)
 for the versioned options, defaults and limits.

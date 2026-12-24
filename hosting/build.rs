@@ -10,7 +10,7 @@ mod abi_catalog {
 fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rustc-check-cfg=cfg(flektor_host_composition)");
     println!("cargo:rustc-check-cfg=cfg(flektor_host_s3)");
-    println!("cargo:rerun-if-changed=../../Cargo.toml");
+    println!("cargo:rerun-if-changed=../Cargo.toml");
     if env::var_os("CARGO_FEATURE_PLUGIN_WASM").is_some() {
         let workspace_manifest =
             PathBuf::from(env::var("CARGO_MANIFEST_DIR")?).join("../Cargo.toml");
@@ -64,8 +64,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         transport_proto.join("flektor_port_bridge_v1.proto"),
         transport_proto.join("flektor_capability_v1.proto"),
         contracts_proto.join("flektor_execution_v1.proto"),
+        contracts_proto.join("flektor_workflow_api_v1.proto"),
     ];
-    let mut include_paths = vec![proto_root.clone()];
+    let mut include_paths = vec![proto_root];
     if env::var_os("CARGO_FEATURE_CODE").is_some() {
         let code_proto = package_root.join("code-contracts/proto");
         let code_service = code_proto.join("flektor_code_v1.proto");
@@ -84,6 +85,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         .file_descriptor_set_path(descriptor_path)
         .type_attribute(
             ".flektor.control.v1",
+            "#[derive(serde::Serialize, serde::Deserialize)]",
+        )
+        .type_attribute(
+            ".flektor.api.v1",
             "#[derive(serde::Serialize, serde::Deserialize)]",
         )
         .type_attribute(

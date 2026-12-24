@@ -36,7 +36,7 @@ pub(crate) fn encoded_event_parts(
             Value::Object(attributes),
         )
     };
-    if let Some(parts) = split_parts(event, max_bytes, &encode, fragment_key, retained, value) {
+    if let Some(parts) = split_parts(event, max_bytes, &encode, fragment_key, &retained, &value) {
         return parts;
     }
     // Other attributes may themselves be too large to retain on every part.
@@ -45,8 +45,8 @@ pub(crate) fn encoded_event_parts(
         max_bytes,
         &encode,
         "attributes_json_part",
-        Map::new(),
-        Value::Object(event.attributes.clone()),
+        &Map::new(),
+        &Value::Object(event.attributes.clone()),
     )
     .unwrap_or_else(|| vec![whole])
 }
@@ -56,8 +56,8 @@ fn split_parts(
     max_bytes: usize,
     encode: &impl Fn(&RuntimeEvent, &Map<String, Value>) -> Value,
     fragment_key: &str,
-    retained: Map<String, Value>,
-    value: Value,
+    retained: &Map<String, Value>,
+    value: &Value,
 ) -> Option<Vec<Value>> {
     let serialized = value.to_string();
     let mut fragments = Vec::new();
@@ -67,7 +67,7 @@ fn split_parts(
             &serialized,
             start,
             max_bytes,
-            &retained,
+            retained,
             fragment_key,
             event,
             encode,

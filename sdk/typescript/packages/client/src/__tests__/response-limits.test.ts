@@ -15,8 +15,8 @@ const fixturePath = new URL(
 const methodPath = '/flektor.control.v1.ControlService/GetInfo';
 const streamMethodPath = '/flektor.control.v1.ControlService/WatchExecution';
 
-class ConnectStreamFixture {
-  static responseFrame(cursor: number, size: number): Buffer {
+namespace ConnectStreamFixture {
+  export function responseFrame(cursor: number, size: number): Buffer {
     const prefix = Buffer.from(`{"cursor":"${cursor}","padding":"`);
     const suffix = Buffer.from('"}');
     const payload = Buffer.concat([
@@ -29,7 +29,7 @@ class ConnectStreamFixture {
     return Buffer.concat([header, payload]);
   }
 
-  static endFrame(): Buffer {
+  export function endFrame(): Buffer {
     const payload = Buffer.from('{}');
     const header = Buffer.alloc(5);
     header[0] = 2;

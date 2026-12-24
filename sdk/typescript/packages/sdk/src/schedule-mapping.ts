@@ -51,7 +51,7 @@ export function mapScheduleWriteReceipt(
     scheduleId: value.scheduleId,
     revision: value.revision,
     status: mapScheduleStatus(value.status),
-    duplicate: value.duplicate,
+    duplicate: value.duplicate === true,
   };
 }
 
@@ -88,8 +88,8 @@ export function mapScheduleOccurrencesReceipt(
   return {
     scheduleId: value.scheduleId,
     commandId: value.commandId,
-    duplicate: value.duplicate,
-    occurrences: value.occurrences.map((occurrence) => {
+    duplicate: value.duplicate === true,
+    occurrences: (value.occurrences ?? []).map((occurrence) => {
       const outcome = outcomes[occurrence.outcome];
       if (!outcome)
         throw new TypeError('schedule occurrence outcome is invalid');

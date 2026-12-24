@@ -1,0 +1,33 @@
+# Apply this Job and wait for it before the first start and before every upgrade of the server image.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: flektor-migrate
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: migrate
+          image: flektor-server:local
+          command: ["/usr/local/bin/flektorctl"]
+          args: ["storage", "migrate", "postgres", "--connection-ref", "env:FLEKTOR_DATABASE_URL"]
+          env:
+            - name: FLEKTOR_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: flektor-database, key: url}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: authority, mountPath: /etc/flektor/authority, readOnly: true}
+      volumes:
+        - name: authority
+          configMap: {name: flektor-authority}

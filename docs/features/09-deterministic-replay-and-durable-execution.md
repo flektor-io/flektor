@@ -19,7 +19,7 @@ can be queried and canceled; after completion, no state or snapshot can be queri
 disconnects, the workflow continues and Flektor discards the result on completion; the client
 cannot reconnect to recover it. A restart loses active executions, waits, timers, and retries; there
 is no replay or durable idempotency across processes, so retrying after a crash can repeat external
-effects. PostgreSQL is Flektor 1.0's only durable execution backend; its guarantees and limits
+effects. PostgreSQL is Flektor 0.1.0's only durable execution backend; its guarantees and limits
 are described in feature 15.
 
 The stateless profile keeps one current execution view and its terminal trace, not per-transition
@@ -61,8 +61,8 @@ The Code module defines its command journal, invocation identity, and boundary r
 Graph domain. The common runtime dispatches Code batches, persists the journal, and resumes timers,
 state, and child calls with replay and fencing. `Run` commits the boundary's actual result, and
 `CompletePromise` settles by its own reference with idempotent repetition. `CreateAwakeable` uses a
-separate escrow boundary and retains only a durable marker; the test implementation is in-memory,
-so each durable Host must inject an encrypted provider. `Attach` validates an explicit
+separate escrow boundary and retains only a durable marker; the stateless implementation is
+in-memory, and a durable Host needs the PostgreSQL `promises` module, which encrypts the token. `Attach` validates an explicit
 `ExecutionRef` within the same `ProductScope` and returns the reference; `GetOutput` waits for the
 terminal result/error through the common scheduler and replay. Code cancellation is delegated to
 the shared lifecycle and is accepted only as the final command in a batch. See
@@ -113,21 +113,20 @@ authoring definition or external provider.
 
 The apply path is in `hosting/src/embedded_host/control/mod.rs`; the atomic store contract is in
 `engine/host-api/src/ports/execution/{effects,store}.rs`; the durable implementation is in
-`hosting/src/storage_postgres_implementation/execution.rs`. Host recovery, conflict, fencing and
-reverse-migration evidence is
-`sdk/rust/tests/protocol/embedded_host.rs::durable_migration_apply_revalidates_atomically_recovers_and_chains_receipts`;
-PostgreSQL connection-cut and reopen evidence is
-`infrastructure/storage/postgres/tests/migration_apply.rs::migration_commit_persists_target_snapshot_journal_and_receipt_together`.
+`hosting/src/storage_postgres_implementation/execution.rs`. The Host lifecycle test is
+`sdk/rust/tests/migration_live_host.rs::migration_lifecycle_uses_the_durable_live_host`, and the batch
+test is `apps/playground/tests/batch_recovery_startup.rs`. PostgreSQL connection-cut and reopen evidence is
+`hosting/tests/postgres/migration_apply.rs::migration_commit_persists_target_snapshot_journal_and_receipt_together`.
 
 <a id="código-fuente-y-tests-relacionados"></a>
 ## Related source code and tests
 
-- `engine/runtime/src/{transition,engine,restart,durable}.rs`.
+- `engine/runtime/src/{transition,engine/mod,restart/mod,durable/mod}.rs`.
 - `engine/host-api/src/domain/state/feature_decision.rs` and `engine/host-api/src/domain/context/node.rs`.
 - `engine/runtime/src/adapters/replay/{model,redaction}.rs`.
 - `engine/host-api/src/{durable_record,durable_migration,ports/worker_activation}.rs`.
 - `engine/runtime/src/engine/execution/node/run.rs` and
-  `extensions/code/src/{code,code_host}.rs`, plus the packages
+  `hosting/src/code/{mod,code_host}.rs`, plus the packages
   `sdk/typescript/packages/code` / `sdk/typescript/packages/client/src/code.ts`.
 
 <a id="retries-backoff-y-recuperación"></a>
@@ -264,4 +263,4 @@ tests and a durable Host. See [25](25-testing-and-validation.md) for the test-se
 
 - `engine/host-api/src/domain/runtime/idempotency.rs`.
 - `engine/host-api/src/ports/execution.rs`: starts, store, and commits.
-- `engine/runtime/src/engine/{admission,claims,commit}.rs`.
+- `engine/runtime/src/engine/{execution/admission,claims,commit}.rs`.

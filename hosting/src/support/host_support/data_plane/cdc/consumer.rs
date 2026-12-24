@@ -24,6 +24,10 @@ pub struct CdcConsumerService {
 }
 
 impl CdcConsumerService {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn new(
         subscription_id: impl Into<String>,
         profile: CdcProfile,
@@ -598,7 +602,7 @@ mod tests {
         // Act
         service.publish_batch(published.clone()).expect("publish");
         let duplicate = service.publish_batch({
-            let mut other = published.clone();
+            let mut other = published;
             other.batch_key = "other".into();
             other
         });

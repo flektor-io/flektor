@@ -51,15 +51,16 @@ export class AdapterComposition {
   }
 }
 
-export class AdapterComposer {
-  static compose(options: LocalAdapterOptions = {}): AdapterComposition {
+export namespace AdapterComposer {
+  export function compose(
+    options: LocalAdapterOptions = {},
+  ): AdapterComposition {
     const executionStore: ExecutionStore =
       options.executionStore ?? new InMemoryExecutionStore();
     const stateStore = options.stateStore ?? new InMemoryDurableStateStore();
     const queue = options.queue ?? new InMemoryJobQueue();
     const jobConsumer =
-      options.jobConsumer ??
-      (AdapterComposer.isJobConsumer(queue) ? queue : undefined);
+      options.jobConsumer ?? (isJobConsumer(queue) ? queue : undefined);
     if (jobConsumer === undefined)
       throw new Error(
         'A custom JobQueue must be paired with a JobConsumer adapter',
@@ -125,7 +126,7 @@ export class AdapterComposer {
     );
   }
 
-  private static isJobConsumer(value: unknown): value is JobConsumer {
+  function isJobConsumer(value: unknown): value is JobConsumer {
     return (
       typeof value === 'object' &&
       value !== null &&

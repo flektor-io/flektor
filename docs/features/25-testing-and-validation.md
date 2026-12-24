@@ -17,8 +17,10 @@ assets are already cached or staged in the configured asset directory. The execu
 examples cover a five-second delay, a mocked connector, retry trace entries, and compensation:
 [`examples/quickstart/rust/tests/workflow_testing.rs`](../../examples/quickstart/rust/tests/workflow_testing.rs)
 and [`examples/quickstart/typescript/src/testing.test.js`](../../examples/quickstart/typescript/src/testing.test.js).
-Rust's test-session driver runs on the caller's Tokio runtime. Rust test harnesses should allocate an
-4 MiB thread stack, for example with `RUST_MIN_STACK=4194304 cargo test`.
+Rust's test-session driver runs on the caller's Tokio runtime. The quickstart
+compiles its dependencies with `opt-level = 1` and its tests pass with the default 2 MiB test thread
+stack. A project with unoptimized dependencies is close to that limit; set `RUST_MIN_STACK=4194304`
+if a test overflows its stack.
 
 The Rust `testing` feature also exports `FaultInjector` with `FaultBarrier` and `FaultAction` to fail
 or park a store operation at a commit, offload, promote, flow-control release, or purge barrier. A

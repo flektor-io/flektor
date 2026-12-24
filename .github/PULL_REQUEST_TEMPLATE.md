@@ -2,6 +2,9 @@
 
 Describe the change and the user-visible behavior.
 
+For a dev integration, attach the [review record](../docs/development/integration.md)
+including the pinned base, head, tree, affected owners and outstanding checks.
+
 ## Change type
 
 - [ ] Bug fix
@@ -20,7 +23,14 @@ Impact and validation:
 
 ## Validation
 
-List the commands run and their results. Include `./scripts/check.sh` before merge.
+List the commands you ran, their results, and the number of tests. A maintainer needs `./scripts/check.sh`
+before merge; CI can supply it.
+
+- Changed owners (`./scripts/check.sh plan`):
+- Commands and results:
+- Checks not run, and why:
+- Known limits:
+- Steps to reproduce, for a bug fix:
 
 ## DCO sign-off
 

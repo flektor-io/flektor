@@ -47,7 +47,10 @@ impl S3ArchiveExporter {
             return Err(ArchiveExportError::InvalidConfiguration);
         }
         let execution_store: Arc<dyn ExecutionStore> = Arc::new(storage.clone());
-        let archive_store: Arc<dyn ArchiveStorePort> = Arc::new(PostgresArchiveStore::new(storage));
+        let archive_store: Arc<dyn ArchiveStorePort> = Arc::new(
+            PostgresArchiveStore::new(storage)
+                .map_err(|_| ArchiveExportError::InvalidConfiguration)?,
+        );
         let artifact_store: Arc<dyn ArtifactStorePort> = Arc::new(artifacts);
         let purger = ArchivePurger::new(
             Arc::clone(&archive_store),

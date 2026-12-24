@@ -67,6 +67,8 @@ pub use catalog::{
 #[cfg(feature = "full")]
 pub use diagnostic::{DiagnosticCode, ExpressionDiagnostic};
 #[cfg(feature = "full")]
+pub(crate) use env::SharedObject;
+#[cfg(feature = "full")]
 pub use env::{Env, Environment, StatusLookup};
 #[cfg(feature = "full")]
 pub use error::ExprError;

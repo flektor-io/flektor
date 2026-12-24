@@ -1234,18 +1234,18 @@ impl Engine {
         failure: WorkflowExecutionFailure,
     ) -> Result<(), CoreError> {
         let error = failure.message.clone();
-        let patch = extension_state_patch(
-            &state.owner_key,
-            commands,
-            &state.notifications,
-            state.initial_notification_count,
-            extension_state,
-            resolved_cursor,
-            &state.state,
-            None,
-            &[],
-            &[],
-        )?;
+        let patch = extension_state_patch(ExtensionStatePatchInput {
+            owner_key: &state.owner_key,
+            commands_append: commands,
+            notifications: &state.notifications,
+            notifications_before: state.initial_notification_count,
+            opaque_state: extension_state,
+            observed_cursor: resolved_cursor,
+            state: &state.state,
+            pending_sleep: None,
+            pending_calls: &[],
+            pending_promises: &[],
+        })?;
         let mut attempt = extension_attempt(claimed, &job.node.id);
         attempt.failure = extension_failure_resolution(&failure);
         self.persist_run_outcome(
@@ -1472,11 +1472,15 @@ impl Engine {
             "extension:{}:{}:{}",
             owner_key, parent_ref.execution_id, command_index
         );
-        metadata.workflow_id = registration.definition_id.clone();
+        metadata.workflow_id.clone_from(&registration.definition_id);
         metadata.version = registration.version.to_string();
         metadata.scope = registration.scope.clone();
-        metadata.namespace = registration.scope.project_id.clone();
-        metadata.environment = registration.scope.environment.clone();
+        metadata
+            .namespace
+            .clone_from(&registration.scope.project_id);
+        metadata
+            .environment
+            .clone_from(&registration.scope.environment);
         metadata.root_execution = metadata
             .root_execution
             .clone()
@@ -1534,7 +1538,7 @@ impl Engine {
             Value::Null => Default::default(),
             value => JsonMap::from_iter([("value".into(), value)]),
         };
-        let extension_state = extension_state_patch(
+        let extension_state = extension_state_patch(ExtensionStatePatchInput {
             owner_key,
             commands_append,
             notifications,
@@ -1542,10 +1546,10 @@ impl Engine {
             opaque_state,
             observed_cursor,
             state,
-            None,
-            &[],
-            &[],
-        )?;
+            pending_sleep: None,
+            pending_calls: &[],
+            pending_promises: &[],
+        })?;
         self.persist_run_outcome(
             RunJob { context, job },
             node,
@@ -1592,7 +1596,7 @@ impl Engine {
             self.clock.now(),
             duration,
         );
-        let extension_state = extension_state_patch(
+        let extension_state = extension_state_patch(ExtensionStatePatchInput {
             owner_key,
             commands_append,
             notifications,
@@ -1603,7 +1607,7 @@ impl Engine {
             pending_sleep,
             pending_calls,
             pending_promises,
-        )?;
+        })?;
         self.persist_run_outcome(
             RunJob { context, job },
             node,

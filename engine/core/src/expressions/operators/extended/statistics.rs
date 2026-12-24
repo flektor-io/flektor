@@ -57,7 +57,7 @@ fn median(source: &[Value]) -> Result<Value, ExprError> {
         .max_by(|left, right| left.compare(right))
         .ok_or_else(|| ExprError::msg("$median requires at least one numeric item"))?;
     let midpoint = low_value.clone().checked_add(high_value)?.checked_div(
-        Numeric::Integer(2),
+        &Numeric::Integer(2),
         PRECISION,
         NumericRoundingMode::HalfEven,
     )?;
@@ -89,7 +89,7 @@ fn percentile(raw: &Value, source: &[Value]) -> Result<Value, ExprError> {
         .unwrap_or("linear");
     match method {
         "nearestRank" => {
-            let rank = percentile.checked_mul(Numeric::Integer(values.len() as i128))?;
+            let rank = percentile.checked_mul(&Numeric::Integer(values.len() as i128))?;
             let (mantissa, scale) = rank.parts();
             let denominator = 10_i128
                 .checked_pow(scale)
@@ -103,7 +103,7 @@ fn percentile(raw: &Value, source: &[Value]) -> Result<Value, ExprError> {
             Ok(values[index].clone().exact_json_value())
         }
         "linear" => {
-            let position = percentile.checked_mul(Numeric::Integer((values.len() - 1) as i128))?;
+            let position = percentile.checked_mul(&Numeric::Integer((values.len() - 1) as i128))?;
             let (mantissa, scale) = position.parts();
             let denominator = 10_i128
                 .checked_pow(scale)
@@ -123,8 +123,8 @@ fn percentile(raw: &Value, source: &[Value]) -> Result<Value, ExprError> {
                 .clone();
             let fraction = Numeric::from_parts(remainder, scale);
             let interpolation = high
-                .checked_sub(low.clone())?
-                .checked_mul(fraction)?
+                .checked_sub(&low)?
+                .checked_mul(&fraction)?
                 .checked_add(low)?;
             Ok(interpolation.exact_json_value())
         }
@@ -147,20 +147,20 @@ fn variance(source: &[Value], id: OperatorId) -> Result<Value, ExprError> {
     for (index, item) in source.iter().enumerate() {
         let value = Numeric::parse(index, item)?;
         count += 1;
-        let delta = value.checked_sub(origin.clone())?;
+        let delta = value.checked_sub(&origin)?;
         sum = sum.checked_add(delta.clone())?;
-        sum_squares = sum_squares.checked_add(delta.clone().checked_mul(delta)?)?;
+        sum_squares = sum_squares.checked_add(delta.clone().checked_mul(&delta)?)?;
     }
     let count = Numeric::Integer(count as i128);
     let numerator = sum_squares
-        .checked_mul(count.clone())?
-        .checked_sub(sum.clone().checked_mul(sum)?)?;
-    let denominator = count.clone().checked_mul(count)?;
-    let result = numerator.checked_div(denominator, PRECISION, NumericRoundingMode::HalfEven)?;
+        .checked_mul(&count)?
+        .checked_sub(&sum.clone().checked_mul(&sum)?)?;
+    let denominator = count.clone().checked_mul(&count)?;
+    let result = numerator.checked_div(&denominator, PRECISION, NumericRoundingMode::HalfEven)?;
     if id == OperatorId::Variance {
         return Ok(result.exact_json_value());
     }
-    numeric::square_root_numeric(result)
+    numeric::square_root_numeric(&result)
 }
 
 fn mode(source: &[Value]) -> Result<Value, ExprError> {

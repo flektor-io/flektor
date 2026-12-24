@@ -9,7 +9,8 @@ COPY .build/flektor-sdk.tgz /tmp/flektor-sdk.tgz
 COPY .build/runtime-assets/ /opt/flektor/source-assets/
 
 RUN npm init --yes >/dev/null \
-    && npm install --omit=optional --no-audit --no-fund --no-save /tmp/flektor-sdk.tgz \
+    && npm install --no-audit --no-fund --no-save /tmp/flektor-sdk.tgz \
+    && rm -rf node_modules/@flektor-io/runtime-* \
     && case "$TARGETARCH:$FLEKTOR_TARGET_TRIPLE" in \
          amd64:x86_64-unknown-linux-gnu|arm64:aarch64-unknown-linux-gnu) ;; \
          *) echo "Unsupported target: $TARGETARCH / $FLEKTOR_TARGET_TRIPLE" >&2; exit 1 ;; \

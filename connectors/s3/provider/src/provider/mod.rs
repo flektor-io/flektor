@@ -68,10 +68,10 @@ impl PinnedClientSession<'_> {
     fn client_for_url(&self, url: &Url) -> Result<Client, OperatorError> {
         self.pool
             .client_for_url(url, self.addresses)
-            .map_err(Self::map_pool_error)
+            .map_err(|error| Self::map_pool_error(&error))
     }
 
-    fn map_pool_error(error: PinnedClientError) -> OperatorError {
+    fn map_pool_error(error: &PinnedClientError) -> OperatorError {
         match error {
             PinnedClientError::MissingPin | PinnedClientError::InvalidMetadata => {
                 OperatorError::new(
@@ -101,8 +101,8 @@ impl AwsS3Provider {
     pub fn new(
         allowed: impl IntoIterator<Item = impl Into<String>>,
     ) -> Result<Self, OperatorError> {
-        let pinned_clients =
-            PinnedClientPool::new(None).map_err(PinnedClientSession::map_pool_error)?;
+        let pinned_clients = PinnedClientPool::new(None)
+            .map_err(|error| PinnedClientSession::map_pool_error(&error))?;
         Ok(Self {
             pinned_clients,
             allowed: allowed.into_iter().map(Into::into).collect(),
@@ -638,7 +638,11 @@ mod tests {
         let provider = AwsS3Provider::new([S3_TRANSFER_CAPABILITY])
             .expect("provider")
             .with_secrets(Arc::new(Secrets));
-        let input = get_input(format!("http://s3-pin.test:{}", address.port()), 128, 1_000);
+        let input = get_input(
+            &format!("http://s3-pin.test:{}", address.port()),
+            128,
+            1_000,
+        );
 
         // Act
         let output = provider
@@ -665,7 +669,7 @@ mod tests {
         let provider = AwsS3Provider::new([S3_TRANSFER_CAPABILITY])
             .expect("provider")
             .with_secrets(Arc::new(Secrets));
-        let input = get_input("http://missing-s3-pin.test".into(), 128, 1_000);
+        let input = get_input("http://missing-s3-pin.test", 128, 1_000);
 
         // Act
         let error = provider
@@ -677,7 +681,7 @@ mod tests {
         assert_eq!(error.code, "FLEKTOR.EGRESS.PIN_MISSING");
     }
 
-    fn get_input(endpoint: String, max_bytes: usize, timeout_ms: u64) -> Value {
+    fn get_input(endpoint: &str, max_bytes: usize, timeout_ms: u64) -> Value {
         json!({
             "bucket": "bucket",
             "key": "object.txt",
@@ -1171,7 +1175,7 @@ mod tests {
             .expect("provider")
             .with_secrets(Arc::new(Secrets));
         let accepted = provider
-            .invoke_with_context(scoped_invocation(get_input(endpoint, 5, 1_000)))
+            .invoke_with_context(scoped_invocation(get_input(&endpoint, 5, 1_000)))
             .await
             .expect("exact limit");
         assert_eq!(accepted["body"], "hello");
@@ -1184,7 +1188,7 @@ mod tests {
             one_response(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\n")
                 .await;
         let error = provider
-            .invoke_with_context(scoped_invocation(get_input(endpoint, 5, 1_000)))
+            .invoke_with_context(scoped_invocation(get_input(&endpoint, 5, 1_000)))
             .await
             .expect_err("oversized content length");
         assert_eq!(error.code, "FLEKTOR.S3.PAYLOAD_TOO_LARGE");
@@ -1202,7 +1206,7 @@ mod tests {
             .with_secrets(Arc::new(Secrets));
 
         let output = provider
-            .invoke_with_context(scoped_invocation(get_input(endpoint, 3, 1_000)))
+            .invoke_with_context(scoped_invocation(get_input(&endpoint, 3, 1_000)))
             .await
             .expect("binary object");
 
@@ -1228,7 +1232,7 @@ mod tests {
             .with_secrets(Arc::new(Secrets));
 
         let error = provider
-            .invoke_with_context(scoped_invocation(get_input(endpoint, 5, 1_000)))
+            .invoke_with_context(scoped_invocation(get_input(&endpoint, 5, 1_000)))
             .await
             .expect_err("oversized chunked body");
 
@@ -1279,7 +1283,7 @@ mod tests {
                         descriptor_digest: String::new(),
                         request_schema_digest: String::new(),
                         response_schema_digest: String::new(),
-                        input: get_input(format!("http://s3-pin.test:{}", addr.port()), 8, 100),
+                        input: get_input(&format!("http://s3-pin.test:{}", addr.port()), 8, 100),
                         context,
                     })
                     .await
@@ -1344,7 +1348,7 @@ mod tests {
                         descriptor_digest: String::new(),
                         request_schema_digest: String::new(),
                         response_schema_digest: String::new(),
-                        input: get_input(format!("http://s3-pin.test:{}", addr.port()), 8, 31_000),
+                        input: get_input(&format!("http://s3-pin.test:{}", addr.port()), 8, 31_000),
                         context,
                     })
                     .await

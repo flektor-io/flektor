@@ -6,7 +6,7 @@ Use `flektorctl worker list` or `HostAdminClient.list_workers` to record each wo
 capabilities, protocol range, effective slots, active leases, and drain state. Negotiation accepts the
 Host's own contract digest and the earlier digests listed in its contract bundle's `compatibleWith`
 field. Any other digest is rejected with `FAILED_PRECONDITION` and
-`CONTRACT_DIGEST_MISMATCH`, even when protocol ranges overlap. Flektor 1.0 is the first release, so
+`CONTRACT_DIGEST_MISMATCH`, even when protocol ranges overlap. Flektor 0.1.0 is the first release, so
 its list is empty and workers must use the same digest. Later Hosts can list earlier released digests
 when their wire shapes remain supported.
 

@@ -24,8 +24,8 @@ use crate::domain::node::{
 };
 use crate::domain::runtime::{Idempotency, IdempotencyKey, invocation_effect_key};
 use crate::domain::state::{
-    ErrorEvent, ExecutionView, ExpressionFunctionMemoEntry, Job, JobKind, JobNodeRef, PromiseState,
-    PromiseView, StateKeys,
+    ErrorEvent, ExecutionView, ExpressionFunctionMemoEntry, Job, JobKind, JobNodeRef,
+    NodeStatesExt, PromiseState, PromiseView,
 };
 use crate::domain::utils::JsonMap;
 use crate::domain::utils::Version;
@@ -33,7 +33,8 @@ use crate::domain::workflow::{
     AttemptStatus, NodeStatus, SkipReason, TraceCaptureSelection, TraceValuePolicy,
     VersionSelector, WorkflowStatus,
 };
-use crate::engine::core::{RuntimeJobExt, recorded_expression_function_results};
+use crate::engine::boxed::boxed;
+use crate::engine::core::{RuntimeJobExt, RuntimeTimelineExt};
 use crate::engine::execution::node::{
     FinishStage, JobHandlingStage, PrepareStage, RunAttempt, RunJob, retry_inputs_for,
 };
@@ -47,8 +48,9 @@ use crate::engine_api::{
 };
 use crate::execute::retry::{AttemptResult, FailureResolution};
 use crate::execute::{
-    OutputValidation, SecretDelivery, execute_with_resilience_resolving_with_functions,
-    lookup_factory, resolve_input_for_attempt_with_expression_functions,
+    OutputValidation, ResilienceContext, SecretDelivery,
+    execute_with_resilience_resolving_with_functions, lookup_factory,
+    resolve_input_for_attempt_with_expression_functions,
 };
 use crate::telemetry::Metrics;
 use chrono::{DateTime, Utc};
@@ -85,7 +87,7 @@ impl io::Write for JsonSizeCounter {
     }
 }
 
-fn serialized_json_size(value: &impl Serialize) -> usize {
+pub(crate) fn serialized_json_size(value: &impl Serialize) -> usize {
     let mut counter = JsonSizeCounter::default();
     if serde_json::to_writer(&mut counter, value).is_ok() {
         counter.0
@@ -94,13 +96,19 @@ fn serialized_json_size(value: &impl Serialize) -> usize {
     }
 }
 
+struct InputTraceCaptureContext<'a> {
+    view: &'a ExecutionView,
+    node: &'a NodeDefinition,
+    configured_budget: usize,
+}
+
 fn attach_failed_attempt_inputs(
     result: &mut AttemptResult,
     mut captured: BTreeMap<i32, serde_json::Map<String, Value>>,
-    view: &ExecutionView,
-    node: &NodeDefinition,
-    configured_budget: usize,
+    context: &InputTraceCaptureContext<'_>,
 ) {
+    let view = context.view;
+    let configured_budget = context.configured_budget;
     let budget = view
         .metadata
         .trace_capture_budget_bytes
@@ -108,7 +116,7 @@ fn attach_failed_attempt_inputs(
     let mut remaining = budget.saturating_sub(
         view.metadata
             .trace_capture_budget_bytes_used
-            .unwrap_or_else(|| captured_input_bytes(view)),
+            .unwrap_or_else(|| captured_input_bytes(context)),
     );
     for node in view.nodes.values() {
         for attempt in &node.attempt_history {
@@ -132,9 +140,9 @@ fn attach_failed_attempt_inputs(
     }
 
     let legacy_enabled = view.metadata.capture_failed_attempt_inputs != Some(false);
-    let explicit_capture = input_trace_capture_requested(view, node);
+    let explicit_capture = input_trace_capture_requested(context);
     let node_policy_capture =
-        input_trace_policy(node).is_some_and(|policy| policy.enabled != Some(false));
+        input_trace_policy(context).is_some_and(|policy| policy.enabled != Some(false));
     if node_policy_capture {
         // A declared node policy may displace lower-priority workflow-wide captures. The
         // completion reducer rebalances retained inputs against the shared budget.
@@ -181,11 +189,13 @@ fn attach_failed_attempt_inputs(
     }
 }
 
-fn input_trace_policy(node: &NodeDefinition) -> Option<&TraceValuePolicy> {
-    node.trace.as_ref()?.input.as_ref()
+fn input_trace_policy<'a>(context: &InputTraceCaptureContext<'a>) -> Option<&'a TraceValuePolicy> {
+    context.node.trace.as_ref()?.input.as_ref()
 }
 
-fn input_trace_capture_requested(view: &ExecutionView, node: &NodeDefinition) -> bool {
+fn input_trace_capture_requested(context: &InputTraceCaptureContext<'_>) -> bool {
+    let view = context.view;
+    let node = context.node;
     let node_policy = node.trace.as_ref().and_then(|trace| trace.input.as_ref());
     if node_policy.is_some_and(|policy| policy.enabled == Some(false)) {
         return false;
@@ -201,8 +211,10 @@ fn input_trace_capture_requested(view: &ExecutionView, node: &NodeDefinition) ->
         .is_some_and(|capture| capture.inputs == TraceCaptureSelection::All)
 }
 
-fn captured_input_bytes(view: &ExecutionView) -> usize {
-    view.nodes
+fn captured_input_bytes(context: &InputTraceCaptureContext<'_>) -> usize {
+    context
+        .view
+        .nodes
         .values()
         .flat_map(|node| node.attempt_history.iter())
         .filter_map(|attempt| attempt.input.as_ref())
@@ -338,7 +350,7 @@ impl<'engine, 'context> NodeRun<'engine, 'context> {
             context.with_execution(&job.execution, &job.invocation_id, &node_metadata);
 
         let projection_started = MonotonicInstant::now();
-        let statuses = StateKeys::status_map(&claimed.nodes);
+        let statuses = claimed.nodes.status_map();
         let outputs = referenced_nodes
             .iter()
             .filter_map(|name| {
@@ -548,7 +560,7 @@ impl<'engine, 'context> NodeRun<'engine, 'context> {
                             reason: "flow-control debounce payload must be an object".into(),
                         });
                     };
-                    self.node.input = input.clone();
+                    self.node.input.clone_from(input);
                 }
                 if let Some(previous) = replaced
                     && let Some(singleton) = policy.singleton.as_ref()
@@ -756,8 +768,8 @@ impl<'engine, 'context> NodeRun<'engine, 'context> {
 
 impl<'engine, 'context> GraphExecution<'engine, 'context> {
     async fn execute(self: Box<Self>) -> Result<(), CoreError> {
-        let attempt = Box::pin(self.execute_attempt()).await;
-        Box::pin(self.complete(attempt)).await
+        let attempt = boxed(|| self.execute_attempt()).await;
+        boxed(|| self.complete(attempt)).await
     }
 
     async fn execute_attempt(&self) -> NodeRunAttempt {
@@ -773,8 +785,10 @@ impl<'engine, 'context> GraphExecution<'engine, 'context> {
             .ports
             .connector::<ExpressionFunctionConnectorKey>()
             .ok();
-        let recorded_function_results =
-            recorded_expression_function_results(&self.claimed.timeline, &self.node.id);
+        let recorded_function_results = self
+            .claimed
+            .timeline
+            .recorded_expression_function_results(&self.node.id);
         let function_memo_engine = self.engine;
         let function_memo_job = self.job.clone();
         let resolver_context = self.node_context.clone();
@@ -789,16 +803,22 @@ impl<'engine, 'context> GraphExecution<'engine, 'context> {
         let resolver_planner = self.planner.clone();
         let capture_inputs = Arc::new(AsyncMutex::new(BTreeMap::new()));
         let resolver_capture_inputs = Arc::clone(&capture_inputs);
+        let input_trace_capture = InputTraceCaptureContext {
+            view: &self.claimed,
+            node: &self.node,
+            configured_budget: self.runtime.ports.limits.trace_capture_bytes,
+        };
         let capture_enabled = self.claimed.metadata.capture_failed_attempt_inputs != Some(false)
-            || input_trace_capture_requested(&self.claimed, &self.node);
-        let explicit_input_capture = input_trace_capture_requested(&self.claimed, &self.node);
+            || input_trace_capture_requested(&input_trace_capture);
+        let explicit_input_capture = input_trace_capture_requested(&input_trace_capture);
+        let input_trace_policy = input_trace_policy(&input_trace_capture).cloned();
         let redaction_plan = CompiledRedaction::for_view(&self.claimed);
+        let resilience_context =
+            ResilienceContext::new(&self.node_context, &self.node, &self.runtime);
         let (outcome, mut attempt, run_err, expression_function_results) =
             Box::pin(execute_with_resilience_resolving_with_functions(
-                &self.node_context,
+                &resilience_context,
                 self.factory.clone(),
-                &self.node,
-                &self.runtime,
                 OutputValidation {
                     output_validator,
                     schema_mode,
@@ -817,7 +837,7 @@ impl<'engine, 'context> GraphExecution<'engine, 'context> {
                     let resolver_context = resolver_context.clone();
                     let capture_inputs = Arc::clone(&resolver_capture_inputs);
                     let redaction_plan = Arc::clone(&redaction_plan);
-                    let input_trace_policy = input_trace_policy(&node).cloned();
+                    let input_trace_policy = input_trace_policy.clone();
                     let explicit_capture = explicit_input_capture;
                     async move {
                         let input = resolve_input_for_attempt_with_expression_functions(
@@ -864,13 +884,7 @@ impl<'engine, 'context> GraphExecution<'engine, 'context> {
             ))
             .await;
         let captured_inputs = MemTake(&mut *capture_inputs.lock().await);
-        attach_failed_attempt_inputs(
-            &mut attempt,
-            captured_inputs,
-            &self.claimed,
-            &self.node,
-            self.runtime.ports.limits.trace_capture_bytes,
-        );
+        attach_failed_attempt_inputs(&mut attempt, captured_inputs, &input_trace_capture);
         NodeRunAttempt {
             outcome,
             attempt,
@@ -1054,7 +1068,7 @@ impl Engine {
         };
         let claim_context =
             context.with_execution(&job.execution, &job.invocation_id, &claim_metadata);
-        let Some(run) = Box::pin(NodeRun::prepare(self, context, job, claim_context, view)).await?
+        let Some(run) = boxed(|| NodeRun::prepare(self, context, job, claim_context, view)).await?
         else {
             return Ok(false);
         };
@@ -1099,7 +1113,7 @@ impl Engine {
             attempt,
             run_err,
             expression_function_results,
-        } = Box::pin(execution.execute_attempt()).await;
+        } = boxed(|| execution.execute_attempt()).await;
         let persist = engine.persist_run_outcome(
             RunJob {
                 context: &execution.node_context,
@@ -1144,7 +1158,7 @@ impl Engine {
         };
         let claim_context =
             context.with_execution(&job.execution, &job.invocation_id, &claim_metadata);
-        let Some(claimed_view) = Box::pin(self.claim_from(&claim_context, &job, preloaded)).await?
+        let Some(claimed_view) = boxed(|| self.claim_from(&claim_context, &job, preloaded)).await?
         else {
             return Ok(());
         };
@@ -1158,36 +1172,30 @@ impl Engine {
             return Ok(());
         }
         // Keep the 101 KiB preparation future off the consumer's executor stack.
-        let Some(run) = Box::pin(NodeRun::prepare(
-            self,
-            context,
-            job,
-            claim_context,
-            claimed_view,
-        ))
-        .await?
+        let Some(run) =
+            boxed(|| NodeRun::prepare(self, context, job, claim_context, claimed_view)).await?
         else {
             return Ok(());
         };
         // The borrowed dispatch future still keeps the 100 KiB run state live in this future.
-        if !Box::pin(run.dispatch_extension()).await? {
+        if !boxed(|| run.dispatch_extension()).await? {
             return Ok(());
         }
         let mut run = run;
         let FlowControlStage::Continue {
             port: flow_port,
             lease: flow_lease,
-        } = Box::pin(run.flow_control_stage()).await?
+        } = boxed(|| run.flow_control_stage()).await?
         else {
             return Ok(());
         };
         let Some(graph_execution) =
-            Box::pin(run.prepare_graph_execution(flow_port, flow_lease)).await?
+            boxed(|| run.prepare_graph_execution(flow_port, flow_lease)).await?
         else {
             return Ok(());
         };
         // Keep the measured 112 KiB graph-execution future on the heap while it is polled.
-        Box::pin(graph_execution.execute()).await
+        boxed(|| graph_execution.execute()).await
     }
 }
 
@@ -1452,19 +1460,34 @@ fn extension_child_result(child: &ExecutionView) -> Result<ValueOrFailure, CoreE
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn extension_state_patch(
-    owner_key: &str,
-    commands_append: &Arc<Vec<CommandMessage>>,
-    notifications: &AppendOnlyHistory<NotificationMessage>,
+struct ExtensionStatePatchInput<'a> {
+    owner_key: &'a str,
+    commands_append: &'a Arc<Vec<CommandMessage>>,
+    notifications: &'a AppendOnlyHistory<NotificationMessage>,
     notifications_before: usize,
-    opaque_state: &[u8],
+    opaque_state: &'a [u8],
     observed_cursor: u32,
-    state: &JsonMap,
+    state: &'a JsonMap,
     pending_sleep: Option<ExtensionPendingSleep>,
-    pending_calls: &[ExtensionPendingCall],
-    pending_promises: &[ExtensionPendingPromise],
+    pending_calls: &'a [ExtensionPendingCall],
+    pending_promises: &'a [ExtensionPendingPromise],
+}
+
+fn extension_state_patch(
+    input: ExtensionStatePatchInput<'_>,
 ) -> Result<ExtensionStatePatches, CoreError> {
+    let ExtensionStatePatchInput {
+        owner_key,
+        commands_append,
+        notifications,
+        notifications_before,
+        opaque_state,
+        observed_cursor,
+        state,
+        pending_sleep,
+        pending_calls,
+        pending_promises,
+    } = input;
     let mut set = JsonMap::new();
     set.insert("__flektor_state".into(), Value::Object(state.clone()));
     set.insert("__flektor_pending_calls".into(), json!(pending_calls));

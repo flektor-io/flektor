@@ -1,201 +1,54 @@
+use std::collections::BTreeMap;
+
 use sha2::{Digest, Sha256};
-use sqlx::{Connection, PgConnection, PgPool, Postgres, Row, Transaction};
+use sqlx::types::Json;
+use sqlx::{Connection, PgConnection, PgPool, Postgres, Transaction};
 
-use crate::storage_postgres_implementation::PostgresStorageError;
+use crate::storage_postgres_implementation::modules::ModuleMigration;
+use crate::storage_postgres_implementation::{
+    PostgresBase, PostgresModule, PostgresModuleSet, PostgresStorageError,
+};
 
-pub const LATEST_SCHEMA_VERSION: i64 = 51;
 const MIGRATION_LOCK_ID: i64 = 0x464c_454b_544f_5250;
-const MIGRATIONS: &[(i64, &str)] = &[
-    (
-        1,
-        include_str!("../migrations/0001_execution_authority.sql"),
-    ),
-    (
-        2,
-        include_str!("../migrations/0002_durable_activations.sql"),
-    ),
-    (3, include_str!("../migrations/0003_backup_restore.sql")),
-    (4, include_str!("../migrations/0004_scoped_state.sql")),
-    (5, include_str!("../migrations/0005_timers_schedules.sql")),
-    (6, include_str!("../migrations/0006_fenced_locks.sql")),
-    (
-        7,
-        include_str!("../migrations/0007_source_bindings_event_ingress.sql"),
-    ),
-    (8, include_str!("../migrations/0008_virtual_queues.sql")),
-    (
-        9,
-        include_str!("../migrations/0009_engine_membership_placement.sql"),
-    ),
-    (10, include_str!("../migrations/0010_human_tasks.sql")),
-    (11, include_str!("../migrations/0011_entities.sql")),
-    (12, include_str!("../migrations/0012_blob_references.sql")),
-    (
-        13,
-        include_str!("../migrations/0013_worker_engine_membership.sql"),
-    ),
-    (
-        14,
-        include_str!("../migrations/0014_execution_visibility.sql"),
-    ),
-    (
-        15,
-        include_str!("../migrations/0015_visibility_schema_revision.sql"),
-    ),
-    (16, include_str!("../migrations/0016_durable_promises.sql")),
-    (
-        17,
-        include_str!("../migrations/0017_promise_callback_idempotency.sql"),
-    ),
-    (
-        18,
-        include_str!("../migrations/0018_blob_upload_payload.sql"),
-    ),
-    (19, include_str!("../migrations/0019_s3_artifacts.sql")),
-    (
-        20,
-        include_str!("../migrations/0020_internal_job_outbox.sql"),
-    ),
-    (
-        21,
-        include_str!("../migrations/0021_quarantined_ingress.sql"),
-    ),
-    (
-        22,
-        include_str!("../migrations/0022_flow_control_release_outbox.sql"),
-    ),
-    (
-        23,
-        include_str!("../migrations/0023_workflow_schedules.sql"),
-    ),
-    (
-        24,
-        include_str!("../migrations/0024_event_catalog_ingress_index.sql"),
-    ),
-    (25, include_str!("../migrations/0025_workflow_registry.sql")),
-    (
-        26,
-        include_str!("../migrations/0026_quarantine_reprocess.sql"),
-    ),
-    (
-        27,
-        include_str!("../migrations/0027_circuit_breaker_admissions.sql"),
-    ),
-    (
-        28,
-        include_str!("../migrations/0028_schedule_dispatch_snapshots.sql"),
-    ),
-    (
-        29,
-        include_str!("../migrations/0029_schedule_occurrence_commands.sql"),
-    ),
-    (
-        30,
-        include_str!("../migrations/0030_deployment_registry.sql"),
-    ),
-    (
-        31,
-        include_str!("../migrations/0031_deployment_build_state_receipts.sql"),
-    ),
-    (
-        32,
-        include_str!("../migrations/0032_migration_receipts.sql"),
-    ),
-    (
-        33,
-        include_str!("../migrations/0033_scope_retention_archives.sql"),
-    ),
-    (34, include_str!("../migrations/0034_archive_lifecycle.sql")),
-    (
-        35,
-        include_str!("../migrations/0035_schedule_admission_deferral.sql"),
-    ),
-    (
-        36,
-        include_str!("../migrations/0036_visibility_failed_node.sql"),
-    ),
-    (
-        37,
-        include_str!("../migrations/0037_batch_recovery_ledger.sql"),
-    ),
-    (
-        38,
-        include_str!("../migrations/0038_batch_recovery_preview_selector.sql"),
-    ),
-    (
-        39,
-        include_str!("../migrations/0039_schedule_receipt_principals.sql"),
-    ),
-    (
-        40,
-        include_str!("../migrations/0040_batch_recovery_completion_audit.sql"),
-    ),
-    (
-        41,
-        include_str!("../migrations/0041_batch_recovery_principal_context.sql"),
-    ),
-    (
-        42,
-        include_str!("../migrations/0042_external_execution_journal.sql"),
-    ),
-    (43, include_str!("../migrations/0043_event_ingress_ttl.sql")),
-    (
-        44,
-        include_str!("../migrations/0044_job_delivery_quarantine.sql"),
-    ),
-    (
-        45,
-        include_str!("../migrations/0045_workflow_call_parent_links.sql"),
-    ),
-    (
-        46,
-        include_str!("../migrations/0046_visibility_pinned_build.sql"),
-    ),
-    (
-        47,
-        include_str!("../migrations/0047_batch_operations_action_contract.sql"),
-    ),
-    (
-        48,
-        include_str!("../migrations/0048_schedule_version_tags.sql"),
-    ),
-    (
-        49,
-        include_str!("../migrations/0049_workflow_registry_lifecycle.sql"),
-    ),
-    (
-        50,
-        include_str!("../migrations/0050_remove_stale_execution_outbox_rows.sql"),
-    ),
-    (
-        51,
-        include_str!("../migrations/0051_processed_row_sweep_indexes.sql"),
-    ),
-];
 
+/// Installs, inspects, and verifies the schema modules of one database.
 #[derive(Clone)]
 pub struct PostgresMigrator {
     pool: PgPool,
+    modules: PostgresModuleSet,
 }
 
+/// One schema version of one module.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ModuleVersion {
+    pub module: PostgresModule,
+    pub version: i64,
+}
+
+/// The result of a migration, in dependency order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MigrationReport {
-    pub previous_version: i64,
-    pub current_version: i64,
-    pub applied_versions: Vec<i64>,
+    /// Installed versions before the migration.
+    pub previous: Vec<ModuleVersion>,
+    /// Installed versions after the migration.
+    pub current: Vec<ModuleVersion>,
+    /// Schema files that this migration applied.
+    pub applied: Vec<ModuleVersion>,
 }
 
+/// The installed modules of a schema that is ready for use.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SchemaStatus {
-    pub version: i64,
+    pub installed: Vec<ModuleVersion>,
     pub checksums_valid: bool,
     pub privileges_valid: bool,
 }
 
+/// The installed modules and the schema files that a migration would apply.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MigrationStatus {
-    pub version: i64,
-    pub pending_versions: Vec<i64>,
+    pub installed: Vec<ModuleVersion>,
+    pub pending: Vec<ModuleVersion>,
     pub checksums_valid: bool,
 }
 
@@ -203,15 +56,161 @@ pub struct MigrationStatus {
 pub struct BackupConsistencyPoint {
     pub backup_id: String,
     pub wal_lsn: String,
-    pub schema_version: i64,
+    pub installed: Vec<ModuleVersion>,
+}
+
+/// The schema files that a database recorded, by module and version.
+#[derive(Default)]
+struct InstalledSchema {
+    checksums: BTreeMap<PostgresModule, BTreeMap<i64, String>>,
+}
+
+impl InstalledSchema {
+    /// Reads the record, or returns `None` when the database has no Flektor schema.
+    async fn read_on(connection: &mut PgConnection) -> Result<Option<Self>, PostgresStorageError> {
+        let has_module_column = sqlx::query_scalar::<_, Option<bool>>(
+            "SELECT CASE WHEN to_regclass('flektor_schema_migrations') IS NULL THEN NULL
+                    ELSE EXISTS (
+                        SELECT 1 FROM pg_attribute
+                        WHERE attrelid = to_regclass('flektor_schema_migrations')
+                          AND attname = 'module' AND NOT attisdropped)
+                    END",
+        )
+        .fetch_one(&mut *connection)
+        .await
+        .map_err(PostgresStorageError::from_sqlx)?;
+        match has_module_column {
+            None => return Ok(None),
+            Some(false) => return Err(PostgresStorageError::SchemaPredatesRelease),
+            Some(true) => {}
+        }
+        let rows = sqlx::query_as::<_, (String, i64, String)>(
+            "SELECT module, version, checksum FROM flektor_schema_migrations",
+        )
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(PostgresStorageError::from_sqlx)?;
+        let mut schema = Self::default();
+        for (module, version, checksum) in rows {
+            let module = module
+                .parse::<PostgresModule>()
+                .map_err(|_| PostgresStorageError::UnknownModule)?;
+            schema
+                .checksums
+                .entry(module)
+                .or_default()
+                .insert(version, checksum);
+        }
+        Ok(Some(schema))
+    }
+
+    fn modules(&self) -> PostgresModuleSet {
+        PostgresModuleSet::default().with_all(self.checksums.keys().copied())
+    }
+
+    fn version(&self, module: PostgresModule) -> i64 {
+        self.checksums
+            .get(&module)
+            .and_then(|versions| versions.keys().next_back().copied())
+            .unwrap_or_default()
+    }
+
+    /// Returns the installed version of each module in dependency order.
+    fn versions(&self) -> Vec<ModuleVersion> {
+        PostgresModule::ALL
+            .iter()
+            .copied()
+            .filter(|module| self.checksums.contains_key(module))
+            .map(|module| ModuleVersion {
+                module,
+                version: self.version(module),
+            })
+            .collect()
+    }
+
+    /// Returns the schema files of `modules` that are not installed, in dependency order.
+    fn pending(
+        &self,
+        modules: PostgresModuleSet,
+    ) -> impl Iterator<Item = (PostgresModule, &'static ModuleMigration)> {
+        modules.iter().flat_map(move |module| {
+            let installed = self.version(module);
+            module
+                .migrations()
+                .iter()
+                .filter(move |migration| migration.version > installed)
+                .map(move |migration| (module, migration))
+        })
+    }
+
+    /// Requires that every recorded file is one that this binary has, with the same contents.
+    fn verify_checksums(&self) -> Result<(), PostgresStorageError> {
+        for (module, versions) in &self.checksums {
+            let installed = self.version(*module);
+            let mut expected = module
+                .migrations()
+                .iter()
+                .filter(|migration| migration.version <= installed)
+                .map(|migration| (migration.version, migration.checksum()));
+            let recorded = versions
+                .iter()
+                .map(|(version, checksum)| (*version, checksum.clone()));
+            if !expected.by_ref().eq(recorded) {
+                return Err(PostgresStorageError::SchemaIncompatible);
+            }
+        }
+        Ok(())
+    }
+}
+
+impl ModuleMigration {
+    fn checksum(&self) -> String {
+        format!(
+            "sha256:{}",
+            hex::encode(Sha256::digest(self.source.as_bytes()))
+        )
+    }
+}
+
+impl ModuleVersion {
+    /// Encodes installed versions as the object that a backup point stores.
+    fn to_record(versions: &[Self]) -> BTreeMap<String, i64> {
+        versions
+            .iter()
+            .map(|item| (item.module.name().to_owned(), item.version))
+            .collect()
+    }
+
+    /// Reports whether this binary has every module version of a backup point.
+    fn supports_record(record: &BTreeMap<String, i64>) -> bool {
+        record.iter().all(|(module, version)| {
+            module
+                .parse::<PostgresModule>()
+                .is_ok_and(|module| *version <= module.latest_version())
+        })
+    }
 }
 
 impl PostgresMigrator {
+    /// Creates a migrator for the standard base.
     #[must_use]
     pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+        Self {
+            pool,
+            modules: PostgresBase::default().modules(),
+        }
     }
 
+    /// Selects the modules that this migrator installs and requires.
+    #[must_use]
+    pub fn with_modules(mut self, modules: PostgresModuleSet) -> Self {
+        self.modules = modules;
+        self
+    }
+
+    /// Installs the selected modules and updates every module that is already installed.
+    ///
+    /// A module that is installed but not selected keeps its tables and its data.
     pub async fn migrate(&self) -> Result<MigrationReport, PostgresStorageError> {
         let mut connection = self
             .pool
@@ -247,126 +246,109 @@ impl PostgresMigrator {
         &self,
         connection: &mut PgConnection,
     ) -> Result<MigrationReport, PostgresStorageError> {
-        let mut tx = connection
-            .begin()
-            .await
-            .map_err(PostgresStorageError::from_sqlx)?;
-        sqlx::raw_sql(
-            "CREATE TABLE IF NOT EXISTS flektor_schema_migrations (
-                version BIGINT PRIMARY KEY,
-                checksum TEXT NOT NULL,
-                applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-            )",
-        )
-        .execute(&mut *tx)
-        .await
-        .map_err(|_| PostgresStorageError::Migration)?;
-        tx.commit().await.map_err(PostgresStorageError::from_sqlx)?;
-
-        let previous_version = Self::latest_version_on(connection).await?;
-        if previous_version > LATEST_SCHEMA_VERSION {
-            return Err(PostgresStorageError::SchemaIncompatible);
-        }
-        Self::verify_recorded_checksums_on(connection, previous_version).await?;
-        let mut applied_versions = Vec::new();
-        for (version, source) in MIGRATIONS {
-            if *version <= previous_version {
-                continue;
+        let schema = match InstalledSchema::read_on(connection).await? {
+            Some(schema) => schema,
+            None => {
+                sqlx::raw_sql(
+                    "CREATE TABLE flektor_schema_migrations (
+                        module TEXT NOT NULL,
+                        version BIGINT NOT NULL,
+                        checksum TEXT NOT NULL,
+                        applied_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                        PRIMARY KEY (module, version)
+                    )",
+                )
+                .execute(&mut *connection)
+                .await
+                .map_err(|_| PostgresStorageError::Migration)?;
+                InstalledSchema::default()
             }
+        };
+        schema.verify_checksums()?;
+        let modules = self.modules.with_all(schema.modules().iter());
+        let mut applied = Vec::new();
+        for (module, migration) in schema.pending(modules) {
             let mut tx = connection
                 .begin()
                 .await
                 .map_err(PostgresStorageError::from_sqlx)?;
-            self.apply_migration(&mut tx, *version, source).await?;
+            self.apply_migration(&mut tx, module, migration).await?;
             tx.commit()
                 .await
                 .map_err(|_| PostgresStorageError::Migration)?;
-            applied_versions.push(*version);
+            applied.push(ModuleVersion {
+                module,
+                version: migration.version,
+            });
         }
+        let current = InstalledSchema::read_on(connection)
+            .await?
+            .ok_or(PostgresStorageError::Migration)?;
         Ok(MigrationReport {
-            previous_version,
-            current_version: Self::latest_version_on(connection).await?,
-            applied_versions,
+            previous: schema.versions(),
+            current: current.versions(),
+            applied,
         })
     }
 
     pub(crate) async fn apply_migration(
         &self,
         tx: &mut Transaction<'_, Postgres>,
-        version: i64,
-        source: &'static str,
+        module: PostgresModule,
+        migration: &ModuleMigration,
     ) -> Result<(), PostgresStorageError> {
-        sqlx::raw_sql(source)
+        sqlx::raw_sql(migration.source)
             .execute(&mut **tx)
             .await
             .map_err(|_| PostgresStorageError::Migration)?;
         sqlx::query(
-            "INSERT INTO flektor_schema_migrations (version, checksum)
-             VALUES ($1, $2)",
+            "INSERT INTO flektor_schema_migrations (module, version, checksum)
+             VALUES ($1, $2, $3)",
         )
-        .bind(version)
-        .bind(Self::checksum(source))
+        .bind(module.name())
+        .bind(migration.version)
+        .bind(migration.checksum())
         .execute(&mut **tx)
         .await
         .map_err(|_| PostgresStorageError::Migration)?;
         Ok(())
     }
 
-    async fn latest_version_on(connection: &mut PgConnection) -> Result<i64, PostgresStorageError> {
-        sqlx::query_scalar::<_, Option<i64>>("SELECT MAX(version) FROM flektor_schema_migrations")
-            .fetch_one(connection)
-            .await
-            .map(|version| version.unwrap_or_default())
-            .map_err(PostgresStorageError::from_sqlx)
-    }
-
-    async fn verify_recorded_checksums_on(
+    /// Reads the modules that the database has installed.
+    pub(crate) async fn installed_on(
         connection: &mut PgConnection,
-        through_version: i64,
-    ) -> Result<(), PostgresStorageError> {
-        for (version, source) in MIGRATIONS {
-            if *version > through_version {
-                continue;
-            }
-            let row =
-                sqlx::query("SELECT checksum FROM flektor_schema_migrations WHERE version = $1")
-                    .bind(version)
-                    .fetch_optional(&mut *connection)
-                    .await
-                    .map_err(PostgresStorageError::from_sqlx)?;
-            let recorded = row
-                .ok_or(PostgresStorageError::SchemaIncompatible)?
-                .try_get::<String, _>("checksum")
-                .map_err(PostgresStorageError::from_sqlx)?;
-            if recorded != Self::checksum(source) {
-                return Err(PostgresStorageError::SchemaIncompatible);
-            }
-        }
-        Ok(())
+    ) -> Result<PostgresModuleSet, PostgresStorageError> {
+        InstalledSchema::read_on(connection)
+            .await?
+            .map(|schema| schema.modules())
+            .ok_or(PostgresStorageError::MissingModule {
+                module: PostgresModule::Core,
+            })
     }
 
-    fn checksum(source: &str) -> String {
-        format!("sha256:{}", hex::encode(Sha256::digest(source.as_bytes())))
-    }
-
+    /// Checks that the selected modules are installed, and that every installed module has the
+    /// version, the contents, and the privileges that this binary needs.
     pub async fn verify(&self) -> Result<SchemaStatus, PostgresStorageError> {
-        let table_exists = sqlx::query_scalar::<_, bool>(
-            "SELECT to_regclass('flektor_schema_migrations') IS NOT NULL",
-        )
-        .fetch_one(&self.pool)
-        .await
-        .map_err(PostgresStorageError::from_sqlx)?;
-        if !table_exists {
-            return Err(PostgresStorageError::SchemaIncompatible);
+        let mut connection = self
+            .pool
+            .acquire()
+            .await
+            .map_err(PostgresStorageError::from_sqlx)?;
+        let schema = InstalledSchema::read_on(&mut connection).await?.ok_or(
+            PostgresStorageError::MissingModule {
+                module: PostgresModule::Core,
+            },
+        )?;
+        schema.verify_checksums()?;
+        let installed = schema.modules();
+        if let Some(module) = self
+            .modules
+            .iter()
+            .find(|module| !schema.checksums.contains_key(module))
+        {
+            return Err(PostgresStorageError::MissingModule { module });
         }
-        let version = sqlx::query_scalar::<_, Option<i64>>(
-            "SELECT MAX(version) FROM flektor_schema_migrations",
-        )
-        .fetch_one(&self.pool)
-        .await
-        .map_err(PostgresStorageError::from_sqlx)?
-        .unwrap_or_default();
-        if version != LATEST_SCHEMA_VERSION {
+        if schema.pending(installed).next().is_some() {
             return Err(PostgresStorageError::SchemaIncompatible);
         }
         let restore_reconciliation_pending = sqlx::query_scalar::<_, bool>(
@@ -375,18 +357,12 @@ impl PostgresMigrator {
                 WHERE restored_at IS NOT NULL AND reconciled_at IS NULL
              )",
         )
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *connection)
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
         if restore_reconciliation_pending {
             return Err(PostgresStorageError::RestoreReconciliationRequired);
         }
-        let mut connection = self
-            .pool
-            .acquire()
-            .await
-            .map_err(PostgresStorageError::from_sqlx)?;
-        Self::verify_recorded_checksums_on(&mut connection, LATEST_SCHEMA_VERSION).await?;
         let postgres_capabilities = sqlx::query_scalar::<_, bool>(
             "SELECT current_setting('server_version_num')::integer >= 100000
                AND to_regprocedure('pg_current_wal_lsn()') IS NOT NULL
@@ -398,84 +374,51 @@ impl PostgresMigrator {
         if !postgres_capabilities {
             return Err(PostgresStorageError::SchemaIncompatible);
         }
+        let tables = installed
+            .iter()
+            .flat_map(PostgresModule::tables)
+            .copied()
+            .filter(|table| *table != "flektor_schema_migrations")
+            .collect::<Vec<_>>();
         let privileges_valid = sqlx::query_scalar::<_, bool>(
-            "SELECT bool_and(has_table_privilege(current_user, table_name, 'SELECT,INSERT,UPDATE,DELETE'))
-             FROM unnest(ARRAY[
-                'flektor_executions', 'flektor_execution_events',
-                'flektor_execution_idempotency', 'flektor_execution_fence_counters',
-                'flektor_node_claims', 'flektor_scoped_control_receipts',
-                'flektor_execution_outbox', 'flektor_durable_activations',
-                'flektor_storage_backup_points', 'flektor_state_scopes',
-                'flektor_state_key_revisions', 'flektor_state_entries',
-                'flektor_durable_timers', 'flektor_durable_schedules',
-                'flektor_resource_locks', 'flektor_lock_waiters',
-                'flektor_source_bindings', 'flektor_event_ingress_events',
-                'flektor_event_ingress_wakes', 'flektor_vqueues',
-                'flektor_vqueue_items', 'flektor_engine_membership_epoch',
-                'flektor_engine_membership', 'flektor_worker_placements',
-                'flektor_human_tasks', 'flektor_entities',
-                'flektor_entity_command_outbox', 'flektor_blob_refs',
-                'flektor_blob_upload_outbox', 'flektor_workflow_registry',
-                'flektor_migration_receipts'
-             ]) AS table_name",
+            "SELECT has_table_privilege(current_user, 'flektor_schema_migrations', 'SELECT')
+                AND bool_and(COALESCE(has_table_privilege(
+                        current_user, to_regclass(table_name), 'SELECT,INSERT,UPDATE,DELETE'), false))
+             FROM unnest($1::text[]) AS table_name",
         )
-        .fetch_one(&self.pool)
+        .bind(tables)
+        .fetch_one(&mut *connection)
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
         if !privileges_valid {
             return Err(PostgresStorageError::InsufficientPrivilege);
         }
-        let can_read_migrations = sqlx::query_scalar::<_, bool>(
-            "SELECT has_table_privilege(current_user, 'flektor_schema_migrations', 'SELECT')",
-        )
-        .fetch_one(&self.pool)
-        .await
-        .map_err(PostgresStorageError::from_sqlx)?;
-        if !can_read_migrations {
-            return Err(PostgresStorageError::InsufficientPrivilege);
-        }
         Ok(SchemaStatus {
-            version,
+            installed: schema.versions(),
             checksums_valid: true,
             privileges_valid,
         })
     }
 
     pub async fn status(&self) -> Result<MigrationStatus, PostgresStorageError> {
-        let table_exists = sqlx::query_scalar::<_, bool>(
-            "SELECT to_regclass('flektor_schema_migrations') IS NOT NULL",
-        )
-        .fetch_one(&self.pool)
-        .await
-        .map_err(PostgresStorageError::from_sqlx)?;
-        if !table_exists {
-            return Ok(MigrationStatus {
-                version: 0,
-                pending_versions: MIGRATIONS.iter().map(|(version, _)| *version).collect(),
-                checksums_valid: true,
-            });
-        }
-        let version = sqlx::query_scalar::<_, Option<i64>>(
-            "SELECT MAX(version) FROM flektor_schema_migrations",
-        )
-        .fetch_one(&self.pool)
-        .await
-        .map_err(PostgresStorageError::from_sqlx)?
-        .unwrap_or_default();
-        if version > LATEST_SCHEMA_VERSION {
-            return Err(PostgresStorageError::SchemaIncompatible);
-        }
         let mut connection = self
             .pool
             .acquire()
             .await
             .map_err(PostgresStorageError::from_sqlx)?;
-        Self::verify_recorded_checksums_on(&mut connection, version).await?;
+        let schema = InstalledSchema::read_on(&mut connection)
+            .await?
+            .unwrap_or_default();
+        schema.verify_checksums()?;
+        let modules = self.modules.with_all(schema.modules().iter());
         Ok(MigrationStatus {
-            version,
-            pending_versions: MIGRATIONS
-                .iter()
-                .filter_map(|(pending, _)| (*pending > version).then_some(*pending))
+            installed: schema.versions(),
+            pending: schema
+                .pending(modules)
+                .map(|(module, migration)| ModuleVersion {
+                    module,
+                    version: migration.version,
+                })
                 .collect(),
             checksums_valid: true,
         })
@@ -490,31 +433,28 @@ impl PostgresMigrator {
             .begin()
             .await
             .map_err(PostgresStorageError::from_sqlx)?;
-        let (wal_lsn, captured_at, schema_version) =
-            sqlx::query_as::<_, (String, chrono::DateTime<chrono::Utc>, i64)>(
-                "SELECT pg_current_wal_lsn()::text, clock_timestamp(),
-                    COALESCE((SELECT MAX(version) FROM flektor_schema_migrations), 0)",
-            )
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(PostgresStorageError::from_sqlx)?;
-        sqlx::query(
+        let installed = InstalledSchema::read_on(&mut tx)
+            .await?
+            .ok_or(PostgresStorageError::MissingModule {
+                module: PostgresModule::Core,
+            })?
+            .versions();
+        let wal_lsn = sqlx::query_scalar::<_, String>(
             "INSERT INTO flektor_storage_backup_points
-             (backup_id, wal_lsn, schema_version, captured_at)
-             VALUES ($1, $2, $3, $4)",
+             (backup_id, wal_lsn, module_versions, captured_at)
+             VALUES ($1, pg_current_wal_lsn()::text, $2, clock_timestamp())
+             RETURNING wal_lsn",
         )
         .bind(backup_id)
-        .bind(&wal_lsn)
-        .bind(schema_version)
-        .bind(captured_at)
-        .execute(&mut *tx)
+        .bind(Json(ModuleVersion::to_record(&installed)))
+        .fetch_one(&mut *tx)
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
         tx.commit().await.map_err(PostgresStorageError::from_sqlx)?;
         Ok(BackupConsistencyPoint {
             backup_id: backup_id.to_owned(),
             wal_lsn,
-            schema_version,
+            installed,
         })
     }
 
@@ -522,53 +462,62 @@ impl PostgresMigrator {
         &self,
         backup_id: &str,
     ) -> Result<(), PostgresStorageError> {
-        let updated = sqlx::query(
+        self.update_backup_point(
+            backup_id,
             "UPDATE flektor_storage_backup_points
              SET reconciled_at = clock_timestamp()
-             WHERE backup_id = $1 AND schema_version <= $2
-               AND restored_at IS NOT NULL",
+             WHERE backup_id = $1 AND restored_at IS NOT NULL
+             RETURNING module_versions",
         )
-        .bind(backup_id)
-        .bind(LATEST_SCHEMA_VERSION)
-        .execute(&self.pool)
         .await
-        .map_err(PostgresStorageError::from_sqlx)?
-        .rows_affected();
-        if updated != 1 {
-            return Err(PostgresStorageError::SchemaIncompatible);
-        }
-        Ok(())
     }
 
     pub async fn mark_restore_pending(&self, backup_id: &str) -> Result<(), PostgresStorageError> {
-        let updated = sqlx::query(
+        self.update_backup_point(
+            backup_id,
             "UPDATE flektor_storage_backup_points
              SET restored_at = COALESCE(restored_at, clock_timestamp()), reconciled_at = NULL
-             WHERE backup_id = $1 AND schema_version <= $2",
+             WHERE backup_id = $1
+             RETURNING module_versions",
         )
-        .bind(backup_id)
-        .bind(LATEST_SCHEMA_VERSION)
-        .execute(&self.pool)
         .await
-        .map_err(PostgresStorageError::from_sqlx)?
-        .rows_affected();
-        if updated != 1 {
+    }
+
+    /// Updates a backup point only when this binary supports every module version that it has.
+    async fn update_backup_point(
+        &self,
+        backup_id: &str,
+        statement: &'static str,
+    ) -> Result<(), PostgresStorageError> {
+        let mut tx = self
+            .pool
+            .begin()
+            .await
+            .map_err(PostgresStorageError::from_sqlx)?;
+        let record = sqlx::query_scalar::<_, Json<BTreeMap<String, i64>>>(statement)
+            .bind(backup_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(PostgresStorageError::from_sqlx)?;
+        if !record.is_some_and(|record| ModuleVersion::supports_record(&record.0)) {
             return Err(PostgresStorageError::SchemaIncompatible);
         }
-        Ok(())
+        tx.commit().await.map_err(PostgresStorageError::from_sqlx)
     }
 }
 
 #[cfg(all(test, not(flektor_embedded)))]
 mod tests {
+    use flektor_hosting_testkit::FixturePort;
     use std::env;
-    use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
     use testcontainers_modules::postgres::Postgres;
 
     use super::PostgresMigrator;
+    use crate::storage_postgres_implementation::modules::ModuleMigration;
     use crate::storage_postgres_implementation::{
-        PostgresOptions, PostgresStorage, PostgresStorageError, PostgresTls, TlsMode,
+        PostgresModule, PostgresOptions, PostgresStorage, PostgresStorageError, PostgresTls,
+        TlsMode,
     };
     use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 
@@ -596,7 +545,9 @@ mod tests {
             return;
         }
 
-        let container = Postgres::default().start().await.expect("start PostgreSQL");
+        let container = FixturePort::start(Postgres::default(), 5432)
+            .await
+            .expect("start PostgreSQL");
         let host = container.get_host().await.expect("container host");
         let port = container
             .get_host_port_ipv4(5432)
@@ -623,8 +574,11 @@ mod tests {
         let rollback = migrator
             .apply_migration(
                 &mut failed_tx,
-                90_001,
-                "CREATE TABLE flektor_rollback_probe (id integer); SELECT 1 / 0;",
+                PostgresModule::Core,
+                &ModuleMigration {
+                    version: 90_001,
+                    source: "CREATE TABLE flektor_rollback_probe (id integer); SELECT 1 / 0;",
+                },
             )
             .await;
         assert!(matches!(rollback, Err(PostgresStorageError::Migration)));

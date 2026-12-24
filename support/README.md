@@ -1,15 +1,15 @@
-# Shared support crates
+# Shared support
 
 ## Owns
 
-`sqlx-postgres` provides the PostgreSQL-only SQLx facade used by storage and Host packages. Its
-feature set exposes PostgreSQL functionality without enabling other durable backends. The crate is
-private and is assembled into the Rust SDK as an internal module.
+PostgreSQL storage is owned by `flektor-host`. Its optional `postgres` feature uses the workspace
+`sqlx-postgres` dependency for PostgreSQL functionality. The Host implementation is in
+[`hosting/src/storage_postgres_implementation/`](../hosting/src/storage_postgres_implementation/).
 
 ## Depends on
 
-The SQLx core and PostgreSQL client crates only.
+The Host's PostgreSQL feature depends on SQLx core and PostgreSQL client crates.
 
 ## Does not own
 
-Workflow behavior, provider policy, connection configuration, or database schema migrations.
+This directory does not own workflow behavior, provider policy, or database schema migrations.

@@ -129,7 +129,7 @@ pub fn policy_from_node(definition: &NodeDefinition) -> Policy {
     policy.max_next_delay = retries.max_next_delay_ms.map(Duration::from_millis);
     policy.expiration = retries.expiration_ms.map(Duration::from_millis);
     policy.non_retryable = retries.non_retryable.clone().unwrap_or_default();
-    policy.retry_if = retries.retry_if.clone();
+    policy.retry_if.clone_from(&retries.retry_if);
     normalize_policy(policy)
 }
 

@@ -5,12 +5,12 @@ use crate::control::BreakpointResumeMode;
 use crate::domain::context::{InvocationId, TransitionId};
 use crate::domain::node::RequestedWake;
 use crate::domain::state::JobNodeRef;
-use crate::engine::core::{append_node_starts, apply_node_statuses, next_batch_index};
+use crate::engine::core::{RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::{
     CoreError, Engine, EventKind, ExecutionRef, ExecutionView, Job, JobKind, JsonMap, JsonOps,
-    NORMALIZED_SCHEMA_VERSION, NodeContext, NodeStatus, STATE_CLAIMS, STATE_SUBSCRIPTIONS,
-    StateKeys, TimelineEntry, TxnMutation, TxnOutcome, Value, WakePayload, WakeReason,
-    WorkflowStatus, WriteMode, put_subscriptions,
+    NORMALIZED_SCHEMA_VERSION, NodeContext, NodeStatesExt, NodeStatus, STATE_CLAIMS, StateMapExt,
+    TimelineEntry, TxnMutation, TxnOutcome, Value, WakePayload, WakeReason, WorkflowStatus,
+    WriteMode, put_subscriptions,
 };
 
 impl Engine {
@@ -35,7 +35,9 @@ impl Engine {
             .load(context, execution)
             .await?
             .ok_or(CoreError::ExecutionNotFound)?;
-        let current = self.materialize_view_outputs(context, &current).await?;
+        let current = self
+            .materialize_owned_view_outputs(context, current)
+            .await?;
         self.prepare_rerun(&current, from_node).map(|_| ())
     }
 
@@ -45,11 +47,7 @@ impl Engine {
         from_node: &str,
     ) -> Result<(Planner, Vec<ScheduledNode>), CoreError> {
         let mut planner = self.new_planner_for_view(current)?;
-        planner.restore_with_variables(
-            &StateKeys::status_map(&current.nodes),
-            current.node_outputs(),
-            current.variables.clone(),
-        );
+        planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
         let ready = planner.rerun_from_node(from_node)?;
         Ok((planner, ready))
     }
@@ -83,14 +81,15 @@ impl Engine {
                     if breakpoint_mode.is_some() {
                         Self::validate_debug_breakpoint(&current, &from_node)?;
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let (planner, ready) = match breakpoint_mode {
                         Some(BreakpointResumeMode::Prefix) => {
                             let mut planner = self.new_planner_for_view(&current)?;
-                            planner.restore_with_variables(
-                                &StateKeys::status_map(&current.nodes),
-                                current.node_outputs(),
-                                current.variables.clone(),
+                            planner.restore_sharing_outputs(
+                                &current.nodes,
+                                (*current.variables).clone(),
                             );
                             let ready = planner.rerun_from_prefix(
                                 &from_node,
@@ -111,9 +110,9 @@ impl Engine {
                         &current.metadata.namespace,
                         &current.metadata.environment,
                     )?;
-                    let (statuses, _) = planner.snapshot();
-                    let previous_statuses = StateKeys::status_map(&current.nodes);
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let statuses = planner.statuses();
+                    let previous_statuses = current.nodes.status_map();
+                    let mut subs = current.state.subscriptions();
                     let waits: Vec<Value> = subs
                         .cancel_all()
                         .into_iter()
@@ -124,8 +123,8 @@ impl Engine {
                         .cloned()
                         .collect();
                     let mut next = current.clone();
-                    next.state = StateKeys::state_map_preserving(&current.state, &statuses);
-                    apply_node_statuses(&mut next, &statuses);
+                    next.state = current.state.with_statuses(&statuses).into();
+                    next.apply_node_statuses(&statuses);
                     for (node_id, status) in &statuses {
                         let is_restarted =
                             matches!(status, NodeStatus::Pending | NodeStatus::Running)
@@ -133,7 +132,7 @@ impl Engine {
                         if !is_restarted {
                             continue;
                         }
-                        if let Some(node) = next.nodes.get_mut(node_id) {
+                        if let Some(node) = next.nodes_mut().get_mut(node_id) {
                             node.status = *status;
                             node.output = JsonMap::new().into();
                             node.held_output = None;
@@ -162,13 +161,12 @@ impl Engine {
                             field: "now".into(),
                         }
                     })?;
-                    append_node_starts(
-                        &mut next.timeline,
+                    next.timeline_mut().append_node_starts(
                         &ready,
                         now,
-                        next_batch_index(&current.timeline),
+                        current.timeline.next_scheduling_batch_index(),
                     );
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::WorkflowRerun,
                         node_id: from_node,
                         at: now,
@@ -257,13 +255,13 @@ impl Engine {
                         .ok_or_else(|| CoreError::Message {
                             message: "node is not waiting".into(),
                         })?;
-                    let statuses = StateKeys::status_map(&current.nodes);
+                    let statuses = current.nodes.status_map();
                     if statuses.get(&node_id) != Some(&NodeStatus::Waiting) {
                         return Err(CoreError::Message {
                             message: "node is not waiting".into(),
                         });
                     }
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     if subs.active_for(&node_id).is_some_and(|entry| {
                         entry.requested_wake.is_some() && entry.invocation_id == invocation_id
                     }) {
@@ -272,7 +270,9 @@ impl Engine {
                             value: invocation_id,
                         });
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
                             node: "execution".into(),
@@ -280,11 +280,7 @@ impl Engine {
                         }
                     })?;
                     let mut planner = self.new_planner_for_view(&current)?;
-                    planner.restore_with_variables(
-                        &StateKeys::status_map(&current.nodes),
-                        current.node_outputs(),
-                        current.variables.clone(),
-                    );
+                    planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
                     let spec = planner
                         .nodes()
                         .iter()
@@ -332,7 +328,7 @@ impl Engine {
                     );
                     let mut next = current.clone();
                     put_subscriptions(&mut next.state, &subs);
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::WaitWakeRequested,
                         node_id,
                         at: now,

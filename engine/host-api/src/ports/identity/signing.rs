@@ -111,10 +111,10 @@ impl TestIdentitySigner {
 impl RequestIdentitySigner for TestIdentitySigner {
     async fn sign(&self, mut claims: IdentityClaims) -> Result<String, IdentityError> {
         if claims.iss.is_empty() {
-            claims.iss = self.issuer.clone();
+            claims.iss.clone_from(&self.issuer);
         }
         if claims.kid.is_empty() {
-            claims.kid = self.key.key_id.clone();
+            claims.kid.clone_from(&self.key.key_id);
         }
         claims.validate()?;
         VerifiedIdentity::encode_token(&self.key.private_key, &claims)

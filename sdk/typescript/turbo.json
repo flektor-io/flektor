@@ -1,5 +1,6 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "globalPassThroughEnv": ["CARGO_TARGET_DIR"],
   "globalDependencies": [
     "packages/client/.generated/contracts/manifest.json",
     ".generated/wasm/**",
@@ -8,10 +9,15 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".generated/**"]
+      "outputs": ["dist/**"]
     },
     "@flektor-io/sdk#build": {
-      "dependsOn": ["^build", "@flektor-io/kernel#build"],
+      "dependsOn": [
+        "^build",
+        "@flektor-io/kernel#build",
+        "@flektor-io/nestjs#build",
+        "@flektor-io/plugin-host#build"
+      ],
       "cache": false,
       "passThroughEnv": [
         "FLEKTOR_BRIDGE_LIBRARIES",
@@ -21,7 +27,7 @@
       ]
     },
     "test": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "build"],
       "outputs": [],
       "env": [
         "FLEKTOR_CONFORMANCE_ENDPOINT",

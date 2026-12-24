@@ -2,6 +2,7 @@ use flektor_contracts::ports::SecretRef;
 use flektor_host::protocol_impl::{EmbeddedControlHost, WorkerActivationBroker};
 use flektor_host_loopback::conformance;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
+use flektor_runtime::internal::PromiseLimitsConfig;
 use flektor_sdk::host::HostDurabilityOptions;
 use flektor_sdk::host::HostStorage;
 use flektor_sdk::host::native::{HostServer, HostServerOptions, configured_durability_adapters};
@@ -42,12 +43,19 @@ async fn main() -> Result<(), Box<dyn ErrorError>> {
     let durability = HostDurabilityOptions::Postgres {
         connection: SecretRef::new(DATABASE_HANDLE),
         schema: Some(schema),
+        base: None,
+        modules: Vec::new(),
+        promise_escrow_key: None,
     };
 
     HostStorage::migrate(&durability, Some(&resolver)).await?;
-    let adapters = configured_durability_adapters(&durability, Some(&resolver))
-        .await?
-        .ok_or_else(|| io::Error::other("PostgreSQL adapters were not configured"))?;
+    let adapters = configured_durability_adapters(
+        &durability,
+        &PromiseLimitsConfig::default(),
+        Some(&resolver),
+    )
+    .await?
+    .ok_or_else(|| io::Error::other("PostgreSQL adapters were not configured"))?;
     let worker_broker = Arc::new(WorkerActivationBroker::new());
     let builder = RuntimeBuilder::new().with_config(RuntimeConfig::conformance(Default::default()));
     let runtime = conformance::install(builder)?

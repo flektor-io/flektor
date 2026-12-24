@@ -690,14 +690,14 @@ mod tests {
         assert_eq!(error.to_string(), "<redacted>");
     }
 
-    fn aggregate(operator: &str, raw: serde_json::Value) -> Result<serde_json::Value, ExprError> {
+    fn aggregate(operator: &str, raw: &serde_json::Value) -> Result<serde_json::Value, ExprError> {
         let environment = environment();
-        AggregateEvaluator::evaluate_aggregate(operator, &raw, &environment.as_env(), 0)
+        AggregateEvaluator::evaluate_aggregate(operator, raw, &environment.as_env(), 0)
     }
 
-    fn collection(operator: &str, raw: serde_json::Value) -> Result<serde_json::Value, ExprError> {
+    fn collection(operator: &str, raw: &serde_json::Value) -> Result<serde_json::Value, ExprError> {
         let environment = environment();
-        AggregateEvaluator::evaluate_collection(operator, &raw, &environment.as_env(), 0)
+        AggregateEvaluator::evaluate_collection(operator, raw, &environment.as_env(), 0)
     }
 
     fn differential_corpus() -> Vec<Value> {
@@ -754,10 +754,10 @@ mod tests {
         output
     }
 
-    fn collection_with_items(operator: &str, items: Vec<Value>, raw: Value) -> Value {
+    fn collection_with_items(operator: &str, items: &[Value], raw: &Value) -> Value {
         let mut environment = environment();
         environment.event = json!({"items": items});
-        AggregateEvaluator::evaluate_collection(operator, &raw, &environment.as_env(), 0)
+        AggregateEvaluator::evaluate_collection(operator, raw, &environment.as_env(), 0)
             .expect("collection evaluates")
     }
 
@@ -800,8 +800,8 @@ mod tests {
         let raw = json!("@event.items");
 
         // Act
-        let count = aggregate("$count", raw.clone()).expect("aggregates");
-        let length = aggregate("$length", raw).expect("aggregates");
+        let count = aggregate("$count", &raw).expect("aggregates");
+        let length = aggregate("$length", &raw).expect("aggregates");
 
         // Assert
         assert_eq!(count, json!(3));
@@ -896,10 +896,10 @@ mod tests {
         let raw = json!("@event.items");
 
         // Act
-        let sum = aggregate("$sum", raw.clone()).expect("aggregates");
-        let min = aggregate("$min", raw.clone()).expect("aggregates");
-        let max = aggregate("$max", raw.clone()).expect("aggregates");
-        let avg = aggregate("$avg", raw).expect("aggregates");
+        let sum = aggregate("$sum", &raw).expect("aggregates");
+        let min = aggregate("$min", &raw).expect("aggregates");
+        let max = aggregate("$max", &raw).expect("aggregates");
+        let avg = aggregate("$avg", &raw).expect("aggregates");
 
         // Assert
         assert_eq!(sum, json!(6));
@@ -918,7 +918,7 @@ mod tests {
         });
 
         // Act
-        let sum = aggregate("$sum", raw).expect("aggregates");
+        let sum = aggregate("$sum", &raw).expect("aggregates");
 
         // Assert
         assert_eq!(sum, json!(2));
@@ -930,7 +930,7 @@ mod tests {
         let raw = json!({"where": true});
 
         // Act
-        let result = aggregate("$sum", raw);
+        let result = aggregate("$sum", &raw);
 
         // Assert
         assert_redacted_message(&result.expect_err("from clause is required"), "requires");
@@ -942,7 +942,7 @@ mod tests {
         let raw = json!("@event.items[0]");
 
         // Act
-        let result = aggregate("$sum", raw);
+        let result = aggregate("$sum", &raw);
 
         // Assert
         assert!(matches!(result, Err(ExprError::NotACollection { .. })));
@@ -954,7 +954,7 @@ mod tests {
         let raw = json!("@event.items");
 
         // Act
-        let result = aggregate("$nope", raw);
+        let result = aggregate("$nope", &raw);
 
         // Assert
         assert!(matches!(
@@ -969,8 +969,8 @@ mod tests {
         let raw = json!({"from": "@event.items", "where": false});
 
         // Act
-        let avg = aggregate("$avg", raw.clone()).expect("aggregates");
-        let min = aggregate("$min", raw).expect("aggregates");
+        let avg = aggregate("$avg", &raw).expect("aggregates");
+        let min = aggregate("$min", &raw).expect("aggregates");
 
         // Assert
         assert_eq!(avg, json!(null));
@@ -1006,9 +1006,9 @@ mod tests {
         let whole = json!({"from": "@event.items"});
 
         // Act
-        let sliced = collection("$slice", by_start).expect("slices");
-        let offset = collection("$slice", by_offset).expect("slices");
-        let all = collection("$slice", whole).expect("slices");
+        let sliced = collection("$slice", &by_start).expect("slices");
+        let offset = collection("$slice", &by_offset).expect("slices");
+        let all = collection("$slice", &whole).expect("slices");
 
         // Assert
         assert_eq!(sliced, json!([2]));
@@ -1053,7 +1053,7 @@ mod tests {
             }
         }
 
-        let result = collection_with_items("$distinct", items, json!({"from": "@event.items"}));
+        let result = collection_with_items("$distinct", &items, &json!({"from": "@event.items"}));
 
         assert_eq!(result, Value::Array(expected));
     }
@@ -1075,12 +1075,11 @@ mod tests {
     #[test]
     fn aggregate_sort_uses_the_typed_total_order_in_both_directions() {
         let items = differential_corpus();
-        let ascending =
-            collection_with_items("$sort", items.clone(), json!({"from": "@event.items"}));
+        let ascending = collection_with_items("$sort", &items, &json!({"from": "@event.items"}));
         let descending = collection_with_items(
             "$sort",
-            items.clone(),
-            json!({"from": "@event.items", "order": "DESC"}),
+            &items,
+            &json!({"from": "@event.items", "order": "DESC"}),
         );
 
         let ascending = ascending.as_array().expect("ascending array");
@@ -1109,8 +1108,8 @@ mod tests {
 
         let sorted = collection_with_items(
             "$sort",
-            vec![integer.clone(), floating.clone()],
-            json!({"from": "@event.items"}),
+            &[integer.clone(), floating.clone()],
+            &json!({"from": "@event.items"}),
         );
         assert_eq!(sorted, json!([floating, integer]));
     }
@@ -1203,9 +1202,9 @@ mod tests {
         let not_a_collection = json!({"from": "@event.items[0]"});
 
         // Act
-        let shape_result = collection("$slice", not_an_object);
-        let from_result = collection("$slice", without_from);
-        let source_result = collection("$slice", not_a_collection);
+        let shape_result = collection("$slice", &not_an_object);
+        let from_result = collection("$slice", &without_from);
+        let source_result = collection("$slice", &not_a_collection);
 
         // Assert
         assert!(matches!(
@@ -1231,7 +1230,7 @@ mod tests {
         let raw = json!({"from": "@event.items"});
 
         // Act
-        let result = collection("$nope", raw);
+        let result = collection("$nope", &raw);
 
         // Assert
         assert!(matches!(

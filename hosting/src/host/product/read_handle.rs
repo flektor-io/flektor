@@ -8,26 +8,22 @@ use crate::application::validate::{ValidatedDocumentCache, WorkflowDocumentValid
 use crate::contracts::durable_record::DurableExecution;
 #[cfg(feature = "code")]
 use crate::contracts::durable_signals::UpdateCompletion;
-use crate::contracts::ports::{
-    EngineMembershipState, ExecutionStore, QueueControlAction, QueueControlRequest,
-};
+use crate::contracts::ports::{EngineMembershipState, ExecutionStore, InvocationOutcome};
 use crate::core_runtime::execution::Orchestrator;
 #[cfg(any(test, feature = "testing", feature = "protocol"))]
 use crate::core_runtime::internal::VolatileExecutionCleanup;
+use crate::core_runtime::internal::WorkerLifecycle;
 use crate::core_runtime::internal::{
-    ControlScope, EngineClusterMembershipStatus, ExecutionControlRequest, PendingAdmissionState,
-    PendingExecutionStatus, RemoteControlAction, StartOptions,
+    ControlScope, EngineClusterMembershipStatus, ExecutionControlRequest, PendingExecutionStatus,
+    StartOptions,
 };
-use crate::core_runtime::queues::VQueueId;
-use crate::core_runtime::restart::{JournalSequence, RestartRequest};
 use crate::domain::context::ControlReceiptContext;
 use crate::domain::context::{
     ExecutionContext, ExecutionRef, NodeContext, ProductScope, RunId, WorkerDescriptor,
 };
 use crate::domain::error::CoreError;
-use crate::domain::node::WakeReason;
 use crate::domain::runtime::{AdmissionSelector, PinnedProtocol};
-use crate::domain::state::{ExecutionPins, ExecutionView, HumanTaskCompletion, STATE_CLAIMS};
+use crate::domain::state::{ExecutionPins, ExecutionView};
 use crate::domain::utils::Version;
 #[cfg(feature = "code")]
 use crate::domain::workflow::MessageHandlerKind;
@@ -302,6 +298,16 @@ impl FlektorRuntimeReadHandle {
                     "resume admission before routing new work to this Host",
                 ));
             }
+            if worker.handle().lifecycle() == WorkerLifecycle::Failed {
+                readiness.ready = false;
+                readiness.diagnostics.push(ReadinessDiagnostic::error(
+                    HostDiagnosticCode::UnhealthyResource,
+                    "worker",
+                    "worker",
+                    "The worker stopped after an error and processes no jobs",
+                    "restart this Host",
+                ));
+            }
             let (membership_configured, membership_state, _) = worker.membership_status().await;
             if membership_configured
                 && membership_state != Some(EngineMembershipState::Draining)
@@ -451,7 +457,7 @@ impl FlektorRuntimeReadHandle {
             )
             .map_err(|report| CoreError::Validation(Box::new(report)))?;
         let options = PlannerOptions {
-            variables: view.variables.clone(),
+            variables: (*view.variables).clone(),
             extensions_state: view.extensions_state.clone(),
             config: view.config.as_ref().clone(),
             execution: view.metadata.clone(),
@@ -469,7 +475,7 @@ impl FlektorRuntimeReadHandle {
             .iter()
             .map(|(name, state)| (name.clone(), state.status))
             .collect::<HashMap<_, _>>();
-        planner.restore_with_variables(&statuses, view.node_outputs(), view.variables.clone());
+        planner.restore_with_variables(&statuses, view.node_outputs(), (*view.variables).clone());
         planner.restore_skip_reasons(view.nodes.iter().filter_map(|(name, state)| {
             (state.status == NodeStatus::Skipped)
                 .then(|| {
@@ -517,18 +523,9 @@ impl FlektorRuntimeReadHandle {
         execution: &ExecutionRef,
         invocation_id: &str,
     ) -> Result<Option<ExecutionView>, CoreError> {
-        let context = NodeContext::new().with_execution(
-            execution,
-            invocation_id,
-            &ExecutionContext::default(),
-        );
-        if let Some(worker) = &self.worker {
-            return worker.load(&context, execution).await;
-        }
-        let Some(store) = &self.store else {
-            return Ok(None);
-        };
-        store.load(&context, execution).await
+        self.product_read()
+            .load_execution(execution, invocation_id)
+            .await
     }
 
     /// Loads the complete view only once the execution is terminal; a non-terminal or missing
@@ -566,12 +563,8 @@ impl FlektorRuntimeReadHandle {
         statuses: &[String],
         limit: usize,
     ) -> Result<Vec<ExecutionView>, CoreError> {
-        let context = NodeContext::new();
-        let Some(store) = &self.store else {
-            return Ok(Vec::new());
-        };
-        store
-            .list_executions(&context, workflow_id, statuses, limit)
+        self.product_read()
+            .list_executions(workflow_id, statuses, limit)
             .await
     }
 
@@ -580,55 +573,9 @@ impl FlektorRuntimeReadHandle {
         scope: &ControlScope,
         execution: &ExecutionRef,
     ) -> Result<PendingExecutionStatus, CoreError> {
-        scope.validate()?;
-        let metadata = ExecutionContext {
-            namespace: scope.namespace.clone(),
-            environment: scope.environment.clone(),
-            ..ExecutionContext::default()
-        };
-        let context = NodeContext::new().with_execution(execution, "", &metadata);
-        let store = self
-            .store
-            .as_ref()
-            .ok_or_else(|| CoreError::AdapterNotConfigured {
-                adapter: "ExecutionStore".into(),
-            })?;
-        let view = store
-            .load(&context, execution)
-            .await?
-            .ok_or(CoreError::ExecutionNotFound)?;
-        if view.metadata.namespace != scope.namespace
-            || view.metadata.environment != scope.environment
-        {
-            return Err(CoreError::ScopeNotFound);
-        }
-        let gate = store.pending_gate(&context, execution).await?;
-        let admission = if gate.as_ref().is_some_and(|gate| gate.is_held()) {
-            PendingAdmissionState::Held
-        } else if view.status.is_terminal() {
-            PendingAdmissionState::Terminal
-        } else if view
-            .state
-            .get(STATE_CLAIMS)
-            .and_then(Value::as_object)
-            .is_some_and(|claims| !claims.is_empty())
-        {
-            PendingAdmissionState::Running
-        } else {
-            PendingAdmissionState::Pending
-        };
-        Ok(PendingExecutionStatus {
-            execution: execution.clone(),
-            revision: view.revision,
-            gate,
-            admission,
-            blocked_reason: matches!(admission, PendingAdmissionState::Held)
-                .then_some("pending_gate".into()),
-            queue: Some(
-                VQueueId::for_execution(execution, &scope.namespace, &scope.environment)
-                    .to_string(),
-            ),
-        })
+        self.product_read()
+            .pending_execution_status(scope, execution)
+            .await
     }
 
     pub async fn preview_keyless_start_execution_id(
@@ -706,8 +653,28 @@ impl FlektorRuntimeReadHandle {
         workflow_version: &str,
         event: Value,
         context: Value,
-        mut start_options: StartOptions,
+        start_options: StartOptions,
     ) -> Result<ExecutionHandle, CoreError> {
+        Box::pin(self.start_versioned_with_outcome(
+            workflow_id,
+            workflow_version,
+            event,
+            context,
+            start_options,
+        ))
+        .await
+        .map(|(handle, _)| handle)
+    }
+
+    /// Starts a workflow and also returns whether this call created the execution.
+    pub(crate) async fn start_versioned_with_outcome(
+        &self,
+        workflow_id: &str,
+        workflow_version: &str,
+        event: Value,
+        context: Value,
+        mut start_options: StartOptions,
+    ) -> Result<(ExecutionHandle, bool), CoreError> {
         let requested_version =
             workflow_version
                 .parse::<Version>()
@@ -778,17 +745,17 @@ impl FlektorRuntimeReadHandle {
                     reason: "workflow registry ledger is poisoned".into(),
                 })?
                 .start(&registry_key, idempotency_key.as_deref());
-            let execution_id = match worker
-                .start_registered_with_kernel_options(
+            let receipt = match worker
+                .start_registered_with_kernel_options_receipt(
                     &NodeContext::default(),
-                    registration.clone(),
+                    registration,
                     event.clone(),
                     workflow_context,
                     start_options,
                 )
                 .await
             {
-                Ok(execution_id) => execution_id,
+                Ok(receipt) => receipt,
                 Err(error) => {
                     if tracked && let Ok(mut ledger) = self.workflow_registry_ledger.lock() {
                         ledger.finish(&registry_key, idempotency_key.as_deref());
@@ -796,18 +763,20 @@ impl FlektorRuntimeReadHandle {
                     return Err(error);
                 }
             };
-            return Ok(ExecutionHandle {
+            let created = matches!(receipt.outcome, InvocationOutcome::Created);
+            let handle = ExecutionHandle {
                 workflow_id: workflow_id.into(),
                 workflow_digest,
                 input: Value::Object(event),
                 execution: Some(ExecutionRef::new(
-                    execution_id,
+                    &receipt.execution.execution_id,
                     requested_run_id
                         .as_ref()
                         .map(RunId::as_str)
                         .unwrap_or("run-0"),
                 )?),
-            });
+            };
+            return Ok((handle, created));
         }
         let definition = lookup_workflow_definition(
             &self.workflow_registry_ledger,
@@ -842,7 +811,7 @@ impl FlektorRuntimeReadHandle {
             &start_options.metadata.scope,
             workflow_id,
             requested_version,
-            definition.clone(),
+            &definition,
         );
         let node_context = NodeContext::default();
         let input = Value::Object(event.clone());
@@ -867,8 +836,8 @@ impl FlektorRuntimeReadHandle {
                 reason: "workflow registry ledger is poisoned".into(),
             })?
             .start(&registry_key, idempotency_key.as_deref());
-        let execution_id = match worker
-            .start_registered_with_kernel_options(
+        let receipt = match worker
+            .start_registered_with_kernel_options_receipt(
                 &node_context,
                 registration,
                 event,
@@ -877,7 +846,7 @@ impl FlektorRuntimeReadHandle {
             )
             .await
         {
-            Ok(execution_id) => execution_id,
+            Ok(receipt) => receipt,
             Err(error) => {
                 if tracked && let Ok(mut ledger) = self.workflow_registry_ledger.lock() {
                     ledger.finish(&registry_key, idempotency_key.as_deref());
@@ -886,13 +855,14 @@ impl FlektorRuntimeReadHandle {
             }
         };
         let execution = ExecutionRef::new(
-            execution_id,
+            &receipt.execution.execution_id,
             requested_run_id
                 .as_ref()
                 .map(RunId::as_str)
                 .unwrap_or("run-0"),
         )?;
-        Ok(ExecutionHandle {
+        let created = matches!(receipt.outcome, InvocationOutcome::Created);
+        let handle = ExecutionHandle {
             workflow_id: workflow_id.into(),
             workflow_digest: DocumentHash::definition_hash(&definition).map_err(|_error| {
                 CoreError::Message {
@@ -901,7 +871,8 @@ impl FlektorRuntimeReadHandle {
             })?,
             input,
             execution: Some(execution),
-        })
+        };
+        Ok((handle, created))
     }
 
     pub async fn control_execution(
@@ -926,196 +897,8 @@ impl FlektorRuntimeReadHandle {
         request: ExecutionControlRequest,
         receipt: Option<ControlReceiptContext>,
     ) -> Result<ExecutionView, CoreError> {
-        request.validate()?;
-        let execution = request.execution.clone();
-        let metadata = ExecutionContext {
-            namespace: request.scope.namespace.clone(),
-            environment: request.scope.environment.clone(),
-            ..ExecutionContext::default()
-        };
-        let mut context = NodeContext::new().with_execution(&execution, "", &metadata);
-        if let Some(receipt) = receipt {
-            context = context.with_control_receipt(receipt);
-        }
-        let worker = self
-            .worker
-            .as_ref()
-            .ok_or_else(|| CoreError::AdapterNotConfigured {
-                adapter: "durable runtime worker".into(),
-            })?;
-        let reason = request.reason.clone();
-        match request.action {
-            RemoteControlAction::Pause => worker.pause(&context, &execution, reason).await,
-            RemoteControlAction::Resume => worker.resume(&context, &execution).await,
-            RemoteControlAction::Cancel => worker.cancel(&context, &execution, reason).await,
-            RemoteControlAction::Terminate => worker.terminate(&context, &execution, reason).await,
-            RemoteControlAction::RerunFrom { node } => {
-                worker.rerun(&context, &execution, &node).await
-            }
-            RemoteControlAction::ResumeFromBreakpoint { node, mode } => {
-                worker
-                    .resume_from_breakpoint(&context, &execution, &node, mode, reason)
-                    .await
-            }
-            RemoteControlAction::ResumeSaga => worker.resume_saga(&context, &execution).await,
-            RemoteControlAction::RepinExecution { expected_revision } => {
-                worker
-                    .repin_execution(&context, &execution, expected_revision)
-                    .await
-            }
-            RemoteControlAction::WakeWait { node, payload } => {
-                worker
-                    .wake_wait(&context, &execution, &node, WakeReason::Event, payload)
-                    .await
-            }
-            RemoteControlAction::CompleteHumanTask {
-                task_id,
-                input,
-                principal,
-                form_fingerprint,
-            } => worker
-                .complete_human_task(
-                    &context,
-                    &execution,
-                    &task_id,
-                    HumanTaskCompletion {
-                        input: Value::Object(input),
-                        principal,
-                        form_fingerprint,
-                        request_correlation: Some(request.command_id),
-                        reason: None,
-                    },
-                )
-                .await
-                .map(|(_, view)| view),
-            RemoteControlAction::RejectHumanTask {
-                task_id,
-                input,
-                reason: rejection,
-                principal,
-            } => worker
-                .reject_human_task(
-                    &context,
-                    &execution,
-                    &task_id,
-                    HumanTaskCompletion {
-                        input: if input.is_empty() {
-                            Value::Null
-                        } else {
-                            Value::Object(input)
-                        },
-                        principal,
-                        form_fingerprint: None,
-                        request_correlation: Some(request.command_id),
-                        reason: rejection,
-                    },
-                )
-                .await
-                .map(|(_, view)| view),
-            RemoteControlAction::CancelHumanTask { task_id, reason } => worker
-                .cancel_human_task(&context, &execution, &task_id, &reason)
-                .await
-                .map(|(_, view)| view),
-            RemoteControlAction::RestartFromPrefix {
-                up_to_sequence,
-                target_definition,
-                target_version,
-                preview_token,
-            } => {
-                worker
-                    .restart_from_prefix(
-                        &context,
-                        &execution,
-                        RestartRequest {
-                            up_to_sequence: JournalSequence(up_to_sequence),
-                            target_definition: target_definition.map(|document| *document),
-                            target_version,
-                            preview_token,
-                            profile_override: None,
-                            reason,
-                        },
-                    )
-                    .await
-            }
-            RemoteControlAction::RestartAsNew {
-                derive,
-                target_definition,
-                target_version,
-            } => {
-                let receipt = worker
-                    .restart_as_new(
-                        &context,
-                        &execution,
-                        derive,
-                        target_definition.map(|document| *document),
-                        target_version,
-                        reason,
-                    )
-                    .await?;
-                worker
-                    .load(&context, &receipt.new_execution)
-                    .await?
-                    .ok_or(CoreError::ExecutionNotFound)
-            }
-            RemoteControlAction::ResetToPoint {
-                up_to_sequence,
-                preview_token,
-            } => {
-                worker
-                    .reset_to_point(&context, &execution, up_to_sequence, preview_token, reason)
-                    .await
-            }
-            RemoteControlAction::Reschedule {
-                item_id,
-                expected_revision,
-                run_at,
-                reason,
-                actor,
-                idempotency_key,
-            } => {
-                worker
-                    .control_queue_item(
-                        &context,
-                        QueueControlRequest {
-                            item_id,
-                            expected_revision,
-                            reason,
-                            actor,
-                            idempotency_key,
-                            action: QueueControlAction::Reschedule { run_at },
-                        },
-                    )
-                    .await?;
-                worker
-                    .load(&context, &execution)
-                    .await?
-                    .ok_or(CoreError::ExecutionNotFound)
-            }
-            RemoteControlAction::Dequeue {
-                item_id,
-                expected_revision,
-                reason,
-                actor,
-                idempotency_key,
-            } => {
-                worker
-                    .control_queue_item(
-                        &context,
-                        QueueControlRequest {
-                            item_id,
-                            expected_revision,
-                            reason,
-                            actor,
-                            idempotency_key,
-                            action: QueueControlAction::Dequeue,
-                        },
-                    )
-                    .await?;
-                worker
-                    .load(&context, &execution)
-                    .await?
-                    .ok_or(CoreError::ExecutionNotFound)
-            }
-        }
+        self.product_control()
+            .control_execution(request, receipt)
+            .await
     }
 }

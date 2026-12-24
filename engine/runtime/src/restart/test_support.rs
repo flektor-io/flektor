@@ -58,7 +58,7 @@ pub fn view_with(status: WorkflowStatus, nodes: BTreeMap<String, NodeState>) -> 
         timeline: Default::default(),
         timeline_boundary: None,
         incidents: Vec::new(),
-        nodes,
+        nodes: nodes.into(),
         hook_results: Vec::new(),
         control: Default::default(),
         pins: Default::default(),
@@ -75,7 +75,10 @@ pub fn node(name: &str, status: NodeStatus, output: Value) -> (String, NodeState
         NodeState {
             name: name.into(),
             status,
-            output: output.as_object().cloned().unwrap_or_default().into(),
+            output: match output {
+                Value::Object(output) => output.into(),
+                _ => Default::default(),
+            },
             ..Default::default()
         },
     )

@@ -4,7 +4,7 @@ TypeScript SDK for authoring and running Flektor workflows.
 
 ## Security reports
 
-Email vulnerability reports to [dylanbarbona97@gmail.com](mailto:dylanbarbona97@gmail.com) with the
+Email vulnerability reports to [flektorsupport@gmail.com](mailto:flektorsupport@gmail.com) with the
 subject `Flektor security report`. Please do not disclose vulnerability details in a public issue.
 
 The SDK supports `create/local` through `Flektor.create` and `connect/remote` through `Flektor.connect`.
@@ -160,7 +160,7 @@ The repository's managed-Host conformance test verifies PostgreSQL recovery thro
 event, closes and reopens the Host, then publishes the event and verifies the same execution
 completes. Enable it with `FLEKTOR_RUN_DURABLE_TYPESCRIPT_CONFORMANCE=1`, staged local runtime
 assets, and `FLEKTOR_DATABASE_URL` pointing to a disposable PostgreSQL database. TLS verification
-uses the configured PostgreSQL certificate settings. Flektor 1.0 has no SQLite backend.
+uses the configured PostgreSQL certificate settings. Flektor 0.1.0 has no SQLite backend.
 
 The six runtime targets and published runtime floors are:
 

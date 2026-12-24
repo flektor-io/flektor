@@ -572,8 +572,13 @@ def verify_release_key_certificate(
     signature: bytes,
     key_id: str,
 ) -> None:
+    if not verify_ed25519(root_public_key, payload, signature):
+        raise PublicationError(f"{key_id}: release key certificate does not match its trust root")
+
+
+def verify_ed25519(public_key: bytes, payload: bytes, signature: bytes) -> bool:
     der_prefix = bytes.fromhex("302a300506032b6570032100")
-    pem_body = base64.encodebytes(der_prefix + root_public_key).decode("ascii")
+    pem_body = base64.encodebytes(der_prefix + public_key).decode("ascii")
     public_key_pem = f"-----BEGIN PUBLIC KEY-----\n{pem_body}-----END PUBLIC KEY-----\n"
     with tempfile.TemporaryDirectory(prefix="flektor-release-key-") as temporary_directory:
         temporary = Path(temporary_directory)
@@ -602,9 +607,8 @@ def verify_release_key_certificate(
                 check=False,
             )
         except FileNotFoundError as error:
-            raise PublicationError("OpenSSL is required to validate release key certificates") from error
-    if result.returncode != 0:
-        raise PublicationError(f"{key_id}: release key certificate does not match its trust root")
+            raise PublicationError("OpenSSL is required to verify a signature") from error
+    return result.returncode == 0
 
 
 def sha256_file(path: Path) -> str:
@@ -1112,6 +1116,34 @@ def build_index(
     }
 
 
+def select_updated_packages(catalog: dict, previous: dict, updated: set[str]) -> dict:
+    """Limit a catalog to the updated packages, and prove that no other package changed."""
+    declared = {entry["packageId"] for entry in catalog["packages"]}
+    if unknown := sorted(updated - declared):
+        raise PublicationError(f"updated packages are absent from the catalog: {', '.join(unknown)}")
+    published = previous.get("packages")
+    if not isinstance(published, list) or not all(isinstance(entry, dict) for entry in published):
+        raise PublicationError("previous plugin index has no package list")
+    identities = {(entry.get("packageId"), entry.get("version")) for entry in published}
+    for entry in catalog["packages"]:
+        identity = (entry["packageId"], entry["version"])
+        name = f"{identity[0]}@{identity[1]}"
+        if entry["packageId"] in updated and identity in identities:
+            raise PublicationError(f"{name}: this version is already published and cannot change")
+        if entry["packageId"] not in updated and identity not in identities:
+            raise PublicationError(f"{name}: this version is not published and was not selected")
+    return {**catalog, "packages": [e for e in catalog["packages"] if e["packageId"] in updated]}
+
+
+def carry_published_packages(index: dict, previous: dict) -> dict:
+    """Put every published package record, unchanged, before the new ones."""
+    packages = [*previous["packages"], *index["packages"]]
+    assets = [artifact["assetName"] for entry in packages for artifact in entry["artifacts"]]
+    if len(assets) != len(set(assets)):
+        raise PublicationError("updated package reuses the asset name of a published package")
+    return {**index, "packages": packages}
+
+
 def write_publication(
     catalog: dict,
     index: dict,
@@ -1119,6 +1151,7 @@ def write_publication(
     *,
     source_revision: str,
     release: str,
+    previous_index_sha256: str | None = None,
 ) -> None:
     output.mkdir(parents=True, exist_ok=True)
     catalog_path = output / "catalog.json"
@@ -1133,6 +1166,7 @@ def write_publication(
         "repository": catalog.get("repository"),
         "release": release,
         "sourceRevision": source_revision,
+        "previousIndexSha256": previous_index_sha256,
         "packages": [
             {
                 "packageId": entry["packageId"],
@@ -1166,6 +1200,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--archives-dir", type=Path)
     parser.add_argument("--builds-dir", type=Path)
     parser.add_argument("--previous-index", type=Path)
+    parser.add_argument(
+        "--update-package",
+        action="append",
+        default=[],
+        metavar="PACKAGE_ID",
+        help="publish only this package and keep every record of --previous-index; repeatable",
+    )
     parser.add_argument("--release", default="1.0.0-local")
     parser.add_argument("--source-revision", default="local")
     parser.add_argument(
@@ -1201,6 +1242,11 @@ def main(argv: list[str] | None = None) -> int:
         raise PublicationError("--output is required unless --check is set")
     if not args.source_revision.strip():
         raise PublicationError("source revision is required")
+    if args.update_package and args.previous_index is None:
+        raise PublicationError("--update-package requires --previous-index")
+    published_catalog = catalog
+    previous: dict = {}
+    previous_index_sha256 = None
     base_url = args.base_url or default_asset_base_url(catalog, args.release)
     sequence = 1
     previous_revoked_roots: list[str] = []
@@ -1231,18 +1277,21 @@ def main(argv: list[str] | None = None) -> int:
             for values in (previous_revoked_roots, previous_next_roots)
         ):
             raise PublicationError("previous plugin index root state is invalid")
+        previous_index_sha256 = sha256_file(args.previous_index)
+    if args.update_package:
+        published_catalog = select_updated_packages(catalog, previous, set(args.update_package))
     if args.builds_dir is not None:
         if args.archives_dir is None:
             raise PublicationError("--archives-dir is required with --builds-dir")
         create_archives(
-            catalog,
+            published_catalog,
             args.builds_dir,
             args.archives_dir,
             source_revision=args.source_revision,
         )
     generated_at = datetime.now(timezone.utc)
     index = build_index(
-        catalog,
+        published_catalog,
         release=args.release,
         source_revision=args.source_revision,
         archives_dir=args.archives_dir,
@@ -1253,12 +1302,15 @@ def main(argv: list[str] | None = None) -> int:
         revoked_roots=list(dict.fromkeys([*previous_revoked_roots, *args.revoke_root])),
         next_roots=list(dict.fromkeys([*previous_next_roots, *args.next_root])),
     )
+    if args.update_package:
+        index = carry_published_packages(index, previous)
     write_publication(
-        catalog,
+        published_catalog,
         index,
         args.output,
         source_revision=args.source_revision,
         release=args.release,
+        previous_index_sha256=previous_index_sha256,
     )
     print(f"wrote plugin publication to {args.output}")
     return 0

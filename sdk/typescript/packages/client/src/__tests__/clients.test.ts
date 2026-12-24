@@ -563,6 +563,72 @@ describe('client', () => {
     ).resolves.toEqual({ removed: true });
   });
 
+  it('sends each one-of member that a request selects', async () => {
+    // Arrange
+    const targets: unknown[] = [];
+    const outcomes: unknown[] = [];
+    const transport = createRouterTransport(({ service }) =>
+      service(ControlService, {
+        createSchedule(request) {
+          targets.push(request.target?.selector);
+          return {};
+        },
+        settlePromise(request) {
+          outcomes.push(request.outcome);
+          return {};
+        },
+      }),
+    );
+    const client = new FlektorControlClient(new ConnectRpcTransport(transport));
+    const scope = {
+      organization: 'test-org',
+      project: 'default',
+      environment: 'test',
+    };
+    const schedule = {
+      scope,
+      scheduleId: 'report',
+      workflowId: 'scheduled-report',
+      spec: {
+        expression: { kind: 'interval', everyMs: 1_000 },
+        timezone: 'UTC',
+      },
+      commandId: 'create-report',
+    } as const;
+    const settlement = {
+      scope,
+      token: 'ab'.repeat(32),
+      idempotencyKey: 'approve-order',
+      contentDigest: `sha256:${'0'.repeat(64)}`,
+    };
+    const valueJson = new TextEncoder().encode('{"approved":true}');
+
+    // Act
+    await client.createSchedule({
+      ...schedule,
+      target: { version: '1.0.0' },
+    } as never);
+    await client.createSchedule({
+      ...schedule,
+      target: { versionTag: 'stable' },
+    } as never);
+    await client.settlePromise({ ...settlement, valueJson });
+    await client.settlePromise({
+      ...settlement,
+      error: { code: 'REJECTED', message: 'The order was rejected' },
+    } as never);
+
+    // Assert
+    expect(targets).toEqual([
+      { case: 'version', value: '1.0.0' },
+      { case: 'versionTag', value: 'stable' },
+    ]);
+    expect(outcomes).toEqual([
+      { case: 'valueJson', value: valueJson },
+      { case: 'error', value: expect.objectContaining({ code: 'REJECTED' }) },
+    ]);
+  });
+
   it('round-trips the engine-owned graph validation report', async () => {
     const transport = createRouterTransport(({ service }) =>
       service(ControlService, {

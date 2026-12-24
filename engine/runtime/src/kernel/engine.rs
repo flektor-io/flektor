@@ -319,7 +319,7 @@ impl DurableOptions {
         config.validate()?;
         self.queue.set_capacity(config.queue.capacity);
         self.claim_lease = config.worker.claim_lease();
-        self.owner_id = config.worker.owner_id.clone();
+        self.owner_id.clone_from(&config.worker.owner_id);
         self.ports.blob_offload = config.blob_offload.clone();
         self.ports.retention = config
             .retention
@@ -492,7 +492,7 @@ impl ExecutionKernel {
             },
             workflow_extensions,
             execution_platform,
-            EngineIdentityOptions::default(),
+            &EngineIdentityOptions::default(),
         )?;
         Ok(Self {
             backend: Backend::Durable(Box::new(engine)),

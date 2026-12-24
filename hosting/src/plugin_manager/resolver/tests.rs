@@ -229,10 +229,30 @@ fn resolver_matches_baseline_for_generated_multitarget_projects() {
                     "lock changed for generated project {case}"
                 );
                 assert_eq!(
-                    format!("{:?}", expected.consent_requests),
-                    format!("{:?}", actual.consent_requests),
-                    "consent requests changed for generated project {case}"
+                    expected.consent_requests.len(),
+                    actual.consent_requests.len(),
+                    "consent request count changed for generated project {case}"
                 );
+                for (expected, actual) in expected
+                    .consent_requests
+                    .iter()
+                    .zip(&actual.consent_requests)
+                {
+                    assert_eq!(expected.registry, actual.registry);
+                    assert_eq!(expected.key, actual.key);
+                    assert_eq!(expected.grants_digest, actual.grants_digest);
+                    assert_eq!(expected.consent_ref, actual.consent_ref);
+                    assert_eq!(expected.package_id, actual.package_id);
+                    assert_eq!(expected.version, actual.version);
+                    assert_eq!(expected.target, actual.target);
+                    assert_eq!(
+                        serde_json::to_value(&expected.permissions)
+                            .expect("reference permissions serialize"),
+                        serde_json::to_value(&actual.permissions)
+                            .expect("optimized permissions serialize"),
+                        "permissions changed for generated project {case}"
+                    );
+                }
             }
             (Err(expected), Err(actual)) => assert_eq!(
                 format!("{expected:?}"),
@@ -263,6 +283,31 @@ fn adapter_project() -> ComponentProject {
         }"#,
     )
     .expect("valid adapter project")
+}
+
+#[test]
+fn resolver_rejects_candidate_engine_before_required_major_version() {
+    // Arrange
+    let directory = tempdir().expect("temporary consent store");
+    let project = component_project();
+    let index = verified_index();
+    let consent_store = PluginConsentStore::new(directory.path());
+
+    // Act
+    let result = ComponentResolver::resolve(
+        &project,
+        &[TARGET.into()],
+        &[index],
+        &consent_store,
+        "0.1.0",
+        "1.0.0",
+    );
+
+    // Assert
+    assert!(matches!(
+        result,
+        Err(PluginError::PackageUnavailable { .. })
+    ));
 }
 
 #[test]

@@ -77,8 +77,8 @@ fn product_version_accepts_patch_updates_only() {
 #[test]
 fn worker_stream_errors_preserve_classification() {
     // Arrange
-    let fencing = worker_stream_error(CoreError::InvalidFencing);
-    let protocol = worker_stream_error(CoreError::InvalidCommand {
+    let fencing = worker_stream_error(&CoreError::InvalidFencing);
+    let protocol = worker_stream_error(&CoreError::InvalidCommand {
         reason: "bad completion".into(),
     });
 
@@ -98,13 +98,13 @@ fn worker_stream_errors_preserve_classification() {
     assert_eq!(fencing_display, "worker_stream_fencing: <redacted>");
     assert_eq!(protocol_display, "worker_stream_protocol: <redacted>");
 }
-fn assert_golden<T>(message: T, expected: &str)
+fn assert_golden<T>(message: &T, expected: &str)
 where
     T: Message + Default + PartialEq + Debug,
 {
     let bytes = message.encode_to_vec();
     assert_eq!(hex::encode(&bytes), expected);
-    assert_eq!(T::decode(bytes.as_slice()).expect("decode"), message);
+    assert_eq!(&T::decode(bytes.as_slice()).expect("decode"), message);
 }
 
 fn broker_hello(worker_id: &str, available_slots: u32) -> WorkerHello {
@@ -635,7 +635,7 @@ fn protobuf_messages_have_stable_wire_goldens() {
     let act = {
         let mut checked = 0;
         assert_golden(
-            flektor_engine_v1::InvokeRequest {
+            &flektor_engine_v1::InvokeRequest {
                 operation: "Echo".into(),
                 request: vec![1, 2],
                 ..Default::default()
@@ -644,7 +644,7 @@ fn protobuf_messages_have_stable_wire_goldens() {
         );
         checked += 1;
         assert_golden(
-            flektor_engine_v1::InvokeResponse {
+            &flektor_engine_v1::InvokeResponse {
                 outcome: Some(flektor_engine_v1::invoke_response::Outcome::Response(vec![
                     3,
                 ])),
@@ -653,7 +653,7 @@ fn protobuf_messages_have_stable_wire_goldens() {
         );
         checked += 1;
         assert_golden(
-            flektor_engine_v1::WireRequest {
+            &flektor_engine_v1::WireRequest {
                 request_id: "one".into(),
                 operation: "Echo".into(),
                 request: vec![4],
@@ -663,14 +663,14 @@ fn protobuf_messages_have_stable_wire_goldens() {
         );
         checked += 1;
         assert_golden(
-            flektor_engine_v1::WireResult {
+            &flektor_engine_v1::WireResult {
                 request_id: "one".into(),
                 outcome: Some(flektor_engine_v1::wire_result::Outcome::Response(vec![4])),
             },
             "0a036f6e65120104",
         );
         assert_golden(
-            flektor_engine_v1::InvokeBatchRequest {
+            &flektor_engine_v1::InvokeBatchRequest {
                 requests: vec![flektor_engine_v1::WireRequest {
                     request_id: "one".into(),
                     operation: "Echo".into(),
@@ -681,7 +681,7 @@ fn protobuf_messages_have_stable_wire_goldens() {
             "0a0e0a036f6e6512044563686f1a0104",
         );
         assert_golden(
-            flektor_engine_v1::InvokeBatchResponse {
+            &flektor_engine_v1::InvokeBatchResponse {
                 results: vec![flektor_engine_v1::WireResult {
                     request_id: "one".into(),
                     outcome: Some(flektor_engine_v1::wire_result::Outcome::Response(vec![4])),
@@ -690,7 +690,7 @@ fn protobuf_messages_have_stable_wire_goldens() {
             "0a080a036f6e65120104",
         );
         assert_golden(
-            flektor_engine_v1::StreamRequest {
+            &flektor_engine_v1::StreamRequest {
                 operation: "Echo".into(),
                 request: vec![4],
                 stream_id: "s".into(),
@@ -699,7 +699,7 @@ fn protobuf_messages_have_stable_wire_goldens() {
             "0a044563686f1201041a0173",
         );
         assert_golden(
-            StreamChunk {
+            &StreamChunk {
                 sequence: 7,
                 outcome: Some(flektor_engine_v1::stream_chunk::Outcome::Payload(vec![4])),
                 r#final: true,
@@ -708,10 +708,10 @@ fn protobuf_messages_have_stable_wire_goldens() {
             },
             "080712010418012201732a0178",
         );
-        assert_golden(flektor_engine_v1::CapabilitiesRequest {}, "");
-        assert_golden(flektor_engine_v1::HealthRequest {}, "");
+        assert_golden(&flektor_engine_v1::CapabilitiesRequest {}, "");
+        assert_golden(&flektor_engine_v1::HealthRequest {}, "");
         assert_golden(
-            flektor_engine_v1::HealthResponse {
+            &flektor_engine_v1::HealthResponse {
                 status: "ok".into(),
                 version: "1".into(),
                 message: "m".into(),
@@ -720,7 +720,7 @@ fn protobuf_messages_have_stable_wire_goldens() {
         );
         checked += 1;
         assert_golden(
-            flektor_engine_v1::EngineCapabilities {
+            &flektor_engine_v1::EngineCapabilities {
                 protocol: "p".into(),
                 version: "v".into(),
                 features: vec!["f".into()],
@@ -1932,7 +1932,7 @@ async fn dispatcher_defaults_and_transport_guards_cover_remaining_contracts() {
     let remaining = remaining_duration(unix_millis() + 1_000);
     let expired = remaining_duration(0);
     let semantic = semantic_error_envelope("semantic".into(), ErrorPhase::Dispatch);
-    let protocol = protocol_status(ProtocolError::ResumeConflict);
+    let protocol = protocol_status(&ProtocolError::ResumeConflict);
     let zero = nonzero(0);
     let positive = nonzero(4);
     let blank = empty_to_none(String::new());

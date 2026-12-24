@@ -120,6 +120,13 @@ free-form provider errors. A failed reapplication increments `apply_failed_reloa
 does not advance the applied revision. `apply` continues to work when the `metrics` feature is
 disabled. `LogSink` does not transport these events because it requires an execution.
 
+### Schedule audit
+
+Schedule changes, triggers, and backfills use required audit. A Host with the PostgreSQL `schedules`
+module records them in `flektor_workflow_schedule_audit`, with the product scope, command ID, actor,
+permission, and expected and applied revision. An audit port that the Host installs takes precedence.
+If the audit cannot record a request, the change is not applied.
+
 ### Host administrative audit
 
 `SetAcceptedTokens`, `RevokeSession`, and `ApplyEgressPolicy` use required audit. Each operation
@@ -167,6 +174,15 @@ runtime guards. `execution_id`, `run_id`, and `node_id` are correlation identifi
 only. Correlation IDs, request and payload values, credentials, tenant/owner identifiers, and
 idempotency keys are forbidden. The catalog snapshot lists these decisions alongside metric and
 span-kind metadata.
+
+`finished_at` of an execution, the time of its terminal timeline entry, and the workflow duration
+metric use the same time. When a node or a lifecycle hook ends the execution, it is the time at which
+the Runtime writes that last transition. It can be later than the end of the operator, because
+completions of sibling nodes wait for each other, and it is never earlier. When a control command
+ends the execution, such as a cancellation, it is the time at which the Runtime starts to apply the
+command. `finished_at` of a node is still the end of its operator. The retention windows count from
+the `finished_at` of the execution. Executions that ended before this rule keep their stored time,
+which can be earlier than their last commit.
 
 The checked-in `observability-snapshot.json` protects metric and trace-attribute metadata and the
 span-kind vocabulary; it is compared against the 173 metric descriptors of `MetricCatalog::ALL`. Its `referenceWorkflow` entry records metrics, spans, and logs
@@ -265,10 +281,11 @@ decoration; text output remains plain for terminal wrapping and assistive techno
 
 ## Optional telemetry exporters
 
-The published Rust SDK offers two opt-in exporter features from `flektor_sdk::telemetry_export`:
+The private workspace package `flektor-infrastructure-telemetry` has two opt-in exporter features:
 `telemetry-stdout` writes one newline-delimited JSON object per span, metric, log, or runtime event;
 `telemetry-otlp` exports traces, metrics, logs, and runtime events through OTLP/HTTP JSON. Neither
-feature is enabled by default. Stdout reuses the SDK's existing dependencies; OTLP reuses the
+feature is enabled by default, and the published Rust SDK includes neither. The managed Host's
+`service` build composes `telemetry-otlp` from the `observability.otlp` options. OTLP uses the
 workspace-pinned `flate2`, `reqwest`, and `metrics` dependencies.
 
 `TelemetryProfile::stdout_json` and `TelemetryProfile::otlp(OtlpOptions)` return
@@ -299,8 +316,8 @@ suppression remains in effect before this filter.
 
 The managed Host installs the recorder when the `metrics` signal is enabled (the default when
 signals are omitted). An existing process recorder is retained and the conflict is counted.
-Embedders can pass the ports and recorder to `HostComposition::telemetry` and register the exporter
-as a lifecycle resource to drain it on shutdown. The recorder accepts catalogued names and label keys, plus descriptors registered for admitted
+Rust embedders can pass their own sinks to `RuntimeBuilder::with_observability` and register an
+exporter with `RuntimeBuilder::with_resource` to drain it on shutdown. The recorder accepts catalogued names and label keys, plus descriptors registered for admitted
 workflow metrics, and exports cumulative sums and histograms. `MetricsSink` remains a separate embedder
 port; its workflow labels pass through `WorkflowLabelGuard`.
 
@@ -355,12 +372,11 @@ Authorization headers use `SecretString`, whose formatter is always redacted. Lo
 attributes use the same sensitive-key redaction policy as stdout output.
 
 Owners and evidence: `infrastructure/telemetry/src/{lib,event_export,stdout,otlp,metrics}.rs`,
-`sdk/rust/src/host/composition.rs`, and `sdk/rust/src/client/builder.rs`; unit tests live beside the exporter
-implementation. `examples/telemetry_stdout.rs` demonstrates composition. The Docker integration is
-`tests/otlp_collector.rs` with `tests/fixtures/otlp-collector.yaml`; it is ignored by default and
+and the Host composition in `apps/loopback/src/otlp.rs`; unit tests live beside each implementation.
+The Docker integration is `infrastructure/telemetry/tests/otlp_collector.rs`; it is ignored by default and
 requires the pinned collector image. Run it with
-`cargo test -p flektor-sdk --features telemetry-otlp,protocol,http --test otlp_collector --locked -- --ignored`.
-It has not been wired into a nightly workflow.
+`cargo test -p flektor-infrastructure-telemetry --features telemetry-otlp --test otlp_collector --locked -- --ignored`.
+The `Telemetry nightly` workflow runs it on manual dispatch.
 
 The embedded Host terminal-result monitor retries failed reads and purges up to five consecutive
 times with bounded backoff. If read retries are exhausted, it closes the subscription without
@@ -388,7 +404,7 @@ async queue's benchmark scenario uses 1,024 events, a 1 MiB bound, drop-newest, 
 maximum drain. This scenario describes the workload only; it does not report a production
 throughput or latency result and has no release threshold.
 
-The `apps/loopback/src/bin/host_public_benchmark.rs` binary provides two separate lanes: `host_startup`
+The `apps/benchmarks/benches/host_public_benchmark.rs` binary provides two separate lanes: `host_startup`
 times `Flektor::create` with a local handshake, and `public_execution` times the public
 `Worker.start` call through its terminal result over HTTP/JSON Connect, excluding registration and
 startup. It includes no providers and does not test capacity under an open-loop rate.
@@ -404,7 +420,7 @@ serialization and before publishing a blob, without holding locks across `await`
 
 No OTEL/metrics backend configured by default or dashboard/UI is claimed. CLI modules are private;
 generated help lives in `docs/reference/cli.md`. Sources:
-`engine/runtime/src/{telemetry,sinks,policy/redaction}.rs`,
+`engine/runtime/src/{telemetry/mod,sinks,policy/redaction}.rs`,
 `engine/host-api/src/telemetry/`, `apps/cli/`.
 Implementation and tests are in `engine/runtime/src/telemetry/sampling.rs`,
 `telemetry/spans.rs`, `worker/loop.rs`, and `bin/telemetry_span_benchmark.rs`.
@@ -440,7 +456,7 @@ PostgreSQL service lanes are ignored integration tests; the TypeScript envelope 
 `bun scripts/bench-envelope.ts` from `sdk/typescript`. See [benchmark lanes and measurement format](../../apps/benchmarks/README.md). Keep raw JSON under
 `target/profiling/`. These measurements describe workloads and do not create CI latency gates.
 
-The repository-only `flektor-console` UI, which is outside the Flektor 1.0 product release, shows
+The repository-only `flektor-console` UI, which is outside the Flektor 0.1.0 product release, shows
 Host visibility `indexedThrough` and `lagMs`; it warns when
 lag exceeds five seconds and advances keyset cursors only on an explicit page action. Execution
 detail includes the Host's pending queue status; the optional Admin endpoint lists workers and

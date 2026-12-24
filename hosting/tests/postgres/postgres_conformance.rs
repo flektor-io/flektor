@@ -1,10 +1,10 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::var as EnvVar;
 use std::process::Command as ProcessCommand;
 use std::time::Duration as TimeDuration;
 use std::{path::PathBuf, sync::Arc};
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 use chrono::{Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::{
@@ -21,7 +21,7 @@ use flektor_contracts::domain::{
     node::NodeDefinition,
     state::{
         ExecutionView, FeatureDecisionSnapshot, FencingToken, Job, JobKind, JobNodeRef,
-        NORMALIZED_SCHEMA_VERSION,
+        NORMALIZED_SCHEMA_VERSION, StreamRunPhase, StreamRunState,
     },
     utils::{Version, VersionRange},
     workflow::{
@@ -56,8 +56,9 @@ use testcontainers_modules::postgres::Postgres;
 use flektor_contracts::domain::state::FEATURE_DECISION_CATALOG_DIGEST;
 use flektor_host::storage_postgres_implementation::{
     PostgresDeploymentRegistry, PostgresDurableActivationStore, PostgresLockPort,
-    PostgresMembership, PostgresMigrator, PostgresOptions, PostgresPlacement, PostgresScheduler,
-    PostgresStorage, PostgresStorageError, PostgresTls, TlsMode,
+    PostgresMembership, PostgresMigrator, PostgresModule, PostgresModuleSet, PostgresOptions,
+    PostgresPlacement, PostgresScheduler, PostgresStorage, PostgresStorageError, PostgresTls,
+    TlsMode,
 };
 
 const RESTORE_FIXTURE: &str = include_str!("../fixtures/restore_point.sql");
@@ -96,14 +97,14 @@ impl ExecutionListCase {
 
     fn view(&self, scope: &ProductScope) -> ExecutionView {
         let execution = ExecutionRef::new(&self.execution_id, "run-0").expect("execution ref");
-        let mut view = execution_view(execution, scope.clone());
+        let mut view = execution_view(&execution, scope.clone());
         view.metadata.workflow_id.clone_from(&self.workflow_id);
         view.status = self.status;
         view
     }
 }
 
-fn execution_view(execution: ExecutionRef, scope: ProductScope) -> ExecutionView {
+fn execution_view(execution: &ExecutionRef, scope: ProductScope) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
             "schema_version": 1,
@@ -142,7 +143,7 @@ fn execution_view(execution: ExecutionRef, scope: ProductScope) -> ExecutionView
             scope.clone(),
             "postgres-conformance",
             Version::new(1, 0, 0),
-            source_artifact.digest.clone(),
+            source_artifact.digest,
         )
         .expect("source definition pin"),
     );
@@ -206,12 +207,12 @@ async fn workflow_call_parent_links_are_durable_and_closed_parents_reject_new_ch
     store
         .start(
             &parent_context,
-            StartRequest::new(execution_view(parent.clone(), scope.clone()), Vec::new()),
+            StartRequest::new(execution_view(&parent.clone(), scope.clone()), Vec::new()),
         )
         .await
         .expect("start workflow-call parent");
 
-    let mut child_view = execution_view(child.clone(), scope.clone());
+    let mut child_view = execution_view(&child.clone(), scope.clone());
     child_view.metadata.parent_execution = Some(parent.clone());
     child_view.metadata.invocation_id = "workflow-call:parent-call".into();
     child_view.metadata.workflow_call_depth = 1;
@@ -253,7 +254,7 @@ async fn workflow_call_parent_links_are_durable_and_closed_parents_reject_new_ch
     .expect("mark parent cancelled for the start-race check");
 
     let late_child = ExecutionRef::new("workflow-call-late-child", "run-0").expect("late child");
-    let mut late_child_view = execution_view(late_child.clone(), scope.clone());
+    let mut late_child_view = execution_view(&late_child.clone(), scope.clone());
     late_child_view.metadata.parent_execution = Some(parent);
     late_child_view.metadata.invocation_id = "workflow-call:late-call".into();
     late_child_view.metadata.workflow_call_depth = 1;
@@ -355,7 +356,7 @@ async fn commit_requires_a_current_membership_epoch(store: &PostgresStorage) {
         .start(
             &execution_context,
             StartRequest::new(
-                execution_view(execution.clone(), membership_scope.clone()),
+                execution_view(&execution, membership_scope.clone()),
                 Vec::new(),
             ),
         )
@@ -392,7 +393,7 @@ async fn commit_requires_a_current_membership_epoch(store: &PostgresStorage) {
     assert!(current_commit.is_ok());
 
     // Arrange
-    let placement = PostgresPlacement::new(store.clone());
+    let placement = PostgresPlacement::new(store.clone()).expect("selected schema module");
     let worker_observed_at = Utc::now() - chrono::Duration::minutes(2);
     let worker: WorkerDescriptor = serde_json::from_value(json!({
         "workerId": "placement-worker",
@@ -599,7 +600,7 @@ async fn commit_requires_a_current_membership_epoch(store: &PostgresStorage) {
         .start(
             &expired_context,
             StartRequest::new(
-                execution_view(expired_execution.clone(), membership_scope.clone()),
+                execution_view(&expired_execution.clone(), membership_scope.clone()),
                 Vec::new(),
             ),
         )
@@ -783,13 +784,15 @@ async fn deployment_registry_is_shared_and_fenced(
     .expect("worker descriptor");
     descriptor.capabilities = build.capabilities.clone();
     descriptor.protocol_range = build.protocol_range;
-    let placement = PostgresPlacement::new(first_host.clone());
+    let placement = PostgresPlacement::new(first_host.clone()).expect("selected schema module");
     placement
         .register(&context, descriptor.clone())
         .await
         .expect("register worker placement");
-    let first_registry = PostgresDeploymentRegistry::new(first_host.clone());
-    let second_registry = PostgresDeploymentRegistry::new(second_host.clone());
+    let first_registry =
+        PostgresDeploymentRegistry::new(first_host.clone()).expect("selected schema module");
+    let second_registry =
+        PostgresDeploymentRegistry::new(second_host.clone()).expect("selected schema module");
 
     // Act
     let registered = first_registry
@@ -997,7 +1000,7 @@ async fn deployment_registry_is_shared_and_fenced(
     let long_execution =
         ExecutionRef::new("orders-long-running-a", "run-0").expect("long execution reference");
     let long_execution_context = execution_node_context(&scope, &long_execution);
-    let mut long_execution_view = execution_view(long_execution.clone(), scope.clone());
+    let mut long_execution_view = execution_view(&long_execution.clone(), scope.clone());
     long_execution_view.pins.deployment = Some(original_decision.clone());
     long_execution_view
         .state
@@ -1174,8 +1177,10 @@ async fn deployment_registry_is_shared_and_fenced(
             &identity,
         )
         .await;
-    let activation_store = PostgresDurableActivationStore::new(first_host.pool().clone());
-    let second_activation_store = PostgresDurableActivationStore::new(second_host.pool().clone());
+    let activation_store =
+        PostgresDurableActivationStore::new(first_host.clone()).expect("selected schema module");
+    let second_activation_store =
+        PostgresDurableActivationStore::new(second_host.clone()).expect("selected schema module");
     let assigned_activation_id = "orders-pinned-activation-assigned";
     let assigned_intent = ActivationIntent {
         worker_id: None,
@@ -1374,6 +1379,20 @@ async fn deployment_registry_is_shared_and_fenced(
         expected_revision: draining_build.revision,
         command_id: "orders-build-retire".into(),
     };
+    sqlx::query(
+        "INSERT INTO flektor_executions
+         (execution_id, run_id, organization_id, project_id, environment, workflow_id,
+          status, revision, view_json, definition_json, updated_at)
+         SELECT 'orders-short-circuited', run_id, organization_id, project_id, environment,
+                workflow_id, 'short_circuited', revision,
+                jsonb_set(view_json, '{status}', to_jsonb('short_circuited'::TEXT)),
+                definition_json, updated_at
+         FROM flektor_executions WHERE execution_id = $1 AND run_id = 'run-0'",
+    )
+    .bind(long_execution.execution_id.as_str())
+    .execute(first_host.pool())
+    .await
+    .expect("insert a finished execution pinned to the same build");
     let blocked_retirement = first_registry
         .set_build_state(&context, &retire_request, &identity)
         .await;
@@ -1641,11 +1660,11 @@ async fn lock_with_a_stale_fence_token_cannot_commit(store: &PostgresStorage) {
     store
         .start(
             &execution_context,
-            StartRequest::new(execution_view(execution.clone(), scope), Vec::new()),
+            StartRequest::new(execution_view(&execution, scope), Vec::new()),
         )
         .await
         .expect("start lock-fence execution");
-    let locks = PostgresLockPort::new(store.clone());
+    let locks = PostgresLockPort::new(store.clone()).expect("selected schema module");
     let lock_request = || LockAcquireRequest {
         execution: execution.clone(),
         invocation_id: "invocation-a".into(),
@@ -1744,7 +1763,7 @@ async fn stale_node_claim_without_membership_cannot_commit(store: &PostgresStora
     store
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), scope), Vec::new()),
+            StartRequest::new(execution_view(&execution, scope), Vec::new()),
         )
         .await
         .expect("start claim-fence execution");
@@ -1823,6 +1842,54 @@ async fn stale_node_claim_without_membership_cannot_commit(store: &PostgresStora
     assert!(current_commit.is_ok());
 }
 
+async fn a_waiting_stream_parent_can_be_claimed_only_while_its_run_is_live(
+    store: &PostgresStorage,
+) {
+    // Arrange
+    let scope = ProductScope::new("stream-claim-org", "postgres", "integration").expect("scope");
+    let phases = [
+        ("active", StreamRunPhase::Active),
+        ("completed", StreamRunPhase::Completed),
+    ];
+    let mut claimed = Vec::new();
+
+    // Act
+    for (name, phase) in phases {
+        let execution =
+            ExecutionRef::new(format!("stream-claim-{name}"), "run-0").expect("execution");
+        let context = execution_node_context(&scope, &execution);
+        let mut view = execution_view(&execution, scope.clone());
+        view.control.stream_runs.insert(
+            "stream-control".into(),
+            StreamRunState {
+                control_id: "stream-control".into(),
+                parent_node: "stream".into(),
+                phase,
+                ..StreamRunState::default()
+            },
+        );
+        store
+            .start(&context, StartRequest::new(view, Vec::new()))
+            .await
+            .expect("start stream execution");
+        let request = NodeClaimRequest {
+            node: "stream".into(),
+            invocation_id: "stream-window-job".into(),
+            engine_instance_id: None,
+            engine_epoch: None,
+            ..claim_request(&execution, "stream-host")
+        };
+        let claim = store
+            .claim(&context, request)
+            .await
+            .expect("claim stream job");
+        claimed.push(claim.is_some());
+    }
+
+    // Assert
+    assert_eq!(claimed, [true, false]);
+}
+
 async fn run_postgres_conformance() {
     let docker_available = ProcessCommand::new("docker")
         .arg("info")
@@ -1832,8 +1899,7 @@ async fn run_postgres_conformance() {
         eprintln!("SKIP postgres conformance: Docker is unavailable");
         return;
     }
-    let container = Postgres::default()
-        .start()
+    let container = FixturePort::start(Postgres::default(), 5432)
         .await
         .expect("start PostgreSQL test container");
     let host = container.get_host().await.expect("container host");
@@ -1845,6 +1911,7 @@ async fn run_postgres_conformance() {
         dsn: format!("postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"),
     };
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresModuleSet::all())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -1857,13 +1924,20 @@ async fn run_postgres_conformance() {
     let store = PostgresStorage::connect(options.clone(), &resolver)
         .await
         .expect("connect first host");
-    let migrator = PostgresMigrator::new(store.pool().clone());
+    let migrator =
+        PostgresMigrator::new(store.pool().clone()).with_modules(PostgresModuleSet::all());
     let readiness_resource = store.readiness_resource();
     assert!(readiness_resource.health().await.is_err());
     let migration = migrator.migrate().await.expect("apply schema migrations");
     let ready = store.verify_ready().await.expect("verify host readiness");
-    assert_eq!(migration.applied_versions, (1_i64..=51).collect::<Vec<_>>());
-    assert_eq!(ready.version, 51);
+    assert!(
+        migration
+            .current
+            .iter()
+            .all(|version| migration.applied.contains(version))
+    );
+    assert_eq!(ready.installed, migration.current);
+    assert_eq!(ready.installed.len(), PostgresModule::ALL.len());
     assert!(ready.checksums_valid && ready.privileges_valid);
     readiness_resource
         .health()
@@ -1882,8 +1956,9 @@ async fn run_postgres_conformance() {
     commit_requires_a_current_membership_epoch(&store).await;
     lock_with_a_stale_fence_token_cannot_commit(&store).await;
     stale_node_claim_without_membership_cannot_commit(&store).await;
+    a_waiting_stream_parent_can_be_claimed_only_while_its_run_is_live(&store).await;
     let execution = ExecutionRef::new("postgres-execution", "run-0").expect("execution");
-    let mut view = execution_view(execution.clone(), scope.clone());
+    let mut view = execution_view(&execution, scope.clone());
     let execution_context = execution_node_context(&scope, &execution);
     let started = store
         .start(
@@ -1984,7 +2059,8 @@ async fn run_postgres_conformance() {
     deployment_registry_is_shared_and_fenced(&store, &reopened).await;
 
     // Arrange
-    let activation_store = PostgresDurableActivationStore::new(store.pool().clone());
+    let activation_store =
+        PostgresDurableActivationStore::new(store.clone()).expect("selected schema module");
     let renewal_intent = activation_intent("wrong-worker-renewal");
     let queued_renewal = activation_store
         .enqueue(renewal_intent)
@@ -2191,14 +2267,6 @@ async fn run_postgres_conformance() {
     .fetch_one(store.pool())
     .await
     .expect("count journal events");
-    let outbox_count: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM flektor_execution_outbox WHERE execution_id = $1 AND run_id = $2",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(store.pool())
-    .await
-    .expect("count outbox rows");
     let queued_jobs_after_rollback: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM flektor_internal_job_outbox
          WHERE execution_id = $1 AND run_id = $2 AND transition_id = $3",
@@ -2242,8 +2310,8 @@ async fn run_postgres_conformance() {
     .execute(store.pool())
     .await
     .expect("seed completed receipts for independent product scopes");
-    let mut unsupported_update_delta = delta.clone();
-    unsupported_update_delta.message_update = Some(MessageUpdateCompletionCommit {
+    let mut unadmitted_update_delta = delta.clone();
+    unadmitted_update_delta.message_update = Some(MessageUpdateCompletionCommit {
         update_id: "update-v1".into(),
         completion: UpdateCompletion {
             result: Ok(serde_json::Value::Null),
@@ -2253,16 +2321,16 @@ async fn run_postgres_conformance() {
             metadata: None,
         },
     });
-    let unsupported_update = reopened
+    let unadmitted_update = reopened
         .commit_delta(
             &execution_context,
-            unsupported_update_delta,
+            unadmitted_update_delta,
             Effects::default(),
         )
         .await;
     assert!(matches!(
-        unsupported_update,
-        Err(CoreError::DurableAuthorityRequired)
+        unadmitted_update,
+        Err(CoreError::MessageUpdateNotFound)
     ));
     let effects = Effects {
         jobs: vec![Job {
@@ -2481,7 +2549,8 @@ async fn run_postgres_conformance() {
         .await
         .expect("skip one corrupt snapshot during listing");
 
-    let other_activation_store = PostgresDurableActivationStore::new(reopened.pool().clone());
+    let other_activation_store =
+        PostgresDurableActivationStore::new(reopened.clone()).expect("selected schema module");
     let activation_id = "postgres-activation";
     let intent = activation_intent(activation_id);
     let enqueued = activation_store
@@ -2528,7 +2597,8 @@ async fn run_postgres_conformance() {
         .await
         .expect("reconnect PostgreSQL activation dispatcher after restart");
     let restarted_activation_store =
-        PostgresDurableActivationStore::new(restarted_activation_storage.pool().clone());
+        PostgresDurableActivationStore::new(restarted_activation_storage.clone())
+            .expect("selected schema module");
     let recovered = restarted_activation_store
         .recover_expired(32)
         .await
@@ -2902,15 +2972,6 @@ async fn run_postgres_conformance() {
     .fetch_one(store.pool())
     .await
     .expect("count deliverable jobs after restore reconciliation");
-    let legacy_execution_outbox_after_restore: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM flektor_execution_outbox
-         WHERE execution_id = $1 AND run_id = $2 AND delivered_at IS NULL",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(store.pool())
-    .await
-    .expect("count legacy execution outbox rows after restore reconciliation");
 
     // Assert
     assert_eq!(started.view.revision, 1);
@@ -2922,7 +2983,6 @@ async fn run_postgres_conformance() {
     ));
     assert_eq!(unchanged.revision, 1);
     assert_eq!(event_count, 1);
-    assert_eq!(outbox_count, 0);
     assert!(!duplicate.committed);
     assert_eq!(outbox_sweep_count, 0);
     assert_eq!(
@@ -3014,15 +3074,14 @@ async fn run_postgres_conformance() {
     assert!(!backup.wal_lsn.is_empty());
     assert!(restored_at.is_some() && reconciled_at.is_some());
     assert_eq!(pending_job_outbox_after_restore, 1);
-    assert_eq!(legacy_execution_outbox_after_restore, 0);
 
     let original_checksum: String =
-        sqlx::query_scalar("SELECT checksum FROM flektor_schema_migrations WHERE version = 1")
+        sqlx::query_scalar("SELECT checksum FROM flektor_schema_migrations WHERE module = 'core'")
             .fetch_one(store.pool())
             .await
             .expect("read original migration checksum");
     sqlx::query(
-        "UPDATE flektor_schema_migrations SET checksum = 'sha256:tampered' WHERE version = 1",
+        "UPDATE flektor_schema_migrations SET checksum = 'sha256:tampered' WHERE module = 'core'",
     )
     .execute(store.pool())
     .await
@@ -3031,14 +3090,14 @@ async fn run_postgres_conformance() {
         migrator.verify().await,
         Err(PostgresStorageError::SchemaIncompatible)
     ));
-    sqlx::query("UPDATE flektor_schema_migrations SET checksum = $1 WHERE version = 1")
+    sqlx::query("UPDATE flektor_schema_migrations SET checksum = $1 WHERE module = 'core'")
         .bind(original_checksum)
         .execute(store.pool())
         .await
         .expect("restore migration checksum");
     sqlx::query(
-        "INSERT INTO flektor_schema_migrations (version, checksum)
-         VALUES (90001, 'sha256:newer')",
+        "INSERT INTO flektor_schema_migrations (module, version, checksum)
+         VALUES ('core', 90001, 'sha256:newer')",
     )
     .execute(store.pool())
     .await
@@ -3108,6 +3167,7 @@ async fn invalid_connection_errors_do_not_expose_credentials() {
         dsn: "postgres://user:private-password@127.0.0.1:invalid/database".into(),
     };
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresModuleSet::all())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -3136,6 +3196,7 @@ async fn tls_certificate_options_are_applied_before_connection_errors_are_redact
         dsn: "postgres://user:private-password@127.0.0.1:1/database".into(),
     };
     let tls_options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresModuleSet::all())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: Some(PathBuf::from("/tmp/postgres-root.crt")),
@@ -3154,11 +3215,12 @@ async fn tls_certificate_options_are_applied_before_connection_errors_are_redact
 #[test]
 fn postgres_options_redact_the_secret_handle_and_enforce_ranges() {
     // Arrange
-    let options = PostgresOptions::new("postgres/production-dsn");
+    let options =
+        PostgresOptions::new("postgres/production-dsn").with_modules(PostgresModuleSet::all());
 
     // Act
     let debug = format!("{options:?}");
-    let invalid = options.clone().with_statement_timeout_ms(3_600_001);
+    let invalid = options.with_statement_timeout_ms(3_600_001);
 
     // Assert
     assert!(!debug.contains("postgres/production-dsn"));

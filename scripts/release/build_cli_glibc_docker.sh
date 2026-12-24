@@ -35,7 +35,7 @@ printf 'Using %s\n' "$image_reference"
 host_uid="$(id -u)"
 host_gid="$(id -g)"
 rustflags="-C debuginfo=0 --remap-path-prefix /workspace=/flektor --remap-path-prefix /rust-home/.cargo=/cargo --remap-path-prefix /rust-home/.rustup=/rustup"
-docker run --rm --platform "$docker_platform" \
+docker run --rm --platform "$docker_platform" -i \
   --volume "$repository_root:/workspace" \
   --volume "$cache_root:/rust-home" \
   --workdir /workspace \

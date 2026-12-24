@@ -1,6 +1,6 @@
 # Flektor Console operations
 
-Flektor Console is retained as an internal application binary and is outside the 1.0 release. This
+Flektor Console is retained as an internal application binary and is outside the 0.1.0 release. This
 operating guide describes repository-only use; the product does not publish or announce Console in
 1.0.
 It serves embedded static assets and acts as a small, authenticated proxy to a configured Host

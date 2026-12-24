@@ -68,7 +68,10 @@ class ResponseLossProxy:
                         "date",
                         "server",
                     }:
-                        self.send_header(key, value)
+                        self.send_header(
+                            key.replace("\r", "").replace("\n", ""),
+                            value.replace("\r", "").replace("\n", ""),
+                        )
                 self.send_header("Content-Length", str(len(response_body)))
                 self.send_header("Connection", "close")
                 self.end_headers()

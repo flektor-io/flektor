@@ -6,84 +6,34 @@
 
 extern crate self as flektor_sdk;
 
-#[allow(unused_imports)]
-use crate::expression_engine::*;
-// Keep contract modules scoped under the SDK facade while `flektor-contracts` remains their owner.
-#[cfg(any(feature = "runtime", feature = "protocol"))]
-#[allow(dead_code, unused_imports)]
-pub(crate) mod domain_model {
-    pub use crate::contracts::domain;
-    pub use crate::contracts::domain::{
-        context, deployment, entity, error, extension, node, runtime, state, utils, workflow,
-    };
-}
-#[allow(dead_code, unused_imports)]
-pub(crate) use flektor_core::expressions as expression_engine;
-
 #[cfg(any(feature = "runtime", feature = "protocol"))]
 /// Runtime adapters accepted by the local managed Host.
 pub mod adapters;
-#[allow(dead_code, unused_imports)]
-pub(crate) use flektor_contracts as contracts;
-#[allow(dead_code, unused_imports)]
-pub(crate) use flektor_core::application;
 #[cfg(feature = "kernel")]
 #[cfg_attr(docsrs, doc(cfg(feature = "kernel")))]
 /// Host-free workflow interpretation APIs under the opt-in `kernel` feature.
 pub use flektor_core::kernel;
 #[cfg(feature = "kernel-bindings")]
 pub use flektor_core::kernel::wasm_binding as kernel_wasm_binding;
-#[cfg(any(feature = "runtime", feature = "protocol", feature = "host"))]
-#[allow(dead_code, unused_imports)]
-pub(crate) use flektor_host as hosting;
 #[cfg(feature = "runtime")]
 #[cfg(feature = "testing")]
 mod replay_check;
-#[cfg(any(feature = "runtime", feature = "protocol"))]
-#[allow(dead_code, unused_imports)]
-pub(crate) use flektor_runtime as core_runtime;
-#[cfg(any(feature = "runtime", feature = "protocol"))]
-pub(crate) mod domain {
-    pub use crate::domain_model::domain::{
-        context, deployment, error, runtime, state, utils, workflow,
-    };
-
-    #[allow(dead_code, unused_imports)]
-    pub(crate) mod expressions {
-        pub use crate::expression_engine::*;
-    }
-}
-#[allow(dead_code, unused_imports)]
-pub(crate) use flektor_core::engine_api;
 /// Expression planning, validation, and evaluation APIs.
 pub mod expressions {
-    pub use crate::application::domain_expressions::{
+    pub use flektor_core::application::domain_expressions::{
         BatchControlExpressionValidation, CancelOnExpressionValidation,
         FlowControlExpressionValidation, InvocationTriggerExpressionValidation,
         NodeTemplateExpressionExpansion, ValueExpressionEvaluation, WorkflowConstResolution,
         WorkflowTemplateExpansion,
     };
+    pub use flektor_core::expressions::*;
     #[cfg(any(feature = "runtime", feature = "protocol"))]
-    pub use crate::core_runtime::flow_control_expressions::FlowControlKeyEvaluation;
+    pub use flektor_runtime::flow_control_expressions::FlowControlKeyEvaluation;
     #[cfg(any(feature = "runtime", feature = "protocol"))]
-    pub use crate::core_runtime::trigger_expressions::{
+    pub use flektor_runtime::trigger_expressions::{
         BatchControlEvaluation, DeferIdempotencyEvaluation, InvocationTriggerEvaluation,
     };
-    pub use crate::expression_engine::*;
 }
-#[cfg(feature = "plugin-host")]
-#[allow(unused_imports)]
-pub(crate) use flektor_host::plugin_host;
-#[cfg(feature = "plugin-manager")]
-#[allow(unused_imports)]
-pub(crate) use flektor_host::plugin_manager;
-#[cfg(feature = "plugin-host")]
-#[allow(unused_imports)]
-pub(crate) use flektor_host::plugin_runtime;
-#[cfg(feature = "protocol")]
-#[allow(unused_imports)]
-pub(crate) use flektor_host::protocol_impl;
-pub(crate) use flektor_plugin_sdk::json_schema;
 
 pub mod authoring;
 mod authoring_semantic;
@@ -120,9 +70,6 @@ pub use flektor_contracts::domain::workflow::WorkflowRef;
 #[cfg(feature = "code")]
 #[cfg_attr(docsrs, doc(cfg(feature = "code")))]
 pub use flektor_host::code;
-#[cfg(feature = "code")]
-#[allow(unused_imports)]
-pub(crate) use flektor_host::code::{host as code_host, runtime as code_runtime, shared_core};
 #[cfg(all(feature = "code", feature = "protocol"))]
 mod code_registration;
 mod explain;
@@ -250,10 +197,6 @@ pub use flektor_contracts::domain::runtime::VersionRange;
 #[cfg_attr(docsrs, doc(cfg(feature = "testing")))]
 /// Test helpers and in-process adapters for SDK consumers.
 pub mod testing {
-    pub use crate::core_runtime::local::fault_injection::{
-        FaultAction, FaultBarrier, FaultInjectionError, FaultInjector, FaultParkObserver,
-        FaultyExecutionStore,
-    };
     pub use crate::replay_check::{
         ReplayCheckError, ReplayCheckResult, ReplayCheckTarget, check_replay,
     };
@@ -263,6 +206,10 @@ pub mod testing {
     };
     pub use flektor_contracts::domain::state::ExecutionView;
     pub use flektor_contracts::domain::workflow::WorkflowStatus;
+    pub use flektor_runtime::local::fault_injection::{
+        FaultAction, FaultBarrier, FaultInjectionError, FaultInjector, FaultParkObserver,
+        FaultyExecutionStore,
+    };
 
     /// Shared fixtures used by conformance and integration tests.
     pub mod conformance {
@@ -279,18 +226,6 @@ pub mod testing {
         pub use crate::testing_adapters::{
             ReferenceActivationAuthority, ReferenceJobQueue, ReferenceStateStore,
         };
-    }
-}
-
-#[cfg(all(feature = "memory-diagnostics", feature = "protocol"))]
-#[allow(dead_code)]
-#[doc(hidden)]
-pub(crate) mod memory_diagnostics {
-    use crate::Flektor;
-    use serde_json::Value;
-
-    pub async fn snapshot(session: &Flektor) -> Option<Value> {
-        session.memory_structure_snapshot().await
     }
 }
 

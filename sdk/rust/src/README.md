@@ -14,7 +14,7 @@ Domain rules or implementation contracts owned by engine, connector, plugin, inf
 transport, and hosting packages.
 
 `flektor-sdk` is the published Rust entry point for Graph workflow authoring, optional Code,
-stateless runtime composition, testing, and signed component bootstrap. The `postgres` feature provides opt-in PostgreSQL Host storage; Flektor 1.0 does not ship SQLite support. The crate lives at `sdk/rust/`: public API
+stateless runtime composition, testing, and signed component bootstrap. The `postgres` feature provides opt-in PostgreSQL Host storage; Flektor 0.1.0 does not ship SQLite support. The crate lives at `sdk/rust/`: public API
 modules are in [`src/`](./), and the engine, plugin, protocol, storage, and connector packages own
 their rules while being absorbed as internal SDK modules.
 
@@ -268,7 +268,8 @@ returns a typed receipt and never includes the bearer token in a promise view. R
 idempotency key for retries; the same outcome returns the stored receipt and a different outcome
 returns `PROMISE_CONFLICT`. Code handlers create awakeables with
 `CodeContext::promise_create_awakeable`; the token is delivered only after replay reaches the
-creation command, and its TTL is capped at 24 hours.
+creation command, and its TTL is capped at 24 hours. A durable Host needs the PostgreSQL
+[`promises` module](../../../hosting/postgres.md#schema-modules) and its `promise_escrow_key`.
 
 ## Durable schedules
 

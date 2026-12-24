@@ -827,7 +827,7 @@ impl ComponentExecutor {
         Self { host, component }
     }
 
-    fn map_error(error: WasmComponentError) -> OperatorError {
+    fn map_error(error: &WasmComponentError) -> OperatorError {
         match error {
             WasmComponentError::Timeout => OperatorError::deadline_exceeded(),
             WasmComponentError::FuelExhausted => OperatorError::new(
@@ -940,7 +940,7 @@ impl WasmExecutor for ComponentExecutor {
         );
         let encoded = tokio::select! {
             _ = cancellation.cancelled() => return Err(OperatorError::cancelled()),
-            result = execution => result.map_err(Self::map_error)?,
+            result = execution => result.map_err(|error| Self::map_error(&error))?,
         };
         let output = serde_json::from_str(&encoded).map_err(|error| {
             OperatorError::new("FLEKTOR.WASM.INVALID_RESULT", error.to_string())

@@ -5,6 +5,7 @@ use crate::contracts::ports::{
     WorkflowCircuitBreakerMode,
 };
 use crate::domain::utils::CanonicalJson;
+use crate::engine::boxed::boxed;
 use crate::engine::chain::ChainState;
 use crate::engine::{Engine, lifecycle_outcome_value};
 use crate::telemetry::Metrics;
@@ -240,7 +241,7 @@ impl Engine {
                 drop(_lane);
                 if became_terminal {
                     self.record_workflow_circuit_breaker(context, &txn.snapshot);
-                    Box::pin(self.schedule_defers(context, &txn.snapshot)).await?;
+                    boxed(|| self.schedule_defers(context, &txn.snapshot)).await?;
                 }
                 return Ok(txn);
             }
@@ -450,8 +451,8 @@ impl Engine {
         {
             return Err(CoreError::Store {
                 reason: format!(
-                    "commit {} sobre {} sin claim: una escritura que no es de ciclo de \
-                 vida necesita invocation_id y token de fencing",
+                    "commit {} on {} without a claim: a write outside the lifecycle needs an \
+                     invocation id and a fencing token",
                     mutation.write.label(),
                     execution.canonical()
                 ),

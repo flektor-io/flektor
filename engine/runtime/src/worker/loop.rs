@@ -6,6 +6,7 @@ use crate::domain::context::WorkerDescriptor;
 use tokio::time::Instant as TimeInstant;
 use tokio::time::MissedTickBehavior as TimeMissedTickBehavior;
 use tokio::time::interval as TimeInterval;
+use tokio::time::sleep as TimeSleep;
 use tokio::time::timeout as TimeTimeout;
 use tokio::time::timeout_at as TimeTimeoutAt;
 
@@ -32,7 +33,7 @@ use crate::domain::context::ExecutionContext;
 use crate::domain::context::NodeContext;
 use crate::domain::context::WorkerSelector;
 use crate::domain::context::{Clock, ExecutionRef};
-use crate::domain::error::CoreError;
+use crate::domain::error::{CoreError, StorageFailureKind};
 use crate::domain::state::{ExecutionView, Job, JobKind};
 use crate::domain::workflow::WorkflowStatus;
 use crate::durable::router::RedactionPlanCacheRegistry;
@@ -163,7 +164,7 @@ impl Options {
         self.concurrency = config.worker.concurrency;
         self.max_in_flight_activations = config.worker.max_in_flight_activations;
         self.claim_lease = config.worker.claim_lease();
-        self.owner_id = config.worker.owner_id.clone();
+        self.owner_id.clone_from(&config.worker.owner_id);
         self.delivery_retry_delay = config.worker.delivery_retry_delay();
         self.shutdown_grace = config.worker.shutdown_grace();
         self.idle_receive_wait = Duration::from_millis(config.worker.idle_receive_wait_ms);
@@ -284,6 +285,10 @@ impl Orchestrator {
         )
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Published constructor signature is deferred to CQ-1 WP5"
+    )]
     pub fn new_with_workflow_extensions_and_identity(
         options: Options,
         workflow_extensions: WorkflowExtensionRegistry,
@@ -317,7 +322,7 @@ impl Orchestrator {
                 planner: options.planner,
             },
             workflow_extensions,
-            engine_identity,
+            &engine_identity,
         )?;
         Ok(Self {
             engine: Arc::new(engine),
@@ -552,6 +557,15 @@ impl Orchestrator {
     }
 
     pub async fn run_worker(&self, context: &NodeContext) -> Result<ShutdownOutcome, CoreError> {
+        let outcome = self.process_jobs(context).await;
+        if outcome.is_err() {
+            self.lifecycle
+                .store(WorkerLifecycle::Failed as usize, Ordering::Release);
+        }
+        outcome
+    }
+
+    async fn process_jobs(&self, context: &NodeContext) -> Result<ShutdownOutcome, CoreError> {
         self.engine.ensure_membership(context).await?;
         let _ = self.engine.drain_flow_control_releases(context).await;
         self.engine.recover_artifact_promotions(context).await?;
@@ -621,6 +635,7 @@ impl Orchestrator {
             })
         };
 
+        let mut storage_is_away = false;
         loop {
             if self.admission.is_cancelled() {
                 break;
@@ -696,11 +711,30 @@ impl Orchestrator {
                             if self.admission.is_cancelled() || context.is_cancelled() {
                                 break;
                             }
-                            self.lifecycle
-                                .store(WorkerLifecycle::Failed as usize, Ordering::Release);
+                            // The heartbeat keeps this Host in the cluster after an outage, so the
+                            // worker must also come back. The jobs are still in the storage.
+                            if matches!(
+                                err,
+                                CoreError::Store { .. }
+                                    | CoreError::StorageFailure(StorageFailureKind::Retryable)
+                            ) {
+                                if !storage_is_away {
+                                    tracing::warn!("worker cannot receive jobs from the storage");
+                                }
+                                storage_is_away = true;
+                                drop(admission_permits);
+                                self.admission
+                                    .run_until_cancelled(TimeSleep(self.delivery_retry_delay))
+                                    .await;
+                                continue;
+                            }
                             return Err(err);
                         }
                     };
+                    if storage_is_away {
+                        tracing::info!("worker receives jobs from the storage again");
+                        storage_is_away = false;
+                    }
                     Metrics::worker_batch(deliveries.len(), admitted_batch_size);
                     if deliveries.is_empty() {
                         drop(admission_permits);

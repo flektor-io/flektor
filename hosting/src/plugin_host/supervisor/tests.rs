@@ -7,6 +7,8 @@ use std::fs::read as FsRead;
 use std::future::pending as FuturePending;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+#[cfg(windows)]
+use std::process::Command as StdCommand;
 #[cfg(unix)]
 use std::process::Stdio as ProcessStdio;
 use std::process::id as ProcessId;
@@ -15,6 +17,8 @@ use std::sync::OnceLock as SyncOnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 #[cfg(unix)]
 use tokio::process::Command as ProcessCommand;
+#[cfg(windows)]
+use tokio::process::Command as TokioCommand;
 use tokio::task::yield_now as TaskYieldNow;
 use tokio::time::timeout as TimeTimeout;
 
@@ -33,6 +37,8 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio::sync::Notify;
 
+#[cfg(windows)]
+use super::inherit_system_root;
 use super::{
     DescribeRequest, DescribeResponse, HandshakeRequest, HandshakeResponse, HealthCheckRequest,
     HealthCheckResponse, PROTOCOL_NAME, ProtocolError, ResolveSecretRequest, ResolveSecretResponse,
@@ -480,12 +486,36 @@ impl HostCapabilityProvider for TestCapabilityProvider {
     }
 }
 
+#[cfg(unix)]
 fn test_executable() -> PathBuf {
     ["/usr/bin/yes", "/bin/yes"]
         .into_iter()
         .map(PathBuf::from)
         .find(|path| path.exists())
         .expect("yes executable")
+}
+
+/// Builds a program that stays alive without arguments; Windows ships no console equivalent.
+#[cfg(windows)]
+fn test_executable() -> PathBuf {
+    static EXECUTABLE: SyncOnceLock<PathBuf> = SyncOnceLock::new();
+    EXECUTABLE
+        .get_or_init(|| {
+            let root = test_tempdir("idle-sidecar");
+            let source = root.join("idle.rs");
+            let executable = root.join("idle.exe");
+            fs::write(&source, "fn main() { loop { std::thread::park(); } }")
+                .expect("write idle program");
+            let status = StdCommand::new("rustc")
+                .arg(&source)
+                .arg("-o")
+                .arg(&executable)
+                .status()
+                .expect("run rustc");
+            assert!(status.success(), "rustc must build the idle program");
+            executable
+        })
+        .clone()
 }
 
 #[cfg(unix)]
@@ -1181,15 +1211,23 @@ async fn isolated_sidecar_fails_closed_before_spawn_when_kernel_enforcement_is_u
     let stop = supervisor.stop(Duration::from_secs(1)).await;
     let process_count_after_stop = supervisor.processes.lock().await.len();
     let lifecycle = supervisor.status("isolated.plugin").await.state;
-    let remaining_working_directories = fs::read_dir(&working_directory)
-        .expect("working directory root")
-        .count();
+    // A rejected start hands its directory to the blocking pool, so the removal ends later.
+    let directories_removed = TimeTimeout(Duration::from_secs(5), async {
+        while fs::read_dir(&working_directory)
+            .expect("working directory root")
+            .count()
+            > 0
+        {
+            TaskYieldNow().await;
+        }
+    })
+    .await;
     fs::remove_dir_all(&working_directory).expect("remove test root");
 
     // Assert
     assert!(stop.is_ok());
     assert_eq!(process_count_after_stop, 0);
-    assert_eq!(remaining_working_directories, 0);
+    assert!(directories_removed.is_ok());
     match start {
         Err(SupervisorError::CapabilityUnavailable(_)) => {
             assert_eq!(process_count_before_stop, 0);
@@ -2701,4 +2739,23 @@ fn preparation_stages_exactly_the_verified_bytes() {
     fs::remove_dir_all(prepared.working_directory).expect("cleanup staging");
     fs::remove_dir_all(source_root).expect("source cleanup");
     fs::remove_dir_all(staging_root).expect("staging cleanup");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_sidecar_with_a_cleared_environment_keeps_the_windows_directory() {
+    // Arrange
+    let mut command = TokioCommand::new("sidecar");
+    command.env_clear();
+
+    // Act
+    inherit_system_root(&mut command);
+    let inherited = command
+        .as_std()
+        .get_envs()
+        .map(|(name, value)| (name.to_owned(), value.is_some()))
+        .collect::<Vec<_>>();
+
+    // Assert
+    assert_eq!(inherited, [("SystemRoot".into(), true)]);
 }

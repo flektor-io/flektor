@@ -165,7 +165,7 @@ caller principal as their actor; when the Host uses a static bearer credential, 
 stable digest-based service subject rather than the credential.
 The PostgreSQL adapter commits a scoped control receipt, transition, and journal through its durable
 execution authority. Service-backed conformance is in
-`infrastructure/storage/postgres/tests/postgres_conformance.rs` and the external consumer suites;
+`hosting/tests/postgres/postgres_conformance.rs` and the external consumer suites;
 those checks require a running PostgreSQL service. The router's in-memory fixtures verify protocol
 identity and fail-closed behavior, not PostgreSQL crash recovery.
 
@@ -270,7 +270,7 @@ ports and a manual clock; it does not publish another TypeScript runtime or simu
 `sdk/typescript/packages/runtime/src/adapter-composition.ts`,
 `sdk/typescript/packages/runtime/src/rust-port-adapters.ts`,
 `sdk/typescript/packages/sdk/src/testing.ts`,
-`sdk/typescript/packages/sdk/src/__tests__/host.native.test.ts`, and
+`sdk/typescript/packages/sdk/src/host.native.test.ts`, and
 `sdk/typescript/scripts/check-architecture.ts`.
 
 Managed startup uses a configurable deadline that defaults to 30 s and ranges from 1 ms to 5 min.
@@ -350,7 +350,8 @@ and reaps the process.
 
 Local composition uses memory and the runtime worker; it does not require the remote port bridge.
 `flektorctl dev` and `flektor-server` do not offer `--db`; `--data-dir` selects only the local
-context and does not configure the runtime. gRPC and HTTP binds are validated as loopback.
+context and does not configure the runtime. gRPC and HTTP binds are validated as loopback. Only a
+[server profile](21-configuration-and-deployment.md#server-profile) selects storage and other addresses.
 `flektorctl dev` is a headless local control plane: it exposes bearer-authenticated gRPC/HTTP
 `/control/v1` and does not embed or serve the product UI. The product UI remains outside this
 process (the production frontend / `flektor-api`).
@@ -413,12 +414,22 @@ result lookup. Before routing, the Host applies bearer authentication, injected 
 bounded admission; a configured policy receives the `embedded-control` service principal. Graph
 Query evaluates its declarative handler against the confirmed `ExecutionView` and returns the
 revision and redacted result. Signals require durable authority and are rejected without it. For
-Graph, the Host uses the durable `ExecutionStore` broker: PostgreSQL migration 0007 stores the receipt
-and targeted event atomically, and the broker queues the wake or recovers it if it remains pending.
-The event wakes the declared `WAIT_EVENT` or remains buffered until the wait is registered. Code
+Graph, the Host uses the durable `ExecutionStore` broker: PostgreSQL stores the receipt and the targeted
+event in one transaction, and the broker queues the wake or recovers it if it remains pending. A
+repeated idempotency key returns the stored receipt, and the same key with other content is rejected.
+The event wakes the declared `WAIT_EVENT` or remains buffered until the wait is registered. A wake that
+arrives while its step is still being suspended stays queued until the suspension commits. Code
 declares the same Signal names in its versioned manifest; with the extension mounted, PostgreSQL commits
 the receipt and stores a recoverable `ExtensionWake`. The next activation receives the
-`__flektorMessage` envelope with the name and payload.
+`__flektorMessage` envelope with the name and payload. A Code signal is rejected with a conflict when
+the execution has no open activation.
+
+PostgreSQL also stores update receipts and results in `flektor_execution_messages`. An accepted update
+is claimed by one caller at a time, and its result commits in the same transaction as the change to the
+execution. When another transition commits first, the call fails with a conflict and a retry with the
+same key runs the handler against the current snapshot. An accepted update without a claim stops
+counting toward the in-flight limits five minutes after its admission. Purging the result or the whole
+execution also removes its signal and update receipts.
 
 Rust native sidecars use the explicit `trusted-native` or `isolated` posture and the observable
 `prepared` through `stopped`/`failed` lifecycle. The Host owns only local child processes; remote
@@ -436,8 +447,9 @@ returns `healthy` or `not_ready`; a not-ready message contains only the bounded 
 `admission_paused`, and `maintenance`. The Connect-JSON gateway also serves
 unauthenticated `GET` and `HEAD` `/livez` and `/readyz` probes when enabled. Liveness stays
 successful through draining and fails at
-shutdown; readiness fails before start, while draining, or when an unhealthy resource has no
-profile capability classification.
+shutdown; readiness fails before start, while draining, after the local worker ended with an error, or when
+an unhealthy resource has no profile capability classification. A worker that cannot reach its storage does
+not end: it tries again after `worker.deliveryRetryDelayMs`.
 
 `HostOptions.listener.probeEndpoints` defaults to enabled on loopback and disabled on non-loopback
 listeners. Enabling it remotely is explicit and still requires the listener's non-loopback
@@ -523,7 +535,7 @@ identical redeliveries return 200 with the same receipt, and changed content und
 returns 409. Signature failures share one
 401 response; denial, malformed payload, and oversize use bounded 4xx codes. GitHub requests default
 to the existing 1 MiB body limit and can use up to 25 MiB; CloudEvents keeps its 10 MiB maximum.
-Errors and bounded metrics contain no header values, keys, or body content. The local fixtures are in `hosting/ingress-http/tests/github.rs`; PostgreSQL response-loss/restart
+Errors and bounded metrics contain no header values, keys, or body content. The local fixtures are in `hosting/tests/ingress_http_github.rs`; PostgreSQL response-loss/restart
 coverage is in `apps/playground/tests/http_ingress.rs`..
 
 Required durable activation authorities and incomplete required capabilities prevent startup or
@@ -603,9 +615,9 @@ lease, and returns the shared terminal result. `second_host_reclaims_and_complet
 in `hosting/src/transport_impl/engine_service/engine_worker/broker.rs` exercises two brokers over one authority;
 the PostgreSQL status lifecycle is covered by
 `durable_activations_preserve_fences_replay_and_terminal_cleanup` in
-`infrastructure/storage/postgres/tests/postgres_conformance.rs`. The PostgreSQL projection is also asserted by
+`hosting/tests/postgres/postgres_conformance.rs`. The PostgreSQL projection is also asserted by
 `deployment_registry_is_shared_and_fenced` in
-`infrastructure/storage/postgres/tests/postgres_conformance.rs`.
+`hosting/tests/postgres/postgres_conformance.rs`.
 
 | Surface | Projection and lifecycle evidence |
 |---|---|
@@ -636,7 +648,7 @@ focused RPC projection tests live in `apps/cli/tests/{operations.rs,admin_operat
 ## Repository-only operations console
 
 `flektor-console` is an internal repository application under `apps/console`; it is outside the
-Flektor 1.0 product release. It is separate from the SDK and Host composition. Its Axum server
+Flektor 0.1.0 product release. It is separate from the SDK and Host composition. Its Axum server
 embeds the Vite output and proxies authenticated requests to
 the configured Host APIs. It supports execution visibility, detail, timeline, pending queue status,
 pause, resume, retry from a named node for failed executions, terminate confirmation, and

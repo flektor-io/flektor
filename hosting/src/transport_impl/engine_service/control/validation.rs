@@ -18,7 +18,9 @@ use serde_json::Value;
 use std::mem::take as MemTake;
 use tonic::{Request, Status};
 
-pub(super) fn grpc_context<T>(request: &Request<T>) -> ControlRequestContext {
+pub(in crate::transport_impl::engine_service) fn grpc_context<T>(
+    request: &Request<T>,
+) -> ControlRequestContext {
     ControlRequestContext {
         authorization: request
             .metadata()
@@ -822,8 +824,8 @@ pub(super) fn validate_reset_to_point_request(
 
 pub(super) fn restart_receipt_from_command(
     source_execution: pb::ExecutionRef,
-    command_id: String,
-    receipt: pb::CommandReceipt,
+    command_id: &str,
+    receipt: &pb::CommandReceipt,
 ) -> Result<pb::RestartReceipt, ControlError> {
     let new_execution = receipt.execution.clone().ok_or_else(|| {
         ControlError::new(

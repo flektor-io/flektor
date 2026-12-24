@@ -44,10 +44,11 @@ use flektor_host::protocol_impl::{
     flektor_control_v1 as pb,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresBatchLedgerStore, PostgresBatchPreviewStore, PostgresJobOutbox, PostgresMigrator,
-    PostgresOptions, PostgresStorage, PostgresTls, PostgresVisibilityIndexer,
+    PostgresBase, PostgresBatchLedgerStore, PostgresBatchPreviewStore, PostgresJobOutbox,
+    PostgresModule, PostgresOptions, PostgresStorage, PostgresTls, PostgresVisibilityIndexer,
     PostgresVisibilityQuery, TlsMode, VisibilityCursorKeys, VisibilityOptions,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::SecretHandleResolver;
 use flektor_runtime::composition::internal::{EngineRuntimeConfig, StartOptions};
 use flektor_sdk::{
@@ -60,14 +61,11 @@ use flektor_sdk::{
 use futures::StreamExt;
 use serde_json::json;
 use sqlx::Row;
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{ImageExt, runners::AsyncRunner},
-};
+use testcontainers_modules::{postgres::Postgres, testcontainers::ImageExt};
 use tokio::{
     sync::{Barrier, Mutex, Semaphore, mpsc},
     task::yield_now,
-    time::timeout,
+    time::{sleep, timeout},
 };
 
 const EXECUTION_COUNT: usize = 1_000;
@@ -75,6 +73,11 @@ const FAILED_CONTROL_COUNT: usize = 100;
 const MAX_IN_FLIGHT: usize = 128;
 const FAILED_CONTROL_RELEASE_WAVE: usize = 16;
 const RATE_PER_SECOND: usize = 1_000;
+const RATE_WINDOW_INTERVALS: usize = 100;
+/// Controls are timed when they reach authorization, a scheduling delay after their permit.
+const RATE_WINDOW_JITTER: Duration = Duration::from_millis(10);
+/// Status reads share one thread with the runtime under test, so they must leave it idle time.
+const STATUS_POLL_INTERVAL: Duration = Duration::from_millis(100);
 const WORKFLOW_ID: &str = "batch-recovery-recovery-workflow";
 const FAILED_NODE: &str = "charge";
 const OPERATOR_KIND: &str = "ACME.RECOVERY:BATCH";
@@ -556,7 +559,7 @@ async fn wait_for_execution_status(
             {
                 return view;
             }
-            yield_now().await;
+            sleep(STATUS_POLL_INTERVAL).await;
         }
     })
     .await
@@ -596,11 +599,12 @@ async fn thousand_failed_executions_trip_control_submit_failures_resume_and_do_n
     }
 
     // Arrange
-    let container = Postgres::default()
-        .with_cmd(["-c", "max_connections=256", "-c", "fsync=off"])
-        .start()
-        .await
-        .expect("start PostgreSQL with capacity for the bounded recovery wave");
+    let container = FixturePort::start(
+        Postgres::default().with_cmd(["-c", "max_connections=256", "-c", "fsync=off"]),
+        5432,
+    )
+    .await
+    .expect("start PostgreSQL with capacity for the bounded recovery wave");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -610,6 +614,7 @@ async fn thousand_failed_executions_trip_control_submit_failures_resume_and_do_n
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let postgres_options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresBase::Standard.modules().with(PostgresModule::Batch))
         .with_max_connections(192)
         .expect("configure PostgreSQL pool for the 128-control soak wave")
         .with_tls(PostgresTls {
@@ -622,11 +627,8 @@ async fn thousand_failed_executions_trip_control_submit_failures_resume_and_do_n
     let storage = PostgresStorage::connect(postgres_options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("migrate PostgreSQL");
-    let scope = ProductScope::new("test-org", "batch-recovery-batch", "integration")
+    storage.migrate_schema().await.expect("migrate PostgreSQL");
+    let scope = ProductScope::new("local", "batch-recovery-batch", "integration")
         .expect("batch recovery scope");
     let indexer = PostgresVisibilityIndexer::new(storage.clone(), VisibilityOptions::default())
         .expect("configure visibility indexer");
@@ -636,8 +638,10 @@ async fn thousand_failed_executions_trip_control_submit_failures_resume_and_do_n
         .expect("enable execution visibility");
     let provider = Arc::new(RecoveryProvider::new());
     let authorization = Arc::new(ControlledAuthorization::new());
-    let preview_store = Arc::new(PostgresBatchPreviewStore::new(storage.clone()));
-    let ledger_store = Arc::new(PostgresBatchLedgerStore::new(storage.clone()));
+    let preview_store =
+        Arc::new(PostgresBatchPreviewStore::new(storage.clone()).expect("selected schema module"));
+    let ledger_store =
+        Arc::new(PostgresBatchLedgerStore::new(storage.clone()).expect("selected schema module"));
     let ledger_port: Arc<dyn BatchLedgerPort> = ledger_store.clone();
     let outbox = PostgresJobOutbox::new(storage.clone());
     let test_queue = VolatileJobQueue::new(4_096, outbox.clone());
@@ -645,10 +649,10 @@ async fn thousand_failed_executions_trip_control_submit_failures_resume_and_do_n
         outbox.clone(),
         Arc::clone(&test_queue),
     ));
-    let visibility_query = Arc::new(PostgresVisibilityQuery::new(
-        storage.clone(),
-        VisibilityCursorKeys::new([16; 32], None),
-    ));
+    let visibility_query = Arc::new(
+        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([16; 32], None))
+            .expect("selected schema module"),
+    );
     let execution_store: Arc<dyn ExecutionStore> = Arc::new(storage.clone());
     let job_queue: Arc<dyn JobQueue> = Arc::new(PostgresOutboxJobQueue {
         outbox: outbox.clone(),
@@ -1018,11 +1022,13 @@ async fn thousand_failed_executions_trip_control_submit_failures_resume_and_do_n
         MAX_IN_FLIGHT
     );
     assert_eq!(ordered_control_times.len(), EXECUTION_COUNT);
-    for adjacent in ordered_control_times.windows(2) {
-        let interval = adjacent[1].duration_since(adjacent[0]);
+    let minimum_window =
+        Duration::from_secs(1) * RATE_WINDOW_INTERVALS as u32 / RATE_PER_SECOND as u32;
+    for window in ordered_control_times.windows(RATE_WINDOW_INTERVALS + 1) {
+        let elapsed = window[RATE_WINDOW_INTERVALS].duration_since(window[0]);
         assert!(
-            interval >= Duration::from_nanos(1_000_000_000 / RATE_PER_SECOND as u64),
-            "control submissions exceeded the configured rate: {interval:?}"
+            elapsed + RATE_WINDOW_JITTER >= minimum_window,
+            "control submissions exceeded the configured rate: {elapsed:?}"
         );
     }
     assert_eq!(

@@ -645,11 +645,11 @@ fn effect_key_requires_base32_identity() {
 #[test]
 fn messaging_capabilities_match_the_versioned_catalog() {
     // Arrange
-    let catalog = KafkaMessagingProvider::capability_catalog().expect("capability catalog");
+    let catalog = capability_catalog().expect("capability catalog");
     let descriptor = catalog
         .capability(CAPABILITY)
         .expect("messaging publish descriptor");
-    let fixture: Value = from_str(include_str!(
+    let fixture: Value = serde_json::from_str(include_str!(
         "../../tests/fixtures/capability-messaging-publish.response.json"
     ))
     .expect("receipt fixture");
@@ -852,7 +852,7 @@ fn producer_capacity_exhaustion_is_retryable_backpressure() {
         .expect("initial producer slot");
 
     // Act
-    let result = capacity.clone().try_acquire_owned();
+    let result = capacity.try_acquire_owned();
     let error = KafkaMessagingError::backpressure();
 
     // Assert
@@ -873,11 +873,11 @@ fn broker_errors_keep_distinct_retry_and_uncertainty_classes() {
     let effect_key = format!("fx:v1:{}", "a".repeat(52));
 
     // Act
-    let backpressure = KafkaMessagingError::map_enqueue(queue_full);
-    let not_found = KafkaMessagingError::map_delivery(missing_topic, &effect_key);
-    let uncertain = KafkaMessagingError::map_delivery(timeout, &effect_key);
-    let payload_too_large = KafkaMessagingError::map_delivery(oversized, &effect_key);
-    let unavailable = KafkaMessagingError::map_connect(broker_down);
+    let backpressure = KafkaMessagingError::map_enqueue(&queue_full);
+    let not_found = KafkaMessagingError::map_delivery(&missing_topic, &effect_key);
+    let uncertain = KafkaMessagingError::map_delivery(&timeout, &effect_key);
+    let payload_too_large = KafkaMessagingError::map_delivery(&oversized, &effect_key);
+    let unavailable = KafkaMessagingError::map_connect(&broker_down);
 
     // Assert
     assert_eq!(backpressure.code, "MESSAGING_BACKPRESSURE");
@@ -914,8 +914,8 @@ fn broker_acl_and_authentication_failures_are_typed() {
     let authentication = KafkaError::MessageProduction(RDKafkaErrorCode::SaslAuthenticationFailed);
 
     // Act
-    let denied = KafkaMessagingError::map_delivery(acl, "fx:v1:identity");
-    let rejected = KafkaMessagingError::map_delivery(authentication, "fx:v1:identity");
+    let denied = KafkaMessagingError::map_delivery(&acl, "fx:v1:identity");
+    let rejected = KafkaMessagingError::map_delivery(&authentication, "fx:v1:identity");
 
     // Assert
     assert_eq!(denied.code, "MESSAGING_AUTHORIZATION_DENIED");
@@ -929,7 +929,7 @@ fn consumer_errors_preserve_authorization_rebalance_lease_and_uncertain_classes(
     let rebalance = KafkaError::Rebalance(RDKafkaErrorCode::IllegalGeneration);
 
     // Act
-    let denied = KafkaMessagingError::map_commit(group_acl);
+    let denied = KafkaMessagingError::map_commit(&group_acl);
     let moved = KafkaMessagingError::map_consume(rebalance);
     let expired = KafkaMessagingError::map_lease(LeaseError::Expired);
     let unknown = KafkaMessagingError::map_lease(LeaseError::Unknown);

@@ -1,4 +1,5 @@
 use std::fmt::Display;
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::domain::error::{NodeFailure, RetryHint as NodeRetryHint};
@@ -6,7 +7,6 @@ use crate::domain::node::BreakpointMode;
 use crate::domain::node::OnMaxAttempts;
 use crate::domain::state::AttemptRecord;
 use crate::domain::utils::JsonMap;
-use serde_json::Value;
 
 #[derive(Clone, Debug)]
 pub struct Policy {
@@ -40,7 +40,7 @@ pub struct ErrorClass {
 
 #[derive(Clone, Debug, Default)]
 pub struct RetryInputs {
-    pub event: Value,
+    pub event: Option<Arc<JsonMap>>,
     pub strict_null_comparisons: bool,
     pub node_id: String,
     pub durable: bool,

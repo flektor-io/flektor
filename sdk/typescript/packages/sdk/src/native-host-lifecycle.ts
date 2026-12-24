@@ -1,5 +1,5 @@
 import { FlektorError } from '@flektor-io/core';
-import { BRIDGE_ABI_MAJOR, BRIDGE_ABI_MINOR } from './limits.js';
+import { BRIDGE_ABI_MAJOR, BRIDGE_ABI_MINOR } from '@flektor-io/contracts';
 import type { LoopbackHost } from './host.js';
 import {
   BRIDGE_STATUS_INVALID_ARGUMENT,

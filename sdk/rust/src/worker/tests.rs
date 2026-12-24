@@ -17,10 +17,10 @@ use super::{
     WorkerHello,
 };
 use crate::Scope;
-use crate::contracts::ports::{AcceptedTokens, VerifiedIdentity};
-use crate::domain::context::{Principal, PrincipalKind};
-use crate::protocol_impl::engine_service::flektor_engine_v1::engine_service_server::EngineServiceServer;
-use crate::protocol_impl::engine_service::{
+use flektor_contracts::domain::context::{Principal, PrincipalKind};
+use flektor_contracts::ports::{AcceptedTokens, VerifiedIdentity};
+use flektor_host::protocol_impl::engine_service::flektor_engine_v1::engine_service_server::EngineServiceServer;
+use flektor_host::protocol_impl::engine_service::{
     DirectWorkerAdmission, EngineAuthenticator, EngineCapabilities, EngineDispatcher,
     EngineGrpcService, RequestMetadata, WorkerActivationCommands, WorkerActivationEvent,
     WorkerActivationEvents, WorkerActivationStreamRequest,

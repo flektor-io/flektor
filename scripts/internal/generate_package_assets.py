@@ -20,6 +20,7 @@ ASSETS = {
     "contracts/1.0.0/proto/flektor_admin_v1.proto": "hosting/proto/contracts/flektor_admin_v1.proto",
     "contracts/1.0.0/proto/flektor_engine_v1.proto": "hosting/proto/contracts/flektor_engine_v1.proto",
     "contracts/1.0.0/proto/flektor_execution_v1.proto": "hosting/proto/contracts/flektor_execution_v1.proto",
+    "contracts/1.0.0/proto/flektor_workflow_api_v1.proto": "hosting/proto/contracts/flektor_workflow_api_v1.proto",
     "transport/proto/flektor_capability_v1.proto": "hosting/proto/transport/proto/flektor_capability_v1.proto",
     "transport/proto/flektor_control_v1.proto": "hosting/proto/transport/proto/flektor_control_v1.proto",
     "transport/proto/flektor_port_bridge_v1.proto": "hosting/proto/transport/proto/flektor_port_bridge_v1.proto",

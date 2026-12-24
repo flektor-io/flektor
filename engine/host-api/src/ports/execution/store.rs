@@ -5,7 +5,7 @@ use crate::domain::deployment::RolloutDecision;
 use crate::domain::entity::{EntityRegistrationDecision, EntityRegistryRecord};
 use crate::domain::error::CoreError;
 use crate::domain::state::{
-    ExecutionView, NodeClaim, PendingGate, RetentionMarks, SafePoint, StateKeys,
+    ExecutionView, Incident, NodeClaim, PendingGate, RetentionMarks, SafePoint, StateMapExt,
 };
 use crate::domain::workflow::{
     RegistrationDecision, SourceBindingRecord, SourceBindingRef, SourceBindingStatus,
@@ -30,6 +30,7 @@ use crate::ports::execution::queue::{
     PendingGateReceipt, PendingGateReleaseRequest, PurgeReport, PurgeScope, SignalIngressPlan,
     SignalIngressRequest,
 };
+use crate::ports::execution::terminal::TerminalWakeup;
 use crate::ports::execution::transition::NormalizedTransition;
 use crate::ports::runtime::EventWaitRequest;
 use crate::ports::{
@@ -38,6 +39,7 @@ use crate::ports::{
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use futures::stream::BoxStream;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -281,6 +283,14 @@ pub trait ExecutionJournalStore: Send + Sync {
         None
     }
 
+    /// Returns hints about executions that end in any process sharing this store, or `None` when
+    /// the store has no such channel. The stream reconnects by itself and ends when the store
+    /// closes.
+    #[doc(hidden)]
+    fn terminal_wakeups(&self) -> Option<BoxStream<'static, TerminalWakeup>> {
+        None
+    }
+
     /// Returns whether the retained view still has the supplied revision without cloning it.
     /// Stores that cannot perform this check cheaply should keep the default fallback.
     #[doc(hidden)]
@@ -445,7 +455,7 @@ pub trait ExecutionJournalStore: Send + Sync {
         let Some(view) = self.load(context, execution).await? else {
             return Ok(Vec::new());
         };
-        let subscriptions = StateKeys::subscriptions(view.state.get("subscriptions"));
+        let subscriptions = view.state.subscriptions();
         Ok(subscriptions
             .entries()
             .iter()
@@ -563,7 +573,7 @@ pub trait ExecutionJournalStore: Send + Sync {
         Ok(self
             .load(context, execution)
             .await?
-            .and_then(|view| StateKeys::pending_gate(view.state.get("pending_gate"))))
+            .and_then(|view| view.state.pending_gate()))
     }
 }
 
@@ -593,6 +603,23 @@ impl ExecutionDeliveryView {
             status: view.status,
             definition: Arc::clone(&view.definition),
             deployment: view.pins.deployment.clone(),
+        })
+    }
+
+    /// Builds the delivery facts of `execution` from a store that read only these fields, with the
+    /// same incident validation as [`ExecutionDeliveryView::from_view`].
+    pub fn from_facts(
+        execution: &ExecutionRef,
+        status: WorkflowStatus,
+        definition: Arc<WorkflowDocument>,
+        deployment: Option<RolloutDecision>,
+        incidents: &[Incident],
+    ) -> Result<Self, CoreError> {
+        Incident::validate_all(incidents, execution)?;
+        Ok(Self {
+            status,
+            definition,
+            deployment,
         })
     }
 }
@@ -701,7 +728,7 @@ pub trait ExecutionMessageUpdateStore: Send + Sync {
         Err(CoreError::DurableAuthorityRequired)
     }
 
-    /// Returns an existing receipt and its original admitted snapshot, if present.
+    /// Returns an existing receipt and the current snapshot of its execution, if present.
     async fn lookup_message_update(
         &self,
         _scope: &ProductScope,

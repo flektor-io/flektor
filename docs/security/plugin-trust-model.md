@@ -71,11 +71,11 @@ envelope allowance is 64 KiB.
 
 ## Source and test evidence
 
-- Admission, trust propagation, lifecycle, enforcement, generation rollback, and rejection: `plugins/host/src/plugin_host/supervisor.rs` and `plugins/host/src/plugin_host/supervisor/tests.rs`.
-- Opaque verified installation receipt and identity binding: `plugins/api/src/api/neutral/credential.rs`, `plugins/manager/src/plugin_manager/manager/installer.rs`, and `plugins/manager/src/plugin_manager/manager.rs`.
-- Consent disclosure and target-specific consent reuse: `plugins/manager/src/plugin_manager/manager/manifest.rs` and `plugins/manager/src/plugin_manager/manager/tests.rs`.
-- Linux cgroup and Landlock enforcement cases: `plugins/sandbox-linux/src/lib.rs`; cgroup integration needs a delegated v2 subtree, and combined sidecar isolation needs Landlock ABI 10.
-- Constant-time channel credentials and message limits: `plugins/host/src/plugin_host/server.rs`, `host.rs`, `host_client.rs`, `protocol.rs`, and `tonic_transport.rs`.
+- Admission, trust propagation, lifecycle, enforcement, generation rollback, and rejection: `hosting/src/plugin_host/supervisor.rs` and `hosting/src/plugin_host/supervisor/tests.rs`.
+- Opaque verified installation receipt and identity binding: `plugins/api/src/api/neutral/credential.rs`, `hosting/src/plugin_manager/manager/installer.rs`, and `hosting/src/plugin_manager/manager.rs`.
+- Consent disclosure and target-specific consent reuse: `hosting/src/plugin_manager/manager/manifest.rs` and `hosting/src/plugin_manager/manager/tests.rs`.
+- Linux cgroup and Landlock enforcement cases: `plugins/api/src/sandbox_linux.rs`; cgroup integration needs a delegated v2 subtree, and combined sidecar isolation needs Landlock ABI 10.
+- Constant-time channel credentials and message limits: `hosting/src/plugin_host/server.rs`, `host.rs`, `host_client.rs`, `protocol.rs`, and `tonic_transport.rs`.
 - Native policy test job: `.github/workflows/platforms-nightly.yml`.
 
 The manager registry planner accepts only a `VerifiedPluginIndex`, so an untrusted index cannot

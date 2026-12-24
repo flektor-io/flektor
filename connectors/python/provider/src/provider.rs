@@ -70,7 +70,7 @@ impl OperatorHandler for PythonHandler {
                 )
                 .await;
             reservation.release().await?;
-            let output = execution.map_err(Self::map_wasm_error)?;
+            let output = execution.map_err(|error| Self::map_wasm_error(&error))?;
             if !output.is_object() {
                 return Err(OperatorError::new(
                     "PYTHON_OUTPUT_SCHEMA_INVALID",
@@ -126,7 +126,7 @@ impl PythonHandler {
         .with_kind(ConnectorErrorKind::Transient)
     }
 
-    fn map_wasm_error(error: WasmError) -> OperatorError {
+    fn map_wasm_error(error: &WasmError) -> OperatorError {
         match error {
             WasmError::Cancelled => OperatorError::cancelled(),
             WasmError::Timeout => OperatorError::new(

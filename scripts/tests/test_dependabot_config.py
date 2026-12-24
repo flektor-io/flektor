@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class DependabotConfigTests(unittest.TestCase):
-    def test_covers_all_ecosystems_with_weekly_updates_and_groups(self):
+    def test_covers_all_ecosystems_with_monthly_updates_and_groups(self):
         # Arrange
         config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
         expected = {
@@ -25,15 +25,15 @@ class DependabotConfigTests(unittest.TestCase):
         # Act
         updates = config["updates"]
         actual = {(item["package-ecosystem"], item["directory"]) for item in updates}
-        weekly = all(item["schedule"]["interval"] == "weekly" for item in updates)
+        monthly = all(item["schedule"]["interval"] == "monthly" for item in updates)
         grouped = all("all-minor-patch" in item["groups"] for item in updates)
 
         # Assert
         self.assertEqual(config["version"], 2)
         self.assertEqual(actual, expected)
-        self.assertTrue(weekly)
+        self.assertTrue(monthly)
         self.assertTrue(grouped)
-        self.assertTrue(all(item["open-pull-requests-limit"] == 10 for item in updates))
+        self.assertTrue(all(item["open-pull-requests-limit"] == 1 for item in updates))
 
     def test_security_sensitive_cargo_updates_have_separate_groups(self):
         # Arrange
@@ -57,7 +57,7 @@ class DependabotConfigTests(unittest.TestCase):
         # Assert
         self.assertEqual(set(version_priority["patterns"]), expected_packages)
         self.assertEqual(version_priority["applies-to"], "version-updates")
-        self.assertEqual(security_priority["patterns"], version_priority["patterns"])
+        self.assertEqual(security_priority["patterns"], ["*"])
         self.assertEqual(security_priority["applies-to"], "security-updates")
         self.assertEqual(set(groups["all-minor-patch"]["exclude-patterns"]), expected_packages)
 

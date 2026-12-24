@@ -10,6 +10,7 @@ use std::future::Future as FutureFuture;
 use std::future::Future;
 #[cfg(not(target_arch = "wasm32"))]
 use std::io;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Mutex as SyncMutex;
@@ -63,7 +64,10 @@ use crate::transport_impl::panic_containment::PanicContainmentLayer;
 use crate::transport_impl::probes::{HostProbes, ProbeStatus};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::transport_impl::transport_io::{DEFAULT_RESPONSE_WRITE_TIMEOUT, ResponseWriteTimeoutIo};
-use crate::transport_impl::{flektor_control_v1 as control, flektor_engine_v1 as engine};
+use crate::transport_impl::{
+    flektor_control_v1 as control, flektor_engine_v1 as engine,
+    flektor_workflow_api_v1 as workflow_api,
+};
 use flektor_plugin_sdk::ConstantTimeToken;
 
 mod engine_handlers;
@@ -72,6 +76,9 @@ use engine_handlers::*;
 mod control_handlers;
 use control_handlers::*;
 
+mod workflow_handlers;
+use workflow_handlers::WorkflowRoute;
+
 pub(crate) mod json_codec;
 mod proto_json;
 
@@ -79,6 +86,8 @@ pub const MAX_REQUEST_BYTES: usize = DEFAULT_MAX_REQUEST_BYTES as usize;
 pub const CONNECT_JSON_BODY_READ_TIMEOUT: Duration =
     ServerTransportLimits::DEFAULT_BODY_READ_TIMEOUT;
 const EMPTY_FEATURE_DECISION_SNAPSHOT: &[u8] = br#"{"schemaVersion":1,"contextFingerprint":"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a","resolvedAt":"1970-01-01T00:00:00Z","decisions":[],"fingerprint":"sha256:524b084ddd237c33b2b5a303e240bc7bba3ec87edda842d3010935c7be5cd94a"}"#;
+const REJECTED_BODY_MAX_BYTES: usize = 64 * 1024;
+const REJECTED_BODY_TIMEOUT: Duration = Duration::from_secs(1);
 const FEATURE_DECISION_CATALOG_DIGEST: &str =
     "sha256:ad689c6b4befef9f813477235c622932bb2455720dad9542d311a66dded98055";
 
@@ -87,6 +96,15 @@ struct GatewayRoute {
     method: GatewayMethod,
     request_type: &'static str,
     response_type: &'static str,
+}
+
+/// Boxes the future of one route in a stack frame that ends before the dispatcher polls it.
+///
+/// The dispatcher has a branch for every method. Without optimization its own frame would keep room
+/// for all their futures, about 400 KiB, below every request that an embedded client sends.
+#[inline(never)]
+fn boxed<F>(build: impl FnOnce() -> F) -> Pin<Box<F>> {
+    Box::pin(build())
 }
 
 macro_rules! define_gateway_routes {
@@ -113,7 +131,7 @@ macro_rules! define_gateway_routes {
             $value: Value,
         ) -> Result<Value, (StatusCode, String)> {
             match method {
-                $( $(#[$attribute])* Some(GatewayMethod::$method) => $dispatch, )*
+                $( $(#[$attribute])* Some(GatewayMethod::$method) => boxed(|| async move { $dispatch }).await, )*
                 None => Err((StatusCode::NOT_FOUND, "unsupported SDK gateway method".into())),
             }
         }
@@ -128,8 +146,8 @@ define_gateway_routes! {
     EngineCapabilities => ("/flektor.engine.v1.EngineService/Capabilities", engine::CapabilitiesRequest, engine::EngineCapabilities, {
                 capabilities(&state, authorization.as_deref(), value).await
             }),
-    EngineHealth => ("/flektor.engine.v1.EngineService/Health", engine::HealthRequest, engine::HealthResponse, { health(&state, authorization.as_deref(), value).await }),
-    GetInfo => ("/flektor.control.v1.ControlService/GetInfo", control::ControlInfoRequest, control::ControlInfoResponse, { get_info(&state, authorization.as_deref(), value).await }),
+    EngineHealth => ("/flektor.engine.v1.EngineService/Health", engine::HealthRequest, engine::HealthResponse, health(&state, authorization.as_deref(), value).await),
+    GetInfo => ("/flektor.control.v1.ControlService/GetInfo", control::ControlInfoRequest, control::ControlInfoResponse, get_info(&state, authorization.as_deref(), value).await),
     ListExecutions => ("/flektor.control.v1.ControlService/ListExecutions", control::ListExecutionsRequest, control::ListExecutionsResponse, {
                 list_executions(&state, authorization.as_deref(), value).await
             }),
@@ -149,13 +167,13 @@ define_gateway_routes! {
                 get_batch(&state, authorization.as_deref(), value).await
             }),
     PauseBatch => ("/flektor.control.v1.ControlService/PauseBatch", control::BatchControlRequest, control::BatchCommandReceipt, {
-                control_batch(&state, authorization.as_deref(), value, "pause").await
+                pause_batch(&state, authorization.as_deref(), value).await
             }),
     ResumeBatch => ("/flektor.control.v1.ControlService/ResumeBatch", control::BatchControlRequest, control::BatchCommandReceipt, {
-                control_batch(&state, authorization.as_deref(), value, "resume").await
+                resume_batch(&state, authorization.as_deref(), value).await
             }),
     CancelBatch => ("/flektor.control.v1.ControlService/CancelBatch", control::BatchControlRequest, control::BatchCommandReceipt, {
-                control_batch(&state, authorization.as_deref(), value, "cancel").await
+                cancel_batch(&state, authorization.as_deref(), value).await
             }),
     GetExecution => ("/flektor.control.v1.ControlService/GetExecution", control::GetExecutionRequest, control::ExecutionDetail, {
                 get_execution(&state, authorization.as_deref(), value).await
@@ -282,13 +300,13 @@ define_gateway_routes! {
                 update_schedule(&state, authorization.as_deref(), value).await
             }),
     PauseSchedule => ("/flektor.control.v1.ControlService/PauseSchedule", control::ChangeScheduleStateRequest, control::ScheduleWriteReceipt, {
-                change_schedule_state(&state, authorization.as_deref(), value, "pause").await
+                pause_schedule(&state, authorization.as_deref(), value).await
             }),
     ResumeSchedule => ("/flektor.control.v1.ControlService/ResumeSchedule", control::ChangeScheduleStateRequest, control::ScheduleWriteReceipt, {
-                change_schedule_state(&state, authorization.as_deref(), value, "resume").await
+                resume_schedule(&state, authorization.as_deref(), value).await
             }),
     DeleteSchedule => ("/flektor.control.v1.ControlService/DeleteSchedule", control::ChangeScheduleStateRequest, control::ScheduleWriteReceipt, {
-                change_schedule_state(&state, authorization.as_deref(), value, "delete").await
+                delete_schedule(&state, authorization.as_deref(), value).await
             }),
     TriggerSchedule => ("/flektor.control.v1.ControlService/TriggerSchedule", control::TriggerScheduleRequest, control::ScheduleOccurrencesReceipt, {
                 trigger_schedule(&state, authorization.as_deref(), value).await
@@ -304,6 +322,18 @@ define_gateway_routes! {
             }),
     RestoreArchive => ("/flektor.control.v1.ControlService/RestoreArchive", control::RestoreArchiveRequest, control::RestoreArchiveResponse, {
                 restore_archive(&state, authorization.as_deref(), value).await
+            }),
+    WorkflowApiNegotiate => ("/flektor.api.v1.WorkflowService/Negotiate", workflow_api::NegotiateRequest, workflow_api::NegotiateResponse, {
+                WorkflowRoute::call(&state, authorization.as_deref(), &value, |mut client, request| async move { client.negotiate(request).await }).await
+            }),
+    WorkflowApiStart => ("/flektor.api.v1.WorkflowService/StartWorkflow", workflow_api::StartWorkflowRequest, workflow_api::StartWorkflowResponse, {
+                WorkflowRoute::call(&state, authorization.as_deref(), &value, |mut client, request| async move { client.start_workflow(request).await }).await
+            }),
+    WorkflowApiStatus => ("/flektor.api.v1.WorkflowService/GetWorkflowStatus", workflow_api::GetWorkflowStatusRequest, workflow_api::GetWorkflowStatusResponse, {
+                WorkflowRoute::call(&state, authorization.as_deref(), &value, |mut client, request| async move { client.get_workflow_status(request).await }).await
+            }),
+    WorkflowApiResult => ("/flektor.api.v1.WorkflowService/TakeWorkflowResult", workflow_api::TakeWorkflowResultRequest, workflow_api::TakeWorkflowResultResponse, {
+                WorkflowRoute::call(&state, authorization.as_deref(), &value, |mut client, request| async move { client.take_workflow_result(request).await }).await
             }),
     #[cfg(feature = "code")]
         RegisterCode => ("/flektor.code.v1.CodeService/RegisterWorkflow", code::RegisterWorkflowRequest, control::WorkflowRegistrationResponse, {
@@ -631,7 +661,10 @@ impl ConnectJsonState {
                     .endpoint
                     .clone()
                     .map_err(|error| (StatusCode::BAD_GATEWAY, error))?;
-                let connected = endpoint.connect().await.map_err(transport_error)?;
+                let connected = endpoint
+                    .connect()
+                    .await
+                    .map_err(|error| transport_error(&error))?;
                 *channel = Some(connected.clone());
                 connected
             }
@@ -687,6 +720,10 @@ async fn readyz(State(state): State<ConnectJsonState>, method: Method) -> Respon
 
 async fn handle(State(state): State<ConnectJsonState>, request: Request<Body>) -> Response {
     let path = request.uri().path().to_owned();
+    let error_response = |status: StatusCode, message: &str| {
+        let message = WorkflowRoute::structured_error(&path, status, message.to_owned());
+        error_response(status, &message)
+    };
     let connect_json = request
         .headers()
         .get("content-type")
@@ -702,7 +739,8 @@ async fn handle(State(state): State<ConnectJsonState>, request: Request<Body>) -
             .as_deref()
             .is_some_and(|authorization| expected.matches_bearer(authorization))
     {
-        return error_response(StatusCode::UNAUTHORIZED, "bearer token required".into());
+        discard_rejected_body(request.into_body(), state.body_read_timeout).await;
+        return error_response(StatusCode::UNAUTHORIZED, "bearer token required");
     }
     let body = match TimeTimeout(
         state.body_read_timeout,
@@ -711,12 +749,9 @@ async fn handle(State(state): State<ConnectJsonState>, request: Request<Body>) -
     .await
     {
         Ok(Ok(body)) => body,
-        Ok(Err(error)) => return error_response(StatusCode::BAD_REQUEST, error.to_string()),
+        Ok(Err(error)) => return error_response(StatusCode::BAD_REQUEST, &error.to_string()),
         Err(_) => {
-            return error_response(
-                StatusCode::REQUEST_TIMEOUT,
-                "request body read timed out".into(),
-            );
+            return error_response(StatusCode::REQUEST_TIMEOUT, "request body read timed out");
         }
     };
     let value = if body.is_empty() {
@@ -724,28 +759,31 @@ async fn handle(State(state): State<ConnectJsonState>, request: Request<Body>) -
     } else {
         match serde_json::from_slice(&body) {
             Ok(value) => value,
-            Err(error) => return error_response(StatusCode::BAD_REQUEST, error.to_string()),
+            Err(error) => return error_response(StatusCode::BAD_REQUEST, &error.to_string()),
         }
     };
     if let Err((status, message)) = proto_json::validate_request(&path, &value) {
-        return if connect_json {
-            connect_error_response(status, message)
-        } else {
-            error_response(status, message)
-        };
+        return error_response(status, &message);
     }
 
     let result = dispatch_gateway_method(gateway_method(&path), state, authorization, value).await;
     match result {
         Ok(value) => success_response(value, connect_json),
-        Err((status, message)) => {
-            if connect_json {
-                connect_error_response(status, message)
-            } else {
-                error_response(status, message)
-            }
-        }
+        Err((status, message)) => error_response(status, &message),
     }
+}
+
+/// Reads a short rejected body and drops it.
+///
+/// HTTP/1.1 closes the connection when a response leaves its request body unread. A client that is
+/// still sending the body then sees a broken connection in place of the rejection. The limits keep
+/// the work for an unauthenticated caller small.
+async fn discard_rejected_body(body: Body, read_timeout: Duration) {
+    let _ = TimeTimeout(
+        read_timeout.min(REJECTED_BODY_TIMEOUT),
+        to_bytes(body, REJECTED_BODY_MAX_BYTES),
+    )
+    .await;
 }
 
 fn success_response(value: Value, connect_json: bool) -> Response {
@@ -758,14 +796,10 @@ fn success_response(value: Value, connect_json: bool) -> Response {
             .header("content-type", "application/connect+json")
             .body(Body::from(body))
             .unwrap_or_else(|error| {
-                error_response(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+                error_response(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string())
             }),
-        Err(error) => error_response(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+        Err(error) => error_response(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
     }
-}
-
-fn connect_error_response(status: StatusCode, message: String) -> Response {
-    error_response(status, message)
 }
 
 async fn call_engine<T, R, F, Fut>(
@@ -786,7 +820,9 @@ where
     let channel = state.channel().await?;
     let client = engine::engine_service_client::EngineServiceClient::new(channel);
     let request = authenticated(request, authorization)?;
-    call(client, request).await.map_err(grpc_error)
+    call(client, request)
+        .await
+        .map_err(|error| grpc_error(&error))
 }
 
 async fn call_control<T, R, F, Fut>(
@@ -807,7 +843,9 @@ where
     let channel = state.channel().await?;
     let client = control::control_service_client::ControlServiceClient::new(channel);
     let request = authenticated(request, authorization)?;
-    call(client, request).await.map_err(grpc_error)
+    call(client, request)
+        .await
+        .map_err(|error| grpc_error(&error))
 }
 
 #[cfg(feature = "code")]
@@ -826,7 +864,9 @@ where
     let channel = state.channel().await?;
     let client = code::code_service_client::CodeServiceClient::new(channel);
     let request = authenticated(request, authorization)?;
-    call(client, request).await.map_err(grpc_error)
+    call(client, request)
+        .await
+        .map_err(|error| grpc_error(&error))
 }
 
 fn authenticated<T>(
@@ -841,7 +881,7 @@ fn authenticated<T>(
     Ok(request)
 }
 
-fn grpc_error(error: tonic::Status) -> (StatusCode, String) {
+fn grpc_error(error: &tonic::Status) -> (StatusCode, String) {
     let status = match error.code() {
         tonic::Code::InvalidArgument => StatusCode::BAD_REQUEST,
         tonic::Code::Unauthenticated => StatusCode::UNAUTHORIZED,
@@ -860,7 +900,7 @@ fn grpc_error(error: tonic::Status) -> (StatusCode, String) {
         }
         tonic::Code::Ok => StatusCode::OK,
     };
-    let message = NegotiationErrorInfo::from_status(&error)
+    let message = NegotiationErrorInfo::from_status(error)
         .and_then(|info| {
             let mut envelope = FlektorError::scoped(
                 "sdk",
@@ -894,11 +934,11 @@ fn grpc_error(error: tonic::Status) -> (StatusCode, String) {
     (status, message)
 }
 
-fn transport_error(error: TransportError) -> (StatusCode, String) {
+fn transport_error(error: &TransportError) -> (StatusCode, String) {
     (StatusCode::BAD_GATEWAY, error.to_string())
 }
 
-fn error_response(status: StatusCode, message: String) -> Response {
+fn error_response(status: StatusCode, message: &str) -> Response {
     let code = match status {
         StatusCode::BAD_REQUEST => "invalid_argument",
         StatusCode::UNAUTHORIZED => "unauthenticated",
@@ -913,7 +953,7 @@ fn error_response(status: StatusCode, message: String) -> Response {
         StatusCode::SERVICE_UNAVAILABLE => "unavailable",
         _ => "internal",
     };
-    let envelope = serde_json::from_str::<FlektorError>(&message)
+    let envelope = serde_json::from_str::<FlektorError>(message)
         .ok()
         .map(|mut value| {
             value.sanitize_for_boundary();
@@ -921,7 +961,7 @@ fn error_response(status: StatusCode, message: String) -> Response {
         });
     let display_message = envelope
         .as_ref()
-        .map_or(message.as_str(), |value| value.message.as_str());
+        .map_or(message, |value| value.message.as_str());
     let mut builder = Response::builder();
     if let Some(envelope) = envelope
         .as_ref()
@@ -958,7 +998,10 @@ mod tests {
     use std::io::Error as IoError;
     use std::io::ErrorKind as IoErrorKind;
     use std::str::from_utf8 as StrFromUtf8;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
     use tokio::sync::oneshot::channel as SyncOneshotChannel;
+    use tokio::time::{Instant, timeout};
     use tonic::codegen::Bytes as CodegenBytes;
 
     #[cfg(flektor_embedded)]
@@ -986,8 +1029,8 @@ mod tests {
     use crate::host::builder::HostBuilder;
     use crate::transport_impl::connect_json::json_codec::to_camel_json;
     use crate::transport_impl::connect_json::{
-        ConnectJsonOptions, ConnectJsonServer, MAX_REQUEST_BYTES, authenticated, control,
-        error_response, grpc_error, router,
+        ConnectJsonOptions, ConnectJsonServer, MAX_REQUEST_BYTES, REJECTED_BODY_TIMEOUT,
+        authenticated, control, error_response, grpc_error, router,
     };
     use crate::transport_impl::control::ControlError;
     use crate::transport_impl::engine_service::ServerTransportLimits;
@@ -1179,6 +1222,67 @@ mod tests {
         // Assert
         assert_eq!(rejected, StatusCode::UNAUTHORIZED);
         assert_eq!(accepted, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn connect_json_rejection_reaches_a_client_that_is_still_sending_its_body() {
+        // Arrange
+        let app = router(ConnectJsonOptions {
+            grpc_endpoint: "http://127.0.0.1:1".into(),
+            bearer_token: Some("sensitive-token".into()),
+            max_request_bytes: MAX_REQUEST_BYTES,
+            probes: None,
+        });
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("listener");
+        let address = listener.local_addr().expect("listener address");
+        let server = tokio::spawn(async move { axum::serve(listener, app).await });
+        let mut client = TcpStream::connect(address).await.expect("connection");
+        let head = "POST /unknown HTTP/1.1\r\nhost: localhost\r\nauthorization: Bearer wrong\r\n\
+                    connection: close\r\ncontent-length: 4\r\n\r\n";
+
+        // Act
+        client.write_all(head.as_bytes()).await.expect("head");
+        let early = timeout(Duration::from_millis(100), client.readable()).await;
+        client.write_all(b"{ }\n").await.expect("body");
+        let mut response = String::new();
+        client
+            .read_to_string(&mut response)
+            .await
+            .expect("complete response");
+        server.abort();
+
+        // Assert
+        assert!(
+            early.is_err(),
+            "the server answered before it read the body"
+        );
+        assert!(response.starts_with("HTTP/1.1 401"), "{response}");
+        assert!(response.contains("unauthenticated"));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn connect_json_does_not_wait_for_a_stalled_rejected_body() {
+        // Arrange
+        let app = router(ConnectJsonOptions {
+            grpc_endpoint: "http://127.0.0.1:1".into(),
+            bearer_token: Some("sensitive-token".into()),
+            max_request_bytes: MAX_REQUEST_BYTES,
+            probes: None,
+        });
+        let request = Request::builder()
+            .uri("/unknown")
+            .body(Body::from_stream(
+                StreamPending::<Result<Vec<u8>, IoError>>(),
+            ))
+            .expect("request");
+        let started = Instant::now();
+
+        // Act
+        let response = app.oneshot(request).await.expect("HTTP response");
+
+        // Assert
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(started.elapsed() <= REJECTED_BODY_TIMEOUT + Duration::from_millis(10));
     }
 
     #[tokio::test(start_paused = true)]
@@ -1434,8 +1538,8 @@ mod tests {
         let status = tonic::Status::not_found("execution was not found");
 
         // Act
-        let (http_status, message) = grpc_error(status);
-        let response = error_response(http_status, message);
+        let (http_status, message) = grpc_error(&status);
+        let response = error_response(http_status, &message);
         let body = to_bytes(response.into_body(), 1024)
             .await
             .expect("error body");
@@ -1450,8 +1554,8 @@ mod tests {
     #[tokio::test]
     async fn connect_json_preserves_semantic_error_metadata() {
         let (status, message) =
-            grpc_error(ControlError::capability_unavailable("http.request").into());
-        let response = error_response(status, message);
+            grpc_error(&ControlError::capability_unavailable("http.request").into());
+        let response = error_response(status, &message);
         let header = response
             .headers()
             .get("flektor-error-bin")
@@ -1485,8 +1589,8 @@ mod tests {
             .metadata_mut()
             .insert_bin("flektor-error-bin", MetadataValue::from_bytes(&encoded));
 
-        let (http_status, message) = grpc_error(status);
-        let response = error_response(http_status, message);
+        let (http_status, message) = grpc_error(&status);
+        let response = error_response(http_status, &message);
         let header = response
             .headers()
             .get("flektor-error-bin")
@@ -1533,8 +1637,8 @@ mod tests {
         );
 
         // Act
-        let (http_status, message) = grpc_error(status);
-        let response = error_response(http_status, message);
+        let (http_status, message) = grpc_error(&status);
+        let response = error_response(http_status, &message);
         let header = response
             .headers()
             .get("flektor-error-bin")
@@ -1560,8 +1664,8 @@ mod tests {
         status
             .metadata_mut()
             .insert_bin("flektor-error-bin", MetadataValue::from_bytes(b"invalid"));
-        let (code, message) = grpc_error(status);
-        let response = error_response(code, message);
+        let (code, message) = grpc_error(&status);
+        let response = error_response(code, &message);
         assert!(!response.headers().contains_key("flektor-error-bin"));
         let body = to_bytes(response.into_body(), 4096).await.expect("body");
         let wire: serde_json::Value = serde_json::from_slice(&body).expect("Connect JSON");

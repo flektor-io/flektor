@@ -5,8 +5,6 @@ use thiserror::Error;
 use crate::domain::extension::WorkflowExtensionJournalPatch;
 use crate::domain::utils::JsonMap;
 
-struct PatchOperations;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 /// Validation failure for bounded variable and extension state patches.
 pub enum PatchValidationError {
@@ -21,42 +19,38 @@ pub enum PatchValidationError {
     ByteLimitExceeded { label: &'static str },
 }
 
-impl PatchOperations {
+/// Borrowed set and unset collections shared by the bounded patch types.
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PatchEntries<'a> {
+    set: &'a JsonMap,
+    unset: &'a [String],
+}
+
+impl PatchEntries<'_> {
     #[expect(
         clippy::expect_used,
         reason = "The function's established invariants are: patches are serializable."
     )]
-    fn validate(
-        set: &JsonMap,
-        unset: &[String],
-        label: &'static str,
-    ) -> Result<(), PatchValidationError> {
-        #[derive(Serialize)]
-        #[serde(rename_all = "camelCase")]
-        struct PatchForSize<'a> {
-            set: &'a JsonMap,
-            unset: &'a [String],
-        }
-
-        if set.len() > 256 || unset.len() > 256 {
+    fn validate(self, label: &'static str) -> Result<(), PatchValidationError> {
+        if self.set.len() > 256 || self.unset.len() > 256 {
             return Err(PatchValidationError::KeyLimitExceeded { label });
         }
-        if unset.iter().any(|key| key.trim().is_empty()) {
+        if self.unset.iter().any(|key| key.trim().is_empty()) {
             return Err(PatchValidationError::EmptyKey { label });
         }
-        let encoded =
-            serde_json::to_vec(&PatchForSize { set, unset }).expect("patches are serializable");
+        let encoded = serde_json::to_vec(&self).expect("patches are serializable");
         if encoded.len() > 1024 * 1024 {
             return Err(PatchValidationError::ByteLimitExceeded { label });
         }
         Ok(())
     }
 
-    fn apply(set: &JsonMap, unset: &[String], map: &mut JsonMap) {
-        for key in unset {
+    fn apply(self, map: &mut JsonMap) {
+        for key in self.unset {
             map.remove(key);
         }
-        for (key, value) in set {
+        for (key, value) in self.set {
             map.insert(key.clone(), value.clone());
         }
     }
@@ -80,14 +74,21 @@ impl VariablePatch {
     /// Maximum serialized patch size, in bytes.
     pub const MAX_BYTES: usize = 1024 * 1024;
 
+    fn entries(&self) -> PatchEntries<'_> {
+        PatchEntries {
+            set: &self.set,
+            unset: &self.unset,
+        }
+    }
+
     /// Applies the patch by removing keys first, then inserting values.
     pub fn apply_to(&self, map: &mut JsonMap) {
-        PatchOperations::apply(&self.set, &self.unset, map);
+        self.entries().apply(map);
     }
 
     /// Checks the key count and serialized byte limit before applying the patch.
     pub fn validate(&self) -> Result<(), PatchValidationError> {
-        PatchOperations::validate(&self.set, &self.unset, "variable patch")
+        self.entries().validate("variable patch")
     }
 
     /// Validates and then applies the patch to the target map.
@@ -122,15 +123,22 @@ impl ExtensionStatePatch {
     /// Maximum serialized patch size, in bytes.
     pub const MAX_BYTES: usize = 1024 * 1024;
 
+    fn entries(&self) -> PatchEntries<'_> {
+        PatchEntries {
+            set: &self.set,
+            unset: &self.unset,
+        }
+    }
+
     /// Checks the key count and serialized byte limit.
     pub fn validate(&self) -> Result<(), PatchValidationError> {
-        PatchOperations::validate(&self.set, &self.unset, "extension state patch")
+        self.entries().validate("extension state patch")
     }
 
     /// Validates and applies this patch to extension state.
     pub fn apply_to(&self, state: &mut JsonMap) -> Result<(), PatchValidationError> {
         self.validate()?;
-        PatchOperations::apply(&self.set, &self.unset, state);
+        self.entries().apply(state);
         Ok(())
     }
 

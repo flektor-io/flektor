@@ -408,7 +408,7 @@ fn pgoutput_decoder_rejects_malformed_transaction_and_tuple_shapes() {
     let cases = [
         vec![vec![]],
         vec![commit_message()],
-        vec![begin_message(), nested_begin.clone()],
+        vec![begin_message(), nested_begin],
         vec![begin_message()],
         vec![wrong_insert_marker],
         vec![

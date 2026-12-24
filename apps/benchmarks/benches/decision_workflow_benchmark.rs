@@ -40,8 +40,8 @@ use flektor_host::host::ConnectorAdapter;
 use flektor_host::host::{PersistenceBundle, QueueBundle};
 #[cfg(feature = "postgres-state")]
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions, PostgresScheduler,
-    PostgresStateStore, PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
+    PostgresJobQueue, PostgresMembership, PostgresOptions, PostgresScheduler, PostgresStateStore,
+    PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::{
     FaultBehavior, FaultyHttpServer, SeededFaults, SeededLatencyProfile,
@@ -737,8 +737,8 @@ fn make_document(
                         "response": {"mode": "envelope"}
                     }
                 }));
-                delay_refs.insert(id.clone(), route.clone());
-                http_ids.push(id.clone());
+                delay_refs.insert(id.clone(), route);
+                http_ids.push(id);
                 http_index += 1;
             }
             NodeKind::Match => {
@@ -812,7 +812,7 @@ fn make_document(
 
     let mut body = json!({
         "requestSeed": "@event.seed",
-        "score": score_reference.clone(),
+        "score": score_reference,
         "validations": validation_refs.iter().map(|(id, reference)| (id.clone(), json!(reference))).collect::<serde_json::Map<String, Value>>(),
         "decisions": decision_refs.iter().map(|(id, reference)| (id.clone(), json!(reference))).collect::<serde_json::Map<String, Value>>(),
         "routes": match_refs.iter().map(|(id, reference)| (id.clone(), json!(reference))).collect::<serde_json::Map<String, Value>>(),
@@ -1282,7 +1282,25 @@ impl ExpectedOutput {
 }
 
 fn execution_input(seed: u64) -> Value {
-    json!({"score": seed % 200, "seed": seed})
+    static PADDING: OnceLock<Value> = OnceLock::new();
+    let padding = PADDING.get_or_init(event_padding);
+    if padding.is_null() {
+        return json!({"score": seed % 200, "seed": seed});
+    }
+    json!({"score": seed % 200, "seed": seed, "padding": padding})
+}
+
+/// Records that enlarge the event by `FLEKTOR_BENCH_EVENT_PADDING_BYTES` without any node reading
+/// them.
+fn event_padding() -> Value {
+    let bytes = env_usize_allow_zero("FLEKTOR_BENCH_EVENT_PADDING_BYTES", 0)
+        .expect("FLEKTOR_BENCH_EVENT_PADDING_BYTES must be a non-negative integer");
+    let record = json!({"id": 1_000_000, "name": "padding-record", "tags": ["a", "b"]});
+    let count = bytes / record.to_string().len();
+    if count == 0 {
+        return Value::Null;
+    }
+    Value::Array(vec![record; count])
 }
 
 #[derive(Default)]
@@ -3405,8 +3423,8 @@ impl DurableStore {
         let storage = PostgresStorage::connect(options, &EnvironmentDsn(dsn))
             .await
             .map_err(|_| IoError::other("PostgreSQL connection failed"))?;
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
+        storage
+            .migrate_schema()
             .await
             .map_err(|_| IoError::other("PostgreSQL migration failed"))?;
         let queue = Arc::new(PostgresJobQueue::new(storage.clone()));

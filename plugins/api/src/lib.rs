@@ -16,7 +16,9 @@
 pub(crate) mod api;
 pub use api::*;
 
+/// Linux sandbox shared with the Host and the shell provider. It is not public API.
 #[cfg(all(feature = "sandbox-linux", target_os = "linux"))]
+#[doc(hidden)]
 pub mod sandbox_linux;
 
 mod plugins {

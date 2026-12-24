@@ -724,7 +724,7 @@ impl EngineRuntimeConfig {
             .validate()
             .map_err(|error| RuntimeConfigError::Invalid {
                 field: "blobOffload",
-                message: blob_error_message(error),
+                message: blob_error_message(&error),
             })?;
         if self.cas_retry_policy.base_delay_ms > self.cas_retry_policy.max_delay_ms {
             return Err(RuntimeConfigError::Invalid {
@@ -801,7 +801,7 @@ impl Display for RuntimeConfigError {
 
 impl Error for RuntimeConfigError {}
 
-fn blob_error_message(error: CoreError) -> &'static str {
+fn blob_error_message(error: &CoreError) -> &'static str {
     match error {
         CoreError::Blob { .. } => "blob offload limits are invalid",
         _ => "blob offload configuration is invalid",

@@ -454,7 +454,7 @@ async fn measure_micro_lane(
                 }
             }
             Ok(micro_result(
-                lane, size, warmup, iterations, samples, digest, expected,
+                lane, size, warmup, iterations, samples, &digest, &expected,
             ))
         }
         MicroLane::MetricsEmit => {
@@ -476,7 +476,7 @@ async fn measure_micro_lane(
                 }
             }
             Ok(micro_result(
-                lane, size, warmup, iterations, samples, digest, expected,
+                lane, size, warmup, iterations, samples, &digest, &expected,
             ))
         }
         MicroLane::FlowControlRelease => {
@@ -496,7 +496,7 @@ async fn measure_micro_lane(
             }
             black_box(elapsed);
             Ok(micro_result(
-                lane, size, warmup, iterations, samples, digest, expected,
+                lane, size, warmup, iterations, samples, &digest, &expected,
             ))
         }
         MicroLane::EntityInbox => {
@@ -516,7 +516,7 @@ async fn measure_micro_lane(
             }
             black_box(elapsed);
             Ok(micro_result(
-                lane, size, warmup, iterations, samples, digest, expected,
+                lane, size, warmup, iterations, samples, &digest, &expected,
             ))
         }
     }
@@ -528,8 +528,8 @@ fn micro_result(
     warmup: usize,
     iterations: usize,
     mut samples: Vec<u128>,
-    digest: String,
-    expected: Value,
+    digest: &str,
+    expected: &Value,
 ) -> Value {
     samples.sort_unstable();
     let elapsed = samples.iter().copied().sum::<u128>();
@@ -710,7 +710,7 @@ fn measurement(
     warmup: usize,
     iterations: usize,
     samples: &mut [u128],
-    counters: Value,
+    counters: &Value,
 ) -> Value {
     let elapsed = samples.iter().copied().sum::<u128>();
     let p50 = percentile(samples, 50);
@@ -781,7 +781,7 @@ async fn measure_admission(concurrency: usize, warmup: usize, iterations: usize)
         warmup,
         iterations,
         &mut samples,
-        json!({"concurrency": concurrency, "permits": concurrency * iterations}),
+        &json!({"concurrency": concurrency, "permits": concurrency * iterations}),
     )
 }
 
@@ -944,7 +944,7 @@ mod tests {
         let lane_selected = selected_lane("test");
         let concurrency_selected = selected_concurrency(1);
         let admission = measure_admission(1, 0, 1).await;
-        let rendered = measurement("test", "payload", 0, 1, &mut samples, json!({"ok": true}));
+        let rendered = measurement("test", "payload", 0, 1, &mut samples, &json!({"ok": true}));
         let metrics = metrics_json();
         let command = command_output("rustc", &["--version"]);
         report_profile_progress("test", 1, &mut progress);

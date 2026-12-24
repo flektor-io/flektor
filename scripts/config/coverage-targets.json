@@ -90,15 +90,9 @@
       ]
     },
     {
-      "name": "connector profile package selection",
-      "include": [
-        "sdk/rust/src/host/connector_packages.rs"
-      ]
-    },
-    {
       "name": "connector profile secret handles",
       "include": [
-        "infrastructure/secrets/env/src/handles.rs"
+        "hosting/src/secrets/env/handles.rs"
       ]
     },
     {

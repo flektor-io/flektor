@@ -124,7 +124,7 @@ impl RemotePortBundle {
             durable_activation: Arc::new(RemoteDurableActivationPort::new(transport.clone())),
             state_store: Arc::new(RemoteStateStore::new(transport.clone())),
             flow_control_store: Arc::new(RemoteFlowControlStore::new(transport.clone())),
-            jobs: jobs.clone(),
+            jobs,
             control: Arc::new(RemoteExecutionCommandPort::new(transport.clone())),
             invocations: Arc::new(RemoteInvocationPort::new(transport.clone())),
             lock: Arc::new(RemoteLockPort::new(transport.clone())),

@@ -1,17 +1,17 @@
 {
   "schemaVersion": 2,
   "initialRelease": "0.1.0",
-  "initialBaseline": "1c435cbad62ee2afcb9c312cd5705bae3d877520",
-  "initialProtocolBaseline": "6be0817a9d3f933423812c21e854c5c5801128e7",
+  "initialBaseline": "9986c0e620de6d4097f93bc5b175d41b7fe45f23",
+  "initialProtocolBaseline": "9986c0e620de6d4097f93bc5b175d41b7fe45f23",
   "releaseTag": "v0.1.0",
   "phase": "pre-publication",
   "baseline": {
     "kind": "commit",
-    "ref": "1c435cbad62ee2afcb9c312cd5705bae3d877520"
+    "ref": "9986c0e620de6d4097f93bc5b175d41b7fe45f23"
   },
   "protocolBaseline": {
     "kind": "commit",
-    "ref": "6be0817a9d3f933423812c21e854c5c5801128e7"
+    "ref": "9986c0e620de6d4097f93bc5b175d41b7fe45f23"
   },
   "afterPublication": {
     "kind": "tag",

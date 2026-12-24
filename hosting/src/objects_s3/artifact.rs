@@ -1,7 +1,9 @@
 use std::mem::take as MemTake;
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
-use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::{
+    PostgresModule, PostgresStorage, PostgresStorageError,
+};
 use async_trait::async_trait;
 use bytes::Bytes;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
@@ -66,13 +68,14 @@ struct StaleArtifactUpload {
 }
 
 impl S3ArtifactStore {
-    #[must_use]
-    pub fn new(client: S3Client, storage: PostgresStorage) -> Self {
-        Self {
+    /// Creates an artifact store. It requires the `artifacts` module.
+    pub fn new(client: S3Client, storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Artifacts)?;
+        Ok(Self {
             client,
             registry: S3ArtifactRegistry { storage },
             sessions: Arc::default(),
-        }
+        })
     }
 
     #[doc(hidden)]

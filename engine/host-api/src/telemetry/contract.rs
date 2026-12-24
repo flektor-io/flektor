@@ -251,6 +251,10 @@ impl TelemetrySpan {
         Ok(self)
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn linked_to<L: SpanLinkSource>(mut self, trace: L) -> Self {
         self.relation = SpanRelation::Link;
         self.parent = None;

@@ -17,8 +17,8 @@
       "schemaVersion": 3
     },
     "END": {
-      "identityDigest": "sha256:flektor-operator-identity-v1:9b6eec2a1bdc54a71faee6dd21611a02d1997191aaca91a6fcf699bab7add2a6",
-      "schemaVersion": 2
+      "identityDigest": "sha256:flektor-operator-identity-v1:cfed859f7a9fdbce8c3192c7ad7114ba6e6dca4bce0b9e3df7ea86f198d156d7",
+      "schemaVersion": 3
     },
     "ENTITY_CALL": {
       "identityDigest": "sha256:flektor-operator-identity-v1:463e39afc16550ca8fcfd16a97209d7b08983600cd19bd3b4b9b96f298e4943c",

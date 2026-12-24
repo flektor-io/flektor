@@ -406,9 +406,18 @@ fn filter(filter: pb::ExecutionFilter) -> Result<VisibilityFilter, ControlError>
         pinned_build_ids: filter.pinned_build_ids,
         workflow_digests: filter.workflow_digests,
         statuses: filter.statuses,
-        started_at: filter.started_at.map(time_range).transpose()?,
-        updated_at: filter.updated_at.map(time_range).transpose()?,
-        finished_at: filter.finished_at.map(time_range).transpose()?,
+        started_at: filter
+            .started_at
+            .map(|range| time_range(&range))
+            .transpose()?,
+        updated_at: filter
+            .updated_at
+            .map(|range| time_range(&range))
+            .transpose()?,
+        finished_at: filter
+            .finished_at
+            .map(|range| time_range(&range))
+            .transpose()?,
         parent,
         error_classes: filter.error_classes,
         error_codes: filter.error_codes,
@@ -419,7 +428,7 @@ fn filter(filter: pb::ExecutionFilter) -> Result<VisibilityFilter, ControlError>
     Ok(filter)
 }
 
-fn time_range(range: pb::TimeRange) -> Result<VisibilityTimeRange, ControlError> {
+fn time_range(range: &pb::TimeRange) -> Result<VisibilityTimeRange, ControlError> {
     let from = (!range.from.is_empty())
         .then(|| DateTime::parse_from_rfc3339(&range.from).map(|time| time.to_utc()))
         .transpose()
@@ -494,15 +503,15 @@ pub(super) fn query_response(page: VisibilityQueryPage) -> pb::QueryExecutionsRe
     pb::QueryExecutionsResponse {
         executions: page.executions.into_iter().map(summary).collect(),
         next_cursor: page.next_cursor.unwrap_or_default(),
-        consistency: Some(consistency(page.consistency)),
+        consistency: Some(consistency(&page.consistency)),
     }
 }
 
-pub(super) fn count_response(count: VisibilityCount) -> pb::CountExecutionsResponse {
+pub(super) fn count_response(count: &VisibilityCount) -> pb::CountExecutionsResponse {
     pb::CountExecutionsResponse {
         count: count.count,
         at_least: count.at_least,
-        consistency: Some(consistency(count.consistency)),
+        consistency: Some(consistency(&count.consistency)),
     }
 }
 
@@ -539,7 +548,7 @@ fn summary(summary: IndexedExecutionSummary) -> pb::IndexedExecutionSummary {
     }
 }
 
-fn consistency(consistency: VisibilityConsistency) -> pb::VisibilityConsistency {
+fn consistency(consistency: &VisibilityConsistency) -> pb::VisibilityConsistency {
     pb::VisibilityConsistency {
         indexed_through: consistency.indexed_through,
         read_at: consistency.read_at.to_rfc3339(),
@@ -547,6 +556,10 @@ fn consistency(consistency: VisibilityConsistency) -> pb::VisibilityConsistency 
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Error adapters are passed directly to map_err"
+)]
 pub(super) fn query_error(error: VisibilityQueryError) -> ControlError {
     let (code, error_scope, wire_code, message) = match error {
         VisibilityQueryError::Unavailable => (
@@ -601,7 +614,7 @@ mod tests {
     use chrono::Utc;
     use flektor_contracts::domain::{
         context::{Principal, PrincipalKind, ProductScope},
-        error::FlektorError,
+        error::{ErrorCode, ErrorPhase, FlektorError},
     };
     use flektor_contracts::ports::{
         AcceptedTokens, AdminRole, AuthorizationDecision, AuthorizationDenyReason,
@@ -623,6 +636,7 @@ mod tests {
     #[derive(Default)]
     struct TestAuthorization {
         allow: AtomicBool,
+        unavailable: AtomicBool,
         requests: Mutex<Vec<AuthorizationRequest>>,
     }
 
@@ -636,6 +650,13 @@ mod tests {
                 .lock()
                 .expect("request capture lock")
                 .push(request.clone());
+            if self.unavailable.load(Ordering::Acquire) {
+                return Err(FlektorError::new(
+                    ErrorCode::NodeFailed,
+                    ErrorPhase::Dispatch,
+                    "authorization service is unreachable",
+                ));
+            }
             if self.allow.load(Ordering::Acquire) {
                 Ok(AuthorizationDecision::Allow {
                     decision_id: "visibility-decision".into(),
@@ -882,6 +903,44 @@ mod tests {
             })
         ));
         assert_eq!(provider.calls.load(Ordering::Relaxed), 0);
+    }
+
+    #[tokio::test]
+    async fn unreachable_authorization_service_fails_closed_until_it_returns() {
+        // Arrange
+        let token = "x".repeat(64);
+        let authorization = Arc::new(TestAuthorization::default());
+        authorization.unavailable.store(true, Ordering::Release);
+        let provider = Arc::new(TestVisibilityQuery::default());
+        let host = test_host(
+            Some(Arc::clone(&authorization)),
+            Some(Arc::clone(&provider)),
+            10,
+        );
+        host.grant_test_organization(&token, "test-org");
+        let context = ControlRequestContext {
+            authorization: Some(format!("Bearer {token}")),
+        };
+
+        // Act
+        let during_outage = host
+            .query_executions(context.clone(), query_request())
+            .await;
+        let calls_during_outage = provider.calls.load(Ordering::Relaxed);
+        authorization.unavailable.store(false, Ordering::Release);
+        authorization.allow.store(true, Ordering::Release);
+        let after_recovery = host.query_executions(context, query_request()).await;
+
+        // Assert
+        assert_eq!(
+            during_outage
+                .expect_err("a configured grant cannot replace the authorization service")
+                .code,
+            ControlErrorCode::Unavailable
+        );
+        assert_eq!(calls_during_outage, 0);
+        assert!(after_recovery.is_ok());
+        assert_eq!(provider.calls.load(Ordering::Relaxed), 1);
     }
 
     #[tokio::test]

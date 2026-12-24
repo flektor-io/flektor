@@ -388,7 +388,7 @@ fn descriptor_digest_and_registration_are_stable() {
 
     // Act
     registry
-        .register_descriptor(descriptor.clone())
+        .register_descriptor(descriptor)
         .expect("registration");
     let adapter = CodeWorkerAdapter::from_registration::<OrdersWorkflow>();
     let workflow = adapter

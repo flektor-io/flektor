@@ -6,6 +6,7 @@ use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 use chrono::Utc;
 use flektor_contracts::domain::context::{DefinitionHash, ExecutionRef, NodeContext, ProductScope};
+use flektor_contracts::domain::error::FlektorError;
 use flektor_contracts::domain::node::{
     EventSubscription, NodeDefinition, Operation, SubscriptionKind, SubscriptionState,
 };
@@ -14,18 +15,19 @@ use flektor_contracts::domain::state::{
 };
 use flektor_contracts::domain::utils::Version;
 use flektor_contracts::domain::workflow::{
-    ExecutionProgramRef, MessageHandlerDefinition, MessageHandlerKind, NodeStatus, ValueExpression,
-    Workflow, WorkflowDocument,
+    DocumentHash, ExecutionProgramRef, MessageHandlerDefinition, MessageHandlerKind, NodeStatus,
+    ValueExpression, Workflow, WorkflowDocument,
 };
 use flektor_contracts::ports::{
-    ExecutionJournalStore, ExecutionStore, JobConsumer, JobQueue, StartRequest,
+    AuthorizationDecision, AuthorizationPort, AuthorizationRequest, ExecutionJournalStore,
+    ExecutionStore, JobConsumer, JobQueue, StartRequest,
 };
 use flektor_host::embedded_host::EmbeddedControlHost;
 use flektor_host::host::{FlektorRuntime, HostBuilder};
 use flektor_host::protocol_impl::control::{ControlHost, ControlRequestContext};
 use flektor_host::protocol_impl::flektor_control_v1 as pb;
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_runtime::local::volatile::VolatileJobQueue;
 use flektor_sdk::code::host::{
@@ -36,6 +38,22 @@ use flektor_sdk::code::runtime::{CodeContext, CodeError, ResolveError};
 use flektor_sdk::plugins::api::{OperatorError, SecretHandleResolver};
 use serde_json::json;
 use testcontainers_modules::postgres::Postgres;
+
+struct AllowAuthorization;
+
+#[async_trait::async_trait]
+impl AuthorizationPort for AllowAuthorization {
+    async fn authorize(
+        &self,
+        request: AuthorizationRequest,
+    ) -> Result<AuthorizationDecision, FlektorError> {
+        Ok(AuthorizationDecision::Allow {
+            decision_id: "local-allow".into(),
+            policy_revision: "test-v1".into(),
+            granting_permission: request.permission,
+        })
+    }
+}
 
 trait ContainerGuard: Send + Sync {}
 impl<T: Send + Sync> ContainerGuard for T {}
@@ -100,8 +118,8 @@ impl PostgresDatabase {
         let storage = PostgresStorage::connect(options, &resolver)
             .await
             .expect("connect PostgreSQL storage");
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
+        storage
+            .migrate_schema()
             .await
             .expect("apply PostgreSQL migrations");
         Arc::new(storage)
@@ -121,7 +139,7 @@ fn active_wait(now: chrono::DateTime<Utc>) -> EventSubscription {
     }
 }
 
-pub(super) fn graph_view(execution: ExecutionRef, now: chrono::DateTime<Utc>) -> ExecutionView {
+pub(super) fn graph_view(execution: &ExecutionRef, now: chrono::DateTime<Utc>) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
             "schema_version": 1,
@@ -170,6 +188,10 @@ pub(super) fn graph_view(execution: ExecutionRef, now: chrono::DateTime<Utc>) ->
         payload: ValueExpression::Path("$.payload.event".into()),
     });
     view.definition = Arc::new(document);
+    view.definition_hash = DefinitionHash::new(
+        DocumentHash::definition_hash(&view.definition).expect("definition hash"),
+    )
+    .expect("definition hash identifier");
     view.program = Some(ExecutionProgramRef {
         owner_key: "graph".into(),
         workflow_revision: "revision".into(),
@@ -212,7 +234,7 @@ async fn graph_signal_through_host_commits_receipt_and_wakes_wait_once() {
     storage
         .start(
             &context,
-            StartRequest::new(graph_view(execution.clone(), Utc::now()), Vec::new()),
+            StartRequest::new(graph_view(&execution.clone(), Utc::now()), Vec::new()),
         )
         .await
         .expect("start Graph execution");
@@ -243,6 +265,7 @@ async fn graph_signal_through_host_commits_receipt_and_wakes_wait_once() {
         HostBuilder::new()
             .store(store_port)
             .queue(job_queue, job_consumer)
+            .authorization(Arc::new(AllowAuthorization))
             .build()
             .expect("compose Host with durable event ingress"),
     )
@@ -296,7 +319,7 @@ async fn graph_signal_through_host_commits_receipt_and_wakes_wait_once() {
 }
 
 pub(super) fn code_signal_view(
-    execution: ExecutionRef,
+    execution: &ExecutionRef,
     now: chrono::DateTime<Utc>,
 ) -> ExecutionView {
     let mut view = graph_view(execution, now);
@@ -323,8 +346,8 @@ pub(super) fn code_signal_view(
         workflow_revision: "code-artifact-digest".into(),
         protocol: None,
     });
-    view.nodes.clear();
-    view.nodes.insert(
+    view.nodes_mut().clear();
+    view.nodes_mut().insert(
         node.clone(),
         NodeState {
             name: node.clone(),
@@ -387,7 +410,7 @@ pub(super) fn submit_update_request(
     execution: &ExecutionRef,
     update_id: &str,
     operation: &str,
-    payload: serde_json::Value,
+    payload: &serde_json::Value,
 ) -> pb::SubmitUpdateRequest {
     pb::SubmitUpdateRequest {
         scope: Some(pb::Scope {
@@ -456,6 +479,7 @@ pub(super) fn durable_runtime(storage: Arc<PostgresStorage>) -> FlektorRuntime {
         HostBuilder::new()
             .store(store_port)
             .queue(job_queue, job_consumer)
+            .authorization(Arc::new(AllowAuthorization))
             .build()
             .expect("compose durable Host"),
     )
@@ -474,7 +498,7 @@ async fn code_signal_through_host_targets_the_declared_extension_activation() {
     storage
         .start(
             &context,
-            StartRequest::new(code_signal_view(execution.clone(), Utc::now()), Vec::new()),
+            StartRequest::new(code_signal_view(&execution.clone(), Utc::now()), Vec::new()),
         )
         .await
         .expect("start Code execution");
@@ -496,6 +520,7 @@ async fn code_signal_through_host_targets_the_declared_extension_activation() {
         HostBuilder::new()
             .store(store_port)
             .queue(job_queue, job_consumer)
+            .authorization(Arc::new(AllowAuthorization))
             .build()
             .expect("compose Host with durable event ingress"),
     )
@@ -566,11 +591,12 @@ async fn graph_update_commits_result_and_mutated_snapshot_through_host() {
     };
     let storage = database.connect().await;
     let execution = ExecutionRef::new("graph-update", "run-0").expect("execution");
-    let mut view = graph_view(execution.clone(), Utc::now());
+    let mut view = graph_view(&execution.clone(), Utc::now());
     view.variables = json!({"status": "pending"})
         .as_object()
         .cloned()
-        .expect("variables");
+        .expect("variables")
+        .into();
     let mut definition = (*view.definition).clone();
     definition.handlers.push(MessageHandlerDefinition::Query {
         name: "status".into(),
@@ -597,7 +623,7 @@ async fn graph_update_commits_result_and_mutated_snapshot_through_host() {
         &execution,
         "approve-order",
         "setStatus",
-        json!({"status": "approved"}),
+        &json!({"status": "approved"}),
     );
     let update_id = request.idempotency_key.clone();
 
@@ -670,11 +696,12 @@ async fn code_query_and_update_use_mounted_handlers_and_durable_execution_store(
     };
     let storage = database.connect().await;
     let execution = ExecutionRef::new("code-update", "run-0").expect("execution");
-    let mut view = code_signal_view(execution.clone(), Utc::now());
+    let mut view = code_signal_view(&execution.clone(), Utc::now());
     view.variables = json!({"status": "pending"})
         .as_object()
         .cloned()
-        .expect("variables");
+        .expect("variables")
+        .into();
     let context = NodeContext::new();
     storage
         .start(&context, StartRequest::new(view, Vec::new()))
@@ -710,7 +737,7 @@ async fn code_query_and_update_use_mounted_handlers_and_durable_execution_store(
             ControlRequestContext {
                 authorization: Some(format!("Bearer {token}")),
             },
-            submit_update_request(&execution, "approve-code-order", "setStatus", json!({})),
+            submit_update_request(&execution, "approve-code-order", "setStatus", &json!({})),
         )
         .await;
     let missing_result = host
@@ -763,7 +790,7 @@ async fn code_query_and_update_use_mounted_handlers_and_durable_execution_store(
                 &execution,
                 "approve-code-order",
                 "setStatus",
-                json!({"status": "approved"}),
+                &json!({"status": "approved"}),
             ),
         )
         .await
@@ -786,7 +813,7 @@ async fn code_query_and_update_use_mounted_handlers_and_durable_execution_store(
                 &execution,
                 "fail-code-update",
                 "fail",
-                json!({"status": "fail"}),
+                &json!({"status": "fail"}),
             ),
         )
         .await

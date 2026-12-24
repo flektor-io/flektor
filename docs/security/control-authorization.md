@@ -2,7 +2,7 @@
 
 This inventory records the authentication and authorization path for every async method in
 `impl ControlHost for EmbeddedControlHost`, in source order, followed by the three inherent control
-entry points in `hosting/src/embedded_host/control/mod.rs`. A Flektor 1.0 Host supports operational
+entry points in `hosting/src/embedded_host/control/mod.rs`. A Flektor 0.1.0 Host supports operational
 multi-tenancy between tenants that trust the Host operator: a tenant grant cannot authorize access
 to another tenant's scope through Control. This does not isolate mutually untrusted workflow
 authors in one process; use separate Hosts and processes for that threat model.
@@ -96,6 +96,19 @@ verified identity and one permission decision before accessing their provider or
 `submit_control_as_actor` is private and has no credential of its own. Its callers are responsible
 for authentication and any operation-specific authorization before invoking it. Do not add an RPC
 route that calls it directly.
+
+## Public workflow API
+
+`flektor.api.v1.WorkflowService` has its own trait, `WorkflowApiHost`, implemented in
+`hosting/src/embedded_host/control/workflow_api.rs`. It uses mechanism D. A Host serves it only where its
+owner mounts it: `flektor-server` does so with `--workflow-api` or with `workflowApi` in its profile.
+
+| Operation | Scope handling | AuthorizationPort | Effect |
+| --- | --- | --- | --- |
+| `negotiate` | none; it returns only versions and limits | no; a verified identity is enough | read |
+| `start_workflow` | identity-bound | yes: `workflow.start` | write |
+| `get_workflow_status` | identity-bound | yes: `workflow.read` | read |
+| `take_workflow_result` | identity-bound | yes: `workflow.read` | write; it consumes the result |
 
 ## Known limits
 

@@ -337,7 +337,7 @@ mod tests {
     use crate::domain::workflow::Endpoint;
 
     fn document() -> WorkflowDocument {
-        WorkflowDocument::from_test_value(json!({
+        WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [
                 {"id": "start", "operation": "mapping"},
@@ -479,7 +479,7 @@ mod tests {
     #[test]
     fn a_trigger_on_an_event_that_is_not_a_node_event_produces_no_edge() {
         // Arrange
-        let document = WorkflowDocument::from_test_value(json!({
+        let document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [{"id": "start", "operation": "mapping"}]
         }));
@@ -549,12 +549,14 @@ mod tests {
         let projected = GraphProjection::node_for(&node, None, None, false, false);
 
         // Assert
-        let handles: Vec<&str> = projected
-            .handles
-            .iter()
-            .map(|handle| handle.id.as_str())
-            .collect();
-        assert!(handles.contains(&"compensation"));
+
+        assert!(
+            projected
+                .handles
+                .iter()
+                .map(|handle| handle.id.as_str())
+                .any(|x| x == "compensation")
+        );
     }
 
     #[test]
@@ -626,7 +628,7 @@ mod tests {
     #[test]
     fn edges_are_ordered_by_source_target_kind_and_trigger_id() {
         // Arrange
-        let document = WorkflowDocument::from_test_value(json!({
+        let document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["a"]},
             "nodes": [
                 {"id": "a", "operation": "mapping"},

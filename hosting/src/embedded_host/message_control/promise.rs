@@ -420,7 +420,7 @@ mod tests {
     use crate::protocol_impl::flektor_control_v1::PromiseStatus;
     use crate::protocol_impl::flektor_control_v1::settle_promise_request::Outcome;
 
-    fn callback_request(token: &str, key: &str, value: Value) -> pb::SettlePromiseRequest {
+    fn callback_request(token: &str, key: &str, value: &Value) -> pb::SettlePromiseRequest {
         let content_digest = PromiseCallback::digest(&json!({"kind": "resolve", "value": value}))
             .expect("callback digest");
         pb::SettlePromiseRequest {
@@ -642,7 +642,7 @@ mod tests {
             .volatile_cleanup()
             .await
             .expect("in-memory cleanup inventory");
-        let request = callback_request(token.as_str(), "callback-1", json!({"approved": true}));
+        let request = callback_request(token.as_str(), "callback-1", &json!({"approved": true}));
         let control_context = ControlRequestContext {
             authorization: Some(format!("Bearer {bearer}")),
         };
@@ -674,7 +674,7 @@ mod tests {
         host.grant_test_organization(&bearer, "test-org");
         let unknown_token = "c".repeat(PromiseToken::BYTES * 2);
         let value = json!({"private": "callback-payload"});
-        let request = callback_request(&unknown_token, "sensitive-callback-key", value);
+        let request = callback_request(&unknown_token, "sensitive-callback-key", &value);
         let context = ControlRequestContext {
             authorization: Some(format!("Bearer {bearer}")),
         };
@@ -705,7 +705,7 @@ mod tests {
             .expect("embedded ControlService");
         host.grant_test_organization(&bearer, "test-org");
         let token = "e".repeat(PromiseToken::BYTES * 2);
-        let request = callback_request(&token, "callback-without-authority", json!({"ok": true}));
+        let request = callback_request(&token, "callback-without-authority", &json!({"ok": true}));
         let context = ControlRequestContext {
             authorization: Some(format!("Bearer {bearer}")),
         };

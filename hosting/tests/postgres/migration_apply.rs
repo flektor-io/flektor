@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::{
     env,
     net::SocketAddr,
@@ -10,7 +11,6 @@ use std::{
     },
     time::Duration,
 };
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 use tokio::io::copy as IoCopy;
 use tokio::net::lookup_host as NetLookupHost;
 use tokio::task::yield_now as TaskYieldNow;
@@ -44,8 +44,8 @@ use flektor_contracts::ports::{
     ExecutionRetentionStore,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, PostgresVisibilityIndexer,
-    TlsMode, VisibilityOptions,
+    PostgresBase, PostgresModule, PostgresOptions, PostgresStorage, PostgresTls,
+    PostgresVisibilityIndexer, TlsMode, VisibilityOptions,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use serde_json::json;
@@ -61,7 +61,6 @@ use tokio::{
 struct DurableTransitionState {
     revision: i64,
     events: i64,
-    execution_outbox: i64,
     job_outbox: i64,
     control_receipts: i64,
     migration_receipts: i64,
@@ -285,14 +284,6 @@ async fn durable_transition_state(
     .fetch_one(storage.pool())
     .await
     .expect("count execution events");
-    let execution_outbox: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM flektor_execution_outbox WHERE execution_id = $1 AND run_id = $2",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(storage.pool())
-    .await
-    .expect("count execution outbox rows");
     let job_outbox: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM flektor_internal_job_outbox
          WHERE execution_id = $1 AND run_id = $2",
@@ -352,7 +343,6 @@ async fn durable_transition_state(
     DurableTransitionState {
         revision,
         events,
-        execution_outbox,
         job_outbox,
         control_receipts,
         migration_receipts,
@@ -365,7 +355,6 @@ fn assert_single_transition_added(before: &DurableTransitionState, after: &Durab
     assert_eq!(after.revision, before.revision + 1);
     assert_eq!(after.events, before.events + 1);
     assert_eq!(after.job_outbox, before.job_outbox + 1);
-    assert_eq!(after.execution_outbox, before.execution_outbox);
     assert_eq!(after.control_receipts, before.control_receipts);
     assert_eq!(after.migration_receipts, before.migration_receipts);
     assert_eq!(after.visibility_updates, before.visibility_updates + 1);
@@ -392,8 +381,7 @@ async fn normal_transition_failure_boundaries_recover_without_duplicate_durable_
         return;
     }
 
-    let container = Postgres::default()
-        .start()
+    let container = FixturePort::start(Postgres::default(), 5432)
         .await
         .expect("start PostgreSQL for ordinary transition recovery");
     let host = container.get_host().await.expect("PostgreSQL host");
@@ -404,6 +392,11 @@ async fn normal_transition_failure_boundaries_recover_without_duplicate_durable_
     let direct_dsn = format!("postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable");
     let resolver = TestSecretResolver(direct_dsn.clone());
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Standard
+                .modules()
+                .with(PostgresModule::Visibility),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -414,8 +407,8 @@ async fn normal_transition_failure_boundaries_recover_without_duplicate_durable_
     let store = PostgresStorage::connect(options.clone(), &resolver)
         .await
         .expect("connect ordinary transition store");
-    PostgresMigrator::new(store.pool().clone())
-        .migrate()
+    store
+        .migrate_schema()
         .await
         .expect("migrate PostgreSQL schema");
 
@@ -650,6 +643,11 @@ async fn normal_transition_failure_boundaries_recover_without_duplicate_durable_
         proxy.address
     ));
     let proxy_options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Standard
+                .modules()
+                .with(PostgresModule::Visibility),
+        )
         .with_max_connections(1)
         .expect("single-connection acknowledgement-loss pool")
         .with_tls(PostgresTls {
@@ -738,7 +736,9 @@ async fn migration_commit_persists_target_snapshot_journal_and_receipt_together(
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -748,6 +748,11 @@ async fn migration_commit_persists_target_snapshot_journal_and_receipt_together(
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Standard
+                .modules()
+                .with(PostgresModule::Visibility),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -758,8 +763,8 @@ async fn migration_commit_persists_target_snapshot_journal_and_receipt_together(
     let store = PostgresStorage::connect(options.clone(), &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(store.pool().clone())
-        .migrate()
+    store
+        .migrate_schema()
         .await
         .expect("migrate PostgreSQL schema");
     let scope = ProductScope::new("tenant", "migration-apply", "test").expect("scope");

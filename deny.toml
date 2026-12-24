@@ -48,6 +48,8 @@ exceptions = [
 # Remove skips when upstream constraints converge; advisories, licenses, and sources stay enforced.
 multiple-versions = "warn"
 wildcards = "deny"
+# Path dev-dependencies stay without a version, so that packaging does not look for unpublished crates.
+allow-wildcard-paths = true
 highlight = "all"
 deny = []
 skip = [

@@ -15,16 +15,14 @@ use chrono::Utc;
 use flektor_contracts::ports::{EgressAuthorizer, EgressRequest};
 use flektor_contracts::tls::initialize_tls_provider as FlektorInitializeTlsProvider;
 use flektor_messaging::{
-    ACK_CAPABILITY, AckConfig, AckMode, AckReport, AckStrength, CONSUME_CAPABILITY, ConsumeReceipt,
-    ConsumeWindowConfig, ConsumedMessage, PUBLISH_BATCH_CAPABILITY, PUBLISH_CAPABILITY,
-    PublishBatchConfig, PublishBatchMessage, PublishConfig, PublishPartitioner,
+    AckConfig, AckMode, AckReport, AckStrength, ConsumeReceipt, ConsumeWindowConfig,
+    ConsumedMessage, PublishPartitioner,
 };
 use flektor_plugin_sdk::{
-    CAPABILITY_PROVIDER_CONTRACT_VERSION, CAPABILITY_PROVIDER_PROTOCOL, CapabilityDescriptor,
-    CapabilityInvocationRequest, CapabilityInvoker, CapabilityInvokerProvider, CapabilityProvider,
-    CapabilityProviderCatalog, CapabilityProviderIdentity, ConnectorError, ConnectorErrorKind,
-    OperatorError, PayloadRef, SecretHandle, SecretHandleResolver, StreamingArtifactStore,
-    sign_aws_sigv4,
+    CapabilityDescriptor, CapabilityInvocationRequest, CapabilityInvoker,
+    CapabilityInvokerProvider, CapabilityProvider, CapabilityProviderCatalog, ConnectorError,
+    ConnectorErrorKind, OperatorError, PayloadRef, SecretHandle, SecretHandleResolver,
+    StreamingArtifactStore, sign_aws_sigv4,
 };
 use quick_xml::de::from_str;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
@@ -34,6 +32,10 @@ use tokio::sync::Mutex;
 use url::Url;
 use zeroize::Zeroize;
 
+use crate::broker::{
+    MessagingBroker, PublishBatchRequest, PublishRequest, batch_failure, capability_catalog,
+    is_messaging_capability, valid_application_header_name,
+};
 use crate::claim_check::{
     AwsExtendedSizeAttribute, ClaimCheckConfig, ClaimCheckFormat, MAX_CLAIM_CHECK_BYTES,
     aws_extended_size_attribute, claim_check_publish_after_upload, claim_check_too_large_error,
@@ -44,7 +46,6 @@ use crate::claim_check::{
 };
 use crate::payload::{PayloadError, payload_ref_from_bytes, read_payload};
 
-const PROVIDER_ID: &str = "flektor-provider-messaging";
 const MAX_BINDINGS: usize = 128;
 const MAX_QUEUES: usize = 256;
 const MAX_MESSAGE_BYTES: usize = 1024 * 1024;
@@ -207,46 +208,6 @@ struct SqsLease {
     receipt: ConsumeReceipt,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct SqsPublishRequest {
-    resource: String,
-    destination: String,
-    #[serde(default)]
-    key: Option<String>,
-    #[serde(default)]
-    headers: BTreeMap<String, String>,
-    #[serde(default)]
-    partitioner: PublishPartitioner,
-    #[serde(default)]
-    partition: Option<i32>,
-    payload: PayloadRef,
-    effect_key: String,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct SqsBatchRequest {
-    resource: String,
-    messages: Vec<SqsBatchMessage>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-struct SqsBatchMessage {
-    destination: String,
-    #[serde(default)]
-    key: Option<String>,
-    #[serde(default)]
-    headers: BTreeMap<String, String>,
-    #[serde(default)]
-    partitioner: PublishPartitioner,
-    #[serde(default)]
-    partition: Option<i32>,
-    payload: PayloadRef,
-    effect_key: String,
-}
-
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct MessageEnvelope {
@@ -386,7 +347,7 @@ impl SqsMessagingProvider {
         artifacts: Option<Arc<dyn StreamingArtifactStore>>,
     ) -> Result<Self, OperatorError> {
         let settings = SqsMessagingSettings::from_value(settings)?;
-        let catalog = Self::capability_catalog().map_err(|_| SqsError::configuration())?;
+        let catalog = capability_catalog().map_err(|_| SqsError::configuration())?;
         Ok(Self {
             settings,
             secrets,
@@ -498,8 +459,257 @@ impl SqsMessagingProvider {
         Ok((payload, headers, true))
     }
 
+    async fn envelope_body(
+        &self,
+        payload: &PayloadRef,
+        headers: &BTreeMap<String, String>,
+        key: Option<&str>,
+        effect_key: &str,
+        max_bytes: usize,
+    ) -> Result<String, OperatorError> {
+        let payload = read_payload(payload, max_bytes, self.artifacts.as_ref())
+            .await
+            .map_err(SqsError::payload)?;
+        self.encode_message_envelope(payload, headers, key, effect_key)
+    }
+
+    fn encode_message_envelope(
+        &self,
+        payload: Vec<u8>,
+        headers: &BTreeMap<String, String>,
+        key: Option<&str>,
+        effect_key: &str,
+    ) -> Result<String, OperatorError> {
+        let envelope = MessageEnvelope {
+            encoding: "base64".into(),
+            payload_base64: BASE64.encode(payload),
+            headers: headers.clone(),
+            effect_key: effect_key.to_owned(),
+            key: key.map(str::to_owned),
+        };
+        let body = serde_json::to_string(&envelope).map_err(|_| SqsError::invalid_request())?;
+        if body.len() > MAX_MESSAGE_BYTES {
+            return Err(SqsError::payload_too_large());
+        }
+        Ok(body)
+    }
+
+    async fn claim_check_body(
+        &self,
+        config: &ClaimCheckConfig,
+        destination: &str,
+        payload: &PayloadRef,
+        headers: &BTreeMap<String, String>,
+        key: Option<&str>,
+        effect_key: &str,
+    ) -> Result<(String, Vec<SqsOutgoingMessageAttribute>, bool), OperatorError> {
+        let payload = read_payload(payload, MAX_CLAIM_CHECK_BYTES, self.artifacts.as_ref())
+            .await
+            .map_err(SqsError::payload)?;
+        if payload.len() <= config.threshold_bytes {
+            return Ok((
+                self.encode_message_envelope(payload, headers, key, effect_key)?,
+                Vec::new(),
+                false,
+            ));
+        }
+        if config.format == ClaimCheckFormat::AwsExtendedClient && str_from_utf8(&payload).is_err()
+        {
+            return Err(SqsError::invalid_request());
+        }
+        let metadata = serde_json::to_string(&ClaimCheckMetadata {
+            headers: headers.clone(),
+            effect_key: effect_key.to_owned(),
+            key: key.map(str::to_owned),
+        })
+        .map_err(|_| SqsError::invalid_request())?;
+        if metadata.len() > MAX_SQS_ATTRIBUTE_VALUE_BYTES {
+            return Err(SqsError::invalid_request());
+        }
+        let reference = upload_payload(
+            config,
+            destination,
+            payload,
+            self.secrets.as_ref(),
+            &self.egress,
+        )
+        .await?;
+        let mut attributes = vec![SqsOutgoingMessageAttribute {
+            name: "FlektorMessageMetadata".into(),
+            data_type: "String".into(),
+            value: metadata,
+        }];
+        let body = match config.format {
+            ClaimCheckFormat::Flektor => {
+                attributes.push(SqsOutgoingMessageAttribute {
+                    name: "flektor-claim-check".into(),
+                    data_type: "String".into(),
+                    value: "v1".into(),
+                });
+                encode_flektor(&reference).map_err(|_| SqsError::invalid_request())?
+            }
+            ClaimCheckFormat::AwsExtendedClient => {
+                let AwsExtendedSizeAttribute {
+                    name,
+                    data_type,
+                    value,
+                } = aws_extended_size_attribute(reference.size_bytes);
+                attributes.push(SqsOutgoingMessageAttribute {
+                    name: name.into(),
+                    data_type: data_type.into(),
+                    value,
+                });
+                encode_aws_extended_client_pointer(&reference.bucket, &reference.key)
+                    .map_err(|_| SqsError::invalid_request())?
+            }
+        };
+        let body = String::from_utf8(body).map_err(|_| SqsError::invalid_request())?;
+        if attributes.len() > MAX_SQS_MESSAGE_ATTRIBUTES || body.len() > MAX_MESSAGE_BYTES {
+            return Err(SqsError::payload_too_large());
+        }
+        Ok((body, attributes, true))
+    }
+
+    /// Makes a received message visible to other consumers at once.
+    async fn release(
+        &self,
+        queue_url: &str,
+        receipt_handle: String,
+        resource: &str,
+    ) -> Result<(), OperatorError> {
+        let fields = [
+            ("Action".into(), "ChangeMessageVisibility".into()),
+            ("Version".into(), "2012-11-05".into()),
+            ("ReceiptHandle".into(), receipt_handle),
+            ("VisibilityTimeout".into(), "0".into()),
+        ];
+        self.perform(queue_url, &fields, resource).await?;
+        Ok(())
+    }
+
+    async fn perform(
+        &self,
+        queue_url: &str,
+        fields: &[(String, String)],
+        resource: &str,
+    ) -> Result<String, OperatorError> {
+        let url = Url::parse(queue_url).map_err(|_| SqsError::configuration())?;
+        let egress = self
+            .egress
+            .snapshot_for_invocation()
+            .unwrap_or_else(|| Arc::clone(&self.egress));
+        let authorized = egress
+            .authorize(EgressRequest::new(url.clone(), "POST"))
+            .await
+            .map_err(|_| SqsError::egress())?;
+        let host = url.host_str().ok_or_else(SqsError::configuration)?;
+        let port = url
+            .port_or_known_default()
+            .ok_or_else(SqsError::configuration)?;
+        let addresses = authorized
+            .addresses()
+            .iter()
+            .map(|address| SocketAddr::new(*address, port))
+            .collect::<Vec<_>>();
+        if addresses.is_empty() {
+            return Err(SqsError::egress());
+        }
+        let body = form_body(fields);
+        let binding = self
+            .settings
+            .bindings
+            .get(resource)
+            .ok_or_else(SqsError::configuration)?;
+        let mut access_key =
+            resolve_secret_string(&binding.access_key_id_handle, self.secrets.as_ref())?;
+        let mut secret_key =
+            resolve_secret_string(&binding.secret_access_key_handle, self.secrets.as_ref())?;
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            CONTENT_TYPE,
+            HeaderValue::from_static("application/x-www-form-urlencoded; charset=utf-8"),
+        );
+        let host_header = match url.port() {
+            Some(port) => format!("{host}:{port}"),
+            None => host.to_owned(),
+        };
+        let date = Utc::now().format("%Y%m%dT%H%M%SZ").to_string();
+        let signature = sign_aws_sigv4(
+            "POST",
+            &host_header,
+            url.path(),
+            "",
+            &binding.region,
+            "sqs",
+            &access_key,
+            &secret_key,
+            body.as_bytes(),
+            &date,
+        );
+        access_key.zeroize();
+        secret_key.zeroize();
+        let signature = signature.map_err(|_| SqsError::auth())?;
+        headers.insert(
+            "host",
+            HeaderValue::from_str(&host_header).map_err(|_| SqsError::auth())?,
+        );
+        headers.insert(
+            "x-amz-date",
+            HeaderValue::from_str(&signature.amz_date).map_err(|_| SqsError::auth())?,
+        );
+        headers.insert(
+            "x-amz-content-sha256",
+            HeaderValue::from_str(&signature.payload_hash).map_err(|_| SqsError::auth())?,
+        );
+        headers.insert(
+            AUTHORIZATION,
+            HeaderValue::from_str(&signature.authorization).map_err(|_| SqsError::auth())?,
+        );
+        FlektorInitializeTlsProvider().map_err(|_| SqsError::connect())?;
+        let client = reqwest::Client::builder()
+            .resolve_to_addrs(host, &addresses)
+            .redirect(RedirectPolicy::none())
+            .timeout(Duration::from_millis(binding.timeout_ms))
+            .build()
+            .map_err(|_| SqsError::connect())?;
+        let mut response = client
+            .post(url)
+            .headers(headers)
+            .body(body)
+            .send()
+            .await
+            .map_err(|_| SqsError::connect())?;
+        let status = response.status();
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|_| SqsError::connect())? {
+            if bytes.len().saturating_add(chunk.len()) > MAX_MESSAGE_BYTES {
+                return Err(SqsError::response());
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        if !status.is_success() {
+            return Err(match status.as_u16() {
+                401 | 403 => SqsError::auth(),
+                404 => SqsError::destination_not_found(),
+                429 => SqsError::backpressure(),
+                _ => SqsError::connect(),
+            });
+        }
+        String::from_utf8(bytes).map_err(|_| SqsError::response())
+    }
+}
+
+impl MessagingBroker for SqsMessagingProvider {
+    fn broker_catalog(&self) -> &CapabilityProviderCatalog {
+        &self.catalog
+    }
+
+    fn configuration_error() -> OperatorError {
+        SqsError::configuration()
+    }
+
     async fn publish(&self, value: Value) -> Result<Value, OperatorError> {
-        let request: SqsPublishRequest =
+        let request: PublishRequest =
             serde_json::from_value(value).map_err(|_| SqsError::invalid_request())?;
         validate_publish(
             &request.resource,
@@ -508,16 +718,7 @@ impl SqsMessagingProvider {
             request.partition,
             &request.effect_key,
         )?;
-        PublishConfig {
-            resource: request.resource.clone(),
-            destination: request.destination.clone(),
-            key: request.key.clone(),
-            headers: request.headers.clone(),
-            partitioner: request.partitioner,
-            partition: request.partition,
-            payload: request.payload.clone(),
-        }
-        .validate()?;
+        request.validate_contract()?;
         let binding = self
             .settings
             .bindings
@@ -592,29 +793,14 @@ impl SqsMessagingProvider {
     }
 
     async fn publish_batch(&self, value: Value) -> Result<Value, OperatorError> {
-        let request: SqsBatchRequest =
+        let request: PublishBatchRequest =
             serde_json::from_value(value).map_err(|_| SqsError::invalid_request())?;
         let binding = self
             .settings
             .bindings
             .get(&request.resource)
             .ok_or_else(SqsError::destination_not_found)?;
-        let validation = PublishBatchConfig {
-            resource: request.resource.clone(),
-            messages: request
-                .messages
-                .iter()
-                .map(|message| PublishBatchMessage {
-                    destination: message.destination.clone(),
-                    key: message.key.clone(),
-                    headers: message.headers.clone(),
-                    partitioner: message.partitioner,
-                    partition: message.partition,
-                    payload: message.payload.clone(),
-                })
-                .collect(),
-        };
-        validation.validate()?;
+        request.validate_contract()?;
         let mut results = vec![Value::Null; request.messages.len()];
         let mut claim_checked_by_index = vec![false; request.messages.len()];
         let mut queued = BTreeMap::<
@@ -899,13 +1085,7 @@ impl SqsMessagingProvider {
                 .map(|claim_check| claim_check.max_resolved_bytes)
                 .unwrap_or(binding.max_bytes);
             if payload_bytes.len() > resolved_limit {
-                let change_visibility = vec![
-                    ("Action".into(), "ChangeMessageVisibility".into()),
-                    ("Version".into(), "2012-11-05".into()),
-                    ("ReceiptHandle".into(), message.receipt_handle),
-                    ("VisibilityTimeout".into(), "0".into()),
-                ];
-                self.perform(queue_url, &change_visibility, &resource)
+                self.release(queue_url, message.receipt_handle, &resource)
                     .await?;
                 if consumed.is_empty() {
                     return Err(if claim_checked {
@@ -918,13 +1098,7 @@ impl SqsMessagingProvider {
             }
             let next = consumed_bytes.saturating_add(payload_bytes.len());
             if next > config.max_bytes {
-                let change_visibility = vec![
-                    ("Action".into(), "ChangeMessageVisibility".into()),
-                    ("Version".into(), "2012-11-05".into()),
-                    ("ReceiptHandle".into(), message.receipt_handle),
-                    ("VisibilityTimeout".into(), "0".into()),
-                ];
-                self.perform(queue_url, &change_visibility, &resource)
+                self.release(queue_url, message.receipt_handle, &resource)
                     .await?;
                 if consumed.is_empty() {
                     return Err(SqsError::payload_too_large());
@@ -1045,261 +1219,6 @@ impl SqsMessagingProvider {
         })
         .map_err(|_| SqsError::response())
     }
-
-    async fn envelope_body(
-        &self,
-        payload: &PayloadRef,
-        headers: &BTreeMap<String, String>,
-        key: Option<&str>,
-        effect_key: &str,
-        max_bytes: usize,
-    ) -> Result<String, OperatorError> {
-        let payload = read_payload(payload, max_bytes, self.artifacts.as_ref())
-            .await
-            .map_err(SqsError::payload)?;
-        self.encode_message_envelope(payload, headers, key, effect_key)
-    }
-
-    fn encode_message_envelope(
-        &self,
-        payload: Vec<u8>,
-        headers: &BTreeMap<String, String>,
-        key: Option<&str>,
-        effect_key: &str,
-    ) -> Result<String, OperatorError> {
-        let envelope = MessageEnvelope {
-            encoding: "base64".into(),
-            payload_base64: BASE64.encode(payload),
-            headers: headers.clone(),
-            effect_key: effect_key.to_owned(),
-            key: key.map(str::to_owned),
-        };
-        let body = serde_json::to_string(&envelope).map_err(|_| SqsError::invalid_request())?;
-        if body.len() > MAX_MESSAGE_BYTES {
-            return Err(SqsError::payload_too_large());
-        }
-        Ok(body)
-    }
-
-    async fn claim_check_body(
-        &self,
-        config: &ClaimCheckConfig,
-        destination: &str,
-        payload: &PayloadRef,
-        headers: &BTreeMap<String, String>,
-        key: Option<&str>,
-        effect_key: &str,
-    ) -> Result<(String, Vec<SqsOutgoingMessageAttribute>, bool), OperatorError> {
-        let payload = read_payload(payload, MAX_CLAIM_CHECK_BYTES, self.artifacts.as_ref())
-            .await
-            .map_err(SqsError::payload)?;
-        if payload.len() <= config.threshold_bytes {
-            return Ok((
-                self.encode_message_envelope(payload, headers, key, effect_key)?,
-                Vec::new(),
-                false,
-            ));
-        }
-        if config.format == ClaimCheckFormat::AwsExtendedClient && str_from_utf8(&payload).is_err()
-        {
-            return Err(SqsError::invalid_request());
-        }
-        let metadata = serde_json::to_string(&ClaimCheckMetadata {
-            headers: headers.clone(),
-            effect_key: effect_key.to_owned(),
-            key: key.map(str::to_owned),
-        })
-        .map_err(|_| SqsError::invalid_request())?;
-        if metadata.len() > MAX_SQS_ATTRIBUTE_VALUE_BYTES {
-            return Err(SqsError::invalid_request());
-        }
-        let reference = upload_payload(
-            config,
-            destination,
-            payload,
-            self.secrets.as_ref(),
-            &self.egress,
-        )
-        .await?;
-        let mut attributes = vec![SqsOutgoingMessageAttribute {
-            name: "FlektorMessageMetadata".into(),
-            data_type: "String".into(),
-            value: metadata,
-        }];
-        let body = match config.format {
-            ClaimCheckFormat::Flektor => {
-                attributes.push(SqsOutgoingMessageAttribute {
-                    name: "flektor-claim-check".into(),
-                    data_type: "String".into(),
-                    value: "v1".into(),
-                });
-                encode_flektor(&reference).map_err(|_| SqsError::invalid_request())?
-            }
-            ClaimCheckFormat::AwsExtendedClient => {
-                let AwsExtendedSizeAttribute {
-                    name,
-                    data_type,
-                    value,
-                } = aws_extended_size_attribute(reference.size_bytes);
-                attributes.push(SqsOutgoingMessageAttribute {
-                    name: name.into(),
-                    data_type: data_type.into(),
-                    value,
-                });
-                encode_aws_extended_client_pointer(&reference.bucket, &reference.key)
-                    .map_err(|_| SqsError::invalid_request())?
-            }
-        };
-        let body = String::from_utf8(body).map_err(|_| SqsError::invalid_request())?;
-        if attributes.len() > MAX_SQS_MESSAGE_ATTRIBUTES || body.len() > MAX_MESSAGE_BYTES {
-            return Err(SqsError::payload_too_large());
-        }
-        Ok((body, attributes, true))
-    }
-
-    async fn perform(
-        &self,
-        queue_url: &str,
-        fields: &[(String, String)],
-        resource: &str,
-    ) -> Result<String, OperatorError> {
-        let url = Url::parse(queue_url).map_err(|_| SqsError::configuration())?;
-        let egress = self
-            .egress
-            .snapshot_for_invocation()
-            .unwrap_or_else(|| Arc::clone(&self.egress));
-        let authorized = egress
-            .authorize(EgressRequest::new(url.clone(), "POST"))
-            .await
-            .map_err(|_| SqsError::egress())?;
-        let host = url.host_str().ok_or_else(SqsError::configuration)?;
-        let port = url
-            .port_or_known_default()
-            .ok_or_else(SqsError::configuration)?;
-        let addresses = authorized
-            .addresses()
-            .iter()
-            .map(|address| SocketAddr::new(*address, port))
-            .collect::<Vec<_>>();
-        if addresses.is_empty() {
-            return Err(SqsError::egress());
-        }
-        let body = form_body(fields);
-        let binding = self
-            .settings
-            .bindings
-            .get(resource)
-            .ok_or_else(SqsError::configuration)?;
-        let mut access_key =
-            resolve_secret_string(&binding.access_key_id_handle, self.secrets.as_ref())?;
-        let mut secret_key =
-            resolve_secret_string(&binding.secret_access_key_handle, self.secrets.as_ref())?;
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            CONTENT_TYPE,
-            HeaderValue::from_static("application/x-www-form-urlencoded; charset=utf-8"),
-        );
-        let host_header = match url.port() {
-            Some(port) => format!("{host}:{port}"),
-            None => host.to_owned(),
-        };
-        let date = Utc::now().format("%Y%m%dT%H%M%SZ").to_string();
-        let signature = sign_aws_sigv4(
-            "POST",
-            &host_header,
-            url.path(),
-            "",
-            &binding.region,
-            "sqs",
-            &access_key,
-            &secret_key,
-            body.as_bytes(),
-            &date,
-        );
-        access_key.zeroize();
-        secret_key.zeroize();
-        let signature = signature.map_err(|_| SqsError::auth())?;
-        headers.insert(
-            "host",
-            HeaderValue::from_str(&host_header).map_err(|_| SqsError::auth())?,
-        );
-        headers.insert(
-            "x-amz-date",
-            HeaderValue::from_str(&signature.amz_date).map_err(|_| SqsError::auth())?,
-        );
-        headers.insert(
-            "x-amz-content-sha256",
-            HeaderValue::from_str(&signature.payload_hash).map_err(|_| SqsError::auth())?,
-        );
-        headers.insert(
-            AUTHORIZATION,
-            HeaderValue::from_str(&signature.authorization).map_err(|_| SqsError::auth())?,
-        );
-        FlektorInitializeTlsProvider().map_err(|_| SqsError::connect())?;
-        let client = reqwest::Client::builder()
-            .resolve_to_addrs(host, &addresses)
-            .redirect(RedirectPolicy::none())
-            .timeout(Duration::from_millis(binding.timeout_ms))
-            .build()
-            .map_err(|_| SqsError::connect())?;
-        let mut response = client
-            .post(url)
-            .headers(headers)
-            .body(body)
-            .send()
-            .await
-            .map_err(|_| SqsError::connect())?;
-        let status = response.status();
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| SqsError::connect())? {
-            if bytes.len().saturating_add(chunk.len()) > MAX_MESSAGE_BYTES {
-                return Err(SqsError::response());
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        if !status.is_success() {
-            return Err(match status.as_u16() {
-                401 | 403 => SqsError::auth(),
-                404 => SqsError::destination_not_found(),
-                429 => SqsError::backpressure(),
-                _ => SqsError::connect(),
-            });
-        }
-        String::from_utf8(bytes).map_err(|_| SqsError::response())
-    }
-
-    fn capability_catalog() -> Result<CapabilityProviderCatalog, ConnectorError> {
-        #[derive(Deserialize)]
-        struct DescriptorFile {
-            capabilities: Vec<CapabilityDescriptor>,
-        }
-        let file: DescriptorFile = serde_json::from_str(include_str!(
-            "../../../../contracts/1.0.0/capability-descriptors.json"
-        ))
-        .map_err(|error| ConnectorError::InvalidManifest(error.to_string()))?;
-        let capabilities = file
-            .capabilities
-            .into_iter()
-            .filter(|descriptor| {
-                matches!(
-                    descriptor.name.as_str(),
-                    PUBLISH_CAPABILITY
-                        | PUBLISH_BATCH_CAPABILITY
-                        | CONSUME_CAPABILITY
-                        | ACK_CAPABILITY
-                )
-            })
-            .collect();
-        Ok(CapabilityProviderCatalog {
-            protocol: CAPABILITY_PROVIDER_PROTOCOL.into(),
-            contract_version: CAPABILITY_PROVIDER_CONTRACT_VERSION.into(),
-            provider: CapabilityProviderIdentity {
-                id: PROVIDER_ID.into(),
-                version: env!("CARGO_PKG_VERSION").into(),
-            },
-            capabilities,
-        })
-    }
 }
 
 #[async_trait]
@@ -1309,53 +1228,18 @@ impl CapabilityProvider for SqsMessagingProvider {
     }
 
     async fn invoke(&self, request: CapabilityInvocationRequest) -> Result<Value, OperatorError> {
-        let expected = match request.capability.as_str() {
-            PUBLISH_CAPABILITY => "publish",
-            PUBLISH_BATCH_CAPABILITY => "publish_batch",
-            CONSUME_CAPABILITY => "consume",
-            ACK_CAPABILITY => "ack",
-            _ => return Err(OperatorError::capability_missing(request.capability)),
-        };
-        let descriptor = self
-            .catalog
-            .capability(&request.capability)
-            .ok_or_else(SqsError::configuration)?;
-        if request.operation != expected
-            || request.descriptor_digest != descriptor.digest
-            || request.request_schema_digest != descriptor.request_schema_digest
-            || request.response_schema_digest != descriptor.response_schema_digest
-        {
-            return Err(OperatorError::capability_schema_incompatible(
-                &request.capability,
-            ));
-        }
-        match request.capability.as_str() {
-            PUBLISH_CAPABILITY => self.publish(request.input).await,
-            PUBLISH_BATCH_CAPABILITY => self.publish_batch(request.input).await,
-            CONSUME_CAPABILITY => self.consume(request.input).await,
-            ACK_CAPABILITY => self.acknowledge(request.input).await,
-            _ => Err(OperatorError::capability_missing(request.capability)),
-        }
+        self.dispatch_request(request).await
     }
 }
 
 #[async_trait]
 impl CapabilityInvoker for SqsMessagingProvider {
     async fn invoke(&self, capability: &str, input: Value) -> Result<Value, OperatorError> {
-        match capability {
-            PUBLISH_CAPABILITY => self.publish(input).await,
-            PUBLISH_BATCH_CAPABILITY => self.publish_batch(input).await,
-            CONSUME_CAPABILITY => self.consume(input).await,
-            ACK_CAPABILITY => self.acknowledge(input).await,
-            _ => Err(OperatorError::capability_missing(capability)),
-        }
+        self.dispatch(capability, input).await
     }
 
     fn has_capability(&self, capability: &str) -> bool {
-        matches!(
-            capability,
-            PUBLISH_CAPABILITY | PUBLISH_BATCH_CAPABILITY | CONSUME_CAPABILITY | ACK_CAPABILITY
-        )
+        is_messaging_capability(capability)
     }
 
     fn capability_descriptor(&self, capability: &str) -> Option<&CapabilityDescriptor> {
@@ -1449,36 +1333,6 @@ fn sanitize_application_headers(headers: BTreeMap<String, String>) -> BTreeMap<S
         output.insert(name, value);
     }
     output
-}
-
-fn valid_application_header_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 64
-        && !name.to_ascii_lowercase().starts_with("flektor-")
-        && name.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || matches!(
-                    byte,
-                    b'!' | b'#'
-                        | b'$'
-                        | b'%'
-                        | b'&'
-                        | b'\''
-                        | b'*'
-                        | b'+'
-                        | b'-'
-                        | b'.'
-                        | b'^'
-                        | b'_'
-                        | b'`'
-                        | b'|'
-                        | b'~'
-                )
-        })
-}
-
-fn batch_failure(index: usize, effect_key: &str, error: &OperatorError) -> Value {
-    json!({"index": index, "effectKey": effect_key, "error": {"code": error.code, "message": error.message, "kind": error.kind}})
 }
 
 fn resolve_secret(

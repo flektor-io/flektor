@@ -62,7 +62,10 @@ with the field path. `security` accepts only `{}`; `observability` supports `spa
 `FLEKTOR_WORKER_CONCURRENCY` environment value applies only when `worker.concurrency` is omitted.
 
 `HostOptions.durability` selects `stateless` (the default) or `postgres` for a local Host. PostgreSQL
-is Flektor 1.0's only durable backend. Run `flektorctl storage migrate postgres` before startup; the
+is Flektor 0.1.0's only durable backend. The optional `base` (`standard` or `minimal`) and `modules`
+fields select [schema modules](../../hosting/postgres.md#schema-modules). The `schedules` module enables
+`app.workflows.schedules`. The `promises` module enables durable awakeables and `app.events.promises`,
+and also needs `promiseEscrowKey`. Run `flektorctl storage migrate postgres` before startup; the
 Rust bridge verifies schema version and checksums without applying migrations. PostgreSQL
 connections use a `SecretRef`; the native Host resolves `env:NAME` from the environment and
 `file:NAME` under `FLEKTOR_SECRETS_DIR`, or accepts a configured Rust secret resolver. TypeScript
@@ -91,7 +94,7 @@ The loopback helper blocks private networks by default. A local development fixt
 `allowPrivateNetworks: true` only with explicit `egressOrigins`.
 
 The SDK requires Node.js 22.13+ or Bun 1.4+. PR CI checks Node.js 22.13.0 and 26.14.0, and Bun
-1.4.5. `Flektor.create` uses the packaged local engine; `Flektor.connect` attaches to a
+1.4.5 and 1.5.0. `Flektor.create` uses the packaged local engine; `Flektor.connect` attaches to a
 remote engine. Durable workflow semantics, persistence, scheduling, retries, replay, fencing, and
 activation remain in Rust. The SDK authors JSON and YAML, uses the authenticated engine protocol,
 and can host workers or plugin services; it does not implement a separate durable runtime.
@@ -578,6 +581,7 @@ To regenerate internal artifacts after changing the Rust core:
 ```sh
 cd sdk/typescript
 bun run generate:wasm
+bun run generate:wasm-kernel
 bun run build
 npm pack ./packages/sdk
 ```

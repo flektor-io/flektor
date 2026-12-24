@@ -126,8 +126,8 @@ impl PythonProviderProfile {
                 let mut module_limits = ceiling.clone();
                 module_limits.max_cached_modules = 1;
                 module_limits.max_wasm_stack = limits.max_wasm_stack;
-                let cache =
-                    ModuleCache::new(&module_limits).map_err(Self::wasm_configuration_error)?;
+                let cache = ModuleCache::new(&module_limits)
+                    .map_err(|error| Self::wasm_configuration_error(&error))?;
                 let pool = WasmInstancePool::new(Arc::clone(&cache), module_limits);
                 let cached_bytes: Arc<[u8]> = Arc::from(module_bytes);
                 modules.insert(
@@ -142,7 +142,7 @@ impl PythonProviderProfile {
             };
             cache
                 .validate_abi(&cached_bytes, &registration.export, limits.max_memory_bytes)
-                .map_err(Self::wasm_configuration_error)?;
+                .map_err(|error| Self::wasm_configuration_error(&error))?;
             if registry.functions.keys().any(|(scope, id)| {
                 scope == &registration.scope_key && id == &registration.function_id
             }) {
@@ -222,7 +222,7 @@ impl PythonProviderProfile {
         )
     }
 
-    fn wasm_configuration_error(error: WasmError) -> OperatorError {
+    fn wasm_configuration_error(error: &WasmError) -> OperatorError {
         OperatorError::new("PYTHON_WASM_ABI_INVALID", error.to_string())
     }
 }
@@ -342,7 +342,7 @@ mod tests {
             fs::write(self.0.join(name), bytes).expect("module fixture");
         }
 
-        fn profile(&self, module_digest: String) -> Value {
+        fn profile(&self, module_digest: &str) -> Value {
             json!({
                 "contractVersion": "1.0.0",
                 "abiVersion": "flektor.python.abi/v1",
@@ -370,7 +370,7 @@ mod tests {
         let directory = ModuleDirectory::new();
         directory.write("identity.wasm", IDENTITY_ABI_MODULE);
         let digest = format!("sha256:{}", sha256_hex(IDENTITY_ABI_MODULE));
-        let profile = serde_json::from_value::<PythonProviderProfile>(directory.profile(digest))
+        let profile = serde_json::from_value::<PythonProviderProfile>(directory.profile(&digest))
             .expect("profile shape");
 
         // Act
@@ -399,7 +399,7 @@ mod tests {
         let digest = format!("sha256:{}", sha256_hex(IDENTITY_ABI_MODULE));
 
         // Act
-        let package = PythonProvider::configured_package(directory.profile(digest))
+        let package = PythonProvider::configured_package(directory.profile(&digest))
             .expect("configured provider package");
         let descriptor = &package.operators()[0].descriptor;
 
@@ -420,7 +420,7 @@ mod tests {
         let directory = ModuleDirectory::new();
         directory.write("identity.wasm", IDENTITY_ABI_MODULE);
         let profile = serde_json::from_value::<PythonProviderProfile>(
-            directory.profile(format!("sha256:{}", "0".repeat(64))),
+            directory.profile(&format!("sha256:{}", "0".repeat(64))),
         )
         .expect("profile shape");
 
@@ -438,7 +438,7 @@ mod tests {
     fn missing_module_fails_during_host_preflight() {
         // Arrange
         let directory = ModuleDirectory::new();
-        let mut profile = directory.profile(format!("sha256:{}", "0".repeat(64)));
+        let mut profile = directory.profile(&format!("sha256:{}", "0".repeat(64)));
         profile["functions"][0]["modulePath"] = json!("missing.wasm");
         let profile =
             serde_json::from_value::<PythonProviderProfile>(profile).expect("profile shape");
@@ -498,7 +498,7 @@ mod tests {
         let directory = ModuleDirectory::new();
         directory.write("identity.wasm", IDENTITY_ABI_MODULE);
         let digest = format!("sha256:{}", sha256_hex(IDENTITY_ABI_MODULE));
-        let base = directory.profile(digest);
+        let base = directory.profile(&digest);
         let mut traversal = base.clone();
         traversal["functions"][0]["modulePath"] = json!("../identity.wasm");
         let mut import = base.clone();
@@ -507,19 +507,20 @@ mod tests {
         too_much_fuel["functions"][0]["limits"]["fuelPerExecution"] = json!(u64::MAX);
 
         // Act
-        let results = [traversal, import, too_much_fuel]
-            .into_iter()
-            .map(|value| {
-                serde_json::from_value::<PythonProviderProfile>(value)
-                    .expect("profile shape")
-                    .build()
-            })
-            .collect::<Vec<_>>();
 
         // Assert
-        assert!(results.into_iter().all(|result| {
-            result.is_err_and(|error| error.code == "PYTHON_FUNCTION_REGISTRY_INVALID")
-        }));
+        assert!(
+            [traversal, import, too_much_fuel]
+                .into_iter()
+                .map(|value| {
+                    serde_json::from_value::<PythonProviderProfile>(value)
+                        .expect("profile shape")
+                        .build()
+                })
+                .all(|result| {
+                    result.is_err_and(|error| error.code == "PYTHON_FUNCTION_REGISTRY_INVALID")
+                })
+        );
     }
 
     #[test]
@@ -528,7 +529,7 @@ mod tests {
         let directory = ModuleDirectory::new();
         directory.write("identity.wasm", IDENTITY_ABI_MODULE);
         let digest = format!("sha256:{}", sha256_hex(IDENTITY_ABI_MODULE));
-        let mut profile = directory.profile(digest);
+        let mut profile = directory.profile(&digest);
         profile["maxCachedModules"] = json!(1);
         let mut second = profile["functions"][0].clone();
         second["functionId"] = json!("identity-with-smaller-stack");

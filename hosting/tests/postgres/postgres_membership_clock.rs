@@ -1,7 +1,7 @@
+use flektor_hosting_testkit::FixturePort;
 use std::collections::BTreeSet;
 use std::env::var as EnvVar;
 use std::sync::Arc;
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 use chrono::{DateTime, Duration, Utc};
 use flektor_contracts::domain::context::{Clock, NodeContext};
@@ -11,7 +11,8 @@ use flektor_contracts::ports::{
     MAX_ENGINE_LIST_LIMIT,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresMembership, PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    PostgresBase, PostgresMembership, PostgresModule, PostgresOptions, PostgresStorage,
+    PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use testcontainers_modules::postgres::Postgres;
@@ -52,7 +53,9 @@ async fn membership_expiry_uses_postgres_time_and_stale_rejoin_allocates_a_new_e
     }
 
     // Arrange
-    let postgres = Postgres::default().start().await.expect("start PostgreSQL");
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let postgres_host = postgres.get_host().await.expect("PostgreSQL host");
     let postgres_port = postgres
         .get_host_port_ipv4(5432)
@@ -62,6 +65,11 @@ async fn membership_expiry_uses_postgres_time_and_stale_rejoin_allocates_a_new_e
         "postgres://postgres:postgres@{postgres_host}:{postgres_port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Cluster),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -72,8 +80,8 @@ async fn membership_expiry_uses_postgres_time_and_stale_rejoin_allocates_a_new_e
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     let membership = PostgresMembership::new(storage.clone(), EngineMembershipConfig::default())

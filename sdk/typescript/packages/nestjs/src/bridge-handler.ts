@@ -107,7 +107,11 @@ export class FlektorPortBridgeHandler implements PortBridgeServerHandler {
     return this.options.lifecycle?.requiredCapabilities ?? [];
   }
 
-  health() {
+  health(): {
+    ok: boolean;
+    status: PortReadiness['phase'];
+    reason: string | undefined;
+  } {
     const readiness = this.ports.readiness();
     return {
       ok: readiness.ready,

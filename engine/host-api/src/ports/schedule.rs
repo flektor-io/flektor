@@ -9,6 +9,19 @@ use std::time::Duration as TimeDuration;
 
 use crate::domain::context::{ExecutionRef, ProductScope};
 use crate::domain::error::CoreError;
+use crate::ports::{AdminAuditPort, ConnectorKey};
+
+/// Runtime port name of the durable schedule store.
+pub const SCHEDULE_STORE_PORT_NAME: &str = "schedule_store";
+
+/// Runtime connector key for the durable schedule store.
+pub struct ScheduleStoreConnectorKey;
+
+impl ConnectorKey for ScheduleStoreConnectorKey {
+    type Port = dyn ScheduleStorePort;
+
+    const NAME: &'static str = SCHEDULE_STORE_PORT_NAME;
+}
 
 pub const MAX_SCHEDULE_ID_BYTES: usize = 128;
 pub const MAX_SCHEDULE_PAGE_SIZE: u32 = 200;
@@ -327,6 +340,12 @@ pub trait DurableScheduleDispatchPort: Send + Sync {
 #[async_trait]
 pub trait ScheduleStorePort: Send + Sync {
     fn dispatch_port(&self) -> Option<SyncArc<dyn DurableScheduleDispatchPort>> {
+        None
+    }
+
+    /// Returns the audit that this store keeps for a scope. A Host uses it when no other audit is
+    /// installed. Schedule changes fail without an audit.
+    fn audit_port(&self, _scope: &ProductScope) -> Option<SyncArc<dyn AdminAuditPort>> {
         None
     }
 

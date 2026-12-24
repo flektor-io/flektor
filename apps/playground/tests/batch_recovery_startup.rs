@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::var as EnvVar;
 use std::process::Command as ProcessCommand;
 use std::time::Duration;
@@ -10,7 +11,6 @@ use std::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
 };
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 use tokio::sync::Notify as SyncNotify;
 use tokio::time::error::Elapsed as TimeErrorElapsed;
 use tokio::time::sleep as TimeSleep;
@@ -21,7 +21,7 @@ use flektor_contracts::domain::context::{ExecutionContext, NodeContext};
 use flektor_contracts::domain::{
     context::{ExecutionRef, Principal, PrincipalKind, ProductScope},
     error::{CoreError, FlektorError},
-    state::{Job, StateKeys},
+    state::{Job, StateMapExt},
     utils::Version,
     workflow::{
         DefinitionArtifact, DefinitionLifecycle, DefinitionProvenance, MIGRATION_MAP_FORMAT,
@@ -47,9 +47,10 @@ use flektor_host::protocol_impl::{
     flektor_control_v1 as pb,
 };
 use flektor_host::storage_postgres_implementation::{
-    LeasedPostgresJob, PostgresBatchLedgerStore, PostgresBatchPreviewStore, PostgresJobOutbox,
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, PostgresVisibilityIndexer,
-    PostgresVisibilityQuery, TlsMode, VisibilityCursorKeys, VisibilityOptions,
+    LeasedPostgresJob, PostgresBase, PostgresBatchLedgerStore, PostgresBatchPreviewStore,
+    PostgresJobOutbox, PostgresModule, PostgresOptions, PostgresStorage, PostgresTls,
+    PostgresVisibilityIndexer, PostgresVisibilityQuery, TlsMode, VisibilityCursorKeys,
+    VisibilityOptions,
 };
 use flektor_plugin_sdk::{
     Invocation, OperatorDescriptor, OperatorError, OperatorHandler, OperatorOutput,
@@ -555,7 +556,9 @@ async fn wait_for_node_status(
                         .get(node)
                         .is_some_and(|node| node.status == expected);
                     let wait_ready = expected != NodeStatus::Waiting
-                        || StateKeys::subscriptions(view.state.get("subscriptions"))
+                        || view
+                            .state
+                            .subscriptions()
                             .entries()
                             .iter()
                             .any(|subscription| {
@@ -591,7 +594,7 @@ async fn publish_migration_gate(
         .await
         .expect("read migration gate execution")
         .expect("migration gate execution exists");
-    let subscriptions = StateKeys::subscriptions(view.state.get("subscriptions"));
+    let subscriptions = view.state.subscriptions();
     let matching_wait = subscriptions.entries().iter().any(|subscription| {
         subscription.node == node
             && subscription.state.is_active()
@@ -709,7 +712,9 @@ async fn concurrent_revision_change_and_purged_or_leased_runs_are_resolved_per_i
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -719,6 +724,7 @@ async fn concurrent_revision_change_and_purged_or_leased_runs_are_resolved_per_i
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresBase::Standard.modules().with(PostgresModule::Batch))
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -729,11 +735,8 @@ async fn concurrent_revision_change_and_purged_or_leased_runs_are_resolved_per_i
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("migrate PostgreSQL");
-    let scope = ProductScope::new("test-org", "batch-startup-recovery", "integration")
+    storage.migrate_schema().await.expect("migrate PostgreSQL");
+    let scope = ProductScope::new("local", "batch-startup-recovery", "integration")
         .expect("batch recovery scope");
     let indexer = PostgresVisibilityIndexer::new(storage.clone(), VisibilityOptions::default())
         .expect("configure visibility indexer");
@@ -741,8 +744,10 @@ async fn concurrent_revision_change_and_purged_or_leased_runs_are_resolved_per_i
         .set_scope_enabled(&scope, true, Utc::now())
         .await
         .expect("enable visibility index");
-    let preview_store = Arc::new(PostgresBatchPreviewStore::new(storage.clone()));
-    let ledger_store = Arc::new(PostgresBatchLedgerStore::new(storage.clone()));
+    let preview_store =
+        Arc::new(PostgresBatchPreviewStore::new(storage.clone()).expect("selected schema module"));
+    let ledger_store =
+        Arc::new(PostgresBatchLedgerStore::new(storage.clone()).expect("selected schema module"));
     let authorization = Arc::new(RecoveryAuthorization {
         allow_recovery: AtomicBool::new(true),
     });
@@ -759,7 +764,8 @@ async fn concurrent_revision_change_and_purged_or_leased_runs_are_resolved_per_i
             inner: PostgresVisibilityQuery::new(
                 storage.clone(),
                 VisibilityCursorKeys::new([74; 32], None),
-            ),
+            )
+            .expect("selected schema module"),
             storage: storage.clone(),
             scope: scope.clone(),
             target: purged_execution.clone(),
@@ -1014,7 +1020,9 @@ async fn postgres_batch_migrates_mixed_items_and_persists_each_migration_receipt
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host_address = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -1024,6 +1032,7 @@ async fn postgres_batch_migrates_mixed_items_and_persists_each_migration_receipt
         "postgres://postgres:postgres@{host_address}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresBase::Standard.modules().with(PostgresModule::Batch))
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -1034,11 +1043,8 @@ async fn postgres_batch_migrates_mixed_items_and_persists_each_migration_receipt
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("migrate PostgreSQL");
-    let scope = ProductScope::new("test-org", "batch-startup-migration", "integration")
+    storage.migrate_schema().await.expect("migrate PostgreSQL");
+    let scope = ProductScope::new("local", "batch-startup-migration", "integration")
         .expect("batch migration scope");
     let indexer = PostgresVisibilityIndexer::new(storage.clone(), VisibilityOptions::default())
         .expect("configure visibility indexer");
@@ -1046,8 +1052,10 @@ async fn postgres_batch_migrates_mixed_items_and_persists_each_migration_receipt
         .set_scope_enabled(&scope, true, Utc::now())
         .await
         .expect("enable visibility index");
-    let preview_store = Arc::new(PostgresBatchPreviewStore::new(storage.clone()));
-    let ledger_store = Arc::new(PostgresBatchLedgerStore::new(storage.clone()));
+    let preview_store =
+        Arc::new(PostgresBatchPreviewStore::new(storage.clone()).expect("selected schema module"));
+    let ledger_store =
+        Arc::new(PostgresBatchLedgerStore::new(storage.clone()).expect("selected schema module"));
     let authorization = Arc::new(RecoveryAuthorization {
         allow_recovery: AtomicBool::new(true),
     });
@@ -1068,7 +1076,8 @@ async fn postgres_batch_migrates_mixed_items_and_persists_each_migration_receipt
         migration_workflow_registration(scope.clone(), Version::new(2, 0, 0), true),
     ];
     let visibility_query: Arc<dyn ExecutionVisibilityQueryPort> = Arc::new(
-        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([75; 32], None)),
+        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([75; 32], None))
+            .expect("selected schema module"),
     );
     let runtime = runtime(
         &storage,

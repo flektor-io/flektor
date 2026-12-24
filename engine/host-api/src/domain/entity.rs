@@ -274,7 +274,9 @@ impl EntityRegistration {
     pub fn validate(&self) -> Result<(), CoreError> {
         self.scope.validate()?;
         Component::validate(&self.definition_id, "entity definition id")?;
-        self.definition.validate().map_err(entity_error)?;
+        self.definition
+            .validate()
+            .map_err(|error| entity_error(&error))?;
         if self.definition.id != self.definition_id {
             return Err(CoreError::InvalidCommand {
                 reason: "entity registration id does not match definition".into(),
@@ -293,7 +295,7 @@ impl EntityRegistration {
         let expected = self
             .definition
             .artifact(self.artifact.provenance.clone())
-            .map_err(entity_error)?;
+            .map_err(|error| entity_error(&error))?;
         if expected.digest != self.artifact.digest
             || expected.canonical_bytes != self.artifact.canonical_bytes
         {
@@ -526,7 +528,7 @@ fn entity_registry_key(scope: &ProductScope, definition_id: &str) -> String {
     format!("{}/{}", scope.canonical_key(), definition_id)
 }
 
-fn entity_error(error: EntityDefinitionError) -> CoreError {
+fn entity_error(error: &EntityDefinitionError) -> CoreError {
     CoreError::InvalidCommand {
         reason: error.to_string(),
     }
@@ -631,9 +633,9 @@ mod tests {
             scope: ProductScope::new("org", "project", "prod").expect("scope"),
             definition_id: "inventory".into(),
             version: Version::init(),
-            artifact: artifact.clone(),
+            artifact,
             lifecycle: Default::default(),
-            definition: definition.clone(),
+            definition,
         };
         let mut other_organization = organization.clone();
         other_organization.scope.organization_id = "org-2".into();

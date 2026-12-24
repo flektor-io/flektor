@@ -7,6 +7,7 @@ import { RETRY_CATALOG } from '../.generated/contracts/retry-catalog.js';
 import {
   RpcClientError,
   type CallOptions,
+  type RpcInput,
   type RpcTransport,
 } from './transport.js';
 
@@ -115,7 +116,7 @@ export class RetryingRpcTransport implements RpcTransport {
 
   stream<TResponse extends JsonValue>(
     path: string,
-    request: JsonValue | AsyncIterable<JsonValue>,
+    request: RpcInput | AsyncIterable<RpcInput>,
     options?: CallOptions,
   ): AsyncIterable<TResponse> {
     return this.base.stream(path, request, options);

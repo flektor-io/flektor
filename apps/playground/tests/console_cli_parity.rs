@@ -26,9 +26,9 @@ use flektor_host::protocol_impl::{
     flektor_control_v1 as pb,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMigrator, PostgresOptions, PostgresStateStore, PostgresStorage,
-    PostgresTls, TlsMode,
+    PostgresJobQueue, PostgresOptions, PostgresStateStore, PostgresStorage, PostgresTls, TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use flektor_sdk::{
     host::PersistenceBundle,
@@ -36,10 +36,7 @@ use flektor_sdk::{
 };
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicBool, Ordering};
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{ContainerAsync, runners::AsyncRunner},
-};
+use testcontainers_modules::{postgres::Postgres, testcontainers::ContainerAsync};
 use tokio::{
     net::TcpListener,
     task::JoinHandle,
@@ -47,6 +44,7 @@ use tokio::{
 };
 use tonic::{Request, transport::Channel};
 
+const SCOPE_ORGANIZATION: &str = "test-org";
 const SCOPE_NAMESPACE: &str = "tenant";
 const SCOPE_ENVIRONMENT: &str = "test";
 const EXECUTION_ID: &str = "console-cli-parity-execution";
@@ -108,8 +106,7 @@ impl PostgresDatabase {
             eprintln!("SKIP PostgreSQL parity: Docker is unavailable");
             return None;
         }
-        let container = Postgres::default()
-            .start()
+        let container = FixturePort::start(Postgres::default(), 5432)
             .await
             .expect("start PostgreSQL test service");
         let host = container.get_host().await.expect("PostgreSQL host");
@@ -138,8 +135,8 @@ impl PostgresDatabase {
         let storage = PostgresStorage::connect(options, &resolver)
             .await
             .expect("connect PostgreSQL test service");
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
+        storage
+            .migrate_schema()
             .await
             .expect("apply PostgreSQL migrations");
         Arc::new(storage)
@@ -171,7 +168,7 @@ impl DurableHostFixture {
         let grants = AdminRole::ALL
             .into_iter()
             .map(|role| ScopeGrant {
-                organization: "test-org".into(),
+                organization: SCOPE_ORGANIZATION.into(),
                 project: None,
                 environment: None,
                 role,
@@ -379,7 +376,7 @@ impl DurableHostFixture {
             "--token",
             token,
             "--organization",
-            "embedded",
+            SCOPE_ORGANIZATION,
             "--project",
             SCOPE_NAMESPACE,
             "--environment",
@@ -410,7 +407,7 @@ impl DurableHostFixture {
             "--token",
             token,
             "--organization",
-            "embedded",
+            SCOPE_ORGANIZATION,
             "--project",
             SCOPE_NAMESPACE,
             "--environment",
@@ -496,7 +493,7 @@ async fn forward_connect_json(
 
 fn scope() -> pb::Scope {
     pb::Scope {
-        organization: "test-org".into(),
+        organization: SCOPE_ORGANIZATION.into(),
         project: SCOPE_NAMESPACE.into(),
         environment: SCOPE_ENVIRONMENT.into(),
     }
@@ -519,7 +516,8 @@ fn console_control_body(
 ) -> Value {
     json!({
         "scope": {
-            "namespace": SCOPE_NAMESPACE,
+            "organization": SCOPE_ORGANIZATION,
+            "project": SCOPE_NAMESPACE,
             "environment": SCOPE_ENVIRONMENT
         },
         "execution": {
@@ -589,7 +587,8 @@ async fn console_and_cli_share_durable_receipts_conflicts_and_authorization() {
             Some(&fixture.token),
             json!({
                 "scope": {
-                    "namespace": SCOPE_NAMESPACE,
+                    "organization": SCOPE_ORGANIZATION,
+                    "project": SCOPE_NAMESPACE,
                     "environment": SCOPE_ENVIRONMENT
                 },
                 "execution": {
@@ -645,7 +644,8 @@ async fn console_and_cli_share_durable_receipts_conflicts_and_authorization() {
             Some(&invalid_token),
             json!({
                 "scope": {
-                    "namespace": SCOPE_NAMESPACE,
+                    "organization": SCOPE_ORGANIZATION,
+                    "project": SCOPE_NAMESPACE,
                     "environment": SCOPE_ENVIRONMENT
                 },
                 "execution": {
@@ -684,7 +684,8 @@ async fn console_and_cli_share_durable_receipts_conflicts_and_authorization() {
             Some(&fixture.token),
             json!({
                 "scope": {
-                    "namespace": SCOPE_NAMESPACE,
+                    "organization": SCOPE_ORGANIZATION,
+                    "project": SCOPE_NAMESPACE,
                     "environment": SCOPE_ENVIRONMENT
                 },
                 "execution": {

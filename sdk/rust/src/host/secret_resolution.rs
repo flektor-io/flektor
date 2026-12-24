@@ -7,11 +7,11 @@ use std::path::PathBuf;
 use crate::plugins::api::{OperatorError, SecretHandleResolver};
 
 #[cfg(all(feature = "secret-file", not(target_arch = "wasm32")))]
-use crate::contracts::ports::{SecretProvider, SecretString};
+use flektor_contracts::ports::{SecretProvider, SecretString};
 #[cfg(feature = "secret-env")]
-use crate::hosting::secrets::env::EnvSecretHandles;
+use flektor_host::secrets::env::EnvSecretHandles;
 #[cfg(all(feature = "secret-file", not(target_arch = "wasm32")))]
-use crate::hosting::secrets::file::FileSecretProvider;
+use flektor_host::secrets::file::FileSecretProvider;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum HostSecretResolutionError {

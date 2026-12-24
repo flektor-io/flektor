@@ -386,8 +386,8 @@ struct ExecutionMutationMetadata {
 }
 
 impl ExecutionMutationMetadata {
-    fn wrap(self, scope: Value, receipt: Value) -> Value {
-        let principal = Self::principal(&receipt);
+    fn wrap(self, scope: &Value, receipt: &Value) -> Value {
+        let principal = Self::principal(receipt);
         let principal_available = !principal.is_null();
         let observed_revision = if receipt.get("status").and_then(Value::as_i64) == Some(1) {
             Value::Null
@@ -627,246 +627,479 @@ pub async fn execute_remote(
     run_id: &str,
     command: ExecutionCommand,
 ) -> Result<OutputPayload, OperationError> {
-    let mutation_metadata = command.mutation_metadata();
-    let scope_metadata = json!({
-        "organization": scope.organization.clone(),
-        "project": scope.project.clone(),
-        "environment": scope.environment.clone(),
-    });
-    let execution_ref = |execution_id: String| pb::ExecutionRef {
-        execution_id,
-        run_id: run_id.to_owned(),
-    };
-    let value = match command {
-        ExecutionCommand::Start(_) => {
-            return Err(OperationError::Message(
-                "execution start is dispatched through the local/remote start handler".into(),
-            ));
-        }
-        ExecutionCommand::List {
-            limit,
-            cursor,
-            workflow_id,
-            statuses,
-        } => {
-            client
-                .query_executions(
-                    scope,
-                    limit,
-                    cursor.unwrap_or_default(),
-                    workflow_id.into_iter().collect(),
-                    statuses,
-                )
-                .await?
-        }
-        ExecutionCommand::Query {
-            limit,
-            cursor,
-            workflow_ids,
-            statuses,
-            trace_id,
-        } => {
-            if let Some(trace_id) = trace_id {
-                client
-                    .query_executions_by_trace_id(
-                        scope,
-                        limit,
-                        cursor.unwrap_or_default(),
-                        workflow_ids,
-                        statuses,
-                        trace_id,
-                    )
-                    .await?
-            } else {
-                client
-                    .query_executions(
-                        scope,
-                        limit,
-                        cursor.unwrap_or_default(),
-                        workflow_ids,
-                        statuses,
-                    )
+    RemoteExecution {
+        client,
+        scope,
+        run_id,
+    }
+    .run(command)
+    .await
+}
+
+struct RemoteExecution<'a> {
+    client: &'a mut ControlClient,
+    scope: Scope,
+    run_id: &'a str,
+}
+
+impl RemoteExecution<'_> {
+    async fn run(self, command: ExecutionCommand) -> Result<OutputPayload, OperationError> {
+        let run_id = self.run_id;
+        let mutation_metadata = command.mutation_metadata();
+        let scope_metadata = json!({
+            "organization": self.scope.organization.clone(),
+            "project": self.scope.project.clone(),
+            "environment": self.scope.environment.clone(),
+        });
+        let execution_ref = |execution_id: String| pb::ExecutionRef {
+            execution_id,
+            run_id: run_id.to_owned(),
+        };
+        let value = match command {
+            ExecutionCommand::Start(_) => {
+                return Err(OperationError::Message(
+                    "execution start is dispatched through the local/remote start handler".into(),
+                ));
+            }
+            ExecutionCommand::List {
+                limit,
+                cursor,
+                workflow_id,
+                statuses,
+            } => self.list(limit, cursor, workflow_id, statuses).await?,
+            ExecutionCommand::Query {
+                limit,
+                cursor,
+                workflow_ids,
+                statuses,
+                trace_id,
+            } => {
+                self.query(limit, cursor, workflow_ids, statuses, trace_id)
                     .await?
             }
-        }
-        ExecutionCommand::Count {
-            workflow_ids,
-            pinned_workflow_versions,
-            pinned_build_ids,
-            statuses,
-        } => {
-            client
-                .count_executions(
-                    scope,
+            ExecutionCommand::Count {
+                workflow_ids,
+                pinned_workflow_versions,
+                pinned_build_ids,
+                statuses,
+            } => {
+                self.count(
                     workflow_ids,
                     pinned_workflow_versions,
                     pinned_build_ids,
                     statuses,
                 )
                 .await?
-        }
-        ExecutionCommand::Get { execution_id } => {
-            client
-                .get_execution(scope, execution_id, run_id.to_owned())
-                .await?
-        }
-        ExecutionCommand::Trace { execution_id } => {
-            client
-                .execution_trace(scope, execution_ref(execution_id))
-                .await?
-        }
-        ExecutionCommand::Explain { execution_id, node } => {
-            client
-                .explain_execution(scope, execution_ref(execution_id), node)
-                .await?
-        }
-        ExecutionCommand::Capture(args) => {
-            let command_id = args
-                .command_id
-                .unwrap_or_else(|| format!("capture-{}", uuid::Uuid::new_v4()));
-            client
-                .set_execution_capture(
-                    scope,
-                    execution_ref(args.execution_id),
-                    matches!(args.outputs, CaptureToggle::On),
-                    args.expected_revision,
-                    command_id,
-                )
-                .await?
-        }
-        ExecutionCommand::Timeline {
-            execution_id,
-            reverse,
-            follow,
-        } => {
-            if follow {
-                let timeline = client
-                    .list_timeline(
-                        scope.clone(),
-                        execution_id.clone(),
+            }
+            ExecutionCommand::Get { execution_id } => {
+                self.client
+                    .get_execution(self.scope, execution_id, run_id.to_owned())
+                    .await?
+            }
+            ExecutionCommand::Trace { execution_id } => {
+                self.client
+                    .execution_trace(self.scope, execution_ref(execution_id))
+                    .await?
+            }
+            ExecutionCommand::Explain { execution_id, node } => {
+                self.client
+                    .explain_execution(self.scope, execution_ref(execution_id), node)
+                    .await?
+            }
+            ExecutionCommand::Capture(args) => self.capture(args).await?,
+            ExecutionCommand::Timeline {
+                execution_id,
+                reverse,
+                follow,
+            } => {
+                return self.timeline(execution_id, reverse, follow).await;
+            }
+            ExecutionCommand::Journal {
+                execution_id,
+                limit,
+                cursor,
+                reverse,
+            } => {
+                self.client
+                    .list_timeline_page(
+                        self.scope,
+                        execution_id,
                         run_id.to_owned(),
+                        limit,
+                        cursor.unwrap_or_default(),
                         reverse,
                     )
-                    .await?;
-                let after_cursor = timeline
-                    .get("entries")
-                    .and_then(Value::as_array)
-                    .and_then(|entries| entries.last())
-                    .and_then(|entry| entry.get("sequence"))
-                    .and_then(Value::as_u64)
-                    .unwrap_or_default();
-                let events = client
-                    .watch_events(scope, execution_id, run_id.to_owned(), after_cursor)
-                    .await?;
-                return Ok(OutputPayload::Stream(
-                    IterOnce(timeline).chain(events).collect(),
-                ));
+                    .await?
             }
-            client
-                .list_timeline(scope, execution_id, run_id.to_owned(), reverse)
-                .await?
-        }
-        ExecutionCommand::Journal {
-            execution_id,
-            limit,
-            cursor,
-            reverse,
-        } => {
-            client
-                .list_timeline_page(
-                    scope,
+            ExecutionCommand::Watch {
+                execution_id,
+                after_cursor,
+            } => {
+                return self.watch(execution_id, after_cursor).await;
+            }
+            ExecutionCommand::Pause(args) => self.action(args, Action::Pause(pb::Pause {})).await?,
+            ExecutionCommand::Resume(args) => {
+                self.action(args, Action::Resume(pb::Resume {})).await?
+            }
+            ExecutionCommand::Cancel(args) => {
+                self.action(args, Action::Cancel(pb::Cancel {})).await?
+            }
+            ExecutionCommand::Terminate(args) => {
+                self.action(args, Action::Terminate(pb::Terminate {}))
+                    .await?
+            }
+            ExecutionCommand::Retry(args) => {
+                let command_id = args
+                    .command_id
+                    .unwrap_or_else(|| format!("retry-{}", uuid::Uuid::new_v4()));
+                self.client
+                    .submit_control_action(
+                        self.scope,
+                        execution_ref(args.execution_id),
+                        pb::ControlAction {
+                            action: Some(Action::RerunFrom(pb::RerunFrom { node: args.node })),
+                        },
+                        args.reason,
+                        args.expected_revision,
+                        Some(command_id),
+                    )
+                    .await?
+            }
+            ExecutionCommand::Migrate { command } => self.migration(command).await?,
+            ExecutionCommand::Repin(args) => {
+                let command_id = args
+                    .command_id
+                    .unwrap_or_else(|| format!("repin-{}", uuid::Uuid::new_v4()));
+                self.client
+                    .repin_execution(
+                        self.scope,
+                        execution_ref(args.execution_id),
+                        args.expected_revision,
+                        command_id,
+                        args.reason
+                            .unwrap_or_else(|| "operator requested execution re-pin".into()),
+                    )
+                    .await?
+            }
+            ExecutionCommand::Batch { command } => self.batch(command).await?,
+            ExecutionCommand::Control(args) => {
+                let action = match args.action {
+                    ControlAction::Pause => Action::Pause(pb::Pause {}),
+                    ControlAction::Resume => Action::Resume(pb::Resume {}),
+                    ControlAction::Cancel => Action::Cancel(pb::Cancel {}),
+                    ControlAction::Terminate => Action::Terminate(pb::Terminate {}),
+                };
+                self.control(args, action).await?
+            }
+            ExecutionCommand::Breakpoint { command } => match command {
+                BreakpointCommand::Resume {
                     execution_id,
-                    run_id.to_owned(),
+                    node,
+                    mode,
+                    reason,
+                    expected_revision,
+                    command_id,
+                } => {
+                    self.client
+                        .submit_control_action(
+                            self.scope,
+                            execution_ref(execution_id.clone()),
+                            pb::ControlAction {
+                                action: Some(Action::ResumeFromBreakpoint(
+                                    pb::ResumeFromBreakpoint {
+                                        execution_id,
+                                        node_id: node,
+                                        mode,
+                                    },
+                                )),
+                            },
+                            reason,
+                            expected_revision,
+                            command_id,
+                        )
+                        .await?
+                }
+            },
+            ExecutionCommand::Reset(args) => self.reset(args).await?,
+            ExecutionCommand::RestartAsNew(args) => self.restart_as_new(args).await?,
+            ExecutionCommand::Signal(args) => {
+                let payload = parse_json(&args.payload, "signal payload")?;
+                let payload_json = serde_json::to_vec(&payload)
+                    .map_err(|error| OperationError::Message(error.to_string()))?;
+                self.control_action(ControlActionInput {
+                    execution_id: args.execution_id,
+                    action: Action::WakeWait(pb::WakeWait {
+                        node: args.node,
+                        payload_json,
+                    }),
+                    reason: args.reason,
+                    expected_revision: args.expected_revision,
+                    command_id: args.command_id,
+                })
+                .await?
+            }
+            ExecutionCommand::PublishEvent(args) => {
+                let payload = parse_json(&args.payload, "event payload")?;
+                self.client
+                    .publish_event(
+                        self.scope,
+                        args.event_id
+                            .unwrap_or_else(|| format!("event-{}", uuid::Uuid::new_v4())),
+                        args.event_name,
+                        args.correlation_key,
+                        payload,
+                        args.occurred_at,
+                    )
+                    .await?
+            }
+            ExecutionCommand::Receipt {
+                execution_id,
+                command_id,
+            } => {
+                self.client
+                    .get_receipt(self.scope, execution_id, run_id.to_owned(), command_id)
+                    .await?
+            }
+            ExecutionCommand::Pending { command } => self.pending(command).await?,
+            ExecutionCommand::NodeTest(args) => self.node_test(args).await?,
+            ExecutionCommand::ExportReplay { execution_id, out } => {
+                let replay = self
+                    .client
+                    .export_replay(self.scope, execution_ref(execution_id))
+                    .await?;
+                if let Some(path) = out {
+                    let bytes = serde_json::to_vec_pretty(&replay)
+                        .map_err(|error| OperationError::Message(error.to_string()))?;
+                    FsWrite(&path, bytes).map_err(|source| OperationError::Io {
+                        path: path.clone(),
+                        source,
+                    })?;
+                    json!({"written": path, "historyComplete": replay["historyComplete"], "exportedAt": replay["exportedAt"]})
+                } else {
+                    replay
+                }
+            }
+        };
+        let value = match mutation_metadata {
+            Some(metadata) => metadata.wrap(&scope_metadata, &value),
+            None => value,
+        };
+        Ok(OutputPayload::Value(value))
+    }
+
+    async fn list(
+        self,
+        limit: u32,
+        cursor: Option<String>,
+        workflow_id: Option<String>,
+        statuses: Vec<String>,
+    ) -> Result<Value, OperationError> {
+        let Self { client, scope, .. } = self;
+        Ok(client
+            .query_executions(
+                scope,
+                limit,
+                cursor.unwrap_or_default(),
+                workflow_id.into_iter().collect(),
+                statuses,
+            )
+            .await?)
+    }
+
+    async fn query(
+        self,
+        limit: u32,
+        cursor: Option<String>,
+        workflow_ids: Vec<String>,
+        statuses: Vec<String>,
+        trace_id: Option<String>,
+    ) -> Result<Value, OperationError> {
+        let Self { client, scope, .. } = self;
+        if let Some(trace_id) = trace_id {
+            Ok(client
+                .query_executions_by_trace_id(
+                    scope,
                     limit,
                     cursor.unwrap_or_default(),
+                    workflow_ids,
+                    statuses,
+                    trace_id,
+                )
+                .await?)
+        } else {
+            Ok(client
+                .query_executions(
+                    scope,
+                    limit,
+                    cursor.unwrap_or_default(),
+                    workflow_ids,
+                    statuses,
+                )
+                .await?)
+        }
+    }
+
+    async fn count(
+        self,
+        workflow_ids: Vec<String>,
+        pinned_workflow_versions: Vec<String>,
+        pinned_build_ids: Vec<String>,
+        statuses: Vec<String>,
+    ) -> Result<Value, OperationError> {
+        let Self { client, scope, .. } = self;
+        Ok(client
+            .count_executions(
+                scope,
+                workflow_ids,
+                pinned_workflow_versions,
+                pinned_build_ids,
+                statuses,
+            )
+            .await?)
+    }
+
+    async fn action(
+        self,
+        args: ActionExecutionArgs,
+        action: Action,
+    ) -> Result<Value, OperationError> {
+        self.control_action(ControlActionInput {
+            execution_id: args.execution_id,
+            action,
+            reason: args.reason,
+            expected_revision: args.expected_revision,
+            command_id: args.command_id,
+        })
+        .await
+    }
+
+    async fn capture(self, args: CaptureExecutionArgs) -> Result<Value, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        let execution_ref = pb::ExecutionRef {
+            execution_id: args.execution_id,
+            run_id: run_id.to_owned(),
+        };
+        let command_id = args
+            .command_id
+            .unwrap_or_else(|| format!("capture-{}", uuid::Uuid::new_v4()));
+        Ok(client
+            .set_execution_capture(
+                scope,
+                execution_ref,
+                matches!(args.outputs, CaptureToggle::On),
+                args.expected_revision,
+                command_id,
+            )
+            .await?)
+    }
+
+    async fn control(self, args: ControlArgs, action: Action) -> Result<Value, OperationError> {
+        self.control_action(ControlActionInput {
+            execution_id: args.execution_id,
+            action,
+            reason: args.reason,
+            expected_revision: args.expected_revision,
+            command_id: args.command_id,
+        })
+        .await
+    }
+
+    async fn control_action(self, input: ControlActionInput) -> Result<Value, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        Ok(client
+            .submit_control_action(
+                scope,
+                pb::ExecutionRef {
+                    execution_id: input.execution_id,
+                    run_id: run_id.to_owned(),
+                },
+                pb::ControlAction {
+                    action: Some(input.action),
+                },
+                input.reason,
+                input.expected_revision,
+                input.command_id,
+            )
+            .await?)
+    }
+
+    async fn timeline(
+        self,
+        execution_id: String,
+        reverse: bool,
+        follow: bool,
+    ) -> Result<OutputPayload, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        if follow {
+            let timeline = client
+                .list_timeline(
+                    scope.clone(),
+                    execution_id.clone(),
+                    run_id.to_owned(),
                     reverse,
                 )
-                .await?
-        }
-        ExecutionCommand::Watch {
-            execution_id,
-            after_cursor,
-        } => {
+                .await?;
+            let after_cursor = timeline
+                .get("entries")
+                .and_then(Value::as_array)
+                .and_then(|entries| entries.last())
+                .and_then(|entry| entry.get("sequence"))
+                .and_then(Value::as_u64)
+                .unwrap_or_default();
+            let events = client
+                .watch_events(scope, execution_id, run_id.to_owned(), after_cursor)
+                .await?;
             return Ok(OutputPayload::Stream(
-                client
-                    .watch_events(scope, execution_id, run_id.to_owned(), after_cursor)
-                    .await?,
+                IterOnce(timeline).chain(events).collect(),
             ));
         }
-        ExecutionCommand::Pause(args) => {
+        Ok(OutputPayload::Value(
             client
-                .submit_control_action(
-                    scope,
-                    execution_ref(args.execution_id),
-                    pb::ControlAction {
-                        action: Some(Action::Pause(pb::Pause {})),
-                    },
-                    args.reason,
-                    args.expected_revision,
-                    args.command_id,
-                )
-                .await?
-        }
-        ExecutionCommand::Resume(args) => {
+                .list_timeline(scope, execution_id, run_id.to_owned(), reverse)
+                .await?,
+        ))
+    }
+
+    async fn watch(
+        self,
+        execution_id: String,
+        after_cursor: u64,
+    ) -> Result<OutputPayload, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        Ok(OutputPayload::Stream(
             client
-                .submit_control_action(
-                    scope,
-                    execution_ref(args.execution_id),
-                    pb::ControlAction {
-                        action: Some(Action::Resume(pb::Resume {})),
-                    },
-                    args.reason,
-                    args.expected_revision,
-                    args.command_id,
-                )
-                .await?
-        }
-        ExecutionCommand::Cancel(args) => {
-            client
-                .submit_control_action(
-                    scope,
-                    execution_ref(args.execution_id),
-                    pb::ControlAction {
-                        action: Some(Action::Cancel(pb::Cancel {})),
-                    },
-                    args.reason,
-                    args.expected_revision,
-                    args.command_id,
-                )
-                .await?
-        }
-        ExecutionCommand::Terminate(args) => {
-            client
-                .submit_control_action(
-                    scope,
-                    execution_ref(args.execution_id),
-                    pb::ControlAction {
-                        action: Some(Action::Terminate(pb::Terminate {})),
-                    },
-                    args.reason,
-                    args.expected_revision,
-                    args.command_id,
-                )
-                .await?
-        }
-        ExecutionCommand::Retry(args) => {
-            let command_id = args
-                .command_id
-                .unwrap_or_else(|| format!("retry-{}", uuid::Uuid::new_v4()));
-            client
-                .submit_control_action(
-                    scope,
-                    execution_ref(args.execution_id),
-                    pb::ControlAction {
-                        action: Some(Action::RerunFrom(pb::RerunFrom { node: args.node })),
-                    },
-                    args.reason,
-                    args.expected_revision,
-                    Some(command_id),
-                )
-                .await?
-        }
-        ExecutionCommand::Migrate { command } => match command {
+                .watch_events(scope, execution_id, run_id.to_owned(), after_cursor)
+                .await?,
+        ))
+    }
+
+    async fn migration(self, command: MigrationCommand) -> Result<Value, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        let execution_ref = |execution_id: String| pb::ExecutionRef {
+            execution_id,
+            run_id: run_id.to_owned(),
+        };
+        Ok(match command {
             MigrationCommand::Plan(args) => {
                 client
                     .plan_migration(
@@ -915,23 +1148,12 @@ pub async fn execute_remote(
                     }
                 }
             }
-        },
-        ExecutionCommand::Repin(args) => {
-            let command_id = args
-                .command_id
-                .unwrap_or_else(|| format!("repin-{}", uuid::Uuid::new_v4()));
-            client
-                .repin_execution(
-                    scope,
-                    execution_ref(args.execution_id),
-                    args.expected_revision,
-                    command_id,
-                    args.reason
-                        .unwrap_or_else(|| "operator requested execution re-pin".into()),
-                )
-                .await?
-        }
-        ExecutionCommand::Batch { command } => match command {
+        })
+    }
+
+    async fn batch(self, command: BatchCommand) -> Result<Value, OperationError> {
+        let Self { client, scope, .. } = self;
+        Ok(match command {
             BatchCommand::Preview(args) => {
                 let args = *args;
                 client
@@ -1019,55 +1241,20 @@ pub async fn execute_remote(
                     )
                     .await?
             }
-        },
-        ExecutionCommand::Control(args) => {
-            let action = match args.action {
-                ControlAction::Pause => Action::Pause(pb::Pause {}),
-                ControlAction::Resume => Action::Resume(pb::Resume {}),
-                ControlAction::Cancel => Action::Cancel(pb::Cancel {}),
-                ControlAction::Terminate => Action::Terminate(pb::Terminate {}),
-            };
-            client
-                .submit_control_action(
-                    scope,
-                    execution_ref(args.execution_id),
-                    pb::ControlAction {
-                        action: Some(action),
-                    },
-                    args.reason,
-                    args.expected_revision,
-                    args.command_id,
-                )
-                .await?
-        }
-        ExecutionCommand::Breakpoint { command } => match command {
-            BreakpointCommand::Resume {
-                execution_id,
-                node,
-                mode,
-                reason,
-                expected_revision,
-                command_id,
-            } => {
-                client
-                    .submit_control_action(
-                        scope,
-                        execution_ref(execution_id.clone()),
-                        pb::ControlAction {
-                            action: Some(Action::ResumeFromBreakpoint(pb::ResumeFromBreakpoint {
-                                execution_id,
-                                node_id: node,
-                                mode,
-                            })),
-                        },
-                        reason,
-                        expected_revision,
-                        command_id,
-                    )
-                    .await?
-            }
-        },
-        ExecutionCommand::Reset(args) => {
+        })
+    }
+
+    async fn reset(self, args: ResetArgs) -> Result<Value, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        let execution_ref = |execution_id: String| pb::ExecutionRef {
+            execution_id,
+            run_id: run_id.to_owned(),
+        };
+        Ok({
             if args.dry_run {
                 client
                     .preview_reset(
@@ -1101,8 +1288,20 @@ pub async fn execute_remote(
                     })
                     .await?
             }
-        }
-        ExecutionCommand::RestartAsNew(args) => {
+        })
+    }
+
+    async fn restart_as_new(self, args: RestartAsNewArgs) -> Result<Value, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        let execution_ref = |execution_id: String| pb::ExecutionRef {
+            execution_id,
+            run_id: run_id.to_owned(),
+        };
+        Ok({
             let target = args
                 .target_definition
                 .as_ref()
@@ -1145,49 +1344,20 @@ pub async fn execute_remote(
                     })
                     .await?
             }
-        }
-        ExecutionCommand::Signal(args) => {
-            let payload = parse_json(&args.payload, "signal payload")?;
-            client
-                .submit_control_action(
-                    scope,
-                    execution_ref(args.execution_id),
-                    pb::ControlAction {
-                        action: Some(Action::WakeWait(pb::WakeWait {
-                            node: args.node,
-                            payload_json: serde_json::to_vec(&payload)
-                                .map_err(|error| OperationError::Message(error.to_string()))?,
-                        })),
-                    },
-                    args.reason,
-                    args.expected_revision,
-                    args.command_id,
-                )
-                .await?
-        }
-        ExecutionCommand::PublishEvent(args) => {
-            let payload = parse_json(&args.payload, "event payload")?;
-            client
-                .publish_event(
-                    scope,
-                    args.event_id
-                        .unwrap_or_else(|| format!("event-{}", uuid::Uuid::new_v4())),
-                    args.event_name,
-                    args.correlation_key,
-                    payload,
-                    args.occurred_at,
-                )
-                .await?
-        }
-        ExecutionCommand::Receipt {
+        })
+    }
+
+    async fn pending(self, command: PendingCommand) -> Result<Value, OperationError> {
+        let Self {
+            client,
+            scope,
+            run_id,
+        } = self;
+        let execution_ref = |execution_id: String| pb::ExecutionRef {
             execution_id,
-            command_id,
-        } => {
-            client
-                .get_receipt(scope, execution_id, run_id.to_owned(), command_id)
-                .await?
-        }
-        ExecutionCommand::Pending { command } => match command {
+            run_id: run_id.to_owned(),
+        };
+        Ok(match command {
             PendingCommand::Status { execution_id } => {
                 client
                     .pending_status(scope, execution_ref(execution_id))
@@ -1216,8 +1386,12 @@ pub async fn execute_remote(
                     )
                     .await?
             }
-        },
-        ExecutionCommand::NodeTest(args) => {
+        })
+    }
+
+    async fn node_test(self, args: NodeTestArgs) -> Result<Value, OperationError> {
+        let Self { client, scope, .. } = self;
+        Ok({
             let json_bytes = |value: &str, label: &str| -> Result<Vec<u8>, OperationError> {
                 let value = parse_json(value, label)?;
                 serde_json::to_vec(&value)
@@ -1245,29 +1419,16 @@ pub async fn execute_remote(
                     use_node_policy: args.use_node_policy,
                 })
                 .await?
-        }
-        ExecutionCommand::ExportReplay { execution_id, out } => {
-            let replay = client
-                .export_replay(scope, execution_ref(execution_id))
-                .await?;
-            if let Some(path) = out {
-                let bytes = serde_json::to_vec_pretty(&replay)
-                    .map_err(|error| OperationError::Message(error.to_string()))?;
-                FsWrite(&path, bytes).map_err(|source| OperationError::Io {
-                    path: path.clone(),
-                    source,
-                })?;
-                json!({"written": path, "historyComplete": replay["historyComplete"], "exportedAt": replay["exportedAt"]})
-            } else {
-                replay
-            }
-        }
-    };
-    let value = match mutation_metadata {
-        Some(metadata) => metadata.wrap(scope_metadata, value),
-        None => value,
-    };
-    Ok(OutputPayload::Value(value))
+        })
+    }
+}
+
+struct ControlActionInput {
+    execution_id: String,
+    action: Action,
+    reason: Option<String>,
+    expected_revision: i64,
+    command_id: Option<String>,
 }
 
 fn parse_json(value: &str, label: &str) -> Result<Value, OperationError> {
@@ -1292,8 +1453,8 @@ mod tests {
 
         // Act
         let output = metadata.wrap(
-            json!({"organization": "test-org", "project": "default", "environment": "production"}),
-            json!({
+            &json!({"organization": "test-org", "project": "default", "environment": "production"}),
+            &json!({
                 "migrationId": "migration-1",
                 "commandId": "migration-command-1",
                 "appliedRevision": 13
@@ -1322,8 +1483,8 @@ mod tests {
 
         // Act
         let output = metadata.wrap(
-            json!({"organization": "test-org", "project": "default", "environment": "production"}),
-            json!({
+            &json!({"organization": "test-org", "project": "default", "environment": "production"}),
+            &json!({
                 "principal": "operator@example.test",
                 "commandId": "migration-command-1",
                 "appliedRevision": 13
@@ -1347,8 +1508,8 @@ mod tests {
 
         // Act
         let output = metadata.wrap(
-            json!({"organization": "test-org", "project": "default", "environment": "production"}),
-            json!({
+            &json!({"organization": "test-org", "project": "default", "environment": "production"}),
+            &json!({
                 "actor": "embedded-sdk",
                 "status": 1,
                 "appliedRevision": 0,

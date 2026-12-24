@@ -14,16 +14,14 @@ use tonic::transport::{Channel, Endpoint};
 use tonic::{Request, Status};
 
 use crate::client::FlektorError;
-use crate::contracts::configuration::RuntimeConfigSnapshot;
-#[cfg(feature = "egress")]
-use crate::contracts::ports::OriginRule;
-#[cfg(feature = "egress")]
-use crate::contracts::ports::TenantEgressPolicySnapshot;
-use crate::contracts::ports::{EgressPolicy, TenantOperatorAllowSet, TenantOperatorGrant};
-use crate::domain::context::{Capability, Principal, PrincipalKind, ProductScope};
-use crate::domain::deployment::{BuildState, DeploymentBuild, DeploymentId, SupportedWorkflow};
-use crate::domain::error::{CoreError, ErrorPhase, FlektorError as ErrorEnvelope};
-use crate::domain::runtime::{
+use flektor_contracts::configuration::RuntimeConfigSnapshot;
+use flektor_contracts::domain::context::{Capability, Principal, PrincipalKind, ProductScope};
+use flektor_contracts::domain::deployment::{
+    BuildState, DeploymentBuild, DeploymentId, SupportedWorkflow,
+};
+use flektor_contracts::domain::error::{CoreError, ErrorPhase, FlektorError as ErrorEnvelope};
+pub use flektor_contracts::domain::runtime::TenantUsageSnapshot;
+use flektor_contracts::domain::runtime::{
     AcceptedTokenScope, AdminCommand, AdminCommandBody, AdminCommandId, AdminReceipt,
     AdminReceiptDurability, AdminScope, AdminSelector, AdminState, AdminStatusSnapshot,
     OffboardingArchivePolicy, OffboardingRunningPolicy, QuarantineState, RequestFingerprint,
@@ -31,8 +29,12 @@ use crate::domain::runtime::{
     TenantOffboardingReceipt, TenantOffboardingStage, TenantOffboardingStageReceipt,
     TenantQuotaConsumption, TenantQuotaUsage, TenantUsageWindow,
 };
-use crate::domain::utils::{Version, VersionRange};
-pub use flektor_contracts::domain::runtime::TenantUsageSnapshot;
+use flektor_contracts::domain::utils::{Version, VersionRange};
+#[cfg(feature = "egress")]
+use flektor_contracts::ports::OriginRule;
+#[cfg(feature = "egress")]
+use flektor_contracts::ports::TenantEgressPolicySnapshot;
+use flektor_contracts::ports::{EgressPolicy, TenantOperatorAllowSet, TenantOperatorGrant};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 /// Typed lifecycle state returned for a registered workflow version.
@@ -192,7 +194,7 @@ fn deployment_build_from_proto(
     build.validate().map_err(core_error)?;
     Ok(build)
 }
-use crate::protocol_impl::flektor_admin_v1 as pb;
+use flektor_host::protocol_impl::flektor_admin_v1 as pb;
 
 /// Endpoint and bearer credential for the Host administration service.
 #[derive(Clone, Eq, PartialEq)]
@@ -455,7 +457,7 @@ impl HostAdminClient {
         selector: AdminSelector,
         command: AdminCommand<AdminCommandBody>,
     ) -> Result<AdminReceipt, FlektorError> {
-        let request = set_tenant_operator_allow_set_request(selector, command)?;
+        let request = set_tenant_operator_allow_set_request(&selector, command)?;
         let response = self
             .client
             .set_tenant_operator_allow_set(self.request(request))
@@ -602,7 +604,7 @@ impl HostAdminClient {
         selector: AdminSelector,
         command: AdminCommand<AdminCommandBody>,
     ) -> Result<AdminReceipt, FlektorError> {
-        let request = set_accepted_tokens_request(selector, command)?;
+        let request = set_accepted_tokens_request(&selector, command)?;
         let response = self
             .client
             .set_accepted_tokens(self.request(request))
@@ -618,7 +620,7 @@ impl HostAdminClient {
         selector: AdminSelector,
         command: AdminCommand<AdminCommandBody>,
     ) -> Result<AdminReceipt, FlektorError> {
-        let request = revoke_session_request(selector, command)?;
+        let request = revoke_session_request(&selector, command)?;
         let response = self
             .client
             .revoke_session(self.request(request))
@@ -634,7 +636,7 @@ impl HostAdminClient {
         selector: AdminSelector,
         command: AdminCommand<AdminCommandBody>,
     ) -> Result<AdminReceipt, FlektorError> {
-        let request = apply_egress_policy_request(selector, command)?;
+        let request = apply_egress_policy_request(&selector, command)?;
         let response = self
             .client
             .apply_egress_policy(self.request(request))
@@ -653,7 +655,7 @@ impl HostAdminClient {
         selector: AdminSelector,
         command: AdminCommand<AdminCommandBody>,
     ) -> Result<AdminReceipt, FlektorError> {
-        let request = reprocess_quarantined_request(selector, command)?;
+        let request = reprocess_quarantined_request(&selector, command)?;
         let response = self
             .client
             .reprocess_quarantined(self.request(request))
@@ -1232,7 +1234,7 @@ impl HostAdminClient {
 }
 
 fn set_accepted_tokens_request(
-    selector: AdminSelector,
+    selector: &AdminSelector,
     command: AdminCommand<AdminCommandBody>,
 ) -> Result<pb::SetAcceptedTokensRequest, FlektorError> {
     let (token_scope, current, next, next_not_after) = match &command.body {
@@ -1256,7 +1258,7 @@ fn set_accepted_tokens_request(
     }
     command.validate_mutation().map_err(core_error)?;
     Ok(pb::SetAcceptedTokensRequest {
-        scope: Some(selector_to_proto(&selector)),
+        scope: Some(selector_to_proto(selector)),
         command: Some(command_to_proto(command)),
         current_token: current,
         next_token: next,
@@ -1269,7 +1271,7 @@ fn set_accepted_tokens_request(
 }
 
 fn revoke_session_request(
-    selector: AdminSelector,
+    selector: &AdminSelector,
     command: AdminCommand<AdminCommandBody>,
 ) -> Result<pb::RevokeSessionRequest, FlektorError> {
     let (worker_id, session_id) = match &command.body {
@@ -1290,7 +1292,7 @@ fn revoke_session_request(
     }
     command.validate_mutation().map_err(core_error)?;
     Ok(pb::RevokeSessionRequest {
-        scope: Some(selector_to_proto(&selector)),
+        scope: Some(selector_to_proto(selector)),
         command: Some(command_to_proto(command)),
         worker_id,
         session_id,
@@ -1298,7 +1300,7 @@ fn revoke_session_request(
 }
 
 fn set_tenant_operator_allow_set_request(
-    selector: AdminSelector,
+    selector: &AdminSelector,
     command: AdminCommand<AdminCommandBody>,
 ) -> Result<pb::SetTenantOperatorAllowSetRequest, FlektorError> {
     if !matches!(&selector, AdminSelector::Tenant { .. }) {
@@ -1326,7 +1328,7 @@ fn set_tenant_operator_allow_set_request(
     command.validate_mutation().map_err(core_error)?;
     selector.validate().map_err(core_error)?;
     Ok(pb::SetTenantOperatorAllowSetRequest {
-        scope: Some(selector_to_proto(&selector)),
+        scope: Some(selector_to_proto(selector)),
         command: Some(command_to_proto(command)),
         operators: operators
             .into_iter()
@@ -1373,7 +1375,7 @@ fn egress_policy_from_proto(value: pb::EgressPolicy) -> Result<EgressPolicy, Fle
 }
 
 fn apply_egress_policy_request(
-    selector: AdminSelector,
+    selector: &AdminSelector,
     command: AdminCommand<AdminCommandBody>,
 ) -> Result<pb::ApplyEgressPolicyRequest, FlektorError> {
     let policy = match &command.body {
@@ -1408,7 +1410,7 @@ fn apply_egress_policy_request(
     }
     command.validate_mutation().map_err(core_error)?;
     Ok(pb::ApplyEgressPolicyRequest {
-        scope: Some(selector_to_proto(&selector)),
+        scope: Some(selector_to_proto(selector)),
         command: Some(command_to_proto(command)),
         policy: Some(pb::EgressPolicy {
             allowed_origins: policy
@@ -1436,7 +1438,7 @@ fn apply_egress_policy_request(
 }
 
 fn reprocess_quarantined_request(
-    selector: AdminSelector,
+    selector: &AdminSelector,
     command: AdminCommand<AdminCommandBody>,
 ) -> Result<pb::ReprocessQuarantinedRequest, FlektorError> {
     let (quarantine_ids, expected_state) = match &command.body {
@@ -1464,7 +1466,7 @@ fn reprocess_quarantined_request(
         }
     };
     Ok(pb::ReprocessQuarantinedRequest {
-        scope: Some(selector_to_proto(&selector)),
+        scope: Some(selector_to_proto(selector)),
         command: Some(command_to_proto(command)),
         quarantine_ids,
         expected_state: expected_state as i32,
@@ -1690,6 +1692,10 @@ fn selector_from_proto(scope: pb::HostAdminScope) -> Result<AdminSelector, CoreE
     Ok(selector)
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Error adapters are passed directly to map_err"
+)]
 fn map_status(status: Status) -> FlektorError {
     status
         .metadata()
@@ -1712,6 +1718,10 @@ fn invalid_admin_input(message: &str) -> FlektorError {
     ))
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Error adapters are passed directly to map_err"
+)]
 fn core_error(error: CoreError) -> FlektorError {
     FlektorError::from(ErrorEnvelope::from_core(&error, ErrorPhase::Validation))
 }
@@ -1731,18 +1741,18 @@ mod tests {
         set_tenant_operator_allow_set_request,
     };
     use crate::client::FlektorError;
-    use crate::contracts::configuration::RuntimeConfigSnapshot;
-    use crate::contracts::ports::EgressPolicy;
-    use crate::domain::context::ProductScope;
-    use crate::domain::deployment::BuildState;
-    use crate::domain::error;
-    use crate::domain::error::ErrorPhase;
-    use crate::domain::runtime::{
+    use flektor_contracts::configuration::RuntimeConfigSnapshot;
+    use flektor_contracts::domain::context::ProductScope;
+    use flektor_contracts::domain::deployment::BuildState;
+    use flektor_contracts::domain::error;
+    use flektor_contracts::domain::error::ErrorPhase;
+    use flektor_contracts::domain::runtime::{
         AcceptedTokenScope, AdminCommand, AdminCommandBody, AdminCommandId, AdminSelector,
         AdminState, QuarantineState, RedactedAdminValue, SecretToken,
     };
-    use crate::protocol_impl::flektor_admin_v1 as pb;
-    use crate::protocol_impl::flektor_admin_v1::host_admin_scope::Selector;
+    use flektor_contracts::ports::EgressPolicy;
+    use flektor_host::protocol_impl::flektor_admin_v1 as pb;
+    use flektor_host::protocol_impl::flektor_admin_v1::host_admin_scope::Selector;
     use serde_json::{Map, json};
     use tonic::Status;
     use tonic::metadata::MetadataMap as MetadataMetadataMap;
@@ -1791,7 +1801,7 @@ mod tests {
         };
 
         // Act
-        let request = reprocess_quarantined_request(selector, command).expect("valid request");
+        let request = reprocess_quarantined_request(&selector, command).expect("valid request");
 
         // Assert
         assert_eq!(request.quarantine_ids, ["quarantine-1", "quarantine-2"]);
@@ -1815,7 +1825,7 @@ mod tests {
         };
 
         // Act
-        let result = reprocess_quarantined_request(AdminSelector::Host, command);
+        let result = reprocess_quarantined_request(&AdminSelector::Host, command);
 
         // Assert
         assert!(result.is_err());
@@ -2129,7 +2139,7 @@ mod tests {
                         next_not_after: Some(deadline),
                     },
                 };
-                set_accepted_tokens_request(AdminSelector::Host, command).expect("wire request")
+                set_accepted_tokens_request(&AdminSelector::Host, command).expect("wire request")
             })
             .collect::<Vec<_>>();
 
@@ -2170,7 +2180,7 @@ mod tests {
         };
 
         let request = set_tenant_operator_allow_set_request(
-            AdminSelector::Tenant {
+            &AdminSelector::Tenant {
                 tenant_id: "acme".into(),
             },
             command,
@@ -2206,7 +2216,7 @@ mod tests {
         };
 
         let request = apply_egress_policy_request(
-            AdminSelector::Tenant {
+            &AdminSelector::Tenant {
                 tenant_id: "acme".into(),
             },
             command,
@@ -2244,7 +2254,7 @@ mod tests {
         };
 
         // Act
-        let request = revoke_session_request(AdminSelector::Host, command).expect("wire request");
+        let request = revoke_session_request(&AdminSelector::Host, command).expect("wire request");
 
         // Assert
         assert_eq!(
@@ -2285,7 +2295,7 @@ mod tests {
 
         // Act
         let request =
-            apply_egress_policy_request(AdminSelector::Host, command).expect("wire request");
+            apply_egress_policy_request(&AdminSelector::Host, command).expect("wire request");
         let policy = request.policy.expect("egress policy");
         let expected = &corpus["expected"];
 

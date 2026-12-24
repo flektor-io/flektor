@@ -663,9 +663,12 @@ impl DockerRunner {
         access: &ValidatedDockerAccess,
         secrets: &SecretFileSet,
     ) -> bool {
-        let Some(mounts) = container.get("Mounts").and_then(Value::as_array) else {
-            return false;
-        };
+        // The top-level `Mounts` list uses other field names and includes the image volumes.
+        let mounts = container
+            .get("HostConfig")
+            .and_then(|value| value.get("Mounts"))
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice);
         if mounts.len() != config.mounts.len() + secrets.targets().count() {
             return false;
         }
@@ -675,7 +678,11 @@ impl DockerRunner {
                 candidate.get("Source").and_then(Value::as_str) == Some(source.as_ref())
                     && candidate.get("Target").and_then(Value::as_str)
                         == Some(mount.target.as_str())
-                    && candidate.get("ReadOnly").and_then(Value::as_bool) == Some(mount.read_only)
+                    && candidate
+                        .get("ReadOnly")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false)
+                        == mount.read_only
             }) {
                 return false;
             }

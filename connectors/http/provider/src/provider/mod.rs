@@ -50,8 +50,8 @@ mod tests;
 mod transport;
 
 use self::auth::{
-    DeniedSecrets, OAuthTokenCache, apply_auth, apply_query_api_key, clear_token_exchange_header,
-    mtls_identity, sign_request,
+    AuthContext, DeniedSecrets, OAuthTokenCache, RequestSigningInput, apply_auth,
+    apply_query_api_key, clear_token_exchange_header, mtls_identity, sign_request,
 };
 use self::capability::{capability_catalog, invoke_typed};
 use self::settings::HttpProviderSettings;
@@ -163,16 +163,16 @@ impl PinnedClientSession<'_> {
     fn client_for_url(&self, url: &Url) -> Result<Client, OperatorError> {
         self.pool
             .client_for_url(url, self.addresses)
-            .map_err(|error| Self::map_pool_error_for_binding(error, self.binding_id))
+            .map_err(|error| Self::map_pool_error_for_binding(&error, self.binding_id))
     }
 
     fn client_for_authorized(&self, authorized: &AuthorizedUrl) -> Result<Client, OperatorError> {
         self.pool
             .client_for_authorized(authorized)
-            .map_err(|error| Self::map_pool_error_for_binding(error, self.binding_id))
+            .map_err(|error| Self::map_pool_error_for_binding(&error, self.binding_id))
     }
 
-    fn map_pool_error_for_binding(error: PinnedClientError, binding_id: &str) -> OperatorError {
+    fn map_pool_error_for_binding(error: &PinnedClientError, binding_id: &str) -> OperatorError {
         if matches!(
             &error,
             PinnedClientError::MissingPin | PinnedClientError::InvalidMetadata
@@ -186,7 +186,7 @@ impl PinnedClientSession<'_> {
         Self::map_pool_error(error)
     }
 
-    fn map_pool_error(error: PinnedClientError) -> OperatorError {
+    fn map_pool_error(error: &PinnedClientError) -> OperatorError {
         match error {
             PinnedClientError::MissingPin | PinnedClientError::InvalidMetadata => {
                 metrics::counter!("flektor_http_egress_pin_misses_total").increment(1);
@@ -218,7 +218,7 @@ impl HttpProvider {
         allowed: impl IntoIterator<Item = impl Into<String>>,
     ) -> Result<Self, OperatorError> {
         let pinned_clients = PinnedClientPool::new(Some(Duration::from_secs(30)))
-            .map_err(PinnedClientSession::map_pool_error)?;
+            .map_err(|error| PinnedClientSession::map_pool_error(&error))?;
         let allowed = allowed.into_iter().map(Into::into).collect::<BTreeSet<_>>();
         let mut catalog = capability_catalog();
         catalog
@@ -359,13 +359,13 @@ impl HttpProvider {
                 .or_else(|| pinned_addresses.lookup(host, port))
                 .ok_or_else(|| {
                     PinnedClientSession::map_pool_error_for_binding(
-                        PinnedClientError::MissingPin,
+                        &PinnedClientError::MissingPin,
                         binding_id,
                     )
                 })?;
             if addresses.is_empty() || addresses.len() > 32 {
                 return Err(PinnedClientSession::map_pool_error_for_binding(
-                    PinnedClientError::InvalidMetadata,
+                    &PinnedClientError::InvalidMetadata,
                     binding_id,
                 ));
             }
@@ -486,17 +486,17 @@ impl HttpProvider {
                 {
                     headers.remove(name);
                 }
-                sign_request(
-                    auth.ok_or_else(signing_unavailable)?,
-                    &method,
-                    &url,
-                    request_body.as_ref(),
-                    body_encoding,
-                    max_request_bytes,
-                    &mut headers,
-                    self.secrets.as_ref(),
+                sign_request(RequestSigningInput {
+                    auth: auth.ok_or_else(signing_unavailable)?,
+                    method: &method,
+                    url: &url,
+                    body: request_body.as_ref(),
+                    encoding: body_encoding,
+                    max_bytes: max_request_bytes,
+                    headers: &mut headers,
+                    secrets: self.secrets.as_ref(),
                     organization,
-                )?;
+                })?;
             }
             validate_request_headers(&headers)?;
             let origin = url.origin().ascii_serialization();
@@ -562,17 +562,15 @@ impl HttpProvider {
                 )?;
             }
             if auth_enabled && let Some(auth) = auth {
-                let (authenticated, cache_key) = apply_auth(
+                let auth_context = AuthContext::new(
                     clients,
-                    builder,
-                    auth,
                     self.secrets.as_ref(),
                     organization,
                     deadline,
                     &self.oauth_tokens,
                     invocation_authorizer.as_deref(),
-                )
-                .await?;
+                );
+                let (authenticated, cache_key) = apply_auth(&auth_context, builder, auth).await?;
                 builder = authenticated;
                 oauth_cache_key = cache_key;
             }
@@ -883,7 +881,7 @@ impl HttpProvider {
             .and_then(Value::as_str)
             .map(|resource| sha256_hex(resource.as_bytes()))
             .unwrap_or_else(|| "default".into());
-        let config = connector::parse_request_config(input.clone()).map_err(|error| {
+        let config = connector::parse_request_config(&input.clone()).map_err(|error| {
             let plain_auth = object
                 .get("auth")
                 .and_then(Value::as_object)
@@ -1826,17 +1824,15 @@ impl HttpProvider {
                     .snapshot_for_invocation()
                     .unwrap_or_else(|| Arc::clone(authorizer))
             });
-            let (authenticated, cache_key) = apply_auth(
+            let auth_context = AuthContext::new(
                 &clients,
-                builder,
-                auth,
                 self.secrets.as_ref(),
                 organization,
                 deadline,
                 &self.oauth_tokens,
                 egress_authorizer.as_deref(),
-            )
-            .await?;
+            );
+            let (authenticated, cache_key) = apply_auth(&auth_context, builder, auth).await?;
             builder = authenticated;
             oauth_cache_key = cache_key;
         }
@@ -2151,6 +2147,10 @@ fn bounded_artifact_stream(
     })
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Error adapters are passed directly to map_err"
+)]
 fn redirect_denied(error: EgressError) -> OperatorError {
     OperatorError::new("FLEKTOR.EGRESS.DENIED", error.to_string())
         .with_kind(ConnectorErrorKind::Policy)

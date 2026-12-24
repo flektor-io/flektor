@@ -34,6 +34,7 @@ pub struct OidcOptions {
     pub(crate) max_token_bytes: usize,
     pub(crate) claim_mapping: ClaimMapping,
     pub(crate) replay: Option<ReplayOptions>,
+    pub(crate) root_certificates_pem: Option<Vec<u8>>,
 }
 
 impl fmt::Debug for OidcOptions {
@@ -54,6 +55,7 @@ impl fmt::Debug for OidcOptions {
             .field("max_token_bytes", &self.max_token_bytes)
             .field("claim_mapping", &self.claim_mapping)
             .field("replay", &self.replay)
+            .field("custom_roots", &self.root_certificates_pem.is_some())
             .finish()
     }
 }
@@ -76,6 +78,7 @@ impl OidcOptions {
             max_token_bytes: DEFAULT_MAX_TOKEN_BYTES,
             claim_mapping: ClaimMapping::default(),
             replay: None,
+            root_certificates_pem: None,
         };
         options.validate()?;
         Ok(options)
@@ -118,6 +121,12 @@ impl OidcOptions {
 
     pub fn with_replay(mut self, replay: ReplayOptions) -> Self {
         self.replay = Some(replay);
+        self
+    }
+
+    /// Trusts only these PEM certificate authorities for the key set request.
+    pub fn with_root_certificates_pem(mut self, pem: impl Into<Vec<u8>>) -> Self {
+        self.root_certificates_pem = Some(pem.into());
         self
     }
 

@@ -106,6 +106,10 @@ impl ChangeBatch {
         Ok(())
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn validate_for(&self, profile: CdcProfile) -> Result<(), CoreError> {
         self.validate()?;
         if matches!(profile, CdcProfile::Consumer) && !self.deduplication_scope.covers_rebalance() {

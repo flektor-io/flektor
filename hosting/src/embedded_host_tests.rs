@@ -91,6 +91,20 @@ impl HostAdminStorePort for LastDrainStore {
     }
 }
 
+#[tokio::test]
+async fn terminal_signals_work_when_the_runtime_starts_before_the_control_host() {
+    // Arrange
+    let host = HostBuilder::in_memory().build().expect("Host");
+    let mut runtime = FlektorRuntime::from_host(host).expect("runtime");
+    runtime.serve().expect("serve");
+
+    // Act
+    let control = EmbeddedControlHost::from_runtime("s".repeat(64), runtime).expect("control Host");
+
+    // Assert
+    assert!(control.terminal_signals_enabled);
+}
+
 async fn status_with_persisted_last_drain(outcome: HostDrainOutcome) -> GetHostStatusResponse {
     let token = "d".repeat(64);
     let store = Arc::new(LastDrainStore(Mutex::new(Some(outcome))));
@@ -285,10 +299,10 @@ fn view(version: &str, status: WorkflowStatus) -> ExecutionView {
         finished_at: Some(Utc::now()),
         termination_error: None,
         retention: None,
-        timeline: Timeline::default(),
+        timeline: Timeline::default().into(),
         timeline_boundary: None,
         incidents: Vec::new(),
-        nodes: BTreeMap::new(),
+        nodes: BTreeMap::new().into(),
         hook_results: Vec::new(),
         control: Default::default(),
         pins: Default::default(),
@@ -374,7 +388,7 @@ fn durable_error_for_cancelled_execution_ignores_an_earlier_node_failure() {
     // Arrange
     let mut cancelled = view("1.0.0", WorkflowStatus::Cancelled);
     cancelled.termination_error = Some("cancelled by operator".into());
-    cancelled.timeline.push(TimelineEntry {
+    cancelled.timeline_mut().push(TimelineEntry {
         node_id: "retrying-node".into(),
         terminal_status: "failed".into(),
         failure: Some(NodeFailure::new(
@@ -399,7 +413,7 @@ fn durable_error_for_cancelled_execution_ignores_an_earlier_node_failure() {
 fn durable_error_for_failed_execution_uses_the_latest_terminal_node_failure() {
     // Arrange
     let mut failed = view("1.0.0", WorkflowStatus::Failed);
-    failed.timeline.extend([
+    failed.timeline_mut().extend([
         TimelineEntry {
             node_id: "first-node".into(),
             terminal_status: "failed".into(),
@@ -440,7 +454,7 @@ fn durable_error_envelope_preserves_a_valid_application_operator_code() {
         "applicationCode".into(),
         Value::String("APP.SDK10.UNAVAILABLE".into()),
     );
-    failed.timeline.push(TimelineEntry {
+    failed.timeline_mut().push(TimelineEntry {
         node_id: "lookup".into(),
         terminal_status: "failed".into(),
         failure: Some(
@@ -477,7 +491,7 @@ fn durable_error_envelope_rejects_unsafe_application_code_overrides() {
         "applicationCode".into(),
         Value::String("APP.customer secret".into()),
     );
-    failed.timeline.push(TimelineEntry {
+    failed.timeline_mut().push(TimelineEntry {
         node_id: "lookup".into(),
         terminal_status: "failed".into(),
         failure: Some(

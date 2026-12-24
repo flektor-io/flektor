@@ -1,12 +1,10 @@
 use crate::domain::node::{PromiseRef, WaitTimeout};
-use crate::engine::core::{
-    RuntimeJobExt, apply_node_statuses, clear_claim, hook_node_id, node_start_time,
-    same_registration,
-};
+use crate::engine::core::{HookMomentExt, RuntimeJobExt, RuntimeViewExt, same_registration};
 use crate::engine::{Engine, ExecutionView, WorkflowStatus, put_subscriptions, subscription_from};
 use crate::execute as node_exec;
 use crate::execute::retry::AttemptResult;
 use std::mem::take as MemTake;
+use std::sync::Arc;
 
 mod causes;
 mod support;
@@ -23,12 +21,12 @@ use crate::domain::utils::redact_text;
 
 use crate::engine::{
     CoreError, Duration, EventKind, EventWaitRequest, Job, JobKind, JsonMap, NodeContext,
-    NodeState, NodeStatus, STATE_CLAIMS, STATE_SUBSCRIPTIONS, ScheduleRequest, StateKeys,
-    SuspendRequest, TimelineEntry, TxnMutation, TxnOutcome, Value, WriteMode, json,
+    NodeState, NodeStatus, STATE_CLAIMS, ScheduleRequest, StateMapExt, SuspendRequest,
+    TimelineEntry, TxnMutation, TxnOutcome, Value, WriteMode, json,
 };
 use crate::engine::{redact_for_persistence, redaction_plan_for};
 use crate::telemetry::emit_activity_attempt_span;
-use std::sync::Arc;
+use chrono::{DateTime, Duration as ChronoDuration, Utc};
 
 use causes::from_metadata as suspension_cause;
 use support::{EventWaitKey, cancel_budget as cancel_budget_on_suspension};
@@ -104,8 +102,8 @@ fn redact_debug_snapshot(snapshot: &mut ExecutionView, definition: &JsonMap) {
         redact_debug_map(MemTake(Arc::make_mut(&mut snapshot.context)), definition).into();
     snapshot.config =
         redact_debug_map(MemTake(Arc::make_mut(&mut snapshot.config)), definition).into();
-    snapshot.variables = redact_debug_map(MemTake(&mut snapshot.variables), definition);
-    snapshot.state = redact_debug_map(MemTake(&mut snapshot.state), definition);
+    snapshot.variables = redact_debug_map(MemTake(&mut *snapshot.variables), definition).into();
+    snapshot.state = redact_debug_map(MemTake(&mut *snapshot.state), definition).into();
     snapshot.termination_error = snapshot
         .termination_error
         .take()
@@ -113,27 +111,30 @@ fn redact_debug_snapshot(snapshot: &mut ExecutionView, definition: &JsonMap) {
     for value in snapshot.extensions_state.values_mut() {
         *value = redact_debug_map(MemTake(value), definition);
     }
-    for node in snapshot.nodes.values_mut() {
+    for node in snapshot.nodes_mut().values_mut() {
         node.output = redact_debug_map(MemTake(Arc::make_mut(&mut node.output)), definition).into();
         node.error = redact_debug_string(&node.error, definition);
         node.attempt_history = redact_debug_history(MemTake(&mut node.attempt_history), definition);
     }
-    let timeline = MemTake(&mut snapshot.timeline);
-    snapshot.timeline = timeline
-        .iter()
-        .cloned()
-        .map(|mut entry| {
-            entry.error_message = redact_debug_string(&entry.error_message, definition);
-            entry.matched_trigger = redact_debug_map(entry.matched_trigger, definition);
-            entry.failure = entry
-                .failure
-                .map(|failure| redact_debug_failure(failure, definition));
-            entry.error = entry
-                .error
-                .map(|error| redact_debug_error(error, definition));
-            entry
-        })
-        .collect();
+    let timeline = MemTake(snapshot.timeline_mut());
+    snapshot.timeline = Arc::new(
+        timeline
+            .iter()
+            .cloned()
+            .map(|mut entry| {
+                entry.error_message = redact_debug_string(&entry.error_message, definition);
+                entry.matched_trigger =
+                    redact_debug_map(entry.matched_trigger.into_inner(), definition).into();
+                entry.failure = entry
+                    .failure
+                    .map(|failure| redact_debug_failure(failure, definition));
+                entry.error = entry
+                    .error
+                    .map(|error| redact_debug_error(error, definition));
+                entry
+            })
+            .collect(),
+    );
     if snapshot.timeline_boundary.is_some() {
         snapshot.timeline_boundary = Some(TimelineBoundary::from_timeline(&snapshot.timeline));
     }
@@ -146,6 +147,21 @@ fn debug_metadata(job: &Job, attempt: &AttemptResult) -> Value {
         "attempt": attempt.attempt.max(0),
         "resumed": false,
     })
+}
+
+impl Engine {
+    fn stale_suspension_outcome(
+        current: ExecutionView,
+        job: &Job,
+        schedule_meta: &Value,
+    ) -> TxnOutcome<bool> {
+        let subs = current.state.subscriptions();
+        let registered = subs
+            .active_for(&job.node.id)
+            .map(|entry| entry.registration.clone());
+        let stale = !same_registration(registered.as_ref(), schedule_meta, &job.registration_key());
+        TxnOutcome::noop(current, stale)
+    }
 }
 
 pub(crate) struct PersistSuspendInput<'a> {
@@ -193,18 +209,11 @@ impl Engine {
                 let variables = variables_for_update.clone();
                 async move {
                     if !job.is_current_in(&current) {
-                        let subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
-                        let registered = subs
-                            .active_for(&job.node.id)
-                            .map(|entry| entry.registration.clone());
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: !same_registration(
-                                registered.as_ref(),
-                                &schedule_meta,
-                                &job.registration_key(),
-                            ),
-                        });
+                        return Ok(Self::stale_suspension_outcome(
+                            current,
+                            &job,
+                            &schedule_meta,
+                        ));
                     }
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
@@ -214,24 +223,22 @@ impl Engine {
                     })?;
                     let mut next = current.clone();
                     variables.apply_to(&mut next.variables);
-                    StateKeys::apply_extension_state_patches(&mut next, &extension_state)?;
+                    next.apply_extension_state_patches(&extension_state)?;
                     cancel_budget_on_suspension(&mut next, now);
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     subs.register(subscription_from(&job, &schedule_meta, now));
                     put_subscriptions(&mut next.state, &subs);
                     next.state.insert(
                         STATE_CLAIMS.into(),
-                        clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
+                        current.claims_without(&job.invocation_id),
                     );
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::ExecutionSuspended,
-                        node_id: hook_node_id(
-                            match &job.kind {
-                                JobKind::Hook { moment } => *moment,
-                                _ => unreachable!("hook suspension requires a hook job"),
-                            },
-                            &job.node.id,
-                        ),
+                        node_id: match &job.kind {
+                            JobKind::Hook { moment } => *moment,
+                            _ => unreachable!("hook suspension requires a hook job"),
+                        }
+                        .node_id(&job.node.id),
                         at: now,
                         cause: suspension_cause(&schedule_meta),
                         ..TimelineEntry::default()
@@ -263,7 +270,7 @@ impl Engine {
             return Ok(());
         }
         let hook_name = match &job.kind {
-            JobKind::Hook { moment } => hook_node_id(*moment, &job.node.id),
+            JobKind::Hook { moment } => moment.node_id(&job.node.id),
             _ => job.node.id.to_string(),
         };
         self.emit_event_for_view(
@@ -355,43 +362,29 @@ impl Engine {
                 let repeat_state = repeat_state_for_update.clone();
                 async move {
                     if !job.is_current_in(&current) {
-                        let subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
-                        let registered = subs
-                            .active_for(&job.node.id)
-                            .map(|entry| entry.registration.clone());
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: !same_registration(
-                                registered.as_ref(),
-                                &schedule_meta,
-                                &job.registration_key(),
-                            ),
-                        });
+                        return Ok(Self::stale_suspension_outcome(
+                            current,
+                            &job,
+                            &schedule_meta,
+                        ));
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
-                    let current_statuses = StateKeys::status_map(&current.nodes);
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let mut current_planner = self.new_planner_for_view(&current)?;
-                    current_planner.restore_with_variables(
-                        &current_statuses,
-                        current.node_outputs(),
-                        current.variables.clone(),
-                    );
+                    current_planner
+                        .restore_sharing_outputs(&current.nodes, (*current.variables).clone());
                     current_planner.apply_variables(&variables);
                     current_planner.mark_waiting(&job.node.id)?;
-                    let (new_statuses, _) = current_planner.snapshot();
+                    let new_statuses = current_planner.statuses();
                     let mut final_snapshot = current.clone();
-                    final_snapshot.variables = current_planner.variables();
-                    StateKeys::apply_extension_state_patches(
-                        &mut final_snapshot,
-                        &extension_state,
-                    )?;
-                    final_snapshot.state =
-                        StateKeys::state_map_preserving(&current.state, &new_statuses);
-                    apply_node_statuses(&mut final_snapshot, &new_statuses);
-                    StateKeys::put_extensions_state(
-                        &mut final_snapshot.state,
-                        &final_snapshot.extensions_state,
-                    );
+                    final_snapshot.variables = current_planner.variables().into();
+                    final_snapshot.apply_extension_state_patches(&extension_state)?;
+                    final_snapshot.state = current.state.with_statuses(&new_statuses).into();
+                    final_snapshot.apply_node_statuses(&new_statuses);
+                    final_snapshot
+                        .state
+                        .set_extensions_state(&final_snapshot.extensions_state);
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
                             node: job.node.id.to_string(),
@@ -399,17 +392,16 @@ impl Engine {
                         }
                     })?;
                     cancel_budget_on_suspension(&mut final_snapshot, now);
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     subs.register(subscription_from(&job, &schedule_meta, now));
                     put_subscriptions(&mut final_snapshot.state, &subs);
-                    final_snapshot.state.insert(
-                        "claims".into(),
-                        clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
-                    );
+                    final_snapshot
+                        .state
+                        .insert("claims".into(), current.claims_without(&job.invocation_id));
                     final_snapshot.status = current_planner.workflow_status_public();
                     final_snapshot.revision = current.revision + 1;
                     let finished_at = now;
-                    final_snapshot.nodes.insert(
+                    final_snapshot.nodes_mut().insert(
                         job.node.id.to_string(),
                         NodeState {
                             name: job.node.id.to_string(),
@@ -424,13 +416,14 @@ impl Engine {
                                 .get(job.node.id.as_ref())
                                 .map_or(1, |item| item.max_attempts),
                             repeat_state: repeat_state.clone(),
-                            started_at: node_start_time(&current, &job.node.id)
+                            started_at: current
+                                .node_start_time(&job.node.id)
                                 .unwrap_or_else(|| current.started_at.unwrap_or(finished_at)),
                             finished_at,
                             ..NodeState::default()
                         },
                     );
-                    final_snapshot.timeline.push(TimelineEntry {
+                    final_snapshot.timeline_mut().push(TimelineEntry {
                         kind: EventKind::ExecutionSuspended,
                         node_id: job.node.id.to_string(),
                         at: finished_at,
@@ -541,35 +534,30 @@ impl Engine {
                 let attempt = attempt_for_update.clone();
                 async move {
                     if !job.is_current_in(&current) {
-                        let subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
-                        let registered = subs
-                            .active_for(&job.node.id)
-                            .map(|entry| entry.registration.clone());
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: !same_registration(
-                                registered.as_ref(),
-                                &schedule_meta,
-                                &job.registration_key(),
-                            ),
-                        });
+                        return Ok(Self::stale_suspension_outcome(
+                            current,
+                            &job,
+                            &schedule_meta,
+                        ));
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
-                    let statuses = StateKeys::status_map(&current.nodes);
-                    if statuses.get(job.node.id.as_ref()) != Some(&NodeStatus::Running) {
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
+                    if current
+                        .nodes
+                        .get(job.node.id.as_ref())
+                        .map(|node| node.status)
+                        != Some(NodeStatus::Running)
+                    {
                         return Ok(TxnOutcome::Noop {
                             snapshot: Box::new(current),
                             value: false,
                         });
                     }
                     let mut planner = self.new_planner_for_view(&current)?;
-                    planner.restore_with_variables(
-                        &statuses,
-                        current.node_outputs(),
-                        current.variables.clone(),
-                    );
+                    planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
                     planner.mark_waiting(&job.node.id)?;
-                    let (next_statuses, _) = planner.snapshot();
+                    let next_statuses = planner.statuses();
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
                             node: job.node.id.to_string(),
@@ -577,19 +565,19 @@ impl Engine {
                         }
                     })?;
                     let mut next = current.clone();
-                    next.variables = planner.variables();
-                    next.state = StateKeys::state_map_preserving(&current.state, &next_statuses);
-                    apply_node_statuses(&mut next, &next_statuses);
+                    next.variables = planner.variables().into();
+                    next.state = current.state.with_statuses(&next_statuses).into();
+                    next.apply_node_statuses(&next_statuses);
                     cancel_budget_on_suspension(&mut next, now);
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     subs.register(subscription_from(&job, &schedule_meta, now));
                     put_subscriptions(&mut next.state, &subs);
                     next.state.insert(
                         STATE_CLAIMS.into(),
-                        clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
+                        current.claims_without(&job.invocation_id),
                     );
                     next.status = planner.workflow_status_public();
-                    next.nodes.insert(
+                    next.nodes_mut().insert(
                         job.node.id.to_string(),
                         NodeState {
                             name: job.node.id.to_string(),
@@ -605,13 +593,14 @@ impl Engine {
                             attempt_history: attempt.history.clone(),
                             retry_deadline_at: attempt.retry_deadline_at,
                             repeat_state: current.repeat_state(&job.node.id).cloned(),
-                            started_at: node_start_time(&current, &job.node.id)
+                            started_at: current
+                                .node_start_time(&job.node.id)
                                 .unwrap_or_else(|| current.started_at.unwrap_or(now)),
                             finished_at: now,
                             ..NodeState::default()
                         },
                     );
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::ExecutionSuspended,
                         node_id: job.node.id.to_string(),
                         at: now,
@@ -706,16 +695,21 @@ impl Engine {
                 let job = job_for_update.clone();
                 let attempt = attempt_for_update.clone();
                 async move {
-                    let statuses = StateKeys::status_map(&current.nodes);
                     if !job.is_current_in(&current)
-                        || statuses.get(job.node.id.as_ref()) != Some(&NodeStatus::Running)
+                        || current
+                            .nodes
+                            .get(job.node.id.as_ref())
+                            .map(|node| node.status)
+                            != Some(NodeStatus::Running)
                     {
                         return Ok(TxnOutcome::Noop {
                             snapshot: Box::new(current),
                             value: false,
                         });
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let definition = redaction_plan_for(&current);
                     let history = redact_debug_history(attempt.history.clone(), &definition);
                     let error = history
@@ -726,13 +720,9 @@ impl Engine {
                         redact_debug_failure(resolution.persisted_failure(), &definition)
                     });
                     let mut planner = self.new_planner_for_view(&current)?;
-                    planner.restore_with_variables(
-                        &statuses,
-                        current.node_outputs(),
-                        current.variables.clone(),
-                    );
+                    planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
                     planner.mark_waiting(&job.node.id)?;
-                    let (next_statuses, _) = planner.snapshot();
+                    let next_statuses = planner.statuses();
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
                             node: job.node.id.to_string(),
@@ -742,17 +732,17 @@ impl Engine {
                     let metadata = debug_metadata(&job, &attempt);
                     let cause = suspension_cause(&metadata);
                     let mut next = current.clone();
-                    next.state = StateKeys::state_map_preserving(&current.state, &next_statuses);
-                    apply_node_statuses(&mut next, &next_statuses);
+                    next.state = current.state.with_statuses(&next_statuses).into();
+                    next.apply_node_statuses(&next_statuses);
                     cancel_budget_on_suspension(&mut next, now);
                     next.state.insert(
                         STATE_CLAIMS.into(),
-                        clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
+                        current.claims_without(&job.invocation_id),
                     );
                     next.status = WorkflowStatus::Paused;
                     next.finished_at = None;
                     next.termination_error = None;
-                    next.nodes.insert(
+                    next.nodes_mut().insert(
                         job.node.id.to_string(),
                         NodeState {
                             name: job.node.id.to_string(),
@@ -764,21 +754,23 @@ impl Engine {
                             attempt_history: history,
                             retry_deadline_at: None,
                             repeat_state: current.repeat_state(&job.node.id).cloned(),
-                            started_at: node_start_time(&current, &job.node.id)
+                            started_at: current
+                                .node_start_time(&job.node.id)
                                 .unwrap_or_else(|| current.started_at.unwrap_or(now)),
                             finished_at: now,
                             ..NodeState::default()
                         },
                     );
-                    next.timeline.push(TimelineEntry {
+                    let error_message = next
+                        .nodes
+                        .get(job.node.id.as_ref())
+                        .map(|node| node.error.clone())
+                        .unwrap_or_default();
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::ExecutionSuspended,
                         node_id: job.node.id.to_string(),
                         at: now,
-                        error_message: next
-                            .nodes
-                            .get(job.node.id.as_ref())
-                            .map(|node| node.error.clone())
-                            .unwrap_or_default(),
+                        error_message,
                         failure,
                         cause,
                         ..TimelineEntry::default()
@@ -963,10 +955,7 @@ impl Engine {
         let timed_out =
             !matches!(request, SuspendRequest::Retry { .. }) && node_timeout < *duration;
         let wake_duration = if timed_out { node_timeout } else { *duration };
-        let wake_at = context.now()
-            + chrono::Duration::from_std(wake_duration).unwrap_or_else(|_| {
-                chrono::Duration::milliseconds(wake_duration.as_millis() as i64)
-            });
+        let wake_at = Self::suspension_deadline(context, wake_duration);
         let schedule_id = scheduler
             .schedule(
                 context,
@@ -1087,12 +1076,8 @@ impl Engine {
                 },
             )
             .await?;
-        let expires_at = (!effective_timeout.is_zero()).then(|| {
-            context.now()
-                + chrono::Duration::from_std(effective_timeout).unwrap_or_else(|_| {
-                    chrono::Duration::milliseconds(effective_timeout.as_millis() as i64)
-                })
-        });
+        let expires_at = (!effective_timeout.is_zero())
+            .then(|| Self::suspension_deadline(context, effective_timeout));
         let expires_at = expires_at.ok_or_else(|| CoreError::Message {
             message: "WAIT_EVENT timeout must have an expiration".into(),
         })?;
@@ -1165,14 +1150,7 @@ impl Engine {
             .peek(context, promise)
             .await?
             .and_then(|view| view.expires_at)
-            .or_else(|| {
-                timeout.map(|timeout| {
-                    context.now()
-                        + chrono::Duration::from_std(timeout).unwrap_or_else(|_| {
-                            chrono::Duration::milliseconds(timeout.as_millis() as i64)
-                        })
-                })
-            });
+            .or_else(|| timeout.map(|timeout| Self::suspension_deadline(context, timeout)));
         Ok(json!({
             "kind": "promise",
             "registrationKey": job.registration_key(),
@@ -1196,11 +1174,7 @@ impl Engine {
             .await_composition(context, composition.clone())
             .await?;
         let digest = PromiseCombinator::composition_digest(composition);
-        let expires_at = timeout.map(|timeout| {
-            context.now()
-                + chrono::Duration::from_std(timeout)
-                    .unwrap_or_else(|_| chrono::Duration::milliseconds(timeout.as_millis() as i64))
-        });
+        let expires_at = timeout.map(|timeout| Self::suspension_deadline(context, timeout));
         Ok(json!({
             "kind": "promise_composition",
             "registrationKey": job.registration_key(),
@@ -1218,11 +1192,7 @@ impl Engine {
         wait_id: &str,
         timeout: Duration,
     ) -> Result<Value, CoreError> {
-        let expires_at = (!timeout.is_zero()).then(|| {
-            context.now()
-                + chrono::Duration::from_std(timeout)
-                    .unwrap_or_else(|_| chrono::Duration::milliseconds(timeout.as_millis() as i64))
-        });
+        let expires_at = (!timeout.is_zero()).then(|| Self::suspension_deadline(context, timeout));
         let mut registration = json!({
             "kind": "lock",
             "registrationKey": job.registration_key(),
@@ -1263,11 +1233,7 @@ impl Engine {
         form_fingerprint: &str,
         deadline: Option<Duration>,
     ) -> Result<Value, CoreError> {
-        let deadline_at = deadline.map(|deadline| {
-            context.now()
-                + chrono::Duration::from_std(deadline)
-                    .unwrap_or_else(|_| chrono::Duration::milliseconds(deadline.as_millis() as i64))
-        });
+        let deadline_at = deadline.map(|deadline| Self::suspension_deadline(context, deadline));
         let mut registration = json!({
             "kind": "human_task",
             "registrationKey": job.registration_key(),
@@ -1360,5 +1326,13 @@ impl Engine {
             _ => {}
         }
         Ok(())
+    }
+}
+
+impl Engine {
+    fn suspension_deadline(context: &NodeContext, duration: Duration) -> DateTime<Utc> {
+        context.now()
+            + ChronoDuration::from_std(duration)
+                .unwrap_or_else(|_| ChronoDuration::milliseconds(duration.as_millis() as i64))
     }
 }

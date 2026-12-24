@@ -1,7 +1,7 @@
 use polars::prelude::NULL as PreludeNULL;
 use polars_io::csv::write::BatchedWriter as CsvWriteBatchedWriter;
 use polars_io::parquet::write::BatchedWriter as ParquetWriteBatchedWriter;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::env::var as EnvVar;
 use std::future::{Future, pending};
 use std::io::Error as IoError;
@@ -44,6 +44,9 @@ use crate::provider_dataframe::config::DataFrameConfig;
 
 const ENGINE_VERSION: &str = "polars-0.55.2";
 const MAX_COLUMNS: usize = 1_024;
+const COLUMN_INDEX_MIN_WIDTH: usize = 64;
+const COLUMN_INDEX_MIN_REFERENCES: usize = 8;
+const COLUMN_HASH_INDEX_MIN_REFERENCES: usize = 256;
 const MAX_SOURCE_ASSET_BYTES: usize = 4 * 1024 * 1024;
 const MAX_TRANSFORMATIONS: usize = 128;
 const MAX_PREDICATE_DEPTH: usize = 8;
@@ -96,8 +99,8 @@ impl PolarsEngine {
         let (sender, receiver) = mpsc::channel(4);
         let execution = TaskSpawnBlocking(move || {
             Self::materialize_and_encode(
-                input,
-                source,
+                &input,
+                &source,
                 output_format,
                 transformations,
                 cancellation,
@@ -332,8 +335,8 @@ impl PolarsEngine {
 
     #[allow(clippy::too_many_arguments)]
     fn materialize_and_encode(
-        bytes: Vec<u8>,
-        source: PlannedSource,
+        bytes: &[u8],
+        source: &PlannedSource,
         output_format: FrameFormat,
         transformations: Vec<Transform>,
         cancellation: Arc<CancellationContext>,
@@ -359,8 +362,8 @@ impl PolarsEngine {
             return Err(DataErrorClass::LimitExceeded.into_operator_error());
         }
         let frame = match source.format {
-            FrameFormat::Csv => Self::read_csv(&bytes, source.csv_options.as_ref(), max_threads)?,
-            FrameFormat::Parquet => ParquetReader::new(Cursor::new(bytes.as_slice()))
+            FrameFormat::Csv => Self::read_csv(bytes, source.csv_options.as_ref(), max_threads)?,
+            FrameFormat::Parquet => ParquetReader::new(Cursor::new(bytes))
                 .read_parallel(ParallelStrategy::None)
                 .set_low_memory(true)
                 .finish()
@@ -404,7 +407,7 @@ impl PolarsEngine {
         let output = StreamingOutput::new(
             output_format,
             &schema,
-            buffer.clone(),
+            buffer,
             cancellation,
             deadline,
             max_rows,
@@ -1064,6 +1067,54 @@ struct EnginePlan {
     transformations: Vec<Transform>,
 }
 
+struct ColumnLookup<'a> {
+    available: &'a [String],
+    index: Option<ColumnIndex<'a>>,
+}
+
+enum ColumnIndex<'a> {
+    Sorted(Vec<&'a str>),
+    Hashed(HashSet<&'a str>),
+}
+
+impl<'a> ColumnLookup<'a> {
+    fn new(available: &'a [String], reference_count: usize) -> Self {
+        let index = if available.len() >= COLUMN_INDEX_MIN_WIDTH
+            && reference_count >= COLUMN_INDEX_MIN_REFERENCES
+        {
+            if reference_count >= COLUMN_HASH_INDEX_MIN_REFERENCES {
+                let mut names = HashSet::with_capacity(available.len());
+                names.extend(available.iter().map(String::as_str));
+                Some(ColumnIndex::Hashed(names))
+            } else {
+                let mut names = Vec::with_capacity(available.len());
+                names.extend(available.iter().map(String::as_str));
+                names.sort_unstable();
+                Some(ColumnIndex::Sorted(names))
+            }
+        } else {
+            None
+        };
+        Self { available, index }
+    }
+
+    fn contains(&self, name: &str) -> bool {
+        match &self.index {
+            Some(ColumnIndex::Sorted(columns)) => columns.binary_search(&name).is_ok(),
+            Some(ColumnIndex::Hashed(columns)) => columns.contains(name),
+            None => self.available.iter().any(|column| column == name),
+        }
+    }
+
+    fn validate(&self, name: &str) -> Result<(), OperatorError> {
+        if self.contains(name) {
+            Ok(())
+        } else {
+            Err(DataErrorClass::Unsupported.into_operator_error())
+        }
+    }
+}
+
 impl EnginePlan {
     fn parse(config: &DataFrameConfig, invocation: &Invocation) -> Result<Self, OperatorError> {
         let source: SourceSpec = serde_json::from_value(config.source.clone())
@@ -1089,15 +1140,15 @@ impl EnginePlan {
     }
 
     fn validate_columns(&self, available: &[String]) -> Result<(), OperatorError> {
-        if let Some(csv) = &self.source.csv_options {
-            let declared = csv
-                .schema
-                .iter()
-                .map(|column| column.name.as_str())
-                .collect::<Vec<_>>();
-            if declared != available.iter().map(String::as_str).collect::<Vec<_>>() {
-                return Err(DataErrorClass::Unsupported.into_operator_error());
-            }
+        if let Some(csv) = &self.source.csv_options
+            && (csv.schema.len() != available.len()
+                || !csv
+                    .schema
+                    .iter()
+                    .zip(available)
+                    .all(|(declared, actual)| declared.name == *actual))
+        {
+            return Err(DataErrorClass::Unsupported.into_operator_error());
         }
         let mut available = available.to_vec();
         for transformation in &self.transformations {
@@ -1722,23 +1773,22 @@ impl Transform {
     }
 
     fn validate_columns(&self, available: &mut Vec<String>) -> Result<(), OperatorError> {
-        let check = |name: &str| {
-            if available.iter().any(|column| column == name) {
-                Ok(())
-            } else {
-                Err(DataErrorClass::Unsupported.into_operator_error())
-            }
-        };
         match self {
             Self::Select { columns } => {
-                columns.iter().try_for_each(|name| check(name))?;
+                {
+                    let lookup = ColumnLookup::new(available, columns.len());
+                    columns.iter().try_for_each(|name| lookup.validate(name))?;
+                }
                 if !Self::has_unique_names(columns) {
                     return Err(DataErrorClass::Unsupported.into_operator_error());
                 }
-                *available = columns.clone();
+                available.clone_from(columns);
             }
             Self::Rename { columns } => {
-                columns.keys().try_for_each(|name| check(name))?;
+                {
+                    let lookup = ColumnLookup::new(available, columns.len());
+                    columns.keys().try_for_each(|name| lookup.validate(name))?;
+                }
                 let renamed = available
                     .iter()
                     .map(|name| columns.get(name).cloned().unwrap_or_else(|| name.clone()))
@@ -1749,17 +1799,28 @@ impl Transform {
                 *available = renamed;
             }
             Self::Cast { columns } => {
-                columns.keys().try_for_each(|name| check(name))?;
+                let lookup = ColumnLookup::new(available, columns.len());
+                columns.keys().try_for_each(|name| lookup.validate(name))?;
             }
-            Self::Filter { predicate } => predicate.validate_columns(available)?,
-            Self::Sort { columns } => columns
-                .iter()
-                .try_for_each(|column| check(&column.column))?,
-            Self::GroupBy { keys, aggregations } => {
-                keys.iter().try_for_each(|name| check(name))?;
-                aggregations
+            Self::Filter { predicate } => {
+                let lookup = ColumnLookup::new(available, predicate.column_reference_count());
+                predicate.validate_columns(&lookup)?;
+            }
+            Self::Sort { columns } => {
+                let lookup = ColumnLookup::new(available, columns.len());
+                columns
                     .iter()
-                    .try_for_each(|aggregation| check(&aggregation.column))?;
+                    .try_for_each(|column| lookup.validate(&column.column))?;
+            }
+            Self::GroupBy { keys, aggregations } => {
+                let reference_count = keys.len().saturating_add(aggregations.len());
+                {
+                    let lookup = ColumnLookup::new(available, reference_count);
+                    keys.iter().try_for_each(|name| lookup.validate(name))?;
+                    aggregations
+                        .iter()
+                        .try_for_each(|aggregation| lookup.validate(&aggregation.column))?;
+                }
                 let mut grouped = keys.clone();
                 grouped.extend(
                     aggregations
@@ -1879,6 +1940,15 @@ enum Predicate {
 }
 
 impl Predicate {
+    fn column_reference_count(&self) -> usize {
+        match self {
+            Self::Compare { .. } => 1,
+            Self::And { conditions } => conditions.iter().fold(0_usize, |count, condition| {
+                count.saturating_add(condition.column_reference_count())
+            }),
+        }
+    }
+
     fn validate(&self, depth: usize) -> Result<(), OperatorError> {
         if depth > MAX_PREDICATE_DEPTH {
             return Err(DataErrorClass::LimitExceeded.into_operator_error());
@@ -1907,16 +1977,12 @@ impl Predicate {
         Ok(())
     }
 
-    fn validate_columns(&self, available: &[String]) -> Result<(), OperatorError> {
+    fn validate_columns(&self, lookup: &ColumnLookup<'_>) -> Result<(), OperatorError> {
         match self {
-            Self::Compare { column, .. } => {
-                if !available.iter().any(|name| name == column) {
-                    return Err(DataErrorClass::Unsupported.into_operator_error());
-                }
-            }
+            Self::Compare { column, .. } => lookup.validate(column)?,
             Self::And { conditions } => {
                 for condition in conditions {
-                    condition.validate_columns(available)?;
+                    condition.validate_columns(lookup)?;
                 }
             }
         }

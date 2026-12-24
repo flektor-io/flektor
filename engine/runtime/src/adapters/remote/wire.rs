@@ -59,19 +59,18 @@ pub(super) fn decode_engine_membership<T: DeserializeOwned>(
     from_value(value).map_err(map_engine_membership_error)
 }
 
-pub(super) fn decode_worker_descriptors(value: Value) -> Result<Vec<WorkerDescriptor>, CoreError> {
+pub(super) fn decode_worker_descriptors(value: &Value) -> Result<Vec<WorkerDescriptor>, CoreError> {
     value
         .as_array()
         .ok_or_else(|| CoreError::Store {
             reason: "remote placement response is not an array".into(),
         })?
         .iter()
-        .cloned()
         .map(worker_descriptor_from_wire)
         .collect()
 }
 
-pub(super) fn worker_descriptor_from_wire(value: Value) -> Result<WorkerDescriptor, CoreError> {
+pub(super) fn worker_descriptor_from_wire(value: &Value) -> Result<WorkerDescriptor, CoreError> {
     let worker_id = value
         .get("workerId")
         .or_else(|| value.get("worker_id"))
@@ -296,7 +295,7 @@ pub(super) fn serialize_error(_error: serde_json::Error) -> CoreError {
     }
 }
 
-pub(super) fn decode_resolved_secrets(value: Value) -> Result<Vec<ResolvedSecret>, CoreError> {
+pub(super) fn decode_resolved_secrets(value: &Value) -> Result<Vec<ResolvedSecret>, CoreError> {
     value
         .as_array()
         .ok_or_else(|| CoreError::Store {
@@ -343,7 +342,7 @@ pub(super) fn decode_execution_view(value: Value) -> Result<ExecutionView, CoreE
     Ok(view)
 }
 
-pub(super) fn decode_execution_events(value: Value) -> Result<Vec<ExecutionEvent>, CoreError> {
+pub(super) fn decode_execution_events(value: &Value) -> Result<Vec<ExecutionEvent>, CoreError> {
     value
         .as_array()
         .ok_or_else(|| CoreError::Store {
@@ -354,13 +353,11 @@ pub(super) fn decode_execution_events(value: Value) -> Result<Vec<ExecutionEvent
         .collect()
 }
 
-pub(super) fn decode_execution_event_page(value: Value) -> Result<ExecutionEventPage, CoreError> {
-    let events = decode_execution_events(
-        value
-            .get("events")
-            .cloned()
-            .unwrap_or(Value::Array(Vec::new())),
-    )?;
+pub(super) fn decode_execution_event_page(value: &Value) -> Result<ExecutionEventPage, CoreError> {
+    let events = match value.get("events") {
+        Some(events) => decode_execution_events(events)?,
+        None => Vec::new(),
+    };
     Ok(ExecutionEventPage {
         events,
         next_sequence: value.get("nextSequence").and_then(Value::as_u64),
@@ -388,7 +385,7 @@ pub(super) fn decode_execution_event(value: &Value) -> Result<ExecutionEvent, Co
     Ok(event)
 }
 
-pub(super) fn commit_result(value: Value, mut view: ExecutionView) -> TransitionCommit {
+pub(super) fn commit_result(value: &Value, mut view: ExecutionView) -> TransitionCommit {
     view.revision = value
         .get("revision")
         .and_then(Value::as_i64)
@@ -504,7 +501,7 @@ fn job_queue_id(job: &Job) -> String {
     .join("|")
 }
 
-pub(super) fn decode_claim(value: Value) -> Result<NodeClaim, CoreError> {
+pub(super) fn decode_claim(value: &Value) -> Result<NodeClaim, CoreError> {
     let token = value
         .get("fencingToken")
         .and_then(Value::as_str)
@@ -595,7 +592,7 @@ pub(super) fn mutation_wire(mutation: &StateMutation) -> Value {
 }
 
 pub(super) fn decode_state_entries(
-    value: Value,
+    value: &Value,
     context: &NodeContext,
 ) -> Result<Vec<(StateKey, StateEntry)>, CoreError> {
     value
@@ -627,7 +624,7 @@ pub(super) fn decode_state_entries(
 }
 
 pub(super) fn decode_state_lookup(
-    value: Value,
+    value: &Value,
     context: &NodeContext,
 ) -> Result<StateLookup, CoreError> {
     if value.is_null() {
@@ -659,7 +656,7 @@ pub(super) fn parse_state_key(value: &str) -> Result<StateKey, CoreError> {
     StateKey::user(value)
 }
 
-pub(super) fn job_control_wire(delivery_id: String) -> Value {
+pub(super) fn job_control_wire(delivery_id: &str) -> Value {
     json!({ "deliveryId": delivery_id })
 }
 

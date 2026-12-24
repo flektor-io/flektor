@@ -50,6 +50,35 @@ struct ScheduleAuditTransition {
     applied_revision: Option<u64>,
 }
 
+impl ScheduleAuditTransition {
+    fn requested(permission: AuthorizationPermission) -> Self {
+        Self {
+            permission,
+            kind: AdminAuditKind::Requested,
+            state: AdminState::Requested,
+            applied_revision: None,
+        }
+    }
+
+    fn applied(permission: AuthorizationPermission, revision: u64) -> Self {
+        Self {
+            permission,
+            kind: AdminAuditKind::Result,
+            state: AdminState::Applied,
+            applied_revision: Some(revision),
+        }
+    }
+
+    fn failed(permission: AuthorizationPermission) -> Self {
+        Self {
+            permission,
+            kind: AdminAuditKind::Result,
+            state: AdminState::Failed,
+            applied_revision: None,
+        }
+    }
+}
+
 mod dispatch;
 pub(super) use dispatch::ScheduleDispatcher;
 
@@ -75,15 +104,11 @@ impl EmbeddedControlHost {
         self.ensure_schedule_workflow(&scope, &request.workflow_id, &target)
             .await?;
         let now = Utc::now();
-        let next_run_at = Self::next_schedule_occurrence(&spec, now)?;
+        let (spec, next_run_at) = Self::schedule_write_fields(&spec, now)?;
         let mutation = ScheduleMutation::Create {
             workflow_id: request.workflow_id,
             target,
-            spec: serde_json::to_value(spec).map_err(|_| {
-                Self::schedule_error(CoreError::InvalidCommand {
-                    reason: "schedule definition is invalid".into(),
-                })
-            })?,
+            spec,
             next_run_at,
         };
         self.apply_authorized_schedule_mutation(AuthorizedScheduleMutation {
@@ -234,15 +259,11 @@ impl EmbeddedControlHost {
         self.ensure_schedule_workflow(&scope, &request.workflow_id, &target)
             .await?;
         let now = Utc::now();
-        let next_run_at = Self::next_schedule_occurrence(&spec, now)?;
+        let (spec, next_run_at) = Self::schedule_write_fields(&spec, now)?;
         let mutation = ScheduleMutation::Update {
             workflow_id: request.workflow_id,
             target,
-            spec: serde_json::to_value(spec).map_err(|_| {
-                Self::schedule_error(CoreError::InvalidCommand {
-                    reason: "schedule definition is invalid".into(),
-                })
-            })?,
+            spec,
             next_run_at,
         };
         self.apply_authorized_schedule_mutation(AuthorizedScheduleMutation {
@@ -376,12 +397,7 @@ impl EmbeddedControlHost {
             &scope,
             &command_id,
             schedule.revision,
-            ScheduleAuditTransition {
-                permission: AuthorizationPermission::ScheduleControl,
-                kind: AdminAuditKind::Requested,
-                state: AdminState::Requested,
-                applied_revision: None,
-            },
+            ScheduleAuditTransition::requested(AuthorizationPermission::ScheduleControl),
             AdminAuditPolicy::Required,
         )
         .await?;
@@ -411,12 +427,10 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     schedule.revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleControl,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Applied,
-                        applied_revision: Some(schedule.revision),
-                    },
+                    ScheduleAuditTransition::applied(
+                        AuthorizationPermission::ScheduleControl,
+                        schedule.revision,
+                    ),
                     AdminAuditPolicy::Required,
                 )
                 .await?;
@@ -428,12 +442,7 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     schedule.revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleControl,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Failed,
-                        applied_revision: None,
-                    },
+                    ScheduleAuditTransition::failed(AuthorizationPermission::ScheduleControl),
                     AdminAuditPolicy::Required,
                 )
                 .await?;
@@ -528,12 +537,7 @@ impl EmbeddedControlHost {
             &scope,
             &command_id,
             schedule.revision,
-            ScheduleAuditTransition {
-                permission: AuthorizationPermission::ScheduleControl,
-                kind: AdminAuditKind::Requested,
-                state: AdminState::Requested,
-                applied_revision: None,
-            },
+            ScheduleAuditTransition::requested(AuthorizationPermission::ScheduleControl),
             AdminAuditPolicy::Required,
         )
         .await?;
@@ -542,12 +546,7 @@ impl EmbeddedControlHost {
             &scope,
             &command_id,
             schedule.revision,
-            ScheduleAuditTransition {
-                permission: AuthorizationPermission::ScheduleBackfill,
-                kind: AdminAuditKind::Requested,
-                state: AdminState::Requested,
-                applied_revision: None,
-            },
+            ScheduleAuditTransition::requested(AuthorizationPermission::ScheduleBackfill),
             AdminAuditPolicy::Required,
         )
         .await?;
@@ -576,12 +575,10 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     schedule.revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleControl,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Applied,
-                        applied_revision: Some(schedule.revision),
-                    },
+                    ScheduleAuditTransition::applied(
+                        AuthorizationPermission::ScheduleControl,
+                        schedule.revision,
+                    ),
                     AdminAuditPolicy::Required,
                 )
                 .await?;
@@ -590,12 +587,10 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     schedule.revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleBackfill,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Applied,
-                        applied_revision: Some(schedule.revision),
-                    },
+                    ScheduleAuditTransition::applied(
+                        AuthorizationPermission::ScheduleBackfill,
+                        schedule.revision,
+                    ),
                     AdminAuditPolicy::Required,
                 )
                 .await?;
@@ -607,12 +602,7 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     schedule.revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleControl,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Failed,
-                        applied_revision: None,
-                    },
+                    ScheduleAuditTransition::failed(AuthorizationPermission::ScheduleControl),
                     AdminAuditPolicy::Required,
                 )
                 .await?;
@@ -621,12 +611,7 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     schedule.revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleBackfill,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Failed,
-                        applied_revision: None,
-                    },
+                    ScheduleAuditTransition::failed(AuthorizationPermission::ScheduleBackfill),
                     AdminAuditPolicy::Required,
                 )
                 .await?;
@@ -680,12 +665,7 @@ impl EmbeddedControlHost {
             &scope,
             &command_id,
             expected_revision,
-            ScheduleAuditTransition {
-                permission: AuthorizationPermission::ScheduleControl,
-                kind: AdminAuditKind::Requested,
-                state: AdminState::Requested,
-                applied_revision: None,
-            },
+            ScheduleAuditTransition::requested(AuthorizationPermission::ScheduleControl),
             audit_policy,
         )
         .await?;
@@ -717,12 +697,10 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     expected_revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleControl,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Applied,
-                        applied_revision: Some(receipt.revision),
-                    },
+                    ScheduleAuditTransition::applied(
+                        AuthorizationPermission::ScheduleControl,
+                        receipt.revision,
+                    ),
                     audit_policy,
                 )
                 .await?;
@@ -734,12 +712,7 @@ impl EmbeddedControlHost {
                     &scope,
                     &command_id,
                     expected_revision,
-                    ScheduleAuditTransition {
-                        permission: AuthorizationPermission::ScheduleControl,
-                        kind: AdminAuditKind::Result,
-                        state: AdminState::Failed,
-                        applied_revision: None,
-                    },
+                    ScheduleAuditTransition::failed(AuthorizationPermission::ScheduleControl),
                     audit_policy,
                 )
                 .await?;
@@ -799,7 +772,8 @@ impl EmbeddedControlHost {
             state,
             applied_revision,
         } = transition;
-        let Some(audit) = self.schedule_audit.as_ref() else {
+        let store_audit = || self.schedule_store.as_ref()?.audit_port(scope);
+        let Some(audit) = self.schedule_audit.clone().or_else(store_audit) else {
             return if policy == AdminAuditPolicy::Required {
                 Err(Self::schedule_error(CoreError::AdminAuditUnavailable))
             } else {
@@ -1179,6 +1153,19 @@ impl EmbeddedControlHost {
             })
     }
 
+    fn schedule_write_fields(
+        spec: &ScheduleSpec,
+        now: chrono::DateTime<Utc>,
+    ) -> Result<(Value, chrono::DateTime<Utc>), ControlError> {
+        let next_run_at = Self::next_schedule_occurrence(spec, now)?;
+        let spec = serde_json::to_value(spec).map_err(|_| {
+            Self::schedule_error(CoreError::InvalidCommand {
+                reason: "schedule definition is invalid".into(),
+            })
+        })?;
+        Ok((spec, next_run_at))
+    }
+
     fn schedule_fingerprint(
         scope: &ProductScope,
         schedule_id: &str,
@@ -1303,6 +1290,10 @@ impl EmbeddedControlHost {
         }
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
     pub(super) fn schedule_error(error: CoreError) -> ControlError {
         ControlError::from_core(&error, ErrorPhase::Dispatch)
     }
@@ -1312,17 +1303,17 @@ impl EmbeddedControlHost {
 mod tests {
     use super::{EmbeddedControlHost, ScheduleAuditTransition};
     use crate::contracts::ports::{
-        AcceptedTokens, AdminAuditEvent, AdminAuditKind, AdminAuditPolicy, AdminAuditPort,
-        AuthorizationDecision, AuthorizationDenyReason, AuthorizationPermission, AuthorizationPort,
-        AuthorizationRequest, DurableScheduleDispatchPort, IdentityError, RequestIdentityVerifier,
-        ScheduleDispatchLease, ScheduleOccurrenceCommandKind, ScheduleOccurrenceCommandReceipt,
+        AcceptedTokens, AdminAuditEvent, AdminAuditPolicy, AdminAuditPort, AuthorizationDecision,
+        AuthorizationDenyReason, AuthorizationPermission, AuthorizationPort, AuthorizationRequest,
+        DurableScheduleDispatchPort, IdentityError, RequestIdentityVerifier, ScheduleDispatchLease,
+        ScheduleOccurrenceCommandKind, ScheduleOccurrenceCommandReceipt,
         ScheduleOccurrenceCommandRequest, ScheduleOccurrenceDisposition, SchedulePage,
         SchedulePageRequest, ScheduleRecord, ScheduleStatus, ScheduleStorePort, ScheduleTarget,
         ScheduleWriteReceipt, ScheduleWriteRequest, SuccessfulScheduleExecution, VerifiedIdentity,
     };
     use crate::domain::context::{ExecutionRef, Principal, PrincipalKind, ProductScope};
     use crate::domain::error::{CoreError, ErrorCode, FlektorError};
-    use crate::domain::runtime::AdminState;
+
     use crate::engine_core::internal::{FlektorRuntime, HostBuilder};
     use crate::protocol_impl::control::{
         CONTROL_PROTOCOL, ControlError, ControlErrorCode, ControlRequestContext,
@@ -1513,6 +1504,26 @@ mod tests {
         assert_eq!(missing.envelope.code, ErrorCode::InvalidInput);
         assert_eq!(zero.envelope.code, ErrorCode::InvalidInput);
         assert_eq!(valid.expect("positive revision"), 1);
+    }
+
+    #[test]
+    fn schedule_write_fields_encode_spec_and_calculate_next_occurrence() {
+        let spec = EmbeddedControlHost::parse_schedule_spec(
+            br#"{"expression":{"kind":"interval","everyMs":60000},"timezone":"UTC"}"#,
+        )
+        .expect("valid schedule spec");
+        let now = Utc
+            .with_ymd_and_hms(2026, 10, 20, 8, 0, 0)
+            .single()
+            .expect("valid schedule time");
+        let expected_spec = serde_json::to_value(&spec).expect("serializable spec");
+        let expected_next = now + ChronoDuration::minutes(1);
+
+        let fields =
+            EmbeddedControlHost::schedule_write_fields(&spec, now).expect("schedule write fields");
+
+        assert_eq!(fields.0, expected_spec);
+        assert_eq!(fields.1, expected_next);
     }
 
     #[tokio::test]
@@ -2160,12 +2171,7 @@ mod tests {
                 &scope,
                 "create-nightly",
                 0,
-                ScheduleAuditTransition {
-                    permission: AuthorizationPermission::ScheduleControl,
-                    kind: AdminAuditKind::Requested,
-                    state: AdminState::Requested,
-                    applied_revision: None,
-                },
+                ScheduleAuditTransition::requested(AuthorizationPermission::ScheduleControl),
                 AdminAuditPolicy::Required,
             )
             .await;
@@ -2175,12 +2181,7 @@ mod tests {
                 &scope,
                 "pause-nightly",
                 1,
-                ScheduleAuditTransition {
-                    permission: AuthorizationPermission::ScheduleControl,
-                    kind: AdminAuditKind::Requested,
-                    state: AdminState::Requested,
-                    applied_revision: None,
-                },
+                ScheduleAuditTransition::requested(AuthorizationPermission::ScheduleControl),
                 AdminAuditPolicy::BestEffort,
             )
             .await;

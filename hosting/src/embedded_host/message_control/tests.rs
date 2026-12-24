@@ -93,10 +93,10 @@ pub(super) fn graph_view(owner_key: &str) -> ExecutionView {
         finished_at: None,
         termination_error: None,
         retention: None,
-        timeline: Timeline::default(),
+        timeline: Timeline::default().into(),
         timeline_boundary: None,
         incidents: Vec::new(),
-        nodes: BTreeMap::new(),
+        nodes: BTreeMap::new().into(),
         hook_results: Vec::new(),
         control: Default::default(),
         pins: Default::default(),
@@ -302,7 +302,8 @@ fn graph_query_reads_the_committed_snapshot_and_reports_its_revision() {
     view.variables = json!({"count": 17})
         .as_object()
         .cloned()
-        .expect("variables");
+        .expect("variables")
+        .into();
     view.definition = Arc::new({
         let mut definition = (*view.definition).clone();
         definition.handlers.push(MessageHandlerDefinition::Query {

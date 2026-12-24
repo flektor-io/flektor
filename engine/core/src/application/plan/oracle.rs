@@ -13,17 +13,17 @@ impl Planner {
 
         for (node, status) in self.graph.nodes.iter().zip(&self.state.statuses) {
             let name = node.spec.id.as_str();
-            self.accumulate_status_counts(status, &mut counts);
-            self.accumulate_index(name, status, &mut index);
+            self.accumulate_status_counts(*status, &mut counts);
+            self.accumulate_index(name, *status, &mut index);
         }
 
         index.counts = counts;
         index
     }
 
-    fn accumulate_index(&self, name: &str, status: &NodeStatus, index: &mut PlannerIndex) {
+    fn accumulate_index(&self, name: &str, status: NodeStatus, index: &mut PlannerIndex) {
         let node_id = self.graph.id_of(name);
-        if *status == NodeStatus::Failed {
+        if status == NodeStatus::Failed {
             index.failed += 1;
             let allows_failed = self
                 .node_of(name)
@@ -34,20 +34,20 @@ impl Planner {
                 index.blocking_failures += 1;
             }
         }
-        if *status == NodeStatus::Cancelled {
+        if status == NodeStatus::Cancelled {
             index.cancelled += 1;
         }
-        if *status == NodeStatus::Compensating {
+        if status == NodeStatus::Compensating {
             index.compensating += 1;
         }
-        if *status == NodeStatus::Succeeded
+        if status == NodeStatus::Succeeded
             && node_id.is_some_and(|id| self.graph.flags.is_terminal(id))
         {
             index.completed_terminals += 1;
         }
     }
 
-    fn accumulate_status_counts(&self, status: &NodeStatus, counts: &mut StatusCounts) {
+    fn accumulate_status_counts(&self, status: NodeStatus, counts: &mut StatusCounts) {
         match status {
             NodeStatus::Pending => counts.pending += 1,
             NodeStatus::Running => counts.running += 1,
@@ -95,7 +95,7 @@ mod tests {
     use std::collections::HashMap;
 
     fn document() -> WorkflowDocument {
-        ir(json!({
+        ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -162,7 +162,7 @@ mod tests {
         let entries = (0..node_count)
             .map(|index| format!("node-{index}"))
             .collect::<Vec<_>>();
-        ir(json!({
+        ir(&json!({
             "event_schema": {"type": "object"},
             "workflow": {"id": "property-entries", "entry": entries},
             "nodes": nodes,
@@ -267,7 +267,7 @@ mod tests {
     }
 
     fn reentrant_document() -> WorkflowDocument {
-        ir(json!({
+        ir(&json!({
             "event_schema": {
                 "type": "object"
             },

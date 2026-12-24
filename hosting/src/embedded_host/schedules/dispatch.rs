@@ -324,7 +324,7 @@ impl EmbeddedControlHost {
             )
             .await
         {
-            Ok(execution) => execution,
+            Ok(start) => start.execution,
             Err(error) if should_defer_schedule_start(error.envelope.code) => {
                 if port
                     .defer_schedule_occurrence_for_admission(lease, now)
@@ -551,14 +551,16 @@ mod tests {
     use crate::protocol_impl::flektor_control_v1 as pb;
     #[cfg(feature = "postgres-promises")]
     use crate::storage_postgres_implementation::{
-        PostgresJobOutbox, PostgresMigrator, PostgresOptions, PostgresScheduleControlStore,
-        PostgresStorage, PostgresTls, TlsMode,
+        PostgresBase, PostgresJobOutbox, PostgresModule, PostgresOptions,
+        PostgresScheduleControlStore, PostgresStorage, PostgresTls, TlsMode,
     };
     #[cfg(feature = "postgres-promises")]
     use crate::transport_impl::ControlHost;
     #[cfg(feature = "postgres-promises")]
     use chrono::Duration as ChronoDuration;
     use chrono::{DateTime, TimeZone, Utc};
+    #[cfg(feature = "postgres-promises")]
+    use flektor_hosting_testkit::FixturePort;
     #[cfg(feature = "postgres-promises")]
     use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
     #[cfg(feature = "postgres-promises")]
@@ -574,10 +576,7 @@ mod tests {
     #[cfg(feature = "postgres-promises")]
     use std::time::Duration as StdDuration;
     #[cfg(feature = "postgres-promises")]
-    use testcontainers_modules::{
-        postgres::Postgres,
-        testcontainers::{ImageExt, core::ContainerPort, runners::AsyncRunner},
-    };
+    use testcontainers_modules::postgres::Postgres;
 
     #[cfg(feature = "postgres-promises")]
     struct TestSecretResolver(String);
@@ -778,9 +777,7 @@ mod tests {
         }
 
         // Arrange
-        let container = Postgres::default()
-            .with_mapped_port(0, ContainerPort::Tcp(5432))
-            .start()
+        let container = FixturePort::start(Postgres::default(), 5432)
             .await
             .expect("start PostgreSQL");
         let host_address = container.get_host().await.expect("container host");
@@ -792,6 +789,11 @@ mod tests {
             "postgres://postgres:postgres@{host_address}:{port}/postgres?sslmode=disable"
         ));
         let options = PostgresOptions::new("postgres/test-dsn")
+            .with_modules(
+                PostgresBase::Standard
+                    .modules()
+                    .with(PostgresModule::Schedules),
+            )
             .with_tls(PostgresTls {
                 mode: TlsMode::Disable,
                 root_certificate: None,
@@ -804,8 +806,8 @@ mod tests {
                 .await
                 .expect("connect PostgreSQL"),
         );
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
+        storage
+            .migrate_schema()
             .await
             .expect("apply PostgreSQL migrations");
         let scope =
@@ -848,7 +850,10 @@ mod tests {
             .register_workflow(registration)
             .await
             .expect("register scheduled workflow");
-        let store = Arc::new(PostgresScheduleControlStore::new(storage.as_ref().clone()));
+        let store = Arc::new(
+            PostgresScheduleControlStore::new(storage.as_ref().clone())
+                .expect("selected schema module"),
+        );
         let dispatch: Arc<dyn DurableScheduleDispatchPort> =
             store.dispatch_port().expect("durable dispatcher");
         let store_port: Arc<dyn ScheduleStorePort> = store.clone();
@@ -915,7 +920,7 @@ mod tests {
         let host_status = host
             .host_status(
                 ControlRequestContext {
-                    authorization: Some(format!("Bearer {}", "x".repeat(64))),
+                    authorization: Some("Bearer schedule-token".into()),
                 },
                 ControlScope {
                     organization: "test-org".into(),
@@ -968,7 +973,8 @@ mod tests {
                 },
             )
             .await
-            .expect("commit scheduled start before relay publication");
+            .expect("commit scheduled start before relay publication")
+            .execution;
         let outbox = PostgresJobOutbox::new(storage.as_ref().clone());
         let outbox_before_recovery = outbox.stats().await.expect("read pending outbox");
         let recovered_claim = dispatch
@@ -1004,7 +1010,8 @@ mod tests {
                 },
             )
             .await
-            .expect("repeat scheduled start after settlement");
+            .expect("repeat scheduled start after settlement")
+            .execution;
         let settled_schedule = store
             .get_schedule(&scope, "hourly")
             .await

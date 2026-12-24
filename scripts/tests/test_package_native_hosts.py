@@ -140,6 +140,26 @@ class PackageNativeHostsTests(unittest.TestCase):
             self.assertIsNone(record["dockerImage"])
             self.assertFalse((root / ".rustc-vV.txt").exists())
 
+    def test_a_local_linux_build_has_no_record_and_cannot_be_released(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            library = root / "libflektor_host_loopback.so"
+            process_host = root / "flektor-process-host"
+            library.write_bytes(b"bridge")
+            process_host.write_bytes(b"launcher")
+            (root / "build-record.json").write_text("{}", encoding="utf-8")
+            target = "x86_64-unknown-linux-gnu"
+
+            package_native_hosts.write_local_build_record(target, "a" * 40, library, process_host)
+
+            self.assertFalse((root / "build-record.json").exists())
+            package_native_hosts.verify_native_build_record(target, library, process_host, "a" * 40, [])
+            with patch.dict("os.environ", {"FLEKTOR_REQUIRE_NATIVE_BUILD_RECORDS": "1"}):
+                with self.assertRaisesRegex(FileNotFoundError, "required"):
+                    package_native_hosts.verify_native_build_record(
+                        target, library, process_host, "a" * 40, []
+                    )
+
     def test_local_build_flags_remap_checkout_cargo_and_rustup_paths(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -699,6 +719,12 @@ class PackageNativeHostsTests(unittest.TestCase):
             ) as process_build, patch.dict(
                 package_native_hosts.os.environ,
                 {
+                    # The rustc proxy needs its installation directories.
+                    **{
+                        name: package_native_hosts.os.environ[name]
+                        for name in ("HOME", "USERPROFILE", "RUSTUP_HOME", "CARGO_HOME", "SYSTEMROOT")
+                        if name in package_native_hosts.os.environ
+                    },
                     "PATH": package_native_hosts.os.environ.get("PATH", ""),
                     "FLEKTOR_SOURCE_REVISION": revision,
                     "FLEKTOR_DARWIN_ARTIFACT_PREPARED": "1",
@@ -741,6 +767,37 @@ class PackageNativeHostsTests(unittest.TestCase):
             self.assertEqual(
                 manifest["entries"][0]["librarySha256"],
                 package_native_hosts.hashlib.sha256(b"fresh bridge").hexdigest(),
+            )
+
+    def test_a_downloaded_local_target_artifact_is_staged_when_the_build_is_skipped(self) -> None:
+        # Arrange
+        target = "x86_64-unknown-linux-gnu"
+        library_name = package_native_hosts.LIBRARY_BY_TARGET[target]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "LICENSE").write_text("Flektor license text\n", encoding="utf-8")
+            downloaded = root / "target/native-host-artifacts/universal" / target / "release"
+            downloaded.mkdir(parents=True)
+            (downloaded / library_name).write_bytes(b"downloaded bridge")
+            (downloaded / package_native_hosts.PROCESS_HOST_BY_TARGET[target]).write_bytes(b"host")
+            environment = dict(package_native_hosts.os.environ)
+            for name in ("CARGO_TARGET_DIR", "FLEKTOR_FORCE_NATIVE_BUILD"):
+                environment.pop(name, None)
+            environment.update(FLEKTOR_SKIP_NATIVE_BUILD="1", FLEKTOR_SOURCE_REVISION="e" * 40)
+
+            # Act
+            with patch.multiple(package_native_hosts, ROOT=root, TARGETS=[target]), patch.object(
+                package_native_hosts, "current_target", return_value=target
+            ), patch.dict(package_native_hosts.os.environ, environment, clear=True):
+                package_native_hosts.main()
+
+            # Assert
+            manifest = json.loads(
+                (root / "target/sdk-host-assets/manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                manifest["entries"][0]["librarySha256"],
+                package_native_hosts.hashlib.sha256(b"downloaded bridge").hexdigest(),
             )
 
     def test_release_manifest_binds_exact_bridge_bytes_across_all_sdks(self) -> None:

@@ -1,24 +1,30 @@
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::context::{ExecutionRef, ProductScope};
 use flektor_contracts::domain::error::CoreError;
 use flektor_contracts::domain::utils::Component;
 use flektor_contracts::durable_types::DEFAULT_MAX_SCHEDULE_BACKFILL;
 use flektor_contracts::ports::{
-    DurableScheduleDispatchPort, MAX_SCHEDULE_ID_BYTES, MAX_SCHEDULE_PAGE_SIZE,
-    ScheduleDispatchLease, ScheduleMutation, ScheduleOccurrenceCommandKind,
-    ScheduleOccurrenceCommandReceipt, ScheduleOccurrenceCommandRequest,
-    ScheduleOccurrenceDisposition, ScheduleOccurrenceOutcome, ScheduleOccurrenceResult,
-    ScheduleOccurrenceSkipReason, SchedulePage, SchedulePageRequest, ScheduleRecord,
-    ScheduleStatus, ScheduleStorePort, ScheduleTarget, ScheduleWriteReceipt, ScheduleWriteRequest,
-    SuccessfulScheduleExecution,
+    AdminAuditEvent, AdminAuditPolicy, AdminAuditPort, DurableScheduleDispatchPort,
+    MAX_SCHEDULE_ID_BYTES, MAX_SCHEDULE_PAGE_SIZE, ScheduleDispatchLease, ScheduleMutation,
+    ScheduleOccurrenceCommandKind, ScheduleOccurrenceCommandReceipt,
+    ScheduleOccurrenceCommandRequest, ScheduleOccurrenceDisposition, ScheduleOccurrenceOutcome,
+    ScheduleOccurrenceResult, ScheduleOccurrenceSkipReason, SchedulePage, SchedulePageRequest,
+    ScheduleRecord, ScheduleStatus, ScheduleStorePort, ScheduleTarget, ScheduleWriteReceipt,
+    ScheduleWriteRequest, SuccessfulScheduleExecution,
 };
 use serde_json::Value;
 use sqlx::postgres::PgRow as PostgresPgRow;
-use sqlx::{Row, types::Json};
+use sqlx::{Postgres, Row, Transaction, types::Json};
 use std::sync::Arc;
 use std::time::Duration;
 
 use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::command_receipts::{
+    CommandReceiptError, CommandReceiptKey, CommandReceiptKind,
+};
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 const MAX_SCHEDULE_COMMAND_ID_BYTES: usize = 128;
 const MAX_SCHEDULE_DISPATCH_BATCH: usize = 128;
@@ -32,9 +38,17 @@ pub struct PostgresScheduleControlStore {
 
 impl PostgresScheduleControlStore {
     /// Creates a schedule control store backed by the Host PostgreSQL pool.
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self { storage }
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Schedules)?;
+        Ok(Self { storage })
+    }
+
+    async fn begin_transaction(&self) -> Result<Transaction<'_, Postgres>, CoreError> {
+        self.storage
+            .pool()
+            .begin()
+            .await
+            .map_err(PostgresStorage::core_sqlx)
     }
 
     fn validate_schedule_id(schedule_id: &str) -> Result<(), CoreError> {
@@ -115,6 +129,13 @@ impl PostgresScheduleControlStore {
         Ok(())
     }
 
+    fn receipt_error(error: CommandReceiptError) -> CoreError {
+        match error {
+            CommandReceiptError::Conflict => CoreError::AdminCommandConflict,
+            CommandReceiptError::Database(error) => PostgresStorage::core_sqlx(error),
+        }
+    }
+
     fn lock_identity(
         scope: &ProductScope,
         kind: &str,
@@ -132,7 +153,7 @@ impl PostgresScheduleControlStore {
         })
     }
 
-    fn record_from_row(row: PostgresPgRow) -> Result<ScheduleRecord, CoreError> {
+    fn record_from_row(row: &PostgresPgRow) -> Result<ScheduleRecord, CoreError> {
         let scope = ProductScope::new(
             row.try_get::<String, _>("organization_id")
                 .map_err(PostgresStorage::core_sqlx)?,
@@ -212,8 +233,8 @@ impl PostgresScheduleControlStore {
         }
     }
 
-    fn target_from_row(kind: String, value: String) -> Result<ScheduleTarget, CoreError> {
-        match kind.as_str() {
+    fn target_from_row(kind: &str, value: String) -> Result<ScheduleTarget, CoreError> {
+        match kind {
             "version" => Ok(ScheduleTarget::Version { version: value }),
             "version_tag" => Ok(ScheduleTarget::VersionTag { version_tag: value }),
             _ => Err(CoreError::Store {
@@ -337,9 +358,7 @@ impl PostgresScheduleControlStore {
                  updated_at = EXCLUDED.updated_at,
                  deleted_at = EXCLUDED.deleted_at",
         )
-        .bind(&record.scope.organization_id)
-        .bind(&record.scope.project_id)
-        .bind(&record.scope.environment)
+        .bind_scope(&record.scope)
         .bind(&record.schedule_id)
         .bind(&record.workflow_id)
         .bind(Self::target_kind(&record.target))
@@ -363,10 +382,47 @@ impl PostgresScheduleControlStore {
     }
 }
 
+/// Appends the audit events of schedule changes in one scope.
+struct PostgresScheduleAudit {
+    storage: PostgresStorage,
+    scope: ProductScope,
+}
+
+#[async_trait::async_trait]
+impl AdminAuditPort for PostgresScheduleAudit {
+    async fn record(
+        &self,
+        event: AdminAuditEvent,
+        _policy: AdminAuditPolicy,
+    ) -> Result<(), CoreError> {
+        event.validate()?;
+        sqlx::query(
+            "INSERT INTO flektor_workflow_schedule_audit
+             (organization_id, project_id, environment, command_id, event_json, occurred_at)
+             VALUES ($1, $2, $3, $4, $5, $6)",
+        )
+        .bind_scope(&self.scope)
+        .bind(event.command_id.as_str())
+        .bind(Json(&event))
+        .bind(Utc::now())
+        .execute(self.storage.pool())
+        .await
+        .map_err(|_| CoreError::AdminAuditUnavailable)?;
+        Ok(())
+    }
+}
+
 #[async_trait::async_trait]
 impl ScheduleStorePort for PostgresScheduleControlStore {
     fn dispatch_port(&self) -> Option<Arc<dyn DurableScheduleDispatchPort>> {
         Some(Arc::new(self.clone()))
+    }
+
+    fn audit_port(&self, scope: &ProductScope) -> Option<Arc<dyn AdminAuditPort>> {
+        Some(Arc::new(PostgresScheduleAudit {
+            storage: self.storage.clone(),
+            scope: scope.clone(),
+        }))
     }
 
     async fn apply_schedule_write(
@@ -375,48 +431,17 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
         now: DateTime<Utc>,
     ) -> Result<ScheduleWriteReceipt, CoreError> {
         Self::validate_request(&request)?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
+        let mut transaction = self.begin_transaction().await?;
+        let receipt_key = CommandReceiptKey::new(
+            &request.scope,
+            CommandReceiptKind::WorkflowSchedule,
+            &request.command_id,
+        );
+        let replayed = receipt_key
+            .replay::<ScheduleWriteReceipt>(&mut transaction, &request.fingerprint)
             .await
-            .map_err(PostgresStorage::core_sqlx)?;
-        for identity in [
-            Self::lock_identity(&request.scope, "command", &request.command_id)?,
-            Self::lock_identity(&request.scope, "schedule", &request.schedule_id)?,
-        ] {
-            sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-                .bind(identity)
-                .execute(&mut *transaction)
-                .await
-                .map_err(PostgresStorage::core_sqlx)?;
-        }
-        let receipt_row = sqlx::query(
-            "SELECT fingerprint, receipt_json
-             FROM flektor_workflow_schedule_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND command_id = $4
-             FOR UPDATE",
-        )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
-        .bind(&request.command_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(PostgresStorage::core_sqlx)?;
-        if let Some(row) = receipt_row {
-            let fingerprint = row
-                .try_get::<String, _>("fingerprint")
-                .map_err(PostgresStorage::core_sqlx)?;
-            if fingerprint != request.fingerprint {
-                return Err(CoreError::AdminCommandConflict);
-            }
-            let mut receipt: ScheduleWriteReceipt = PostgresStorage::decode(
-                row.try_get::<Json<Value>, _>("receipt_json")
-                    .map_err(PostgresStorage::core_sqlx)?
-                    .0,
-            )?;
+            .map_err(Self::receipt_error)?;
+        if let Some(mut receipt) = replayed {
             receipt.duplicate = true;
             transaction
                 .commit()
@@ -424,6 +449,15 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                 .map_err(PostgresStorage::core_sqlx)?;
             return Ok(receipt);
         }
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(Self::lock_identity(
+                &request.scope,
+                "schedule",
+                &request.schedule_id,
+            )?)
+            .execute(&mut *transaction)
+            .await
+            .map_err(PostgresStorage::core_sqlx)?;
 
         let current_row = sqlx::query(
             "SELECT organization_id, project_id, environment, schedule_id, workflow_id,
@@ -434,14 +468,14 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                AND schedule_id = $4
              FOR UPDATE",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.schedule_id)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(PostgresStorage::core_sqlx)?;
-        let current = current_row.map(Self::record_from_row).transpose()?;
+        let current = current_row
+            .map(|row| Self::record_from_row(&row))
+            .transpose()?;
         let record = Self::next_record(&request, current, now)?;
         Self::store_record(
             &mut transaction,
@@ -464,9 +498,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                      ON CONFLICT (organization_id, project_id, environment, schedule_id, occurrence_at)
                      DO NOTHING",
                 )
-                .bind(&record.scope.organization_id)
-                .bind(&record.scope.project_id)
-                .bind(&record.scope.environment)
+                .bind_scope(&record.scope)
                 .bind(&record.schedule_id)
                 .bind(occurrence_at)
                 .bind(&record.workflow_id)
@@ -491,23 +523,10 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
             expected_revision: Some(request.expected_revision),
             principal: Some(request.principal.clone()),
         };
-        sqlx::query(
-            "INSERT INTO flektor_workflow_schedule_receipts
-                (organization_id, project_id, environment, command_id, schedule_id,
-                 fingerprint, receipt_json, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-        )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
-        .bind(&request.command_id)
-        .bind(&request.schedule_id)
-        .bind(&request.fingerprint)
-        .bind(Json(PostgresStorage::encode(&receipt)?))
-        .bind(now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(PostgresStorage::core_sqlx)?;
+        receipt_key
+            .record(&mut transaction, &request.fingerprint, &receipt, now)
+            .await
+            .map_err(Self::receipt_error)?;
         transaction
             .commit()
             .await
@@ -532,12 +551,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
             ScheduleOccurrenceCommandKind::Trigger { trigger_id } => Some(trigger_id.as_str()),
             ScheduleOccurrenceCommandKind::Backfill => None,
         };
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         if is_backfill {
             let capacity_identity = Self::lock_identity(&request.scope, "backfill-capacity", "")?;
             sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
@@ -567,9 +581,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                AND command_id = $4
              FOR UPDATE",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.command_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -608,9 +620,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                    AND schedule_id = $4 AND command_kind = 'trigger' AND operation_id = $5
                  FOR UPDATE",
             )
-            .bind(&request.scope.organization_id)
-            .bind(&request.scope.project_id)
-            .bind(&request.scope.environment)
+            .bind_scope(&request.scope)
             .bind(&request.schedule_id)
             .bind(trigger_id)
             .fetch_optional(&mut *transaction)
@@ -662,9 +672,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                        AND occurrences.status IN ('reserved', 'buffered')
                    )",
             )
-            .bind(&request.scope.organization_id)
-            .bind(&request.scope.project_id)
-            .bind(&request.scope.environment)
+            .bind_scope(&request.scope)
             .fetch_one(&mut *transaction)
             .await
             .map_err(PostgresStorage::core_sqlx)?;
@@ -681,15 +689,13 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                AND schedule_id = $4
              FOR UPDATE",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.schedule_id)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(PostgresStorage::core_sqlx)?
         .ok_or(CoreError::ScheduleNotFound)?;
-        let schedule = Self::record_from_row(schedule_row)?;
+        let schedule = Self::record_from_row(&schedule_row)?;
         if schedule.status == ScheduleStatus::Deleted {
             return Err(CoreError::ScheduleNotFound);
         }
@@ -715,9 +721,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                  command_kind, operation_id, expected_revision, principal, fingerprint, created_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.command_id)
         .bind(&request.schedule_id)
         .bind(if is_backfill { "backfill" } else { "trigger" })
@@ -742,9 +746,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                  DO NOTHING
                  RETURNING occurrence_at",
             )
-            .bind(&schedule.scope.organization_id)
-            .bind(&schedule.scope.project_id)
-            .bind(&schedule.scope.environment)
+            .bind_scope(&schedule.scope)
             .bind(&schedule.schedule_id)
             .bind(occurrence_at)
             .bind(&schedule.workflow_id)
@@ -769,9 +771,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                      occurrence_at, was_duplicate)
                  VALUES ($1, $2, $3, $4, $5, $6, $7)",
             )
-            .bind(&schedule.scope.organization_id)
-            .bind(&schedule.scope.project_id)
-            .bind(&schedule.scope.environment)
+            .bind_scope(&schedule.scope)
             .bind(&request.command_id)
             .bind(&schedule.schedule_id)
             .bind(occurrence_at)
@@ -808,9 +808,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND command_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(command_id)
         .fetch_optional(self.storage.pool())
         .await
@@ -845,9 +843,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                AND items.environment = $3 AND items.command_id = $4
              ORDER BY items.occurrence_at",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&stored_command_id)
         .fetch_all(self.storage.pool())
         .await
@@ -935,26 +931,10 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                 reason: "schedule command id is invalid".into(),
             });
         }
-        let row = sqlx::query(
-            "SELECT receipt_json FROM flektor_workflow_schedule_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND command_id = $4",
-        )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(command_id)
-        .fetch_optional(self.storage.pool())
-        .await
-        .map_err(PostgresStorage::core_sqlx)?;
-        row.map(|row| {
-            let receipt = row
-                .try_get::<Json<Value>, _>("receipt_json")
-                .map_err(PostgresStorage::core_sqlx)?
-                .0;
-            PostgresStorage::decode(receipt)
-        })
-        .transpose()
+        CommandReceiptKey::new(scope, CommandReceiptKind::WorkflowSchedule, command_id)
+            .load(self.storage.pool())
+            .await
+            .map_err(PostgresStorage::core_sqlx)
     }
 
     async fn get_schedule(
@@ -972,14 +952,12 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND schedule_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .fetch_optional(self.storage.pool())
         .await
         .map_err(PostgresStorage::core_sqlx)?;
-        row.map(Self::record_from_row).transpose()
+        row.map(|row| Self::record_from_row(&row)).transpose()
     }
 
     async fn list_schedules(
@@ -1008,9 +986,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
              ORDER BY schedule_id
              LIMIT $6",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(request.cursor.as_deref())
         .bind(status)
         .bind(page_limit)
@@ -1021,7 +997,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
         let schedules = rows
             .into_iter()
             .take(request.page_size as usize)
-            .map(Self::record_from_row)
+            .map(|row| Self::record_from_row(&row))
             .collect::<Result<Vec<_>, _>>()?;
         let next_cursor = has_more
             .then(|| schedules.last().map(|record| record.schedule_id.clone()))
@@ -1052,12 +1028,7 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
         organization_id: &str,
     ) -> Result<usize, CoreError> {
         Component::validate(organization_id, "organization_id")?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         sqlx::query(
             "SELECT schedule_id FROM flektor_workflow_schedules
              WHERE organization_id = $1 ORDER BY project_id, environment, schedule_id
@@ -1101,9 +1072,8 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
             .execute(&mut *transaction)
             .await
             .map_err(PostgresStorage::core_sqlx)?;
-        sqlx::query("DELETE FROM flektor_workflow_schedule_receipts WHERE organization_id = $1")
-            .bind(organization_id)
-            .execute(&mut *transaction)
+        CommandReceiptKind::WorkflowSchedule
+            .remove_organization(&mut transaction, organization_id)
             .await
             .map_err(PostgresStorage::core_sqlx)?;
         let removed =
@@ -1149,12 +1119,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                 .ok_or_else(|| CoreError::InvalidCommand {
                     reason: "schedule lease is invalid".into(),
                 })?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         let schedule_row = sqlx::query(
             "SELECT organization_id, project_id, environment, schedule_id, workflow_id,
                     target_kind, target_value, spec_json, revision, status, next_run_at,
@@ -1165,9 +1130,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND schedule_id = $4
              FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -1188,7 +1151,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
         let previous_token: i64 = schedule_row
             .try_get("claim_token")
             .map_err(PostgresStorage::core_sqlx)?;
-        let mut schedule = Self::record_from_row(schedule_row)?;
+        let mut schedule = Self::record_from_row(&schedule_row)?;
         if schedule.status == ScheduleStatus::Deleted {
             transaction
                 .commit()
@@ -1214,9 +1177,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND (lease_expires_at IS NULL OR lease_expires_at <= $6)
              FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .bind(occurrence_at)
         .bind(now)
@@ -1259,9 +1220,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND schedule_id = $4 AND status = 'buffered'
              ORDER BY occurrence_at LIMIT 1",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -1277,9 +1236,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND schedule_id = $4 AND (claim_owner IS NULL OR lease_expires_at <= $8)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .bind(holder)
         .bind(stored_token)
@@ -1300,9 +1257,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND status IN ('reserved', 'buffered')
                AND (lease_expires_at IS NULL OR lease_expires_at <= $9)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .bind(occurrence_at)
         .bind(holder)
@@ -1389,12 +1344,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                 .ok_or_else(|| CoreError::InvalidCommand {
                     reason: "schedule lease is invalid".into(),
                 })?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         let mut leases = Vec::with_capacity(limit.min(16));
         while leases.len() < limit {
             let row = sqlx::query(
@@ -1448,7 +1398,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                             AND running_occurrences.schedule_id = schedules.schedule_id
                             AND running_occurrences.status = 'started'
                             AND executions.status NOT IN
-                                ('succeeded', 'compensated', 'failed', 'cancelled')
+                                ('succeeded', 'compensated', 'failed', 'cancelled', 'short_circuited')
                       ))
                      OR (schedules.status = 'active' AND schedules.next_run_at <= $1
                          AND (occurrences.status IS NULL
@@ -1487,7 +1437,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
             let previous_token = row
                 .try_get::<i64, _>("claim_token")
                 .map_err(PostgresStorage::core_sqlx)?;
-            let mut schedule = Self::record_from_row(row)?;
+            let mut schedule = Self::record_from_row(&row)?;
             let fencing_token = previous_token
                 .checked_add(1)
                 .and_then(|token| u64::try_from(token).ok())
@@ -1501,9 +1451,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                    AND schedule_id = $4
                    AND (claim_owner IS NULL OR lease_expires_at <= $8)",
             )
-            .bind(&schedule.scope.organization_id)
-            .bind(&schedule.scope.project_id)
-            .bind(&schedule.scope.environment)
+            .bind_scope(&schedule.scope)
             .bind(&schedule.schedule_id)
             .bind(holder)
             .bind(stored_token)
@@ -1533,9 +1481,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                  RETURNING status, workflow_id, target_kind, target_value, schedule_revision,
                            spec_json, resolved_version",
             )
-            .bind(&schedule.scope.organization_id)
-            .bind(&schedule.scope.project_id)
-            .bind(&schedule.scope.environment)
+            .bind_scope(&schedule.scope)
             .bind(&schedule.schedule_id)
             .bind(occurrence_at)
             .bind(&schedule.workflow_id)
@@ -1619,13 +1565,12 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
              WHERE occurrences.organization_id = $1 AND occurrences.project_id = $2
                AND occurrences.environment = $3 AND occurrences.schedule_id = $4
                AND occurrences.status = 'started'
-               AND executions.status NOT IN ('succeeded', 'compensated', 'failed', 'cancelled')
+               AND executions.status NOT IN
+                   ('succeeded', 'compensated', 'failed', 'cancelled', 'short_circuited')
              ORDER BY occurrences.occurrence_at
              LIMIT 4096",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .fetch_all(self.storage.pool())
         .await
@@ -1661,9 +1606,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
              ORDER BY executions.finished_at DESC, occurrences.occurrence_at DESC
              LIMIT 1",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(schedule_id)
         .fetch_optional(self.storage.pool())
         .await
@@ -1707,9 +1650,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND lease_expires_at > $8 AND status IN ('reserved', 'buffered')
              RETURNING resolved_version",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(lease.occurrence_at)
         .bind(&lease.lease_owner)
@@ -1755,12 +1696,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
             ScheduleOccurrenceDisposition::Buffered => ("buffered", None, None, None),
         };
         let token = i64::try_from(lease.fencing_token).map_err(|_| CoreError::InvalidFencing)?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         let updated = sqlx::query(
             "UPDATE flektor_workflow_schedule_occurrences
              SET status = $7, skip_reason = $8, execution_id = $9, run_id = $10,
@@ -1772,9 +1708,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND claim_owner = $6 AND claim_token = $13
                AND lease_expires_at > $12 AND status IN ('reserved', 'buffered')",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(lease.occurrence_at)
         .bind(&lease.lease_owner)
@@ -1806,9 +1740,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND schedule_id = $4 AND claim_owner = $10 AND claim_token = $11",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(next_run_at)
         .bind(lease.occurrence_at)
@@ -1843,12 +1775,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
         lease.schedule.scope.validate()?;
         Self::validate_schedule_id(&lease.schedule.schedule_id)?;
         let token = i64::try_from(lease.fencing_token).map_err(|_| CoreError::InvalidFencing)?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         let admission_deferred = sqlx::query_scalar::<_, bool>(
             "SELECT admission_deferred
              FROM flektor_workflow_schedule_occurrences
@@ -1858,9 +1785,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND lease_expires_at > $8 AND status IN ('reserved', 'buffered')
              FOR UPDATE",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(lease.occurrence_at)
         .bind(&lease.lease_owner)
@@ -1879,9 +1804,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND claim_owner = $6 AND claim_token = $7
                AND lease_expires_at > $8 AND status IN ('reserved', 'buffered')",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(lease.occurrence_at)
         .bind(&lease.lease_owner)
@@ -1897,9 +1820,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND schedule_id = $4 AND claim_owner = $5 AND claim_token = $6",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(&lease.lease_owner)
         .bind(token)
@@ -1924,12 +1845,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
         lease.schedule.scope.validate()?;
         Self::validate_schedule_id(&lease.schedule.schedule_id)?;
         let token = i64::try_from(lease.fencing_token).map_err(|_| CoreError::InvalidFencing)?;
-        let mut transaction = self
-            .storage
-            .pool()
-            .begin()
-            .await
-            .map_err(PostgresStorage::core_sqlx)?;
+        let mut transaction = self.begin_transaction().await?;
         let released = sqlx::query(
             "UPDATE flektor_workflow_schedule_occurrences
              SET claim_owner = NULL, lease_expires_at = NULL, updated_at = clock_timestamp()
@@ -1938,9 +1854,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                AND status IN ('reserved', 'buffered')
                AND claim_owner = $6 AND claim_token = $7",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(lease.occurrence_at)
         .bind(&lease.lease_owner)
@@ -1955,9 +1869,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND schedule_id = $4 AND claim_owner = $5 AND claim_token = $6",
         )
-        .bind(&lease.schedule.scope.organization_id)
-        .bind(&lease.schedule.scope.project_id)
-        .bind(&lease.schedule.scope.environment)
+        .bind_scope(&lease.schedule.scope)
         .bind(&lease.schedule.schedule_id)
         .bind(&lease.lease_owner)
         .bind(token)

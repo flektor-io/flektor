@@ -98,6 +98,9 @@ impl ShellRunner {
         if profile.hermetic_network() {
             command.args(["--user", "--map-root-user", "--net", "--"]);
             command.arg(&executable);
+        } else {
+            #[cfg(unix)]
+            command.arg0(profile.declared_path(&executable));
         }
         command
             .args(&config.args)
@@ -194,7 +197,15 @@ impl ShellRunner {
             if !generation.is_empty().unwrap_or(false) {
                 return Err(ShellRunner::outcome_uncertain());
             }
+            // A shell that retries a refused fork only ends at the deadline.
+            let limit_exceeded = collected
+                .as_ref()
+                .is_err_and(|error| error.code == "EXTERNAL_TIMEOUT")
+                && generation.limits_exceeded().unwrap_or(false);
             generation.cleanup();
+            if limit_exceeded {
+                return Err(ShellRunner::limit_exceeded());
+            }
         }
         let (status, stdout, stderr) = collected?;
 
@@ -625,8 +636,8 @@ impl ShellRunner {
     }
 }
 
-#[cfg(test)]
 #[cfg(unix)]
+#[cfg(test)]
 mod tests {
     use super::{ShellProviderProfile, ShellRunner};
     use flektor_hosting_testkit::RedactionProbe;
@@ -1047,6 +1058,32 @@ mod tests {
         assert_eq!(output.stdout, "unset:expected");
     }
 
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn runner_names_the_program_by_its_allowlisted_path() {
+        // Arrange
+        let directory = tempfile::tempdir().expect("fixture directory");
+        let declared = directory.path().join("sh");
+        OsUnixFsSymlink("/bin/sh", &declared).expect("link the shell");
+        let profile = profile(&[&declared], false);
+        let mut config = config(&["-c", "printf '%s' \"$0\""]);
+        config.command = "/bin/sh".into();
+
+        // Act
+        let output = ShellRunner::run(
+            &config,
+            &profile,
+            &TestSecrets,
+            &CancellationContext::default(),
+            None,
+        )
+        .await
+        .expect("allowlisted command completes");
+
+        // Assert
+        assert_eq!(output.stdout, declared.to_string_lossy());
+    }
+
     #[tokio::test]
     async fn runner_maps_exec_format_failure_to_spawn_error() {
         // Arrange
@@ -1361,6 +1398,31 @@ mod tests {
             process_result
                 .expect_err("pids cgroup records the process limit")
                 .code,
+            "EXTERNAL_LIMIT_EXCEEDED"
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn runner_reports_a_process_limit_hit_before_the_deadline() {
+        // Arrange: the child cannot fork, and the parent outlives the deadline.
+        let shell = PathBuf::from("/bin/sh");
+        let process_profile = profile_with_limits(&[&shell], false, 2, 128);
+        let process_config = config(&["-c", "/bin/sh -c ': & wait'; while :; do :; done"]);
+
+        // Act
+        let result = ShellRunner::run(
+            &process_config,
+            &process_profile,
+            &TestSecrets,
+            &CancellationContext::default(),
+            None,
+        )
+        .await;
+
+        // Assert
+        assert_eq!(
+            result.expect_err("the deadline ends the loop").code,
             "EXTERNAL_LIMIT_EXCEEDED"
         );
     }

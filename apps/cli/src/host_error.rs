@@ -57,7 +57,7 @@ struct ErrorCatalogEntry {
 }
 
 impl HostRpcFailure {
-    pub fn from_status(operation: &'static str, status: Status) -> Self {
+    pub fn from_status(operation: &'static str, status: &Status) -> Self {
         let error = status
             .metadata()
             .get_bin("flektor-error-bin")

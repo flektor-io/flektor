@@ -154,6 +154,19 @@ impl HostAdminGrpcService {
         Ok((identity, permit))
     }
 
+    /// Authenticates the caller before it reads the request, then runs the command `build` returns.
+    async fn run_command<T>(
+        &self,
+        request: Request<T>,
+        build: impl FnOnce(T) -> Result<(AdminSelector, AdminCommand<AdminCommandBody>), Status>,
+    ) -> Result<Response<pb::AdminReceipt>, Status> {
+        let (identity, _permit) = self.authenticate(&request).await?;
+        let (selector, command) = build(request.into_inner())?;
+        let receipt =
+            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
+        receipt_to_proto(receipt).map(Response::new)
+    }
+
     async fn with_timeout<T>(
         future: impl FutureFuture<Output = Result<T, CoreError>>,
     ) -> Result<T, Status> {
@@ -166,23 +179,16 @@ impl HostAdminGrpcService {
     fn move_workflow_tag_command(
         request: pb::MoveWorkflowTagRequest,
     ) -> Result<(AdminSelector, AdminCommand<AdminCommandBody>), Status> {
-        let selector = selector_from_proto(
-            request
-                .scope
-                .ok_or_else(|| invalid_argument("admin scope is required"))?,
-        )?;
+        let selector = required_selector(request.scope)?;
         let metadata = command_metadata(request.command)?;
         let target_version = workflow_version(&request.target_version)?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::MoveWorkflowTag {
+        Ok((
+            selector,
+            metadata.command(AdminCommandBody::MoveWorkflowTag {
                 tag: request.tag,
                 target_version,
-            },
-        };
-        Ok((selector, command))
+            }),
+        ))
     }
 }
 
@@ -218,11 +224,7 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
         request: Request<pb::GetAdminStatusRequest>,
     ) -> Result<Response<pb::AdminStatus>, Status> {
         let (identity, _permit) = self.authenticate(&request).await?;
-        let selector = request
-            .into_inner()
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
+        let selector = required_selector(request.into_inner().scope)?;
         let snapshot = Self::with_timeout(self.commands.status(&identity, &selector)).await?;
         Ok(Response::new(pb::AdminStatus {
             admission_paused: snapshot.admission_paused,
@@ -253,13 +255,7 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
     ) -> Result<Response<pb::TenantUsage>, Status> {
         let (identity, _permit) = self.authenticate(&request).await?;
         let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        if !matches!(selector, AdminSelector::Tenant { .. }) {
-            return Err(invalid_argument("tenant usage requires a tenant selector"));
-        }
+        let selector = tenant_selector(request.scope, "tenant usage requires a tenant selector")?;
         let window = match request.window.as_str() {
             "PT1H" => TenantUsageWindow::Hour,
             "PT24H" => TenantUsageWindow::Day,
@@ -303,15 +299,10 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
     ) -> Result<Response<pb::TenantOffboardingPreview>, Status> {
         let (identity, _permit) = self.authenticate(&request).await?;
         let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        if !matches!(selector, AdminSelector::Tenant { .. }) {
-            return Err(invalid_argument(
-                "organization offboarding requires a tenant selector",
-            ));
-        }
+        let selector = tenant_selector(
+            request.scope,
+            "organization offboarding requires a tenant selector",
+        )?;
         let running_policy = offboarding_running_policy_from_proto(&request.running_policy)?;
         let archive_policy = offboarding_archive_policy_from_proto(&request.archive_policy)?;
         let preview = Self::with_timeout(self.commands.preview_organization_offboarding(
@@ -328,33 +319,24 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
         &self,
         request: Request<pb::OffboardOrganizationRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        if !matches!(selector, AdminSelector::Tenant { .. }) {
-            return Err(invalid_argument(
+        self.run_command(request, |request| {
+            let selector = tenant_selector(
+                request.scope,
                 "organization offboarding requires a tenant selector",
-            ));
-        }
-        let metadata = command_metadata(request.command)?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::OffboardOrganization {
-                preview_id: request.preview_id,
-                preview_digest: request.preview_digest,
-                running_policy: offboarding_running_policy_from_proto(&request.running_policy)?,
-                archive_policy: offboarding_archive_policy_from_proto(&request.archive_policy)?,
-                wait_timeout_ms: request.wait_timeout_ms,
-            },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+            )?;
+            let metadata = command_metadata(request.command)?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::OffboardOrganization {
+                    preview_id: request.preview_id,
+                    preview_digest: request.preview_digest,
+                    running_policy: offboarding_running_policy_from_proto(&request.running_policy)?,
+                    archive_policy: offboarding_archive_policy_from_proto(&request.archive_policy)?,
+                    wait_timeout_ms: request.wait_timeout_ms,
+                }),
+            ))
+        })
+        .await
     }
 
     async fn get_organization_offboarding_receipt(
@@ -363,15 +345,10 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
     ) -> Result<Response<pb::TenantOffboardingReceipt>, Status> {
         let (identity, _permit) = self.authenticate(&request).await?;
         let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        if !matches!(selector, AdminSelector::Tenant { .. }) {
-            return Err(invalid_argument(
-                "organization offboarding requires a tenant selector",
-            ));
-        }
+        let selector = tenant_selector(
+            request.scope,
+            "organization offboarding requires a tenant selector",
+        )?;
         let receipt = Self::with_timeout(self.commands.organization_offboarding_receipt(
             &identity,
             &selector,
@@ -385,132 +362,109 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
         &self,
         request: Request<pb::SetAcceptedTokensRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        if !matches!(selector, AdminSelector::Host) {
-            return Err(invalid_argument(
+        self.run_command(request, |request| {
+            let selector = host_selector(
+                request.scope,
                 "credential rotation requires the host selector",
-            ));
-        }
-        let metadata = command_metadata(request.command)?;
-        let credential_scope = accepted_token_scope_from_proto(request.credential_scope)?;
-        let next_not_after = request
-            .next_token_not_after_unix_ms
-            .map(|timestamp| {
-                chrono::DateTime::<Utc>::from_timestamp_millis(timestamp)
-                    .ok_or_else(|| invalid_argument("credential expiration is invalid"))
-            })
-            .transpose()?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::SetAcceptedTokens {
-                scope: credential_scope,
-                current: SecretToken::new(request.current_token),
-                next: request.next_token.map(SecretToken::new),
-                next_not_after,
-            },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+            )?;
+            let metadata = command_metadata(request.command)?;
+            let credential_scope = accepted_token_scope_from_proto(request.credential_scope)?;
+            let next_not_after = request
+                .next_token_not_after_unix_ms
+                .map(|timestamp| {
+                    chrono::DateTime::<Utc>::from_timestamp_millis(timestamp)
+                        .ok_or_else(|| invalid_argument("credential expiration is invalid"))
+                })
+                .transpose()?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::SetAcceptedTokens {
+                    scope: credential_scope,
+                    current: SecretToken::new(request.current_token),
+                    next: request.next_token.map(SecretToken::new),
+                    next_not_after,
+                }),
+            ))
+        })
+        .await
     }
 
     async fn revoke_session(
         &self,
         request: Request<pb::RevokeSessionRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        if !matches!(selector, AdminSelector::Host) {
-            return Err(invalid_argument(
+        self.run_command(request, |request| {
+            let selector = host_selector(
+                request.scope,
                 "worker session revocation requires the host selector",
-            ));
-        }
-        let metadata = command_metadata(request.command)?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::RevokeSession {
-                worker_id: request.worker_id,
-                session_id: request.session_id,
-            },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+            )?;
+            let metadata = command_metadata(request.command)?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::RevokeSession {
+                    worker_id: request.worker_id,
+                    session_id: request.session_id,
+                }),
+            ))
+        })
+        .await
     }
 
     async fn apply_egress_policy(
         &self,
         request: Request<pb::ApplyEgressPolicyRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        if !matches!(
-            &selector,
-            AdminSelector::Host | AdminSelector::Tenant { .. }
-        ) {
-            return Err(invalid_argument(
-                "egress policy changes require a host or tenant selector",
-            ));
-        }
-        let metadata = command_metadata(request.command)?;
-        let policy = request
-            .policy
-            .ok_or_else(|| invalid_argument("egress policy is required"))?;
-        let allowed_origins = policy
-            .allowed_origins
-            .into_iter()
-            .map(|origin| {
-                let port = origin
-                    .port
-                    .map(u16::try_from)
+        self.run_command(request, |request| {
+            let selector = required_selector(request.scope)?;
+            if !matches!(
+                &selector,
+                AdminSelector::Host | AdminSelector::Tenant { .. }
+            ) {
+                return Err(invalid_argument(
+                    "egress policy changes require a host or tenant selector",
+                ));
+            }
+            let metadata = command_metadata(request.command)?;
+            let policy = request
+                .policy
+                .ok_or_else(|| invalid_argument("egress policy is required"))?;
+            let allowed_origins = policy
+                .allowed_origins
+                .into_iter()
+                .map(|origin| {
+                    let port = origin
+                        .port
+                        .map(u16::try_from)
+                        .transpose()
+                        .map_err(|_| invalid_argument("egress origin port is invalid"))?;
+                    Ok(OriginRule::new(origin.scheme, origin.host, port))
+                })
+                .collect::<Result<_, Status>>()?;
+            let policy = EgressPolicy {
+                allowed_origins,
+                deny_by_default: policy.deny_by_default,
+                allow_private_networks: policy.allow_private_networks,
+                max_redirects: policy.max_redirects.unwrap_or(5).min(u32::from(u8::MAX)) as u8,
+                max_response_bytes: policy
+                    .max_response_bytes
+                    .map(usize::try_from)
                     .transpose()
-                    .map_err(|_| invalid_argument("egress origin port is invalid"))?;
-                Ok(OriginRule::new(origin.scheme, origin.host, port))
-            })
-            .collect::<Result<_, Status>>()?;
-        let policy = EgressPolicy {
-            allowed_origins,
-            deny_by_default: policy.deny_by_default,
-            allow_private_networks: policy.allow_private_networks,
-            max_redirects: policy.max_redirects.unwrap_or(5).min(u32::from(u8::MAX)) as u8,
-            max_response_bytes: policy
-                .max_response_bytes
-                .map(usize::try_from)
-                .transpose()
-                .map_err(|_| invalid_argument("egress response limit is invalid"))?
-                .unwrap_or(64 * 1024 * 1024),
-            request_timeout: TimeDuration::from_millis(policy.request_timeout_ms.unwrap_or(30_000)),
-        };
-        let policy = serde_json::to_value(policy)
-            .map_err(|_| invalid_argument("egress policy is invalid"))?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::ApplyEgressPolicy {
-                policy: RedactedAdminValue::new(policy),
-            },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+                    .map_err(|_| invalid_argument("egress response limit is invalid"))?
+                    .unwrap_or(64 * 1024 * 1024),
+                request_timeout: TimeDuration::from_millis(
+                    policy.request_timeout_ms.unwrap_or(30_000),
+                ),
+            };
+            let policy = serde_json::to_value(policy)
+                .map_err(|_| invalid_argument("egress policy is invalid"))?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::ApplyEgressPolicy {
+                    policy: RedactedAdminValue::new(policy),
+                }),
+            ))
+        })
+        .await
     }
 
     async fn get_tenant_egress_policy(
@@ -518,16 +472,10 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
         request: Request<pb::GetTenantEgressPolicyRequest>,
     ) -> Result<Response<pb::TenantEgressPolicyStatus>, Status> {
         let (identity, _permit) = self.authenticate(&request).await?;
-        let selector = request
-            .into_inner()
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        if !matches!(selector, AdminSelector::Tenant { .. }) {
-            return Err(invalid_argument(
-                "egress policy reads require a tenant selector",
-            ));
-        }
+        let selector = tenant_selector(
+            request.into_inner().scope,
+            "egress policy reads require a tenant selector",
+        )?;
         #[cfg(feature = "egress")]
         {
             let snapshot =
@@ -547,16 +495,10 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
         request: Request<pb::GetTenantOperatorAllowSetRequest>,
     ) -> Result<Response<pb::TenantOperatorAllowSet>, Status> {
         let (identity, _permit) = self.authenticate(&request).await?;
-        let selector = request
-            .into_inner()
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        if !matches!(selector, AdminSelector::Tenant { .. }) {
-            return Err(invalid_argument(
-                "operator allow-set reads require a tenant selector",
-            ));
-        }
+        let selector = tenant_selector(
+            request.into_inner().scope,
+            "operator allow-set reads require a tenant selector",
+        )?;
         let snapshot = Self::with_timeout(
             self.commands
                 .tenant_operator_allow_set(&identity, &selector),
@@ -582,147 +524,105 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
         &self,
         request: Request<pb::SetTenantOperatorAllowSetRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        if !matches!(selector, AdminSelector::Tenant { .. }) {
-            return Err(invalid_argument(
+        self.run_command(request, |request| {
+            let selector = tenant_selector(
+                request.scope,
                 "operator allow-set changes require a tenant selector",
-            ));
-        }
-        let metadata = command_metadata(request.command)?;
-        let operators = request
-            .operators
-            .into_iter()
-            .map(|grant| TenantOperatorGrant {
-                kind: grant.kind,
-                package_id: grant.package_id,
-            })
-            .collect::<Vec<_>>();
-        let operators = serde_json::to_value(operators)
-            .map_err(|_| invalid_argument("tenant operator allow-set is invalid"))?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::SetTenantOperatorAllowSet { operators },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+            )?;
+            let metadata = command_metadata(request.command)?;
+            let operators = request
+                .operators
+                .into_iter()
+                .map(|grant| TenantOperatorGrant {
+                    kind: grant.kind,
+                    package_id: grant.package_id,
+                })
+                .collect::<Vec<_>>();
+            let operators = serde_json::to_value(operators)
+                .map_err(|_| invalid_argument("tenant operator allow-set is invalid"))?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::SetTenantOperatorAllowSet { operators }),
+            ))
+        })
+        .await
     }
 
     async fn reprocess_quarantined(
         &self,
         request: Request<pb::ReprocessQuarantinedRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        if !matches!(selector, AdminSelector::Tenant { .. }) {
-            return Err(invalid_argument(
+        self.run_command(request, |request| {
+            let selector = tenant_selector(
+                request.scope,
                 "quarantine reprocessing requires a tenant selector",
-            ));
-        }
-        let metadata = command_metadata(request.command)?;
-        let expected_state = match pb::QuarantineState::try_from(request.expected_state) {
-            Ok(pb::QuarantineState::Quarantined) => QuarantineState::Quarantined,
-            Ok(pb::QuarantineState::Failed) => QuarantineState::Failed,
-            Ok(pb::QuarantineState::Unspecified) | Err(_) => {
-                return Err(invalid_argument("quarantine expected state is invalid"));
-            }
-        };
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::ReprocessQuarantined {
-                quarantine_ids: request.quarantine_ids,
-                expected_state,
-            },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+            )?;
+            let metadata = command_metadata(request.command)?;
+            let expected_state = match pb::QuarantineState::try_from(request.expected_state) {
+                Ok(pb::QuarantineState::Quarantined) => QuarantineState::Quarantined,
+                Ok(pb::QuarantineState::Failed) => QuarantineState::Failed,
+                Ok(pb::QuarantineState::Unspecified) | Err(_) => {
+                    return Err(invalid_argument("quarantine expected state is invalid"));
+                }
+            };
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::ReprocessQuarantined {
+                    quarantine_ids: request.quarantine_ids,
+                    expected_state,
+                }),
+            ))
+        })
+        .await
     }
 
     async fn pause_admission(
         &self,
         request: Request<pb::PauseAdmissionRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = selector_from_proto(
-            request
-                .scope
-                .ok_or_else(|| invalid_argument("admin scope is required"))?,
-        )?;
-        let metadata = command_metadata(request.command)?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::PauseAdmission {
-                max_duration_ms: request.max_duration_ms,
-            },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+        self.run_command(request, |request| {
+            let selector = required_selector(request.scope)?;
+            let metadata = command_metadata(request.command)?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::PauseAdmission {
+                    max_duration_ms: request.max_duration_ms,
+                }),
+            ))
+        })
+        .await
     }
 
     async fn resume_admission(
         &self,
         request: Request<pb::ResumeAdmissionRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = selector_from_proto(
-            request
-                .scope
-                .ok_or_else(|| invalid_argument("admin scope is required"))?,
-        )?;
-        let metadata = command_metadata(request.command)?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::ResumeAdmission,
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+        self.run_command(request, |request| {
+            let selector = required_selector(request.scope)?;
+            let metadata = command_metadata(request.command)?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::ResumeAdmission),
+            ))
+        })
+        .await
     }
 
     async fn drain_host(
         &self,
         request: Request<pb::DrainHostRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = selector_from_proto(
-            request
-                .scope
-                .ok_or_else(|| invalid_argument("admin scope is required"))?,
-        )?;
-        let metadata = command_metadata(request.command)?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::DrainHost {
-                deadline_ms: request.deadline_ms,
-            },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+        self.run_command(request, |request| {
+            let selector = required_selector(request.scope)?;
+            let metadata = command_metadata(request.command)?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::DrainHost {
+                    deadline_ms: request.deadline_ms,
+                }),
+            ))
+        })
+        .await
     }
 
     async fn get_admin_receipt(
@@ -731,12 +631,7 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
     ) -> Result<Response<pb::AdminReceipt>, Status> {
         let (identity, _permit) = self.authenticate(&request).await?;
         let request = request.into_inner();
-        let scope = selector_from_proto(
-            request
-                .scope
-                .ok_or_else(|| invalid_argument("admin scope is required"))?,
-        )?
-        .admin_scope();
+        let scope = required_selector(request.scope)?.admin_scope();
         let command_id =
             AdminCommandId::new(request.command_id).map_err(|error| admin_core_status(&error))?;
         let receipt =
@@ -748,122 +643,83 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
         &self,
         request: Request<pb::MoveWorkflowTagRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let (selector, command) = Self::move_workflow_tag_command(request.into_inner())?;
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+        self.run_command(request, Self::move_workflow_tag_command)
+            .await
     }
 
     async fn disable_workflow_version(
         &self,
         request: Request<pb::DisableWorkflowVersionRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = selector_from_proto(
-            request
-                .scope
-                .ok_or_else(|| invalid_argument("admin scope is required"))?,
-        )?;
-        let metadata = command_metadata(request.command)?;
-        let version = workflow_version(&request.version)?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::DisableWorkflowVersion { version },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+        self.run_command(request, |request| {
+            let selector = required_selector(request.scope)?;
+            let metadata = command_metadata(request.command)?;
+            let version = workflow_version(&request.version)?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::DisableWorkflowVersion { version }),
+            ))
+        })
+        .await
     }
 
     async fn enable_workflow_version(
         &self,
         request: Request<pb::EnableWorkflowVersionRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = selector_from_proto(
-            request
-                .scope
-                .ok_or_else(|| invalid_argument("admin scope is required"))?,
-        )?;
-        let metadata = command_metadata(request.command)?;
-        let version = workflow_version(&request.version)?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::EnableWorkflowVersion { version },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+        self.run_command(request, |request| {
+            let selector = required_selector(request.scope)?;
+            let metadata = command_metadata(request.command)?;
+            let version = workflow_version(&request.version)?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::EnableWorkflowVersion { version }),
+            ))
+        })
+        .await
     }
 
     async fn apply_config(
         &self,
         request: Request<pb::ApplyConfigRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = selector_from_proto(
-            request
-                .scope
-                .ok_or_else(|| invalid_argument("admin scope is required"))?,
-        )?;
-        if !matches!(selector, AdminSelector::Host) {
-            return Err(invalid_argument(
+        self.run_command(request, |request| {
+            let selector = host_selector(
+                request.scope,
                 "runtime configuration operations require the host selector",
-            ));
-        }
-        let metadata = command_metadata(request.command)?;
-        let snapshot = config_snapshot_from_proto(
-            request
-                .snapshot
-                .ok_or_else(|| invalid_argument("runtime config snapshot is required"))?,
-        )?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::ApplyConfig { snapshot },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+            )?;
+            let metadata = command_metadata(request.command)?;
+            let snapshot = config_snapshot_from_proto(
+                request
+                    .snapshot
+                    .ok_or_else(|| invalid_argument("runtime config snapshot is required"))?,
+            )?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::ApplyConfig { snapshot }),
+            ))
+        })
+        .await
     }
 
     async fn rollback_config(
         &self,
         request: Request<pb::RollbackConfigRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = selector_from_proto(
-            request
-                .scope
-                .ok_or_else(|| invalid_argument("admin scope is required"))?,
-        )?;
-        if !matches!(selector, AdminSelector::Host) {
-            return Err(invalid_argument(
+        self.run_command(request, |request| {
+            let selector = host_selector(
+                request.scope,
                 "runtime configuration operations require the host selector",
-            ));
-        }
-        let metadata = command_metadata(request.command)?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::RollbackConfig {
-                revision: request.revision,
-            },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+            )?;
+            let metadata = command_metadata(request.command)?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::RollbackConfig {
+                    revision: request.revision,
+                }),
+            ))
+        })
+        .await
     }
 
     async fn list_workflow_versions(
@@ -872,11 +728,7 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
     ) -> Result<Response<pb::ListWorkflowVersionsResponse>, Status> {
         let (identity, _permit) = self.authenticate(&request).await?;
         let request = request.into_inner();
-        let selector = selector_from_proto(
-            request
-                .scope
-                .ok_or_else(|| invalid_argument("admin scope is required"))?,
-        )?;
+        let selector = required_selector(request.scope)?;
         let query = WorkflowVersionsQuery {
             workflow_id: match &selector {
                 AdminSelector::Workflow { workflow_id, .. } => workflow_id.clone(),
@@ -903,11 +755,7 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
     ) -> Result<Response<pb::ListWorkersResponse>, Status> {
         let (identity, _permit) = self.authenticate(&request).await?;
         let request = request.into_inner();
-        let selector = selector_from_proto(
-            request
-                .scope
-                .ok_or_else(|| invalid_argument("admin scope is required"))?,
-        )?;
+        let selector = required_selector(request.scope)?;
         let page = Self::with_timeout(self.commands.list_workers(
             &identity,
             &selector,
@@ -924,10 +772,7 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
     ) -> Result<Response<pb::DeploymentBuildsResponse>, Status> {
         let (identity, _permit) = self.authenticate(&request).await?;
         let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
+        let selector = required_selector(request.scope)?;
         let scope = deployment_scope_from_proto(
             request
                 .product_scope
@@ -953,10 +798,7 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
     ) -> Result<Response<pb::DeploymentBuildsResponse>, Status> {
         let (identity, _permit) = self.authenticate(&request).await?;
         let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
+        let selector = required_selector(request.scope)?;
         let scope = deployment_scope_from_proto(
             request
                 .product_scope
@@ -985,110 +827,87 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
         &self,
         request: Request<pb::SetRolloutPolicyRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        let metadata = command_metadata(request.command)?;
-        let scope = deployment_scope_from_proto(
-            request
-                .product_scope
-                .ok_or_else(|| invalid_argument("deployment product scope is required"))?,
-        )?;
-        let policy = request
-            .policy
-            .ok_or_else(|| invalid_argument("rollout policy is required"))?;
-        let policy = codec::struct_to_json(policy)
-            .map_err(|_| invalid_argument("rollout policy is invalid"))?;
-        let policy: RolloutPolicy = serde_json::from_value(policy)
-            .map_err(|_| invalid_argument("rollout policy is invalid"))?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::SetRolloutPolicy {
-                scope,
-                workflow_id: request.workflow_id,
-                policy,
-            },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+        self.run_command(request, |request| {
+            let selector = required_selector(request.scope)?;
+            let metadata = command_metadata(request.command)?;
+            let scope = deployment_scope_from_proto(
+                request
+                    .product_scope
+                    .ok_or_else(|| invalid_argument("deployment product scope is required"))?,
+            )?;
+            let policy = request
+                .policy
+                .ok_or_else(|| invalid_argument("rollout policy is required"))?;
+            let policy = codec::struct_to_json(policy)
+                .map_err(|_| invalid_argument("rollout policy is invalid"))?;
+            let policy: RolloutPolicy = serde_json::from_value(policy)
+                .map_err(|_| invalid_argument("rollout policy is invalid"))?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::SetRolloutPolicy {
+                    scope,
+                    workflow_id: request.workflow_id,
+                    policy,
+                }),
+            ))
+        })
+        .await
     }
 
     async fn set_build_state(
         &self,
         request: Request<pb::SetBuildStateRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        let metadata = command_metadata(request.command)?;
-        let scope = deployment_scope_from_proto(
-            request
-                .product_scope
-                .ok_or_else(|| invalid_argument("deployment product scope is required"))?,
-        )?;
-        let deployment = DeploymentId::new(scope, request.deployment)
-            .map_err(|error| admin_core_status(&error))?;
-        let state = match request.state.as_str() {
-            "ready" => BuildState::Ready,
-            "draining" => BuildState::Draining,
-            "retired" => BuildState::Retired,
-            _ => return Err(invalid_argument("deployment build state is invalid")),
-        };
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::SetBuildState {
-                deployment,
-                build_id: request.build_id,
-                state,
-            },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+        self.run_command(request, |request| {
+            let selector = required_selector(request.scope)?;
+            let metadata = command_metadata(request.command)?;
+            let scope = deployment_scope_from_proto(
+                request
+                    .product_scope
+                    .ok_or_else(|| invalid_argument("deployment product scope is required"))?,
+            )?;
+            let deployment = DeploymentId::new(scope, request.deployment)
+                .map_err(|error| admin_core_status(&error))?;
+            let state = match request.state.as_str() {
+                "ready" => BuildState::Ready,
+                "draining" => BuildState::Draining,
+                "retired" => BuildState::Retired,
+                _ => return Err(invalid_argument("deployment build state is invalid")),
+            };
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::SetBuildState {
+                    deployment,
+                    build_id: request.build_id,
+                    state,
+                }),
+            ))
+        })
+        .await
     }
 
     async fn set_tenant_quota(
         &self,
         request: Request<pb::SetTenantQuotaRequest>,
     ) -> Result<Response<pb::AdminReceipt>, Status> {
-        let (identity, _permit) = self.authenticate(&request).await?;
-        let request = request.into_inner();
-        let selector = request
-            .scope
-            .ok_or_else(|| invalid_argument("admin scope is required"))
-            .and_then(selector_from_proto)?;
-        if !matches!(selector, AdminSelector::Tenant { .. }) {
-            return Err(invalid_argument(
+        self.run_command(request, |request| {
+            let selector = tenant_selector(
+                request.scope,
                 "tenant quota updates require a tenant selector",
-            ));
-        }
-        let metadata = command_metadata(request.command)?;
-        let command = AdminCommand {
-            command_id: metadata.command_id,
-            expected_revision: metadata.expected_revision,
-            reason: metadata.reason,
-            body: AdminCommandBody::SetTenantQuota {
-                limits: TenantQuotaLimits {
-                    max_concurrent_executions: request.max_concurrent_executions,
-                    max_starts_per_minute: request.max_starts_per_minute,
-                    max_concurrent_activations: request.max_concurrent_activations,
-                },
-            },
-        };
-        let receipt =
-            Self::with_timeout(self.commands.execute(&identity, &selector, command)).await?;
-        receipt_to_proto(receipt).map(Response::new)
+            )?;
+            let metadata = command_metadata(request.command)?;
+            Ok((
+                selector,
+                metadata.command(AdminCommandBody::SetTenantQuota {
+                    limits: TenantQuotaLimits {
+                        max_concurrent_executions: request.max_concurrent_executions,
+                        max_starts_per_minute: request.max_starts_per_minute,
+                        max_concurrent_activations: request.max_concurrent_activations,
+                    },
+                }),
+            ))
+        })
+        .await
     }
 
     async fn get_workflow_tag_history(
@@ -1097,11 +916,7 @@ impl pb::host_admin_service_server::HostAdminService for HostAdminGrpcService {
     ) -> Result<Response<pb::WorkflowTagHistory>, Status> {
         let (identity, _permit) = self.authenticate(&request).await?;
         let request = request.into_inner();
-        let selector = selector_from_proto(
-            request
-                .scope
-                .ok_or_else(|| invalid_argument("admin scope is required"))?,
-        )?;
+        let selector = required_selector(request.scope)?;
         let entries = Self::with_timeout(self.commands.workflow_tag_history(
             &identity,
             &selector,
@@ -1451,6 +1266,17 @@ struct CommandMetadata {
     reason: String,
 }
 
+impl CommandMetadata {
+    fn command(self, body: AdminCommandBody) -> AdminCommand<AdminCommandBody> {
+        AdminCommand {
+            command_id: self.command_id,
+            expected_revision: self.expected_revision,
+            reason: self.reason,
+            body,
+        }
+    }
+}
+
 fn receipt_to_proto(receipt: AdminReceipt) -> Result<pb::AdminReceipt, Status> {
     receipt
         .validate()
@@ -1526,6 +1352,30 @@ fn unauthenticated_status() -> Status {
     )
 }
 
+fn host_selector(
+    scope: Option<pb::HostAdminScope>,
+    message: &'static str,
+) -> Result<AdminSelector, Status> {
+    required_selector(scope).and_then(|selector| match selector {
+        AdminSelector::Host => Ok(selector),
+        _ => Err(invalid_argument(message)),
+    })
+}
+
+fn tenant_selector(
+    scope: Option<pb::HostAdminScope>,
+    message: &'static str,
+) -> Result<AdminSelector, Status> {
+    required_selector(scope).and_then(|selector| match selector {
+        AdminSelector::Tenant { .. } => Ok(selector),
+        _ => Err(invalid_argument(message)),
+    })
+}
+
+fn required_selector(scope: Option<pb::HostAdminScope>) -> Result<AdminSelector, Status> {
+    selector_from_proto(scope.ok_or_else(|| invalid_argument("admin scope is required"))?)
+}
+
 fn invalid_argument(message: &'static str) -> Status {
     status_with_envelope(
         tonic::Code::InvalidArgument,
@@ -1578,7 +1428,7 @@ mod tests {
     use super::pb::{HostAdminScope, WorkflowScope};
     use super::{
         AdminRateLimiter, HostAdminGrpcService, MAX_HOST_ADMIN_COMMANDS_PER_SECOND,
-        accepted_token_scope_from_proto, bearer_token, selector_from_proto,
+        accepted_token_scope_from_proto, bearer_token, required_selector, selector_from_proto,
     };
     use crate::contracts::ports::{
         AcceptedTokens, HostAdminCommandsPort, IdentityError, RequestIdentityVerifier,
@@ -1759,6 +1609,13 @@ mod tests {
 
         assert_eq!(host_selector.code(), tonic::Code::InvalidArgument);
         assert_eq!(unsupported_window.code(), tonic::Code::InvalidArgument);
+    }
+
+    #[test]
+    fn required_admin_selector_rejects_missing_scope() {
+        let error = required_selector(None).expect_err("admin scope is required");
+
+        assert_eq!(error.code(), tonic::Code::InvalidArgument);
     }
 
     #[test]

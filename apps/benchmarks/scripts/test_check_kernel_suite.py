@@ -14,7 +14,7 @@ SPEC.loader.exec_module(SUITE)
 def report(**overrides):
     lanes = sorted(SUITE.KernelSuite.LANES)
     value = {
-        "workloadRevision": 1,
+        "workloadRevision": 2,
         "fiveMinuteTargetMet": True,
         "results": [
             {"lane": lane, "case": "case", "batches": 5, "microsPerIterationMedian": 1.0}

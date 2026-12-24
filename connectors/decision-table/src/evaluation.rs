@@ -194,7 +194,7 @@ impl ColumnType {
         Ok(Self::Array(item_type))
     }
 
-    fn parse_value<'a>(&self, value: &'a Value) -> Result<CellValue<'a>, DecisionError> {
+    fn parse_value<'a>(self, value: &'a Value) -> Result<CellValue<'a>, DecisionError> {
         match self {
             Self::String => value
                 .as_str()
@@ -229,7 +229,7 @@ impl ColumnType {
         }
     }
 
-    fn parse_condition_value(&self, value: &Value) -> Result<Scalar, DecisionError> {
+    fn parse_condition_value(self, value: &Value) -> Result<Scalar, DecisionError> {
         match self {
             Self::String => value
                 .as_str()

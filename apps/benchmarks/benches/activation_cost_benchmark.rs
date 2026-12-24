@@ -170,7 +170,7 @@ impl MicroWorkload {
                 let before = execution_view(size)?;
                 let mut after = before.clone();
                 after.revision = before.revision.saturating_add(1);
-                after.timeline.push(TimelineEntry {
+                after.timeline_mut().push(TimelineEntry {
                     kind: EventKind::NodeStarted,
                     node_id: "benchmark-node".into(),
                     at: DateTime::parse_from_rfc3339("2026-11-15T00:00:00Z")?.to_utc(),
@@ -263,7 +263,7 @@ impl MicroWorkload {
                 let mut after = before.clone();
                 after.revision = before.revision.saturating_add(1);
                 after.metadata.now = Some(entry.at);
-                after.timeline.push(entry.clone());
+                after.timeline_mut().push(entry.clone());
                 let delta = TransitionDelta::from_transition(
                     before,
                     &after,
@@ -341,7 +341,7 @@ fn execution_view(timeline_size: usize) -> Result<ExecutionView, Box<dyn Error>>
     }))?;
     let at = DateTime::parse_from_rfc3339("2026-11-15T00:00:00Z")?.to_utc();
     for index in 0..timeline_size {
-        view.timeline.push(TimelineEntry {
+        view.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeStarted,
             node_id: format!("node-{index}"),
             scheduling_batch_index: i32::try_from(index).unwrap_or(i32::MAX),
@@ -899,7 +899,7 @@ impl LaneRunner {
             attempts += count;
             let campaign = Metrics::campaign_metrics();
             readiness.accumulate(&campaign);
-            phases.accumulate(campaign);
+            phases.accumulate(&campaign);
             if fresh_runtime_per_sample && iteration + 1 < self.iterations {
                 self.restart_runtime().await?;
             }
@@ -1013,7 +1013,7 @@ struct PhaseTimes {
 }
 
 impl PhaseTimes {
-    fn accumulate(&mut self, snapshot: CampaignMetricsSnapshot) {
+    fn accumulate(&mut self, snapshot: &CampaignMetricsSnapshot) {
         self.state_projection = self
             .state_projection
             .saturating_add(snapshot.state_projection_nanos);

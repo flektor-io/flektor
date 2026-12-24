@@ -12,6 +12,12 @@ import type {
   StateScope,
   StateStorePort,
 } from '@flektor-io/contracts';
+import {
+  cloneStateValue,
+  diffState,
+  getManyStates,
+  pageStateKeys,
+} from './state-store-helpers.js';
 
 export class InMemoryDurableStateStore implements StateStorePort {
   private readonly values = new Map<
@@ -25,7 +31,7 @@ export class InMemoryDurableStateStore implements StateStorePort {
     _hydration: StateHydration,
   ): Promise<HydratedState> {
     const entries = [...(this.values.get(scopeKey(scope)) ?? new Map())].map(
-      ([key, item]) => ({ key, ...clone(item) }),
+      ([key, item]) => ({ key, ...cloneStateValue(item) }),
     );
     return {
       scope,
@@ -40,7 +46,7 @@ export class InMemoryDurableStateStore implements StateStorePort {
     key: StateKey,
   ): Promise<StateLookup> {
     const item = this.values.get(scopeKey(scope))?.get(key);
-    return item ? { key, ...clone(item) } : undefined;
+    return item ? { key, ...cloneStateValue(item) } : undefined;
   }
 
   async fetch(
@@ -57,20 +63,14 @@ export class InMemoryDurableStateStore implements StateStorePort {
     candidate: JsonValue,
   ): Promise<StateDiff> {
     const current = await this.get(context, scope, key);
-    return {
-      changed: JSON.stringify(current?.value) !== JSON.stringify(candidate),
-      ...(current?.value === undefined ? {} : { previous: current.value }),
-      revision: current?.revision ?? 0,
-    };
+    return diffState(current, candidate);
   }
   async getMany(
     context: PortCallContext,
     scope: StateScope,
     keys: readonly StateKey[],
   ) {
-    return (
-      await Promise.all(keys.map((key) => this.get(context, scope, key)))
-    ).filter((value) => value !== undefined);
+    return getManyStates((key) => this.get(context, scope, key), keys);
   }
   async listKeys(
     _context: PortCallContext,
@@ -78,16 +78,11 @@ export class InMemoryDurableStateStore implements StateStorePort {
     after: StateKey | undefined,
     limit: number,
   ): Promise<StateKeyPage> {
-    const keys = [...(this.values.get(scopeKey(scope))?.keys() ?? [])]
-      .filter((key) => !after || key > after)
-      .slice(0, limit);
-    const lastKey = keys.at(-1);
-    return {
-      keys,
-      ...(keys.length === limit && lastKey !== undefined
-        ? { nextKey: lastKey }
-        : {}),
-    };
+    return pageStateKeys(
+      this.values.get(scopeKey(scope))?.keys() ?? [],
+      after,
+      limit,
+    );
   }
   async apply(
     _context: PortCallContext,
@@ -98,7 +93,7 @@ export class InMemoryDurableStateStore implements StateStorePort {
       if (operation.kind === 'delete') values.delete(operation.key);
       else
         values.set(operation.key, {
-          value: clone(operation.value ?? null),
+          value: cloneStateValue(operation.value ?? null),
           revision: (values.get(operation.key)?.revision ?? 0) + 1,
         });
     }
@@ -115,7 +110,4 @@ export class InMemoryDurableStateStore implements StateStorePort {
 
 function scopeKey(scope: StateScope): string {
   return `${scope.kind}:${scope.id}`;
-}
-function clone<T>(value: T): T {
-  return structuredClone(value);
 }

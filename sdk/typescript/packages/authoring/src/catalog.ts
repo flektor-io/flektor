@@ -17,7 +17,7 @@ import generatedUnavailableSchemas from './generated/unavailable-input-schemas.j
 import type { JsonObject } from './types.js';
 import type { OperationDetails, OperationSummary } from './types.js';
 
-export type OperationDefinition = {
+type OperationDefinition = {
   readonly name: string;
   readonly area: string;
   readonly description: string;

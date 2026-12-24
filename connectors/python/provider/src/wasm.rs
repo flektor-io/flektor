@@ -330,14 +330,14 @@ impl WasmInstancePool {
         let linker = Linker::new(self.modules.engine());
         let instance = linker.instantiate(&mut store, &module).map_err(|error| {
             let fuel = store.get_fuel().ok();
-            map_trap(error, fuel)
+            map_trap(&error, fuel)
         })?;
         let function = instance
             .get_typed_func::<(), i32>(&mut store, export)
             .map_err(|_| WasmError::MissingExport(export.into()))?;
         let result = function.call(&mut store, ()).map_err(|error| {
             let fuel = store.get_fuel().ok();
-            map_trap(error, fuel)
+            map_trap(&error, fuel)
         });
         self.available
             .lock()
@@ -454,7 +454,7 @@ impl WasmInstancePool {
         let linker = Linker::new(modules.engine());
         let instance = linker
             .instantiate(&mut store, &module)
-            .map_err(|error| map_trap(error, store.get_fuel().ok()))?;
+            .map_err(|error| map_trap(&error, store.get_fuel().ok()))?;
         let memory = instance
             .get_memory(&mut store, "memory")
             .ok_or_else(|| WasmError::MissingExport("memory".into()))?;
@@ -486,7 +486,7 @@ impl WasmInstancePool {
             .map_err(|_| WasmError::SecurityViolation("guest input is too large".into()))?;
         let ptr = alloc
             .call(&mut store, len)
-            .map_err(|error| map_trap(error, store.get_fuel().ok()))?;
+            .map_err(|error| map_trap(&error, store.get_fuel().ok()))?;
         if ptr < 0 || memory.write(&mut store, ptr as usize, &input).is_err() {
             return Err(WasmError::SecurityViolation(
                 "guest input buffer is out of bounds".into(),
@@ -494,7 +494,7 @@ impl WasmInstancePool {
         }
         let (result_ptr, result_len) = function
             .call(&mut store, (ptr, len))
-            .map_err(|error| map_trap(error, store.get_fuel().ok()))?;
+            .map_err(|error| map_trap(&error, store.get_fuel().ok()))?;
         let result_ptr = usize::try_from(result_ptr)
             .map_err(|_| WasmError::SecurityViolation("guest output pointer is invalid".into()))?;
         let result_len = usize::try_from(result_len)
@@ -525,7 +525,7 @@ impl WasmInstancePool {
         if usize::try_from(ptr).ok() != Some(result_ptr) {
             dealloc
                 .call(&mut store, (ptr, len))
-                .map_err(|error| map_trap(error, store.get_fuel().ok()))?;
+                .map_err(|error| map_trap(&error, store.get_fuel().ok()))?;
         }
         let output_len = i32::try_from(result_len)
             .map_err(|_| WasmError::SecurityViolation("guest output is too large".into()))?;
@@ -539,7 +539,7 @@ impl WasmInstancePool {
                     output_len,
                 ),
             )
-            .map_err(|error| map_trap(error, store.get_fuel().ok()))?;
+            .map_err(|error| map_trap(&error, store.get_fuel().ok()))?;
         serde_json::from_slice(&output).map_err(|_error| {
             WasmError::WasmTrap(format!(
                 "guest returned invalid JSON: {error}",
@@ -549,7 +549,7 @@ impl WasmInstancePool {
     }
 }
 
-fn map_trap(error: wasmtime::Error, remaining_fuel: Option<u64>) -> WasmError {
+fn map_trap(error: &wasmtime::Error, remaining_fuel: Option<u64>) -> WasmError {
     if let Some(trap) = error.downcast_ref::<wasmtime::Trap>() {
         return match trap {
             wasmtime::Trap::OutOfFuel => WasmError::Timeout,
@@ -870,9 +870,9 @@ mod tests {
 
         // Act
         let validation = invalid.validate();
-        let timeout = map_trap(wasmtime::Trap::OutOfFuel.into(), Some(1));
-        let memory_limit = map_trap(wasmtime::Trap::MemoryOutOfBounds.into(), Some(1));
-        let trap = map_trap(wasmtime::Trap::UnreachableCodeReached.into(), Some(1));
+        let timeout = map_trap(&wasmtime::Trap::OutOfFuel.into(), Some(1));
+        let memory_limit = map_trap(&wasmtime::Trap::MemoryOutOfBounds.into(), Some(1));
+        let trap = map_trap(&wasmtime::Trap::UnreachableCodeReached.into(), Some(1));
 
         // Assert
         assert!(validation.is_err());

@@ -72,11 +72,7 @@ def _locked(path: Path) -> Iterator[None]:
         if os.name == "nt":
             import msvcrt
 
-            stream.seek(0)
-            if stream.read(1) == b"":
-                stream.seek(0)
-                stream.write(b"0")
-                stream.flush()
+            # Windows locks are mandatory, so reading the byte before taking the lock can fail.
             stream.seek(0)
             msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
             try:

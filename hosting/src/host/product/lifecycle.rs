@@ -368,7 +368,7 @@ impl FlektorRuntime {
         }
         #[cfg(feature = "host-memory")]
         if self.process_memory_task.is_none() {
-            self.process_memory_task = Some(spawn_process_memory_sampler(runtime.clone()));
+            self.process_memory_task = Some(spawn_process_memory_sampler(&runtime));
         }
         self.worker = Some(orchestrator);
         self.worker_handle = Some(handle);
@@ -653,7 +653,7 @@ impl FlektorRuntime {
 }
 
 #[cfg(feature = "host-memory")]
-fn spawn_process_memory_sampler(runtime: RuntimeHandle) -> TaskJoinHandle<()> {
+fn spawn_process_memory_sampler(runtime: &RuntimeHandle) -> TaskJoinHandle<()> {
     runtime.spawn(async move {
         let Ok(pid) = get_current_pid() else {
             return;

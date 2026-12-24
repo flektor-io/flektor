@@ -53,6 +53,10 @@ const fn default_http_max_redirects() -> u8 {
     5
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "Serde skip_serializing_if callbacks require a reference"
+)]
 fn is_false(value: &bool) -> bool {
     !value
 }

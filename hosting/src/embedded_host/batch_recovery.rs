@@ -773,7 +773,7 @@ impl EmbeddedControlHost {
         };
         let request = ExecutionControlRequest {
             scope: ControlScope {
-                organization: "test-org".into(),
+                organization: scope.organization_id.clone(),
                 namespace: scope.project_id.clone(),
                 environment: scope.environment.clone(),
             },
@@ -1615,6 +1615,10 @@ impl EmbeddedControlHost {
         error
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
     fn store_error(error: BatchStoreError) -> ControlError {
         match error {
             BatchStoreError::NotFound => Self::batch_error("BATCH_NOT_FOUND"),

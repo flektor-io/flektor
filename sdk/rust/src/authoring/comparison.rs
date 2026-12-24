@@ -1,4 +1,4 @@
-use crate::json_schema::SchemaLimits;
+use flektor_plugin_sdk::json_schema::SchemaLimits;
 use flektor_contracts::domain::workflow::graph::{
     ComparisonOptions, DefinitionDiff, DefinitionDiffError, DiffEdge,
 };
@@ -285,7 +285,7 @@ fn camel_key(value: &str) -> String {
 
 #[cfg(test)]
 mod comparison_tests {
-    use crate::json_schema::SchemaLimits;
+    use flektor_plugin_sdk::json_schema::SchemaLimits;
     use super::{ComparisonRequestOptions, compare_definitions};
     use std::collections::BTreeSet;
     use serde::Deserialize;

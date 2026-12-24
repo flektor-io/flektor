@@ -140,9 +140,9 @@ class SdkCiMatrix:
         if selection.full_suite or "flektor-sdk" in selection.packages:
             consumer_smokes.append({"sdk": "rust"})
         if "typescript" in affected_sdks:
-            current = self.jobs_for("typescript")[1]
-            consumer_smokes.append(
-                {"sdk": "typescript", **{key: value for key, value in current.items() if key != "version"}}
+            consumer_smokes.extend(
+                {"sdk": "typescript", **{key: value for key, value in job.items() if key != "version"}}
+                for job in self.jobs_for("typescript")
             )
 
         run_quickstarts = bool(

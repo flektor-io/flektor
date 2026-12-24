@@ -157,6 +157,48 @@ fn indexed_selection_matches_the_pre_index_algorithm_on_random_schedules() {
 }
 
 #[test]
+fn bounded_due_selection_matches_reference_for_small_and_large_batches() {
+    for limit in [1, 8, 64, 200, FULL_SORT_LIMIT] {
+        for shared_execution in [false, true] {
+            let mut models = Models::new();
+            let due_at = models.now + ChronoDuration::milliseconds(500);
+            for index in 0..180 {
+                let execution = if shared_execution { 0 } else { index };
+                let job = models.job(execution, false);
+                models.due.insert(job.transition_id.to_string(), due_at);
+                models.legacy.push(job.clone(), 0, models.now, Some(due_at));
+                models.indexed.push(job, 0, models.now, Some(due_at));
+            }
+            models.now += ChronoDuration::seconds(1);
+
+            let legacy =
+                models
+                    .legacy
+                    .select_due(limit, models.now, Duration::from_secs(1), &models.due);
+            let indexed = models
+                .indexed
+                .select_due(limit, models.now, Duration::from_secs(1));
+            let legacy_ids = legacy
+                .selected
+                .iter()
+                .map(|queued| queued.job.transition_id.to_string())
+                .collect::<Vec<_>>();
+            let indexed_ids = indexed
+                .selected
+                .iter()
+                .map(|queued| queued.job.transition_id.to_string())
+                .collect::<Vec<_>>();
+            for id in legacy_ids.iter() {
+                models.due.remove(id);
+            }
+
+            assert_eq!(indexed_ids, legacy_ids);
+            models.assert_same_state();
+        }
+    }
+}
+
+#[test]
 fn a_receive_does_not_examine_delayed_jobs_that_are_not_due() {
     // Arrange
     let mut models = Models::new();
@@ -177,4 +219,87 @@ fn a_receive_does_not_examine_delayed_jobs_that_are_not_due() {
     assert_eq!(selection.selected.len(), 1);
     assert!(selection.entries_examined <= 2);
     assert_eq!(models.indexed.scheduled_len(), 2_000);
+}
+
+/// Selects due candidates the way the queue did before it kept only the smallest ones.
+fn sorted_due_keys(queue: &QueueState, now: DateTime<Utc>, limit: usize) -> Vec<ExecutionQueueKey> {
+    let mut keys = queue
+        .scheduled_executions
+        .iter()
+        .take_while(|(due_at, _)| *due_at <= now)
+        .map(|(_, queue_key)| queue_key.clone())
+        .collect::<Vec<_>>();
+    keys.sort_unstable();
+    keys.truncate(limit);
+    keys
+}
+
+fn median_micros(mut samples: Vec<Duration>) -> f64 {
+    samples.sort_unstable();
+    samples[samples.len() / 2].as_secs_f64() * 1e6
+}
+
+/// Prints the time to choose the due executions of one batch with a full sort and with the bounded
+/// selection. Run it in Release with `--ignored --nocapture`.
+#[test]
+#[ignore = "measurement"]
+fn measure_due_selection_against_a_full_sort() {
+    for due in [128usize, 1_024, 8_192] {
+        let mut models = Models::new();
+        let mut schedule = Schedule(0x9E37_79B9_7F4A_7C15);
+        for index in 0..due {
+            let job = models.job(index, false);
+            let due_at = models.now + ChronoDuration::milliseconds(schedule.next(900) as i64 + 1);
+            models.indexed.push(
+                job,
+                0,
+                models.now + ChronoDuration::nanoseconds(index as i64),
+                Some(due_at),
+            );
+        }
+        let now = models.now + ChronoDuration::seconds(1);
+        for limit in [1usize, 8, 32, 64, 256, 1_024] {
+            let mut sorted = Vec::new();
+            let mut bounded = Vec::new();
+            for round in 0..101 {
+                let mut run_sorted = || {
+                    let started = StdInstant::now();
+                    let keys = sorted_due_keys(&models.indexed, now, limit);
+                    sorted.push(started.elapsed());
+                    keys
+                };
+                let mut run_bounded = || {
+                    let started = StdInstant::now();
+                    let keys = SmallestCandidates::select(
+                        models
+                            .indexed
+                            .scheduled_executions
+                            .iter()
+                            .take_while(|(due_at, _)| *due_at <= now)
+                            .map(|(_, queue_key)| queue_key),
+                        limit,
+                    )
+                    .selected
+                    .into_iter()
+                    .cloned()
+                    .collect::<Vec<_>>();
+                    bounded.push(started.elapsed());
+                    keys
+                };
+                let (expected, actual) = if round % 2 == 0 {
+                    let expected = run_sorted();
+                    (expected, run_bounded())
+                } else {
+                    let actual = run_bounded();
+                    (run_sorted(), actual)
+                };
+                assert_eq!(actual, expected);
+            }
+            println!(
+                "due={due} limit={limit} sort_us={:.1} bounded_us={:.1}",
+                median_micros(sorted),
+                median_micros(bounded)
+            );
+        }
+    }
 }

@@ -415,3 +415,76 @@ test('replays a boundary result without invoking its handler', async () => {
   expect(secondReplay).toEqual({ input: { order: 7 }, charged: true });
   expect(calls).toBe(1);
 });
+
+test('replays the command of a boundary before the workflow waits again', async () => {
+  // Arrange
+  const invocationIdentity = identity();
+  const request: CodeInvocationRequest = {
+    identity: invocationIdentity,
+    activationId: invocationIdentity.invocationId,
+    workflowId: 'orders',
+    workflowVersion: '1.0.0',
+    documentDigest: `sha256:${'0'.repeat(64)}`,
+    manifestDigest: `sha256:${'1'.repeat(64)}`,
+    entrypoint: 'run',
+    language: 'typescript',
+    now: '2026-09-13T00:00:00Z',
+    input: codeInlineJson({ order: 7 }),
+    replayCommands: [],
+    notifications: [],
+    boundaryHistory: [],
+    versionHistory: [],
+    observedCursor: 0,
+    deadlineAt: null,
+    traceContext: null,
+    cancellationRequested: false,
+  };
+  let calls = 0;
+  const run = async (invocation: CodeInvocationRequest) =>
+    decodeCodeCommandBatch(
+      await new CodeActivationExecutor().execute(
+        invocation as unknown as JsonObject,
+        new AbortController().signal,
+        { id: 'orders', version: '1.0.0' },
+        invocation.manifestDigest,
+        async (context, input) => {
+          await context.boundary('request-approval', input, () => {
+            calls += 1;
+            return true;
+          });
+          return context.promise.get<{ approved: boolean }>('approval');
+        },
+      ),
+    );
+
+  // Act
+  const waiting = await run(request);
+  const settled = await run({
+    ...request,
+    replayCommands: waiting.commands,
+    boundaryHistory: waiting.boundaries,
+    notifications: [
+      {
+        completionId: 2,
+        result: {
+          type: 'value',
+          bytes: [...new TextEncoder().encode('{"approved":true}')],
+          contentType: 'application/json',
+        },
+      },
+    ],
+  });
+
+  // Assert
+  expect(waiting.commands.map((command) => command.name)).toEqual([
+    'Run',
+    'GetPromise',
+  ]);
+  expect(waiting.progress.state).toBe('suspended');
+  expect(settled.commands).toEqual([]);
+  expect(settled.progress).toMatchObject({
+    state: 'completed',
+    output: codeInlineJson({ approved: true }),
+  });
+  expect(calls).toBe(1);
+});

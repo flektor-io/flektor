@@ -231,7 +231,7 @@ impl GraphSignalDelivery {
             .ok_or(CoreError::MessageHandlerUnavailable)?;
         let event = Value::Object(view.event.as_ref().clone());
         let context_value = Value::Object(view.context.as_ref().clone());
-        let variables = Value::Object(view.variables.clone());
+        let variables = Value::Object((*view.variables).clone());
         let metadata = Value::Object(view.metadata.metadata.clone());
         let handler_context = MessageHandlerContext {
             payload,

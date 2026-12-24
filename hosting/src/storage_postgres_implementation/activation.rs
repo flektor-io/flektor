@@ -1,3 +1,6 @@
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use async_trait::async_trait;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::utils::Component;
@@ -12,20 +15,74 @@ use flektor_contracts::ports::{
     MAX_SESSION_ID_BYTES, SemanticCommitRequest,
 };
 use serde_json::Value;
-use sqlx::{PgConnection, PgPool, Row, Transaction, types::Json};
+use sqlx::{PgConnection, Row, Transaction, types::Json};
 use std::iter::once as IterOnce;
 
 const MAX_ACTIVATION_RECONCILE: usize = 256;
 
+/// Selects claimable activations. `$ready_build` extends the condition on the build that an activation
+/// is pinned to.
+macro_rules! claim_statement {
+    ($ready_build:literal) => {
+        concat!(
+            "SELECT a.activation_id FROM flektor_durable_activations a
+             WHERE a.state = 'pending' AND ($1 = '' OR a.queue = $1)
+               AND ($2::text IS NULL OR a.activation_id = $2)
+               AND (a.record_json #>> '{intent,workerId}' IS NULL
+                    OR a.record_json #>> '{intent,workerId}' = $4)
+               AND (a.record_json #>> '{intent,deploymentPin,buildId}' IS NULL",
+            $ready_build,
+            ")
+             ORDER BY a.updated_at, a.activation_id
+             LIMIT $3 FOR UPDATE OF a SKIP LOCKED"
+        )
+    };
+}
+
+const CLAIM_WITH_BUILDS: &str = claim_statement!(
+    "
+                    OR EXISTS (
+                        SELECT 1
+                        FROM flektor_deployment_builds b
+                        JOIN flektor_deployment_workers dw
+                          ON dw.organization_id = b.organization_id
+                         AND dw.project_id = b.project_id
+                         AND dw.environment = b.environment
+                         AND dw.deployment_name = b.deployment_name
+                         AND dw.build_id = b.build_id
+                        WHERE b.organization_id = a.record_json #>> '{intent,deploymentPin,deployment,scope,organizationId}'
+                          AND b.project_id = a.record_json #>> '{intent,deploymentPin,deployment,scope,projectId}'
+                          AND b.environment = a.record_json #>> '{intent,deploymentPin,deployment,scope,environment}'
+                          AND b.deployment_name = a.record_json #>> '{intent,deploymentPin,deployment,name}'
+                          AND b.build_id = a.record_json #>> '{intent,deploymentPin,buildId}'
+                          AND dw.worker_id = $4
+                          AND dw.session_id = $5
+                          AND dw.engine_instance_id = $6
+                          AND dw.engine_epoch = $7
+                          AND (b.state = 'ready'
+                               OR (a.delivery_attempt > 0 AND b.state = 'draining'))
+                        FOR SHARE OF b, dw
+                    )"
+);
+
+/// Without the `deployments` module no worker can prove that it serves a build.
+const CLAIM_WITHOUT_BUILDS: &str = claim_statement!("");
+
 #[derive(Clone)]
 pub struct PostgresDurableActivationStore {
-    pool: PgPool,
+    storage: PostgresStorage,
 }
 
 impl PostgresDurableActivationStore {
-    #[must_use]
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+    /// Creates an activation store. It requires the `cluster` module.
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Cluster)?;
+        Ok(Self { storage })
+    }
+
+    /// Creates a store for a maintenance task that found the `cluster` module installed.
+    pub(crate) const fn for_installed(storage: PostgresStorage) -> Self {
+        Self { storage }
     }
 
     async fn load_on(
@@ -114,6 +171,10 @@ impl PostgresDurableActivationStore {
         DurableActivationError::Unavailable("PostgreSQL activation operation failed".into())
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
     fn storage_error(error: sqlx::Error) -> DurableActivationError {
         if let sqlx::Error::Database(database) = &error
             && database.code().as_deref() == Some("57014")
@@ -298,7 +359,12 @@ impl DurableActivationPort for PostgresDurableActivationStore {
     ) -> Result<DurableActivationRecord, DurableActivationError> {
         intent.validate()?;
         let intent_digest = intent.digest()?;
-        let mut tx = self.pool.begin().await.map_err(Self::storage_error)?;
+        let mut tx = self
+            .storage
+            .pool
+            .begin()
+            .await
+            .map_err(Self::storage_error)?;
         if let Some(existing) = Self::load_on(&mut tx, &intent.activation_id).await? {
             if existing.intent_digest != intent_digest {
                 return Err(DurableActivationError::DuplicateIntent {
@@ -344,7 +410,7 @@ impl DurableActivationPort for PostgresDurableActivationStore {
              WHERE activation_id = $1",
         )
         .bind(activation_id)
-        .fetch_optional(&self.pool)
+        .fetch_optional(self.storage.pool())
         .await
         .map_err(Self::storage_error)?;
         let Some(row) = row else {
@@ -387,43 +453,24 @@ impl DurableActivationPort for PostgresDurableActivationStore {
     ) -> Result<Vec<DurableActivationLease>, DurableActivationError> {
         request.validate()?;
         let now = Utc::now();
-        let mut tx = self.pool.begin().await.map_err(Self::storage_error)?;
+        let mut tx = self
+            .storage
+            .pool
+            .begin()
+            .await
+            .map_err(Self::storage_error)?;
         Self::recover_expired_on(&mut tx, now, MAX_ACTIVATION_RECONCILE).await?;
         let limit = i64::from(request.available_slots);
-        let rows = sqlx::query(
-            "SELECT a.activation_id FROM flektor_durable_activations a
-             WHERE a.state = 'pending' AND ($1 = '' OR a.queue = $1)
-               AND ($2::text IS NULL OR a.activation_id = $2)
-               AND (a.record_json #>> '{intent,workerId}' IS NULL
-                    OR a.record_json #>> '{intent,workerId}' = $4)
-               AND (
-                    a.record_json #>> '{intent,deploymentPin,buildId}' IS NULL
-                    OR EXISTS (
-                        SELECT 1
-                        FROM flektor_deployment_builds b
-                        JOIN flektor_deployment_workers dw
-                          ON dw.organization_id = b.organization_id
-                         AND dw.project_id = b.project_id
-                         AND dw.environment = b.environment
-                         AND dw.deployment_name = b.deployment_name
-                         AND dw.build_id = b.build_id
-                        WHERE b.organization_id = a.record_json #>> '{intent,deploymentPin,deployment,scope,organizationId}'
-                          AND b.project_id = a.record_json #>> '{intent,deploymentPin,deployment,scope,projectId}'
-                          AND b.environment = a.record_json #>> '{intent,deploymentPin,deployment,scope,environment}'
-                          AND b.deployment_name = a.record_json #>> '{intent,deploymentPin,deployment,name}'
-                          AND b.build_id = a.record_json #>> '{intent,deploymentPin,buildId}'
-                          AND dw.worker_id = $4
-                          AND dw.session_id = $5
-                          AND dw.engine_instance_id = $6
-                          AND dw.engine_epoch = $7
-                          AND (b.state = 'ready'
-                               OR (a.delivery_attempt > 0 AND b.state = 'draining'))
-                        FOR SHARE OF b, dw
-                    )
-               )
-             ORDER BY a.updated_at, a.activation_id
-             LIMIT $3 FOR UPDATE OF a SKIP LOCKED",
-        )
+        let installed = self
+            .storage
+            .installed_modules_on(&mut tx)
+            .await
+            .map_err(|_| Self::unavailable())?;
+        let rows = sqlx::query(if installed.contains(PostgresModule::Deployments) {
+            CLAIM_WITH_BUILDS
+        } else {
+            CLAIM_WITHOUT_BUILDS
+        })
         .bind(&request.queue)
         .bind(&request.activation_id)
         .bind(limit)
@@ -462,7 +509,12 @@ impl DurableActivationPort for PostgresDurableActivationStore {
     ) -> Result<Vec<DurableActivationRecord>, DurableActivationError> {
         Self::validate_reconcile(&request)?;
         let now = Utc::now();
-        let mut tx = self.pool.begin().await.map_err(Self::storage_error)?;
+        let mut tx = self
+            .storage
+            .pool
+            .begin()
+            .await
+            .map_err(Self::storage_error)?;
         let mut result = Vec::with_capacity(request.manifest.len());
         for reference in request.manifest {
             let mut record = Self::load_for_update(&mut tx, &reference.activation_id).await?;
@@ -510,7 +562,12 @@ impl DurableActivationPort for PostgresDurableActivationStore {
             DurableActivationError::Validation("activation receipt is invalid".into())
         })?;
         let now = Utc::now();
-        let mut tx = self.pool.begin().await.map_err(Self::storage_error)?;
+        let mut tx = self
+            .storage
+            .pool
+            .begin()
+            .await
+            .map_err(Self::storage_error)?;
         let mut record = Self::load_for_update(&mut tx, &receipt.activation_id).await?;
         if matches!(
             record.state,
@@ -548,7 +605,12 @@ impl DurableActivationPort for PostgresDurableActivationStore {
             ));
         }
         let now = Utc::now();
-        let mut tx = self.pool.begin().await.map_err(Self::storage_error)?;
+        let mut tx = self
+            .storage
+            .pool
+            .begin()
+            .await
+            .map_err(Self::storage_error)?;
         let mut record = Self::load_for_update(&mut tx, &renewal.activation_id).await?;
         if record.worker_instance_id.as_deref() != Some(renewal.worker_instance_id.as_str()) {
             return Err(DurableActivationError::StaleSession {
@@ -586,7 +648,12 @@ impl DurableActivationPort for PostgresDurableActivationStore {
         })?;
         let terminal_digest = DurableActivationRecord::terminal_digest(&completion.outcome)?;
         let now = Utc::now();
-        let mut tx = self.pool.begin().await.map_err(Self::storage_error)?;
+        let mut tx = self
+            .storage
+            .pool
+            .begin()
+            .await
+            .map_err(Self::storage_error)?;
         let mut record = Self::load_for_update(&mut tx, &completion.activation_id).await?;
         if record.state.is_terminal() {
             if record.terminal_digest.as_deref() == Some(terminal_digest.as_str())
@@ -628,7 +695,12 @@ impl DurableActivationPort for PostgresDurableActivationStore {
     ) -> Result<DurableActivationRecord, DurableActivationError> {
         Self::validate_cancel(&request)?;
         let now = Utc::now();
-        let mut tx = self.pool.begin().await.map_err(Self::storage_error)?;
+        let mut tx = self
+            .storage
+            .pool
+            .begin()
+            .await
+            .map_err(Self::storage_error)?;
         let mut record = Self::load_for_update(&mut tx, &request.activation_id).await?;
         if record.state == DurableActivationState::Cancelled {
             tx.commit().await.map_err(Self::storage_error)?;
@@ -660,7 +732,12 @@ impl DurableActivationPort for PostgresDurableActivationStore {
         request: DurableActivationReleaseRequest,
     ) -> Result<DurableActivationRecord, DurableActivationError> {
         let now = Utc::now();
-        let mut tx = self.pool.begin().await.map_err(Self::storage_error)?;
+        let mut tx = self
+            .storage
+            .pool
+            .begin()
+            .await
+            .map_err(Self::storage_error)?;
         let mut record = Self::load_for_update(&mut tx, &request.activation_id).await?;
         if record.state == DurableActivationState::Pending || record.state.is_terminal() {
             tx.commit().await.map_err(Self::storage_error)?;
@@ -688,7 +765,12 @@ impl DurableActivationPort for PostgresDurableActivationStore {
         if limit == 0 {
             return Ok(Vec::new());
         }
-        let mut tx = self.pool.begin().await.map_err(Self::storage_error)?;
+        let mut tx = self
+            .storage
+            .pool
+            .begin()
+            .await
+            .map_err(Self::storage_error)?;
         let recovered = Self::recover_expired_on(&mut tx, Utc::now(), limit).await?;
         tx.commit().await.map_err(Self::storage_error)?;
         Ok(recovered)
@@ -707,7 +789,12 @@ impl DurableActivationPort for PostgresDurableActivationStore {
             ));
         }
         let now = Utc::now();
-        let mut tx = self.pool.begin().await.map_err(Self::storage_error)?;
+        let mut tx = self
+            .storage
+            .pool
+            .begin()
+            .await
+            .map_err(Self::storage_error)?;
         let mut record = Self::load_for_update(&mut tx, &request.activation_id).await?;
         if record.state == DurableActivationState::SemanticCommitted {
             if record.transition_id.as_deref() == Some(request.transition_id.as_str())
@@ -760,7 +847,7 @@ impl DurableActivationPort for PostgresDurableActivationStore {
         )
         .bind(cutoff)
         .bind(limit)
-        .execute(&self.pool)
+        .execute(self.storage.pool())
         .await
         .map(|result| result.rows_affected())
         .map_err(Self::storage_error)

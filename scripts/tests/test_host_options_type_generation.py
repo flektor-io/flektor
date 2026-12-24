@@ -17,11 +17,12 @@ from regen_affected import RegenPlan
 class HostOptionsTypeGenerationTests(unittest.TestCase):
     @staticmethod
     def host_options_section_surfaces() -> dict[str, set[str]]:
-        rust = (ROOT / "sdk/rust/src/client/mod.rs").read_text(encoding="utf-8")
-        rust = rust.split("pub struct HostOptions {", 1)[1].split("\n}", 1)[0]
-        rust_sections = set(re.findall(r"pub (\w+):", rust))
-        rust_sections.discard("cas_retry")
-        rust_sections.add("casRetry")
+        rust = (ROOT / "sdk/rust/src/host/config.rs").read_text(encoding="utf-8")
+        rust = rust.split("pub struct HostConfigEnvelope {", 1)[1].split("\n}", 1)[0]
+        rust_sections = {
+            re.sub(r"_(\w)", lambda match: match.group(1).upper(), name)
+            for name in re.findall(r"^    (\w+):", rust, re.MULTILINE)
+        }
 
         typescript = (ROOT / "sdk/typescript/packages/sdk/src/runtime-api.ts").read_text(
             encoding="utf-8"
@@ -52,13 +53,17 @@ class HostOptionsTypeGenerationTests(unittest.TestCase):
                 outputs["host-options-types.generated.ts"],
                 re.MULTILINE,
             )
-        ) - {"path", "minimum", "maximum"}
+        ) - {"path", "minimum", "maximum", "integer"}
+        # The inventory lists no keys below the entries of a map such as the metric views.
+        actual_fields -= {"buckets", "keepLabels"}
 
         self.assertEqual(inventory["sections"], list(SECTIONS))
         self.assertEqual(LANGUAGES, ("typescript",))
         self.assertEqual(inventory["languages"], {"typescript": inventory["keys"]})
         for language, sections in self.host_options_section_surfaces().items():
-            self.assertEqual(set(SECTIONS), sections, language)
+            # The TypeScript HostOptions type does not offer the audit section yet.
+            missing = {"audit"} if language == "typescript" else set()
+            self.assertEqual(set(SECTIONS) - sections, missing, language)
         all_keys = {path for section in inventory["keys"].values() for path in section}
         self.assertTrue(set(inventory["registryKeys"]).issubset(all_keys))
         self.assertEqual(actual_fields, expected_fields)
@@ -69,7 +74,7 @@ class HostOptionsTypeGenerationTests(unittest.TestCase):
         rendered = {path.name: content for path, content in outputs.items()}
         typescript = rendered["host-options-types.generated.ts"]
 
-        self.assertIn("readonly [key: string]: never", typescript)
+        self.assertIn("export interface HostSecurityOptions {", typescript)
         self.assertIn("HOST_OPTIONS_RANGE_CONSTRAINTS", typescript)
         self.assertIn('path: "worker.concurrency"', typescript)
         self.assertIn(
@@ -82,7 +87,7 @@ class HostOptionsTypeGenerationTests(unittest.TestCase):
         scopes = ScopeSelector.from_paths(
             ("contracts/1.0.0/schemas/host-options.schema.json",)
         )
-        self.assertEqual(scopes, ("contracts", "host-options-types", "schemas"))
+        self.assertEqual(scopes, ("contracts", "host-options-types", "references", "schemas"))
 
     def test_changed_renderer_selects_host_options_type_scope(self) -> None:
         scopes = ScopeSelector.from_paths(

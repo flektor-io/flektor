@@ -7,9 +7,8 @@ use crate::domain::context::{ProfileSelector, RunId};
 use crate::domain::state::{AssetRef, FeatureDecisionCatalogDigest, Timeline};
 
 use crate::contracts::telemetry::WorkflowMetricsBudgets;
-use crate::engine::core::{
-    RuntimeJobExt, append_node_starts, hook_moment_for_invocation, hook_node_id, hook_pending_key,
-};
+use crate::engine::boxed::boxed;
+use crate::engine::core::{HookMomentExt, RuntimeJobExt, RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::execution::event_wake_matches;
 use crate::engine::flow_control;
 use crate::telemetry::{Metrics, SamplingState, WorkflowMetricsState, record_node_skipped};
@@ -41,7 +40,7 @@ use crate::contracts::ports::{
     HostAdminStoreConnectorKey,
 };
 use crate::contracts::ports::{
-    BlobHydrationMode, BlobInput, BlobOffloadConfig, BlobRef, BlobStorePort,
+    BLOB_MARKER, BlobHydrationMode, BlobInput, BlobOffloadConfig, BlobRef, BlobStorePort,
 };
 use crate::contracts::ports::{
     DurablePorts, ExecutionPorts, InvocationOutcome, InvocationReceipt, RuntimePortSet,
@@ -79,8 +78,9 @@ use crate::domain::utils::{ENGINE_VERSION, JsonMap};
 use crate::domain::workflow::{DefinitionDigest, DefinitionProvenance};
 use crate::domain::workflow::{DocumentHash, MAX_TIMER_MS, WorkflowDocument};
 use crate::domain::workflow::{
-    EventKind, MigrationBlocker, NodeStatus, TriggerAdmissionOutcome, TriggerAdmissionReceipt,
-    TriggerAdmissionState, Workflow, WorkflowProgram, WorkflowRegistration, WorkflowStatus,
+    EventKind, InvocationTrigger, MigrationBlocker, NodeStatus, TriggerAdmissionOutcome,
+    TriggerAdmissionReceipt, TriggerAdmissionState, Workflow, WorkflowProgram,
+    WorkflowRegistration, WorkflowStatus,
 };
 use crate::policy::admission_gate::AdmissionGate;
 use crate::profile::{ProfileContext, effective_selector, validate_binding};
@@ -111,6 +111,18 @@ use crate::engine_api::{WorkflowExtensionRegistry, WorkflowOwnerKey};
 use crate::execution_platform::TokioPlatform;
 use flektor_contracts::json_schema::internal::accepts_all;
 
+/// The result of the checks that run before a delivered job.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "The value moves once, directly to the dispatch of the same job."
+)]
+enum Admission {
+    /// The job runs, with the snapshot when it is still current.
+    Dispatch(Option<ExecutionView>),
+    /// The delivery changed the execution instead of running the job.
+    Settled,
+}
+
 pub(crate) struct Engine {
     pub(super) store: Arc<dyn ExecutionStore>,
     pub(super) queue: Arc<dyn JobQueue>,
@@ -132,6 +144,32 @@ pub(crate) struct Engine {
     pub(super) trigger_admissions: Arc<ShardedMap<String, TriggerAdmissionState>>,
     pub(super) workflow_extensions: WorkflowExtensionRegistry,
     pub(super) admission_gate: AdmissionGate,
+}
+
+struct TriggerDeliveryContext<'a> {
+    context: &'a NodeContext,
+    trigger_id: &'a str,
+    event: &'a Value,
+    source_delivery_id: Option<&'a str>,
+}
+
+struct ResolvedTriggerInvocation {
+    trigger: InvocationTrigger,
+    input: JsonMap,
+    candidate: ExecutionRef,
+    admission_metadata: ExecutionContext,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct StartMetadataContext<'a> {
+    pub(crate) options: &'a StartOptions,
+    pub(crate) id: &'a str,
+    pub(crate) definition: &'a WorkflowDocument,
+    pub(crate) profile_binding: Option<&'a RuntimeProfileBinding>,
+    pub(crate) context: &'a NodeContext,
+    pub(crate) budget: &'a DecisionBudgetConfig,
+    pub(crate) max_timer_ms: u64,
+    pub(crate) start_at: &'a DateTime<Utc>,
 }
 
 type ExecutionPinCacheKey = (String, String);
@@ -295,7 +333,7 @@ pub(crate) fn cancel_on_wait_request(
     let hidden_node = cancel_on_node_id(&node.id);
     let invocation_id = cancel_on_invocation_id(&snapshot.execution, snapshot.generation, &node.id);
     let mut request_node = node.clone();
-    request_node.id = hidden_node.clone();
+    request_node.id.clone_from(&hidden_node);
     request_node
         .input
         .insert(CANCEL_ON_MARKER.into(), Value::Bool(true));
@@ -625,7 +663,7 @@ impl<'a> ExecutionPinPlanner<'a> {
                     ),
                 })
             })?;
-            let asset: AssetRef = serde_json::from_value(raw_asset.clone()).map_err(|_error| {
+            let asset: AssetRef = AssetRef::deserialize(raw_asset).map_err(|_error| {
                 PinPlanningError::AssetUnavailable(CoreError::InvalidCommand {
                     reason: format!(
                         "invalid asset pin for operator {kind} during admission: {error}",
@@ -648,7 +686,7 @@ impl<'a> ExecutionPinPlanner<'a> {
             pins.assets.insert(asset.id.clone(), asset);
         }
         for capability in self.registry.required_ports(kind.as_ref()) {
-            let capability_id = capability.clone();
+            let capability_id = capability;
             let policy_digest = format!(
                 "sha256:{}",
                 hex::encode(Sha256::digest(capability_id.as_bytes()))
@@ -703,10 +741,10 @@ impl Drop for PlannerSetupStage {
 impl Engine {
     pub(crate) fn preview_registered_keyless_start_execution_id(
         &self,
-        registration: WorkflowRegistration,
+        registration: &WorkflowRegistration,
         input: JsonMap,
-        workflow_context: JsonMap,
-        mut options: StartOptions,
+        workflow_context: &JsonMap,
+        options: &mut StartOptions,
     ) -> Result<String, CoreError> {
         registration.validate()?;
         match &registration.program {
@@ -717,16 +755,10 @@ impl Engine {
                         reason: error.to_string(),
                     },
                 )?);
-                self.preview_keyless_start_execution_id(
-                    document.clone(),
-                    input,
-                    workflow_context,
-                    options,
-                )
+                self.preview_keyless_start_execution_id(document, input, workflow_context, options)
             }
             WorkflowProgram::Extension { owner_key } => {
-                self.workflow_extensions
-                    .validate_if_mounted(&registration)?;
+                self.workflow_extensions.validate_if_mounted(registration)?;
                 let owner = WorkflowOwnerKey::new(owner_key.clone()).map_err(|error| {
                     CoreError::InvalidCommand {
                         reason: error.to_string(),
@@ -738,19 +770,18 @@ impl Engine {
                     });
                 }
                 options.workflow_registration = Some(registration.clone());
-                options.metadata.workflow_id = registration.definition_id.clone();
+                options
+                    .metadata
+                    .workflow_id
+                    .clone_from(&registration.definition_id);
                 options.metadata.version = registration.version.to_string();
                 options.target = Some(InvocationTarget::WorkflowRun {
                     workflow_id: registration.definition_id.clone(),
                     version: registration.version,
                     scope: None,
                 });
-                self.preview_keyless_start_execution_id(
-                    workflow_extension_runtime_document(&registration),
-                    input,
-                    workflow_context,
-                    options,
-                )
+                let document = workflow_extension_runtime_document(registration);
+                self.preview_keyless_start_execution_id(&document, input, workflow_context, options)
             }
         }
     }
@@ -951,9 +982,11 @@ impl Engine {
                 Metrics::pins_validation_observed(started.elapsed());
                 if refresh_required {
                     let mut refreshed = expected.as_ref().clone();
-                    refreshed.protocol = view.pins.protocol.clone();
-                    refreshed.runtime_profile = view.pins.runtime_profile.clone();
-                    refreshed.definition = view.pins.definition.clone();
+                    refreshed.protocol.clone_from(&view.pins.protocol);
+                    refreshed
+                        .runtime_profile
+                        .clone_from(&view.pins.runtime_profile);
+                    refreshed.definition.clone_from(&view.pins.definition);
                     return Ok(Some(refreshed));
                 }
             }
@@ -1028,7 +1061,7 @@ impl Engine {
                     }
                     let mut next = current.clone();
                     next.pins = refreshed_pins;
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::PinsRefreshed,
                         at: now,
                         pin_digests,
@@ -1210,7 +1243,7 @@ impl Engine {
                     }
                     let mut next = current.clone();
                     next.pins = refreshed_pins;
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::PinsRefreshed,
                         at: now,
                         pin_digests,
@@ -1375,22 +1408,18 @@ impl Engine {
         let _setup_stage = PlannerSetupStage(setup_started);
         let compiled = self.compiled_workflow_for_view(view)?;
         let mut options = self.planner.clone();
-        options.variables = view.variables.clone();
+        options.variables.clone_from(&(*view.variables));
         options.extensions_state = view.extensions_state.clone();
-        options.config = view.config.as_ref().clone();
+        options.config.clone_from(view.config.as_ref());
         options.execution = view.metadata.clone();
-        options.weighted_choices = planner::weighted_choices_from_timeline(&view.timeline);
-        options.failure_route_choices =
-            planner::failure_route_choices_from_timeline(&view.timeline);
         let planner_started = self.execution_platform.monotonic_now();
-        let mut planner = Planner::new_with_compiled(
-            compiled,
-            view.event.as_ref().clone(),
-            view.context.as_ref().clone(),
+        let mut planner = Planner::resume_from_timeline(
+            &compiled,
+            Arc::clone(&view.event),
+            Arc::clone(&view.context),
             options,
+            &view.timeline,
         )?;
-        planner.restore_timeline_errors(&view.timeline);
-        planner.restore_timed_out_nodes(&view.timeline);
         Metrics::planner_observed(planner_started.elapsed());
         planner.restore_skip_reasons(view.nodes.iter().filter_map(|(name, node)| {
             (node.status == NodeStatus::Skipped)
@@ -1427,15 +1456,34 @@ impl Engine {
         WorkflowCompiler::global().get_or_compile(&validated)
     }
 
-    pub(crate) async fn materialize_view_outputs(
+    /// Hydrates referenced blob outputs into an owned view, returning the view itself when no
+    /// output needs hydration so the caller never pays for a full copy on the common path.
+    ///
+    /// Collecting references serializes the whole definition, so it runs only when some output
+    /// carries the blob marker.
+    pub(crate) async fn materialize_owned_view_outputs(
         &self,
         context: &NodeContext,
-        view: &ExecutionView,
+        view: ExecutionView,
     ) -> Result<ExecutionView, CoreError> {
-        let referenced_nodes = referenced_blob_nodes(view);
-        self.materialize_view_outputs_for_references(context, view, &referenced_nodes)
-            .await
-            .map(Cow::into_owned)
+        let started = self.execution_platform.monotonic_now();
+        if !view
+            .nodes
+            .values()
+            .any(|node| node.output.contains_key(BLOB_MARKER))
+        {
+            Metrics::materialize_observed(started.elapsed());
+            return Ok(view);
+        }
+        let referenced_nodes = referenced_blob_nodes(&view);
+        let hydrated = match self
+            .materialize_view_outputs_for_references(context, &view, &referenced_nodes)
+            .await?
+        {
+            Cow::Borrowed(_) => None,
+            Cow::Owned(hydrated) => Some(hydrated),
+        };
+        Ok(hydrated.unwrap_or(view))
     }
 
     pub(crate) async fn materialize_view_outputs_for_node(
@@ -1475,7 +1523,7 @@ impl Engine {
         })?;
         let mut materialized = view.clone();
         let mut hydration = HydrationSession::default();
-        for (name, node) in &mut materialized.nodes {
+        for (name, node) in materialized.nodes_mut().iter_mut() {
             if !referenced_nodes.contains(name) {
                 continue;
             }
@@ -1506,7 +1554,7 @@ impl Engine {
             }
         })?;
 
-        for node in snapshot.nodes.values_mut() {
+        for node in snapshot.nodes_mut().values_mut() {
             let value = Value::Object(node.output.as_ref().clone());
             node.output =
                 BlobRef::json_object(&offload_output_value(store, context, &value, config).await?)?
@@ -1528,14 +1576,14 @@ impl Engine {
         Self::new_with_workflow_extensions_and_identity(
             options,
             workflow_extensions,
-            EngineIdentityOptions::default(),
+            &EngineIdentityOptions::default(),
         )
     }
 
     pub(crate) fn new_with_workflow_extensions_and_identity(
         options: Options,
         workflow_extensions: WorkflowExtensionRegistry,
-        engine_identity: EngineIdentityOptions,
+        engine_identity: &EngineIdentityOptions,
     ) -> Result<Self, CoreError> {
         Self::new_with_workflow_extensions_and_platform(
             options,
@@ -1549,7 +1597,7 @@ impl Engine {
         options: Options,
         workflow_extensions: WorkflowExtensionRegistry,
         execution_platform: Arc<dyn ExecutionPlatform>,
-        engine_identity: EngineIdentityOptions,
+        engine_identity: &EngineIdentityOptions,
     ) -> Result<Self, CoreError> {
         let clock = options.clock.unwrap_or_else(|| Arc::new(SystemClock));
         let id_gen = options
@@ -1635,9 +1683,10 @@ impl Engine {
                 epoch: Arc::new(AtomicU64::new(0)),
                 ready: Arc::new(AtomicBool::new(false)),
                 authority_unavailable: Arc::new(AtomicBool::new(false)),
-                lease: Arc::new(AsyncMutex::new(None)),
+                lease: Arc::default(),
                 drain_started: Arc::new(AsyncMutex::new(None)),
                 start: Arc::new(AsyncMutex::new(())),
+                lease_change: Arc::new(AsyncMutex::new(())),
                 heartbeat_started: Arc::new(AtomicBool::new(false)),
                 stop: CancellationToken::new(),
             },
@@ -1714,12 +1763,14 @@ impl Engine {
         options: StartOptions,
     ) -> Result<TriggerAdmissionReceipt, CoreError> {
         self.start_trigger_with_delivery_identity(
-            context,
+            TriggerDeliveryContext {
+                context,
+                trigger_id,
+                event: &event,
+                source_delivery_id: None,
+            },
             document,
-            trigger_id,
-            event,
             workflow_context,
-            None,
             options,
         )
         .await
@@ -1740,12 +1791,14 @@ impl Engine {
         options: StartOptions,
     ) -> Result<TriggerAdmissionReceipt, CoreError> {
         self.start_trigger_with_delivery_identity(
-            context,
+            TriggerDeliveryContext {
+                context,
+                trigger_id,
+                event: &event,
+                source_delivery_id: Some(delivery_id),
+            },
             document,
-            trigger_id,
-            event,
             workflow_context,
-            Some(delivery_id),
             options,
         )
         .await
@@ -1753,27 +1806,15 @@ impl Engine {
 
     #[expect(
         clippy::expect_used,
-        reason = "The function's established invariants are: trigger idempotency key is configured; flow-control port is configured."
+        reason = "The derived trigger idempotency key is stored before it is read."
     )]
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "Trigger delivery keeps event, workflow context, source identity, and admission options explicit across authorization and durable admission."
-    )]
-    async fn start_trigger_with_delivery_identity(
-        &self,
-        context: &NodeContext,
-        document: WorkflowDocument,
+    fn resolve_trigger_invocation(
+        document: &WorkflowDocument,
         trigger_id: &str,
-        event: Value,
-        workflow_context: JsonMap,
+        event: &Value,
         source_delivery_id: Option<&str>,
-        mut options: StartOptions,
-    ) -> Result<TriggerAdmissionReceipt, CoreError> {
-        self.ensure_profile_provider_health(&document).await?;
-        let _admission_permit = self
-            .admission_gate
-            .admit(&options.metadata.scope, &document.workflow.id, self.now())
-            .await?;
+        options: &mut StartOptions,
+    ) -> Result<ResolvedTriggerInvocation, CoreError> {
         let trigger = document
             .workflow
             .invocation_triggers
@@ -1785,7 +1826,7 @@ impl Engine {
             })?;
         trigger.validate()?;
         let invocation = trigger
-            .evaluate(&event)?
+            .evaluate(event)?
             .ok_or_else(|| CoreError::InvalidCommand {
                 reason: "trigger predicate did not match".into(),
             })?;
@@ -1834,6 +1875,48 @@ impl Engine {
         let candidate = ExecutionRef::new(candidate_id, run_id)?;
         let mut admission_metadata = options.metadata.clone();
         admission_metadata.execution = candidate.clone();
+        Ok(ResolvedTriggerInvocation {
+            trigger,
+            input,
+            candidate,
+            admission_metadata,
+        })
+    }
+
+    #[expect(
+        clippy::expect_used,
+        reason = "The function's established invariants are: trigger idempotency key is configured; flow-control port is configured."
+    )]
+    async fn start_trigger_with_delivery_identity(
+        &self,
+        delivery: TriggerDeliveryContext<'_>,
+        document: WorkflowDocument,
+        workflow_context: JsonMap,
+        mut options: StartOptions,
+    ) -> Result<TriggerAdmissionReceipt, CoreError> {
+        let TriggerDeliveryContext {
+            context,
+            trigger_id,
+            event,
+            source_delivery_id,
+        } = delivery;
+        self.ensure_profile_provider_health(&document).await?;
+        let _admission_permit = self
+            .admission_gate
+            .admit(&options.metadata.scope, &document.workflow.id, self.now())
+            .await?;
+        let ResolvedTriggerInvocation {
+            trigger,
+            input,
+            candidate,
+            admission_metadata,
+        } = Self::resolve_trigger_invocation(
+            &document,
+            trigger_id,
+            event,
+            source_delivery_id,
+            &mut options,
+        )?;
         let flow_port = trigger
             .flow_control
             .as_ref()
@@ -1848,7 +1931,7 @@ impl Engine {
         let flow_lease = if let Some(flow_control) = &trigger.flow_control {
             let request = flow_control::request(flow_control::FlowControlRequest {
                 policy: flow_control,
-                event: &event,
+                event,
                 execution: &candidate,
                 metadata: &admission_metadata,
                 workflow_id: &document.workflow.id,
@@ -2288,54 +2371,61 @@ impl Engine {
         mut options: StartOptions,
     ) -> Result<InvocationReceipt, CoreError> {
         registration.validate()?;
-        match &registration.program {
-            WorkflowProgram::Graph { document } => {
-                options.workflow_registration = None;
-                options.graph_registration_binding = Some(registration.binding().map_err(
-                    |error| CoreError::PolicyRejected {
-                        reason: error.to_string(),
-                    },
-                )?);
-                self.start_receipt_with_options(
-                    context,
-                    document.clone(),
-                    input,
-                    workflow_context,
-                    options,
-                )
-                .await
-            }
-            WorkflowProgram::Extension { owner_key } => {
-                self.workflow_extensions
-                    .validate_if_mounted(&registration)?;
-                let owner = WorkflowOwnerKey::new(owner_key.clone()).map_err(|error| {
-                    CoreError::InvalidCommand {
-                        reason: error.to_string(),
-                    }
-                })?;
-                if self.workflow_extensions.get(&owner).is_none() {
-                    return Err(CoreError::ExtensionUnavailable {
-                        owner_key: owner.to_string(),
-                    });
-                }
-                options.workflow_registration = Some(registration.clone());
-                options.metadata.workflow_id = registration.definition_id.clone();
-                options.metadata.version = registration.version.to_string();
-                options.target = Some(InvocationTarget::WorkflowRun {
-                    workflow_id: registration.definition_id.clone(),
-                    version: registration.version,
-                    scope: None,
+        if matches!(&registration.program, WorkflowProgram::Graph { .. }) {
+            options.workflow_registration = None;
+            options.graph_registration_binding =
+                Some(
+                    registration
+                        .binding()
+                        .map_err(|error| CoreError::PolicyRejected {
+                            reason: error.to_string(),
+                        })?,
+                );
+            let WorkflowProgram::Graph { document } = registration.program else {
+                return Err(CoreError::InvalidCommand {
+                    reason: "validated graph registration program changed during start".into(),
                 });
-                self.start_receipt_with_options(
-                    context,
-                    workflow_extension_runtime_document(&registration),
-                    input,
-                    workflow_context,
-                    options,
-                )
-                .await
-            }
+            };
+            return boxed(|| {
+                self.start_receipt_with_options(context, document, input, workflow_context, options)
+            })
+            .await;
         }
+        let WorkflowProgram::Extension { owner_key } = &registration.program else {
+            return Err(CoreError::InvalidCommand {
+                reason: "validated workflow registration program was not selected".into(),
+            });
+        };
+        self.workflow_extensions
+            .validate_if_mounted(&registration)?;
+        let owner = WorkflowOwnerKey::new(owner_key.clone()).map_err(|error| {
+            CoreError::InvalidCommand {
+                reason: error.to_string(),
+            }
+        })?;
+        if self.workflow_extensions.get(&owner).is_none() {
+            return Err(CoreError::ExtensionUnavailable {
+                owner_key: owner.to_string(),
+            });
+        }
+        options.workflow_registration = Some(registration.clone());
+        options.metadata.workflow_id = registration.definition_id.clone();
+        options.metadata.version = registration.version.to_string();
+        options.target = Some(InvocationTarget::WorkflowRun {
+            workflow_id: registration.definition_id.clone(),
+            version: registration.version,
+            scope: None,
+        });
+        boxed(|| {
+            self.start_receipt_with_options(
+                context,
+                workflow_extension_runtime_document(&registration),
+                input,
+                workflow_context,
+                options,
+            )
+        })
+        .await
     }
 
     pub(crate) async fn load_existing_start_snapshot(
@@ -2424,7 +2514,7 @@ impl Engine {
     ) -> Result<InitialJobs, CoreError> {
         if let Some(init) = definition.hooks.init.as_deref() {
             let (job, invocation_id) = self.hook_job_for(
-                HookJobScope {
+                &HookJobScope {
                     execution: &execution_metadata.execution,
                     generation: 0,
                     definition_hash: validated.definition_hash(),
@@ -2436,7 +2526,7 @@ impl Engine {
             )?;
             Ok((
                 vec![job],
-                BTreeMap::from([(hook_pending_key(HookMoment::Init), invocation_id)]),
+                BTreeMap::from([(HookMoment::Init.pending_key(), invocation_id)]),
                 true,
             ))
         } else {
@@ -2474,26 +2564,27 @@ impl Engine {
         clippy::expect_used,
         reason = "The function's established invariants are: execution id generated by the engine is valid."
     )]
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "The start metadata builder consumes the validated execution context assembled by its caller."
-    )]
     pub(crate) fn finalize_start_metadata(
-        options: &StartOptions,
-        id: &str,
-        definition: &WorkflowDocument,
-        profile_binding: Option<&RuntimeProfileBinding>,
-        context: &NodeContext,
-        budget: &DecisionBudgetConfig,
-        max_timer_ms: u64,
-        start_at: DateTime<Utc>,
+        start: &StartMetadataContext<'_>,
     ) -> Result<(ExecutionContext, ExecutionRef), CoreError> {
+        let StartMetadataContext {
+            options,
+            id,
+            definition,
+            profile_binding,
+            context,
+            budget,
+            max_timer_ms,
+            start_at,
+        } = *start;
         let mut execution_metadata = options.metadata.clone();
         execution_metadata.runtime_profile =
             profile_binding.map(|binding| binding.effective.clone());
         execution_metadata.workflow_timeout_at = None;
         if execution_metadata.workflow_id.is_empty() {
-            execution_metadata.workflow_id = definition.workflow.id.clone();
+            execution_metadata
+                .workflow_id
+                .clone_from(&definition.workflow.id);
         }
         if execution_metadata.version.is_empty() {
             execution_metadata.version = definition.api_version.to_string();
@@ -2590,7 +2681,7 @@ impl Engine {
                 .ok_or_else(|| CoreError::InvalidCommand {
                     reason: "workflow.timeoutMs is outside the supported timer range".into(),
                 })?;
-            execution_metadata.workflow_timeout_at = Some(start_at + timeout);
+            execution_metadata.workflow_timeout_at = Some(*start_at + timeout);
         } else if options.timeout_ms.is_some() {
             return Err(CoreError::InvalidCommand {
                 reason: "start timeoutMs requires workflow.timeoutMs".into(),
@@ -2689,7 +2780,7 @@ impl Engine {
         if let Some(init) = committed_snapshot.definition.hooks.init.as_deref()
             && let Some(invocation_id) = committed_snapshot
                 .pending_invocations
-                .get(&hook_pending_key(HookMoment::Init))
+                .get(&HookMoment::Init.pending_key())
         {
             let node_context = start_context.with_execution(
                 &committed_snapshot.metadata.execution,
@@ -2701,7 +2792,7 @@ impl Engine {
                 &committed_snapshot.metadata.execution,
                 EventLocation {
                     revision: committed_snapshot.revision,
-                    node_id: Some(&hook_node_id(HookMoment::Init, &init.id)),
+                    node_id: Some(&HookMoment::Init.node_id(&init.id)),
                 },
                 EventKind::NodeStarted,
                 JsonMap::from_iter([("hook".into(), Value::String("init".into()))]),
@@ -2736,14 +2827,12 @@ impl Engine {
         }
     }
 
-    pub async fn handle_job(&self, context: &NodeContext, job: Job) -> Result<(), CoreError> {
-        if matches!(
-            &job.kind,
-            JobKind::Wake { payload, .. }
-                if payload.event.get(WORKFLOW_TIMEOUT_MARKER) == Some(&Value::Bool(true))
-        ) {
-            return self.handle_workflow_timeout(context, &job.execution).await;
-        }
+    /// Settles a job whose parent or pinned dependencies do not let it run.
+    async fn admit_delivery(
+        &self,
+        context: &NodeContext,
+        job: &Job,
+    ) -> Result<Admission, CoreError> {
         let mut preloaded = None;
         if !matches!(job.kind, JobKind::WorkflowCallCancellation)
             && let Some(snapshot) = self.load_for_delivery(context, &job.execution).await?
@@ -2762,7 +2851,7 @@ impl Engine {
                         parent.control.cancellation_reason.as_str()
                     };
                     self.cancel(context, &job.execution, reason).await?;
-                    return Ok(());
+                    return Ok(Admission::Settled);
                 }
             }
             match self.classify_execution_pins(&snapshot).await {
@@ -2784,51 +2873,65 @@ impl Engine {
                     ) {
                         self.pause_for_dependency_error(context, &job.execution, &error)
                             .await?;
-                        return Ok(());
+                        return Ok(Admission::Settled);
                     }
                     return Err(error);
                 }
             }
         }
+        Ok(Admission::Dispatch(preloaded))
+    }
+
+    pub async fn handle_job(&self, context: &NodeContext, job: Job) -> Result<(), CoreError> {
+        if matches!(
+            &job.kind,
+            JobKind::Wake { payload, .. }
+                if payload.event.get(WORKFLOW_TIMEOUT_MARKER) == Some(&Value::Bool(true))
+        ) {
+            return boxed(|| self.handle_workflow_timeout(context, &job.execution)).await;
+        }
+        let preloaded = match self.admit_delivery(context, &job).await? {
+            Admission::Dispatch(preloaded) => preloaded,
+            Admission::Settled => return Ok(()),
+        };
         let kind = job.kind.clone();
         match kind {
             JobKind::Wake { reason, payload } => {
                 let moment = match &preloaded {
-                    Some(snapshot) => hook_moment_for_invocation(snapshot, &job.invocation_id),
+                    Some(snapshot) => snapshot.hook_moment_for_invocation(&job.invocation_id),
                     None => self
                         .store
                         .load(context, &job.execution)
                         .await?
                         .and_then(|snapshot| {
-                            hook_moment_for_invocation(&snapshot, &job.invocation_id)
+                            snapshot.hook_moment_for_invocation(&job.invocation_id)
                         }),
                 };
                 if let Some(moment) = moment {
-                    return Box::pin(self.handle_hook_wake(context, job, moment, reason, payload))
+                    return boxed(|| self.handle_hook_wake(context, job, moment, reason, payload))
                         .await;
                 }
-                Box::pin(self.handle_wake(context, job, reason, payload)).await
+                boxed(|| self.handle_wake(context, job, reason, payload)).await
             }
             JobKind::ExtensionWake { .. } => {
-                Box::pin(self.handle_run_from(context, job, preloaded)).await
+                boxed(|| self.handle_run_from(context, job, preloaded)).await
             }
             JobKind::CancelOn { payload } => {
-                Box::pin(self.handle_cancel_on(context, job, payload)).await
+                boxed(|| self.handle_cancel_on(context, job, payload)).await
             }
-            JobKind::ControlStep { .. } => Box::pin(self.handle_control_step(context, job)).await,
+            JobKind::ControlStep { .. } => boxed(|| self.handle_control_step(context, job)).await,
             JobKind::StreamCoordinator { .. } => {
-                Box::pin(self.handle_stream_coordinator(context, job)).await
+                boxed(|| self.handle_stream_coordinator(context, job)).await
             }
-            JobKind::StreamWindow { .. } => Box::pin(self.handle_stream_window(context, job)).await,
-            JobKind::Hook { .. } => Box::pin(self.handle_hook_run(context, job)).await,
+            JobKind::StreamWindow { .. } => boxed(|| self.handle_stream_window(context, job)).await,
+            JobKind::Hook { .. } => boxed(|| self.handle_hook_run(context, job)).await,
             JobKind::Run | JobKind::Compensate { .. } => {
-                Box::pin(self.handle_run_from(context, job, preloaded)).await
+                boxed(|| self.handle_run_from(context, job, preloaded)).await
             }
             JobKind::WorkflowCallCancellation => {
-                self.handle_workflow_call_cancellation_job(context, &job)
-                    .await
+                boxed(|| self.handle_workflow_call_cancellation_job(context, &job)).await
             }
-            JobKind::PublishEvent => self.handle_publish_event(context, job).await,
+            JobKind::PublishEvent => boxed(|| self.handle_publish_event(context, job)).await,
         }
     }
 
@@ -2927,11 +3030,11 @@ pub(crate) fn build_start_timeline(
         ..TimelineEntry::default()
     }));
     if definition.hooks.init.is_none() {
-        append_node_starts(&mut timeline, initial, started_at, 0);
+        timeline.append_node_starts(initial, started_at, 0);
     } else if let Some(init) = definition.hooks.init.as_deref() {
         timeline.push(TimelineEntry {
             kind: EventKind::NodeStarted,
-            node_id: hook_node_id(HookMoment::Init, &init.id),
+            node_id: HookMoment::Init.node_id(&init.id),
             at: started_at,
             ..TimelineEntry::default()
         });
@@ -2949,10 +3052,10 @@ pub(crate) fn validate_start_input(
     };
     let mode = schema_mode(&options.metadata);
     let canonical = validator
-        .coerce_and_validate_with_mode(&Value::Object(input.clone()), mode)
-        .map_err(invalid_input_error)?;
+        .coerce_and_validate_with_mode(&Value::Object(input), mode)
+        .map_err(|error| invalid_input_error(&error))?;
     canonical.as_object().cloned().ok_or_else(|| {
-        invalid_input_error(SchemaViolation {
+        invalid_input_error(&SchemaViolation {
             pointer: String::new(),
             rule: "type",
             detail: "workflow input must be an object".into(),
@@ -3251,7 +3354,7 @@ pub(crate) async fn attach_artifact_provenance(
         })
         .collect::<Result<BTreeMap<_, _>, CoreError>>()?;
     let mut records = BTreeMap::new();
-    for (node_id, node) in &snapshot.nodes {
+    for (node_id, node) in snapshot.nodes.iter() {
         let activity = ActivityRef {
             execution: snapshot.execution.clone(),
             node_id: node_id.clone(),
@@ -3324,7 +3427,7 @@ pub(crate) fn view_has_blob_refs(
     view: &ExecutionView,
     referenced_nodes: &BTreeSet<String>,
 ) -> Result<bool, CoreError> {
-    for (name, node) in &view.nodes {
+    for (name, node) in view.nodes.iter() {
         if !referenced_nodes.contains(name) {
             continue;
         }
@@ -3336,7 +3439,7 @@ pub(crate) fn view_has_blob_refs(
 }
 
 fn blob_ref_from_map(values: &JsonMap) -> Result<Option<BlobRef>, CoreError> {
-    match values.get("__flektor_blob__") {
+    match values.get(BLOB_MARKER) {
         None | Some(Value::Bool(false)) => Ok(None),
         Some(Value::Bool(true)) => {
             let reference = BlobRef::deserialize(values).map_err(|_error| CoreError::Blob {

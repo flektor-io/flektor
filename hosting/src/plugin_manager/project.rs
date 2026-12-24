@@ -2026,7 +2026,7 @@ mod tests {
         .expect("lock fixture");
         let first = lock.packages[0].identity();
         let second = lock.packages[1].identity();
-        lock.packages[0].dependencies = vec![second.clone()];
+        lock.packages[0].dependencies = vec![second];
         lock.packages[1].dependencies = vec![first];
 
         // Act

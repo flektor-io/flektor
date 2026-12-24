@@ -70,7 +70,7 @@ impl StdoutJsonSinks {
         Ok(self)
     }
 
-    fn write(&self, sink: SinkKind, signal: &'static str, data: Value) {
+    fn write(&self, sink: SinkKind, signal: &'static str, data: &Value) {
         self.write_value(sink, &json!({ "signal": signal, "data": data }));
     }
 
@@ -153,7 +153,7 @@ impl StdoutJsonEncoder {
 #[async_trait]
 impl TelemetrySpanSink for StdoutJsonSinks {
     async fn emit(&self, span: TelemetrySpan) -> Result<(), CoreError> {
-        self.write(SinkKind::Spans, "span", StdoutJsonEncoder::span(&span));
+        self.write(SinkKind::Spans, "span", &StdoutJsonEncoder::span(&span));
         Ok(())
     }
 }
@@ -164,7 +164,7 @@ impl MetricsSink for StdoutJsonSinks {
         self.write(
             SinkKind::Metrics,
             "metric",
-            StdoutJsonEncoder::metric(&record),
+            &StdoutJsonEncoder::metric(&record),
         );
         Ok(())
     }
@@ -173,7 +173,7 @@ impl MetricsSink for StdoutJsonSinks {
 #[async_trait]
 impl LogSink for StdoutJsonSinks {
     async fn emit(&self, _context: &NodeContext, record: LogRecord) -> Result<(), CoreError> {
-        self.write(SinkKind::Logs, "log", StdoutJsonEncoder::log(&record));
+        self.write(SinkKind::Logs, "log", &StdoutJsonEncoder::log(&record));
         Ok(())
     }
 }
@@ -253,7 +253,7 @@ mod tests {
         let sink = StdoutJsonSinks::with_writer(FailingWriter(Arc::clone(&attempted)));
 
         // Act
-        sink.write(SinkKind::Logs, "log", json!({"message": "unavailable"}));
+        sink.write(SinkKind::Logs, "log", &json!({"message": "unavailable"}));
 
         // Assert
         assert!(attempted.load(Ordering::Acquire));

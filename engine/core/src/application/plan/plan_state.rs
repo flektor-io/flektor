@@ -1,16 +1,18 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::mem::take;
 use std::sync::Arc;
 
 use crate::domain::context::ExecutionContext;
-use crate::domain::error::CoreError;
+use crate::domain::error::{CoreError, ErrorCode, FailureBehavior, NodeFailure};
 use crate::domain::node::{OnSkip, Operation, VariablePatch};
 use crate::domain::runtime::SecretMode;
-use crate::domain::state::{NodeState, SagaOp, TimelineEntry};
+use crate::domain::state::{ErrorEvent, NodeState, SagaOp, TimelineEntry};
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus};
-use crate::expressions::{Env, StatusLookup};
+use crate::expressions::{Env, SharedObject, StatusLookup};
 use crate::plan::Planner;
+use crate::plan::node_outputs::NodeOutputs;
+use crate::plan::timeline_facts::TimelineFacts;
 use crate::plan::types::{NodeId, Options, StatusCounts};
 use serde_json::Value;
 use smallvec::SmallVec;
@@ -18,15 +20,17 @@ use smallvec::SmallVec;
 pub struct PlanState {
     pub(crate) strict_null_comparisons: bool,
     pub(crate) statuses: Vec<NodeStatus>,
-    pub(crate) outputs: HashMap<String, Value>,
+    pub(crate) changed_statuses: BTreeSet<NodeId>,
+    pub(crate) outputs: NodeOutputs,
     pub(crate) errors: HashMap<String, Value>,
-    pub(crate) event: Value,
-    pub(crate) context: Value,
+    pub(crate) event: SharedObject,
+    pub(crate) context: SharedObject,
     pub(crate) variables: JsonMap,
     pub(crate) config: JsonMap,
     pub(crate) consts: Arc<JsonMap>,
     pub(crate) skip_reasons: HashMap<String, SkipReason>,
     pub(crate) skipped_events: Vec<SkippedNode>,
+    pub(crate) unevaluable_nodes: Vec<UnevaluableNode>,
     pub(crate) execution: ExecutionContext,
     pub(crate) started: bool,
     pub(crate) completed_order: Vec<String>,
@@ -53,6 +57,13 @@ pub struct SkippedNode {
     pub reason: SkipReason,
 }
 
+/// Node that failed before it started, because its condition cannot be evaluated.
+#[derive(Clone, Debug)]
+pub(crate) struct UnevaluableNode {
+    pub(crate) name: String,
+    pub(crate) failure: NodeFailure,
+}
+
 impl PlannerIndex {
     /// Index of a planner whose nodes are all pending, equal to a rebuild over that state.
     pub(crate) fn all_pending(node_count: usize) -> Self {
@@ -69,12 +80,10 @@ impl PlannerIndex {
 impl Planner {
     pub(crate) fn rebuild_index(&mut self) {
         self.state.index = PlannerIndex::default();
-        let statuses = self.state.statuses.clone();
-        for (index, status) in statuses.into_iter().enumerate() {
-            let Some(name) = self.graph.nodes.get(index).map(|node| node.spec.id.clone()) else {
-                continue;
-            };
-            self.adjust_index(&name, status, 1);
+        for id in self.graph.node_ids() {
+            if let Some(status) = self.status_by_id(id) {
+                self.adjust_index(id, status, 1);
+            }
         }
     }
 
@@ -88,9 +97,26 @@ impl Planner {
         if previous == status {
             return;
         }
-        self.adjust_index(name, previous, -1);
+        self.adjust_index(id, previous, -1);
         self.state.statuses[id.index()] = status;
-        self.adjust_index(name, status, 1);
+        self.state.changed_statuses.insert(id);
+        self.adjust_index(id, status, 1);
+    }
+
+    /// Replaces statuses with stored ones, which later reads do not report as changes.
+    fn restore_statuses<'a>(
+        &mut self,
+        statuses: impl IntoIterator<Item = (&'a String, NodeStatus)>,
+    ) {
+        for (name, status) in statuses {
+            if let Some(id) = self.graph.id_of(name)
+                && let Some(current) = self.state.statuses.get_mut(id.index())
+            {
+                *current = status;
+            }
+        }
+        self.state.changed_statuses.clear();
+        self.rebuild_index();
     }
 
     pub(crate) fn status_by_id(&self, id: NodeId) -> Option<NodeStatus> {
@@ -101,13 +127,13 @@ impl Planner {
         self.status(name) == Some(status)
     }
 
-    fn adjust_index(&mut self, name: &str, status: NodeStatus, delta: i32) {
+    fn adjust_index(&mut self, id: NodeId, status: NodeStatus, delta: i32) {
         Self::apply_delta(
             Self::counter_for(&mut self.state.index.counts, status),
             delta,
         );
 
-        if self.is_blocking_failure(name, status) {
+        if self.is_blocking_failure(id, status) {
             Self::apply_delta(&mut self.state.index.blocking_failures, delta);
         }
         if status == NodeStatus::Cancelled {
@@ -119,27 +145,22 @@ impl Planner {
         if status == NodeStatus::Compensating {
             Self::apply_delta(&mut self.state.index.compensating, delta);
         }
-        if self.is_terminal_completion(name, status) {
+        if self.is_terminal_completion(id, status) {
             Self::apply_delta(&mut self.state.index.completed_terminals, delta);
         }
     }
 
-    fn is_blocking_failure(&self, name: &str, status: NodeStatus) -> bool {
+    fn is_blocking_failure(&self, id: NodeId, status: NodeStatus) -> bool {
         status == NodeStatus::Failed
             && self
-                .node_of(name)
-                .is_some_and(|node| !node.spec.allows_failed_triggers())
-            && self
                 .graph
-                .id_of(name)
-                .is_none_or(|id| !self.graph.flags.is_compensation_only(id))
+                .node(id)
+                .is_some_and(|node| !node.spec.allows_failed_triggers())
+            && !self.graph.flags.is_compensation_only(id)
     }
 
-    fn is_terminal_completion(&self, name: &str, status: NodeStatus) -> bool {
-        self.graph
-            .id_of(name)
-            .is_some_and(|id| self.graph.flags.is_terminal(id))
-            && status == NodeStatus::Succeeded
+    fn is_terminal_completion(&self, id: NodeId, status: NodeStatus) -> bool {
+        status == NodeStatus::Succeeded && self.graph.flags.is_terminal(id)
     }
 
     pub fn status(&self, name: &str) -> Option<NodeStatus> {
@@ -155,15 +176,11 @@ impl Planner {
     }
 
     pub fn outputs(&self) -> HashMap<String, JsonMap> {
-        self.state
-            .outputs
-            .iter()
-            .filter_map(|(name, value)| {
-                value
-                    .as_object()
-                    .map(|object| (name.clone(), object.clone()))
-            })
-            .collect()
+        self.state.outputs.objects()
+    }
+
+    pub(crate) fn take_written_outputs(&mut self) -> HashMap<String, JsonMap> {
+        self.state.outputs.take_written_objects()
     }
 
     pub fn workflow_status_public(&self) -> WorkflowStatus {
@@ -171,12 +188,28 @@ impl Planner {
     }
 
     pub fn statuses(&self) -> HashMap<String, NodeStatus> {
+        self.node_statuses()
+            .map(|(name, status)| (name.to_owned(), status))
+            .collect()
+    }
+
+    /// Reads the status of every node without building a map.
+    #[doc(hidden)]
+    pub fn node_statuses(&self) -> impl Iterator<Item = (&str, NodeStatus)> {
         self.graph
             .nodes
             .iter()
             .zip(&self.state.statuses)
-            .map(|(node, status)| (node.spec.id.clone(), *status))
-            .collect()
+            .map(|(node, status)| (node.spec.id.as_str(), *status))
+    }
+
+    /// Reads the current status of each node whose status was written since the last restore.
+    #[doc(hidden)]
+    pub fn changed_statuses(&self) -> impl Iterator<Item = (&str, NodeStatus)> {
+        self.state.changed_statuses.iter().filter_map(|id| {
+            let node = self.graph.node(*id)?;
+            Some((node.spec.id.as_str(), self.status_by_id(*id)?))
+        })
     }
 
     pub fn extensions_state(&self) -> &BTreeMap<String, JsonMap> {
@@ -192,14 +225,8 @@ impl Planner {
         status: &HashMap<String, NodeStatus>,
         outputs: HashMap<String, JsonMap>,
     ) {
-        for (name, value) in status {
-            self.set_status(name, *value);
-        }
-        self.rebuild_index();
-        self.state.outputs = outputs
-            .into_iter()
-            .map(|(name, value)| (name, Value::Object(value)))
-            .collect();
+        self.restore_statuses(status.iter().map(|(name, status)| (name, *status)));
+        self.state.outputs = NodeOutputs::restored(outputs);
         self.state.started = true;
     }
 
@@ -234,6 +261,24 @@ impl Planner {
         });
     }
 
+    /// Fails a pending node whose condition cannot be evaluated.
+    pub(crate) fn mark_unevaluable(&mut self, name: &str, error: &CoreError) {
+        let failure = NodeFailure::new(
+            ErrorCode::NodeFailed,
+            format!("the condition of the node cannot be evaluated: {error}"),
+            FailureBehavior::Fail,
+        );
+        self.set_status(name, NodeStatus::Failed);
+        self.state.errors.insert(
+            name.to_string(),
+            TimelineFacts::error_value(&ErrorEvent::from_failure(&failure, 1)),
+        );
+        self.state.unevaluable_nodes.push(UnevaluableNode {
+            name: name.to_string(),
+            failure,
+        });
+    }
+
     pub fn take_skipped_events(&mut self) -> Vec<SkippedNode> {
         take(&mut self.state.skipped_events)
     }
@@ -258,14 +303,20 @@ impl Planner {
         outputs: HashMap<String, JsonMap>,
         variables: JsonMap,
     ) {
-        for (name, node) in nodes {
-            self.set_status(name, node.status);
-        }
-        self.rebuild_index();
-        self.state.outputs = outputs
-            .into_iter()
-            .map(|(name, value)| (name, Value::Object(value)))
-            .collect();
+        self.restore_statuses(nodes.iter().map(|(name, node)| (name, node.status)));
+        self.state.outputs = NodeOutputs::restored(outputs);
+        self.state.started = true;
+        self.state.variables = variables;
+    }
+
+    /// Restores node statuses and shares node outputs with the snapshot instead of copying them.
+    pub fn restore_sharing_outputs(
+        &mut self,
+        nodes: &BTreeMap<String, NodeState>,
+        variables: JsonMap,
+    ) {
+        self.restore_statuses(nodes.iter().map(|(name, node)| (name, node.status)));
+        self.state.outputs = NodeOutputs::sharing(nodes);
         self.state.started = true;
         self.state.variables = variables;
     }
@@ -279,14 +330,9 @@ impl Planner {
             let Some(error) = entry.error.as_ref() else {
                 continue;
             };
-            self.state.errors.insert(
-                entry.node_id.clone(),
-                Value::Object(JsonMap::from_iter([
-                    ("code".into(), Value::String(error.code.as_str().into())),
-                    ("details".into(), Value::Object(error.details.clone())),
-                    ("attempt".into(), Value::from(error.attempt)),
-                ])),
-            );
+            self.state
+                .errors
+                .insert(entry.node_id.clone(), TimelineFacts::error_value(error));
         }
     }
 
@@ -330,9 +376,7 @@ impl Planner {
 
     pub(crate) fn expression_environment_with_generation(&self, cache_generation: i64) -> Env<'_> {
         Env {
-            event: &self.state.event,
-            context: &self.state.context,
-            outputs: &self.state.outputs,
+            outputs: self.state.outputs.values(),
             errors: &self.state.errors,
             statuses: self,
             secrets: SecretMode::Deny,
@@ -347,6 +391,7 @@ impl Planner {
             strict_null_comparisons: self.state.strict_null_comparisons,
             function_declarations: &self.document.document().functions,
             function_resolver: self.state.options.function_resolver.as_ref(),
+            ..Env::empty()
         }
     }
 
@@ -375,6 +420,18 @@ impl Planner {
 impl StatusLookup for Planner {
     fn status(&self, name: &str) -> String {
         Planner::status(self, name).map_or_else(String::new, |status| status.to_string())
+    }
+
+    fn node_output(&self, name: &str) -> Option<&Value> {
+        self.state.outputs.get(name)
+    }
+
+    fn shared_event(&self) -> Option<&SharedObject> {
+        Some(&self.state.event)
+    }
+
+    fn shared_context(&self) -> Option<&SharedObject> {
+        Some(&self.state.context)
     }
 }
 

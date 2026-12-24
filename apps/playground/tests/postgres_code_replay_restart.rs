@@ -1,33 +1,26 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::var as EnvVar;
 use std::{process::Command, sync::Arc, time::Duration};
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
-use tokio::task::JoinHandle as TaskJoinHandle;
 use tokio::time::sleep as TimeSleep;
 use tokio::time::timeout as TimeTimeout;
 
 use chrono::Utc;
-use flektor_contracts::domain::error::CoreError;
 use flektor_contracts::domain::{
-    context::{
-        DefinitionHash, ExecutionContext, ExecutionRef, InvocationId, NodeContext, ProductScope,
-        TransitionId,
-    },
-    node::WakeReason,
-    state::{ExecutionView, Job, JobKind, JobNodeRef, NORMALIZED_SCHEMA_VERSION, WakePayload},
+    context::{ExecutionContext, ExecutionRef, ProductScope},
+    state::ExecutionView,
     workflow::WorkflowStatus,
 };
 use flektor_contracts::ports::{
     DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, EngineMembershipConfig, JobQueue,
-    ResourceLifecycle, SchedulerAdapter,
+    SchedulerAdapter,
 };
 use flektor_host::host::HostBuilder;
 use flektor_host::host::{FlektorRuntime, QueueBundle};
 use flektor_host::storage_postgres_implementation::{
-    PostgresDurableActivationStore, PostgresJobQueue, PostgresMembership, PostgresMigrator,
-    PostgresOptions, PostgresScheduleLease, PostgresScheduler, PostgresStorage, PostgresTls,
-    TlsMode,
+    PostgresDurableActivationStore, PostgresJobQueue, PostgresMembership, PostgresOptions,
+    PostgresScheduleDispatcher, PostgresScheduler, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_runtime::composition::internal::StartOptions;
 use flektor_sdk::{
@@ -43,8 +36,6 @@ use flektor_sdk::{
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use testcontainers_modules::postgres::Postgres;
-use tokio::sync::Mutex;
-use tokio_util::sync::CancellationToken;
 
 struct TestSecretResolver(String);
 
@@ -57,139 +48,6 @@ impl SecretHandleResolver for TestSecretResolver {
             ));
         }
         Ok(self.0.as_bytes().to_vec())
-    }
-}
-
-struct ScheduleDispatchResource {
-    scheduler: PostgresScheduler,
-    queue: Arc<dyn JobQueue>,
-    cancellation: CancellationToken,
-    task: Mutex<Option<TaskJoinHandle<()>>>,
-}
-
-impl ScheduleDispatchResource {
-    fn new(scheduler: PostgresScheduler, queue: Arc<dyn JobQueue>) -> Self {
-        Self {
-            scheduler,
-            queue,
-            cancellation: CancellationToken::new(),
-            task: Mutex::new(None),
-        }
-    }
-
-    async fn run(
-        scheduler: PostgresScheduler,
-        queue: Arc<dyn JobQueue>,
-        cancellation: CancellationToken,
-    ) {
-        const HOLDER: &str = "long-code-replay--schedule-dispatcher";
-        loop {
-            tokio::select! {
-                () = cancellation.cancelled() => break,
-                () = TimeSleep(Duration::from_millis(10)) => {}
-            }
-            let context = NodeContext::new();
-            let leases = match scheduler
-                .claim_due(&context, HOLDER, Duration::from_secs(30), 64)
-                .await
-            {
-                Ok(leases) => leases,
-                Err(_) => continue,
-            };
-            for lease in leases {
-                Self::dispatch(&scheduler, queue.as_ref(), &context, lease).await;
-            }
-        }
-    }
-
-    async fn dispatch(
-        scheduler: &PostgresScheduler,
-        queue: &dyn JobQueue,
-        context: &NodeContext,
-        lease: PostgresScheduleLease,
-    ) {
-        const HOLDER: &str = "long-code-replay--schedule-dispatcher";
-        let schedule_id = lease.schedule_id;
-        let fencing_token = lease.fencing_token;
-        let request = lease.request;
-        let job = Job {
-            schema_version: NORMALIZED_SCHEMA_VERSION,
-            execution: request.execution,
-            invocation_id: InvocationId::new(request.invocation_id)
-                .expect("scheduled invocation id"),
-            namespace: "local".into(),
-            environment: "local".into(),
-            enqueued_at: Some(context.now()),
-            generation: 0,
-            definition_hash: DefinitionHash::legacy_empty(),
-            transition_id: TransitionId::new(schedule_id.clone()).expect("scheduled transition id"),
-            node: JobNodeRef::named(request.node.id).expect("scheduled node id"),
-            kind: JobKind::Wake {
-                reason: WakeReason::Timer,
-                payload: WakePayload {
-                    event: request.payload,
-                    ..WakePayload::default()
-                },
-            },
-        };
-        if queue.enqueue(context, job).await.is_ok() {
-            let _ = scheduler
-                .complete(&schedule_id, HOLDER, fencing_token)
-                .await;
-        } else {
-            let _ = scheduler.release(&schedule_id, HOLDER, fencing_token).await;
-        }
-    }
-}
-
-#[async_trait::async_trait]
-impl ResourceLifecycle for ScheduleDispatchResource {
-    fn start(&self) -> Result<(), CoreError> {
-        let mut task = self.task.try_lock().map_err(|_| CoreError::Message {
-            message: "schedule dispatcher lock unavailable".into(),
-        })?;
-        if task.is_none() {
-            *task = Some(tokio::spawn(Self::run(
-                self.scheduler.clone(),
-                Arc::clone(&self.queue),
-                self.cancellation.child_token(),
-            )));
-        }
-        Ok(())
-    }
-
-    fn name(&self) -> &str {
-        "-postgres-schedule-dispatcher"
-    }
-
-    fn quiesce(&self) {
-        self.cancellation.cancel();
-    }
-
-    async fn health(&self) -> Result<(), CoreError> {
-        let task = self.task.lock().await;
-        if task.as_ref().is_some_and(TaskJoinHandle::is_finished) {
-            return Err(CoreError::Message {
-                message: "PostgreSQL schedule dispatcher stopped unexpectedly".into(),
-            });
-        }
-        Ok(())
-    }
-
-    async fn shutdown(&self, deadline: Duration) -> Result<(), CoreError> {
-        self.cancellation.cancel();
-        let task = self.task.lock().await.take();
-        if let Some(task) = task {
-            TimeTimeout(deadline, task)
-                .await
-                .map_err(|_| CoreError::Message {
-                    message: "schedule dispatcher shutdown timed out".into(),
-                })?
-                .map_err(|_| CoreError::Message {
-                    message: "schedule dispatcher task failed".into(),
-                })?;
-        }
-        Ok(())
     }
 }
 
@@ -230,7 +88,7 @@ fn definition() -> CodeWorkflowDefinition {
 
 fn runtime(storage: Arc<PostgresStorage>) -> FlektorRuntime {
     let postgres_queue = Arc::new(PostgresJobQueue::new(storage.as_ref().clone()));
-    let queue: Arc<dyn JobQueue> = postgres_queue.clone();
+    let _queue: Arc<dyn JobQueue> = postgres_queue.clone();
     let mut host_builder = HostBuilder::in_memory()
         .store(storage.clone())
         .engine_membership_port(Arc::new(
@@ -244,9 +102,11 @@ fn runtime(storage: Arc<PostgresStorage>) -> FlektorRuntime {
     host_builder = host_builder
         .port("scheduler", scheduler_port)
         .expect("install PostgreSQL scheduler");
-    host_builder = host_builder.resource(Arc::new(ScheduleDispatchResource::new(scheduler, queue)));
-    let activation: Arc<dyn DurableActivationPort> =
-        Arc::new(PostgresDurableActivationStore::new(storage.pool().clone()));
+    host_builder = host_builder.resource(Arc::new(PostgresScheduleDispatcher::new(scheduler)));
+    let activation: Arc<dyn DurableActivationPort> = Arc::new(
+        PostgresDurableActivationStore::new(storage.as_ref().clone())
+            .expect("selected schema module"),
+    );
     host_builder = host_builder
         .port(DURABLE_ACTIVATION_PORT_NAME, activation)
         .expect("install PostgreSQL durable activation port");
@@ -355,7 +215,9 @@ async fn postgres_code_replay_over_300_entries_recovers_after_runtime_restart() 
         return;
     }
 
-    let postgres = Postgres::default().start().await.expect("start PostgreSQL");
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = postgres.get_host().await.expect("PostgreSQL host");
     let port = postgres
         .get_host_port_ipv4(5432)
@@ -377,8 +239,8 @@ async fn postgres_code_replay_over_300_entries_recovers_after_runtime_restart() 
             .await
             .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
 

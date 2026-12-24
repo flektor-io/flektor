@@ -809,7 +809,7 @@ fn cancellation_during_bridge_handshake_joins_startup_and_closes_socket() {
         }
     });
     let payload = serde_json::to_vec(&options).expect("encode options");
-    let start_id = startup_id.clone();
+    let start_id = startup_id;
     let (start_done_tx, start_done_rx) = std_mpsc::channel();
     let started_at = Instant::now();
     // Act
@@ -949,7 +949,7 @@ fn host_config_accepts_runtime_config_and_remote_bridge_descriptors() {
         }
     });
     let options = LoopbackOptions {
-        host_config: Some(config.clone()),
+        host_config: Some(config),
         ..LoopbackOptions::default()
     };
 

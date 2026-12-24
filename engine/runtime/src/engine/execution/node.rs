@@ -134,7 +134,7 @@ fn post_gate_config(node: &NodeDefinition) -> Option<PostGateConfig> {
 
 fn release_held_output(current: &mut ExecutionView, step: &str) -> Result<(), CoreError> {
     let node = current
-        .nodes
+        .nodes_mut()
         .get_mut(step)
         .ok_or_else(|| CoreError::InvalidCommand {
             reason: format!("held post-gate step {step:?} is missing"),
@@ -218,7 +218,7 @@ struct RunJob<'a> {
 fn retry_inputs_for(claimed: &ExecutionView, node: &NodeDefinition, durable: bool) -> RetryInputs {
     let state = claimed.nodes.get(&node.id);
     RetryInputs {
-        event: Value::Object(claimed.event.as_ref().clone()),
+        event: Some(Arc::clone(&claimed.event)),
         strict_null_comparisons: claimed.definition.workflow.null_comparison_mode
             == Some(NullComparisonMode::Strict),
         node_id: node.id.clone(),
@@ -348,7 +348,7 @@ fn append_control_failures(
     at: chrono::DateTime<chrono::Utc>,
 ) {
     for failure in failures {
-        snapshot.timeline.push(TimelineEntry {
+        snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeFinished,
             node_id: failure.node_id.clone(),
             at,
@@ -386,17 +386,17 @@ fn append_wake_failure(
             .rev()
             .find_map(|entry| entry.attribution.as_ref().map(|item| item.id.clone())),
     );
-    let updated = snapshot.timeline.update_last(
+    let updated = snapshot.timeline_mut().update_last(
         |entry| entry.kind == EventKind::NodeFinished && entry.node_id == job.node.id.as_ref(),
         |entry| {
-            entry.error_message = error_message.to_owned();
+            error_message.clone_into(&mut entry.error_message);
             entry.failure = Some(failure.clone());
             entry.error = Some(ErrorEvent::from_failure(&failure, 1));
             entry.attribution = Some(attribution.clone());
         },
     );
     if !updated {
-        snapshot.timeline.push(TimelineEntry {
+        snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeFinished,
             node_id: job.node.id.to_string(),
             at,
@@ -477,6 +477,7 @@ mod hook_wake;
 mod persist;
 mod retry;
 mod run;
+pub(crate) use run::serialized_json_size;
 mod wake;
 
 impl Engine {

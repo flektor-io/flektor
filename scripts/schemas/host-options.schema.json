@@ -1904,6 +1904,44 @@
           "minLength": 1,
           "maxLength": 63,
           "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "base": {
+          "description": "Group of schema modules that the Host starts from. The default is standard.",
+          "enum": [
+            "standard",
+            "minimal"
+          ]
+        },
+        "modules": {
+          "description": "Schema modules to add to the base. The modules that they require are added too. Only promises and schedules add an SDK feature beyond the base; the other optional modules only create their tables.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "core",
+              "state",
+              "timers",
+              "cluster",
+              "events",
+              "registry",
+              "promises",
+              "artifacts",
+              "visibility",
+              "retention",
+              "batch",
+              "deployments",
+              "schedules",
+              "locks",
+              "queues",
+              "entities",
+              "human-tasks",
+              "quarantine"
+            ]
+          }
+        },
+        "promiseEscrowKey": {
+          "description": "Secret with 64 hexadecimal characters that encrypts awakeable tokens. The promises module requires it, and every Host of the database must use the same one.",
+          "$ref": "#/$defs/secretRef"
         }
       },
       "allOf": [

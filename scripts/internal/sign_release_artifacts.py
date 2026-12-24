@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from publish_plugin_packages import PublicationError, validate_release_roots
+from publish_plugin_packages import PublicationError, parse_key_expiry, validate_release_roots
 
 
 ROOTS_PATH = Path(__file__).resolve().parents[2] / "hosting/trust-roots/first-party.json"
@@ -207,6 +207,12 @@ class ReleaseArtifactSigner:
             raise ReleaseArtifactError(f"release key is not certified by a trusted root: {key_id}")
         if release_key.get("status", "active") != "active":
             raise ReleaseArtifactError(f"release key is not active: {key_id}")
+        issuer = next(root for root in document["roots"] if root["id"] == release_key["rootId"])
+        issuer_expiry = parse_key_expiry(issuer.get("notAfter"), issuer["id"])
+        if issuer.get("status", "active") != "active" or (
+            issuer_expiry is not None and issuer_expiry <= datetime.now(timezone.utc)
+        ):
+            raise ReleaseArtifactError(f"release key root is not active: {key_id}")
         expiry = release_key.get("notAfter")
         if not isinstance(expiry, str) or not expiry.endswith("Z"):
             raise ReleaseArtifactError(f"release key certificate requires a UTC expiry: {key_id}")

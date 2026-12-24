@@ -1,11 +1,10 @@
-import { $ as normalizePortError, Ar as AuthoringDocument, G as RuntimeConfigProvider, J as RuntimeConfigValues, Jn as Scope, K as RuntimeConfigReloadOptions, Q as FlektorPortError, W as RuntimeConfigManager, X as PortWireRequest, Y as PortWireReply, Z as PortWireStreamEvent, a as BlobTransferAck, c as BlobTransferCommand, d as BlobTransferResult, dt as RpcClientError, et as DurationMs, f as BlobTransferSession, ft as RpcTransport, g as NodeConnectTransportOptions, i as BlobTransferAbort, l as BlobTransferComplete, lt as CallOptions, m as ConnectRpcTransport, n as registerPortBridgeServer, nt as PortCallContext, o as BlobTransferChunk, p as BlobTransferStart, q as RuntimeConfigSnapshot, r as BlobTransferStore, rt as TimestampMs, s as BlobTransferChunkRequest, t as PortBridgeServerHandler, tt as MaybePromise, u as BlobTransferEvent, ut as MemoryTransport } from "./index-<chunk>.js";
-import { $ as Job, B as ExecutionEventPage, C as ExecutionView, D as NodeClaimRenewal, E as NodeClaim, F as TransitionCommit, I as TransitionDelta, J as ControlReceiptClaimOutcome, N as StartRequest, O as NodeClaimRequest, Q as ControlReceiptRecord, S as ExecutionStore, T as InvocationReceipt, X as ControlReceiptCommit, Y as ControlReceiptClaimRequest, Z as ControlReceiptIdentity, _ as MetricRecord, a as StateEntry, at as QueueControlAction, b as RuntimeEventSink, c as StateKeyPage, ct as HealthReport, et as JobConsumer, f as StateScope, g as LogSink, h as LogRecord, i as StateDiff, it as JobQueue, k as NormalizedTransition, l as StateLookup, m as LogLevel, nt as JobControlContext, o as StateHydration, ot as QueueControlReceipt, p as StateStorePort, q as ControlReceiptClaim, r as StateCommit, rt as JobDelivery, st as QueueControlRequest, t as PortBridge, tt as JobControl, u as StateMutation, ut as RequiredCapability, v as MetricsSink, x as ExecutionRef, y as RuntimeEvent, z as ExecutionEvent } from "./bridge-<chunk>.js";
+import { AuthoringDocument, BlobTransferAbort, BlobTransferAck, BlobTransferChunk, BlobTransferChunkRequest, BlobTransferCommand, BlobTransferComplete, BlobTransferEvent, BlobTransferResult, BlobTransferSession, BlobTransferStart, BlobTransferStore, CallOptions, ConnectRpcTransport, DurationMs, FlektorControlClient, FlektorEngineClient, FlektorExecutionClient, FlektorPluginClient, FlektorPluginDataClient, FlektorPluginHostClient, FlektorPortError, FlektorRuntimeControlClient, MaybePromise, MemoryTransport, NodeConnectTransportOptions, PortBridgeServerHandler, PortCallContext, PortWireReply, PortWireRequest, PortWireStreamEvent, RpcClientError, RpcTransport, RuntimeConfigManager, RuntimeConfigProvider, RuntimeConfigReloadOptions, RuntimeConfigSnapshot, RuntimeConfigValues, Scope, TimestampMs, normalizePortError, registerPortBridgeServer } from "./index-<chunk>.js";
+import { ControlReceiptClaim, ControlReceiptClaimOutcome, ControlReceiptClaimRequest, ControlReceiptCommit, ControlReceiptIdentity, ControlReceiptRecord, ExecutionEvent, ExecutionEventPage, ExecutionRef, ExecutionStore, ExecutionView, HealthReport, InvocationReceipt, Job, JobConsumer, JobControl, JobControlContext, JobDelivery, JobQueue, LogLevel, LogRecord, LogSink, MetricRecord, MetricsSink, NodeClaim, NodeClaimRenewal, NodeClaimRequest, NormalizedTransition, PortBridge, QueueControlAction, QueueControlReceipt, QueueControlRequest, RequiredCapability, RuntimeEvent, RuntimeEventSink, StartRequest, StateCommit, StateDiff, StateEntry, StateHydration, StateKeyPage, StateLookup, StateMutation, StateScope, StateStorePort, TransitionCommit, TransitionDelta } from "./bridge-<chunk>.js";
 import { DiscoveryService, ModuleRef } from "@nestjs/core";
-import { i as JsonValue, n as JsonObject, r as JsonPrimitive, t as JsonArray } from "./index-<chunk>.js";
+import { JsonArray, JsonObject, JsonPrimitive, JsonValue } from "./index-<chunk>.js";
 import { DynamicModule, InjectionToken, OnApplicationShutdown, OnModuleInit, Type } from "@nestjs/common";
-import { D as CodeContext, g as CodeWorkflowManifest } from "./code-<chunk>.js";
-import { a as FlektorPluginDataClient, i as FlektorPluginClient, n as FlektorEngineClient, o as FlektorPluginHostClient, r as FlektorExecutionClient, s as FlektorRuntimeControlClient, t as FlektorControlClient } from "./clients-<chunk>.js";
-import { d as OperatorContext$1, h as OperatorManifest$1, m as OperatorHandler$1 } from "./types-<chunk>.js";
+import { CodeContext, CodeWorkflowManifest } from "./code-<chunk>.js";
+import { OperatorContext as OperatorContext$1, OperatorHandler as OperatorHandler$1, OperatorManifest as OperatorManifest$1 } from "./types-<chunk>.js";
 import { ConnectRouter, HandlerContext } from "@connectrpc/connect";
 interface Clock {
   now(): TimestampMs;
@@ -693,7 +692,7 @@ export declare class FlektorPortBridgeHandler implements PortBridgeServerHandler
   durableCapabilities(): readonly string[];
   health(): {
     ok: boolean;
-    status: "created" | "connecting" | "ready" | "draining" | "closed";
+    status: PortReadiness['phase'];
     reason: string | undefined;
   };
   beginBlobTransfer(start: BlobTransferStart): BlobTransferSession;
@@ -796,13 +795,14 @@ export declare class FlektorRuntimeService implements OnApplicationShutdown {
   onApplicationShutdown(): Promise<void>;
   private discover;
 }
-export declare class FlektorModule {
-  static forRoot(options: FlektorModuleOptions): DynamicModule;
-  static forRootAsync(options: FlektorModuleAsyncOptions): DynamicModule;
-  static forNode(options: FlektorNodeModuleOptions): DynamicModule;
-  static forNodeAsync(options: FlektorNodeModuleAsyncOptions): DynamicModule;
-  static forRemote(options?: FlektorRemoteModuleOptions): DynamicModule;
-  static forRemoteAsync(options: FlektorRemoteModuleAsyncOptions): DynamicModule;
+export declare class FlektorModule {}
+export declare namespace FlektorModule {
+  function forRoot(options: FlektorModuleOptions): DynamicModule;
+  function forRootAsync(options: FlektorModuleAsyncOptions): DynamicModule;
+  function forNode(options: FlektorNodeModuleOptions): DynamicModule;
+  function forNodeAsync(options: FlektorNodeModuleAsyncOptions): DynamicModule;
+  function forRemote(options?: FlektorRemoteModuleOptions): DynamicModule;
+  function forRemoteAsync(options: FlektorRemoteModuleAsyncOptions): DynamicModule;
 }
 export declare class FlektorRuntimeConfigService implements OnModuleInit, OnApplicationShutdown {
   private managerValue;

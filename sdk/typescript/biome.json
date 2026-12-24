@@ -8,13 +8,12 @@
       "!**/.turbo",
       "!**/node_modules",
       "!**/generated",
+      "!packages/runtime-*/runtime",
       "!packages/client/src/admin-catalog.generated.ts",
       "!packages/core/src/expressions.generated.*",
       "!packages/core/src/expressions.types.generated.ts",
       "!packages/contracts/src/limits.ts",
-      "!packages/plugin-host/src/limits.ts",
       "!packages/sdk/src/execution-status.generated.ts",
-      "!packages/sdk/src/limits.ts",
       "!packages/sdk/src/host-options-types.generated.ts",
       "!api"
     ]
@@ -32,7 +31,6 @@
       "complexity": {
         "useMathMinMax": "off",
         "noThisInStatic": "off",
-        "noStaticOnlyClass": "off",
         "useRegexLiterals": "off"
       },
       "suspicious": {

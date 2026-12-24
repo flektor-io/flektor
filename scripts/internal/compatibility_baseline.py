@@ -15,12 +15,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST_PATH = Path("api/compatibility-baseline.json")
 REFERENCE_PATH = Path("api/semver-baseline.txt")
-INITIAL_BASELINE = "1c435cbad62ee2afcb9c312cd5705bae3d877520"
-INITIAL_PROTOCOL_BASELINE = "6be0817a9d3f933423812c21e854c5c5801128e7"
-INITIAL_BASELINE_FETCH_REFS = {
-    INITIAL_BASELINE: "refs/tags/baseline/semver-1.0.0",
-    INITIAL_PROTOCOL_BASELINE: "refs/tags/baseline/protocol-v0.1.0",
-}
+INITIAL_BASELINE = "9986c0e620de6d4097f93bc5b175d41b7fe45f23"
+INITIAL_PROTOCOL_BASELINE = INITIAL_BASELINE
 SURFACES = {"rust-api": "baseline", "protobuf": "protocolBaseline"}
 STABLE_TAG = re.compile(r"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
@@ -73,18 +69,18 @@ def _stable_version(tag: str, *, label: str) -> tuple[int, int, int]:
     return tuple(int(part) for part in match.groups())
 
 
-def _require_commit(root: Path, reference: str, *, require_ancestor: bool = True) -> None:
+def _require_commit(root: Path, reference: str) -> None:
     if COMMIT.fullmatch(reference) is None:
         raise CompatibilityBaselineError("commit baselines must be lowercase 40-character Git SHAs")
     if _git(root, "cat-file", "-e", f"{reference}^{{commit}}").returncode != 0:
-        fetch_ref = INITIAL_BASELINE_FETCH_REFS.get(reference)
-        if fetch_ref is not None:
-            _git(root, "fetch", "--no-tags", "--depth=1", "origin", f"{fetch_ref}:{fetch_ref}")
-        if _git(root, "cat-file", "-e", f"{reference}^{{commit}}").returncode != 0:
-            raise CompatibilityBaselineError(f"compatibility baseline commit is unavailable: {reference}")
-    if require_ancestor and _git(root, "merge-base", "--is-ancestor", reference, "HEAD").returncode != 0:
         raise CompatibilityBaselineError(
-            f"compatibility baseline commit is not an ancestor of this checkout: {reference}"
+            f"compatibility baseline commit is unavailable: {reference}. "
+            "Fetch the full reviewed branch history before retrying."
+        )
+    if _git(root, "merge-base", "--is-ancestor", reference, "HEAD").returncode != 0:
+        raise CompatibilityBaselineError(
+            f"compatibility baseline commit is not an ancestor of this checkout: {reference}. "
+            "Check for a shallow checkout."
         )
 
 
@@ -171,10 +167,7 @@ def validate_baseline(
                     raise CompatibilityBaselineError(
                         f"the v0.1.0 pre-release {current_surface} baseline must use its reviewed initial commit"
                     )
-                # These exact commits predate the deliberate pre-release squash onto the initial main
-                # commit. Keep their identity pinned and fetchable without adding their history to
-                # the user's two-commit release branch.
-                _require_commit(root, reference, require_ancestor=False)
+                _require_commit(root, reference)
             else:
                 if kind != "tag":
                     raise CompatibilityBaselineError(

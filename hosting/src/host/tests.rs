@@ -352,7 +352,7 @@ fn valid_remote_port() -> RemotePortConfig {
 fn builder_loads_every_public_configuration_path_and_round_trips_it() {
     let queue = VolatileJobQueue::new(8);
     let state = VolatileStateStore::new();
-    let state_port: Arc<dyn StateStorePort> = state.clone();
+    let state_port: Arc<dyn StateStorePort> = state;
     let resource = Arc::new(Resource {
         name: "resource",
         healthy: AtomicBool::new(true),
@@ -430,7 +430,7 @@ fn builder_loads_every_public_configuration_path_and_round_trips_it() {
         .expect("state port")
         .jobs(queue.clone())
         .queue(queue.clone(), queue.clone())
-        .store(VolatileExecutionStore::new(Some(queue.clone())))
+        .store(VolatileExecutionStore::new(Some(queue)))
         .clock(Arc::new(VolatileClock::default()))
         .id_generator(Arc::new(TestIdGen::default()))
         .authorization(Arc::new(AllowAuthorization))
@@ -464,7 +464,7 @@ fn builder_loads_every_public_configuration_path_and_round_trips_it() {
         .log_sink(Arc::new(LogSink))
         .extension("manual.extension")
         .connector_port_named("connector", Arc::new(7_u32))
-        .resource(resource.clone())
+        .resource(resource)
         .load(config);
 
     let host = builder.build().expect("fully configured host");
@@ -869,7 +869,7 @@ fn admission_returns_every_diagnostic_code_and_respects_bindings() {
             all: false,
             kinds: vec!["state".into()],
         });
-    let mut bound = document.clone();
+    let mut bound = document;
     bound.workflow.runtime_profile = Some(ProfileSelector::new("profile"));
     bound.workflow.queue = Some("queue".into());
     bound.workflow.placement = Some(selector("zone", "local"));
@@ -1611,12 +1611,12 @@ fn persistence_and_queue_bundles_wire_their_own_ports() {
     let queue = VolatileJobQueue::new(4);
     let store = VolatileExecutionStore::new(Some(queue.clone()));
     let state_store = VolatileStateStore::new();
-    let bundle = PersistenceBundle::new(store.clone()).with_state_store(state_store.clone());
+    let bundle = PersistenceBundle::new(store).with_state_store(state_store);
 
     // Act
     let adapters = AdapterBundle::new()
         .persistence(bundle)
-        .queue(QueueBundle::new(queue.clone(), queue.clone()));
+        .queue(QueueBundle::new(queue.clone(), queue));
     let host = HostBuilder::new()
         .adapters(adapters)
         .expect("adapter families install")

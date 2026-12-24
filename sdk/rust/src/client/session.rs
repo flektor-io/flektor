@@ -5,14 +5,14 @@ use std::time::Duration as TimeDuration;
 
 use serde_json::Value;
 
-use crate::core_runtime::internal::CloseTimeout;
-use crate::domain::context::ProductScope;
 #[cfg(feature = "runtime")]
 use crate::host::internal::ManagedHost;
 use crate::runtime::WorkflowCircuitBreakerControl;
 use crate::{FlektorConnection, FlektorConnectionTokenProvider};
+use flektor_contracts::domain::context::ProductScope;
 #[cfg(feature = "runtime")]
 use flektor_host::managed_host_process::ManagedHostProcess;
+use flektor_runtime::internal::CloseTimeout;
 
 #[cfg(feature = "runtime")]
 use super::FlektorBuilder;
@@ -316,25 +316,10 @@ impl Flektor {
                     worker.scope.clone(),
                 )
                 .ok()?;
-                connection.token = process.readiness().token.clone();
+                connection.token.clone_from(&process.readiness().token);
                 Some(connection)
             }
             SessionInner::Remote { .. } => None,
-        }
-    }
-
-    #[cfg(all(
-        feature = "memory-diagnostics",
-        feature = "protocol",
-        feature = "runtime"
-    ))]
-    #[allow(dead_code)]
-    pub(crate) async fn memory_structure_snapshot(&self) -> Option<Value> {
-        match &self.inner {
-            #[cfg(feature = "runtime")]
-            SessionInner::Managed { server, .. } => Some(server.memory_structure_snapshot().await),
-            #[cfg(feature = "runtime")]
-            SessionInner::ProcessManaged { .. } | SessionInner::Remote { .. } => None,
         }
     }
 

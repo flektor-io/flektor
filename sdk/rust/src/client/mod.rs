@@ -8,6 +8,10 @@ use std::fmt::Display as FmtDisplay;
 #[cfg(feature = "protocol")]
 use std::fmt::{self, Formatter};
 #[cfg(feature = "protocol")]
+use std::io::{Error as IoError, ErrorKind as IoErrorKind};
+#[cfg(feature = "protocol")]
+use std::iter::successors;
+#[cfg(feature = "protocol")]
 use std::panic::{RefUnwindSafe, UnwindSafe};
 #[cfg(feature = "protocol")]
 use std::sync::Arc;
@@ -32,6 +36,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 #[cfg(feature = "protocol")]
 use thiserror::Error;
+#[cfg(feature = "protocol")]
+use tokio::time::sleep as TimeSleep;
 #[cfg(feature = "runtime")]
 use tower::ServiceExt;
 #[cfg(feature = "protocol")]
@@ -43,29 +49,6 @@ use uuid::Uuid;
 use crate::WorkflowRef;
 #[cfg(feature = "protocol")]
 use crate::authoring::Workflow;
-#[cfg(feature = "protocol")]
-use crate::contracts::ports::{
-    TenantQuotaLimits, VisibilityCount, VisibilityFilter, VisibilityQuery, VisibilityQueryPage,
-};
-#[cfg(test)]
-#[cfg(feature = "protocol")]
-use crate::contracts::tls;
-#[cfg(feature = "protocol")]
-use crate::core_runtime::internal::CloseTimeout;
-#[cfg(feature = "protocol")]
-use crate::core_runtime::operational_limits::{ServerLimitsConfig, SessionLimitsConfig};
-#[cfg(feature = "protocol")]
-use crate::domain::error;
-#[cfg(feature = "protocol")]
-use crate::domain::error::{
-    ERROR_CONTRACT_VERSION, ErrorOrigin, ErrorPhase, FlektorError as ErrorEnvelope,
-};
-#[cfg(feature = "protocol")]
-use crate::domain::runtime::RuntimeConfigRejection;
-#[cfg(feature = "protocol")]
-use crate::domain::state::FeatureDecisionSnapshot;
-#[cfg(feature = "protocol")]
-use crate::domain::utils::Version;
 #[cfg(feature = "protocol")]
 use crate::host::{
     AdapterDeclaration, AdapterRef, CacheCapacityOptions, CapacityProfile, CasRetryOptions,
@@ -79,6 +62,18 @@ use crate::host::{
 use crate::plugins::api::ConnectorProfile;
 #[cfg(feature = "protocol")]
 use crate::runtime::{RegistryEviction, RuntimeConfig, WorkflowRegistryLimits};
+#[cfg(feature = "protocol")]
+use flektor_contracts::domain::error;
+#[cfg(feature = "protocol")]
+use flektor_contracts::domain::error::{
+    ERROR_CONTRACT_VERSION, ErrorOrigin, ErrorPhase, FlektorError as ErrorEnvelope,
+};
+#[cfg(feature = "protocol")]
+use flektor_contracts::domain::runtime::RuntimeConfigRejection;
+#[cfg(feature = "protocol")]
+use flektor_contracts::domain::state::FeatureDecisionSnapshot;
+#[cfg(feature = "protocol")]
+use flektor_contracts::domain::utils::Version;
 #[cfg(all(feature = "protocol", feature = "egress"))]
 #[cfg_attr(docsrs, doc(cfg(all(feature = "protocol", feature = "egress"))))]
 pub use flektor_contracts::ports::TenantEgressPolicySnapshot;
@@ -88,6 +83,17 @@ pub use flektor_contracts::ports::{TenantOperatorAllowSet, TenantOperatorGrant};
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use flektor_contracts::ports::{TenantQuotaConsumption, TenantQuotaUsage, TenantUsageWindow};
+#[cfg(feature = "protocol")]
+use flektor_contracts::ports::{
+    TenantQuotaLimits, VisibilityCount, VisibilityFilter, VisibilityQuery, VisibilityQueryPage,
+};
+#[cfg(test)]
+#[cfg(feature = "protocol")]
+use flektor_contracts::tls;
+#[cfg(feature = "protocol")]
+use flektor_runtime::internal::CloseTimeout;
+#[cfg(feature = "protocol")]
+use flektor_runtime::operational_limits::{ServerLimitsConfig, SessionLimitsConfig};
 #[cfg(feature = "protocol")]
 use waits::{ResultKind, TerminalResultTask, WaitRegistry};
 
@@ -1039,6 +1045,15 @@ pub struct NodeTestResult {
     pub redacted_fields: Vec<String>,
 }
 
+/// First wait after a listener refuses a connection; each later wait doubles. A burst of new
+/// connections can exceed the accept queue of a healthy Host, which macOS reports as a refusal.
+#[cfg(feature = "protocol")]
+const CONNECT_RETRY_BASE: Duration = Duration::from_millis(5);
+
+/// Retries after the first refused connection, about 315 ms of waiting in total.
+#[cfg(feature = "protocol")]
+const CONNECT_RETRIES: u32 = 6;
+
 #[cfg(feature = "protocol")]
 struct AppState {
     http: reqwest::Client,
@@ -1085,6 +1100,19 @@ impl AppState {
         self
     }
 
+    /// Whether the peer refused or reset the connection before any byte of the request was sent.
+    fn is_refused_connection(error: &reqwest::Error) -> bool {
+        error.is_connect()
+            && successors(error.source(), |&source| source.source())
+                .filter_map(|source| source.downcast_ref::<IoError>())
+                .any(|source| {
+                    matches!(
+                        source.kind(),
+                        IoErrorKind::ConnectionRefused | IoErrorKind::ConnectionReset
+                    )
+                })
+    }
+
     /// Sends a built request over HTTP, or straight to the router of an in-memory Host. Both paths
     /// return a `reqwest::Response`, so status, header, and bounded-body handling stay shared.
     async fn send(
@@ -1101,6 +1129,17 @@ impl AppState {
             return Ok(reqwest::Response::from(
                 response.map(|body| reqwest::Body::wrap_stream(body.into_data_stream())),
             ));
+        }
+        for retry in 0..CONNECT_RETRIES {
+            let Some(attempt) = request.try_clone() else {
+                break;
+            };
+            match attempt.send().await {
+                Err(error) if Self::is_refused_connection(&error) => {
+                    TimeSleep(CONNECT_RETRY_BASE * 2_u32.pow(retry)).await;
+                }
+                outcome => return outcome,
+            }
         }
         request.send().await
     }

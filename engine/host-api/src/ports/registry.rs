@@ -1437,14 +1437,13 @@ mod tests {
 
         // Act
         let inserted = subset.insert(RuntimeCapability::Extension("vendor.custom".into()));
-        let difference = parsed.difference(&subset).cloned().collect::<Vec<_>>();
 
         // Assert
         assert!(inserted);
         assert_eq!(parsed.len(), 3);
         assert!(parsed.contains_name("http"));
         assert!(subset.is_subset(&parsed));
-        assert!(difference.is_empty());
+        assert!(parsed.difference(&subset).next().cloned().is_none());
         assert!(RuntimeCapabilitySet::parse(&["  ".into()]).is_err());
     }
 

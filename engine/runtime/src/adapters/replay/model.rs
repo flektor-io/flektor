@@ -540,9 +540,16 @@ impl ExecutionReplay {
                 actual: event.sequence,
             });
         }
-        verify_hash(event.sequence, &event.before_hash, current.hash())?;
-        let undo = apply_patch_with_undo(&event.forward, current, event.sequence)?;
-        if let Err(error) = verify_hash(event.sequence, &event.after_hash, current.hash()) {
+        verify_hash(event.sequence, &event.before_hash, &current.hash())?;
+        let undo = {
+            let mut context = PatchApplicationContext {
+                patch: &event.forward,
+                state: current,
+                sequence: event.sequence,
+            };
+            apply_patch_with_undo(&mut context)?
+        };
+        if let Err(error) = verify_hash(event.sequence, &event.after_hash, &current.hash()) {
             undo.rollback(current);
             return Err(error);
         }
@@ -753,7 +760,12 @@ fn apply_patch_to_state(
     state: &mut ReplayState,
     sequence: u64,
 ) -> Result<(), ReplayError> {
-    let _undo = apply_patch_with_undo(patch, state, sequence)?;
+    let mut context = PatchApplicationContext {
+        patch,
+        state,
+        sequence,
+    };
+    let _undo = apply_patch_with_undo(&mut context)?;
     Ok(())
 }
 
@@ -763,27 +775,35 @@ fn apply_patch_to_state_reference(
     state: &mut ReplayState,
     sequence: u64,
 ) -> Result<(), ReplayError> {
-    apply_patch_round_trip(patch, state, sequence)
+    let mut context = PatchApplicationContext {
+        patch,
+        state,
+        sequence,
+    };
+    apply_patch_round_trip(&mut context)
+}
+
+struct PatchApplicationContext<'a> {
+    patch: &'a JsonPatch,
+    state: &'a mut ReplayState,
+    sequence: u64,
 }
 
 #[expect(
     clippy::expect_used,
     reason = "ReplayState is serializable; the writer only hashes valid state values."
 )]
-fn apply_patch_round_trip(
-    patch: &JsonPatch,
-    state: &mut ReplayState,
-    sequence: u64,
-) -> Result<(), ReplayError> {
-    let mut value = serde_json::to_value(&*state).expect("ReplayState is serializable");
-    patch
+fn apply_patch_round_trip(context: &mut PatchApplicationContext<'_>) -> Result<(), ReplayError> {
+    let mut value = serde_json::to_value(&*context.state).expect("ReplayState is serializable");
+    context
+        .patch
         .apply(&mut value)
         .map_err(|error| ReplayError::PatchFailed {
-            sequence,
+            sequence: context.sequence,
             message: error.to_string(),
         })?;
-    *state = serde_json::from_value(value).map_err(|error| ReplayError::PatchFailed {
-        sequence,
+    *context.state = serde_json::from_value(value).map_err(|error| ReplayError::PatchFailed {
+        sequence: context.sequence,
         message: error.to_string(),
     })?;
     Ok(())
@@ -813,30 +833,29 @@ impl PatchUndo {
 }
 
 fn apply_patch_with_undo(
-    patch: &JsonPatch,
-    state: &mut ReplayState,
-    sequence: u64,
+    context: &mut PatchApplicationContext<'_>,
 ) -> Result<PatchUndo, ReplayError> {
-    if patch
+    if context
+        .patch
         .operations
         .iter()
         .any(|operation| !is_eligible_operation(operation))
     {
         // Keep one typed round trip for the whole patch. In particular, a
         // temporary invalid `status` value may be repaired by a later operation.
-        let original = state.clone();
-        apply_patch_round_trip(patch, state, sequence)?;
+        let original = context.state.clone();
+        apply_patch_round_trip(context)?;
         return Ok(PatchUndo::Snapshot(original));
     }
 
-    let mut undo = Vec::with_capacity(patch.operations.len());
-    for operation in &patch.operations {
-        match apply_eligible_operation(state, operation) {
-            Ok(()) => undo.push(inverse_operation_after_success(state, operation)),
+    let mut undo = Vec::with_capacity(context.patch.operations.len());
+    for operation in &context.patch.operations {
+        match apply_eligible_operation(context.state, operation) {
+            Ok(()) => undo.push(inverse_operation_after_success(context.state, operation)),
             Err(error) => {
-                PatchUndo::InPlace(undo).rollback(state);
+                PatchUndo::InPlace(undo).rollback(context.state);
                 return Err(ReplayError::PatchFailed {
-                    sequence,
+                    sequence: context.sequence,
                     message: error.to_string(),
                 });
             }
@@ -1071,8 +1090,8 @@ fn pointer_from_segments(segments: &[String]) -> String {
     pointer
 }
 
-fn verify_hash(sequence: u64, expected: &str, actual: String) -> Result<(), ReplayError> {
-    verify_hash_ref(sequence, expected, &actual)
+fn verify_hash(sequence: u64, expected: &str, actual: &str) -> Result<(), ReplayError> {
+    verify_hash_ref(sequence, expected, actual)
 }
 
 fn verify_hash_ref(sequence: u64, expected: &str, actual: &str) -> Result<(), ReplayError> {
@@ -1991,7 +2010,7 @@ mod tests {
 
         // Act
         let second_checkpoint = ReplayCheckpoint::new(1, second.clone());
-        let first_checkpoint = ReplayCheckpoint::new(0, first.clone());
+        let first_checkpoint = ReplayCheckpoint::new(0, first);
         let checkpoint_result = replay.add_checkpoint(second_checkpoint);
         let sorted_checkpoint_result = replay.add_checkpoint(first_checkpoint);
         let state_at_end = replay.state_at(2);

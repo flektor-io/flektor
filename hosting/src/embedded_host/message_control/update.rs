@@ -44,7 +44,7 @@ impl GraphUpdateEvaluation {
             .ok_or(CoreError::MessageHandlerUnavailable)?;
         let event = Value::Object(view.event.as_ref().clone());
         let context = Value::Object(view.context.as_ref().clone());
-        let variables = Value::Object(view.variables.clone());
+        let variables = Value::Object((*view.variables).clone());
         let metadata = Value::Object(view.metadata.metadata.clone());
         let handler_context = MessageHandlerContext {
             payload,
@@ -267,7 +267,7 @@ impl EmbeddedControlHost {
 
             Ok(pb::UpdateReceipt {
                 update_id: receipt.update_id,
-                state: Self::update_state(receipt.status) as i32,
+                state: Self::update_state(&receipt.status) as i32,
                 duplicate: receipt.duplicate,
                 accepted_at: receipt.accepted_at.to_rfc3339(),
                 revision: receipt.revision,
@@ -316,7 +316,7 @@ impl EmbeddedControlHost {
 
             Ok(pb::UpdateResultResponse {
                 update_id: result.update_id,
-                state: Self::update_state(result.status) as i32,
+                state: Self::update_state(&result.status) as i32,
                 payload,
                 content_type: JSON_CONTENT_TYPE.into(),
                 error: result.error.unwrap_or_default(),
@@ -408,7 +408,7 @@ impl EmbeddedControlHost {
             view.context = Arc::new(Self::message_object(context, "context")?);
         }
         if let Some(variables) = &completion.variables {
-            view.variables = Self::message_object(variables, "variables")?;
+            view.variables = Self::message_object(variables, "variables")?.into();
         }
         if let Some(metadata) = &completion.metadata {
             view.metadata.metadata = Self::message_object(metadata, "metadata")?;

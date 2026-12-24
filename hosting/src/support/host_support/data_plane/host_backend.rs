@@ -1322,7 +1322,7 @@ mod tests {
         let mut bad_receipt = valid_receipt.clone();
         bad_receipt.batch_key = "other".into();
         let receipt_mismatch = validate_provider_receipt(&bad_receipt, &load);
-        let mut idempotent_receipt = valid_receipt.clone();
+        let mut idempotent_receipt = valid_receipt;
         idempotent_receipt.status = LoadStatus::AlreadyCommitted;
         idempotent_receipt.fencing_token = 6;
         let idempotent_retry = validate_provider_receipt(&idempotent_receipt, &load);

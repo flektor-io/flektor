@@ -1,3 +1,4 @@
+use crate::storage_postgres_implementation::PostgresModule;
 use sqlx::postgres::PgRow as PostgresPgRow;
 use std::{sync::Arc, time::Duration};
 
@@ -18,6 +19,7 @@ use sha2::{Digest, Sha256};
 use sqlx::Row;
 
 use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 pub const DEFAULT_INGRESS_QUARANTINE_RETENTION: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 pub const MAX_INGRESS_QUARANTINE_RETENTION: Duration = Duration::from_secs(365 * 24 * 60 * 60);
@@ -33,6 +35,7 @@ pub struct PostgresQuarantineStore {
 
 impl PostgresQuarantineStore {
     pub fn new(storage: PostgresStorage, retention: Duration) -> Result<Self, CoreError> {
+        storage.require_module(PostgresModule::Quarantine)?;
         let maximum = MAX_INGRESS_QUARANTINE_RETENTION;
         if retention < MIN_INGRESS_QUARANTINE_RETENTION || retention > maximum {
             return Err(CoreError::InvalidCommand {
@@ -126,9 +129,7 @@ impl QuarantinePort for PostgresQuarantineStore {
              ON CONFLICT DO NOTHING",
         )
         .bind(&quarantine_id)
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&request.binding.binding_id)
         .bind(i64::try_from(request.binding.revision).map_err(|_| CoreError::ExecutionConflict)?)
         .bind(&request.topic)
@@ -159,9 +160,7 @@ impl QuarantinePort for PostgresQuarantineStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND binding_id = $4 AND topic = $5 AND partition_id = $6 AND kafka_offset = $7",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&request.binding.binding_id)
         .bind(&request.topic)
         .bind(request.partition)

@@ -921,7 +921,7 @@ mod tests {
             node: "load".into(),
             path: Path::new(),
         };
-        let binary = PredicateExpr::Eq(broken.clone(), ValueExpr::Literal(json!(1)));
+        let binary = PredicateExpr::Eq(broken, ValueExpr::Literal(json!(1)));
         let combinator = PredicateExpr::all(vec![binary.clone()]);
         let negated = PredicateExpr::negate(binary.clone());
 

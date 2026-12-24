@@ -35,6 +35,18 @@ def targets(*components, minimum=85.0):
     }
 
 
+class CoverageScript(unittest.TestCase):
+    def test_the_workspace_tests_run_once_for_every_report(self):
+        # Arrange
+        script = SCRIPT.with_name("check_coverage.sh").read_text(encoding="utf-8")
+
+        # Act
+        test_runs = script.count("--all-targets")
+
+        # Assert
+        self.assertEqual(test_runs, 1)
+
+
 class GlobToRegex(unittest.TestCase):
     def test_double_star_crosses_directories_and_single_star_does_not(self):
         # Arrange

@@ -7,7 +7,7 @@
   "repository": "https://github.com/flektor-io/flektor",
   "homepage": "https://github.com/flektor-io/flektor",
   "bugs": {
-    "email": "dylanbarbona97@gmail.com"
+    "email": "flektorsupport@gmail.com"
   },
   "type": "module",
   "exports": {
@@ -26,13 +26,12 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "build": "bun run --cwd ../types build && bun run --cwd ../core build && bunx --no-install --bun tsdown && bun ../../scripts/package-wasm.ts kernel",
+    "build": "bunx --no-install --bun tsdown && bun ../../scripts/package-wasm.ts kernel",
     "test": "bun test --preload ../../scripts/test-engine-preload.ts",
     "typecheck": "bunx --no-install --bun tsc -p tsconfig.json",
     "check:wasm": "bun ../../scripts/check-kernel-wasm.ts"
   },
   "devDependencies": {
-    "@flektor-io/core": "workspace:*",
-    "@flektor-io/types": "workspace:*"
+    "@flektor-io/core": "workspace:*"
   }
 }

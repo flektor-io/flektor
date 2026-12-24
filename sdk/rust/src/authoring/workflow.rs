@@ -498,6 +498,10 @@ impl WorkflowBuilder {
     }
 
     /// Converts typed trace attributes into the workflow trace policy.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn trace_spec(&mut self, trace: Trace) -> Result<&mut Self, ValueExprError> {
         let attributes = trace
             .attributes
@@ -1875,12 +1879,20 @@ fn invalid_edge_outcomes(document: &Value) -> Vec<Diagnostic> {
 
 impl WorkflowBuilder {
     /// Adds a conditional edge between workflow nodes.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn edge(&mut self, from: Condition, to: NodeHandle) -> &mut Self {
         self.check_target(&to, self.edges.len());
-        self.push_edge(from, Endpoint::node(to.id.to_string()), None, None)
+        self.push_edge(&from, Endpoint::node(to.id.to_string()), None, None)
     }
 
     /// Adds an edge from a failed node, filtered by its error classification.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn edge_on_error(
         &mut self,
         from: NodeHandle,
@@ -1889,7 +1901,7 @@ impl WorkflowBuilder {
     ) -> &mut Self {
         self.check_target(&to, self.edges.len());
         self.push_edge(
-            from.failed(),
+            &from.failed(),
             Endpoint::node(to.id.to_string()),
             None,
             Some(error),
@@ -1897,6 +1909,10 @@ impl WorkflowBuilder {
     }
 
     /// Adds an edge that waits for every target node to complete.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn edge_all(
         &mut self,
         from: Condition,
@@ -1909,10 +1925,14 @@ impl WorkflowBuilder {
                 Endpoint::node(target.id.to_string())
             })
             .collect();
-        self.push_edge(from, Endpoint::all(targets), None, None)
+        self.push_edge(&from, Endpoint::all(targets), None, None)
     }
 
     /// Adds an edge that proceeds when any target node completes.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn edge_any(
         &mut self,
         from: Condition,
@@ -1925,10 +1945,14 @@ impl WorkflowBuilder {
                 Endpoint::node(target.id.to_string())
             })
             .collect();
-        self.push_edge(from, Endpoint::any(targets), None, None)
+        self.push_edge(&from, Endpoint::any(targets), None, None)
     }
 
     /// Adds an edge that selects one target according to the supplied weights.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn edge_weighted(
         &mut self,
         from: Condition,
@@ -1954,7 +1978,7 @@ impl WorkflowBuilder {
             })
             .collect();
         self.push_edge(
-            from,
+            &from,
             Endpoint::Any(AnyEndpoints {
                 any: targets,
                 select: Some(EdgeSelection::Weighted),
@@ -1966,20 +1990,20 @@ impl WorkflowBuilder {
 
     fn push_edge(
         &mut self,
-        from: Condition,
+        from: &Condition,
         to: Endpoint,
         when: Option<serde_json::Map<String, Value>>,
         error: Option<EdgeErrorFilter>,
     ) -> &mut Self {
         let path = format!("edges[{}]", self.edges.len());
-        if let Some(builder) = condition_builder(&from)
+        if let Some(builder) = condition_builder(from)
             && builder != self.builder
         {
             self.diagnostics
                 .push(Diagnostic::new("foreign_handle", format!("{path}.from")));
         }
         self.edges.push(Edge {
-            from: condition_to_endpoint(&from),
+            from: condition_to_endpoint(from),
             to,
             on: None,
             when,

@@ -120,7 +120,7 @@ fn execution_result_exposes_ids_and_only_snapshots_for_snapshot_results() {
     }))
     .expect("snapshot");
     let started = ExecutionResult::Started {
-        execution: execution.clone(),
+        execution,
         snapshot: Box::new(snapshot.clone()),
     };
     let applied = ExecutionResult::Applied {

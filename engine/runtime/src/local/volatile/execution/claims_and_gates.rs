@@ -15,9 +15,7 @@ impl ExecutionClaimsAndGatesStore for VolatileExecutionStore {
                         let Some(view) = stored.as_mut() else {
                             return Ok(None);
                         };
-                        if StateKeys::pending_gate(view.state.get(STATE_PENDING_GATE))
-                            .is_some_and(|gate| gate.is_held())
-                        {
+                        if view.state.pending_gate().is_some_and(|gate| gate.is_held()) {
                             return Err(CoreError::PendingGateNotAdmissible);
                         }
                         let control_step = view.control.try_runs.values().any(|try_run| {
@@ -44,7 +42,12 @@ impl ExecutionClaimsAndGatesStore for VolatileExecutionStore {
                             .pending_invocations
                             .values()
                             .any(|invocation_id| invocation_id == &request.invocation_id)
-                            || control_step;
+                            || control_step
+                            || view
+                                .control
+                                .stream_runs
+                                .values()
+                                .any(|run| run.accepts_jobs_of(&request.node));
                         if !eligible {
                             return Ok(None);
                         }
@@ -215,8 +218,7 @@ impl ExecutionClaimsAndGatesStore for VolatileExecutionStore {
                         {
                             return Err(CoreError::PendingGateNotAdmissible);
                         }
-                        if let Some(gate) =
-                            StateKeys::pending_gate(view.state.get(STATE_PENDING_GATE))
+                        if let Some(gate) = view.state.pending_gate()
                             && gate.is_held()
                         {
                             return Err(CoreError::ExecutionConflict);
@@ -242,15 +244,16 @@ impl ExecutionClaimsAndGatesStore for VolatileExecutionStore {
                         let before = view.clone();
                         view.revision =
                             i64::try_from(revision).map_err(|_| CoreError::ExecutionConflict)?;
-                        StateKeys::put_pending_gate(&mut view.state, Some(&gate));
-                        view.timeline.push(TimelineEntry {
+                        view.state.set_pending_gate(Some(&gate));
+                        view.timeline_mut().push(TimelineEntry {
                             kind: EventKind::PendingGateHeld,
                             node_id: "__flektor_pending_gate".into(),
                             at: request.now,
                             matched_trigger: Map::from_iter([
                                 ("gateId".into(), Value::String(gate.gate_id.clone())),
                                 ("reason".into(), Value::String(gate.reason.clone())),
-                            ]),
+                            ])
+                            .into(),
                             ..TimelineEntry::default()
                         });
                         view.timeline_boundary =
@@ -322,7 +325,9 @@ impl ExecutionClaimsAndGatesStore for VolatileExecutionStore {
                     let event_views = None;
                     return Ok((event_views, receipt, true));
                 }
-                let current = StateKeys::pending_gate(view.state.get(STATE_PENDING_GATE))
+                let current = view
+                    .state
+                    .pending_gate()
                     .ok_or(CoreError::ExecutionConflict)?;
                 if !current.is_held()
                     || current.gate_id != request.gate_id
@@ -346,15 +351,16 @@ impl ExecutionClaimsAndGatesStore for VolatileExecutionStore {
                 let gate = current.release(revision, request.now)?;
                 view.revision =
                     i64::try_from(revision).map_err(|_| CoreError::ExecutionConflict)?;
-                StateKeys::put_pending_gate(&mut view.state, Some(&gate));
-                view.timeline.push(TimelineEntry {
+                view.state.set_pending_gate(Some(&gate));
+                view.timeline_mut().push(TimelineEntry {
                     kind: EventKind::PendingGateReleased,
                     node_id: "__flektor_pending_gate".into(),
                     at: request.now,
                     matched_trigger: Map::from_iter([(
                         "gateId".into(),
                         Value::String(gate.gate_id.clone()),
-                    )]),
+                    )])
+                    .into(),
                     ..TimelineEntry::default()
                 });
                 view.timeline_boundary = Some(TimelineBoundary::from_timeline(&view.timeline));

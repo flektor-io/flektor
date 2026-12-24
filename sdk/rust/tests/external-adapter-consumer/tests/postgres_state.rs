@@ -1,5 +1,5 @@
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStateStore, PostgresStorage, PostgresTls, TlsMode,
+    PostgresOptions, PostgresStateStore, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_sdk::adapters::state::{
     ExecutionRef, NodeContext, StateKey, StateMutation, StateOperation, StateScope,
@@ -62,8 +62,8 @@ async fn postgres_state_store_passes_shared_state_conformance() {
         .await
         .expect("connect PostgreSQL");
     let pool = storage.pool().clone();
-    PostgresMigrator::new(pool.clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     let store = PostgresStateStore::new(storage);

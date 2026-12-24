@@ -9,8 +9,10 @@
 //! cargo run --release -p flektor-core --features kernel --example kernel_benchmark
 //! ```
 //!
-//! `FLEKTOR_KERNEL_BENCH_BATCHES` sets the independent batches per case (default 5, at least 5) and
-//! `FLEKTOR_KERNEL_BENCH_OUTPUT` writes the report to a file instead of stdout.
+//! `FLEKTOR_KERNEL_BENCH_BATCHES` sets the independent batches per case (default 5, at least 5),
+//! `FLEKTOR_KERNEL_BENCH_OUTPUT` writes the report to a file instead of stdout, and
+//! `FLEKTOR_KERNEL_BENCH_ACCOUNTING_MODE` labels the accounting implementation as `baseline` or
+//! `candidate` for paired measurements (default `candidate`).
 
 use std::env;
 use std::error::Error;
@@ -31,11 +33,12 @@ use futures::executor::block_on;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-const WORKLOAD_REVISION: u32 = 1;
+const WORKLOAD_REVISION: u32 = 2;
 const MINIMUM_BATCHES: usize = 5;
 const SIZES: [usize; 3] = [10, 50, 200];
 const PAYLOAD_KIB: [usize; 3] = [1, 10, 100];
 const WORKERS: [usize; 4] = [1, 2, 4, 8];
+const PENDING_WIDTHS: [usize; 4] = [1, 8, 32, 64];
 const EPOCH_SECONDS: i64 = 1_798_761_600;
 
 type BenchResult<T> = Result<T, Box<dyn Error>>;
@@ -148,6 +151,39 @@ impl Workloads {
         })
     }
 
+    fn pending_fanout(width: usize) -> Value {
+        let ids = (0..width)
+            .map(|index| format!("echo-{index:03}"))
+            .collect::<Vec<_>>();
+        let mut nodes = vec![json!({
+            "id": "start", "operation": "mapping", "input": {"value": "@event.value"}
+        })];
+        let mut edges = Vec::with_capacity(width * 2);
+        for id in &ids {
+            nodes.push(json!({
+                "id": id,
+                "operation": "app.echo",
+                "input": {"value": "@event.value"}
+            }));
+            edges.push(json!({"from": "start", "to": id}));
+            edges.push(json!({"from": id, "to": "finish"}));
+        }
+        nodes.push(json!({
+            "id": "finish", "operation": "end", "input": {"value": format!("@node.{}.output.value", ids[0])}
+        }));
+        json!({
+            "api_version": "1.0.0",
+            "workflow": {
+                "id": "pending-fanout",
+                "entry": ["start"],
+                "completion_policy": "all_completed",
+                "response_node": "finish"
+            },
+            "nodes": nodes,
+            "edges": edges
+        })
+    }
+
     fn compile(document: &Value) -> BenchResult<KernelDefinition> {
         let bytes = serde_json::to_vec(document)?;
         Ok(KernelDefinition::compile(&bytes, &Self::profile())?)
@@ -198,12 +234,13 @@ struct Measurement {
     iterations: usize,
     digest: String,
     batch_micros: Vec<f64>,
+    work: Option<Value>,
 }
 
 impl Measurement {
     fn report(&self) -> Value {
         let (low, high) = Stats::spread(&self.batch_micros);
-        json!({
+        let mut report = json!({
             "lane": self.lane,
             "case": self.case,
             "nodes": self.nodes,
@@ -216,13 +253,40 @@ impl Measurement {
             "microsPerIterationMin": low,
             "microsPerIterationMax": high,
             "p95": "unavailable: fewer than 20 independent batches"
-        })
+        });
+        if let Some(work) = &self.work {
+            report["work"] = work.clone();
+        }
+        report
     }
 }
 
 struct Suite {
     batches: usize,
+    accounting_mode: String,
     results: Vec<Measurement>,
+}
+
+fn legacy_pending_input_bytes(input_sizes: &[usize], reverse: bool) -> usize {
+    let mut repeated_bytes = 0usize;
+    for input_index in 0..input_sizes.len() {
+        for size in &input_sizes[..input_index] {
+            repeated_bytes += size;
+        }
+    }
+    let mut outstanding = (0..input_sizes.len()).collect::<Vec<_>>();
+    for position in 0..input_sizes.len() {
+        let call_index = if reverse {
+            input_sizes.len() - position - 1
+        } else {
+            position
+        };
+        for index in &outstanding {
+            repeated_bytes += input_sizes[*index];
+        }
+        outstanding.retain(|index| *index != call_index);
+    }
+    repeated_bytes
 }
 
 impl Suite {
@@ -231,8 +295,14 @@ impl Suite {
             Ok(value) => value.parse::<usize>()?.max(MINIMUM_BATCHES),
             Err(_) => MINIMUM_BATCHES,
         };
+        let accounting_mode = env::var("FLEKTOR_KERNEL_BENCH_ACCOUNTING_MODE")
+            .unwrap_or_else(|_| "candidate".to_owned());
+        if !matches!(accounting_mode.as_str(), "baseline" | "candidate") {
+            return Err("kernel accounting mode must be baseline or candidate".into());
+        }
         Ok(Self {
             batches,
+            accounting_mode,
             results: Vec::new(),
         })
     }
@@ -277,6 +347,7 @@ impl Suite {
                     iterations,
                     digest: Workloads::digest(&document)?,
                     batch_micros: micros,
+                    work: None,
                 });
             }
         }
@@ -303,10 +374,10 @@ impl Suite {
         &mut self,
         lane: &'static str,
         case: &str,
-        document: Value,
+        document: &Value,
         nodes: usize,
     ) -> BenchResult<()> {
-        let definition = Workloads::compile(&document)?;
+        let definition = Workloads::compile(document)?;
         let input = json!({"value": 7});
         let expected = Self::run_pure(&definition, &input)?;
         let iterations = (4000 / nodes).max(5);
@@ -321,8 +392,9 @@ impl Suite {
             payload_bytes: 0,
             workers: 1,
             iterations,
-            digest: Workloads::digest(&document)?,
+            digest: Workloads::digest(document)?,
             batch_micros: micros,
+            work: None,
         });
         Ok(())
     }
@@ -357,6 +429,7 @@ impl Suite {
                 iterations,
                 digest: Workloads::digest(&document)?,
                 batch_micros: micros,
+                work: None,
             });
         }
         Ok(())
@@ -389,7 +462,100 @@ impl Suite {
                 iterations,
                 digest: Workloads::digest(&document)?,
                 batch_micros: micros,
+                work: None,
             });
+        }
+        Ok(())
+    }
+
+    fn pending_lane(&mut self) -> BenchResult<()> {
+        let payload = "x".repeat(1024);
+        let input = json!({"value": payload});
+        for width in PENDING_WIDTHS {
+            let document = Workloads::pending_fanout(width);
+            let definition = Workloads::compile(&document)?;
+            let mut probe = KernelRun::start(&definition, input.clone(), Workloads::options()?)?;
+            let KernelStep::Pending { calls } = probe.next()? else {
+                return Err("pending fan-out did not produce external calls".into());
+            };
+            if calls.len() != width {
+                return Err("pending fan-out produced the wrong call count".into());
+            }
+            let input_sizes = calls
+                .iter()
+                .map(|call| serde_json::to_vec(&call.input).map(|bytes| bytes.len()))
+                .collect::<Result<Vec<_>, _>>()?;
+
+            for reverse in [false, true] {
+                let iterations = (64 / width).max(1);
+                let micros = self.time_batches(iterations, || {
+                    let mut run =
+                        KernelRun::start(&definition, input.clone(), Workloads::options()?)?;
+                    let KernelStep::Pending { calls } = run.next()? else {
+                        return Err("pending fan-out did not produce external calls".into());
+                    };
+                    if calls.len() != width {
+                        return Err("pending fan-out produced the wrong call count".into());
+                    }
+                    for position in 0..width {
+                        let index = if reverse {
+                            width - position - 1
+                        } else {
+                            position
+                        };
+                        let call = &calls[index];
+                        let value = call
+                            .input
+                            .get("value")
+                            .cloned()
+                            .ok_or("pending call is missing its echoed value")?;
+                        run.complete(
+                            &call.call_id,
+                            CallResult::Success(json!({"value": value})),
+                            Workloads::options()?.now,
+                        )?;
+                    }
+                    match run.next()? {
+                        KernelStep::Completed { output, .. }
+                            if output["value"] == input["value"] =>
+                        {
+                            Ok(())
+                        }
+                        _ => Err("pending fan-out changed its terminal output".into()),
+                    }
+                })?;
+                let legacy_repeated_bytes = legacy_pending_input_bytes(&input_sizes, reverse);
+                let pending_order_comparisons = if reverse {
+                    width * (width + 1) / 2
+                } else {
+                    width
+                };
+                self.results.push(Measurement {
+                    lane: "pending-input-accounting",
+                    case: if reverse {
+                        "fanout-reverse-completion".into()
+                    } else {
+                        "fanout-forward-completion".into()
+                    },
+                    nodes: width + 2,
+                    payload_bytes: payload.len(),
+                    workers: 1,
+                    iterations,
+                    digest: Workloads::digest(&document)?,
+                    batch_micros: micros,
+                    work: Some(json!({
+                        "pendingCalls": width,
+                        "inputSizeMeasurements": width,
+                        "legacyRepeatedInputSizeMeasurements": width * width,
+                        "legacyRepeatedInputBytes": legacy_repeated_bytes,
+                        "productionAccountingMode": self.accounting_mode,
+                        "productionRepeatedInputSizeMeasurements": if self.accounting_mode == "baseline" { width * width } else { 0 },
+                        "productionRepeatedInputBytes": if self.accounting_mode == "baseline" { legacy_repeated_bytes } else { 0 },
+                        "pendingOrderComparisons": pending_order_comparisons,
+                        "workCounts": "derived from the legacy folds and measured completion order"
+                    })),
+                });
+            }
         }
         Ok(())
     }
@@ -437,6 +603,7 @@ impl Suite {
                     .iter()
                     .map(|batch| batch / (workers * runs_per_worker) as f64)
                     .collect(),
+                work: None,
             });
         }
         Ok(())
@@ -449,13 +616,13 @@ impl Suite {
             self.pure_lane(
                 "chain",
                 "chain-pure",
-                Workloads::chain(nodes, "mapping"),
+                &Workloads::chain(nodes, "mapping"),
                 nodes,
             )?;
             self.pure_lane(
                 "branch-join",
                 "fan-out-join",
-                Workloads::branch_join(nodes),
+                &Workloads::branch_join(nodes),
                 nodes,
             )?;
         }
@@ -463,6 +630,8 @@ impl Suite {
             .map_err(|_| "expression lane failed".to_owned())?;
         self.application_lane()
             .map_err(|_| "application lane failed".to_owned())?;
+        self.pending_lane()
+            .map_err(|_| "pending-input lane failed".to_owned())?;
         self.concurrent_lane()
             .map_err(|_| "concurrent lane failed".to_owned())?;
         let elapsed = started.elapsed().as_secs_f64();
@@ -516,6 +685,7 @@ mod tests {
         // Arrange
         let suite = Suite {
             batches: MINIMUM_BATCHES,
+            accounting_mode: "candidate".into(),
             results: Vec::new(),
         };
 
@@ -524,5 +694,13 @@ mod tests {
 
         // Assert
         assert_eq!(calls.len(), MINIMUM_BATCHES);
+    }
+
+    #[test]
+    fn legacy_pending_input_model_counts_admission_and_completion_folds() {
+        let input_sizes = [100, 100, 100, 100];
+
+        assert_eq!(legacy_pending_input_bytes(&input_sizes, false), 1_600);
+        assert_eq!(legacy_pending_input_bytes(&input_sizes, true), 1_600);
     }
 }

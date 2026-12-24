@@ -1,5 +1,3 @@
-use crate::contracts::domain::error::CoreError;
-use crate::domain::error::{ErrorCode, StructuredError};
 use crate::host::connector_limits::ConnectorLimitPolicy;
 use crate::plugins::api::{
     CAPABILITY_INVALID, CAPABILITY_MISSING, CAPABILITY_PROVIDER_FAILED,
@@ -8,6 +6,8 @@ use crate::plugins::api::{
     ConnectorProfile, EGRESS_DENIED, OperatorDescriptor, OperatorError, ProviderDescriptor,
 };
 use async_trait::async_trait;
+use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::domain::error::{ErrorCode, StructuredError};
 use flektor_host::CapabilityBinding;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};

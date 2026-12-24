@@ -1,3 +1,5 @@
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use chrono::{DateTime, Duration, Utc};
 use flektor_contracts::domain::context::{ExecutionRef, Principal, ProductScope};
 use flektor_contracts::domain::state::ScopeRetentionPolicy;
@@ -15,6 +17,7 @@ use sqlx::{Postgres, QueryBuilder, Row, postgres::PgRow, types::Json};
 use std::collections::BTreeMap;
 
 use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 #[derive(Clone)]
 pub struct PostgresBatchPreviewStore {
@@ -22,9 +25,9 @@ pub struct PostgresBatchPreviewStore {
 }
 
 impl PostgresBatchPreviewStore {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self { storage }
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Batch)?;
+        Ok(Self { storage })
     }
 
     fn validate_scope(scope: &ProductScope) -> Result<(), BatchStoreError> {
@@ -113,9 +116,7 @@ impl PostgresBatchPreviewStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND preview_id = $4 AND completed = TRUE AND expires_at > $5",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(preview_id)
         .bind(now)
         .fetch_optional(self.storage.pool())
@@ -225,9 +226,7 @@ impl BatchPreviewPort for PostgresBatchPreviewStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND expires_at <= $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(Utc::now())
         .execute(&mut *transaction)
         .await
@@ -237,9 +236,7 @@ impl BatchPreviewPort for PostgresBatchPreviewStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND expires_at > $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(Utc::now())
         .fetch_one(&mut *transaction)
         .await
@@ -252,9 +249,7 @@ impl BatchPreviewPort for PostgresBatchPreviewStore {
                  (organization_id, project_id, environment, preview_id, action, selector, expires_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(preview_id)
         .bind(Self::action_json(&action)?)
         .bind(Json(serde_json::to_value(selector).map_err(|_| BatchStoreError::Unavailable)?))
@@ -295,9 +290,7 @@ impl BatchPreviewPort for PostgresBatchPreviewStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND preview_id = $4 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(preview_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -399,9 +392,7 @@ impl BatchPreviewPort for PostgresBatchPreviewStore {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND preview_id = $4 AND completed = FALSE",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(preview_id)
             .bind(class)
             .bind(count)
@@ -449,9 +440,7 @@ impl BatchPreviewPort for PostgresBatchPreviewStore {
                       AND i.project_id = p.project_id AND i.environment = p.environment
                       AND i.preview_id = p.preview_id) = $6",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(preview_id)
         .bind(digest)
         .bind(i64::try_from(total).map_err(|_| BatchStoreError::ItemLimit)?)
@@ -506,9 +495,7 @@ impl BatchPreviewPort for PostgresBatchPreviewStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND preview_id = $4 ORDER BY ordinal LIMIT $5 OFFSET $6",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(preview_id)
         .bind(limit_i64)
         .bind(offset_i64)
@@ -556,9 +543,9 @@ pub struct PostgresBatchLedgerStore {
 }
 
 impl PostgresBatchLedgerStore {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self { storage }
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Batch)?;
+        Ok(Self { storage })
     }
 
     fn validate_command(command_id: &str) -> Result<(), BatchStoreError> {
@@ -716,9 +703,7 @@ impl PostgresBatchLedgerStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND batch_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .fetch_optional(self.storage.pool())
         .await
@@ -738,9 +723,7 @@ impl PostgresBatchLedgerStore {
             "SELECT policy_json FROM flektor_scope_retention_policies
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_optional(self.storage.pool())
         .await
         .map_err(|_| BatchStoreError::Unavailable)?;
@@ -769,9 +752,7 @@ impl PostgresBatchLedgerStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND state IN ('completed', 'cancelled') AND updated_at <= $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(cutoff)
         .execute(self.storage.pool())
         .await
@@ -846,9 +827,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                    AND command_id = $4
              )",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.command_id)
         .fetch_one(&mut *transaction)
         .await
@@ -864,9 +843,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND command_id = $4 FOR UPDATE",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.command_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -891,9 +868,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND preview_id = $4 AND completed = TRUE FOR SHARE",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.preview.preview_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -945,9 +920,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                  ineligible, revision, created_at, updated_at, deadline_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 1, $17, $17, $18)",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.batch_id)
         .bind(&request.principal.subject)
         .bind(principal_context)
@@ -993,9 +966,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              FROM flektor_batch_recovery_preview_items
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND preview_id = $5",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.batch_id)
         .bind(&request.preview.preview_id)
         .execute(&mut *transaction)
@@ -1011,9 +982,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                  event_kind, occurred_at)
              VALUES ($1, $2, $3, $4, $5, $6, 'batch_started', $7)",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.batch_id)
         .bind(&request.command_id)
         .bind(&request.principal.subject)
@@ -1028,9 +997,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              FROM flektor_batch_recovery_batches
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND batch_id = $4",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
+        .bind_scope(&request.scope)
         .bind(&request.batch_id)
         .fetch_one(&mut *transaction)
         .await
@@ -1129,9 +1096,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
             "SELECT batch_id FROM flektor_batch_recovery_batches
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND command_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(command_id)
         .fetch_optional(self.storage.pool())
         .await
@@ -1155,9 +1120,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND command_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(command_id)
         .fetch_optional(self.storage.pool())
         .await
@@ -1200,9 +1163,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND batch_id = $4
              ORDER BY ordinal LIMIT $5 OFFSET $6",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .bind(i64::try_from(limit + 1).map_err(|_| BatchStoreError::ItemLimit)?)
         .bind(i64::try_from(offset).map_err(|_| BatchStoreError::NotFound)?)
@@ -1248,9 +1209,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND batch_id = $4
              FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -1291,9 +1250,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              SET lease_owner = $5, lease_fence = $6, lease_expires_at = $7
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND batch_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .bind(owner_id)
         .bind(fence)
@@ -1307,9 +1264,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND batch_id = $4 AND outcome = 'processing'",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(batch_id)
             .execute(&mut *transaction)
             .await
@@ -1347,9 +1302,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                AND state IN ('running', 'paused', 'tripped', 'cancelled')
                AND lease_expires_at > $7",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .bind(owner_id)
         .bind(i64::try_from(fence).map_err(|_| BatchStoreError::Conflict)?)
@@ -1375,9 +1328,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND batch_id = $4
                AND lease_owner = $5 AND lease_fence = $6",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .bind(owner_id)
         .bind(i64::try_from(fence).map_err(|_| BatchStoreError::Conflict)?)
@@ -1408,9 +1359,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                AND outcome IN ('pending', 'processing')
              ORDER BY ordinal LIMIT $5",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .bind(i64::try_from(limit).map_err(|_| BatchStoreError::ItemLimit)?)
         .fetch_all(self.storage.pool())
@@ -1448,9 +1397,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                AND b.state = 'running' AND b.lease_owner = $5 AND b.lease_fence = $6
                AND b.lease_expires_at > $8",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .bind(owner_id)
         .bind(i64::try_from(fence).map_err(|_| BatchStoreError::Conflict)?)
@@ -1504,9 +1451,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND batch_id = $4
              FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -1539,9 +1484,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND batch_id = $4 AND ordinal = $5 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .bind(ordinal)
         .fetch_optional(&mut *transaction)
@@ -1559,9 +1502,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                  FROM flektor_batch_recovery_batches
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND batch_id = $4",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(batch_id)
             .fetch_one(&mut *transaction)
             .await
@@ -1585,9 +1526,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND batch_id = $4 AND ordinal = $5",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .bind(ordinal)
         .bind(result.outcome.as_str())
@@ -1604,9 +1543,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                  event_kind, execution_id, run_id, outcome, error_code, occurred_at)
              VALUES ($1, $2, $3, $4, $5, $6, 'item_completed', $7, $8, $9, $10, $11)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .bind(format!("batch-{batch_id}-{ordinal}"))
         .bind(batch_principal)
@@ -1623,9 +1560,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND batch_id = $4 AND outcome IN ('pending', 'processing'))",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .fetch_one(&mut *transaction)
         .await
@@ -1650,9 +1585,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                        total, eligible, restarted, skipped, conflicts, ineligible, failed,
                        consecutive_failures, revision, created_at, updated_at, deadline_at",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .bind(result.outcome.as_str())
         .bind(has_work)
@@ -1669,9 +1602,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                      event_kind, occurred_at)
                  VALUES ($1, $2, $3, $4, $5, $6, 'batch_tripped', $7)",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(batch_id)
             .bind(&receipt.command_id)
             .bind(&receipt.principal)
@@ -1687,9 +1618,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                      event_kind, occurred_at)
                  VALUES ($1, $2, $3, $4, $5, $6, 'batch_completed', $7)",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(batch_id)
             .bind(&receipt.command_id)
             .bind(&receipt.principal)
@@ -1748,9 +1677,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                    AND command_id = $4
              )",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(command_id)
         .fetch_one(&mut *transaction)
         .await
@@ -1762,9 +1689,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
             "SELECT fingerprint, receipt FROM flektor_batch_recovery_commands
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND command_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(command_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -1796,9 +1721,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND batch_id = $4
              FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -1832,9 +1755,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND batch_id = $4 AND outcome = 'pending'",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(batch_id)
             .execute(&mut *transaction)
             .await
@@ -1847,9 +1768,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                      state = $5, revision = revision + 1, consecutive_failures = 0, updated_at = $6
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND batch_id = $4",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(batch_id)
             .bind(next_state.as_str())
             .bind(now)
@@ -1864,9 +1783,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND batch_id = $4",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(batch_id)
             .bind(next_state.as_str())
             .bind(action == BatchControlAction::Resume)
@@ -1882,9 +1799,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
              FROM flektor_batch_recovery_batches
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND batch_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .fetch_one(&mut *transaction)
         .await
@@ -1901,9 +1816,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                  event_kind, occurred_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(batch_id)
         .bind(command_id)
         .bind(principal)
@@ -1918,9 +1831,7 @@ impl BatchLedgerPort for PostgresBatchLedgerStore {
                  organization_id, project_id, environment, command_id, batch_id, fingerprint, receipt, created_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(command_id)
         .bind(batch_id)
         .bind(fingerprint)

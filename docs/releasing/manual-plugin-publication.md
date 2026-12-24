@@ -23,11 +23,12 @@ Confirm that the version output starts with `OpenSSL 3`; do not continue if it r
 
 The release configuration establishes two destinations. `scripts/internal/publish_plugin_packages.py`
 uses the catalog repository plus `/releases/download/<tag>` for package URLs; the release workflow
-passes that same GitHub Release base URL explicitly. `flektorctl components prepare` now checks the
-latest GitHub Release for `index.json` and `index.json.sig` first. It retains the existing GitHub
-Pages URL as a fallback for the automated release path. This manual procedure puts the signed index
-beside the versioned package assets in the GitHub Release, so it does not require GitHub Actions or
-a Pages deployment.
+passes that same GitHub Release base URL explicitly. `flektorctl components prepare` reads the
+GitHub Pages index first, because renewals update only that copy. It uses `index.json` and
+`index.json.sig` from the latest GitHub Release if the Pages pair is missing, expired, or older than
+the sequence that it already accepted. This manual procedure puts the signed index beside the
+versioned package assets in the GitHub Release, so it does not require GitHub Actions or a Pages
+deployment.
 
 For tag `v0.1.0`, the final URLs are:
 
@@ -293,6 +294,45 @@ not claim the full SDK release workflow's validation-run identity or whole-repos
 
 The release publisher's package and index checks remain mandatory. Do not change the identity
 comparison to accept a catalog/sidecar version mismatch.
+
+## Publish an update of one provider
+
+**Rehearsed locally only.** No independent update has been published. The complete catalog above stays the
+normal path.
+
+A provider can release a fix without a new build of the others. Raise the version in its Cargo manifest
+and in the catalog, build its targets, and name it with `--update-package`:
+
+```sh
+python3.14 scripts/internal/publish_plugin_packages.py \
+  --output "$OUT" \
+  --archives-dir "$OUT/packages" \
+  --builds-dir dist/plugin-builds \
+  --previous-index target/previous-plugin-index/index.json \
+  --update-package flektor-http \
+  --release "$TAG" --source-revision "$SOURCE_SHA" --base-url "$BASE_URL" --for-release
+```
+
+The new index keeps every record of the previous one unchanged, including the older version of the same
+provider, and adds the new version. The command refuses a version that is already published and any other
+catalog change that was not named.
+
+Sign the index, upload the new archives, and download all public archives into one directory. Check the
+promotion before you replace the public index:
+
+```sh
+python3 scripts/internal/check_plugin_promotion.py --publication "$OUT" \
+  --current-index target/current-plugin-index/index.json --assets target/public-plugin-assets
+```
+
+| Result | Meaning |
+| --- | --- |
+| `promote` | Every archive is public and matches. The prepared index follows the public one. |
+| `already-public` | A repeated run. There is nothing to do. |
+| Error | An archive is missing or changed, or another index was published first. Prepare it again. |
+
+The check does not verify signatures. Verify the public index as described in this guide first, and allow
+only one publication at a time: the check cannot lock the registry.
 
 ## Upload a standalone connector-only release with GitHub CLI
 

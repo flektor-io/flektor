@@ -5,41 +5,32 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
 use crate::Workflow;
-use crate::application::operators::BuiltinOperators;
-use crate::application::plan::Options as PlannerOptions;
-use crate::application::semantic::AuthoringConverter;
-use crate::application::validate::ValidatedDocumentCache;
 #[cfg(feature = "code")]
 use crate::code::CodeWorkflowManifest;
 #[cfg(feature = "code")]
 use crate::code::host::{CodeWorkerRegistry, CodeWorkflowDefinition, workflow_extension};
-use crate::contracts::domain::{
-    workflow::WorkflowRegistration,
-    workflow::WorkflowRegistryRecord,
-    workflow::{DefinitionArtifact, DefinitionLifecycle, DefinitionProvenance},
-};
-use crate::core_runtime::execution::{
-    DurableOptions, ExecutionKernel, KernelContext, Signal, StartOptions,
-};
-use crate::core_runtime::local::fault_injection::{FaultBarrier, FaultInjector};
-use crate::core_runtime::local::volatile::{
-    VolatileBlobStore, VolatileCache, VolatileEventBus, VolatileExecutionStore,
-    VolatileHumanTaskStore, VolatileJobQueue, VolatileLockPort, VolatilePromiseStore,
-    VolatileScheduler, VolatileStateStore,
-};
-use crate::domain::context::{Clock, ExecutionContext, ExecutionRef, NodeContext, ProductScope};
-use crate::domain::error::CoreError;
-use crate::domain::runtime::{Idempotency, IdempotencyKey, SecretError, SecretString};
-use crate::domain::state::{ExecutionTrace, ExecutionView, HumanTaskCompletion, NodeTrace};
-use crate::domain::utils::{JsonMap, Version};
-use crate::domain::workflow::{
-    ReceiptOutcome, VersionSelector, WorkflowFunction, WorkflowProgram, WorkflowStatus,
-};
 use crate::expressions::{FunctionFailure, FunctionRegistry};
 use async_trait::async_trait;
 use chrono::{DateTime, Duration as ChronoDuration, TimeZone, Utc};
+use flektor_contracts::domain::context::{
+    Clock, ExecutionContext, ExecutionRef, NodeContext, ProductScope,
+};
+use flektor_contracts::domain::error::CoreError;
 use flektor_contracts::domain::node::{
     NodeDefinition, Operation, Output, ResolvedInput, RunOutcome,
+};
+use flektor_contracts::domain::runtime::{Idempotency, IdempotencyKey, SecretError, SecretString};
+use flektor_contracts::domain::state::{
+    ExecutionTrace, ExecutionView, HumanTaskCompletion, NodeTrace,
+};
+use flektor_contracts::domain::utils::{JsonMap, Version};
+use flektor_contracts::domain::workflow::{
+    ReceiptOutcome, VersionSelector, WorkflowFunction, WorkflowProgram, WorkflowStatus,
+};
+use flektor_contracts::domain::{
+    workflow::WorkflowRegistration,
+    workflow::WorkflowRegistryRecord,
+    workflow::{DefinitionArtifact, DefinitionLifecycle, DefinitionProvenance},
 };
 use flektor_contracts::platform::{ExecutionPlatform, MonotonicInstant, TaskHandle};
 use flektor_contracts::ports::{
@@ -49,13 +40,26 @@ use flektor_contracts::ports::{
     WorkerActivationConnectorKey, WorkerActivationPort, WorkflowCallPort, WorkflowCallRequest,
     WorkflowCallResponse,
 };
+use flektor_core::application::operators::BuiltinOperators;
+use flektor_core::application::plan::Options as PlannerOptions;
+use flektor_core::application::semantic::AuthoringConverter;
+use flektor_core::application::validate::ValidatedDocumentCache;
+use flektor_runtime::execution::{
+    DurableOptions, ExecutionKernel, KernelContext, Signal, StartOptions,
+};
+use flektor_runtime::local::fault_injection::{FaultBarrier, FaultInjector};
+use flektor_runtime::local::volatile::{
+    VolatileBlobStore, VolatileCache, VolatileEventBus, VolatileExecutionStore,
+    VolatileHumanTaskStore, VolatileJobQueue, VolatileLockPort, VolatilePromiseStore,
+    VolatileScheduler, VolatileStateStore,
+};
 use futures::channel::oneshot;
 use futures::future::{AbortHandle, Abortable, BoxFuture};
 use serde_json::{Value, json};
 use tokio::sync::{Mutex as AsyncMutex, watch};
 
 #[cfg(feature = "code")]
-use crate::engine_api::WorkflowExtensionRegistry;
+use flektor_core::engine_api::WorkflowExtensionRegistry;
 
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
@@ -357,7 +361,7 @@ impl NodeOperator for HandlerOperator {
         let node_id = node_id_from_invocation(&context.execution.invocation_id);
         let delivery = match &reply {
             HandlerReply::Output(values) => TestHandlerDelivery {
-                node_id: node_id.clone(),
+                node_id,
                 execution: context.execution.execution.clone(),
                 input: input.values,
                 invocation_id: context.execution.invocation_id.clone(),
@@ -558,7 +562,7 @@ impl WorkflowCallPort for TestWorkflowCallPort {
             version: registration.version.to_string(),
             workflow_status: receipt.view.status.as_str().into(),
             output,
-            variables: receipt.view.variables,
+            variables: receipt.view.variables.into_inner(),
             receipt_outcome,
             started: true,
             reason: None,
@@ -1394,9 +1398,9 @@ mod tests {
         Handler, HumanTaskCompletion, ManualClock, TestSession, TestkitError, WorkflowStatus,
     };
     use crate::RetryPolicy;
-    use crate::domain::utils::JsonMap;
     use crate::{ValueExpr, Workflow};
     use chrono::Duration as ChronoDuration;
+    use flektor_contracts::domain::utils::JsonMap;
     use flektor_contracts::platform::ExecutionPlatform;
     use flektor_runtime::composition::internal::OnMaxAttempts;
     use serde_json::{Value, json};

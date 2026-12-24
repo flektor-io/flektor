@@ -63,7 +63,7 @@ fn unary_measurement_schema_describes_workload_and_scope() {
             "serverRequests": 8,
         }),
         &timing,
-        TimingMetadata {
+        &TimingMetadata {
             lane: "tonic_http2_unary",
             boundary: "real loopback Tonic HTTP/2 unary port invocation",
             throughput: 1_000.0,

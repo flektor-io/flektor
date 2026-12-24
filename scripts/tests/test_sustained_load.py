@@ -15,6 +15,8 @@ def report():
         "measurements": [{
             "steadyStateSeconds": 1800,
             "generatorRateLimited": False,
+            "offeredRequests": 1000,
+            "rejectedRequests": 0,
             "successesByMeasurementThird": [1000, 990, 960],
             "process": {"rssSamples": [
                 {"elapsedSeconds": second, "rssBytes": 1_000_000 + second}
@@ -38,6 +40,11 @@ class SustainedLoadTests(unittest.TestCase):
         result = check_sustained.evaluate(value)
         self.assertFalse(result["rssPlateau"])
         self.assertFalse(result["throughputStable"])
+
+    def test_a_client_that_rejects_requests_limits_the_generator(self):
+        value = report()
+        value["measurements"][0]["rejectedRequests"] = 10
+        self.assertTrue(check_sustained.evaluate(value)["generatorRateLimited"])
 
     def test_missing_coverage_is_rejected(self):
         value = report()

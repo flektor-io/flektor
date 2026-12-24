@@ -1,11 +1,13 @@
 #[cfg(any(test, feature = "testing"))]
 use super::super::super::fault_injection::FaultBarrier;
-use super::super::retained_payload::{JobPayloadBytes, execution_payload_bytes};
+use super::super::retained_payload::{CommitSizes, JobPayloadBytes, execution_payload_bytes};
 use super::entry_map::AccountedPayload;
 use super::*;
 #[cfg(any(test, feature = "testing"))]
 use crate::contracts::ports::MAX_REPLAY_PAGE_SIZE;
 use crate::contracts::ports::{ExecutionDeliveryView, OutboxMessage};
+#[cfg(test)]
+use std::time::Instant;
 
 #[async_trait]
 impl ExecutionJournalStore for VolatileExecutionStore {
@@ -126,6 +128,8 @@ impl ExecutionJournalStore for VolatileExecutionStore {
         context: &NodeContext,
         mut request: StartRequest,
     ) -> Result<InvocationReceipt, CoreError> {
+        #[cfg(any(test, feature = "testing"))]
+        let start_metadata_now = request.view.metadata.now;
         for job in &mut request.jobs {
             if job.enqueued_at.is_none() {
                 job.enqueued_at = Some(context.now());
@@ -137,15 +141,28 @@ impl ExecutionJournalStore for VolatileExecutionStore {
             .key()
             .map(|key| key.as_str().to_string());
         let may_create = {
+            #[cfg(test)]
+            let wait_started = Instant::now();
             let idempotency = self
                 .idempotency
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
+            #[cfg(test)]
+            let wait = wait_started.elapsed();
+            #[cfg(test)]
+            let acquired_at = Instant::now();
             let receipt = idempotency_key
                 .as_ref()
                 .and_then(|key| idempotency.get(key));
-            self.views.get(&execution).is_none()
-                && receipt.is_none_or(|receipt| self.views.get(&receipt.execution).is_none())
+            let may_create = !self.views.contains_key(&execution)
+                && receipt.is_none_or(|receipt| !self.views.contains_key(&receipt.execution));
+            #[cfg(test)]
+            {
+                let hold = acquired_at.elapsed();
+                drop(idempotency);
+                self.start_admission_lock_samples.record(wait, hold);
+            }
+            may_create
         };
         let start_reservation = if may_create {
             if let Some(queue) = &self.queue {
@@ -163,11 +180,19 @@ impl ExecutionJournalStore for VolatileExecutionStore {
         let start_job_payload_bytes = start_reservation
             .as_ref()
             .map(|_| JobPayloadBytes::for_jobs(&request.jobs));
+        let premeasured_view_payload_bytes =
+            may_create.then(|| execution_payload_bytes(&request.view));
         let (execution, view, outcome, budget_reservation) = {
+            #[cfg(test)]
+            let wait_started = Instant::now();
             let mut idempotency = self
                 .idempotency
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
+            #[cfg(test)]
+            let wait = wait_started.elapsed();
+            #[cfg(test)]
+            let acquired_at = Instant::now();
             let receipt = idempotency_key
                 .as_ref()
                 .and_then(|key| idempotency.get(key).cloned());
@@ -182,7 +207,12 @@ impl ExecutionJournalStore for VolatileExecutionStore {
                             .map(|view| (receipt.execution.clone(), view))
                     })
                 });
-            if let Some((existing_execution, existing)) = existing {
+            let result = if let Some((existing_execution, existing)) = existing {
+                #[cfg(any(test, feature = "testing"))]
+                if let Some(bytes) = premeasured_view_payload_bytes {
+                    self.premeasured_start_view_bytes_wasted
+                        .fetch_add(bytes, Ordering::Relaxed);
+                }
                 let outcome = match (receipt, request.fingerprint.as_ref()) {
                     (Some(receipt), Some(fingerprint))
                         if idempotency_key.is_some()
@@ -207,7 +237,8 @@ impl ExecutionJournalStore for VolatileExecutionStore {
                 {
                     keys.remove(key);
                 }
-                let view_payload_bytes = execution_payload_bytes(&request.view);
+                let view_payload_bytes = premeasured_view_payload_bytes
+                    .unwrap_or_else(|| execution_payload_bytes(&request.view));
                 let payload_bytes = view_payload_bytes.saturating_add(
                     start_job_payload_bytes
                         .as_ref()
@@ -216,16 +247,21 @@ impl ExecutionJournalStore for VolatileExecutionStore {
                 let budget_reservation = self.retained_payloads.reserve(payload_bytes)?;
                 let (view, created) = self
                     .views
-                    .with_accounted_entry(&execution, true, |stored, mut accounted| {
+                    .with_accounted_entry(&execution, true, move |stored, mut accounted| {
                         if let Some(view) = stored {
                             (view.clone(), false)
                         } else {
                             *stored = Some(request.view.clone());
                             accounted.set(view_payload_bytes);
-                            (request.view.clone(), true)
+                            (request.view, true)
                         }
                     })
                     .ok_or(CoreError::ExecutionConflict)?;
+                #[cfg(any(test, feature = "testing"))]
+                if !created && let Some(bytes) = premeasured_view_payload_bytes {
+                    self.premeasured_start_view_bytes_wasted
+                        .fetch_add(bytes, Ordering::Relaxed);
+                }
                 if let Some(key) = idempotency_key
                     && created
                     && let Some(fingerprint) = request.fingerprint.clone()
@@ -255,7 +291,14 @@ impl ExecutionJournalStore for VolatileExecutionStore {
                     drop(budget_reservation);
                     (execution.clone(), view, outcome, None)
                 }
+            };
+            #[cfg(test)]
+            {
+                let hold = acquired_at.elapsed();
+                drop(idempotency);
+                self.start_admission_lock_samples.record(wait, hold);
             }
+            result
         };
         if matches!(outcome, InvocationOutcome::Created)
             && let Some(link) = request.restart.clone()
@@ -288,7 +331,7 @@ impl ExecutionJournalStore for VolatileExecutionStore {
                     generation: view.generation,
                     revision: view.revision,
                     kind: "execution_started".into(),
-                    at: request.view.metadata.now.unwrap_or_else(|| context.now()),
+                    at: start_metadata_now.unwrap_or_else(|| context.now()),
                     before: None,
                     after: Arc::new(view.clone()),
                     cause: None,
@@ -298,11 +341,8 @@ impl ExecutionJournalStore for VolatileExecutionStore {
         }
         if matches!(outcome, InvocationOutcome::Created) {
             if let Some(reservation) = start_reservation {
-                reservation.commit_accounted(
-                    context,
-                    request.jobs,
-                    start_job_payload_bytes.unwrap_or_default(),
-                );
+                let payload_bytes = start_job_payload_bytes.unwrap_or_default();
+                reservation.commit_accounted(context, request.jobs, &payload_bytes);
                 if let Some(reservation) = budget_reservation {
                     reservation.commit();
                 }
@@ -491,18 +531,21 @@ impl ExecutionJournalStore for VolatileExecutionStore {
             } else {
                 None
             };
-            if let Some(mutation) = delta.state_mutation.clone()
+            if let Some(mutation) = delta.state_mutation.as_ref()
                 && let Some(state_store) = self
                     .state_store
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .as_ref()
             {
-                state_store.apply_mutation(mutation)?;
+                state_store
+                    .apply_mutation(mutation.clone())
+                    .map_err(|error| mutation.commit_error(error))?;
             }
             #[cfg(any(test, feature = "testing"))]
             let before_for_event = before.clone();
             let before = stored.take().ok_or(CoreError::ExecutionNotFound)?;
+            let commit_sizes = CommitSizes::before(accounted.sizes(), &before, &delta.projection);
             let view = match delta.materialize_owned_recoverable_move(before) {
                 Ok(view) => view,
                 Err((before, error)) => {
@@ -510,11 +553,11 @@ impl ExecutionJournalStore for VolatileExecutionStore {
                     return Err(error);
                 }
             };
-            let next_payload_bytes = execution_payload_bytes(&view);
+            let (next_payload_bytes, next_sizes) = commit_sizes.after(&view);
             *stored = Some(view.clone());
             self.retained_payloads
                 .replace(accounted.bytes(), next_payload_bytes);
-            accounted.set(next_payload_bytes);
+            accounted.set_with_sizes(next_payload_bytes, next_sizes);
             #[cfg(any(test, feature = "testing"))]
             {
                 let mut events = self.events.lock().unwrap_or_else(PoisonError::into_inner);

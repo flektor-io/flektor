@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 890 282" width="890" height="282" role="img" aria-labelledby="title desc">
+<title id="title">Recovery after a crash</title>
+<desc id="desc">The first process saves its steps in PostgreSQL and stops. A second process continues from the saved wait and does not repeat them.</desc>
+<style>
+  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #f0f6fc; }
+  .t { font-size: 15px; font-weight: 600; } .s { font-size: 13px; fill: #9198a1; } .h { font-size: 13px; font-weight: 600; fill: #9198a1; }
+  .m { text-anchor: middle; }
+  .card { fill: #0d1117; stroke: #3d444d; stroke-width: 1.5; } .panel { fill: #151b23; stroke: #3d444d; }
+  .a { fill: #121d2f; stroke: #4493f8; stroke-width: 1.5; } .g { fill: #12261e; stroke: #3fb950; stroke-width: 1.5; }
+  .o { fill: #272115; stroke: #d29922; stroke-width: 1.5; } .r { fill: #25171c; stroke: #f85149; stroke-width: 1.5; }
+  .l { fill: none; stroke: #656c76; stroke-width: 1.75; } .d { stroke-dasharray: 5 5; } .lr { stroke: #f85149; } .ar { fill: #656c76; } .arr { fill: #f85149; }
+  .tr { fill: #f85149; }
+</style>
+<defs><marker id="e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0 0L10 5L0 10z"/></marker><marker id="er" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="arr" d="M0 0L10 5L0 10z"/></marker></defs>
+<text class="h" x="16" y="43">Process 1</text>
+<text class="h" x="16" y="146">PostgreSQL</text>
+<text class="h" x="16" y="247">Process 2</text>
+<rect class="a" x="120" y="14" width="150" height="48" rx="8"/><text class="t m" x="195.0" y="43.0">Reserve, score risk</text>
+<rect class="a" x="298" y="14" width="110" height="48" rx="8"/><text class="t m" x="353.0" y="43.0">Decide</text>
+<rect class="r" x="436" y="14" width="110" height="48" rx="8"/><text class="t m" x="491.0" y="43.0">Crash</text>
+<rect class="panel" x="110" y="108" width="766" height="66" rx="8"/>
+<rect class="g" x="120" y="117" width="150" height="48" rx="8"/><text class="t m" x="195.0" y="146.0">saved</text>
+<rect class="g" x="298" y="117" width="110" height="48" rx="8"/><text class="t m" x="353.0" y="146.0">saved</text>
+<rect class="o" x="436" y="117" width="110" height="48" rx="8"/><text class="t m" x="491.0" y="146.0">waiting</text>
+<rect class="g" x="574" y="117" width="140" height="48" rx="8"/><text class="t m" x="644.0" y="146.0">saved</text>
+<rect class="g" x="742" y="117" width="124" height="48" rx="8"/><text class="t m" x="804.0" y="146.0">result</text>
+<path class="l " d="M195 62V111" marker-end="url(#e)"/>
+<path class="l " d="M353 62V111" marker-end="url(#e)"/>
+<rect class="o" x="436" y="218" width="110" height="48" rx="8"/><text class="t m" x="491.0" y="247.0">Review</text>
+<rect class="a" x="574" y="218" width="140" height="48" rx="8"/><text class="t m" x="644.0" y="247.0">Charge, ship</text>
+<rect class="g" x="742" y="218" width="124" height="48" rx="8"/><text class="t m" x="804.0" y="247.0">Finish</text>
+<path class="l " d="M491 165V212" marker-end="url(#e)"/>
+<path class="l " d="M546 242H568" marker-end="url(#e)"/>
+<path class="l " d="M714 242H736" marker-end="url(#e)"/>
+<path class="l " d="M644 218V171" marker-end="url(#e)"/>
+<path class="l " d="M804 218V171" marker-end="url(#e)"/>
+<text class="s" x="574" y="43">The saved steps do not run again.</text>
+</svg>

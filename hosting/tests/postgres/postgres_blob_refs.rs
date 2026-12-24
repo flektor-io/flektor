@@ -6,14 +6,12 @@ use std::{process::Command, time::Duration};
 use flektor_contracts::domain::{context::NodeContext, error::CoreError};
 use flektor_contracts::ports::{BLOB_SCHEMA_VERSION, BlobRef};
 use flektor_host::storage_postgres_implementation::{
-    PostgresBlobReferenceRegistry, PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls,
-    TlsMode,
+    PostgresBase, PostgresBlobReferenceRegistry, PostgresModule, PostgresOptions, PostgresStorage,
+    PostgresTls, TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{ContainerAsync, runners::AsyncRunner},
-};
+use testcontainers_modules::{postgres::Postgres, testcontainers::ContainerAsync};
 
 struct TestSecretResolver(String);
 
@@ -44,8 +42,7 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
         eprintln!("SKIP PostgreSQL blob-reference tests: Docker is unavailable");
         return None;
     }
-    let container = Postgres::default()
-        .start()
+    let container = FixturePort::start(Postgres::default(), 5432)
         .await
         .expect("start PostgreSQL test container");
     let host = container.get_host().await.expect("container host");
@@ -57,6 +54,11 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Artifacts),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -67,8 +69,8 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL test storage");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     Some((container, storage))
@@ -100,7 +102,7 @@ async fn blob_upload_payload_is_recovered_before_the_reference_is_exposed() {
     .await
     .expect("check artifact tables");
     let context = NodeContext::new();
-    let registry = PostgresBlobReferenceRegistry::new(storage);
+    let registry = PostgresBlobReferenceRegistry::new(storage).expect("selected schema module");
     let bytes = b"durable object payload";
     let reference = BlobRef {
         hash: BlobRef::content_hash(bytes),
@@ -176,7 +178,12 @@ async fn blob_upload_payload_is_recovered_before_the_reference_is_exposed() {
 
     // Assert
     assert!(hidden_before_upload.is_none());
-    assert_eq!(ready.version, 51);
+    assert!(
+        ready
+            .installed
+            .iter()
+            .any(|installed| installed.module == PostgresModule::Artifacts)
+    );
     assert!(ready.checksums_valid && ready.privileges_valid);
     assert!(catalog_table_present);
     assert!(artifact_tables_present);

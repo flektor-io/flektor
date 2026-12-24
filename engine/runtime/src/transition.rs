@@ -13,17 +13,14 @@ use crate::domain::node::VariablePatch;
 use crate::domain::state::StateMutation;
 use crate::domain::state::{
     AttemptRecord, ExecutionView, Job, STATE_HISTORY_LIMIT_WARNING,
-    STATE_LIFECYCLE_TERMINAL_STATUS, STATE_SUBSCRIPTIONS, SagaOp, StateKeys,
+    STATE_LIFECYCLE_TERMINAL_STATUS, SagaOp, StateMapExt,
 };
 use crate::domain::state::{ExpressionFunctionMemoEntry, FencingToken};
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{
     AttemptStatus, EventKind, LimitMode, LimitSet, NodeStatus, SkipReason, WorkflowStatus,
 };
-use crate::engine::transition::{
-    CompletionOutcome, PersistSnapshotInput, PureTransition, apply_pure_transition,
-    persist_snapshot_and_timeline,
-};
+use crate::engine::transition::{CompletionOutcome, PersistSnapshotInput, PureTransition};
 
 #[derive(Clone)]
 pub struct ExecutionState {
@@ -125,26 +122,22 @@ fn reduce_completion(
     mut command: CompletionCommand,
 ) -> Result<ReducedTransition, CoreError> {
     let node_id = command.job.node.id.to_string();
-    let planner_options = command_planner_options(state, &command);
+    let planner_options = state.planner_options.clone();
     let function_resolver = Arc::clone(&planner_options.function_resolver);
-    let mut pure = apply_pure_transition(
-        &state.view,
-        CompletionOutcome {
-            node_id: node_id.clone(),
-            output: command.output.clone(),
-            error: command.error.clone(),
-            scheduling_batch_index: command.scheduling_batch_index,
-            matched_trigger_rule_index: command.matched_trigger_rule_index,
-            matched_trigger: command.matched_trigger.clone(),
-            finished_at: command.finished_at,
-            pause_requested: command.pause_requested,
-            terminate_requested: command.terminate_requested,
-            variables: command.variables.clone(),
-            skip_reason: command.skip_reason.clone(),
-        },
-        &state.compiled,
-        planner_options,
-    )?;
+    let mut pure = CompletionOutcome {
+        node_id: node_id.clone(),
+        output: command.output.clone(),
+        error: command.error.clone(),
+        scheduling_batch_index: command.scheduling_batch_index,
+        matched_trigger_rule_index: command.matched_trigger_rule_index,
+        matched_trigger: command.matched_trigger.clone(),
+        finished_at: command.finished_at,
+        pause_requested: command.pause_requested,
+        terminate_requested: command.terminate_requested,
+        variables: command.variables.clone(),
+        skip_reason: command.skip_reason.clone(),
+    }
+    .apply(&state.view, &state.compiled, planner_options)?;
     let function_results = merge_expression_function_results(
         command.expression_function_results.clone(),
         function_resolver.recorded_results(),
@@ -220,7 +213,7 @@ fn reduce_completion(
             ),
         );
     }
-    let after = persist_snapshot_and_timeline(PersistSnapshotInput {
+    let after = PersistSnapshotInput {
         current: &state.view,
         job: &command.job,
         kernel: &pure.kernel,
@@ -238,7 +231,8 @@ fn reduce_completion(
         failure: command.failure,
         finished_at: command.finished_at,
         history_warning,
-    });
+    }
+    .into_snapshot();
     let delta = TransitionDelta::from_transition(
         &state.view,
         &after,
@@ -303,9 +297,7 @@ fn projected_timeline_append_entries(
 }
 
 fn terminal_timeline_entries(current: &ExecutionView, pure: &PureTransition) -> usize {
-    if !pure.status.is_terminal()
-        || StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS)).active_count() > 0
-    {
+    if !pure.status.is_terminal() || current.state.subscriptions().active_count() > 0 {
         return 0;
     }
 
@@ -328,12 +320,12 @@ fn terminal_timeline_entries(current: &ExecutionView, pure: &PureTransition) -> 
         status = WorkflowStatus::Cancelled;
     }
     if let Some(response_node) = current.definition.response_node()
-        && pure.transition.statuses.get(&response_node) != Some(&NodeStatus::Succeeded)
+        && pure.kernel.planner().status(&response_node) != Some(NodeStatus::Succeeded)
     {
         status = WorkflowStatus::Failed;
     }
 
-    let has_real_work = pure.transition.statuses.values().any(|status| {
+    let has_real_work = pure.kernel.planner().node_statuses().any(|(_, status)| {
         matches!(
             status,
             NodeStatus::Succeeded | NodeStatus::Failed | NodeStatus::Compensated
@@ -378,16 +370,8 @@ fn project_timeline_entries(
     }
 }
 
-fn command_planner_options(state: &ExecutionState, command: &CompletionCommand) -> plan::Options {
-    let mut options = state.planner_options.clone();
-    options.variables = state.view.variables.clone();
-    options.config = state.view.config.as_ref().clone();
-    options.execution = state.view.metadata.clone();
-    options.weighted_choices = plan::weighted_choices_from_timeline(&state.view.timeline);
-    options.failure_route_choices = plan::failure_route_choices_from_timeline(&state.view.timeline);
-    let _ = command;
-    options
-}
+#[cfg(test)]
+mod snapshot_sync_tests;
 
 #[cfg(test)]
 mod tests {
@@ -396,7 +380,7 @@ mod tests {
     use crate::domain::extension::{Command, CommandMessage, WorkflowExtensionJournalPatch};
     use crate::domain::node::{ExtensionStatePatch, ExtensionStatePatches};
     use crate::domain::state::{
-        FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot, StateKeys, Timeline,
+        FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot, Timeline,
     };
 
     use crate::transition::{Arc, BTreeMap, ExecutionView, JsonMap, TransitionDelta};
@@ -411,7 +395,7 @@ mod tests {
     use crate::domain::workflow::WorkflowDocument;
     use crate::domain::workflow::{EventKind, NodeStatus, WorkflowStatus};
 
-    fn base_view() -> ExecutionView {
+    pub(super) fn base_view() -> ExecutionView {
         ExecutionView {
             schema_version: NORMALIZED_SCHEMA_VERSION,
             engine_semantics: ENGINE_SEMANTICS_VERSION,
@@ -435,8 +419,8 @@ mod tests {
             workflow_extension_state: BTreeMap::new(),
             workflow_extension_journal_changes: BTreeMap::new(),
             extension_versions: BTreeMap::new(),
-            variables: JsonMap::new(),
-            state: JsonMap::new(),
+            variables: JsonMap::new().into(),
+            state: JsonMap::new().into(),
             kv_state: BTreeMap::new(),
             status: WorkflowStatus::Running,
             revision: 0,
@@ -458,7 +442,7 @@ mod tests {
             timeline: Default::default(),
             timeline_boundary: None,
             incidents: Vec::new(),
-            nodes: BTreeMap::new(),
+            nodes: BTreeMap::new().into(),
             hook_results: Vec::new(),
             control: ExecutionControl::default(),
             pins: Default::default(),
@@ -505,10 +489,11 @@ mod tests {
                 ..ExtensionStatePatch::default()
             },
         )]);
-        StateKeys::apply_extension_state_patches(&mut after, &patches)
+        after
+            .apply_extension_state_patches(&patches)
             .expect("workflow journal append applies");
         after.revision += 1;
-        after.timeline.push(TimelineEntry::default());
+        after.timeline_mut().push(TimelineEntry::default());
 
         let delta = TransitionDelta::from_transition(
             &before,
@@ -546,7 +531,7 @@ mod tests {
                 kind: EventKind::NodeStarted,
                 node_id: format!("old-{index}"),
                 ..TimelineEntry::default()
-            }).collect::<Vec<_>>());
+            }).collect::<Vec<_>>()).into();
             long.revision = history as i64;
             let mut short_after = short.clone();
             let mut long_after = long.clone();
@@ -556,12 +541,12 @@ mod tests {
                 output: serde_json::Map::from_iter([("ok".into(), json!(true))]).into(),
                 ..NodeState::default()
             };
-            short_after.nodes.insert("next".into(), node.clone());
-            long_after.nodes.insert("next".into(), node);
+            short_after.nodes_mut().insert("next".into(), node.clone());
+            long_after.nodes_mut().insert("next".into(), node);
             short_after.revision += 1;
             long_after.revision += 1;
-            short_after.timeline.push(TimelineEntry { node_id: "next".into(), ..TimelineEntry::default() });
-            long_after.timeline.push(TimelineEntry { node_id: "next".into(), ..TimelineEntry::default() });
+            short_after.timeline_mut().push(TimelineEntry { node_id: "next".into(), ..TimelineEntry::default() });
+            long_after.timeline_mut().push(TimelineEntry { node_id: "next".into(), ..TimelineEntry::default() });
             let short_delta = TransitionDelta::from_transition(&short, &short_after, "short", short.execution.clone(), None, None, None).unwrap();
             let long_delta = TransitionDelta::from_transition(&long, &long_after, "long", long.execution.clone(), None, None, None).unwrap();
             prop_assert_eq!(short_delta.timeline_append.len(), 1);

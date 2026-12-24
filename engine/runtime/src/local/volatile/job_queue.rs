@@ -1,6 +1,7 @@
 use super::retained_payload::{JobPayloadBytes, RetainedPayloadBudget, job_payload_bytes};
 use super::*;
 use crate::contracts::telemetry::Metrics;
+use std::collections::BinaryHeap as CollectionsBinaryHeap;
 use std::ops::Bound::{Excluded, Unbounded};
 #[cfg(any(test, feature = "testing", feature = "memory-diagnostics"))]
 use std::time::Instant as StdInstant;
@@ -90,25 +91,54 @@ impl ExecutionJobs {
     }
 
     /// Returns up to `limit` sequences of deliverable jobs in arrival order.
-    fn due_sequences(&self, now: DateTime<Utc>, limit: usize) -> Vec<u64> {
-        let mut due_scheduled: Vec<u64> = self
-            .scheduled
-            .iter()
-            .take_while(|(due_at, _)| *due_at <= now)
-            .map(|(_, sequence)| *sequence)
-            .collect();
+    fn due_sequences(&self, now: DateTime<Utc>, limit: usize) -> (Vec<u64>, usize) {
+        let SmallestCandidates {
+            selected: due_scheduled,
+            examined: scheduled_examined,
+        } = SmallestCandidates::select(
+            self.scheduled
+                .iter()
+                .take_while(|(due_at, _)| *due_at <= now)
+                .map(|(_, sequence)| *sequence),
+            limit,
+        );
         if due_scheduled.is_empty() {
-            return self.immediate.iter().take(limit).copied().collect();
+            let immediate = self
+                .immediate
+                .iter()
+                .take(limit)
+                .copied()
+                .collect::<Vec<_>>();
+            let examined = immediate.len();
+            return (immediate, examined);
         }
-        due_scheduled.sort_unstable();
+        let immediate = self
+            .immediate
+            .iter()
+            .take(limit)
+            .copied()
+            .collect::<Vec<_>>();
         let mut merged = Vec::with_capacity(limit.min(self.jobs.len()));
-        let mut immediate = self.immediate.iter().copied().peekable();
-        let mut scheduled = due_scheduled.into_iter().peekable();
+        let mut immediate_index = 0;
+        let mut scheduled_index = 0;
         while merged.len() < limit {
-            let next = match (immediate.peek(), scheduled.peek()) {
-                (Some(ready), Some(timer)) if ready < timer => immediate.next(),
-                (Some(_), None) => immediate.next(),
-                (_, Some(_)) => scheduled.next(),
+            let next = match (
+                immediate.get(immediate_index),
+                due_scheduled.get(scheduled_index),
+            ) {
+                (Some(ready), Some(timer)) if ready < timer => {
+                    immediate_index += 1;
+                    Some(*ready)
+                }
+                (Some(_), None) => {
+                    let ready = immediate[immediate_index];
+                    immediate_index += 1;
+                    Some(ready)
+                }
+                (_, Some(timer)) => {
+                    scheduled_index += 1;
+                    Some(*timer)
+                }
                 (None, None) => None,
             };
             let Some(sequence) = next else {
@@ -116,7 +146,60 @@ impl ExecutionJobs {
             };
             merged.push(sequence);
         }
-        merged
+        (merged, scheduled_examined.saturating_add(immediate.len()))
+    }
+}
+
+/// From this batch size a full sort is about as fast as the bounded heap.
+const FULL_SORT_LIMIT: usize = 512;
+
+/// The smallest candidates in ascending order and the number of candidates read to find them.
+struct SmallestCandidates<T> {
+    selected: Vec<T>,
+    examined: usize,
+}
+
+impl<T: Ord> SmallestCandidates<T> {
+    fn select(candidates: impl Iterator<Item = T>, limit: usize) -> Self {
+        if limit == 0 {
+            return Self {
+                selected: Vec::new(),
+                examined: 0,
+            };
+        }
+        if limit >= FULL_SORT_LIMIT {
+            let mut selected = candidates.collect::<Vec<_>>();
+            let examined = selected.len();
+            selected.sort_unstable();
+            selected.truncate(limit);
+            return Self { selected, examined };
+        }
+        if limit == 1 {
+            let mut examined = 0usize;
+            let smallest = candidates
+                .inspect(|_| examined = examined.saturating_add(1))
+                .min();
+            return Self {
+                selected: smallest.into_iter().collect(),
+                examined,
+            };
+        }
+        let mut largest_first = CollectionsBinaryHeap::with_capacity(limit);
+        let mut examined = 0usize;
+        for candidate in candidates {
+            examined = examined.saturating_add(1);
+            if largest_first.len() < limit {
+                largest_first.push(candidate);
+            } else if let Some(mut largest) = largest_first.peek_mut()
+                && candidate < *largest
+            {
+                *largest = candidate;
+            }
+        }
+        Self {
+            selected: largest_first.into_sorted_vec(),
+            examined,
+        }
     }
 }
 
@@ -347,13 +430,23 @@ impl QueueState {
         }
 
         if selected.len() < limit {
-            let mut due_timers: Vec<ExecutionQueueKey> = self
-                .scheduled_executions
-                .iter()
-                .take_while(|(due_at, _)| *due_at <= now)
-                .map(|(_, queue_key)| queue_key.clone())
-                .collect();
-            due_timers.sort_unstable();
+            let remaining = limit.saturating_sub(selected.len());
+            let SmallestCandidates {
+                selected: due_timers,
+                examined: _due_keys_examined,
+            } = SmallestCandidates::select(
+                self.scheduled_executions
+                    .iter()
+                    .take_while(|(due_at, _)| *due_at <= now)
+                    .map(|(_, queue_key)| queue_key),
+                remaining,
+            );
+            // Taking jobs changes the index, so only the selected keys leave it as copies.
+            let due_timers = due_timers.into_iter().cloned().collect::<Vec<_>>();
+            #[cfg(any(test, feature = "testing", feature = "memory-diagnostics"))]
+            {
+                entries_examined = entries_examined.saturating_add(_due_keys_examined);
+            }
             let mut after_key = None;
             while selected.len() < limit {
                 let Some(queue_key) = self.next_due_execution(after_key.as_ref(), &due_timers)
@@ -362,7 +455,7 @@ impl QueueState {
                 };
                 after_key = Some(queue_key.clone());
                 let remaining = limit.saturating_sub(selected.len());
-                let Some(sequences) = self
+                let Some((sequences, _candidates_examined)) = self
                     .executions
                     .get(&queue_key)
                     .map(|queue| queue.due_sequences(now, remaining))
@@ -371,7 +464,7 @@ impl QueueState {
                 };
                 #[cfg(any(test, feature = "testing", feature = "memory-diagnostics"))]
                 {
-                    entries_examined = entries_examined.saturating_add(sequences.len());
+                    entries_examined = entries_examined.saturating_add(_candidates_examined);
                 }
                 for sequence in sequences {
                     if let Some(queued) = self.take_at(&queue_key, sequence) {
@@ -709,9 +802,9 @@ impl VolatileStartQueueReservation {
         mut self,
         context: &NodeContext,
         jobs: Vec<Job>,
-        payload_bytes: JobPayloadBytes,
+        payload_bytes: &JobPayloadBytes,
     ) {
-        self.commit_with_budget(context, jobs, &payload_bytes);
+        self.commit_with_budget(context, jobs, payload_bytes);
     }
 
     fn commit_with_budget(
@@ -1192,6 +1285,40 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[tokio::test]
+    async fn small_due_batches_scan_all_due_keys_with_bounded_selection_state() {
+        let base = Utc
+            .timestamp_opt(1_700_000_000, 0)
+            .single()
+            .expect("fixed probe time");
+        let now = base + ChronoDuration::seconds(10);
+        let due_at = now - ChronoDuration::milliseconds(500);
+        let queue = VolatileJobQueue::new_with_manual_time(128);
+        let mut context = NodeContext::new();
+        context.clock = Arc::new(VolatileClock::at(now));
+
+        for index in 0..128 {
+            queue
+                .push_at(test_job(&format!("due-small-{index}")), Some(due_at), 0)
+                .expect("due job fits");
+        }
+
+        let deliveries = queue
+            .receive_batch(&context, 1)
+            .await
+            .expect("receive due job");
+
+        assert_eq!(deliveries.len(), 1);
+        assert_eq!(
+            queue
+                .receive_diagnostics
+                .entries_examined
+                .load(Ordering::Relaxed),
+            129,
+            "the due key scan and selected queue scan are both counted"
+        );
     }
 
     #[tokio::test]

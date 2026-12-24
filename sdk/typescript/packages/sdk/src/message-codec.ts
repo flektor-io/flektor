@@ -4,12 +4,12 @@ import type { JsonValue } from '@flektor-io/types';
 import type { PromiseStatus } from './promise-messages.js';
 import type { QueryConsistency, UpdateState } from './messages.js';
 
-export class MessageCodec {
-  static encode(value: JsonValue): Uint8Array {
+export namespace MessageCodec {
+  export function encode(value: JsonValue): Uint8Array {
     return new TextEncoder().encode(JSON.stringify(value));
   }
 
-  static decode<T extends JsonValue>(value: string): T {
+  export function decode<T extends JsonValue>(value: string): T {
     try {
       return JSON.parse(
         new TextDecoder().decode(
@@ -26,20 +26,7 @@ export class MessageCodec {
     }
   }
 
-  static encodeBase64(value: JsonValue): string {
-    const bytes = this.encode(value);
-    let binary = '';
-    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-      const chunk = bytes.subarray(
-        offset,
-        Math.min(offset + 0x8000, bytes.length),
-      );
-      binary += String.fromCharCode(...chunk);
-    }
-    return btoa(binary);
-  }
-
-  static updateState(value: number | string): UpdateState {
+  export function updateState(value: number | string): UpdateState {
     const normalized =
       typeof value === 'number'
         ? ['unspecified', 'accepted', 'completed', 'failed', 'rejected'][value]
@@ -58,7 +45,7 @@ export class MessageCodec {
     );
   }
 
-  static queryConsistency(value: number | string): QueryConsistency {
+  export function queryConsistency(value: number | string): QueryConsistency {
     const normalized =
       typeof value === 'number'
         ? ['unspecified', 'snapshot_committed'][value]
@@ -71,7 +58,7 @@ export class MessageCodec {
     );
   }
 
-  static promiseStatus(value: number | string): PromiseStatus {
+  export function promiseStatus(value: number | string): PromiseStatus {
     const normalized =
       typeof value === 'number'
         ? [

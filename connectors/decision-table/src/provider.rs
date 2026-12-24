@@ -173,7 +173,7 @@ mod tests {
     }
 
     impl FixedResourceResolver {
-        fn with_asset(payload: Value, digest: String) -> Self {
+        fn with_asset(payload: &Value, digest: &str) -> Self {
             Self {
                 values: BTreeMap::from([(
                     "asset:rules:1".into(),
@@ -227,7 +227,7 @@ mod tests {
                 .map(|value| FixedResourceResolver {
                     values: BTreeMap::from([("asset:rules:1".into(), value)]),
                 })
-                .unwrap_or_else(|| FixedResourceResolver::with_asset(payload, digest));
+                .unwrap_or_else(|| FixedResourceResolver::with_asset(&payload, &digest));
             ConnectorServices {
                 resources: Arc::new(resolver),
                 ..Default::default()

@@ -18,23 +18,23 @@ use crate::code::runtime::{CodeContext, CodeError};
 use crate::code::{
     CodeCommand, CodeCommandBatch, CodeInvocationRequest, CodePayload, CodeProgress,
 };
-#[cfg(all(feature = "code", feature = "protocol"))]
-use crate::code_host;
-#[cfg(all(feature = "code", feature = "protocol"))]
-use crate::code_host::{CodeWorkerAdapter, CodeWorkerRegistry, CodeWorkflowDefinition};
-use crate::contracts::domain::context::ProductScope;
-use crate::contracts::domain::error::CoreError;
-use crate::contracts::domain::node::{NodeDefinition, Operation};
-use crate::contracts::domain::utils::Version;
-use crate::contracts::domain::workflow::{
+use crate::runtime::RemotePortBridgeConfig;
+#[cfg(feature = "protocol")]
+use crate::runtime::builder::RemoteAssetBridgeLifecycle;
+use crate::runtime::builder::RuntimeBuilder;
+use flektor_contracts::domain::context::ProductScope;
+use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::domain::node::{NodeDefinition, Operation};
+use flektor_contracts::domain::utils::Version;
+use flektor_contracts::domain::workflow::{
     DefinitionArtifact, DefinitionLifecycle, DefinitionProvenance, Workflow, WorkflowDocument,
     WorkflowProgram, WorkflowRegistration,
 };
 #[cfg(all(feature = "code", feature = "protocol"))]
-use crate::contracts::domain::{
+use flektor_contracts::domain::{
     context::ExecutionContext, context::NodeContext, workflow::WorkflowStatus,
 };
-use crate::contracts::port_bridge::{
+use flektor_contracts::port_bridge::{
     PORT_BRIDGE_CAPABILITY_ATOMIC_COMMIT_V1,
     PORT_BRIDGE_CAPABILITY_CONTROL_RECEIPT_ATOMIC_JOURNAL_V1,
     PORT_BRIDGE_CAPABILITY_CONTROL_RECEIPT_FENCING_V1,
@@ -47,25 +47,25 @@ use crate::contracts::port_bridge::{
     PortBridgeRequest, PortBridgeTransport,
 };
 #[cfg(feature = "protocol")]
-use crate::contracts::ports::ResourceLifecycle;
-use crate::contracts::ports::{AUDIT_APPEND_CAPABILITY, AUDIT_QUERY_CAPABILITY};
+use flektor_contracts::ports::ResourceLifecycle;
+use flektor_contracts::ports::{AUDIT_APPEND_CAPABILITY, AUDIT_QUERY_CAPABILITY};
 #[cfg(all(feature = "code", feature = "protocol"))]
-use crate::contracts::ports::{
+use flektor_contracts::ports::{
     ActivationIntent, ActivationOutcome, WorkerActivationPort, WorkerActivationResult,
 };
 #[cfg(all(feature = "code", feature = "protocol"))]
-use crate::core_runtime::internal::StartOptions;
-#[cfg(all(feature = "code", feature = "protocol"))]
-use crate::core_runtime::local::settle::Settle;
-#[cfg(all(feature = "code", feature = "protocol"))]
-use crate::engine_api::service::Command;
-use crate::runtime::RemotePortBridgeConfig;
-#[cfg(feature = "protocol")]
-use crate::runtime::builder::RemoteAssetBridgeLifecycle;
-use crate::runtime::builder::RuntimeBuilder;
+use flektor_core::engine_api::service::Command;
 use flektor_host::CapabilityBinding;
+#[cfg(all(feature = "code", feature = "protocol"))]
+use flektor_host::code::host;
+#[cfg(all(feature = "code", feature = "protocol"))]
+use flektor_host::code::host::{CodeWorkerAdapter, CodeWorkerRegistry, CodeWorkflowDefinition};
 use flektor_host::host::diagnostics::HostDiagnosticCode;
 use flektor_runtime::composition::internal::EngineRuntimeConfig;
+#[cfg(all(feature = "code", feature = "protocol"))]
+use flektor_runtime::internal::StartOptions;
+#[cfg(all(feature = "code", feature = "protocol"))]
+use flektor_runtime::local::settle::Settle;
 #[cfg(feature = "protocol")]
 use std::time::Duration;
 struct CapabilityProvider;
@@ -504,7 +504,7 @@ async fn external_code_state_batch_commits_through_the_common_scheduler() {
         .expect("register Code workflow");
     runtime
         .mount_workflow_extension(
-            code_host::workflow_extension(Arc::new(code_workers)).expect("Code extension"),
+            host::workflow_extension(Arc::new(code_workers)).expect("Code extension"),
         )
         .expect("mount Code extension");
     let registration =

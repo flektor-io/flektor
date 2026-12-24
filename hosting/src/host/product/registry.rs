@@ -131,7 +131,7 @@ pub(crate) fn registration_from_loaded_definition(
     scope: &ProductScope,
     workflow_id: &str,
     version: Version,
-    document: WorkflowDocument,
+    document: &WorkflowDocument,
 ) -> WorkflowRegistration {
     WorkflowRegistration {
         scope: scope.clone(),
@@ -140,7 +140,7 @@ pub(crate) fn registration_from_loaded_definition(
         version_tag: None,
         source_ref: None,
         artifact: DefinitionArtifact::from_workflow_document(
-            &document,
+            document,
             DefinitionProvenance::local(),
         ),
         lifecycle: DefinitionLifecycle::default(),

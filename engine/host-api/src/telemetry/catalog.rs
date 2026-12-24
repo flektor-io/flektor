@@ -2463,12 +2463,7 @@ mod tests {
     #[test]
     fn alert_rules_and_runbooks_only_cite_cataloged_metrics() {
         fn metric_references(document: &str) -> Vec<&str> {
-            let non_metric_resources = [
-                "flektor_blob_upload_outbox",
-                "flektor_blob_refs",
-                "flektor_execution_outbox_reconciliation_log",
-                "flektor_reconcile_execution_outbox",
-            ];
+            let non_metric_resources = ["flektor_blob_upload_outbox", "flektor_blob_refs"];
             document
                 .split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
                 .filter(|token| token.starts_with("flektor_"))

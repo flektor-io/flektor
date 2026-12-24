@@ -130,6 +130,22 @@ pub struct StreamRunState {
     pub error_code: Option<String>,
 }
 
+impl StreamRunState {
+    /// Whether this run still owns coordinator, window, and wake jobs of `node`.
+    ///
+    /// The parent node waits while its stream runs, so stores use this rule, and not the node
+    /// status, to decide whether one of those jobs can be claimed.
+    #[must_use]
+    pub fn accepts_jobs_of(&self, node: &str) -> bool {
+        self.parent_node == node
+            && !self.cancel_requested
+            && matches!(
+                self.phase,
+                StreamRunPhase::Active | StreamRunPhase::Draining | StreamRunPhase::Finishing
+            )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::durable::ExecutionControl;
@@ -209,5 +225,30 @@ mod tests {
         // Assert
         assert_eq!(decoded.attempts, 2);
         assert_eq!(decoded.destination_attempts, 0);
+    }
+
+    #[test]
+    fn only_a_live_run_accepts_jobs_of_its_parent_node() {
+        // Arrange
+        let active = StreamRunState {
+            parent_node: "stream".into(),
+            phase: StreamRunPhase::Active,
+            ..StreamRunState::default()
+        };
+        let cancelled = StreamRunState {
+            cancel_requested: true,
+            ..active.clone()
+        };
+        let completed = StreamRunState {
+            phase: StreamRunPhase::Completed,
+            ..active.clone()
+        };
+
+        // Act
+        let accepted = [&active, &cancelled, &completed].map(|run| run.accepts_jobs_of("stream"));
+
+        // Assert
+        assert_eq!(accepted, [true, false, false]);
+        assert!(!active.accepts_jobs_of("another"));
     }
 }

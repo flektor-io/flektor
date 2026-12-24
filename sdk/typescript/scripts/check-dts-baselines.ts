@@ -24,11 +24,25 @@ for (const entry of entries) {
   const expected = readFileSync(baseline, 'utf8');
   if (actual !== expected)
     throw new Error(
-      `Declaration baseline mismatch for ${entry}; run update-dts-baselines.ts after review`,
+      `Declaration baseline mismatch for ${entry}; run update-dts-baselines.ts after review\n${firstDifference(expected, actual)}`,
     );
 }
 
 process.stdout.write('TypeScript declaration baselines match\n');
+
+function firstDifference(expected: string, actual: string): string {
+  const expectedLines = expected.split('\n');
+  const actualLines = actual.split('\n');
+  const index = expectedLines.findIndex(
+    (line, position) => line !== actualLines[position],
+  );
+  const position = index === -1 ? expectedLines.length : index;
+  return [
+    `first difference at line ${position + 1}`,
+    `- ${expectedLines[position] ?? '<end of file>'}`,
+    `+ ${actualLines[position] ?? '<end of file>'}`,
+  ].join('\n');
+}
 
 function normalize(value: string): string {
   return value

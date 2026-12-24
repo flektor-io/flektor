@@ -11,7 +11,7 @@ use crate::domain::node::{
 };
 use crate::domain::runtime::SecretMode;
 use crate::domain::state::NodeCacheRecord;
-use crate::domain::state::SagaOp;
+use crate::domain::state::{SagaOp, TimelineEntry};
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::graph::ReadinessGraph;
 use crate::domain::workflow::{
@@ -19,10 +19,12 @@ use crate::domain::workflow::{
 };
 use crate::expressions::{
     Env, ExprError, ExprPlan, ExpressionDependency, ExpressionDependencyKind, FunctionResolver,
-    ReferenceSet,
+    ReferenceSet, SharedObject,
 };
 use crate::plan::compiler::WorkflowCompiler;
+use crate::plan::node_outputs::NodeOutputs;
 use crate::plan::plan_state::{PlanState, PlannerIndex};
+use crate::plan::timeline_facts::TimelineFacts;
 use crate::plan::types::{
     CompiledWorkflow, Node, Options, PlanGraph, PlannerResolutionError, ScheduledNode,
 };
@@ -114,21 +116,40 @@ impl Planner {
         options: Options,
     ) -> Result<Self, CoreError> {
         let compiled = WorkflowCompiler::global().get_or_compile(document)?;
-        Self::from_compiled(compiled, event, context, options)
+        Self::from_compiled(&compiled, Arc::new(event), Arc::new(context), options)
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn new_with_compiled(
         compiled: Arc<CompiledWorkflow>,
         event: JsonMap,
         context: JsonMap,
         options: Options,
     ) -> Result<Self, CoreError> {
-        Self::from_compiled(compiled, event, context, options)
+        Self::from_compiled(&compiled, Arc::new(event), Arc::new(context), options)
+    }
+
+    /// Builds the planner of an execution that already has history. The recorded choices, timeouts,
+    /// and errors come from one pass over `timeline` and replace those of `options`.
+    #[doc(hidden)]
+    pub fn resume_from_timeline(
+        compiled: &Arc<CompiledWorkflow>,
+        event: Arc<JsonMap>,
+        context: Arc<JsonMap>,
+        mut options: Options,
+        timeline: &[TimelineEntry],
+    ) -> Result<Self, CoreError> {
+        let errors = TimelineFacts::from_timeline(timeline).restore_into(&mut options);
+        let mut planner = Self::from_compiled(compiled, event, context, options)?;
+        planner.state.errors = errors;
+        Ok(planner)
     }
 
     pub fn set_execution_context(&mut self, execution: ExecutionContext) {
-        self.state.execution = execution.clone();
-        self.state.options.execution = execution;
+        self.state.execution = execution;
     }
 
     /// Makes one completed node's journaled cache metadata available to later expressions.
@@ -147,14 +168,13 @@ impl Planner {
             .execution
             .metadata
             .insert(NODE_CACHE_METADATA_KEY.into(), Value::Object(cache));
-        self.state.options.execution = self.state.execution.clone();
     }
 
     fn from_compiled(
-        compiled: Arc<CompiledWorkflow>,
-        event: JsonMap,
-        context: JsonMap,
-        options: Options,
+        compiled: &Arc<CompiledWorkflow>,
+        event: Arc<JsonMap>,
+        context: Arc<JsonMap>,
+        mut options: Options,
     ) -> Result<Self, CoreError> {
         let graph = compiled.graph();
         let node_count = graph.nodes.len();
@@ -166,16 +186,18 @@ impl Planner {
                 strict_null_comparisons: compiled_document.workflow.null_comparison_mode
                     == Some(NullComparisonMode::Strict),
                 statuses: vec![NodeStatus::Pending; node_count],
-                outputs: HashMap::new(),
+                changed_statuses: BTreeSet::new(),
+                outputs: NodeOutputs::default(),
                 errors: HashMap::new(),
-                event: Value::Object(event),
-                context: Value::Object(context),
-                variables: options.variables.clone(),
-                config: options.config.clone(),
+                event: SharedObject::new(event),
+                context: SharedObject::new(context),
+                variables: take(&mut options.variables),
+                config: take(&mut options.config),
                 consts: compiled_document.resolved_consts().shared_map(),
                 skip_reasons: HashMap::new(),
                 skipped_events: Vec::new(),
-                execution: options.execution.clone(),
+                unevaluable_nodes: Vec::new(),
+                execution: take(&mut options.execution),
                 started: false,
                 completed_order: Vec::new(),
                 saga_ops: SmallVec::new(),
@@ -457,13 +479,11 @@ impl Planner {
         function_resolver: &dyn FunctionResolver,
     ) -> Result<JsonMap, PlannerResolutionError> {
         let (output_references, error_references) = self.dependency_names(spec);
-        self.observe_referenced_values(&output_references, &self.state.outputs);
+        let _ = self.observe_referenced_outputs(&output_references);
         let errors = self.referenced_values(&error_references, &self.state.errors);
 
         let environment = Env {
-            event: &self.state.event,
-            context: &self.state.context,
-            outputs: &self.state.outputs,
+            outputs: self.state.outputs.values(),
             errors: &errors,
             statuses: self,
             secrets: SecretMode::Deny,
@@ -478,6 +498,7 @@ impl Planner {
             strict_null_comparisons: self.state.strict_null_comparisons,
             function_declarations: &self.document.document().functions,
             function_resolver,
+            ..Env::empty()
         };
 
         let preserved_match = (spec.operation == Operation::WaitEvent)
@@ -649,8 +670,8 @@ impl Planner {
 
         Arc::new(ExecutionSnapshot {
             strict_null_comparisons: self.state.strict_null_comparisons,
-            event: self.state.event.as_object().cloned().unwrap_or_default(),
-            context: self.state.context.as_object().cloned().unwrap_or_default(),
+            event: self.state.event.share(),
+            context: self.state.context.share(),
             config: self.state.config.clone(),
             consts: self.state.consts.as_ref().clone(),
             node_cache: node_cache_metadata(&self.state.execution),
@@ -665,17 +686,20 @@ impl Planner {
         let (references, _) = self.dependency_names(spec);
         Arc::new(ExecutionSnapshot {
             strict_null_comparisons: self.state.strict_null_comparisons,
-            event: self.state.event.as_object().cloned().unwrap_or_default(),
-            context: self.state.context.as_object().cloned().unwrap_or_default(),
+            event: self.state.event.share(),
+            context: self.state.context.share(),
             config: self.state.config.clone(),
             consts: self.state.consts.as_ref().clone(),
             node_cache: node_cache_metadata(&self.state.execution),
             variables: self.state.variables.clone(),
             extensions_state: self.state.options.extensions_state.clone(),
             node_outputs: self
-                .referenced_values(&references, &self.state.outputs)
-                .into_iter()
-                .filter_map(|(name, value)| value.as_object().cloned().map(|object| (name, object)))
+                .observe_referenced_outputs(&references)
+                .filter_map(|(name, value)| {
+                    value
+                        .as_object()
+                        .map(|object| (name.clone(), object.clone()))
+                })
                 .collect(),
             node_statuses: self
                 .graph
@@ -772,18 +796,24 @@ impl Planner {
         hydrated
     }
 
-    fn observe_referenced_values(
-        &self,
-        references: &BTreeSet<String>,
-        values: &HashMap<String, Value>,
-    ) {
-        let mut count = 0;
-        let mut entries = 0;
-        for value in references.iter().filter_map(|name| values.get(name)) {
-            count += 1;
-            entries += value.as_object().map_or(1, serde_json::Map::len);
-        }
+    /// Records and returns the referenced outputs that exist.
+    fn observe_referenced_outputs<'a>(
+        &'a self,
+        references: &'a BTreeSet<String>,
+    ) -> impl Iterator<Item = (&'a String, &'a Value)> {
+        let outputs = references
+            .iter()
+            .filter_map(|name| self.state.outputs.get(name).map(|value| (name, value)));
+        let (count, entries) = outputs
+            .clone()
+            .fold((0, 0), |(count, entries), (_, value)| {
+                (
+                    count + 1,
+                    entries + value.as_object().map_or(1, serde_json::Map::len),
+                )
+            });
         Metrics::outputs_hydrated(count, entries);
+        outputs
     }
 
     fn dependency_names(&self, spec: &NodeDefinition) -> (BTreeSet<String>, BTreeSet<String>) {
@@ -836,7 +866,7 @@ mod tests {
 
     #[test]
     fn registered_strict_null_mode_reaches_workflow_expression_evaluation() {
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "workflow": {
                 "entry": ["start"],
                 "null_comparison_mode": "strict"
@@ -862,7 +892,7 @@ mod tests {
 
     #[test]
     fn workflow_declared_expression_functions_resolve_in_planner_inputs() {
-        let document = ir(json!({
+        let document = ir(&json!({
             "workflow": {"entry": ["start"]},
             "functions": [{"name": "app.double", "version": "1", "args": 1}],
             "nodes": [{
@@ -913,7 +943,7 @@ mod tests {
     #[test]
     fn resolve_input_carries_the_event_context_and_upstream_outputs() {
         // Arrange
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -972,7 +1002,7 @@ mod tests {
     #[test]
     fn workflow_call_output_map_stays_authored_until_the_child_returns() {
         // Arrange
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "nodes": [{
                 "id": "call",
                 "operation": "workflow_call",
@@ -1003,9 +1033,33 @@ mod tests {
     }
 
     #[test]
+    fn execution_snapshots_share_the_event_and_the_context_with_the_planner() {
+        // Arrange
+        let definition = ir(&json!({
+            "event_schema": {"type": "object"},
+            "nodes": [{"id": "start", "operation": "mapping", "input": {}}],
+            "edges": [],
+            "workflow": {"entry": ["start"]}
+        }));
+        let definition = ValidatedDocument::try_from(definition).expect("document");
+        let event = json!({"order": 1}).as_object().unwrap().clone();
+        let context = json!({"tenant": "a"}).as_object().unwrap().clone();
+        let planner = Planner::new(&definition, event.clone(), context.clone()).expect("planner");
+
+        // Act
+        let first = planner.execution_snapshot_for(&definition.nodes[0]);
+        let second = planner.execution_snapshot();
+
+        // Assert
+        assert_eq!((&*first.event, &*first.context), (&event, &context));
+        assert!(Arc::ptr_eq(&first.event, &second.event));
+        assert!(Arc::ptr_eq(&first.context, &second.context));
+    }
+
+    #[test]
     fn execution_snapshot_for_node_only_hydrates_referenced_outputs() {
         // Arrange
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "event_schema": {
                 "type": "object"
             },

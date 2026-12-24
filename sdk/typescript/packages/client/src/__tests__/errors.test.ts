@@ -83,6 +83,23 @@ describe('Connect error projection', () => {
     expect(error.cause).toBe(cause);
   });
 
+  it('names a rejected credential without exposing the remote message', () => {
+    // Arrange
+    const cause = new ConnectError(
+      'authorization=fixture-secret',
+      Code.Unauthenticated,
+    );
+
+    // Act
+    const error = connectError(cause);
+
+    // Assert
+    expect(error.code).toBe(String(Code.Unauthenticated));
+    expect(error.message).toBe(
+      'the server rejected the credentials of this connection',
+    );
+  });
+
   it('exposes the typed worker negotiation reason from the connection error', () => {
     // Arrange
     const expected = 'sha256:current';

@@ -5,13 +5,12 @@ use crate::domain::error::{ErrorPhase, FlektorError};
 use crate::domain::state::ErrorEvent;
 use crate::domain::state::{JobNodeRef, STATE_LIFECYCLE_TERMINAL_STATUS, SagaOp, StreamRunPhase};
 use crate::engine::control::prepare_cancelled_try_job;
-use crate::engine::core::{append_node_starts, apply_node_statuses, next_batch_index};
+use crate::engine::core::{RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::lifecycle::start::put_control_lifecycle_keys;
 use crate::engine::{
     CoreError, Engine, EventKind, ExecutionRef, ExecutionView, Job, JobKind, JsonMap, JsonOps,
-    NORMALIZED_SCHEMA_VERSION, NodeContext, STATE_CLAIMS, STATE_SAGA, STATE_SUBSCRIPTIONS,
-    StateKeys, TimelineEntry, TxnMutation, TxnOutcome, Value, WakePayload, WorkflowStatus,
-    WriteMode, put_subscriptions,
+    NORMALIZED_SCHEMA_VERSION, NodeContext, STATE_CLAIMS, STATE_SAGA, StateMapExt, TimelineEntry,
+    TxnMutation, TxnOutcome, Value, WakePayload, WorkflowStatus, WriteMode, put_subscriptions,
 };
 use crate::kernel::saga;
 use std::slice::from_ref as SliceFromRef;
@@ -54,13 +53,11 @@ impl Engine {
                             value: (Vec::<Value>::new(), Vec::<String>::new()),
                         });
                     }
-                    let current = self.materialize_view_outputs(context, &current).await?;
+                    let current = self
+                        .materialize_owned_view_outputs(context, current)
+                        .await?;
                     let mut planner = self.new_planner_for_view(&current)?;
-                    planner.restore_with_variables(
-                        &StateKeys::status_map(&current.nodes),
-                        current.node_outputs(),
-                        current.variables.clone(),
-                    );
+                    planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
                     planner.force_terminate();
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
@@ -68,7 +65,7 @@ impl Engine {
                             field: "now".into(),
                         }
                     })?;
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     let waits: Vec<Value> = subs
                         .cancel_all()
                         .into_iter()
@@ -95,7 +92,7 @@ impl Engine {
                     put_subscriptions(&mut next.state, &subs);
                     next.pending_invocations.clear();
                     next.control.cancellation_requested = status == WorkflowStatus::Cancelled;
-                    next.control.cancellation_reason = reason.clone();
+                    next.control.cancellation_reason.clone_from(&reason);
                     next.revision = current.revision + 1;
                     let mut jobs = Vec::new();
                     let mut try_cleanup_started = false;
@@ -123,7 +120,7 @@ impl Engine {
                         }
                     }
                     let mut compensation_started = false;
-                    let mut saga_stack = StateKeys::saga_stack(current.state.get(STATE_SAGA));
+                    let mut saga_stack = current.state.saga_stack();
                     if status == WorkflowStatus::Cancelled
                         && let Some(node) = saga_stack.next_pending().map(|step| step.node.clone())
                         && let Some(scheduled) = planner.schedule_compensation(&node)
@@ -150,9 +147,9 @@ impl Engine {
                         for (name, invocation_id) in ready_pending {
                             next.pending_invocations.insert(name, invocation_id);
                         }
-                        let (statuses, _) = planner.snapshot();
-                        next.state = StateKeys::state_map_preserving(&current.state, &statuses);
-                        apply_node_statuses(&mut next, &statuses);
+                        let statuses = planner.statuses();
+                        next.state = current.state.with_statuses(&statuses).into();
+                        next.apply_node_statuses(&statuses);
                         next.state.insert(
                             STATE_SAGA.into(),
                             serde_json::to_value(&saga_stack).unwrap_or(Value::Array(Vec::new())),
@@ -161,25 +158,24 @@ impl Engine {
                         next.status = WorkflowStatus::Compensating;
                         next.finished_at = None;
                         next.termination_error = None;
-                        next.timeline.push(TimelineEntry {
+                        next.timeline_mut().push(TimelineEntry {
                             kind: EventKind::NodeCompensating,
                             node_id: node,
                             at: now,
                             ..TimelineEntry::default()
                         });
-                        append_node_starts(
-                            &mut next.timeline,
+                        next.timeline_mut().append_node_starts(
                             SliceFromRef(&scheduled),
                             now,
-                            next_batch_index(&current.timeline),
+                            current.timeline.next_scheduling_batch_index(),
                         );
                         jobs.append(&mut compensation_jobs);
                         compensation_started = true;
                     }
                     if !compensation_started && !try_cleanup_started {
-                        let (statuses, _) = planner.snapshot();
-                        next.state = StateKeys::state_map_preserving(&current.state, &statuses);
-                        apply_node_statuses(&mut next, &statuses);
+                        let statuses = planner.statuses();
+                        next.state = current.state.with_statuses(&statuses).into();
+                        next.apply_node_statuses(&statuses);
                         next.state.insert(
                             STATE_SAGA.into(),
                             serde_json::to_value(&saga_stack).unwrap_or(Value::Array(Vec::new())),
@@ -187,9 +183,9 @@ impl Engine {
                         jobs =
                             self.apply_control_terminal(&current, &mut next, status, &reason, now)?;
                     } else if try_cleanup_started && !compensation_started {
-                        let (statuses, _) = planner.snapshot();
-                        next.state = StateKeys::state_map_preserving(&current.state, &statuses);
-                        apply_node_statuses(&mut next, &statuses);
+                        let statuses = planner.statuses();
+                        next.state = current.state.with_statuses(&statuses).into();
+                        next.apply_node_statuses(&statuses);
                         put_control_lifecycle_keys(&mut next.state, status, &reason);
                         next.status = WorkflowStatus::Compensating;
                         next.finished_at = None;
@@ -324,7 +320,7 @@ impl Engine {
                     }
                     let mut next = current.clone();
                     next.control.pause_requested = true;
-                    next.control.pause_reason = reason.clone();
+                    next.control.pause_reason.clone_from(&reason);
                     for stream_run in next.control.stream_runs.values_mut() {
                         if matches!(
                             stream_run.phase,
@@ -347,7 +343,7 @@ impl Engine {
                             field: "now".into(),
                         }
                     })?;
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::WorkflowPaused,
                         at: now,
                         error_message: reason,
@@ -458,13 +454,11 @@ impl Engine {
                         reason: "debug breakpoints require resume_from_breakpoint".into(),
                     });
                 }
-                let current = self.materialize_view_outputs(context, &current).await?;
+                let current = self
+                    .materialize_owned_view_outputs(context, current)
+                    .await?;
                 let mut planner = self.new_planner_for_view(&current)?;
-                planner.restore_with_variables(
-                    &StateKeys::status_map(&current.nodes),
-                    current.node_outputs(),
-                    current.variables.clone(),
-                );
+                planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
                 let ready = planner.plan_pending();
                 let (mut jobs, ready_pending) = self.jobs_for(
                     execution,
@@ -474,12 +468,12 @@ impl Engine {
                     &current.metadata.namespace,
                     &current.metadata.environment,
                 )?;
-                let (statuses, _) = planner.snapshot();
+                let statuses = planner.statuses();
                 let mut pending = current.pending_invocations.clone();
                 for (name, invocation_id) in &ready_pending {
                     pending.insert(name.clone(), invocation_id.clone());
                 }
-                let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                let mut subs = current.state.subscriptions();
                 let now =
                     current
                         .metadata
@@ -527,7 +521,7 @@ impl Engine {
                             payload: WakePayload {
                                 event_name: None,
                                 correlation_digest: None,
-                                event: wake.payload.clone(),
+                                event: wake.payload,
                                 promise_value: None,
                                 promise_error: None,
                                 ..WakePayload::default()
@@ -537,20 +531,19 @@ impl Engine {
                     subs.enqueue(&node_id);
                 }
                 let mut next = current.clone();
-                append_node_starts(
-                    &mut next.timeline,
+                next.timeline_mut().append_node_starts(
                     &ready,
                     now,
-                    next_batch_index(&current.timeline),
+                    current.timeline.next_scheduling_batch_index(),
                 );
-                next.state = StateKeys::state_map_preserving(&current.state, &statuses);
-                apply_node_statuses(&mut next, &statuses);
+                next.state = current.state.with_statuses(&statuses).into();
+                next.apply_node_statuses(&statuses);
                 put_subscriptions(&mut next.state, &subs);
                 next.control.pause_requested = false;
                 next.control.pause_reason.clear();
                 jobs.extend(self.resume_stream_jobs(&mut next, now)?);
                 next.status = planner.workflow_status_public();
-                next.timeline.push(TimelineEntry {
+                next.timeline_mut().push(TimelineEntry {
                     kind: EventKind::WorkflowResumed,
                     at: now,
                     ..TimelineEntry::default()

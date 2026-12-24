@@ -29,6 +29,82 @@ struct IsoDuration {
     elapsed_nanos: i64,
 }
 
+struct OperatorArgs<'a> {
+    fields: &'a Map<String, Value>,
+    id: OperatorId,
+}
+
+impl<'a> OperatorArgs<'a> {
+    fn from_raw(raw: &'a Value, id: OperatorId) -> Result<Self, ExprError> {
+        Ok(Self {
+            fields: raw
+                .as_object()
+                .ok_or_else(|| invalid(id, "<object>", "must be an object"))?,
+            id,
+        })
+    }
+
+    fn required(&self, field: &'static str) -> Result<&'a Value, ExprError> {
+        self.fields
+            .get(field)
+            .ok_or_else(|| self.invalid(field, "is required"))
+    }
+
+    fn text(&self, field: &'static str) -> Result<&'a str, ExprError> {
+        self.required(field)?
+            .as_str()
+            .ok_or_else(|| self.invalid(field, "must be a string"))
+    }
+
+    fn optional_text(&self, field: &'static str) -> Result<Option<&'a str>, ExprError> {
+        self.fields
+            .get(field)
+            .map(|value| {
+                value
+                    .as_str()
+                    .ok_or_else(|| self.invalid(field, "must be a string"))
+            })
+            .transpose()
+    }
+
+    fn integer(&self, field: &'static str) -> Result<i64, ExprError> {
+        self.required(field)?
+            .as_i64()
+            .ok_or_else(|| self.invalid(field, "must be a 64-bit integer"))
+    }
+
+    fn zone(&self) -> Result<Tz, ExprError> {
+        match self.optional_text("zone")? {
+            Some(value) => parse_zone(value)
+                .map_err(|_| self.invalid("zone", "must name a known IANA time zone")),
+            None => Ok(Tz::UTC),
+        }
+    }
+
+    fn invalid(&self, field: &'static str, issue: &'static str) -> ExprError {
+        invalid(self.id, field, issue)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct CalendarYear(i32);
+
+impl CalendarYear {
+    fn is_leap(self) -> bool {
+        self.0 % 4 == 0 && (self.0 % 100 != 0 || self.0 % 400 == 0)
+    }
+
+    fn days_in_month(self, month: u32) -> u32 {
+        match month {
+            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+            4 | 6 | 9 | 11 => 30,
+            2 if self.is_leap() => 29,
+            2 => 28,
+            _ => 0,
+        }
+    }
+}
+
 pub(super) fn handles(id: OperatorId) -> bool {
     matches!(
         id,
@@ -77,80 +153,79 @@ pub(super) fn evaluate_resolved(
     budget: &mut EvaluationBudget,
 ) -> Result<Value, ExprError> {
     budget.charge_steps(1)?;
-    let fields = object_fields(raw, id)?;
+    let args = OperatorArgs::from_raw(raw, id)?;
     match id {
-        OperatorId::AddBusinessDays => add_business_days(fields, id, budget),
+        OperatorId::AddBusinessDays => add_business_days(&args, budget),
         OperatorId::DateAddDays => {
-            let date = parse_date(required(fields, id, "value")?, id)?;
-            let days = integer_field(fields, id, "days")?;
+            let date = parse_date(args.required("value")?, id)?;
+            let days = args.integer("days")?;
             let result = shift_days(date, days)
-                .ok_or_else(|| invalid(id, "value", "calendar arithmetic overflow"))?;
+                .ok_or_else(|| args.invalid("value", "calendar arithmetic overflow"))?;
             Ok(tagged_date(result))
         }
         OperatorId::DateAddMonths => {
-            let date = parse_date(required(fields, id, "value")?, id)?;
-            let months = integer_field(fields, id, "months")?;
+            let date = parse_date(args.required("value")?, id)?;
+            let months = args.integer("months")?;
             Ok(Value::String(format_date(add_months(date, months, id)?)?))
         }
         OperatorId::DateAddYears => {
-            let date = parse_date(required(fields, id, "value")?, id)?;
-            let years = integer_field(fields, id, "years")?;
+            let date = parse_date(args.required("value")?, id)?;
+            let years = args.integer("years")?;
             let months = years
                 .checked_mul(12)
-                .ok_or_else(|| invalid(id, "years", "is outside the supported range"))?;
+                .ok_or_else(|| args.invalid("years", "is outside the supported range"))?;
             Ok(Value::String(format_date(add_months(date, months, id)?)?))
         }
         OperatorId::DateCompare => {
-            let left = parse_date(required(fields, id, "left")?, id)?;
-            let right = parse_date(required(fields, id, "right")?, id)?;
+            let left = parse_date(args.required("left")?, id)?;
+            let right = parse_date(args.required("right")?, id)?;
             Ok(Value::Number(Number::from(ordering_number(
                 left.cmp(&right),
             ))))
         }
-        OperatorId::DateDiff => date_diff(fields, id),
+        OperatorId::DateDiff => date_diff(&args),
         OperatorId::DateFormat => {
-            let date = parse_date(required(fields, id, "value")?, id)?;
-            let format = text(fields, id, "format")?;
+            let date = parse_date(args.required("value")?, id)?;
+            let format = args.text("format")?;
             let formatted = match format {
                 "YYYY-MM-DD" => date.format("%Y-%m-%d").to_string(),
                 "DD/MM/YYYY" => date.format("%d/%m/%Y").to_string(),
                 "YYYYMMDD" => date.format("%Y%m%d").to_string(),
-                _ => return Err(invalid(id, "format", "is not a supported date format")),
+                _ => return Err(args.invalid("format", "is not a supported date format")),
             };
             Ok(output_text(formatted))
         }
         OperatorId::DateParse => {
-            let value = text(fields, id, "value")?;
-            let format = text(fields, id, "format")?;
+            let value = args.text("value")?;
+            let format = args.text("format")?;
             Ok(tagged_date(parse_date_text(value, format)?))
         }
         OperatorId::DayOfWeek => {
-            let date = parse_date(required(fields, id, "value")?, id)?;
+            let date = parse_date(args.required("value")?, id)?;
             Ok(Value::Number(Number::from(
                 date.weekday().number_from_monday(),
             )))
         }
         OperatorId::DaysInMonth => {
-            let date = parse_date(required(fields, id, "value")?, id)?;
-            Ok(Value::Number(Number::from(days_in_month(
-                date.year(),
-                date.month(),
-            ))))
+            let date = parse_date(args.required("value")?, id)?;
+            Ok(Value::Number(Number::from(
+                CalendarYear(date.year()).days_in_month(date.month()),
+            )))
         }
         OperatorId::EndOfMonth => {
-            let date = parse_date(required(fields, id, "value")?, id)?;
+            let date = parse_date(args.required("value")?, id)?;
             let last = date
-                .with_day(days_in_month(date.year(), date.month()))
-                .ok_or_else(|| invalid(id, "value", "is outside the supported date range"))?;
+                .with_day(CalendarYear(date.year()).days_in_month(date.month()))
+                .ok_or_else(|| args.invalid("value", "is outside the supported date range"))?;
             Ok(Value::String(format_date(last)?))
         }
-        OperatorId::EpochToTime => epoch_to_time(fields, id),
+        OperatorId::EpochToTime => epoch_to_time(&args),
         OperatorId::IsLeapYear => {
-            let date = parse_date(required(fields, id, "value")?, id)?;
-            Ok(Value::Bool(is_leap_year(date.year())))
+            let date = parse_date(args.required("value")?, id)?;
+            Ok(Value::Bool(CalendarYear(date.year()).is_leap()))
         }
         OperatorId::IsoWeek => {
-            let date = parse_date(required(fields, id, "value")?, id)?;
+            let date = parse_date(args.required("value")?, id)?;
             let week = date.iso_week();
             let mut result = Map::new();
             result.insert("weekYear".into(), Value::Number(Number::from(week.year())));
@@ -158,21 +233,21 @@ pub(super) fn evaluate_resolved(
             Ok(Value::Object(result))
         }
         OperatorId::StartOfMonth => {
-            let date = parse_date(required(fields, id, "value")?, id)?;
+            let date = parse_date(args.required("value")?, id)?;
             let first = date
                 .with_day(1)
-                .ok_or_else(|| invalid(id, "value", "is outside the supported date range"))?;
+                .ok_or_else(|| args.invalid("value", "is outside the supported date range"))?;
             Ok(Value::String(format_date(first)?))
         }
-        OperatorId::TimeAdd => time_add(fields, id),
-        OperatorId::TimeBetween => time_between(fields, id),
-        OperatorId::TimeCompare => time_compare(fields, id),
-        OperatorId::TimeDiff => time_diff(fields, id),
-        OperatorId::TimeFormat => time_format(fields, id),
-        OperatorId::TimeParse => time_parse(fields, id),
-        OperatorId::TimeToEpoch => time_to_epoch(fields, id),
-        OperatorId::TimeTruncate => time_truncate(fields, id),
-        OperatorId::ToZone => to_zone(fields, id),
+        OperatorId::TimeAdd => time_add(&args),
+        OperatorId::TimeBetween => time_between(&args),
+        OperatorId::TimeCompare => time_compare(&args),
+        OperatorId::TimeDiff => time_diff(&args),
+        OperatorId::TimeFormat => time_format(&args),
+        OperatorId::TimeParse => time_parse(&args),
+        OperatorId::TimeToEpoch => time_to_epoch(&args),
+        OperatorId::TimeTruncate => time_truncate(&args),
+        OperatorId::ToZone => to_zone(&args),
         _ => Err(ExprError::UnknownOperator {
             operator: id.name().into(),
         }),
@@ -261,56 +336,6 @@ pub(super) fn parse_date_text(value: &str, format: &str) -> Result<NaiveDate, Ex
     Ok(date)
 }
 
-fn object_fields(raw: &Value, id: OperatorId) -> Result<&Map<String, Value>, ExprError> {
-    raw.as_object()
-        .ok_or_else(|| invalid(id, "<object>", "must be an object"))
-}
-
-fn required<'a>(
-    fields: &'a Map<String, Value>,
-    id: OperatorId,
-    field: &'static str,
-) -> Result<&'a Value, ExprError> {
-    fields
-        .get(field)
-        .ok_or_else(|| invalid(id, field, "is required"))
-}
-
-fn text<'a>(
-    fields: &'a Map<String, Value>,
-    id: OperatorId,
-    field: &'static str,
-) -> Result<&'a str, ExprError> {
-    required(fields, id, field)?
-        .as_str()
-        .ok_or_else(|| invalid(id, field, "must be a string"))
-}
-
-fn optional_text<'a>(
-    fields: &'a Map<String, Value>,
-    id: OperatorId,
-    field: &'static str,
-) -> Result<Option<&'a str>, ExprError> {
-    fields
-        .get(field)
-        .map(|value| {
-            value
-                .as_str()
-                .ok_or_else(|| invalid(id, field, "must be a string"))
-        })
-        .transpose()
-}
-
-fn integer_field(
-    fields: &Map<String, Value>,
-    id: OperatorId,
-    field: &'static str,
-) -> Result<i64, ExprError> {
-    required(fields, id, field)?
-        .as_i64()
-        .ok_or_else(|| invalid(id, field, "must be a 64-bit integer"))
-}
-
 fn invalid(id: OperatorId, field: &'static str, issue: &'static str) -> ExprError {
     ExprError::OperatorField {
         operator: id.name(),
@@ -361,15 +386,17 @@ fn add_months(date: NaiveDate, months: i64, id: OperatorId) -> Result<NaiveDate,
     if !(i64::from(MIN_SUPPORTED_YEAR)..=i64::from(MAX_SUPPORTED_YEAR)).contains(&year) {
         return Err(invalid(id, "value", "calendar arithmetic overflow"));
     }
-    let day = date.day().min(days_in_month(year as i32, month));
+    let day = date
+        .day()
+        .min(CalendarYear(year as i32).days_in_month(month));
     NaiveDate::from_ymd_opt(year as i32, month, day)
         .ok_or_else(|| invalid(id, "value", "calendar arithmetic overflow"))
 }
 
-fn date_diff(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, ExprError> {
-    let from = parse_date(required(fields, id, "from")?, id)?;
-    let to = parse_date(required(fields, id, "to")?, id)?;
-    let unit = optional_text(fields, id, "unit")?.unwrap_or("days");
+fn date_diff(args: &OperatorArgs<'_>) -> Result<Value, ExprError> {
+    let from = parse_date(args.required("from")?, args.id)?;
+    let to = parse_date(args.required("to")?, args.id)?;
+    let unit = args.optional_text("unit")?.unwrap_or("days");
     let result = match unit {
         "days" => i64::from(to.num_days_from_ce()) - i64::from(from.num_days_from_ce()),
         "months" => {
@@ -382,23 +409,9 @@ fn date_diff(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, ExprE
             let to = i64::from(to.year()) * 12 + i64::from(to.month0());
             (to - from) / 12
         }
-        _ => return Err(invalid(id, "unit", "must be days, months, or years")),
+        _ => return Err(args.invalid("unit", "must be days, months, or years")),
     };
     Ok(Value::Number(Number::from(result)))
-}
-
-fn is_leap_year(year: i32) -> bool {
-    year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
-}
-
-fn days_in_month(year: i32, month: u32) -> u32 {
-    match month {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 if is_leap_year(year) => 29,
-        2 => 28,
-        _ => 0,
-    }
 }
 
 fn parse_instant(
@@ -430,15 +443,6 @@ fn parse_zone(value: &str) -> Result<Tz, ExprError> {
     Tz::from_str(value).map_err(|_| ExprError::msg("unknown IANA time zone"))
 }
 
-fn field_zone(fields: &Map<String, Value>, id: OperatorId) -> Result<Tz, ExprError> {
-    match optional_text(fields, id, "zone")? {
-        Some(value) => {
-            parse_zone(value).map_err(|_| invalid(id, "zone", "must name a known IANA time zone"))
-        }
-        None => Ok(Tz::UTC),
-    }
-}
-
 fn localize(
     zone: Tz,
     local: NaiveDateTime,
@@ -458,12 +462,13 @@ fn output_text(value: String) -> Value {
     Value::String(value)
 }
 
-fn time_parse(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, ExprError> {
-    let value = text(fields, id, "value")?;
+fn time_parse(args: &OperatorArgs<'_>) -> Result<Value, ExprError> {
+    let id = args.id;
+    let value = args.text("value")?;
     if value.len() > MAX_INSTANT_TEXT_BYTES {
         return Err(invalid(id, "value", "exceeds the time input limit"));
     }
-    let format = optional_text(fields, id, "format")?.unwrap_or("RFC3339");
+    let format = args.optional_text("format")?.unwrap_or("RFC3339");
     if format.len() > MAX_PATTERN_BYTES {
         return Err(invalid(id, "format", "exceeds the pattern limit"));
     }
@@ -475,7 +480,8 @@ fn time_parse(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, Expr
     let (pattern, has_offset) = pattern(format)
         .ok_or_else(|| invalid(id, "format", "is not a supported date-time pattern"))?;
     if format == "YYYY-MM-DD" {
-        let zone = optional_text(fields, id, "zone")?
+        let zone = args
+            .optional_text("zone")?
             .ok_or_else(|| invalid(id, "zone", "is required when the pattern has no offset"))?;
         let zone = parse_zone(zone)
             .map_err(|_| invalid(id, "zone", "must name a known IANA time zone"))?;
@@ -497,7 +503,8 @@ fn time_parse(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, Expr
         }
         return Ok(output_text(format_utc(instant.with_timezone(&Utc))));
     }
-    let zone = optional_text(fields, id, "zone")?
+    let zone = args
+        .optional_text("zone")?
         .ok_or_else(|| invalid(id, "zone", "is required when the pattern has no offset"))?;
     let zone =
         parse_zone(zone).map_err(|_| invalid(id, "zone", "must name a known IANA time zone"))?;
@@ -512,12 +519,13 @@ fn time_parse(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, Expr
     Ok(output_text(format_utc(instant)))
 }
 
-fn time_format(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, ExprError> {
-    let instant = parse_instant(text(fields, id, "value")?, id, "value")?;
-    let zone = field_zone(fields, id)?;
+fn time_format(args: &OperatorArgs<'_>) -> Result<Value, ExprError> {
+    let id = args.id;
+    let instant = parse_instant(args.text("value")?, id, "value")?;
+    let zone = args.zone()?;
     let local = instant.with_timezone(&zone);
     validate_year(local.year(), id, "value")?;
-    let format = text(fields, id, "format")?;
+    let format = args.text("format")?;
     if format.len() > MAX_PATTERN_BYTES {
         return Err(invalid(id, "format", "exceeds the pattern limit"));
     }
@@ -546,18 +554,20 @@ fn pattern(value: &str) -> Option<(&'static str, bool)> {
     }
 }
 
-fn time_compare(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, ExprError> {
-    let left = parse_instant(text(fields, id, "left")?, id, "left")?;
-    let right = parse_instant(text(fields, id, "right")?, id, "right")?;
+fn time_compare(args: &OperatorArgs<'_>) -> Result<Value, ExprError> {
+    let id = args.id;
+    let left = parse_instant(args.text("left")?, id, "left")?;
+    let right = parse_instant(args.text("right")?, id, "right")?;
     Ok(Value::Number(Number::from(ordering_number(
         left.cmp(&right),
     ))))
 }
 
-fn time_between(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, ExprError> {
-    let value = parse_instant(text(fields, id, "value")?, id, "value")?;
-    let start = parse_instant(text(fields, id, "start")?, id, "start")?;
-    let end = parse_instant(text(fields, id, "end")?, id, "end")?;
+fn time_between(args: &OperatorArgs<'_>) -> Result<Value, ExprError> {
+    let id = args.id;
+    let value = parse_instant(args.text("value")?, id, "value")?;
+    let start = parse_instant(args.text("start")?, id, "start")?;
+    let end = parse_instant(args.text("end")?, id, "end")?;
     if start > end {
         return Err(invalid(id, "end", "must not be before start"));
     }
@@ -572,10 +582,11 @@ fn ordering_number(ordering: Ordering) -> i8 {
     }
 }
 
-fn time_diff(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, ExprError> {
-    let from = parse_instant(text(fields, id, "from")?, id, "from")?;
-    let to = parse_instant(text(fields, id, "to")?, id, "to")?;
-    let unit = optional_text(fields, id, "unit")?.unwrap_or("seconds");
+fn time_diff(args: &OperatorArgs<'_>) -> Result<Value, ExprError> {
+    let id = args.id;
+    let from = parse_instant(args.text("from")?, id, "from")?;
+    let to = parse_instant(args.text("to")?, id, "to")?;
+    let unit = args.optional_text("unit")?.unwrap_or("seconds");
     let divisor = match unit {
         "nanoseconds" => 1_i128,
         "microseconds" => 1_000,
@@ -598,10 +609,11 @@ fn epoch_nanoseconds(value: DateTime<FixedOffset>) -> i128 {
     i128::from(value.timestamp()) * 1_000_000_000 + i128::from(value.timestamp_subsec_nanos())
 }
 
-fn time_add(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, ExprError> {
-    let instant = parse_instant(text(fields, id, "value")?, id, "value")?;
-    let duration = parse_duration(text(fields, id, "duration")?, id)?;
-    let zone = field_zone(fields, id)?;
+fn time_add(args: &OperatorArgs<'_>) -> Result<Value, ExprError> {
+    let id = args.id;
+    let instant = parse_instant(args.text("value")?, id, "value")?;
+    let duration = parse_duration(args.text("duration")?, id)?;
+    let zone = args.zone()?;
     let local = instant.with_timezone(&zone).naive_local();
     let date = add_months(local.date(), duration.calendar_months, id)?;
     let date = shift_days(date, duration.calendar_days)
@@ -815,13 +827,14 @@ fn parse_duration(value: &str, id: OperatorId) -> Result<IsoDuration, ExprError>
     })
 }
 
-fn time_truncate(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, ExprError> {
-    let instant = parse_instant(text(fields, id, "value")?, id, "value")?;
-    let zone = field_zone(fields, id)?;
+fn time_truncate(args: &OperatorArgs<'_>) -> Result<Value, ExprError> {
+    let id = args.id;
+    let instant = parse_instant(args.text("value")?, id, "value")?;
+    let zone = args.zone()?;
     let local = instant.with_timezone(&zone);
     validate_year(local.year(), id, "value")?;
     let local = local.naive_local();
-    let unit = text(fields, id, "unit")?;
+    let unit = args.text("unit")?;
     let date = local.date();
     let time = local.time();
     let truncated = match unit {
@@ -870,9 +883,10 @@ fn time_truncate(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, E
     Ok(output_text(format_utc(result)))
 }
 
-fn to_zone(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, ExprError> {
-    let instant = parse_instant(text(fields, id, "value")?, id, "value")?;
-    let zone = parse_zone(text(fields, id, "zone")?)
+fn to_zone(args: &OperatorArgs<'_>) -> Result<Value, ExprError> {
+    let id = args.id;
+    let instant = parse_instant(args.text("value")?, id, "value")?;
+    let zone = parse_zone(args.text("zone")?)
         .map_err(|_| invalid(id, "zone", "must name a known IANA time zone"))?;
     let local = instant.with_timezone(&zone);
     validate_year(local.year(), id, "value")?;
@@ -881,9 +895,10 @@ fn to_zone(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, ExprErr
     ))
 }
 
-fn epoch_to_time(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, ExprError> {
-    let value = integer_field(fields, id, "value")?;
-    let unit = optional_text(fields, id, "unit")?.unwrap_or("seconds");
+fn epoch_to_time(args: &OperatorArgs<'_>) -> Result<Value, ExprError> {
+    let id = args.id;
+    let value = args.integer("value")?;
+    let unit = args.optional_text("unit")?.unwrap_or("seconds");
     let (seconds, nanos) = match unit {
         "seconds" => (value, 0),
         "milliseconds" => (
@@ -898,9 +913,10 @@ fn epoch_to_time(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, E
     Ok(output_text(format_utc(instant)))
 }
 
-fn time_to_epoch(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, ExprError> {
-    let instant = parse_instant(text(fields, id, "value")?, id, "value")?;
-    let unit = optional_text(fields, id, "unit")?.unwrap_or("seconds");
+fn time_to_epoch(args: &OperatorArgs<'_>) -> Result<Value, ExprError> {
+    let id = args.id;
+    let instant = parse_instant(args.text("value")?, id, "value")?;
+    let unit = args.optional_text("unit")?.unwrap_or("seconds");
     let divisor = match unit {
         "seconds" => 1_000_000_000_i128,
         "milliseconds" => 1_000_000,
@@ -912,14 +928,14 @@ fn time_to_epoch(fields: &Map<String, Value>, id: OperatorId) -> Result<Value, E
 }
 
 fn add_business_days(
-    fields: &Map<String, Value>,
-    id: OperatorId,
+    args: &OperatorArgs<'_>,
     budget: &mut EvaluationBudget,
 ) -> Result<Value, ExprError> {
-    let start = parse_date(required(fields, id, "value")?, id)?;
-    let days = integer_field(fields, id, "days")?;
+    let id = args.id;
+    let start = parse_date(args.required("value")?, id)?;
+    let days = args.integer("days")?;
     let mut holidays = Vec::new();
-    if let Some(value) = fields.get("holidays") {
+    if let Some(value) = args.fields.get("holidays") {
         let dates = value
             .as_array()
             .ok_or_else(|| invalid(id, "holidays", "must be an array of dates"))?;

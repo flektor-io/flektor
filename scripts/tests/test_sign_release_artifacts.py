@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import base64
 import subprocess
 import os
 import shutil
 import tempfile
 import unittest
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
+from publish_plugin_packages import release_key_certificate_payload
 from sign_release_artifacts import ReleaseArtifactError, ReleaseArtifactSigner
 
 
@@ -132,6 +135,83 @@ class ReleaseArtifactSignerTests(unittest.TestCase):
 
         # Assert
         self.assertFalse((self.artifacts / "release-artifacts.json").exists())
+
+    def keypair(self, name: str) -> tuple[Path, bytes]:
+        path = self.root / f"{name}.pem"
+        self.openssl("genpkey", "-algorithm", "ED25519", "-out", str(path))
+        return path, self.openssl("pkey", "-in", str(path), "-pubout", "-outform", "DER")[-32:]
+
+    @staticmethod
+    def openssl(*arguments: str) -> bytes:
+        return subprocess.run([os.environ["FLEKTOR_OPENSSL"], *arguments], check=True, capture_output=True).stdout
+
+    def rehearsal_bundle(self) -> tuple[dict, dict[str, Path]]:
+        """Return a bundle where each of two roots certifies one release key, and every private key."""
+        private: dict[str, Path] = {}
+        bundle: dict = {"roots": [], "releaseKeys": []}
+        expiry = datetime(2999, 1, 1, tzinfo=timezone.utc)
+        for name in ("primary", "recovery"):
+            root_id, key_id = f"{name}-root", f"{name}-key"
+            private[root_id], root_public = self.keypair(root_id)
+            private[key_id], key_public = self.keypair(key_id)
+            payload = self.root / "certificate"
+            payload.write_bytes(release_key_certificate_payload(root_id, key_id, key_public, expiry))
+            signature = self.openssl("pkeyutl", "-sign", "-rawin", "-inkey", str(private[root_id]), "-in", str(payload))
+            bundle["roots"].append(
+                {"id": root_id, "publicKey": base64.b64encode(root_public).decode(), "status": "active", "notAfter": None}
+            )
+            bundle["releaseKeys"].append({
+                "id": key_id,
+                "rootId": root_id,
+                "publicKey": base64.b64encode(key_public).decode(),
+                "signature": base64.b64encode(signature).decode(),
+                "status": "active",
+                "notAfter": "2999-01-01T00:00:00Z",
+            })
+        return bundle, private
+
+    def trust(self, bundle: dict) -> Path:
+        path = self.root / "rehearsal-roots.json"
+        path.write_text(json.dumps(bundle), encoding="utf-8")
+        return path
+
+    def test_a_recovery_root_signs_after_the_primary_root_is_revoked(self) -> None:
+        bundle, private = self.rehearsal_bundle()
+        self.signer.sign(private["primary-key"], "primary-key", self.trust(bundle))
+        self.assertEqual(self.signer.verify(trust_roots=self.trust(bundle))["keyId"], "primary-key")
+
+        bundle["roots"][0]["status"] = "revoked"
+        roots = self.trust(bundle)
+
+        with self.assertRaisesRegex(ReleaseArtifactError, "root is not active"):
+            self.signer.verify(trust_roots=roots)
+        self.signer.sign(private["recovery-key"], "recovery-key", roots)
+        self.assertEqual(self.signer.verify(trust_roots=roots)["keyId"], "recovery-key")
+
+    def test_an_expired_root_or_a_revoked_or_expired_key_cannot_sign(self) -> None:
+        cases = {
+            "root is not active": ("roots", "notAfter", "2020-01-01T00:00:00Z"),
+            "key is not active": ("releaseKeys", "status", "revoked"),
+            # The certificate covers the expiry, so another date is not the certified key.
+            "certificate": ("releaseKeys", "notAfter", "2020-01-01T00:00:00Z"),
+        }
+        for message, (section, field, value) in cases.items():
+            bundle, private = self.rehearsal_bundle()
+            bundle[section][0][field] = value
+            with self.subTest(message), self.assertRaisesRegex(ReleaseArtifactError, message):
+                self.signer.sign(private["primary-key"], "primary-key", self.trust(bundle))
+
+    def test_a_root_or_another_issuer_cannot_sign_the_inventory(self) -> None:
+        bundle, private = self.rehearsal_bundle()
+        roots = self.trust(bundle)
+
+        with self.assertRaisesRegex(ReleaseArtifactError, "not certified"):
+            self.signer.sign(private["primary-root"], "primary-root", roots)
+        with self.assertRaisesRegex(ReleaseArtifactError, "does not match its certified public key"):
+            self.signer.sign(private["recovery-key"], "primary-key", roots)
+        bundle["releaseKeys"][0]["rootId"] = "recovery-root"
+        with self.assertRaisesRegex(ReleaseArtifactError, "certificate"):
+            self.signer.sign(private["primary-key"], "primary-key", self.trust(bundle))
 
     def test_inventory_rejects_symlinks(self) -> None:
         # Arrange

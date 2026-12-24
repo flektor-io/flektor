@@ -1,4 +1,6 @@
+import type { MessageInitShape } from '@bufbuild/protobuf';
 import type { JsonObject } from '@flektor-io/types';
+import type { WorkerActivationFrameSchema } from '../.generated/proto/contracts/1.0.0/proto/flektor_engine_v1_pb.js';
 import { workerFrameFromJson } from './worker-json.js';
 
 export { workerFrameFromJson } from './worker-json.js';
@@ -108,7 +110,9 @@ export type WorkerActivationFrame =
   | { credentialRenewal: { nextNotAfterUnixMs?: bigint; renewAfterMs: number } }
   | { error: WorkerError };
 
-export function workerFrameWire(frame: WorkerActivationFrame): JsonObject {
+export function workerFrameWire(
+  frame: WorkerActivationFrame,
+): MessageInitShape<typeof WorkerActivationFrameSchema> {
   if ('hello' in frame)
     return {
       payload: {
@@ -138,47 +142,53 @@ export function workerFrameWire(frame: WorkerActivationFrame): JsonObject {
           reconnectManifest: frame.hello.reconnectManifest,
         },
       },
-    } as unknown as JsonObject;
+    };
   if ('activation' in frame)
     return {
       payload: { case: 'activation', value: frame.activation },
-    } as unknown as JsonObject;
+    };
   if ('completion' in frame)
     return {
       payload: { case: 'completion', value: frame.completion },
-    } as unknown as JsonObject;
+    };
   if ('receipt' in frame)
     return {
       payload: { case: 'receipt', value: frame.receipt },
-    } as unknown as JsonObject;
+    };
   if ('flowControl' in frame)
     return {
       payload: { case: 'flowControl', value: frame.flowControl },
-    } as unknown as JsonObject;
+    };
   if ('heartbeat' in frame)
     return {
       payload: { case: 'heartbeat', value: frame.heartbeat },
-    } as unknown as JsonObject;
+    };
   if ('goodbye' in frame)
     return {
       payload: { case: 'goodbye', value: frame.goodbye },
-    } as unknown as JsonObject;
+    };
   if ('cancel' in frame)
     return {
       payload: { case: 'cancel', value: frame.cancel },
-    } as unknown as JsonObject;
+    };
   if ('credentialRenewal' in frame)
     return {
-      payload: { case: 'credentialRenewal', value: frame.credentialRenewal },
-    } as unknown as JsonObject;
+      payload: {
+        case: 'credentialRenewal',
+        value: {
+          ...frame.credentialRenewal,
+          renewAfterMs: BigInt(frame.credentialRenewal.renewAfterMs),
+        },
+      },
+    };
   return {
     payload: { case: 'error', value: frame.error },
-  } as unknown as JsonObject;
+  };
 }
 
 export async function* workerFrameInput(
   frames: AsyncIterable<WorkerActivationFrame>,
-): AsyncIterable<JsonObject> {
+): AsyncIterable<MessageInitShape<typeof WorkerActivationFrameSchema>> {
   for await (const frame of frames) yield workerFrameWire(frame);
 }
 

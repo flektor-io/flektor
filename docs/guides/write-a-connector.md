@@ -82,6 +82,8 @@ serialization failure returns `FLEKTOR.OPERATOR.INVALID_OUTPUT`. Schema derivati
 non-contract `title` and `description` annotations; unsupported profile keywords fail before
 package registration with a schema diagnostic.
 
+To run the connector in its own process, [package it](package-a-connector.md) with `flektorctl`.
+
 ## Provider and promotion
 
 For external I/O, keep the contract under `connectors/<id>` and the implementation under

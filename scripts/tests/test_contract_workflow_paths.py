@@ -15,29 +15,41 @@ class ContractWorkflowPathTests(unittest.TestCase):
             (ROOT / ".github/workflows/contracts.yml").read_text(encoding="utf-8")
         )
         triggers = workflow.get("on", workflow.get(True))
-        relevant = {"pull_request", "push"}
         expected = {
-            "apps/**",
-            "connectors/**",
-            "engine/**",
-            "extensions/**",
-            "hosting/**",
-            "infrastructure/**",
-            "plugins/**",
-            "sdk/**",
-            "transport/**",
             "contracts/**",
-            "scripts/**",
+            "engine/host-api/**",
+            "engine/core/src/application/**",
+            "hosting/code-contracts/**",
+            "hosting/proto/**",
+            "plugins/api/**",
+            "sdk/rust/**",
+            "sdk/typescript/**",
+            "sdk/wasm-authoring/**",
             "api/**",
         }
 
-        for event in relevant:
-            paths = set(triggers[event]["paths"])
-            self.assertTrue(expected <= paths, f"{event} misses {expected - paths}")
-            self.assertNotIn("src/**", paths)
-            self.assertNotIn("tests/**", paths)
-            self.assertNotIn("sdk/shared-core/**", paths)
-            self.assertNotIn("sdk/generated-manifest.json", paths)
+        paths = set(triggers["pull_request"]["paths"])
+        self.assertEqual(expected - paths, set())
+        missing = [path for path in paths if not any(ROOT.glob(path))]
+        self.assertEqual(missing, [])
+
+    def test_conformance_lanes_reuse_the_native_host_from_the_build_step(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (ROOT / ".github/workflows/contracts.yml").read_text(encoding="utf-8")
+        )
+        steps = [step for job in workflow["jobs"].values() for step in job["steps"]]
+
+        # Act
+        names = [step.get("name") for step in steps]
+        lanes = names.index("Run conformance matrix")
+
+        # Assert
+        self.assertLess(names.index("Build the TypeScript packages that the lanes import"), lanes)
+        self.assertEqual(
+            steps[lanes]["env"]["FLEKTOR_SKIP_NATIVE_BUILD"],
+            "${{ matrix.group == 'typescript' && '1' || '0' }}",
+        )
 
 
 if __name__ == "__main__":

@@ -1,11 +1,11 @@
 import type Ajv2020 from 'ajv/dist/2020.js';
 import fastUri from 'fast-uri';
 
-export class ContractFormats {
-  private static readonly registeredFormats = new Set(['date-time', 'uri']);
-  private static readonly annotationOnlyFormats = new Map<string, string>();
+export namespace ContractFormats {
+  const registeredFormats = new Set(['date-time', 'uri']);
+  const annotationOnlyFormats = new Map<string, string>();
 
-  static register(ajv: Ajv2020): void {
+  export function register(ajv: Ajv2020): void {
     ajv.addFormat('uri', {
       type: 'string',
       validate: (value: string) => Rfc3986Uri.isValid(value),
@@ -16,20 +16,20 @@ export class ContractFormats {
     });
   }
 
-  static collect(schema: unknown): Set<string> {
+  export function collect(schema: unknown): Set<string> {
     const formats = new Set<string>();
     const visited = new WeakSet<object>();
-    ContractFormats.collectInto(schema, formats, visited);
+    collectInto(schema, formats, visited);
     return formats;
   }
 
-  static assertKnown(schemas: Iterable<unknown>): void {
+  export function assertKnown(schemas: Iterable<unknown>): void {
     const unknownFormats = new Set<string>();
 
     for (const schema of schemas)
-      for (const format of ContractFormats.collect(schema)) {
-        if (ContractFormats.registeredFormats.has(format)) continue;
-        if (ContractFormats.annotationOnlyFormats.get(format)?.trim()) continue;
+      for (const format of collect(schema)) {
+        if (registeredFormats.has(format)) continue;
+        if (annotationOnlyFormats.get(format)?.trim()) continue;
         unknownFormats.add(format);
       }
 
@@ -39,11 +39,11 @@ export class ContractFormats {
       );
   }
 
-  static logger(): ContractFormatLogger {
+  export function logger(): ContractFormatLogger {
     return new ContractFormatLogger();
   }
 
-  private static collectInto(
+  function collectInto(
     value: unknown,
     formats: Set<string>,
     visited: WeakSet<object>,
@@ -53,28 +53,27 @@ export class ContractFormats {
     visited.add(value);
 
     if (Array.isArray(value)) {
-      for (const entry of value)
-        ContractFormats.collectInto(entry, formats, visited);
+      for (const entry of value) collectInto(entry, formats, visited);
       return;
     }
 
     const schema = value as Record<string, unknown>;
     if (typeof schema.format === 'string') formats.add(schema.format);
     for (const entry of Object.values(schema))
-      ContractFormats.collectInto(entry, formats, visited);
+      collectInto(entry, formats, visited);
   }
 }
 
-export class Rfc3339DateTime {
-  static isValid(value: string): boolean {
+export namespace Rfc3339DateTime {
+  export function isValid(value: string): boolean {
     if (value.length < 20) return false;
 
-    const year = Rfc3339DateTime.readDigits(value, 0, 4);
-    const month = Rfc3339DateTime.readDigits(value, 5, 2);
-    const day = Rfc3339DateTime.readDigits(value, 8, 2);
-    const hour = Rfc3339DateTime.readDigits(value, 11, 2);
-    const minute = Rfc3339DateTime.readDigits(value, 14, 2);
-    const second = Rfc3339DateTime.readDigits(value, 17, 2);
+    const year = readDigits(value, 0, 4);
+    const month = readDigits(value, 5, 2);
+    const day = readDigits(value, 8, 2);
+    const hour = readDigits(value, 11, 2);
+    const minute = readDigits(value, 14, 2);
+    const second = readDigits(value, 17, 2);
 
     if (
       year === undefined ||
@@ -88,7 +87,7 @@ export class Rfc3339DateTime {
       value.charAt(10) !== 'T' ||
       value.charAt(13) !== ':' ||
       value.charAt(16) !== ':' ||
-      !Rfc3339DateTime.isValidDate(year, month, day) ||
+      !isValidDate(year, month, day) ||
       hour > 23 ||
       minute > 59 ||
       second > 60
@@ -99,7 +98,7 @@ export class Rfc3339DateTime {
     if (value.charAt(index) === '.') {
       index += 1;
       const fractionStart = index;
-      while (Rfc3339DateTime.isDigit(value.charCodeAt(index))) index += 1;
+      while (isDigit(value.charCodeAt(index))) index += 1;
       if (index === fractionStart) return false;
     }
 
@@ -108,8 +107,8 @@ export class Rfc3339DateTime {
       return false;
     if (value.charAt(index + 3) !== ':') return false;
 
-    const offsetHour = Rfc3339DateTime.readDigits(value, index + 1, 2);
-    const offsetMinute = Rfc3339DateTime.readDigits(value, index + 4, 2);
+    const offsetHour = readDigits(value, index + 1, 2);
+    const offsetMinute = readDigits(value, index + 4, 2);
     return (
       offsetHour !== undefined &&
       offsetMinute !== undefined &&
@@ -119,19 +118,15 @@ export class Rfc3339DateTime {
     );
   }
 
-  private static isValidDate(
-    year: number,
-    month: number,
-    day: number,
-  ): boolean {
+  function isValidDate(year: number, month: number, day: number): boolean {
     if (month < 1 || month > 12 || day < 1) return false;
-    return day <= Rfc3339DateTime.daysInMonth(year, month);
+    return day <= daysInMonth(year, month);
   }
 
-  private static daysInMonth(year: number, month: number): number {
+  function daysInMonth(year: number, month: number): number {
     switch (month) {
       case 2:
-        return Rfc3339DateTime.isLeapYear(year) ? 29 : 28;
+        return isLeapYear(year) ? 29 : 28;
       case 4:
       case 6:
       case 9:
@@ -142,11 +137,11 @@ export class Rfc3339DateTime {
     }
   }
 
-  private static isLeapYear(year: number): boolean {
+  function isLeapYear(year: number): boolean {
     return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   }
 
-  private static readDigits(
+  function readDigits(
     value: string,
     start: number,
     length: number,
@@ -160,17 +155,16 @@ export class Rfc3339DateTime {
     return result;
   }
 
-  private static isDigit(value: number): boolean {
+  function isDigit(value: number): boolean {
     return value >= 48 && value <= 57;
   }
 }
 
-export class Rfc3986Uri {
-  private static readonly delimiters = ":/?#[]@!$&'()*+,;=";
+export namespace Rfc3986Uri {
+  const delimiters = ":/?#[]@!$&'()*+,;=";
 
-  static isValid(value: string): boolean {
-    if (value.length === 0 || !Rfc3986Uri.hasValidCharacters(value))
-      return false;
+  export function isValid(value: string): boolean {
+    if (value.length === 0 || !hasValidCharacters(value)) return false;
 
     try {
       const parsed = fastUri.parse(value);
@@ -184,7 +178,7 @@ export class Rfc3986Uri {
     }
   }
 
-  private static hasValidCharacters(value: string): boolean {
+  function hasValidCharacters(value: string): boolean {
     for (let index = 0; index < value.length; index += 1) {
       const character = value.charAt(index);
       const code = value.charCodeAt(index);
@@ -192,8 +186,8 @@ export class Rfc3986Uri {
       if (character === '%') {
         if (
           index + 2 >= value.length ||
-          !Rfc3986Uri.isHexDigit(value.charCodeAt(index + 1)) ||
-          !Rfc3986Uri.isHexDigit(value.charCodeAt(index + 2))
+          !isHexDigit(value.charCodeAt(index + 1)) ||
+          !isHexDigit(value.charCodeAt(index + 2))
         )
           return false;
         index += 2;
@@ -201,9 +195,9 @@ export class Rfc3986Uri {
       }
 
       if (
-        Rfc3986Uri.isAlphaNumeric(code) ||
+        isAlphaNumeric(code) ||
         '-._~'.includes(character) ||
-        Rfc3986Uri.delimiters.includes(character)
+        delimiters.includes(character)
       )
         continue;
       return false;
@@ -211,7 +205,7 @@ export class Rfc3986Uri {
     return true;
   }
 
-  private static isAlphaNumeric(code: number): boolean {
+  function isAlphaNumeric(code: number): boolean {
     return (
       (code >= 48 && code <= 57) ||
       (code >= 65 && code <= 90) ||
@@ -219,7 +213,7 @@ export class Rfc3986Uri {
     );
   }
 
-  private static isHexDigit(code: number): boolean {
+  function isHexDigit(code: number): boolean {
     return (
       (code >= 48 && code <= 57) ||
       (code >= 65 && code <= 70) ||

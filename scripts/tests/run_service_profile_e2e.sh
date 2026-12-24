@@ -8,8 +8,8 @@ if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
   printf '%s\n' 'SKIP: Docker is unavailable; the Redis service fixture was not started.'
   exit 0
 fi
-if ! command -v bun >/dev/null 2>&1 || [[ "$(bun --version)" != '1.4.5' ]]; then
-  printf '%s\n' 'Bun 1.4.5 is required for the service profile integration suite.' >&2
+if ! command -v bun >/dev/null 2>&1 || [[ "$(bun --version)" != '1.5.0' ]]; then
+  printf '%s\n' 'Bun 1.5.0 is required for the service profile integration suite.' >&2
   exit 1
 fi
 

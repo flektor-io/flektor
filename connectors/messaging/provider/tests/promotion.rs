@@ -43,12 +43,16 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
 use serde::Deserialize;
 #[cfg(feature = "messaging-sqs")]
 use testcontainers_modules::elasticmq::ElasticMq;
-#[cfg(feature = "messaging-sqs")]
-use testcontainers_modules::localstack::LocalStack;
 #[cfg(feature = "messaging-amqp")]
 use testcontainers_modules::rabbitmq::RabbitMq;
 #[cfg(feature = "messaging-sqs")]
 use url::Url;
+
+#[cfg(feature = "messaging-sqs")]
+#[path = "support/localstack.rs"]
+mod localstack;
+#[cfg(feature = "messaging-sqs")]
+use localstack::start_localstack;
 
 const CONSUME_CAPABILITY: &str = "flektor.messaging.consume.v1";
 #[cfg(any(feature = "messaging-amqp", feature = "messaging-sqs"))]
@@ -225,16 +229,7 @@ async fn amqp_batch_publish_returns_confirmed_receipts_and_acks_consumed_message
         );
         return;
     }
-    let localstack = LocalStack::default()
-        .with_tag("3.8.1")
-        .with_env_var("SERVICES", "s3")
-        .start()
-        .await
-        .expect("start LocalStack S3");
-    let object_port = localstack
-        .get_host_port_ipv4(4566)
-        .await
-        .expect("mapped LocalStack port");
+    let (_localstack, object_port) = start_localstack("s3").await.expect("start LocalStack S3");
     let object_endpoint = format!("http://127.0.0.1:{object_port}");
     create_localstack_bucket(&object_endpoint, "flektor-messaging-claims").await;
     let rabbit = RabbitMq::default()
@@ -489,12 +484,7 @@ async fn sqs_claim_check_round_trips_and_rejects_invalid_references_with_localst
         );
         return;
     }
-    let service = match LocalStack::default()
-        .with_tag("3.8.1")
-        .with_env_var("SERVICES", "s3,sqs")
-        .start()
-        .await
-    {
+    let (_service, port) = match start_localstack("s3,sqs").await {
         Ok(service) => service,
         Err(error) => {
             eprintln!(
@@ -503,10 +493,6 @@ async fn sqs_claim_check_round_trips_and_rejects_invalid_references_with_localst
             return;
         }
     };
-    let port = service
-        .get_host_port_ipv4(4566)
-        .await
-        .expect("mapped LocalStack port");
     let endpoint = format!("http://127.0.0.1:{port}");
     let bucket = "flektor-messaging-claims";
     create_localstack_bucket(&endpoint, bucket).await;

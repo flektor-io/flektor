@@ -47,7 +47,7 @@ impl AdminAuditPort for NativeAdminAudit {
 
 impl NativeAdminServer {
     pub(crate) fn new(
-        config: NativeAdminConfig,
+        config: &NativeAdminConfig,
         execution_token: &str,
         started_at: DateTime<Utc>,
     ) -> Result<Self, String> {
@@ -73,13 +73,8 @@ impl NativeAdminServer {
             roles: config.policy.roles().clone(),
         });
         Ok(Self {
-            options: HostAdminServerOptions::new(
-                config.listen,
-                token.clone(),
-                verifier,
-                authorizer,
-            )
-            .with_audit(Arc::new(NativeAdminAudit::default())),
+            options: HostAdminServerOptions::new(config.listen, token, verifier, authorizer)
+                .with_audit(Arc::new(NativeAdminAudit::default())),
         })
     }
 }

@@ -175,7 +175,7 @@ mod tests {
         let declared = NodePolicies::default();
 
         // Act
-        let policies = declared.clone();
+        let policies = declared;
 
         // Assert
         assert_eq!(policies.timeout, None);

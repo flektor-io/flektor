@@ -22,30 +22,36 @@ use thiserror::Error;
 use url::Url;
 
 use crate::client::{HostLimitsOptions, HostOptions};
-use crate::contracts::domain::{
-    state::RetentionPolicy,
-    workflow::{DEFAULT_MAX_TIMER_MS, LimitSet, MAX_TIMER_MS},
-};
-use crate::contracts::ports::{EgressPolicy, OriginRule, ScopeGrant, SecretRef, TenantQuotaLimits};
-use crate::core_runtime::internal::DEFAULT_MANAGED_RETAINED_PAYLOAD_BYTES;
-use crate::core_runtime::internal::{EngineRuntimeConfig, RuntimeConfigRegistry};
-use crate::core_runtime::operational_limits::{ServerLimitsConfig, SessionLimitsConfig};
-use crate::domain::error::CoreError;
 use crate::host::capacity::{
     CapacityCheckOptions, CapacityEnforcement, CapacityFinding, CapacityInvariantChecker,
     CapacityProfile,
 };
 use crate::host::internal::HostServerOptions;
 use crate::host::{CapacityFindingSeverity, HostProfileSelection};
-use crate::hosting::embedded_host::ResultReservationWindow;
 use crate::plugins::api::ConnectorProfile;
-use crate::protocol_impl::ServerTransportLimits;
 use crate::runtime::{RuntimeConfig, WorkflowRegistryLimits};
+use flektor_contracts::domain::error::CoreError;
+use flektor_contracts::domain::{
+    state::RetentionPolicy,
+    workflow::{DEFAULT_MAX_TIMER_MS, LimitSet, MAX_TIMER_MS},
+};
 pub use flektor_contracts::ports::AdminRole;
+use flektor_contracts::ports::{
+    EgressPolicy, OriginRule, ScopeGrant, SecretRef, TenantQuotaLimits,
+};
 use flektor_contracts::telemetry::MetricViews;
+use flektor_host::embedded_host::ResultReservationWindow;
 use flektor_host::host::config::{
     AdapterRef, ConnectorBindingConfig, OperationBindingConfig, WorkerBindingConfig,
 };
+use flektor_host::protocol_impl::ServerTransportLimits;
+#[cfg(feature = "postgres")]
+use flektor_host::storage_postgres_implementation::{
+    PostgresBase, PostgresModuleSet, PostgresStorageError,
+};
+use flektor_runtime::internal::DEFAULT_MANAGED_RETAINED_PAYLOAD_BYTES;
+use flektor_runtime::internal::{EngineRuntimeConfig, RuntimeConfigRegistry};
+use flektor_runtime::operational_limits::{ServerLimitsConfig, SessionLimitsConfig};
 
 const RETAINED_PAYLOAD_MEMORY_FRACTION_DENOMINATOR: u64 = 4;
 
@@ -452,14 +458,152 @@ pub enum HostDurabilityOptions {
         connection: SecretRef,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         schema: Option<String>,
+        /// The group of schema modules that the Host starts from. The default is `standard`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        base: Option<HostStorageBase>,
+        /// Schema modules to add to the base. The modules that they require are added too.
+        /// [`HostStorageModule::is_connected`] tells which ones add an SDK feature.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        modules: Vec<HostStorageModule>,
+        /// Secret with 64 hexadecimal characters that encrypts awakeable tokens. The `promises`
+        /// module requires it, and every Host of the database must use the same one.
+        #[serde(
+            default,
+            rename = "promiseEscrowKey",
+            skip_serializing_if = "Option::is_none"
+        )]
+        promise_escrow_key: Option<SecretRef>,
     },
+}
+
+/// A group of schema modules that a Host starts from.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
+pub enum HostStorageBase {
+    /// Executions, state, timers, remote workers, durable events, and the workflow registry.
+    #[default]
+    Standard,
+    /// Executions, state, and timers, for one process without remote workers or durable events.
+    Minimal,
+}
+
+impl HostStorageBase {
+    /// Returns the schema modules of this base with `modules` and everything they require.
+    #[cfg(feature = "postgres")]
+    pub(crate) fn schema_modules(
+        self,
+        modules: &[HostStorageModule],
+    ) -> Result<PostgresModuleSet, PostgresStorageError> {
+        let base = match self {
+            Self::Standard => PostgresBase::Standard,
+            Self::Minimal => PostgresBase::Minimal,
+        };
+        modules.iter().try_fold(base.modules(), |selected, module| {
+            Ok(selected.with(module.name().parse()?))
+        })
+    }
+}
+
+macro_rules! host_storage_modules {
+    ($($(#[$documentation:meta])* $variant:ident => $name:literal,)*) => {
+        /// A group of PostgreSQL tables that is installed, versioned, and checked together.
+        #[derive(
+            Clone, Copy, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize,
+        )]
+        #[non_exhaustive]
+        pub enum HostStorageModule {
+            $($(#[$documentation])* #[serde(rename = $name)] $variant,)*
+        }
+
+        impl HostStorageModule {
+            /// Every module that this SDK can select.
+            pub const ALL: &'static [Self] = &[$(Self::$variant),*];
+
+            /// Returns the name that configuration, the CLI, and the database use.
+            #[must_use]
+            pub const fn name(self) -> &'static str {
+                match self { $(Self::$variant => $name,)* }
+            }
+        }
+    };
+}
+
+host_storage_modules! {
+    /// Executions, journal, claims, job outbox, receipts, and schema control. Always installed.
+    Core => "core",
+    /// Key-value state, also used by flow control and tenant policies.
+    State => "state",
+    /// Waits and one-time dispatch.
+    Timers => "timers",
+    /// Engine membership and remote worker activations.
+    Cluster => "cluster",
+    /// Source bindings, ingress events, and wakes.
+    Events => "events",
+    /// Workflow versions, tags, and their history.
+    Registry => "registry",
+    /// Promises, compositions, callbacks, and awakeable tokens.
+    Promises => "promises",
+    /// Blob references, the object catalog, and S3 records.
+    Artifacts => "artifacts",
+    /// The search index of executions.
+    Visibility => "visibility",
+    /// Retention policies, archives, and holds.
+    Retention => "retention",
+    /// Batch recovery previews and their ledger.
+    Batch => "batch",
+    /// Worker builds, placement, and rollouts.
+    Deployments => "deployments",
+    /// Recurring workflows.
+    Schedules => "schedules",
+    /// Resource locks and their waiters.
+    Locks => "locks",
+    /// Virtual queues.
+    Queues => "queues",
+    /// Entities and their command outbox.
+    Entities => "entities",
+    /// Human tasks.
+    HumanTasks => "human-tasks",
+    /// Quarantined ingress payloads.
+    Quarantine => "quarantine",
+}
+
+impl HostStorageModule {
+    /// Reports whether a Host uses the module when it is selected. The other modules create their
+    /// tables but add no SDK feature yet.
+    #[must_use]
+    pub const fn is_connected(self) -> bool {
+        matches!(
+            self,
+            Self::Core
+                | Self::State
+                | Self::Timers
+                | Self::Cluster
+                | Self::Events
+                | Self::Registry
+                | Self::Promises
+                | Self::Schedules
+        )
+    }
+}
+
+impl FmtDisplay for HostStorageModule {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        formatter.write_str(self.name())
+    }
 }
 
 impl HostDurabilityOptions {
     fn validate(&self) -> Result<(), HostConfigError> {
         match self {
             Self::Stateless => Ok(()),
-            Self::Postgres { connection, schema } => {
+            Self::Postgres {
+                connection,
+                schema,
+                modules,
+                promise_escrow_key,
+                ..
+            } => {
                 if connection.r#type != "secret_ref"
                     || connection.reference.trim().is_empty()
                     || schema.as_deref().is_some_and(|value| {
@@ -472,6 +616,17 @@ impl HostDurabilityOptions {
                     })
                 {
                     return Err(HostConfigError::invalid("hostConfig.durability"));
+                }
+                let key_is_valid = promise_escrow_key.as_ref().is_none_or(|key| {
+                    key.r#type == "secret_ref" && !key.reference.trim().is_empty()
+                });
+                if !key_is_valid
+                    || modules.contains(&HostStorageModule::Promises)
+                        != promise_escrow_key.is_some()
+                {
+                    return Err(HostConfigError::invalid(
+                        "hostConfig.durability.promiseEscrowKey",
+                    ));
                 }
                 Ok(())
             }
@@ -556,7 +711,7 @@ impl HostConfigError {
         }
     }
 
-    fn from_serde<T>(error: serde_path_to_error::Error<T>) -> Self
+    fn from_serde<T>(error: &serde_path_to_error::Error<T>) -> Self
     where
         T: FmtDisplay,
     {
@@ -1109,8 +1264,8 @@ impl HostConfigEnvelope {
                 _ => return Err(HostConfigError::invalid("hostConfig.runtime")),
             }
         }
-        let mut envelope: Self =
-            serde_path_to_error::deserialize(value).map_err(HostConfigError::from_serde)?;
+        let mut envelope: Self = serde_path_to_error::deserialize(value)
+            .map_err(|error| HostConfigError::from_serde(&error))?;
         if let Some(security) = envelope.security.as_ref() {
             security
                 .validate()

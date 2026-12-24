@@ -10,6 +10,7 @@ use crate::domain::workflow::{
 use crate::trigger_expressions::DeferIdempotencyEvaluation;
 use serde_json::Value;
 
+use crate::engine::boxed::boxed;
 use crate::engine::{CoreError, Engine, StartOptions, TxnMutation, TxnOutcome, WriteMode};
 
 const DEFER_NODE_PREFIX: &str = "__flektor_defer:";
@@ -29,6 +30,14 @@ impl Engine {
         if !view.status.is_terminal() || view.definition.defers.is_empty() {
             return Ok(());
         }
+        boxed(|| self.schedule_declared_defers(context, view)).await
+    }
+
+    async fn schedule_declared_defers(
+        &self,
+        context: &NodeContext,
+        view: &ExecutionView,
+    ) -> Result<(), CoreError> {
         view.definition.validate_defers()?;
         let terminal = terminal_context(view);
         let parent = view.execution.clone();
@@ -287,16 +296,17 @@ impl Engine {
                     receipts.insert(defer_id.clone(), receipt.clone());
                     store_defer_receipts(&mut current.state, &receipts)?;
                     current.revision += 1;
+                    let terminal_status = current.status.to_string();
                     let event_kind = match receipt.status {
                         DeferReceiptStatus::Pending => EventKind::DeferRequested,
                         DeferReceiptStatus::Scheduled => EventKind::DeferScheduled,
                         DeferReceiptStatus::Failed => EventKind::DeferFailed,
                     };
-                    current.timeline.push(TimelineEntry {
+                    current.timeline_mut().push(TimelineEntry {
                         kind: event_kind,
                         node_id: format!("{DEFER_NODE_PREFIX}{defer_id}"),
                         at: now,
-                        terminal_status: current.status.to_string(),
+                        terminal_status,
                         error_message: receipt.error_message.clone().unwrap_or_default(),
                         matched_trigger: JsonMap::from_iter([
                             ("deferId".into(), Value::String(defer_id)),
@@ -312,7 +322,8 @@ impl Engine {
                                 "status".into(),
                                 Value::String(receipt.status.as_str().into()),
                             ),
-                        ]),
+                        ])
+                        .into(),
                         ..TimelineEntry::default()
                     });
                     Ok(TxnOutcome::commit(TxnMutation {

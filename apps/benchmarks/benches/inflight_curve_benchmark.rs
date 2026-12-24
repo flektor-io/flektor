@@ -25,8 +25,8 @@ use flektor_contracts::ports::{FlowControlStorePort, SchedulerAdapter, StateStor
 use flektor_host::host::{FlektorRuntime, Host, HostBuilder, WorkflowSource};
 #[cfg(feature = "postgres-state")]
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions, PostgresScheduler,
-    PostgresStateStore, PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
+    PostgresJobQueue, PostgresMembership, PostgresOptions, PostgresScheduler, PostgresStateStore,
+    PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
 };
 #[cfg(feature = "postgres-state")]
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -169,7 +169,7 @@ impl Cell {
         })
     }
 
-    fn compose(host: Host, hold: Value) -> BenchResult<Self> {
+    fn compose(host: Host, hold: &Value) -> BenchResult<Self> {
         let mut runtime = FlektorRuntime::from_host(host)?;
         runtime.register(WorkflowSource::Json(hold.to_string()))?;
         runtime.register(WorkflowSource::Json(Documents::probe().to_string()))?;
@@ -195,7 +195,7 @@ impl Cell {
             .tenant_quota_defaults(Self::limits()?)
             .builtins_all()
             .build()?;
-        Self::compose(host, Documents::hold()?)
+        Self::compose(host, &Documents::hold()?)
     }
 
     #[cfg(feature = "postgres-state")]
@@ -209,9 +209,7 @@ impl Cell {
             client_key: None,
         })?;
         let storage = PostgresStorage::connect(options, &EnvironmentDsn(dsn)).await?;
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
-            .await?;
+        storage.migrate_schema().await?;
         let queue = Arc::new(PostgresJobQueue::new(storage.clone()));
         let state: Arc<dyn StateStorePort> = Arc::new(PostgresStateStore::new(storage.clone()));
         let flow = Arc::new(StateBackedFlowControlStore::new(state));
@@ -234,7 +232,7 @@ impl Cell {
             )?
             .port("scheduler", scheduler as Arc<dyn SchedulerAdapter>)?
             .build()?;
-        Self::compose(host, Documents::timer_hold())
+        Self::compose(host, &Documents::timer_hold())
     }
 
     async fn start(&self, workflow: &str, sequence: usize) -> BenchResult<ExecutionRef> {

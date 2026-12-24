@@ -29,7 +29,7 @@ RUN case "$TARGETARCH" in \
     && curl -fsSLO "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-${node_arch}.tar.xz" \
     && tar -xJf "node-v26.14.0-linux-${node_arch}.tar.xz" -C /usr/local --strip-components=1 \
     && rm "node-v26.14.0-linux-${node_arch}.tar.xz" \
-    && curl -fsSL "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-linux-${bun_arch}.zip" -o /tmp/bun.zip \
+    && curl -fsSL "https://github.com/oven-sh/bun/releases/download/bun-v1.5.0/bun-linux-${bun_arch}.zip" -o /tmp/bun.zip \
     && unzip -q /tmp/bun.zip -d /tmp/bun \
     && install "/tmp/bun/bun-linux-${bun_arch}/bun" /usr/local/bin/bun \
     && rm -rf /tmp/bun /tmp/bun.zip \

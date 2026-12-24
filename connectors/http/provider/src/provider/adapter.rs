@@ -171,7 +171,7 @@ impl OperatorHandler for HttpHandler {
             .input
             .as_object()
             .ok_or_else(|| OperatorError::invalid("HTTP input must be an object"))?;
-        let config = parse_request_config(Value::Object(input.clone()))?;
+        let config = parse_request_config(&Value::Object(input.clone()))?;
 
         let mut request = Value::Object(input.clone());
         if let Some(resource) = &config.resource {

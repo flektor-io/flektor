@@ -1,15 +1,26 @@
 # Get started with Rust
 
+**Availability.** Nothing is published yet. The 0.1.0 release includes the Cargo packages. The steps
+below describe the registry path once published. For now use the [source setup](../development/contributor-path.md).
+
 ## Requirements and installation
 
 Install Rust 1.95 or newer, then add the published `flektor-sdk` crate. The SDK packages its generated Protocol Buffers code, so a consumer build does not need `protoc`.
 
 ```toml
 [dependencies]
-flektor-sdk = { version = "0.1", features = ["runtime", "testing"] }
+flektor-sdk = { version = "0.1", features = ["runtime"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt"] }
+
+# Unoptimized dependencies need more stack than the 1 MiB main thread of a Windows program.
+[profile.dev.package."*"]
+opt-level = 1
 ```
+
+The profile section applies to debug builds only. Without it, a debug build needs a 2 MiB stack to run
+a workflow. That is the default of a Tokio worker thread, but Windows gives the main thread 1 MiB.
+Release builds do not need it.
 
 Copy [`workflow.yaml`](../../examples/quickstart/workflow.yaml) into the project root. The complete
 program parses it, creates a managed Host, registers the workflow, runs an order, and closes the

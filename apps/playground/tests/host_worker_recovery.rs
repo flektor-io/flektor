@@ -1,9 +1,9 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use futures::stream::pending as StreamPending;
 use std::env::var as EnvVar;
 use std::{collections::BTreeSet, net::SocketAddr, process::Command, sync::Arc, time::Duration};
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 use tokio::task::yield_now as TaskYieldNow;
 
 use async_trait::async_trait;
@@ -34,8 +34,8 @@ use flektor_host::protocol_impl::{
     WorkerActivationEvents, WorkerActivationStreamRequest, serve_with_options,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresDeploymentRegistry, PostgresDurableActivationStore, PostgresMembership,
-    PostgresMigrator, PostgresOptions, PostgresPlacement, PostgresStorage, PostgresTls,
+    PostgresBase, PostgresDeploymentRegistry, PostgresDurableActivationStore, PostgresMembership,
+    PostgresModule, PostgresOptions, PostgresPlacement, PostgresStorage, PostgresTls,
     PostgresVisibilityIndexer, PostgresVisibilityQuery, TlsMode, VisibilityCursorKeys,
     VisibilityOptions,
 };
@@ -152,8 +152,9 @@ async fn start_worker_host(
     Arc<WorkerActivationBroker>,
     JoinHandle<Result<(), ServeError>>,
 ) {
-    let authority: Arc<dyn DurableActivationPort> =
-        Arc::new(PostgresDurableActivationStore::new(storage.pool().clone()));
+    let authority: Arc<dyn DurableActivationPort> = Arc::new(
+        PostgresDurableActivationStore::new(storage.clone()).expect("selected schema module"),
+    );
     let broker = Arc::new(
         WorkerActivationBroker::with_port(authority)
             .with_engine_identity(&identity.engine_instance_id, identity.engine_epoch)
@@ -161,13 +162,15 @@ async fn start_worker_host(
     );
     let admission = Arc::new(
         PlacementWorkerAdmission::new(
-            Arc::new(PostgresPlacement::new(storage.clone())),
+            Arc::new(PostgresPlacement::new(storage.clone()).expect("selected schema module")),
             NodeContext::new(),
             WorkerSelector::default(),
             "default",
         )
         .with_deployment_registry(
-            Arc::new(PostgresDeploymentRegistry::new(storage.clone())),
+            Arc::new(
+                PostgresDeploymentRegistry::new(storage.clone()).expect("selected schema module"),
+            ),
             scope.clone(),
         ),
     );
@@ -405,7 +408,9 @@ async fn a_to_b_host_restart_reclaims_the_pinned_activation_without_changing_its
     }
 
     // Arrange
-    let postgres = Postgres::default().start().await.expect("start PostgreSQL");
+    let postgres = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = postgres.get_host().await.expect("PostgreSQL host");
     let port = postgres
         .get_host_port_ipv4(5432)
@@ -415,6 +420,12 @@ async fn a_to_b_host_restart_reclaims_the_pinned_activation_without_changing_its
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Standard
+                .modules()
+                .with(PostgresModule::Deployments)
+                .with(PostgresModule::Visibility),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -425,8 +436,8 @@ async fn a_to_b_host_restart_reclaims_the_pinned_activation_without_changing_its
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL storage");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
     let context = NodeContext::new();
@@ -441,7 +452,8 @@ async fn a_to_b_host_restart_reclaims_the_pinned_activation_without_changing_its
     .expect("configure engine membership");
     let host_a_identity = register_engine(&membership, &context, "host-a", "boot-1").await;
     let host_b_identity = register_engine(&membership, &context, "host-b", "boot-1").await;
-    let deployment_registry = PostgresDeploymentRegistry::new(storage.clone());
+    let deployment_registry =
+        PostgresDeploymentRegistry::new(storage.clone()).expect("selected schema module");
     let deployment = DeploymentId::new(scope.clone(), "default").expect("deployment");
     let host_a = start_worker_host(&storage, &scope, &host_a_identity).await;
     let host_b = start_worker_host(&storage, &scope, &host_b_identity).await;
@@ -495,7 +507,8 @@ async fn a_to_b_host_restart_reclaims_the_pinned_activation_without_changing_its
         .await
         .expect("index the running execution");
     let visibility_query =
-        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([7; 32], None));
+        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([7; 32], None))
+            .expect("selected schema module");
     let visible_before_loss = visibility_query
         .query(
             &scope,
@@ -561,6 +574,7 @@ async fn a_to_b_host_restart_reclaims_the_pinned_activation_without_changing_its
     assert_eq!(draining.state, BuildState::Draining);
     worker_a.close();
     PostgresPlacement::new(storage.clone())
+        .expect("selected schema module")
         .scan_stale(&context, Utc::now(), Duration::ZERO)
         .await
         .expect("mark the disconnected worker stale");
@@ -656,7 +670,8 @@ async fn a_to_b_host_restart_reclaims_the_pinned_activation_without_changing_its
     let replacement_activation =
         receive_activation(&mut worker_b, "Host B reclaims the expired activation").await;
     let stale_result = activation_result(&first_activation);
-    let authority = PostgresDurableActivationStore::new(storage.pool().clone());
+    let authority =
+        PostgresDurableActivationStore::new(storage.clone()).expect("selected schema module");
     let stale_completion = authority
         .complete(ActivationCompletion {
             activation_id: first_activation.activation_id.clone(),

@@ -3,8 +3,8 @@
   "schemaVersion": 1,
   "version": "1.0.0",
   "contractVersion": "1.0.0",
-  "digest": "sha256:fbeaca16151787ae6baf3e2170d716fb7c3f929d2258efb64d0dca75b6e86967",
-  "examplesDigest": "sha256:8e47da2a5e43999f3483c7895e59a667f80bfe12cad1ec4ba551193c2de019f3",
+  "digest": "sha256:ee14e0aa36d62ee2e616cbccbf5679cc67dac16a2522e43ee3740e8a1baebc47",
+  "examplesDigest": "sha256:51f010348cf2f9d95efcfcf33b2804b9058d68aa08394ca49755cf5b2ae3d749",
   "operations": [
     {
       "name": "FLEKTOR.ASSET:DECISION_TABLE",
@@ -5444,41 +5444,41 @@
       "summary": "End",
       "description": "Nodo terminal del workflow.",
       "inputSchema": {
-        "additionalProperties": false,
+        "additionalProperties": true,
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "http"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
         "properties": {
           "body": {},
-          "eventType": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "headers": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "kind": {
-            "enum": [
-              "http",
-              "event",
-              "data",
-              "none"
-            ],
-            "type": "string"
-          },
-          "payload": {
-            "type": "object"
-          },
+          "eventType": {},
+          "headers": {},
+          "kind": {},
+          "payload": {},
           "result": {},
-          "statusCode": {
-            "maximum": 599,
-            "minimum": 100,
-            "type": "integer"
+          "statusCode": {}
+        },
+        "then": {
+          "properties": {
+            "headers": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "statusCode": {
+              "maximum": 599,
+              "minimum": 100,
+              "type": "integer"
+            }
           }
         },
-        "required": [
-          "kind"
-        ],
         "type": "object"
       },
       "outputSchema": {
@@ -5511,9 +5511,7 @@
           "node": {
             "id": "example-core-end",
             "operation": "core.end",
-            "input": {
-              "kind": "http"
-            }
+            "input": {}
           }
         }
       ],

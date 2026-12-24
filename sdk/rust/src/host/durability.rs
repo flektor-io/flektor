@@ -5,29 +5,35 @@ use std::ffi::OsString;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use std::sync::Arc;
 
-#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-use crate::contracts::ports::{
-    DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, SchedulerAdapter, TimerPort,
-};
-#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-use crate::contracts::ports::{EngineMembershipConfig, EngineMembershipPort};
-use crate::domain::error::CoreError;
 use crate::host::HostDurabilityOptions;
 #[cfg(feature = "postgres")]
 use crate::host::secret_resolution::{DefaultHostSecretResolver, HostSecretResolutionError};
 use crate::plugins::api::SecretHandleResolver;
+use flektor_contracts::domain::error::CoreError;
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+use flektor_contracts::ports::{
+    DURABLE_ACTIVATION_PORT_NAME, DurableActivationPort, SCHEDULE_STORE_PORT_NAME,
+    ScheduleStorePort, SchedulerAdapter, SecretRef, TimerPort,
+};
+#[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+use flektor_contracts::ports::{EngineMembershipConfig, EngineMembershipPort};
 use flektor_host::host::AdapterBundle;
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::host::{PersistenceBundle, QueueBundle};
 #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
 use flektor_host::storage_postgres_implementation::{
-    PostgresDurableActivationStore, PostgresJobQueue, PostgresMembership, PostgresOptions,
-    PostgresScheduler, PostgresStateStore, PostgresStorage, PostgresTimer,
+    PostgresDurableActivationStore, PostgresJobQueue, PostgresMembership, PostgresModule,
+    PostgresOptions, PostgresScheduleControlStore, PostgresScheduleDispatcher, PostgresScheduler,
+    PostgresStateStore, PostgresStorage, PostgresStorageError, PostgresTimer, PromiseEscrowKey,
 };
+use flektor_runtime::internal::PromiseLimitsConfig;
 
 /// Builds the storage and scheduling adapters selected by Host durability options.
+///
+/// `promises` has the promise limits of the runtime that receives the adapters.
 pub async fn configured_durability_adapters(
     durability: &HostDurabilityOptions,
+    promises: &PromiseLimitsConfig,
     secrets: Option<&dyn SecretHandleResolver>,
 ) -> Result<Option<AdapterBundle>, CoreError> {
     let secrets_directory = if secrets.is_none() {
@@ -37,6 +43,7 @@ pub async fn configured_durability_adapters(
     };
     configured_durability_adapters_with_secrets_directory(
         durability,
+        promises,
         secrets,
         secrets_directory.as_deref(),
     )
@@ -45,12 +52,19 @@ pub async fn configured_durability_adapters(
 
 pub(crate) async fn configured_durability_adapters_with_secrets_directory(
     durability: &HostDurabilityOptions,
+    promises: &PromiseLimitsConfig,
     secrets: Option<&dyn SecretHandleResolver>,
     secrets_directory: Option<&OsStr>,
 ) -> Result<Option<AdapterBundle>, CoreError> {
     match durability {
         HostDurabilityOptions::Stateless => Ok(None),
-        HostDurabilityOptions::Postgres { connection, schema } => {
+        HostDurabilityOptions::Postgres {
+            connection,
+            schema,
+            base,
+            modules,
+            promise_escrow_key,
+        } => {
             #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
             {
                 let default_secrets = if secrets.is_none() {
@@ -60,7 +74,7 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                             secrets_directory,
                         )
                         .await
-                        .map_err(DurabilityComposer::secret_resolution_error)?,
+                        .map_err(|error| DurabilityComposer::secret_resolution_error(&error))?,
                     )
                 } else {
                     None
@@ -68,11 +82,15 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                 let handle = default_secrets
                     .as_ref()
                     .map_or(connection.reference.as_str(), |resolver| resolver.handle());
-                let mut options = PostgresOptions::new(handle.to_owned());
+                let modules = base
+                    .unwrap_or_default()
+                    .schema_modules(modules)
+                    .map_err(DurabilityComposer::storage_error)?;
+                let mut options = PostgresOptions::new(handle.to_owned()).with_modules(modules);
                 if let Some(schema) = schema {
                     options = options
                         .with_schema(schema.clone())
-                        .map_err(|_| DurabilityComposer::storage_error())?;
+                        .map_err(DurabilityComposer::storage_error)?;
                 }
                 let storage = match (secrets, default_secrets.as_ref()) {
                     (Some(resolver), _) => PostgresStorage::connect(options, resolver).await,
@@ -83,23 +101,19 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                         ));
                     }
                 };
-                let storage = storage.map_err(|_| DurabilityComposer::storage_error())?;
+                let storage = storage.map_err(DurabilityComposer::storage_error)?;
                 storage
                     .verify_ready()
                     .await
-                    .map_err(|_| DurabilityComposer::storage_error())?;
+                    .map_err(DurabilityComposer::storage_error)?;
                 drop(default_secrets);
                 let job_queue = Arc::new(PostgresJobQueue::new(storage.clone()));
-                let scheduler: Arc<dyn SchedulerAdapter> =
-                    Arc::new(PostgresScheduler::new(storage.clone()));
+                let durable_scheduler = PostgresScheduler::new(storage.clone());
+                let schedule_dispatcher =
+                    Arc::new(PostgresScheduleDispatcher::new(durable_scheduler.clone()));
+                let scheduler: Arc<dyn SchedulerAdapter> = Arc::new(durable_scheduler);
                 let timer: Arc<dyn TimerPort> = Arc::new(PostgresTimer::new(storage.clone()));
-                let membership: Arc<dyn EngineMembershipPort> = Arc::new(
-                    PostgresMembership::new(storage.clone(), EngineMembershipConfig::default())
-                        .map_err(|_| DurabilityComposer::storage_error())?,
-                );
-                let activation: Arc<dyn DurableActivationPort> =
-                    Arc::new(PostgresDurableActivationStore::new(storage.pool().clone()));
-                let adapters = AdapterBundle::new()
+                let mut adapters = AdapterBundle::new()
                     .persistence(
                         PersistenceBundle::new(Arc::new(storage.clone()))
                             .with_state_store(Arc::new(PostgresStateStore::new(storage.clone()))),
@@ -107,14 +121,51 @@ pub(crate) async fn configured_durability_adapters_with_secrets_directory(
                     .queue(QueueBundle::new(job_queue.clone(), job_queue))
                     .port("scheduler", scheduler)
                     .port("timer", timer)
-                    .port("engine_membership", membership)
-                    .port(DURABLE_ACTIVATION_PORT_NAME, activation)
-                    .resource(Arc::new(storage.readiness_resource()));
+                    .resource(Arc::new(storage.readiness_resource()))
+                    .resource(schedule_dispatcher);
+                if modules.contains(PostgresModule::Cluster) {
+                    let membership: Arc<dyn EngineMembershipPort> = Arc::new(
+                        PostgresMembership::new(storage.clone(), EngineMembershipConfig::default())
+                            .map_err(|_| DurabilityComposer::unavailable("engine membership"))?,
+                    );
+                    let activation: Arc<dyn DurableActivationPort> = Arc::new(
+                        PostgresDurableActivationStore::new(storage.clone())
+                            .map_err(DurabilityComposer::storage_error)?,
+                    );
+                    adapters = adapters
+                        .port("engine_membership", membership)
+                        .port(DURABLE_ACTIVATION_PORT_NAME, activation);
+                }
+                if modules.contains(PostgresModule::Promises) {
+                    let key = DurabilityComposer::promise_escrow_key(
+                        promise_escrow_key.as_ref(),
+                        secrets,
+                        secrets_directory,
+                    )
+                    .await?;
+                    adapters = adapters.postgres_promises(storage.clone(), key, promises)?;
+                }
+                if modules.contains(PostgresModule::Schedules) {
+                    let schedules: Arc<dyn ScheduleStorePort> = Arc::new(
+                        PostgresScheduleControlStore::new(storage)
+                            .map_err(DurabilityComposer::storage_error)?,
+                    );
+                    adapters = adapters.port(SCHEDULE_STORE_PORT_NAME, schedules);
+                }
                 Ok(Some(adapters))
             }
             #[cfg(not(all(feature = "postgres", not(target_arch = "wasm32"))))]
             {
-                let _ = (connection, schema, secrets, secrets_directory);
+                let _ = (
+                    connection,
+                    schema,
+                    base,
+                    modules,
+                    promise_escrow_key,
+                    promises,
+                    secrets,
+                    secrets_directory,
+                );
                 Err(DurabilityComposer::unavailable("PostgreSQL durability"))
             }
         }
@@ -145,21 +196,53 @@ impl DurabilityComposer {
     }
 
     #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-    fn storage_error() -> CoreError {
-        CoreError::Store {
-            reason: "durable storage initialization failed".into(),
+    fn storage_error(error: PostgresStorageError) -> CoreError {
+        match error {
+            PostgresStorageError::MissingModule { .. }
+            | PostgresStorageError::UnknownModule
+            | PostgresStorageError::SchemaPredatesRelease => error.into(),
+            _ => CoreError::Store {
+                reason: "durable storage initialization failed".into(),
+            },
         }
     }
 
     #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
-    fn secret_resolution_error(error: HostSecretResolutionError) -> CoreError {
+    async fn promise_escrow_key(
+        key: Option<&SecretRef>,
+        secrets: Option<&dyn SecretHandleResolver>,
+        secrets_directory: Option<&OsStr>,
+    ) -> Result<PromiseEscrowKey, CoreError> {
+        let reference = &key
+            .ok_or_else(|| CoreError::InvalidCommand {
+                reason: "the promises module requires durability.promiseEscrowKey".into(),
+            })?
+            .reference;
+        let encoded = match secrets {
+            Some(resolver) => resolver.resolve(reference),
+            None => {
+                let resolver =
+                    DefaultHostSecretResolver::from_reference(reference, secrets_directory)
+                        .await
+                        .map_err(|error| Self::secret_resolution_error(&error))?;
+                resolver.resolve(resolver.handle())
+            }
+        }
+        .map_err(|_| CoreError::Store {
+            reason: "promise escrow key secret is unavailable".into(),
+        })?;
+        PromiseEscrowKey::from_hex(encoded)
+    }
+
+    #[cfg(all(feature = "postgres", not(target_arch = "wasm32")))]
+    fn secret_resolution_error(error: &HostSecretResolutionError) -> CoreError {
         match error {
             HostSecretResolutionError::CapabilityUnavailable { capability } => {
                 Self::unavailable(capability)
             }
             #[cfg(all(feature = "secret-file", not(target_arch = "wasm32")))]
             HostSecretResolutionError::SecretUnavailable => CoreError::Store {
-                reason: "PostgreSQL connection secret is unavailable".into(),
+                reason: "durable storage secret is unavailable".into(),
             },
         }
     }

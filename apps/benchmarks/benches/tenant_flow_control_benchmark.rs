@@ -35,7 +35,7 @@ use flektor_contracts::domain::state::{
 use flektor_contracts::ports::{FlowControlStorePort, TenantQuotaLimits};
 #[cfg(feature = "postgres-state")]
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStateStore, PostgresStorage, PostgresTls, TlsMode,
+    PostgresOptions, PostgresStateStore, PostgresStorage, PostgresTls, TlsMode,
 };
 #[cfg(feature = "postgres-state")]
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -255,9 +255,7 @@ impl Backend {
             client_key: None,
         })?;
         let storage = PostgresStorage::connect(options, &EnvironmentDsn(dsn)).await?;
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
-            .await?;
+        storage.migrate_schema().await?;
         Ok(Self::Postgres(Arc::new(PostgresStateStore::new(storage))))
     }
 

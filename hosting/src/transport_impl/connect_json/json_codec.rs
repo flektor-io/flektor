@@ -11,7 +11,7 @@ use std::any::type_name as AnyTypeName;
 pub(crate) fn to_camel_json<T: Serialize>(value: T) -> Result<Value, (StatusCode, String)> {
     let value = serde_json::to_value(value)
         .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
-    if let Some(value) = proto_json::canonicalize_response(AnyTypeName::<T>(), value.clone()) {
+    if let Some(value) = proto_json::canonicalize_response(AnyTypeName::<T>(), &value) {
         return Ok(value);
     }
     Ok(camelize(value))

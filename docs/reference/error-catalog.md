@@ -2,7 +2,7 @@
 
 This page is generated from the versioned error catalog. Error codes and classifications are contract data; update their owning source and run `./scripts/sync_generated.sh --write --only references`.
 
-Contract version: `1.0.0`. Entries: **358**.
+Contract version: `1.0.0`. Entries: **361**.
 
 | Scope | Code | Category | Retryable | Terminal | Since | Description | Recommended action |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -74,6 +74,9 @@ Contract version: `1.0.0`. Entries: **358**.
 | engine | `EXECUTION_CONFLICT` | conflict | yes | no | 1.0 | The requested execution conflict conflicts with the current durable state or identity. | Read the current Host execution state identified by EXECUTION_CONFLICT and reconcile its identity or revision before retrying. |
 | engine | `EXECUTION_HISTORY_LIMIT` | validation | no | yes | 1.0 | The execution history reached its configured maximum number of entries. | Use continue-as-new to start a fresh history or reduce the number of events produced by the workflow. |
 | engine | `EXECUTION_NOT_FOUND` | unavailable | no | yes | 1.0 | The requested execution does not exist in the selected scope. | Restore or enable the Host execution dependency identified by EXECUTION_NOT_FOUND, then retry when it is available. |
+| engine | `EXECUTION_RESULT_CONSUMED` | conflict | no | yes | 1.0 | The Host already delivered the result of this execution, and it delivers a result once. | Read the execution status. Start the workflow with a new idempotency key if its output is still needed. |
+| engine | `EXECUTION_RESULT_EXPIRED` | unavailable | no | yes | 1.0 | The Host discarded the result of this execution because nobody took it before its retention ended. | Take the result sooner after the start, or configure a longer result reservation on the Host. |
+| engine | `EXECUTION_RESULT_NOT_OWNED` | unavailable | no | yes | 1.0 | Another Host process accepted the start of this execution, so this Host cannot deliver its result. | Send the result request to the Host that accepted the start, or read the execution status. |
 | engine | `EXECUTION_STATE_INVALID` | internal | no | yes | 1.0 | A persisted execution snapshot contains invalid typed node state. | Inspect the correlated durable snapshot and repair or restore it before resuming the execution. |
 | engine | `EXTENSION_NOT_INSTALLED` | unavailable | no | yes | 1.0 | The required extension is not available to the engine. | Restore or enable the Host extension not installed dependency identified by EXTENSION_NOT_INSTALLED, then retry when it is available. |
 | engine | `EXTENSION_STATE_INCOMPATIBLE` | conflict | no | yes | 1.0 | The installed extension cannot read the persisted state produced by the prior extension version. | Read the current Host extension state state identified by EXTENSION_STATE_INCOMPATIBLE and reconcile its identity or revision before retrying. |

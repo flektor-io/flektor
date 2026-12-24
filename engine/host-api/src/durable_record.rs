@@ -101,7 +101,7 @@ impl DurableExecution {
             version: view.metadata.version.clone(),
             event: Value::Object(view.event.as_ref().clone()),
             context: Value::Object(view.context.as_ref().clone()),
-            variables: Value::Object(view.variables.clone()),
+            variables: Value::Object((*view.variables).clone()),
             metadata: Value::Object(view.metadata.metadata.clone()),
             feature_decision_catalog_digest: view.feature_decision_catalog_digest.clone(),
             feature_decision_snapshot: view.feature_decision_snapshot.clone(),
@@ -190,6 +190,10 @@ impl DurableExecution {
         })
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn append_control_event(
         &mut self,
         kind: impl Into<String>,

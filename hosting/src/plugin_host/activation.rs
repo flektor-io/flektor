@@ -360,14 +360,14 @@ impl PluginActivation {
             }
             let package = Self::stage_package(
                 &identity,
-                selector,
-                transport,
-                spec.manifest,
+                &selector,
+                &transport,
+                &spec.manifest,
                 spec.installed.manifest().operators.clone(),
                 spec.execution_mode,
                 spec.component_path.as_deref(),
-                Arc::clone(supervisor),
-                Arc::clone(&contexts),
+                supervisor,
+                &contexts,
             )?;
             staged.push((spec.installed, package));
         }
@@ -476,14 +476,14 @@ impl PluginActivation {
     #[allow(clippy::too_many_arguments)]
     fn stage_package(
         identity: &PluginInstanceIdentity,
-        selector: String,
-        transport: Arc<LoopbackPluginTransport>,
-        plugin_manifest: PluginPackageManifest,
+        selector: &str,
+        transport: &Arc<LoopbackPluginTransport>,
+        plugin_manifest: &PluginPackageManifest,
         descriptors: Vec<OperatorDescriptor>,
         execution_mode: ExecutionMode,
         component_path: Option<&Path>,
-        supervisor: Arc<PluginProcessSupervisor>,
-        contexts: Arc<InvocationContextRegistry>,
+        supervisor: &Arc<PluginProcessSupervisor>,
+        contexts: &Arc<InvocationContextRegistry>,
     ) -> Result<StaticConnectorPackage, PluginActivationError> {
         if (execution_mode == ExecutionMode::Wasm && component_path.is_none())
             || (execution_mode != ExecutionMode::Wasm && component_path.is_some())
@@ -508,8 +508,10 @@ impl PluginActivation {
             namespace,
             identity.package_version.clone(),
         );
-        manifest.capabilities = plugin_manifest.capabilities.clone();
-        manifest.permissions = Self::connector_permissions(&plugin_manifest);
+        manifest
+            .capabilities
+            .clone_from(&plugin_manifest.capabilities);
+        manifest.permissions = Self::connector_permissions(plugin_manifest);
         manifest.execution_modes = match execution_mode {
             ExecutionMode::Grpc => BTreeSet::from([ExecutionMode::Grpc, ExecutionMode::InProcess]),
             ExecutionMode::Wasm => BTreeSet::from([ExecutionMode::Wasm]),
@@ -532,10 +534,10 @@ impl PluginActivation {
             .into_iter()
             .map(|descriptor| -> Result<_, PluginActivationError> {
                 let handler = RemoteOperatorHandler {
-                    supervisor: Arc::clone(&supervisor),
-                    contexts: Arc::clone(&contexts),
-                    transport: Arc::clone(&transport),
-                    selector: selector.clone(),
+                    supervisor: Arc::clone(supervisor),
+                    contexts: Arc::clone(contexts),
+                    transport: Arc::clone(transport),
+                    selector: selector.to_owned(),
                     package_id: identity.package_id.clone(),
                     package_version: identity.package_version.clone(),
                     descriptor: descriptor.clone(),
@@ -902,7 +904,7 @@ impl OperatorHandler for RemoteOperatorHandler {
             Some(deadline) => {
                 tokio::select! {
                     result = self.supervisor.execute(&self.selector, self.transport.as_ref(), request) => {
-                        result.map_err(Self::map_supervisor_error)?
+                        result.map_err(|error| Self::map_supervisor_error(&error))?
                     }
                     _ = services.cancellation.cancelled() => return Err(OperatorError::cancelled()),
                     _ = TimeSleepUntil(TimeInstant::from_std(deadline)) => {
@@ -913,7 +915,7 @@ impl OperatorHandler for RemoteOperatorHandler {
             None => {
                 tokio::select! {
                     result = self.supervisor.execute(&self.selector, self.transport.as_ref(), request) => {
-                        result.map_err(Self::map_supervisor_error)?
+                        result.map_err(|error| Self::map_supervisor_error(&error))?
                     }
                     _ = services.cancellation.cancelled() => return Err(OperatorError::cancelled()),
                 }
@@ -1031,7 +1033,7 @@ impl RemoteOperatorHandler {
         ))
     }
 
-    fn map_supervisor_error(error: SupervisorError) -> OperatorError {
+    fn map_supervisor_error(error: &SupervisorError) -> OperatorError {
         match error {
             SupervisorError::Timeout => OperatorError::deadline_exceeded(),
             SupervisorError::Transport(_) | SupervisorError::NotRunning { .. } => {

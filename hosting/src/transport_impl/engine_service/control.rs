@@ -395,8 +395,7 @@ impl ControlError {
 
     pub fn new(code: ControlErrorCode, message: impl Into<String>) -> Self {
         let message = message.into();
-        let mut envelope =
-            FlektorError::new(code.error_code(), code.error_phase(), message.clone());
+        let mut envelope = FlektorError::new(code.error_code(), code.error_phase(), message);
         envelope.sanitize_for_boundary();
         Self {
             code,
@@ -1202,7 +1201,7 @@ pub trait ControlHost: Send + Sync + 'static {
         let control = restart_as_new_control_request(&request)
             .map_err(|error| ControlError::invalid(error.message().to_string()))?;
         let receipt = self.submit_control(context, control).await?;
-        restart_receipt_from_command(source_execution, command_id, receipt)
+        restart_receipt_from_command(source_execution, &command_id, &receipt)
     }
 
     async fn preview_reset(
@@ -1240,7 +1239,7 @@ pub trait ControlHost: Send + Sync + 'static {
         let control = reset_to_point_control_request(&request)
             .map_err(|error| ControlError::invalid(error.message().to_string()))?;
         let receipt = self.submit_control(context, control).await?;
-        restart_receipt_from_command(source_execution, command_id, receipt)
+        restart_receipt_from_command(source_execution, &command_id, &receipt)
     }
 
     async fn evaluate_policy_batch(
@@ -2257,6 +2256,7 @@ impl pb::control_service_server::ControlService for ControlGrpcService {
 }
 
 mod validation;
+pub(super) use validation::grpc_context;
 use validation::*;
 
 #[cfg(test)]
@@ -2951,7 +2951,7 @@ mod tests {
         );
         let watch = validate_watch_request(pb::WatchExecutionRequest {
             scope: Some(scope.clone()),
-            execution: Some(execution.clone()),
+            execution: Some(execution),
             node_ids: Vec::new(),
             event_kinds: Vec::new(),
             ..Default::default()
@@ -2983,7 +2983,7 @@ mod tests {
         let node_result = validate_start_node_test_request(node_test, MAX_START_EXECUTION_BYTES);
         let validation_result =
             validate_validate_graph_workflow_request(pb::ValidateGraphWorkflowRequest {
-                scope: Some(scope.clone()),
+                scope: Some(scope),
                 request_id: "request".into(),
                 document_json: br#"{}"#.to_vec(),
             });
@@ -3082,12 +3082,12 @@ mod tests {
             invocation_outputs: vec!["charge".into()],
             promise_views: vec!["approval".into()],
         }));
-        let receipt = restart_receipt_from_command(source.clone(), "command".into(), applied);
+        let receipt = restart_receipt_from_command(source.clone(), "command", &applied);
         let missing_receipt =
-            restart_receipt_from_command(source, "command".into(), pb::CommandReceipt::default());
+            restart_receipt_from_command(source, "command", &pb::CommandReceipt::default());
         let discovery = ControlDiscovery::new("http://rest", "http://grpc");
         let error = ControlError::new(ControlErrorCode::Conflict, "conflict");
-        let status: Status = error.clone().into();
+        let status: Status = error.into();
         let rest_error = RestError::from(status.clone());
         let semantic_bytes = status
             .metadata()

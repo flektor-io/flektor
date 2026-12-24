@@ -14,7 +14,7 @@ use crate::domain::node::NodeDefinition;
 use crate::domain::state::FencingToken;
 use crate::domain::state::{ExecutionView, Job, JobKind};
 use crate::engine::Engine;
-use crate::engine::core::hook_pending_key;
+use crate::engine::core::HookMomentExt;
 use crate::sync::{AtomicBool, Ordering};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -37,24 +37,69 @@ pub(super) struct HookJobScope<'a> {
     pub environment: &'a str,
 }
 
+impl<'a> HookJobScope<'a> {
+    /// Borrows the hook job identity of an execution view.
+    pub(super) fn of(view: &'a ExecutionView) -> Self {
+        Self {
+            execution: &view.execution,
+            generation: view.generation,
+            definition_hash: &view.definition_hash,
+            namespace: &view.metadata.namespace,
+            environment: &view.metadata.environment,
+        }
+    }
+}
+
+/// Owned hook job identity, kept when the view it came from is consumed by a transition.
+///
+/// It copies only the identifiers a hook job needs, so a transition can move its base view into
+/// the next snapshot instead of cloning the whole view to keep these fields readable.
+pub(super) struct HookJobBase {
+    execution: ExecutionRef,
+    generation: i64,
+    definition_hash: DefinitionHash,
+    namespace: String,
+    environment: String,
+}
+
+impl HookJobBase {
+    pub(super) fn of(view: &ExecutionView) -> Self {
+        Self {
+            execution: view.execution.clone(),
+            generation: view.generation,
+            definition_hash: view.definition_hash.clone(),
+            namespace: view.metadata.namespace.clone(),
+            environment: view.metadata.environment.clone(),
+        }
+    }
+
+    pub(super) fn scope(&self) -> HookJobScope<'_> {
+        HookJobScope {
+            execution: &self.execution,
+            generation: self.generation,
+            definition_hash: &self.definition_hash,
+            namespace: &self.namespace,
+            environment: &self.environment,
+        }
+    }
+}
+
 impl Engine {
     pub(super) fn hook_job_for(
         &self,
-        scope: HookJobScope<'_>,
+        scope: &HookJobScope<'_>,
         moment: HookMoment,
         node: &NodeDefinition,
     ) -> Result<(Job, String), CoreError> {
-        let HookJobScope {
-            execution,
-            generation,
-            definition_hash,
-            namespace,
-            environment,
-        } = scope;
+        let execution = scope.execution;
+        let generation = scope.generation;
+        let definition_hash = scope.definition_hash;
+        let namespace = scope.namespace;
+        let environment = scope.environment;
         let invocation_id = ExecutionView::invocation_id(
             &execution.execution_id,
             generation,
-            &hook_pending_key(moment),
+            &moment.pending_key(),
         );
         let job = Job {
             schema_version: NORMALIZED_SCHEMA_VERSION,
@@ -523,7 +568,7 @@ mod tests {
 
         let (hook, hook_invocation) = engine
             .hook_job_for(
-                HookJobScope {
+                &HookJobScope {
                     execution: &execution,
                     generation: 2,
                     definition_hash: "hash",

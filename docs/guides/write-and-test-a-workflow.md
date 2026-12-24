@@ -16,7 +16,7 @@ external consumer projects. Their testing examples use the engine-backed SDK `Te
 4. Add tests for valid input, invalid documents, terminal output, and external capabilities. Use
    `TestSession` to run the real workflow runtime with mocked operator replies. Advance its manual
    clock to exercise delays and retries, then assert terminal state and trace entries.
-5. Run the tested examples with `RUST_MIN_STACK=4194304 cargo test --test workflow_testing` for Rust
+5. Run the tested examples with `cargo test --test workflow_testing` for Rust
    or `npm run test` for TypeScript. The repository's external consumer check runs those tests and
    the standard quickstart against the packaged SDK.
 6. Use the durable Host and provider contract suites for recovery, persistence, or external

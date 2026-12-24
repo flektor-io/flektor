@@ -40,12 +40,14 @@ pub use support::{HOST_ADMIN_AUDIT_PRODUCER, HOST_ADMIN_AUDIT_SCHEMA, HostAdminA
 
 #[cfg(feature = "postgres")]
 extern crate self as sqlx;
+// SQLx macros resolve through `::sqlx`; expose only the types used in Host source and expansions.
 #[cfg(feature = "postgres")]
-#[allow(unused_imports)]
 mod sqlx_facade;
 #[cfg(feature = "postgres")]
-#[allow(unused_imports)]
-pub(crate) use sqlx_facade::*;
+pub(crate) use sqlx_facade::{
+    AssertSqlSafe, Connection, Error, PgConnection, PgPool, Postgres, QueryBuilder, Row,
+    Transaction, ValueRef, postgres, query, query_as, query_scalar, raw_sql, types,
+};
 #[cfg(feature = "archive-s3")]
 pub mod objects_s3;
 #[cfg(any(feature = "secret-env", feature = "secret-file"))]
@@ -76,12 +78,12 @@ pub mod transport_impl;
 
 #[cfg(flektor_host_composition)]
 #[doc(hidden)]
-#[allow(unused_imports)]
 pub(crate) mod engine_core {
     pub use super::host;
     pub use flektor_runtime::composition::core_package;
 
     pub(crate) mod internal {
+        #[cfg(feature = "protocol")]
         pub use super::host::{
             FlektorRuntime, FlektorRuntimeReadHandle, HostBuilder, HostLifecycleState,
             RemotePortBridgeConfig, WorkflowSource,
@@ -92,33 +94,26 @@ pub(crate) mod engine_core {
 
 #[cfg(flektor_host_composition)]
 #[doc(hidden)]
-#[allow(unused_imports)]
 pub(crate) use flektor_contracts as contracts;
 #[cfg(flektor_host_composition)]
 #[doc(hidden)]
-#[allow(unused_imports)]
 pub(crate) use flektor_contracts::domain;
 #[cfg(all(feature = "code", test))]
 #[doc(hidden)]
-#[allow(unused_imports)]
 pub(crate) use flektor_contracts::domain::workflow::WorkflowRef;
 #[cfg(flektor_host_composition)]
 #[doc(hidden)]
-#[allow(unused_imports)]
 pub(crate) use flektor_core::application;
 #[cfg(flektor_host_composition)]
 #[doc(hidden)]
-#[allow(unused_imports)]
 pub(crate) use flektor_core::engine_api;
 #[cfg(flektor_host_composition)]
 #[doc(hidden)]
-#[allow(unused_imports)]
 pub(crate) use flektor_runtime as core_runtime;
 #[cfg(flektor_host_composition)]
 #[doc(hidden)]
 // These aliases are used by the standalone embedded Host; the SDK assembler keeps the
 // composition modules at the crate root and does not need them.
-#[allow(unused_imports)]
 pub(crate) use flektor_runtime::adapters;
 #[cfg(feature = "protocol")]
 #[doc(hidden)]

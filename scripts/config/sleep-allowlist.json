@@ -2,9 +2,29 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "path": "apps/cli/tests/server_profile.rs",
+      "count": 2,
+      "reason": "The servers and PostgreSQL are separate operating-system processes. The test polls a takeover and a readiness change under a bounded limit; Tokio virtual time cannot advance those processes."
+    },
+    {
+      "path": "apps/cli/tests/workflow_api.rs",
+      "count": 3,
+      "reason": "The server is a separate operating-system process. The scenarios poll its execution state and wait until its result retention window ends; Tokio virtual time cannot advance that process."
+    },
+    {
+      "path": "sdk/rust/tests/extension_levels.rs",
+      "count": 1,
+      "reason": "The packaged operator is a separate operating-system process. The test retries the loopback connection until the process listens, under a bounded timeout; Tokio virtual time cannot advance that process."
+    },
+    {
       "path": "apps/playground/tests/telemetry_volume.rs",
-      "count": 4,
+      "count": 3,
       "reason": "The telemetry integration matrix polls asynchronous Host delivery and PostgreSQL execution and schedule state; virtual Tokio time cannot advance the database clock or external transactions."
+    },
+    {
+      "path": "apps/playground/tests/batch_recovery.rs",
+      "count": 1,
+      "reason": "The PostgreSQL batch recovery test polls the committed state of 1,000 executions on the thread that also runs them. PostgreSQL commits run on real time, so Tokio virtual time cannot advance them; the short wait throttles polling under a bounded timeout."
     },
     {
       "path": "apps/playground/tests/batch_recovery_startup.rs",
@@ -33,7 +53,7 @@
     },
     {
       "path": "apps/playground/tests/postgres_code_replay_restart.rs",
-      "count": 3,
+      "count": 2,
       "reason": "The Code replay scenario polls PostgreSQL-backed schedules and execution recovery against the database clock; virtual time cannot advance the external scheduler clock."
     },
     {
@@ -58,23 +78,33 @@
     },
     {
       "path": "apps/playground/tests/postgres_readiness.rs",
-      "count": 5,
+      "count": 4,
       "reason": "The service tests poll real PostgreSQL and Kafka state, and the timer dispatcher follows PostgreSQL's server clock. Tokio virtual time cannot advance those external services; short waits bound polling and do not model workflow time."
     },
     {
       "path": "apps/tests/cluster-tests/tests/cluster_harness.rs",
-      "count": 3,
-      "reason": "The capacity drain polls PostgreSQL-backed terminal and claim-release state, and its soak paces real-time load and samples across external services. Tokio virtual time cannot advance those service clocks or provide a valid wall-clock campaign measurement."
-    },
-    {
-      "path": "apps/tests/cluster-tests/src/bin/cluster_host_fixture.rs",
-      "count": 1,
-      "reason": "The fixture waits in real time while polling PostgreSQL-backed due schedule state; virtual time cannot advance the database scheduler clock."
+      "count": 6,
+      "reason": "The takeover tests poll effect and execution state in PostgreSQL and in Host processes, and wait for late acknowledgements after a partition. The capacity drain polls PostgreSQL-backed terminal and claim-release state, and its soak paces real-time load and samples across external services. Tokio virtual time cannot advance those service clocks or provide a valid wall-clock campaign measurement."
     },
     {
       "path": "apps/playground/tests/postgres_s3_blob_recovery.rs",
       "count": 1,
       "reason": "The PostgreSQL/S3 recovery integration test polls the LocalStack health endpoint during external service startup; Tokio virtual time cannot advance that process."
+    },
+    {
+      "path": "hosting/tests/postgres/postgres_terminal_wakeups.rs",
+      "count": 7,
+      "reason": "One test waits until PostgreSQL holds an execution before a second Host subscribes to it. The ignored measurement samples real PostgreSQL transaction rates over fixed wall-clock intervals while callers wait; Tokio virtual time cannot advance the database."
+    },
+    {
+      "path": "infrastructure/telemetry/tests/otlp_collector.rs",
+      "count": 1,
+      "reason": "The ignored collector integration test polls the output of a Dockerized OpenTelemetry Collector; virtual Tokio time cannot advance the container, and the 200 ms poll is bounded by a 30 second deadline."
+    },
+    {
+      "path": "sdk/rust/tests/host_composition.rs",
+      "count": 1,
+      "reason": "PostgreSQL runs in a separate container and schedules the delay with its own clock. The test polls the execution of the reopened Host under a bounded timeout; Tokio virtual time cannot advance that container."
     }
   ]
 }

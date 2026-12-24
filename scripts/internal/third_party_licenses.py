@@ -680,14 +680,20 @@ class NoticeGenerationPlan:
         )
         native_targets = support["targets"]
         artifact_feature_set = support["artifact"]["featureSet"]
-        target_components = {
-            str(item["triple"]): cargo.collect(
-                self.repository_root / "apps/loopback/Cargo.toml",
-                (artifact_feature_set,),
-                str(item["triple"]),
+        target_components = {}
+        for item in native_targets:
+            target = str(item["triple"])
+            # The native archive holds the bridge library and the process launcher.
+            document = NoticeDocument()
+            document.extend(
+                cargo.collect(
+                    self.repository_root / "apps/loopback/Cargo.toml", (artifact_feature_set,), target
+                )
             )
-            for item in native_targets
-        }
+            document.extend(
+                cargo.collect(self.repository_root / "apps/process-launcher/Cargo.toml", (), target)
+            )
+            target_components[target] = document.components
         native_union = NoticeDocument()
         for components in target_components.values():
             native_union.extend(components)
@@ -707,6 +713,8 @@ class NoticeGenerationPlan:
         if native_output is not None:
             for target, components in target_components.items():
                 outputs[native_output / target / NOTICE_FILENAME] = NoticeDocument(components).render()
+                cli = cargo.collect(self.repository_root / "apps/cli/Cargo.toml", (), target)
+                outputs[native_output / "cli" / target / NOTICE_FILENAME] = NoticeDocument(cli).render()
         return outputs
 
     def update(self, write: bool, native_output: Path | None = None) -> list[str]:

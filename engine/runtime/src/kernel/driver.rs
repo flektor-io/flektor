@@ -61,6 +61,27 @@ impl<T> TxnOutcome<T> {
     pub fn commit(mutation: TxnMutation<T>) -> Self {
         Self::Commit(Box::new(mutation))
     }
+
+    pub(crate) fn noop(snapshot: ExecutionView, value: T) -> Self {
+        Self::Noop {
+            snapshot: Box::new(snapshot),
+            value,
+        }
+    }
+}
+
+impl TxnOutcome<()> {
+    /// Saves `snapshot` over the revision it was derived from and enqueues `jobs` with it.
+    pub(crate) fn enqueue(expected_revision: i64, snapshot: ExecutionView, jobs: Vec<Job>) -> Self {
+        Self::commit(TxnMutation {
+            expected_revision,
+            snapshot,
+            jobs,
+            write: WriteMode::SaveAndEnqueue,
+            state_mutation: None,
+            value: (),
+        })
+    }
 }
 
 pub struct Txn<T> {

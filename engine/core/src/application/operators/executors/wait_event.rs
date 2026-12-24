@@ -220,11 +220,11 @@ mod tests {
                 ("timeoutMs".into(), serde_json::json!(1000)),
             ]),
             snapshot: Arc::new(ExecutionSnapshot {
-                event: JsonMap::from_iter([
+                event: Arc::new(JsonMap::from_iter([
                     ("eventName".into(), serde_json::json!("order.created")),
                     ("correlationKey".into(), serde_json::json!("order-1")),
                     ("orderId".into(), serde_json::json!(7)),
-                ]),
+                ])),
                 ..ExecutionSnapshot::default()
             }),
             ..ResolvedInput::default()

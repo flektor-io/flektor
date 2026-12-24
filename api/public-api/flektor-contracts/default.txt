@@ -2554,6 +2554,9 @@ pub flektor_contracts::domain::error::ErrorCode::EpochFenced
 pub flektor_contracts::domain::error::ErrorCode::ExecutionConflict
 pub flektor_contracts::domain::error::ErrorCode::ExecutionHistoryLimit
 pub flektor_contracts::domain::error::ErrorCode::ExecutionNotFound
+pub flektor_contracts::domain::error::ErrorCode::ExecutionResultConsumed
+pub flektor_contracts::domain::error::ErrorCode::ExecutionResultExpired
+pub flektor_contracts::domain::error::ErrorCode::ExecutionResultNotOwned
 pub flektor_contracts::domain::error::ErrorCode::ExecutionStateInvalid
 pub flektor_contracts::domain::error::ErrorCode::ExtensionNotInstalled
 pub flektor_contracts::domain::error::ErrorCode::ExtensionStateIncompatible
@@ -2677,7 +2680,7 @@ pub flektor_contracts::domain::error::ErrorCode::WorkflowRegistrationConflict
 pub flektor_contracts::domain::error::ErrorCode::WorkflowVersionDisabled
 pub flektor_contracts::domain::error::ErrorCode::WorkflowVersionTagInUse
 impl flektor_contracts::domain::error::ErrorCode
-pub const flektor_contracts::domain::error::ErrorCode::ALL: [flektor_contracts::domain::error::ErrorCode; 190]
+pub const flektor_contracts::domain::error::ErrorCode::ALL: [flektor_contracts::domain::error::ErrorCode; 193]
 pub const fn flektor_contracts::domain::error::ErrorCode::as_str(self) -> &'static str
 pub const fn flektor_contracts::domain::error::ErrorCode::category(self) -> core::option::Option<&'static str>
 pub const fn flektor_contracts::domain::error::ErrorCode::class(self) -> flektor_contracts::domain::error::ErrorClass
@@ -5300,8 +5303,8 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::domain::node::E
 pub struct flektor_contracts::domain::node::ExecutionSnapshot
 pub flektor_contracts::domain::node::ExecutionSnapshot::config: flektor_contracts::domain::utils::JsonMap
 pub flektor_contracts::domain::node::ExecutionSnapshot::consts: flektor_contracts::domain::utils::JsonMap
-pub flektor_contracts::domain::node::ExecutionSnapshot::context: flektor_contracts::domain::utils::JsonMap
-pub flektor_contracts::domain::node::ExecutionSnapshot::event: flektor_contracts::domain::utils::JsonMap
+pub flektor_contracts::domain::node::ExecutionSnapshot::context: alloc::sync::Arc<flektor_contracts::domain::utils::JsonMap>
+pub flektor_contracts::domain::node::ExecutionSnapshot::event: alloc::sync::Arc<flektor_contracts::domain::utils::JsonMap>
 pub flektor_contracts::domain::node::ExecutionSnapshot::extensions_state: alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>
 pub flektor_contracts::domain::node::ExecutionSnapshot::node_cache: std::collections::hash::map::HashMap<alloc::string::String, serde_json::value::Value>
 pub flektor_contracts::domain::node::ExecutionSnapshot::node_outputs: std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>
@@ -7769,28 +7772,6 @@ impl core::marker::Unpin for flektor_contracts::domain::state::keys::ExecutionSt
 impl core::marker::UnsafeUnpin for flektor_contracts::domain::state::keys::ExecutionStateFields
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::domain::state::keys::ExecutionStateFields
 impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::domain::state::keys::ExecutionStateFields
-pub struct flektor_contracts::domain::state::keys::StateKeys
-impl flektor_contracts::domain::state::keys::StateKeys
-pub fn flektor_contracts::domain::state::keys::StateKeys::apply_extension_state_patches(&mut flektor_contracts::domain::state::ExecutionView, &flektor_contracts::domain::node::ExtensionStatePatches) -> core::result::Result<(), flektor_contracts::ports::CoreError>
-pub fn flektor_contracts::domain::state::keys::StateKeys::extensions_state(core::option::Option<&serde_json::value::Value>) -> alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>
-pub fn flektor_contracts::domain::state::keys::StateKeys::fields(&flektor_contracts::domain::utils::JsonMap) -> flektor_contracts::domain::state::keys::ExecutionStateFields
-pub fn flektor_contracts::domain::state::keys::StateKeys::pending_gate(core::option::Option<&serde_json::value::Value>) -> core::option::Option<flektor_contracts::domain::state::PendingGate>
-pub fn flektor_contracts::domain::state::keys::StateKeys::promises(core::option::Option<&serde_json::value::Value>) -> flektor_contracts::domain::state::Promises
-pub fn flektor_contracts::domain::state::keys::StateKeys::put_extensions_state(&mut flektor_contracts::domain::utils::JsonMap, &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>)
-pub fn flektor_contracts::domain::state::keys::StateKeys::put_pending_gate(&mut flektor_contracts::domain::utils::JsonMap, core::option::Option<&flektor_contracts::domain::state::PendingGate>)
-pub fn flektor_contracts::domain::state::keys::StateKeys::saga_stack(core::option::Option<&serde_json::value::Value>) -> flektor_contracts::domain::state::SagaStack
-pub fn flektor_contracts::domain::state::keys::StateKeys::state_map(&std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>) -> flektor_contracts::domain::utils::JsonMap
-pub fn flektor_contracts::domain::state::keys::StateKeys::state_map_preserving(&flektor_contracts::domain::utils::JsonMap, &std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>) -> flektor_contracts::domain::utils::JsonMap
-pub fn flektor_contracts::domain::state::keys::StateKeys::status_map(&alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::NodeState>) -> std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>
-pub fn flektor_contracts::domain::state::keys::StateKeys::string_map(core::option::Option<&serde_json::value::Value>) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
-pub fn flektor_contracts::domain::state::keys::StateKeys::subscriptions(core::option::Option<&serde_json::value::Value>) -> flektor_contracts::domain::node::Subscriptions
-impl core::marker::Freeze for flektor_contracts::domain::state::keys::StateKeys
-impl core::marker::Send for flektor_contracts::domain::state::keys::StateKeys
-impl core::marker::Sync for flektor_contracts::domain::state::keys::StateKeys
-impl core::marker::Unpin for flektor_contracts::domain::state::keys::StateKeys
-impl core::marker::UnsafeUnpin for flektor_contracts::domain::state::keys::StateKeys
-impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::domain::state::keys::StateKeys
-impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::domain::state::keys::StateKeys
 pub const flektor_contracts::domain::state::keys::STATE_ARTIFACT_PROVENANCE: &str
 pub const flektor_contracts::domain::state::keys::STATE_BUDGET_CANCELLED_AT: &str
 pub const flektor_contracts::domain::state::keys::STATE_CLAIMS: &str
@@ -7807,6 +7788,28 @@ pub const flektor_contracts::domain::state::keys::STATE_PROMISES: &str
 pub const flektor_contracts::domain::state::keys::STATE_SAGA: &str
 pub const flektor_contracts::domain::state::keys::STATE_STATUSES: &str
 pub const flektor_contracts::domain::state::keys::STATE_SUBSCRIPTIONS: &str
+pub trait flektor_contracts::domain::state::keys::NodeStatesExt
+pub fn flektor_contracts::domain::state::keys::NodeStatesExt::status_map(&self) -> std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>
+impl flektor_contracts::domain::state::keys::NodeStatesExt for alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::NodeState>
+pub fn alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::NodeState>::status_map(&self) -> std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>
+pub trait flektor_contracts::domain::state::keys::StateMapExt
+pub fn flektor_contracts::domain::state::keys::StateMapExt::extensions_state(&self) -> alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>
+pub fn flektor_contracts::domain::state::keys::StateMapExt::pending_gate(&self) -> core::option::Option<flektor_contracts::domain::state::PendingGate>
+pub fn flektor_contracts::domain::state::keys::StateMapExt::promises(&self) -> flektor_contracts::domain::state::Promises
+pub fn flektor_contracts::domain::state::keys::StateMapExt::saga_stack(&self) -> flektor_contracts::domain::state::SagaStack
+pub fn flektor_contracts::domain::state::keys::StateMapExt::set_extensions_state(&mut self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>)
+pub fn flektor_contracts::domain::state::keys::StateMapExt::set_pending_gate(&mut self, core::option::Option<&flektor_contracts::domain::state::PendingGate>)
+pub fn flektor_contracts::domain::state::keys::StateMapExt::subscriptions(&self) -> flektor_contracts::domain::node::Subscriptions
+pub fn flektor_contracts::domain::state::keys::StateMapExt::with_statuses(&self, &std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>) -> flektor_contracts::domain::utils::JsonMap
+impl flektor_contracts::domain::state::keys::StateMapExt for flektor_contracts::domain::utils::JsonMap
+pub fn flektor_contracts::domain::utils::JsonMap::extensions_state(&self) -> alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>
+pub fn flektor_contracts::domain::utils::JsonMap::pending_gate(&self) -> core::option::Option<flektor_contracts::domain::state::PendingGate>
+pub fn flektor_contracts::domain::utils::JsonMap::promises(&self) -> flektor_contracts::domain::state::Promises
+pub fn flektor_contracts::domain::utils::JsonMap::saga_stack(&self) -> flektor_contracts::domain::state::SagaStack
+pub fn flektor_contracts::domain::utils::JsonMap::set_extensions_state(&mut self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>)
+pub fn flektor_contracts::domain::utils::JsonMap::set_pending_gate(&mut self, core::option::Option<&flektor_contracts::domain::state::PendingGate>)
+pub fn flektor_contracts::domain::utils::JsonMap::subscriptions(&self) -> flektor_contracts::domain::node::Subscriptions
+pub fn flektor_contracts::domain::utils::JsonMap::with_statuses(&self, &std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>) -> flektor_contracts::domain::utils::JsonMap
 pub mod flektor_contracts::domain::state::state_entries_serde
 pub fn flektor_contracts::domain::state::state_entries_serde::deserialize<'de, D>(D) -> core::result::Result<alloc::collections::btree::map::BTreeMap<flektor_contracts::domain::state::StateKey, flektor_contracts::domain::state::StateEntry>, <D as serde_core::de::Deserializer>::Error> where D: serde_core::de::Deserializer<'de>
 pub fn flektor_contracts::domain::state::state_entries_serde::serialize<S>(&alloc::collections::btree::map::BTreeMap<flektor_contracts::domain::state::StateKey, flektor_contracts::domain::state::StateEntry>, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error> where S: serde_core::ser::Serializer
@@ -9038,6 +9041,63 @@ impl core::marker::Unpin for flektor_contracts::domain::state::ControlWake
 impl core::marker::UnsafeUnpin for flektor_contracts::domain::state::ControlWake
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::domain::state::ControlWake
 impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::domain::state::ControlWake
+pub struct flektor_contracts::domain::state::CopyOnWrite<T>(_)
+impl<T: core::clone::Clone> flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::into_inner(self) -> T
+impl<T> flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::new(T) -> Self
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::ptr_eq(&Self, &Self) -> bool
+impl<'a, T: core::clone::Clone> core::iter::traits::collect::IntoIterator for &'a mut flektor_contracts::domain::state::CopyOnWrite<T> where &'a mut T: core::iter::traits::collect::IntoIterator
+pub type &'a mut flektor_contracts::domain::state::CopyOnWrite<T>::IntoIter = <&'a mut T as core::iter::traits::collect::IntoIterator>::IntoIter
+pub type &'a mut flektor_contracts::domain::state::CopyOnWrite<T>::Item = <&'a mut T as core::iter::traits::collect::IntoIterator>::Item
+pub fn &'a mut flektor_contracts::domain::state::CopyOnWrite<T>::into_iter(self) -> Self::IntoIter
+impl<'a, T> core::iter::traits::collect::IntoIterator for &'a flektor_contracts::domain::state::CopyOnWrite<T> where &'a T: core::iter::traits::collect::IntoIterator
+pub type &'a flektor_contracts::domain::state::CopyOnWrite<T>::IntoIter = <&'a T as core::iter::traits::collect::IntoIterator>::IntoIter
+pub type &'a flektor_contracts::domain::state::CopyOnWrite<T>::Item = <&'a T as core::iter::traits::collect::IntoIterator>::Item
+pub fn &'a flektor_contracts::domain::state::CopyOnWrite<T>::into_iter(self) -> Self::IntoIter
+impl<'de, T: serde_core::de::Deserialize<'de>> serde_core::de::Deserialize<'de> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+impl<A, T: core::clone::Clone + core::iter::traits::collect::Extend<A>> core::iter::traits::collect::Extend<A> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::extend<I: core::iter::traits::collect::IntoIterator<Item = A>>(&mut self, I)
+impl<A, T: core::iter::traits::collect::FromIterator<A>> core::iter::traits::collect::FromIterator<A> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::from_iter<I: core::iter::traits::collect::IntoIterator<Item = A>>(I) -> Self
+impl<T: core::clone::Clone + core::iter::traits::collect::IntoIterator> core::iter::traits::collect::IntoIterator for flektor_contracts::domain::state::CopyOnWrite<T>
+pub type flektor_contracts::domain::state::CopyOnWrite<T>::IntoIter = <T as core::iter::traits::collect::IntoIterator>::IntoIter
+pub type flektor_contracts::domain::state::CopyOnWrite<T>::Item = <T as core::iter::traits::collect::IntoIterator>::Item
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::into_iter(self) -> Self::IntoIter
+impl<T: core::clone::Clone> core::ops::deref::DerefMut for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::deref_mut(&mut self) -> &mut T
+impl<T: core::cmp::Eq> core::cmp::Eq for flektor_contracts::domain::state::CopyOnWrite<T>
+impl<T: core::cmp::PartialEq> core::cmp::PartialEq for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::eq(&self, &Self) -> bool
+impl<T: core::cmp::PartialEq> core::cmp::PartialEq<T> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::eq(&self, &T) -> bool
+impl<T: core::default::Default> core::default::Default for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::default() -> Self
+impl<T: core::fmt::Debug> core::fmt::Debug for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<T: core::hash::Hash> core::hash::Hash for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::hash<H: core::hash::Hasher>(&self, &mut H)
+impl<T: serde_core::ser::Serialize> serde_core::ser::Serialize for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl<T> core::borrow::Borrow<T> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::borrow(&self) -> &T
+impl<T> core::clone::Clone for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::clone(&self) -> Self
+impl<T> core::convert::AsRef<T> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::as_ref(&self) -> &T
+impl<T> core::convert::From<T> for flektor_contracts::domain::state::CopyOnWrite<T>
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::from(T) -> Self
+impl<T> core::ops::deref::Deref for flektor_contracts::domain::state::CopyOnWrite<T>
+pub type flektor_contracts::domain::state::CopyOnWrite<T>::Target = T
+pub fn flektor_contracts::domain::state::CopyOnWrite<T>::deref(&self) -> &T
+impl<T> core::marker::Freeze for flektor_contracts::domain::state::CopyOnWrite<T>
+impl<T> core::marker::Send for flektor_contracts::domain::state::CopyOnWrite<T> where T: core::marker::Sync + core::marker::Send
+impl<T> core::marker::Sync for flektor_contracts::domain::state::CopyOnWrite<T> where T: core::marker::Sync + core::marker::Send
+impl<T> core::marker::Unpin for flektor_contracts::domain::state::CopyOnWrite<T>
+impl<T> core::marker::UnsafeUnpin for flektor_contracts::domain::state::CopyOnWrite<T>
+impl<T> core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::domain::state::CopyOnWrite<T> where T: core::panic::unwind_safe::RefUnwindSafe
+impl<T> core::panic::unwind_safe::UnwindSafe for flektor_contracts::domain::state::CopyOnWrite<T> where T: core::panic::unwind_safe::RefUnwindSafe
 pub struct flektor_contracts::domain::state::DurablePromise
 pub flektor_contracts::domain::state::DurablePromise::created_at: chrono::datetime::DateTime<chrono::offset::utc::Utc>
 pub flektor_contracts::domain::state::DurablePromise::expires_at: core::option::Option<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
@@ -9361,7 +9421,7 @@ pub flektor_contracts::domain::state::ExecutionView::hook_results: alloc::vec::V
 pub flektor_contracts::domain::state::ExecutionView::incidents: alloc::vec::Vec<flektor_contracts::domain::state::Incident>
 pub flektor_contracts::domain::state::ExecutionView::kv_state: alloc::collections::btree::map::BTreeMap<flektor_contracts::domain::state::StateKey, flektor_contracts::domain::state::StateEntry>
 pub flektor_contracts::domain::state::ExecutionView::metadata: flektor_contracts::domain::context::ExecutionContext
-pub flektor_contracts::domain::state::ExecutionView::nodes: alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::NodeState>
+pub flektor_contracts::domain::state::ExecutionView::nodes: flektor_contracts::domain::state::CopyOnWrite<alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::NodeState>>
 pub flektor_contracts::domain::state::ExecutionView::pending_invocations: alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
 pub flektor_contracts::domain::state::ExecutionView::pinned_protocol: core::option::Option<flektor_contracts::domain::runtime::PinnedProtocol>
 pub flektor_contracts::domain::state::ExecutionView::pins: flektor_contracts::domain::state::ExecutionPins
@@ -9373,23 +9433,27 @@ pub flektor_contracts::domain::state::ExecutionView::runtime_config_fingerprint:
 pub flektor_contracts::domain::state::ExecutionView::runtime_config_revision: core::option::Option<alloc::string::String>
 pub flektor_contracts::domain::state::ExecutionView::schema_version: i32
 pub flektor_contracts::domain::state::ExecutionView::started_at: core::option::Option<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
-pub flektor_contracts::domain::state::ExecutionView::state: flektor_contracts::domain::utils::JsonMap
+pub flektor_contracts::domain::state::ExecutionView::state: flektor_contracts::domain::state::CopyOnWrite<flektor_contracts::domain::utils::JsonMap>
 pub flektor_contracts::domain::state::ExecutionView::status: flektor_contracts::domain::workflow::WorkflowStatus
 pub flektor_contracts::domain::state::ExecutionView::target: flektor_contracts::domain::context::InvocationTarget
 pub flektor_contracts::domain::state::ExecutionView::termination_error: core::option::Option<alloc::string::String>
-pub flektor_contracts::domain::state::ExecutionView::timeline: flektor_contracts::domain::state::Timeline
+pub flektor_contracts::domain::state::ExecutionView::timeline: alloc::sync::Arc<flektor_contracts::domain::state::Timeline>
 pub flektor_contracts::domain::state::ExecutionView::timeline_boundary: core::option::Option<flektor_contracts::domain::state::TimelineBoundary>
-pub flektor_contracts::domain::state::ExecutionView::variables: flektor_contracts::domain::utils::JsonMap
+pub flektor_contracts::domain::state::ExecutionView::variables: flektor_contracts::domain::state::CopyOnWrite<flektor_contracts::domain::utils::JsonMap>
 pub flektor_contracts::domain::state::ExecutionView::workflow_circuit_admission: core::option::Option<flektor_contracts::domain::workflow::WorkflowCircuitAdmissionRecord>
 pub flektor_contracts::domain::state::ExecutionView::workflow_extension_state: alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::extension::WorkflowExtensionJournal>
+impl flektor_contracts::domain::state::ExecutionView
+pub fn flektor_contracts::domain::state::ExecutionView::apply_extension_state_patches(&mut self, &flektor_contracts::domain::node::ExtensionStatePatches) -> core::result::Result<(), flektor_contracts::ports::CoreError>
 impl flektor_contracts::domain::state::ExecutionView
 pub fn flektor_contracts::domain::state::ExecutionView::durable_random_seed(&self) -> u64
 pub fn flektor_contracts::domain::state::ExecutionView::hook_results(&self) -> &[flektor_contracts::domain::node::HookResult]
 pub fn flektor_contracts::domain::state::ExecutionView::node_outputs(&self) -> std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>
+pub fn flektor_contracts::domain::state::ExecutionView::nodes_mut(&mut self) -> &mut alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::NodeState>
 pub fn flektor_contracts::domain::state::ExecutionView::repeat_state(&self, &str) -> core::option::Option<&flektor_contracts::domain::state::RepeatState>
 pub fn flektor_contracts::domain::state::ExecutionView::safe_point(&self, &flektor_contracts::domain::state::RetentionPolicy, chrono::datetime::DateTime<chrono::offset::utc::Utc>) -> flektor_contracts::domain::state::SafePoint
 pub fn flektor_contracts::domain::state::ExecutionView::semantics(&self) -> flektor_contracts::domain::workflow::Semantics
 pub fn flektor_contracts::domain::state::ExecutionView::skip_reason(&self, &str) -> core::option::Option<&flektor_contracts::domain::workflow::SkipReason>
+pub fn flektor_contracts::domain::state::ExecutionView::timeline_mut(&mut self) -> &mut flektor_contracts::domain::state::Timeline
 pub fn flektor_contracts::domain::state::ExecutionView::validate_incidents(&self) -> core::result::Result<(), flektor_contracts::ports::CoreError>
 impl flektor_contracts::domain::state::ExecutionView
 pub fn flektor_contracts::domain::state::ExecutionView::invocation_id(&str, i64, &str) -> alloc::string::String
@@ -11057,39 +11121,18 @@ impl core::marker::Unpin for flektor_contracts::domain::state::StateKeyPage
 impl core::marker::UnsafeUnpin for flektor_contracts::domain::state::StateKeyPage
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::domain::state::StateKeyPage
 impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::domain::state::StateKeyPage
-pub struct flektor_contracts::domain::state::StateKeys
-impl flektor_contracts::domain::state::keys::StateKeys
-pub fn flektor_contracts::domain::state::keys::StateKeys::apply_extension_state_patches(&mut flektor_contracts::domain::state::ExecutionView, &flektor_contracts::domain::node::ExtensionStatePatches) -> core::result::Result<(), flektor_contracts::ports::CoreError>
-pub fn flektor_contracts::domain::state::keys::StateKeys::extensions_state(core::option::Option<&serde_json::value::Value>) -> alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>
-pub fn flektor_contracts::domain::state::keys::StateKeys::fields(&flektor_contracts::domain::utils::JsonMap) -> flektor_contracts::domain::state::keys::ExecutionStateFields
-pub fn flektor_contracts::domain::state::keys::StateKeys::pending_gate(core::option::Option<&serde_json::value::Value>) -> core::option::Option<flektor_contracts::domain::state::PendingGate>
-pub fn flektor_contracts::domain::state::keys::StateKeys::promises(core::option::Option<&serde_json::value::Value>) -> flektor_contracts::domain::state::Promises
-pub fn flektor_contracts::domain::state::keys::StateKeys::put_extensions_state(&mut flektor_contracts::domain::utils::JsonMap, &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>)
-pub fn flektor_contracts::domain::state::keys::StateKeys::put_pending_gate(&mut flektor_contracts::domain::utils::JsonMap, core::option::Option<&flektor_contracts::domain::state::PendingGate>)
-pub fn flektor_contracts::domain::state::keys::StateKeys::saga_stack(core::option::Option<&serde_json::value::Value>) -> flektor_contracts::domain::state::SagaStack
-pub fn flektor_contracts::domain::state::keys::StateKeys::state_map(&std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>) -> flektor_contracts::domain::utils::JsonMap
-pub fn flektor_contracts::domain::state::keys::StateKeys::state_map_preserving(&flektor_contracts::domain::utils::JsonMap, &std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>) -> flektor_contracts::domain::utils::JsonMap
-pub fn flektor_contracts::domain::state::keys::StateKeys::status_map(&alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::NodeState>) -> std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>
-pub fn flektor_contracts::domain::state::keys::StateKeys::string_map(core::option::Option<&serde_json::value::Value>) -> std::collections::hash::map::HashMap<alloc::string::String, alloc::string::String>
-pub fn flektor_contracts::domain::state::keys::StateKeys::subscriptions(core::option::Option<&serde_json::value::Value>) -> flektor_contracts::domain::node::Subscriptions
-impl core::marker::Freeze for flektor_contracts::domain::state::keys::StateKeys
-impl core::marker::Send for flektor_contracts::domain::state::keys::StateKeys
-impl core::marker::Sync for flektor_contracts::domain::state::keys::StateKeys
-impl core::marker::Unpin for flektor_contracts::domain::state::keys::StateKeys
-impl core::marker::UnsafeUnpin for flektor_contracts::domain::state::keys::StateKeys
-impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::domain::state::keys::StateKeys
-impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::domain::state::keys::StateKeys
 pub struct flektor_contracts::domain::state::StateMutation
 pub flektor_contracts::domain::state::StateMutation::fencing_token: core::option::Option<flektor_contracts::domain::state::FencingToken>
 pub flektor_contracts::domain::state::StateMutation::operations: alloc::vec::Vec<flektor_contracts::domain::state::StateOperation>
 pub flektor_contracts::domain::state::StateMutation::scope: flektor_contracts::domain::state::StateScope
 impl flektor_contracts::domain::state::StateMutation
+pub fn flektor_contracts::domain::state::StateMutation::commit_error(&self, flektor_contracts::ports::CoreError) -> flektor_contracts::ports::CoreError
+pub fn flektor_contracts::domain::state::StateMutation::validate(&self) -> core::result::Result<(), flektor_contracts::ports::CoreError>
+impl flektor_contracts::domain::state::StateMutation
 pub fn flektor_contracts::domain::state::StateMutation::mutation_keys(&flektor_contracts::domain::state::StateMutation) -> alloc::collections::btree::set::BTreeSet<flektor_contracts::domain::state::StateKey>
 pub fn flektor_contracts::domain::state::StateMutation::operation_expected_revision(&flektor_contracts::domain::state::StateOperation) -> core::option::Option<i64>
 pub fn flektor_contracts::domain::state::StateMutation::validate_mutation_limits(&flektor_contracts::domain::state::StateMutation, &flektor_contracts::domain::workflow::LimitSet) -> core::result::Result<(), flektor_contracts::ports::CoreError>
 pub fn flektor_contracts::domain::state::StateMutation::validate_scoped_mutation_limits(&flektor_contracts::domain::state::StateMutation, &flektor_contracts::domain::workflow::LimitSet) -> core::result::Result<(), flektor_contracts::ports::CoreError>
-impl flektor_contracts::domain::state::StateMutation
-pub fn flektor_contracts::domain::state::StateMutation::validate(&self) -> core::result::Result<(), flektor_contracts::ports::CoreError>
 impl core::clone::Clone for flektor_contracts::domain::state::StateMutation
 pub fn flektor_contracts::domain::state::StateMutation::clone(&self) -> flektor_contracts::domain::state::StateMutation
 impl core::cmp::PartialEq for flektor_contracts::domain::state::StateMutation
@@ -11189,6 +11232,8 @@ pub flektor_contracts::domain::state::StreamRunState::windows_committed: u64
 pub flektor_contracts::domain::state::StreamRunState::windows_failed: u64
 pub flektor_contracts::domain::state::StreamRunState::windows_read: u64
 pub flektor_contracts::domain::state::StreamRunState::windows_retried: u64
+impl flektor_contracts::domain::state::StreamRunState
+pub fn flektor_contracts::domain::state::StreamRunState::accepts_jobs_of(&self, &str) -> bool
 impl core::clone::Clone for flektor_contracts::domain::state::StreamRunState
 pub fn flektor_contracts::domain::state::StreamRunState::clone(&self) -> flektor_contracts::domain::state::StreamRunState
 impl core::cmp::PartialEq for flektor_contracts::domain::state::StreamRunState
@@ -11313,7 +11358,7 @@ pub flektor_contracts::domain::state::TimelineEntry::event_schema_version: i32
 pub flektor_contracts::domain::state::TimelineEntry::expression_function_results: alloc::vec::Vec<flektor_contracts::domain::state::ExpressionFunctionMemoEntry>
 pub flektor_contracts::domain::state::TimelineEntry::failure: core::option::Option<flektor_contracts::domain::error::NodeFailure>
 pub flektor_contracts::domain::state::TimelineEntry::kind: flektor_contracts::domain::workflow::EventKind
-pub flektor_contracts::domain::state::TimelineEntry::matched_trigger: flektor_contracts::domain::utils::JsonMap
+pub flektor_contracts::domain::state::TimelineEntry::matched_trigger: flektor_contracts::domain::state::CopyOnWrite<flektor_contracts::domain::utils::JsonMap>
 pub flektor_contracts::domain::state::TimelineEntry::matched_trigger_rule_index: i32
 pub flektor_contracts::domain::state::TimelineEntry::node_id: alloc::string::String
 pub flektor_contracts::domain::state::TimelineEntry::pin_digests: alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::PinDigestChange>
@@ -11598,6 +11643,28 @@ pub const flektor_contracts::domain::state::STATE_SAGA: &str
 pub const flektor_contracts::domain::state::STATE_STATUSES: &str
 pub const flektor_contracts::domain::state::STATE_SUBSCRIPTIONS: &str
 pub const flektor_contracts::domain::state::TIMELINE_BOUNDARY_VERSION: u8
+pub trait flektor_contracts::domain::state::NodeStatesExt
+pub fn flektor_contracts::domain::state::NodeStatesExt::status_map(&self) -> std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>
+impl flektor_contracts::domain::state::keys::NodeStatesExt for alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::NodeState>
+pub fn alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::NodeState>::status_map(&self) -> std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>
+pub trait flektor_contracts::domain::state::StateMapExt
+pub fn flektor_contracts::domain::state::StateMapExt::extensions_state(&self) -> alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>
+pub fn flektor_contracts::domain::state::StateMapExt::pending_gate(&self) -> core::option::Option<flektor_contracts::domain::state::PendingGate>
+pub fn flektor_contracts::domain::state::StateMapExt::promises(&self) -> flektor_contracts::domain::state::Promises
+pub fn flektor_contracts::domain::state::StateMapExt::saga_stack(&self) -> flektor_contracts::domain::state::SagaStack
+pub fn flektor_contracts::domain::state::StateMapExt::set_extensions_state(&mut self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>)
+pub fn flektor_contracts::domain::state::StateMapExt::set_pending_gate(&mut self, core::option::Option<&flektor_contracts::domain::state::PendingGate>)
+pub fn flektor_contracts::domain::state::StateMapExt::subscriptions(&self) -> flektor_contracts::domain::node::Subscriptions
+pub fn flektor_contracts::domain::state::StateMapExt::with_statuses(&self, &std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>) -> flektor_contracts::domain::utils::JsonMap
+impl flektor_contracts::domain::state::keys::StateMapExt for flektor_contracts::domain::utils::JsonMap
+pub fn flektor_contracts::domain::utils::JsonMap::extensions_state(&self) -> alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>
+pub fn flektor_contracts::domain::utils::JsonMap::pending_gate(&self) -> core::option::Option<flektor_contracts::domain::state::PendingGate>
+pub fn flektor_contracts::domain::utils::JsonMap::promises(&self) -> flektor_contracts::domain::state::Promises
+pub fn flektor_contracts::domain::utils::JsonMap::saga_stack(&self) -> flektor_contracts::domain::state::SagaStack
+pub fn flektor_contracts::domain::utils::JsonMap::set_extensions_state(&mut self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::utils::JsonMap>)
+pub fn flektor_contracts::domain::utils::JsonMap::set_pending_gate(&mut self, core::option::Option<&flektor_contracts::domain::state::PendingGate>)
+pub fn flektor_contracts::domain::utils::JsonMap::subscriptions(&self) -> flektor_contracts::domain::node::Subscriptions
+pub fn flektor_contracts::domain::utils::JsonMap::with_statuses(&self, &std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::NodeStatus>) -> flektor_contracts::domain::utils::JsonMap
 pub fn flektor_contracts::domain::state::derive_from_timeline(&str, &str, &[flektor_contracts::domain::state::TimelineEntry], &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::NodeState>) -> core::result::Result<alloc::vec::Vec<flektor_contracts::domain::state::Incident>, &'static str>
 pub fn flektor_contracts::domain::state::reconcile_incidents(&str, &str, &[flektor_contracts::domain::state::TimelineEntry], &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::NodeState>, &[flektor_contracts::domain::state::Incident], u64) -> core::result::Result<alloc::vec::Vec<flektor_contracts::domain::state::Incident>, &'static str>
 pub fn flektor_contracts::domain::state::root_cause_chain<'a>(&'a [flektor_contracts::domain::state::TimelineEntry], &str) -> core::result::Result<alloc::vec::Vec<&'a flektor_contracts::domain::state::ErrorAttribution>, flektor_contracts::domain::state::RootCauseError>
@@ -29419,6 +29486,17 @@ impl core::marker::Unpin for flektor_contracts::ports::ScheduleRequest
 impl core::marker::UnsafeUnpin for flektor_contracts::ports::ScheduleRequest
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::ports::ScheduleRequest
 impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::ports::ScheduleRequest
+pub struct flektor_contracts::ports::ScheduleStoreConnectorKey
+impl flektor_contracts::ports::ConnectorKey for flektor_contracts::ports::ScheduleStoreConnectorKey
+pub type flektor_contracts::ports::ScheduleStoreConnectorKey::Port = dyn flektor_contracts::ports::ScheduleStorePort
+pub const flektor_contracts::ports::ScheduleStoreConnectorKey::NAME: &'static str
+impl core::marker::Freeze for flektor_contracts::ports::ScheduleStoreConnectorKey
+impl core::marker::Send for flektor_contracts::ports::ScheduleStoreConnectorKey
+impl core::marker::Sync for flektor_contracts::ports::ScheduleStoreConnectorKey
+impl core::marker::Unpin for flektor_contracts::ports::ScheduleStoreConnectorKey
+impl core::marker::UnsafeUnpin for flektor_contracts::ports::ScheduleStoreConnectorKey
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::ports::ScheduleStoreConnectorKey
+impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::ports::ScheduleStoreConnectorKey
 pub struct flektor_contracts::ports::ScheduleWriteReceipt
 pub flektor_contracts::ports::ScheduleWriteReceipt::duplicate: bool
 pub flektor_contracts::ports::ScheduleWriteReceipt::expected_revision: core::option::Option<u64>
@@ -30957,7 +31035,7 @@ pub flektor_contracts::ports::TransitionProjection::status: flektor_contracts::d
 pub flektor_contracts::ports::TransitionProjection::target: flektor_contracts::domain::context::InvocationTarget
 pub flektor_contracts::ports::TransitionProjection::termination_error: core::option::Option<alloc::string::String>
 pub flektor_contracts::ports::TransitionProjection::timeline_boundary: core::option::Option<flektor_contracts::domain::state::TimelineBoundary>
-pub flektor_contracts::ports::TransitionProjection::variables: flektor_contracts::domain::utils::JsonMap
+pub flektor_contracts::ports::TransitionProjection::variables: flektor_contracts::domain::state::CopyOnWrite<flektor_contracts::domain::utils::JsonMap>
 pub flektor_contracts::ports::TransitionProjection::workflow_extension_changes: alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::extension::WorkflowExtensionJournalPatch>
 impl core::clone::Clone for flektor_contracts::ports::TransitionProjection
 pub fn flektor_contracts::ports::TransitionProjection::clone(&self) -> flektor_contracts::ports::TransitionProjection
@@ -31673,6 +31751,7 @@ pub const flektor_contracts::ports::PARQUET_CONTENT_TYPE: &str
 pub const flektor_contracts::ports::PARQUET_FORMAT: &str
 pub const flektor_contracts::ports::REDACTED_PLACEHOLDER: &str
 pub const flektor_contracts::ports::REMOTE_OPERATOR_CONNECTOR_NAME: &str
+pub const flektor_contracts::ports::SCHEDULE_STORE_PORT_NAME: &str
 pub const flektor_contracts::ports::SCHEMA_MAX_ID_BYTES: usize
 pub const flektor_contracts::ports::SNAPSHOT_FORMAT_VERSION: i32
 pub const flektor_contracts::ports::SNAPSHOT_JSON_CONTENT_TYPE: &str
@@ -31848,6 +31927,9 @@ pub const flektor_contracts::ports::HostConnectorExecutionCatalogConnectorKey::N
 impl flektor_contracts::ports::ConnectorKey for flektor_contracts::ports::RemoteOperatorConnectorKey
 pub type flektor_contracts::ports::RemoteOperatorConnectorKey::Port = dyn flektor_contracts::ports::RemoteOperatorPort
 pub const flektor_contracts::ports::RemoteOperatorConnectorKey::NAME: &'static str
+impl flektor_contracts::ports::ConnectorKey for flektor_contracts::ports::ScheduleStoreConnectorKey
+pub type flektor_contracts::ports::ScheduleStoreConnectorKey::Port = dyn flektor_contracts::ports::ScheduleStorePort
+pub const flektor_contracts::ports::ScheduleStoreConnectorKey::NAME: &'static str
 impl flektor_contracts::ports::ConnectorKey for flektor_contracts::ports::WorkerActivationConnectorKey
 pub type flektor_contracts::ports::WorkerActivationConnectorKey::Port = dyn flektor_contracts::ports::WorkerActivationPort
 pub const flektor_contracts::ports::WorkerActivationConnectorKey::NAME: &'static str
@@ -32254,6 +32336,7 @@ pub fn flektor_contracts::ports::RuntimeProfilePort::resolve<'life0, 'life1, 'as
 pub trait flektor_contracts::ports::ScheduleStorePort: core::marker::Send + core::marker::Sync
 pub fn flektor_contracts::ports::ScheduleStorePort::apply_schedule_occurrence_command<'life0, 'async_trait>(&'life0 self, flektor_contracts::ports::ScheduleOccurrenceCommandRequest, chrono::datetime::DateTime<chrono::offset::utc::Utc>, u32) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::ScheduleOccurrenceCommandReceipt, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn flektor_contracts::ports::ScheduleStorePort::apply_schedule_write<'life0, 'async_trait>(&'life0 self, flektor_contracts::ports::ScheduleWriteRequest, chrono::datetime::DateTime<chrono::offset::utc::Utc>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<flektor_contracts::ports::ScheduleWriteReceipt, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub fn flektor_contracts::ports::ScheduleStorePort::audit_port(&self, &flektor_contracts::ports::ProductScope) -> core::option::Option<alloc::sync::Arc<dyn flektor_contracts::ports::AdminAuditPort>>
 pub fn flektor_contracts::ports::ScheduleStorePort::count_organization_schedules<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<usize, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub fn flektor_contracts::ports::ScheduleStorePort::dispatch_port(&self) -> core::option::Option<alloc::sync::Arc<dyn flektor_contracts::ports::DurableScheduleDispatchPort>>
 pub fn flektor_contracts::ports::ScheduleStorePort::get_schedule<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::ports::ProductScope, &'life2 str) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<flektor_contracts::ports::ScheduleRecord>, flektor_contracts::ports::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
@@ -32651,7 +32734,7 @@ pub fn flektor_contracts::queue::VQueuePort::transition<'life0, 'life1, 'life2, 
 pub mod flektor_contracts::telemetry
 pub mod flektor_contracts::telemetry::metrics
 pub mod flektor_contracts::telemetry::metrics::names
-pub const flektor_contracts::telemetry::metrics::names::ALL: [&str; 178]
+pub const flektor_contracts::telemetry::metrics::names::ALL: [&str; 180]
 pub const flektor_contracts::telemetry::metrics::names::ARCHIVE_BYTES_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::ARCHIVE_EXPORTS_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::ARCHIVE_FAILURES_TOTAL: &str
@@ -32769,6 +32852,8 @@ pub const flektor_contracts::telemetry::metrics::names::PLACEMENT_DRAINING_TOTAL
 pub const flektor_contracts::telemetry::metrics::names::PLACEMENT_OBSERVED_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::PLACEMENT_STALE_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::PLACEMENT_WORKERS: &str
+pub const flektor_contracts::telemetry::metrics::names::PROCESSED_ROWS_SWEPT: &str
+pub const flektor_contracts::telemetry::metrics::names::PROCESSED_ROW_SWEEP_FAILURES: &str
 pub const flektor_contracts::telemetry::metrics::names::PROCESS_RESIDENT_BYTES: &str
 pub const flektor_contracts::telemetry::metrics::names::PROMISES_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::PROMISE_WAIT_SECONDS: &str
@@ -33122,6 +33207,8 @@ pub fn flektor_contracts::telemetry::metrics::Metrics::post_commit_observed(core
 pub fn flektor_contracts::telemetry::metrics::Metrics::predicate_evaluated()
 pub fn flektor_contracts::telemetry::metrics::Metrics::prepare_observed(core::time::Duration)
 pub fn flektor_contracts::telemetry::metrics::Metrics::process_resident_bytes(u64)
+pub fn flektor_contracts::telemetry::metrics::Metrics::processed_row_sweep_failed()
+pub fn flektor_contracts::telemetry::metrics::Metrics::processed_rows_swept(&str, u64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::promise_finished(&str)
 pub fn flektor_contracts::telemetry::metrics::Metrics::promise_wait_seconds(f64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::queue_dequeued(usize)
@@ -33191,7 +33278,7 @@ impl core::marker::UnsafeUnpin for flektor_contracts::telemetry::metrics::Metric
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::telemetry::metrics::Metrics
 impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::telemetry::metrics::Metrics
 pub mod flektor_contracts::telemetry::names
-pub const flektor_contracts::telemetry::names::ALL: [&str; 178]
+pub const flektor_contracts::telemetry::names::ALL: [&str; 180]
 pub const flektor_contracts::telemetry::names::ARCHIVE_BYTES_TOTAL: &str
 pub const flektor_contracts::telemetry::names::ARCHIVE_EXPORTS_TOTAL: &str
 pub const flektor_contracts::telemetry::names::ARCHIVE_FAILURES_TOTAL: &str
@@ -33309,6 +33396,8 @@ pub const flektor_contracts::telemetry::names::PLACEMENT_DRAINING_TOTAL: &str
 pub const flektor_contracts::telemetry::names::PLACEMENT_OBSERVED_TOTAL: &str
 pub const flektor_contracts::telemetry::names::PLACEMENT_STALE_TOTAL: &str
 pub const flektor_contracts::telemetry::names::PLACEMENT_WORKERS: &str
+pub const flektor_contracts::telemetry::names::PROCESSED_ROWS_SWEPT: &str
+pub const flektor_contracts::telemetry::names::PROCESSED_ROW_SWEEP_FAILURES: &str
 pub const flektor_contracts::telemetry::names::PROCESS_RESIDENT_BYTES: &str
 pub const flektor_contracts::telemetry::names::PROMISES_TOTAL: &str
 pub const flektor_contracts::telemetry::names::PROMISE_WAIT_SECONDS: &str
@@ -34344,6 +34433,8 @@ pub fn flektor_contracts::telemetry::metrics::Metrics::post_commit_observed(core
 pub fn flektor_contracts::telemetry::metrics::Metrics::predicate_evaluated()
 pub fn flektor_contracts::telemetry::metrics::Metrics::prepare_observed(core::time::Duration)
 pub fn flektor_contracts::telemetry::metrics::Metrics::process_resident_bytes(u64)
+pub fn flektor_contracts::telemetry::metrics::Metrics::processed_row_sweep_failed()
+pub fn flektor_contracts::telemetry::metrics::Metrics::processed_rows_swept(&str, u64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::promise_finished(&str)
 pub fn flektor_contracts::telemetry::metrics::Metrics::promise_wait_seconds(f64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::queue_dequeued(usize)

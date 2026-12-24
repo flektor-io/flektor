@@ -442,7 +442,7 @@ mod tests {
     use serde_json::Value;
     use serde_json::json;
 
-    fn test_document(value: Value) -> WorkflowDocument {
+    fn test_document(value: &Value) -> WorkflowDocument {
         let mut root = value
             .as_object()
             .cloned()
@@ -476,7 +476,7 @@ mod tests {
                 "id": "@node.source.output.typo"
             }
         });
-        let document = test_document(json!({"nodes": [source, consumer]}));
+        let document = test_document(&json!({"nodes": [source, consumer]}));
         let registry = BuiltinRegistry::new();
         let mut issues = IssueCollector::new();
         // Act
@@ -516,7 +516,7 @@ mod tests {
                 }
             }
         });
-        let document = test_document(json!({"nodes": [source, consumer]}));
+        let document = test_document(&json!({"nodes": [source, consumer]}));
         let registry = BuiltinRegistry::new();
         let mut issues = IssueCollector::new();
         // Act

@@ -49,7 +49,7 @@ export function constructBinding<T>(construct: () => T): T {
   }
 }
 
-export function bindingError(error: unknown): KernelError {
+function bindingError(error: unknown): KernelError {
   const message = error instanceof Error ? error.message : String(error);
   try {
     const envelope = JSON.parse(message) as { error?: { code?: string } };

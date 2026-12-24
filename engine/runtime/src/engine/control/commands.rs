@@ -1,3 +1,5 @@
+use serde::Deserialize;
+
 use crate::contracts::ports::{QueueControlReceipt, QueueControlRequest};
 use crate::domain::context::{InvocationId, TransitionId};
 use crate::domain::error::{ErrorCode, FailureBehavior, NodeFailure};
@@ -8,12 +10,12 @@ use crate::domain::state::{
     ControlStepPhase, ControlWake, TryCompensationState, TryRunState, TryStepState, TryStepStatus,
 };
 use crate::domain::state::{JobNodeRef, StepState};
-use crate::engine::core::{RuntimeJobExt, apply_node_statuses, clear_claim};
+use crate::engine::core::{RuntimeJobExt, RuntimeViewExt};
 use crate::engine::{
     Arc, CoreError, DateTime, EventKind, EventSubscription, ExecutionView, Job, JobKind, JsonMap,
-    NORMALIZED_SCHEMA_VERSION, NodeContext, NodeDefinition, NodeStatus, RunOutcome, STATE_CLAIMS,
-    STATE_SUBSCRIPTIONS, StateKeys, SubscriptionKind, SubscriptionState, SuspendRequest,
-    TxnMutation, TxnOutcome, Utc, Value, WakePayload, WakeReason, WorkflowStatus, WriteMode,
+    NORMALIZED_SCHEMA_VERSION, NodeContext, NodeDefinition, NodeStatesExt, NodeStatus, RunOutcome,
+    STATE_CLAIMS, StateMapExt, SubscriptionKind, SubscriptionState, SuspendRequest, TxnMutation,
+    TxnOutcome, Utc, Value, WakePayload, WakeReason, WorkflowStatus, WriteMode,
 };
 use crate::engine::{Engine, node_exec, put_subscriptions, subscription_from};
 
@@ -135,10 +137,7 @@ impl Engine {
                 let parent_invocation = parent_invocation.clone();
                 async move {
                     if !job.is_current_in(&current) {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
@@ -147,15 +146,15 @@ impl Engine {
                         }
                     })?;
                     let mut next = current.clone();
-                    let mut statuses = StateKeys::status_map(&current.nodes);
+                    let mut statuses = current.nodes.status_map();
                     statuses.insert(parent_node.clone(), NodeStatus::Waiting);
-                    next.state = StateKeys::state_map_preserving(&current.state, &statuses);
-                    apply_node_statuses(&mut next, &statuses);
+                    next.state = current.state.with_statuses(&statuses).into();
+                    next.apply_node_statuses(&statuses);
                     next.state.insert(
                         STATE_CLAIMS.into(),
-                        clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
+                        current.claims_without(&job.invocation_id),
                     );
-                    if let Some(node) = next.nodes.get_mut(&parent_node) {
+                    if let Some(node) = next.nodes_mut().get_mut(&parent_node) {
                         node.status = NodeStatus::Waiting;
                     }
                     next.control.try_runs.insert(
@@ -177,7 +176,7 @@ impl Engine {
                         "controlId": control_id,
                         "registrationKey": job.registration_key(),
                     });
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     subs.register(EventSubscription {
                         node: parent_node.clone(),
                         invocation_id: parent_invocation.to_string(),
@@ -220,14 +219,7 @@ impl Engine {
                     })?);
                     next.status = WorkflowStatus::Running;
                     next.revision = current.revision + 1;
-                    Ok(TxnOutcome::commit(TxnMutation {
-                        expected_revision: current.revision,
-                        snapshot: next,
-                        jobs,
-                        write: WriteMode::SaveAndEnqueue,
-                        state_mutation: None,
-                        value: (),
-                    }))
+                    Ok(TxnOutcome::enqueue(current.revision, next, jobs))
                 }
             })
             .await?;
@@ -385,16 +377,10 @@ impl Engine {
                 let phase = phase.clone();
                 async move {
                     let Some(state) = current.control.try_runs.get(&control_id).cloned() else {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(TxnOutcome::noop(current, ()));
                     };
                     if state.finished {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let step_status = match phase {
                         ControlStepPhase::Body => state.body.get(index).map(|step| step.status),
@@ -409,10 +395,7 @@ impl Engine {
                     if !step_status.is_some_and(|status| {
                         matches!(status, TryStepStatus::Pending | TryStepStatus::Running)
                     }) {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let ctx = ControlStepCtx {
                         current: &current,
@@ -437,14 +420,7 @@ impl Engine {
                     let mut next = current.clone();
                     next.control.try_runs.insert(control_id, updated_state);
                     next.revision = current.revision + 1;
-                    Ok(TxnOutcome::commit(TxnMutation {
-                        expected_revision: current.revision,
-                        snapshot: next,
-                        jobs,
-                        write: WriteMode::SaveAndEnqueue,
-                        state_mutation: None,
-                        value: (),
-                    }))
+                    Ok(TxnOutcome::enqueue(current.revision, next, jobs))
                 }
             })
             .await?;
@@ -468,8 +444,8 @@ impl Engine {
             });
         };
         step.attempts = ctx.attempts;
-        step.output = ctx.output.clone();
-        step.error = ctx.error.clone();
+        step.output.clone_from(ctx.output);
+        step.error.clone_from(ctx.error);
         step.status = if successful {
             TryStepStatus::Completed
         } else {
@@ -506,7 +482,7 @@ impl Engine {
                         reason: "missing TRY body step".into(),
                     })?;
                 let node = parse_control_node(next_raw)?;
-                jobs.push(self.body_step_job(ctx, next_index, node)?);
+                jobs.push(self.step_job(ctx, next_index, node, ControlStepPhase::Body)?);
             }
             if jobs.is_empty() {
                 jobs.extend(self.finally_or_resume_jobs(ctx, &mut state)?);
@@ -518,7 +494,7 @@ impl Engine {
                     serde_json::from_str(&first.node).map_err(|error| CoreError::Message {
                         message: error.to_string(),
                     })?;
-                jobs.push(self.compensation_step_job(ctx, 0, node)?);
+                jobs.push(self.step_job(ctx, 0, node, ControlStepPhase::Compensation)?);
             } else {
                 jobs.extend(self.finally_or_resume_jobs(ctx, &mut state)?);
             }
@@ -527,7 +503,7 @@ impl Engine {
     }
 
     fn collect_compensations(&self, ctx: &ControlStepCtx<'_>, state: &mut TryRunState) {
-        state.original_error = ctx.error.clone();
+        state.original_error.clone_from(ctx.error);
         state.original_error_index = Some(ctx.index);
         let mut compensation = Vec::new();
         for completed in state.completion_order.iter().rev() {
@@ -567,14 +543,14 @@ impl Engine {
             });
         };
         compensation.attempts = ctx.attempts;
-        compensation.error = ctx.error.clone();
+        compensation.error.clone_from(ctx.error);
         compensation.status = if successful {
             TryStepStatus::Completed
         } else {
             TryStepStatus::Failed
         };
         if !successful {
-            state.compensation_error = ctx.error.clone();
+            state.compensation_error.clone_from(ctx.error);
             state.compensation_error_index = Some(ctx.index);
         }
         let next_index = ctx.index + 1;
@@ -586,7 +562,7 @@ impl Engine {
                 serde_json::from_str(&next.node).map_err(|error| CoreError::Message {
                     message: error.to_string(),
                 })?;
-            jobs.push(self.compensation_step_job(ctx, next_index, node)?);
+            jobs.push(self.step_job(ctx, next_index, node, ControlStepPhase::Compensation)?);
         }
         Ok((jobs, state))
     }
@@ -603,15 +579,15 @@ impl Engine {
             });
         };
         step.attempts = ctx.attempts;
-        step.output = ctx.output.clone();
-        step.error = ctx.error.clone();
+        step.output.clone_from(ctx.output);
+        step.error.clone_from(ctx.error);
         step.status = if successful {
             TryStepStatus::Completed
         } else {
             TryStepStatus::Failed
         };
         if !successful {
-            state.finally_error = ctx.error.clone();
+            state.finally_error.clone_from(ctx.error);
             state.finally_error_index = Some(ctx.index);
         }
         let mut jobs = Vec::new();
@@ -629,7 +605,7 @@ impl Engine {
                 })
         {
             let node = parse_control_node(next_raw)?;
-            jobs.push(self.finally_step_job(ctx, next_index, node)?);
+            jobs.push(self.step_job(ctx, next_index, node, ControlStepPhase::Finally)?);
         } else {
             state.finished = true;
             jobs.push(self.resume_step_job(ctx, &state)?);
@@ -766,7 +742,12 @@ impl Engine {
     ) -> Result<Vec<Job>, CoreError> {
         if let Some(first_raw) = state.finally_descriptors.first() {
             let node = parse_control_node(first_raw)?;
-            return Ok(vec![self.finally_step_job(ctx, 0, node)?]);
+            return Ok(vec![self.step_job(
+                ctx,
+                0,
+                node,
+                ControlStepPhase::Finally,
+            )?]);
         }
         state.finished = true;
         Ok(vec![self.resume_step_job(ctx, state)?])
@@ -776,70 +757,19 @@ impl Engine {
         clippy::expect_used,
         reason = "The function's established invariants are: transition timestamp set by commit_with_lane."
     )]
-    fn body_step_job(
+    fn step_job(
         &self,
         ctx: &ControlStepCtx<'_>,
         index: usize,
         node: NodeDefinition,
+        phase: ControlStepPhase,
     ) -> Result<Job, CoreError> {
         control_step_job(ControlStepJobInput {
             current: ctx.current,
             control_id: ctx.control_id,
             parent_node: ctx.parent_node,
             parent_invocation: &ctx.job.invocation_id,
-            phase: ControlStepPhase::Body,
-            index,
-            node,
-            now: ctx
-                .current
-                .metadata
-                .now
-                .expect("transition timestamp set by commit_with_lane"),
-        })
-    }
-
-    #[expect(
-        clippy::expect_used,
-        reason = "The function's established invariants are: transition timestamp set by commit_with_lane."
-    )]
-    fn compensation_step_job(
-        &self,
-        ctx: &ControlStepCtx<'_>,
-        index: usize,
-        node: NodeDefinition,
-    ) -> Result<Job, CoreError> {
-        control_step_job(ControlStepJobInput {
-            current: ctx.current,
-            control_id: ctx.control_id,
-            parent_node: ctx.parent_node,
-            parent_invocation: &ctx.job.invocation_id,
-            phase: ControlStepPhase::Compensation,
-            index,
-            node,
-            now: ctx
-                .current
-                .metadata
-                .now
-                .expect("transition timestamp set by commit_with_lane"),
-        })
-    }
-
-    #[expect(
-        clippy::expect_used,
-        reason = "The function's established invariants are: transition timestamp set by commit_with_lane."
-    )]
-    fn finally_step_job(
-        &self,
-        ctx: &ControlStepCtx<'_>,
-        index: usize,
-        node: NodeDefinition,
-    ) -> Result<Job, CoreError> {
-        control_step_job(ControlStepJobInput {
-            current: ctx.current,
-            control_id: ctx.control_id,
-            parent_node: ctx.parent_node,
-            parent_invocation: &ctx.job.invocation_id,
-            phase: ControlStepPhase::Finally,
+            phase,
             index,
             node,
             now: ctx
@@ -941,10 +871,7 @@ impl Engine {
                 let job = job.clone();
                 async move {
                     let Some(state) = current.control.try_runs.get(&control_id) else {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(TxnOutcome::noop(current, ()));
                     };
                     if current
                         .control
@@ -952,19 +879,13 @@ impl Engine {
                         .values()
                         .any(|run| run.cancel_requested && !run.finished)
                     {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
-                    let saga = StateKeys::saga_stack(current.state.get("saga"));
+                    let saga = current.state.saga_stack();
                     if saga.steps().iter().any(|step| {
                         matches!(step.state, StepState::Pending | StepState::Compensating)
                     }) {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     let now = current.metadata.now.ok_or_else(|| {
                         CoreError::MissingTransitionTimestamp {
@@ -975,7 +896,7 @@ impl Engine {
                     let mut next = current.clone();
                     let failures = self.control_failures(&current, state);
                     for failure in failures {
-                        next.timeline.push(TimelineEntry {
+                        next.timeline_mut().push(TimelineEntry {
                             kind: EventKind::NodeFinished,
                             node_id: failure.node_id,
                             at: now,
@@ -1060,16 +981,10 @@ impl Engine {
                 async move {
                     let Some(mut state) = current.control.try_runs.get(&wake.control_id).cloned()
                     else {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(TxnOutcome::noop(current, ()));
                     };
                     if state.finished {
-                        return Ok(TxnOutcome::Noop {
-                            snapshot: Box::new(current),
-                            value: (),
-                        });
+                        return Ok(TxnOutcome::noop(current, ()));
                     }
                     match wake.phase {
                         ControlStepPhase::Body => {
@@ -1108,19 +1023,12 @@ impl Engine {
                         }
                     })?;
                     let mut next = current.clone();
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     subs.register(subscription_from(&waiting_job, &registration, now));
                     put_subscriptions(&mut next.state, &subs);
                     next.control.try_runs.insert(wake.control_id.clone(), state);
                     next.revision = current.revision + 1;
-                    Ok(TxnOutcome::commit(TxnMutation {
-                        expected_revision: current.revision,
-                        snapshot: next,
-                        jobs: Vec::new(),
-                        write: WriteMode::SaveAndEnqueue,
-                        state_mutation: None,
-                        value: (),
-                    }))
+                    Ok(TxnOutcome::enqueue(current.revision, next, Vec::new()))
                 }
             })
             .await?;
@@ -1156,7 +1064,7 @@ impl Engine {
                         });
                     }
                     let mut next = current.clone();
-                    let mut subs = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subs = current.state.subscriptions();
                     let settled = subs.settle(&wake.parent_node, SubscriptionState::Resolved);
                     put_subscriptions(&mut next.state, &subs);
                     match wake.phase {
@@ -1306,7 +1214,7 @@ pub(crate) fn control_wake_for(job: &Job, payload: &WakePayload) -> Option<Contr
         job.node
             .input
             .get("__flektor_control_wake")
-            .and_then(|value| serde_json::from_value(value.clone()).ok())
+            .and_then(|value| ControlWake::deserialize(value).ok())
     })
 }
 
@@ -1397,7 +1305,7 @@ pub(crate) fn prepare_cancelled_try_job(
 }
 
 fn parse_control_node(raw: &Value) -> Result<NodeDefinition, CoreError> {
-    serde_json::from_value(raw.clone()).map_err(|_error| CoreError::Message {
+    NodeDefinition::deserialize(raw).map_err(|_error| CoreError::Message {
         message: format!("invalid TRY control step: {error}", error = "<redacted>"),
     })
 }

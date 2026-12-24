@@ -181,6 +181,10 @@ pub(super) fn requested_behavior(
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Published retry API signature is deferred to CQ-1 WP5"
+)]
 pub fn should_retry(
     policy: &Policy,
     code: ErrorCode,

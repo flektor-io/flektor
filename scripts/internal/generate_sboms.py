@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import Any, Iterable, Sequence
 from urllib.parse import quote
 
+from release_version_schema import ReleaseManifest
+
 try:
     import tomllib
 except ModuleNotFoundError:
@@ -128,10 +130,6 @@ class SbomPlan:
         allow_missing: bool = False,
     ) -> SbomPlan:
         support = json.loads((repository_root / "sdk/metadata/inventory/native-host-support.json").read_text(encoding="utf-8"))
-        support_targets = tuple(
-            {"triple": item["triple"], "library": item["library"]}
-            for item in support["targets"]
-        )
         targets = tuple(
             {"triple": item["triple"], "library": item["library"]}
             for item in support["targets"]
@@ -163,7 +161,7 @@ class SbomPlan:
                 )
             )
 
-        for target in support_targets:
+        for target in targets:
             triple = target["triple"]
             extension = "zip" if triple.endswith("-msvc") else "tar.gz"
             path = next(
@@ -186,14 +184,15 @@ class SbomPlan:
             manifest = repository_root / manifest_relative
             if not manifest.is_file():
                 raise FileNotFoundError(f"Rust owner package manifest is missing: {manifest}")
-            package_manifest = tomllib.loads(manifest.read_text(encoding="utf-8"))
-            package_version = package_manifest["package"]["version"]
+            package_version = ReleaseManifest.package_version(repository_root, manifest_relative, package_name)
             package = cls._one(
                 (artifact_root / "rust").glob(f"{package_name}-*.crate"),
                 f"{package_name} crate",
                 allow_missing,
                 artifact_root / "rust" / f"{package_name}-{package_version}.crate",
             )
+            if package.name != f"{package_name}-{package_version}.crate":
+                raise ValueError(f"staged version does not match {package_name}")
             artifacts.append(
                 ArtifactSbom(
                     f"rust-{package_name}",
@@ -223,7 +222,7 @@ class SbomPlan:
             for item in targets
             for profile in profiles
         )
-        expected_count = len(targets) + len(support_targets) + len(RUST_PUBLIC_PACKAGES) + 1
+        expected_count = 2 * len(targets) + len(RUST_PUBLIC_PACKAGES) + 1
         if not allow_missing and len(artifacts) != expected_count:
             raise ValueError(f"release SBOM plan has {len(artifacts)} artifacts; expected {expected_count}")
         return cls(repository_root, artifact_root, output_root, version, native_assets, tuple(artifacts))

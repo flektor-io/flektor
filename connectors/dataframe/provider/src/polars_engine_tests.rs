@@ -1,5 +1,7 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::future::pending as FuturePending;
+use std::hint::black_box as BlackBox;
+use std::iter::{once as IterOnce, repeat_n as IterRepeatN};
 use std::str::from_utf8 as StrFromUtf8;
 use std::sync::PoisonError as SyncPoisonError;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -25,8 +27,8 @@ use crate::provider::DataFrameProvider;
 
 use super::super::config::DataFrameConfig;
 use super::{
-    ArtifactChunkWriter, EncodedFrame, EnginePlan, FrameFormat, FrameLimits, InvocationLifecycle,
-    PolarsEngine, StreamingOutput,
+    ArtifactChunkWriter, ColumnIndex, ColumnLookup, EncodedFrame, EnginePlan, FrameFormat,
+    FrameLimits, InvocationLifecycle, PolarsEngine, StreamingOutput,
 };
 
 #[derive(Default)]
@@ -205,7 +207,7 @@ impl StreamingArtifactStore for MemoryArtifacts {
     }
 }
 
-fn request(csv: &str, transformations: Vec<Value>, output_format: &str) -> Value {
+fn request(csv: &str, transformations: &[Value], output_format: &str) -> Value {
     json!({
         "source": {
             "type": "inline",
@@ -472,7 +474,7 @@ fn csv_decimal_columns_require_valid_explicit_precision_and_scale() {
         json!({"name":"amount", "dataType":"decimal", "precision":2, "scale":3}),
         json!({"name":"amount", "dataType":"decimal", "precision":2}),
     ] {
-        let mut input = request("amount\n1.25\n", Vec::new(), "csv");
+        let mut input = request("amount\n1.25\n", &Vec::new(), "csv");
         input["source"]["csvOptions"]["schema"] = json!([column]);
         let config: DataFrameConfig = serde_json::from_value(input.clone()).expect("typed config");
         let invocation = invocation(input, Arc::new(MemoryArtifacts::default()));
@@ -483,6 +485,258 @@ fn csv_decimal_columns_require_valid_explicit_precision_and_scale() {
 
         assert_eq!(error.code, DataErrorClass::Unsupported.code());
     }
+}
+
+#[test]
+fn csv_plan_schema_validation_preserves_declared_column_order() {
+    let input = request("id,value\n1,a\n", &[], "csv");
+    let invocation = invocation(input.clone(), Arc::new(MemoryArtifacts::default()));
+    let config: DataFrameConfig = serde_json::from_value(input).expect("typed config");
+    let plan = EnginePlan::parse(&config, &invocation).expect("valid CSV plan");
+
+    assert!(
+        plan.validate_columns(&["id".into(), "value".into()])
+            .is_ok()
+    );
+    assert_eq!(
+        plan.validate_columns(&["value".into(), "id".into()])
+            .expect_err("reordered CSV schema is invalid")
+            .code,
+        DataErrorClass::Unsupported.code()
+    );
+    assert_eq!(
+        plan.validate_columns(&["id".into()])
+            .expect_err("different CSV width is invalid")
+            .code,
+        DataErrorClass::Unsupported.code()
+    );
+}
+
+#[test]
+fn wide_schema_lookup_preserves_order_and_reports_missing_late_predicate_columns() {
+    let columns = (0..64)
+        .map(|index| format!("column_{index:02}"))
+        .collect::<Vec<_>>();
+    let conditions = (0..8)
+        .map(|_| {
+            json!({
+                "type":"compare",
+                "column":"renamed_63",
+                "operator":"eq",
+                "value":"x"
+            })
+        })
+        .collect::<Vec<_>>();
+    let mut input = request("", &[], "csv");
+    input["source"]["csvOptions"]["schema"] = json!(
+        columns
+            .iter()
+            .map(|name| json!({"name":name, "dataType":"string"}))
+            .collect::<Vec<_>>()
+    );
+    input["transformations"] = json!([
+        {"type":"select", "columns":columns},
+        {"type":"rename", "columns":{"column_63":"renamed_63"}},
+        {"type":"filter", "predicate":{"type":"and", "conditions":conditions}}
+    ]);
+    let config: DataFrameConfig = serde_json::from_value(input.clone()).expect("typed config");
+    let plan_invocation = invocation(input, Arc::new(MemoryArtifacts::default()));
+    let plan = EnginePlan::parse(&config, &plan_invocation).expect("wide CSV plan");
+
+    assert!(matches!(
+        ColumnLookup::new(&columns, 8).index,
+        Some(ColumnIndex::Sorted(_))
+    ));
+    assert!(ColumnLookup::new(&columns, 7).index.is_none());
+    let narrow_columns = columns[..8].to_vec();
+    let wide_columns = (0..1_024)
+        .map(|index| format!("wide_column_{index:04}"))
+        .collect::<Vec<_>>();
+    assert!(ColumnLookup::new(&narrow_columns, 8).index.is_none());
+    assert!(ColumnLookup::new(&wide_columns, 1).index.is_none());
+    assert!(matches!(
+        ColumnLookup::new(&wide_columns, 256).index,
+        Some(ColumnIndex::Hashed(_))
+    ));
+    plan.validate_columns(&columns)
+        .expect("wide selection and renamed filter column validate");
+
+    let mut missing_input = serde_json::to_value(&config).expect("serialize typed config");
+    missing_input["transformations"][2]["predicate"]["conditions"][7]["column"] =
+        json!("column_missing");
+    let missing_config: DataFrameConfig =
+        serde_json::from_value(missing_input.clone()).expect("typed missing-column plan");
+    let missing_invocation = invocation(missing_input, Arc::new(MemoryArtifacts::default()));
+    let missing_plan = EnginePlan::parse(&missing_config, &missing_invocation)
+        .expect("missing column is a plan validation error");
+    assert_eq!(
+        missing_plan
+            .validate_columns(&columns)
+            .expect_err("missing late predicate column is rejected")
+            .code,
+        DataErrorClass::Unsupported.code()
+    );
+}
+
+#[test]
+#[ignore = "manual PERF-10 schema lookup benchmark"]
+fn schema_lookup_benchmark() {
+    for width in [8, 64, 256, 1_024] {
+        for query_count in [1, 8, 32, 128, 256, 512, 1_024] {
+            if query_count > width {
+                continue;
+            }
+            let available = (0..width)
+                .map(|index| format!("column_{index:04}_common_prefix_abcdefgh"))
+                .collect::<Vec<_>>();
+            let requested = available[width - query_count..].to_vec();
+            let iterations = (5_000_000 / (width * query_count)).clamp(20, 10_000);
+            let mut measurements = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+            for sample in 0..7 {
+                for step in 0..4 {
+                    let method = (sample + step) % 4;
+                    let started = Instant::now();
+                    for _ in 0..iterations {
+                        let found = match method {
+                            0 => requested.iter().all(|column| {
+                                available.iter().any(|candidate| candidate == column)
+                            }),
+                            1 => {
+                                let names = available
+                                    .iter()
+                                    .map(String::as_str)
+                                    .collect::<BTreeSet<_>>();
+                                requested
+                                    .iter()
+                                    .all(|column| names.contains(column.as_str()))
+                            }
+                            2 => {
+                                let names =
+                                    available.iter().map(String::as_str).collect::<HashSet<_>>();
+                                requested
+                                    .iter()
+                                    .all(|column| names.contains(column.as_str()))
+                            }
+                            _ => {
+                                let mut names =
+                                    available.iter().map(String::as_str).collect::<Vec<_>>();
+                                names.sort_unstable();
+                                requested
+                                    .iter()
+                                    .all(|column| names.binary_search(&column.as_str()).is_ok())
+                            }
+                        };
+                        BlackBox(found);
+                    }
+                    measurements[method].push(started.elapsed().as_nanos() / iterations as u128);
+                }
+            }
+            for values in &mut measurements {
+                values.sort_unstable();
+            }
+            println!(
+                "width={width} query_count={query_count} iterations={iterations} scan_ns={} tree_ns={} hash_ns={} sorted_vec_ns={}",
+                measurements[0][3], measurements[1][3], measurements[2][3], measurements[3][3]
+            );
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore = "manual PERF-10 end-to-end schema validation benchmark"]
+async fn schema_validation_end_to_end_benchmark() {
+    let width = 256;
+    let row_count = 2_048;
+    let columns = (0..width)
+        .map(|index| format!("column_{index:03}"))
+        .collect::<Vec<_>>();
+    let header = columns.join(",");
+    let row = IterRepeatN("x", width).collect::<Vec<_>>().join(",");
+    let csv = IterOnce(header.as_str())
+        .chain(IterRepeatN(row.as_str(), row_count))
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+    let conditions = (0..16)
+        .map(|_| {
+            json!({
+                "type":"compare",
+                "column":"column_255",
+                "operator":"eq",
+                "value":"x"
+            })
+        })
+        .collect::<Vec<_>>();
+    let artifacts = Arc::new(MemoryArtifacts::default());
+    let payload = artifacts.seed(csv.as_bytes(), "text/csv");
+    let mut input = request("", &[], "csv");
+    input["source"]["type"] = json!("artifact");
+    input["source"]["payload"] = serde_json::to_value(payload).expect("artifact payload");
+    input["source"]["csvOptions"]["schema"] = json!(
+        columns
+            .iter()
+            .map(|name| json!({"name":name, "dataType":"string"}))
+            .collect::<Vec<_>>()
+    );
+    input["source"]["csvOptions"]["maxFieldBytes"] = json!(16);
+    input["source"]["csvOptions"]["maxRowBytes"] = json!(width * 12 + 8);
+    input["transformations"] = json!([
+        {"type":"select", "columns":columns},
+        {"type":"filter", "predicate":{"type":"and", "conditions":conditions}}
+    ]);
+    let config: DataFrameConfig = serde_json::from_value(input.clone()).expect("typed config");
+    let call = invocation(input.clone(), Arc::clone(&artifacts));
+    let plan = EnginePlan::parse(&config, &call).expect("wide CSV plan");
+    let limits =
+        FrameLimits::new(&config.limits, call.services.limits).expect("valid DataFrame limits");
+    let lifecycle = InvocationLifecycle::new(&call.services.cancellation, call.services.deadline);
+    let (bytes, _) = PolarsEngine::read_input(
+        &plan.source.payload,
+        call.services.artifacts.as_ref(),
+        &limits,
+        &lifecycle,
+    )
+    .await
+    .expect("read artifact benchmark input");
+    let mut preflight_samples = Vec::new();
+    let mut validation_samples = Vec::new();
+    for _ in 0..7 {
+        let started = Instant::now();
+        let preflight = PolarsEngine::preflight(&bytes, &plan, &limits)
+            .expect("preflight wide benchmark input");
+        preflight
+            .validate(&limits)
+            .expect("validate benchmark limits");
+        preflight_samples.push(started.elapsed().as_secs_f64() * 1_000.0);
+
+        let started = Instant::now();
+        plan.validate_columns(&preflight.columns)
+            .expect("validate benchmark schema");
+        validation_samples.push(started.elapsed().as_secs_f64() * 1_000.0);
+    }
+    let mut end_to_end_samples = Vec::new();
+    let mut output_bytes = 0;
+    for _ in 0..5 {
+        let started = Instant::now();
+        let result =
+            PolarsEngine::execute(&invocation(input.clone(), Arc::clone(&artifacts)), &config)
+                .await
+                .expect("execute wide benchmark plan");
+        assert_eq!(result["rowCount"], row_count);
+        assert_eq!(result["columnCount"], width);
+        output_bytes = result["byteCount"].as_u64().expect("output byte count");
+        end_to_end_samples.push(started.elapsed().as_secs_f64() * 1_000.0);
+    }
+    preflight_samples.sort_by(f64::total_cmp);
+    validation_samples.sort_by(f64::total_cmp);
+    end_to_end_samples.sort_by(f64::total_cmp);
+    println!(
+        "width={width} rows={row_count} input_bytes={} output_bytes={output_bytes} preflight_median_ms={:.3} schema_validation_median_ms={:.3} end_to_end_median_ms={:.3}",
+        bytes.len(),
+        preflight_samples[preflight_samples.len() / 2],
+        validation_samples[validation_samples.len() / 2],
+        end_to_end_samples[end_to_end_samples.len() / 2]
+    );
 }
 
 async fn output_stream(
@@ -554,7 +808,7 @@ async fn registered_provider_executes_the_polars_engine_and_returns_a_receipt() 
     );
     assert_eq!(
         artifacts.stored_bytes(&reference),
-        include_bytes!("../tests/fixtures/orders.csv")
+        b"id,category,amount,note\n1,book,12.5,first\n2,pen,3.25,\n3,book,8.0,third\n4,pen,,\n"
     );
 }
 
@@ -564,7 +818,7 @@ async fn registered_provider_returns_typed_redacted_errors_for_invalid_csv() {
     let artifacts = Arc::new(MemoryArtifacts::default());
     let handler = registered_provider_handler();
     let sentinel = "registered-dataframe-private-value";
-    let input = request(&format!("id,value\n1,{sentinel}\"x\n"), Vec::new(), "csv");
+    let input = request(&format!("id,value\n1,{sentinel}\"x\n"), &Vec::new(), "csv");
     let probe = DataProviderHarness::new(1, 0x38_170)
         .expect("data-provider harness")
         .redaction_probe([sentinel]);
@@ -588,7 +842,7 @@ async fn provider_cancellation_fault_kit_cancels_registered_provider_reads_witho
     let artifacts = Arc::new(MemoryArtifacts::default());
     artifacts.pending_reads.store(true, Ordering::Release);
     let payload = artifacts.seed(b"id,value\n1,book\n", "text/csv");
-    let mut input = request("", Vec::new(), "csv");
+    let mut input = request("", &Vec::new(), "csv");
     input["source"]["type"] = json!("artifact");
     input["source"]["payload"] = serde_json::to_value(payload).expect("artifact payload");
     let artifact_store: Arc<dyn StreamingArtifactStore> = artifacts.clone();
@@ -686,7 +940,7 @@ async fn unknown_or_inferred_formats_fail_closed_without_reading_content() {
 async fn limits_are_checked_from_metadata_before_materializing_the_dataset() {
     // Arrange
     let artifacts = Arc::new(MemoryArtifacts::default());
-    let mut input = request("id,value\ninvalid,a\n2,b\n", Vec::new(), "csv");
+    let mut input = request("id,value\ninvalid,a\n2,b\n", &Vec::new(), "csv");
     input["limits"]["maxRows"] = json!(1);
     let invocation = invocation(input, Arc::clone(&artifacts));
     let config: DataFrameConfig =
@@ -708,7 +962,7 @@ async fn same_input_and_engine_version_yield_the_same_digest() {
     // Arrange
     let input = request(
         "id,value\n1,book\n2,pen\n",
-        vec![json!({"type":"sort", "columns":[{"column":"id"}]})],
+        &[json!({"type":"sort", "columns":[{"column":"id"}]})],
         "csv",
     );
     let first_store = Arc::new(MemoryArtifacts::default());
@@ -759,7 +1013,7 @@ async fn csv_output_streams_multiple_batches_without_losing_rows() {
     let artifacts = Arc::new(MemoryArtifacts::default());
     let rows = "1,a\n".repeat(20_000);
     let csv = format!("id,value\n{rows}");
-    let input = request(&csv, Vec::new(), "csv");
+    let input = request(&csv, &Vec::new(), "csv");
     let invocation = invocation(input.clone(), Arc::clone(&artifacts));
     let config: DataFrameConfig = serde_json::from_value(input).expect("typed config");
 
@@ -867,7 +1121,7 @@ async fn closed_transform_set_applies_sequentially_to_the_typed_schema() {
     let artifacts = Arc::new(MemoryArtifacts::default());
     let input = request(
         "id,value\n1,book\n2,pen\n2,pen\n3,\n",
-        vec![
+        &[
             json!({"type":"rename", "columns":{"id":"order_id"}}),
             json!({"type":"cast", "columns":{"order_id":"string"}}),
             json!({"type":"filter", "predicate":{"type":"and", "conditions":[
@@ -906,7 +1160,7 @@ async fn group_by_supports_each_declared_aggregation_and_sorts_keys() {
     let artifacts = Arc::new(MemoryArtifacts::default());
     let input = request(
         "id,value\n3,book\n1,pen\n2,book\n",
-        vec![json!({
+        &[json!({
             "type":"group_by",
             "keys":["value"],
             "aggregations":[
@@ -944,7 +1198,7 @@ async fn filter_supports_every_declared_comparison_operator() {
     let artifacts = Arc::new(MemoryArtifacts::default());
     let input = request(
         "id,value\n1,a\n2,b\n3,c\n",
-        vec![json!({
+        &[json!({
             "type":"filter",
             "predicate":{"type":"and", "conditions":[
                 {"type":"compare", "column":"id", "operator":"eq", "value":2},
@@ -979,7 +1233,7 @@ async fn transformation_schema_is_validated_after_each_step_before_reading() {
     let artifacts = Arc::new(MemoryArtifacts::default());
     let mut input = request(
         "id,value\n1,first\n",
-        vec![
+        &[
             json!({"type":"rename", "columns":{"id":"order_id"}}),
             json!({"type":"select", "columns":["missing"]}),
         ],
@@ -1038,7 +1292,7 @@ async fn unsupported_cast_types_fail_before_opening_an_artifact() {
 async fn malformed_csv_reports_the_position_without_the_content() {
     // Arrange
     let artifacts = Arc::new(MemoryArtifacts::default());
-    let input = request("id,value\n1,secret-sentinel\"x\n", Vec::new(), "csv");
+    let input = request("id,value\n1,secret-sentinel\"x\n", &Vec::new(), "csv");
     let invocation = invocation(input.clone(), artifacts);
     let config: DataFrameConfig = serde_json::from_value(input).expect("typed config");
 
@@ -1067,7 +1321,7 @@ async fn artifact_store_write_failure_aborts_partial_artifacts() {
     let csv = (0..8_000)
         .map(|id| format!("{id},abcdefghijklmnop\n"))
         .collect::<String>();
-    let input = request(&format!("id,value\n{csv}"), Vec::new(), "csv");
+    let input = request(&format!("id,value\n{csv}"), &Vec::new(), "csv");
     let invocation = invocation(input.clone(), Arc::clone(&artifacts));
     let config: DataFrameConfig = serde_json::from_value(input).expect("typed config");
 
@@ -1196,7 +1450,7 @@ async fn cancellation_during_artifact_read_stops_the_invocation() {
     let artifacts = Arc::new(MemoryArtifacts::default());
     artifacts.pending_reads.store(true, Ordering::Release);
     let payload = artifacts.seed(b"id,value\n1,a\n", "text/csv");
-    let mut input = request("", Vec::new(), "csv");
+    let mut input = request("", &Vec::new(), "csv");
     input["source"]["type"] = json!("artifact");
     input["source"]["payload"] = serde_json::to_value(payload).expect("artifact payload");
     let cancellation = Arc::new(CancellationContext::default());
@@ -1234,7 +1488,7 @@ async fn host_deadline_stops_a_blocked_artifact_read() {
     let artifacts = Arc::new(MemoryArtifacts::default());
     artifacts.pending_reads.store(true, Ordering::Release);
     let payload = artifacts.seed(b"id,value\n1,a\n", "text/csv");
-    let mut input = request("", Vec::new(), "csv");
+    let mut input = request("", &Vec::new(), "csv");
     input["source"]["type"] = json!("artifact");
     input["source"]["payload"] = serde_json::to_value(payload).expect("artifact payload");
     let cancellation = Arc::new(CancellationContext::default());
@@ -1294,7 +1548,7 @@ fn configured_thread_limit_cannot_exceed_the_process_pool() {
 #[test]
 fn streaming_execution_stops_between_batches_after_cancellation() {
     // Arrange
-    let input = request("id,value\n1,a\n2,b\n", Vec::new(), "csv");
+    let input = request("id,value\n1,a\n2,b\n", &Vec::new(), "csv");
     let config: DataFrameConfig = serde_json::from_value(input.clone()).expect("typed config");
     let invocation = invocation(input, Arc::new(MemoryArtifacts::default()));
     let plan = EnginePlan::parse(&config, &invocation).expect("valid plan");
@@ -1339,7 +1593,7 @@ fn streaming_execution_stops_between_batches_after_cancellation() {
 #[test]
 fn streaming_execution_stops_when_a_batch_exceeds_the_row_limit() {
     // Arrange
-    let input = request("id,value\n1,a\n2,b\n", Vec::new(), "csv");
+    let input = request("id,value\n1,a\n2,b\n", &Vec::new(), "csv");
     let config: DataFrameConfig = serde_json::from_value(input.clone()).expect("typed config");
     let invocation = invocation(input, Arc::new(MemoryArtifacts::default()));
     let plan = EnginePlan::parse(&config, &invocation).expect("valid plan");
@@ -1375,7 +1629,7 @@ fn streaming_execution_stops_when_a_batch_exceeds_the_row_limit() {
 #[test]
 fn streaming_execution_stops_after_the_host_deadline() {
     // Arrange
-    let input = request("id,value\n1,a\n", Vec::new(), "csv");
+    let input = request("id,value\n1,a\n", &Vec::new(), "csv");
     let config: DataFrameConfig = serde_json::from_value(input.clone()).expect("typed config");
     let invocation = invocation(input, Arc::new(MemoryArtifacts::default()));
     let plan = EnginePlan::parse(&config, &invocation).expect("valid plan");

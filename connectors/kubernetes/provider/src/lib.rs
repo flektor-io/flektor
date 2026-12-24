@@ -69,7 +69,7 @@ impl OperatorHandler for KubernetesHandler {
             .await?;
         invocation.services.check_cancelled()?;
         Ok(OperatorOutput {
-            output: normalize_output(result, config.max_log_bytes)?,
+            output: normalize_output(&result, config.max_log_bytes)?,
             metadata: [("connector".into(), Value::String(OWNER.into()))]
                 .into_iter()
                 .collect(),
@@ -91,7 +91,7 @@ fn resolve_secret(
         .map_err(|_| OperatorError::new("FLEKTOR.KUBERNETES.SECRET_INVALID", "secret is not UTF-8"))
 }
 
-fn normalize_output(value: Value, maximum: usize) -> Result<Value, OperatorError> {
+fn normalize_output(value: &Value, maximum: usize) -> Result<Value, OperatorError> {
     let object = value.as_object().ok_or_else(|| {
         OperatorError::new(
             "FLEKTOR.KUBERNETES.RESPONSE_INVALID",
@@ -338,7 +338,7 @@ mod tests {
         let response = json!({"logTail": "abcdef"});
 
         // Act
-        let output = normalize_output(response, 3).expect("object response");
+        let output = normalize_output(&response, 3).expect("object response");
 
         // Assert
         assert_eq!(output["exitCode"], serde_json::Value::Null);
@@ -353,7 +353,7 @@ mod tests {
         let response = json!("invalid");
 
         // Act
-        let result = normalize_output(response, 16);
+        let result = normalize_output(&response, 16);
 
         // Assert
         assert_eq!(

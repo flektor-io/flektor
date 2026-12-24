@@ -150,6 +150,18 @@ pub mod flektor_admin_v1 {
     clippy::absolute_paths,
     reason = "Prost and Tonic generate fully qualified paths in this module."
 )]
+pub mod flektor_workflow_api_v1 {
+    #[cfg(flektor_embedded)]
+    include!(concat!(env!("OUT_DIR"), "/flektor.api.v1.rs"));
+    #[cfg(not(flektor_embedded))]
+    tonic::include_proto!("flektor.api.v1");
+}
+
+#[doc(hidden)]
+#[allow(
+    clippy::absolute_paths,
+    reason = "Prost and Tonic generate fully qualified paths in this module."
+)]
 pub mod flektor_port_bridge_v1 {
     #[cfg(flektor_embedded)]
     include!(concat!(env!("OUT_DIR"), "/flektor.port_bridge.v1.rs"));
@@ -168,6 +180,7 @@ pub mod control;
 pub mod execution_client;
 pub mod port_bridge;
 pub mod runtime_control_placement;
+pub mod workflow_api;
 
 mod credential_renewal;
 mod engine_worker;
@@ -309,7 +322,8 @@ impl EngineTraceContext {
             }
             .into(),
         );
-        self.principal_on_behalf_of = identity.principal.on_behalf_of.clone();
+        self.principal_on_behalf_of
+            .clone_from(&identity.principal.on_behalf_of);
         self.identity_token = None;
         self
     }
@@ -1329,7 +1343,7 @@ impl flektor_engine_v1::engine_service_server::EngineService for EngineGrpcServi
                     }
                 };
                 if let Err(error) = session_result {
-                    let _ = command_tx.send(Err(worker_stream_error(error))).await;
+                    let _ = command_tx.send(Err(worker_stream_error(&error))).await;
                     break;
                 }
                 if command_tx.send(Ok(command)).await.is_err() {
@@ -1511,7 +1525,7 @@ impl flektor_engine_v1::engine_service_server::EngineService for EngineGrpcServi
             &client_capabilities,
             &server_capabilities,
         )
-        .map_err(protocol_status)?;
+        .map_err(|error| protocol_status(&error))?;
         Ok(Response::new(negotiated_response(
             negotiated,
             negotiated_contract_digest.to_owned(),

@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use crate::contracts::ports::{Error, NodeOperator, NodeRuntime, StateStorePort};
 use crate::domain::context::NodeContext;
-use crate::domain::error::CoreError;
+use crate::domain::error::{CoreError, ErrorCode, FailureBehavior, NodeFailure};
 use crate::domain::node::{NodeDefinition, Output, ResolvedInput, RunOutcome};
 use crate::domain::state::{
     NamespaceStateScope, StateDiff, StateHydration, StateKey, StateMutation, StateNamespace,
@@ -145,6 +145,18 @@ impl State {
         Ok(mutation)
     }
 
+    /// Fails the node when the workflow expects a revision that the key does not have.
+    fn check_revision(expected: Option<i64>, observed: i64) -> Result<(), Error> {
+        if expected.is_none_or(|expected| expected == observed) {
+            return Ok(());
+        }
+        Err(Error::Classified(Box::new(NodeFailure::new(
+            ErrorCode::StateConflict,
+            "state key does not have the expected revision",
+            FailureBehavior::Fail,
+        ))))
+    }
+
     fn finish(values: JsonMap, state_mutation: Option<StateMutation>) -> RunOutcome {
         match state_mutation {
             Some(state_mutation) => RunOutcome::CompleteWithState {
@@ -270,6 +282,7 @@ impl State {
         } else {
             config.expected_revision.or(Some(observed_revision))
         };
+        Self::check_revision(expected_revision, observed_revision)?;
         let next_revision = current
             .as_ref()
             .map_or(1, |entry| entry.revision.saturating_add(1));
@@ -312,14 +325,15 @@ impl State {
         let next_revision = current
             .as_ref()
             .map_or(1, |entry| entry.revision.saturating_add(1));
+        let observed_revision = current.as_ref().map_or(0, |entry| entry.revision);
+        let expected_revision = config.expected_revision.or(Some(observed_revision));
+        Self::check_revision(expected_revision, observed_revision)?;
         let mutation = Self::mutation(
             context,
             scope,
             StateOperation::Clear {
                 key: key.clone(),
-                expected_revision: config
-                    .expected_revision
-                    .or(Some(current.as_ref().map_or(0, |entry| entry.revision))),
+                expected_revision,
             },
         )
         .map_err(ExecutorSupport::core_err_to_node)?;
@@ -430,9 +444,10 @@ mod tests {
         Config, CoreError, JsonMap, NodeOperator, NodeRuntime, Operation, State, StateStorePort,
     };
 
-    use crate::contracts::ports::RuntimePorts;
+    use crate::contracts::ports::{Error, RuntimePorts};
     use crate::domain::context::NodeContext;
     use crate::domain::context::{EntityKey, EntityRef, ExecutionRef};
+    use crate::domain::error::ErrorCode;
     use crate::domain::node::{ResolvedInput, RunOutcome};
     use crate::domain::state::{
         FencingToken, HydratedState, RetentionPolicy, StateCommit, StateEntry, StateHydration,
@@ -762,6 +777,23 @@ mod tests {
         };
         let required_error = State::run_get(&context, &missing_store, &scope, &required).await;
         let create_only_error = State::run_set(&context, &store, &scope, &create_only).await;
+        let stale_set: Config = serde_json::from_value(json!({
+            "scope": "execution", "key": "answer", "value": 42, "expectedRevision": 9
+        }))
+        .expect("stale set");
+        let stale_delete: Config = serde_json::from_value(json!({
+            "scope": "execution", "key": "answer", "expectedRevision": 9
+        }))
+        .expect("stale delete");
+        let existing: Config = serde_json::from_value(json!({
+            "scope": "execution", "key": "answer", "value": 42, "createOnly": true
+        }))
+        .expect("existing key");
+        let conflicts = [
+            State::run_set(&context, &store, &scope, &stale_set).await,
+            State::run_set(&context, &store, &scope, &existing).await,
+            State::run_delete(&context, &store, scope.clone(), &stale_delete).await,
+        ];
         // Act
         let list_error = State::run_list(&context, &store, &scope, &invalid_list).await;
 
@@ -778,6 +810,10 @@ mod tests {
         assert_eq!(listed.values["values"]["answer"], 41);
         assert!(required_error.is_err());
         assert!(create_only_error.is_err());
+        assert!(conflicts.iter().all(|result| matches!(
+            result,
+            Err(Error::Classified(failure)) if failure.code == ErrorCode::StateConflict
+        )));
         assert!(list_error.is_err());
     }
 

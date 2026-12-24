@@ -5,7 +5,6 @@ use std::mem::take as MemTake;
 
 use super::{NodeTracePolicy, WorkflowCircuitBreakerPolicy, WorkflowTracePolicy};
 use crate::authoring::{AuthoringValidationOptions, DeferBuildError};
-use crate::json_schema::{SchemaLimits, SchemaValidator};
 #[cfg(feature = "testing")]
 use crate::testing::TestSession;
 use crate::{
@@ -13,6 +12,7 @@ use crate::{
     DeferSpec, DeferTarget, EdgeErrorFilter, HostOptions, MetricsPolicy, NodeHandle, Span,
     ValidationLevel, Workflow, WorkflowBuilder, all, any,
 };
+use flektor_plugin_sdk::json_schema::{SchemaLimits, SchemaValidator};
 use flektor_runtime::composition::internal::{
     AuthoringFlowControl, BreakpointMode, CachePolicy, Capability, CircuitBreakerPolicy,
     CompletionPolicy, ConcurrencyControl, ConcurrencyScope, OnBudgetExhausted, OnFailure,
@@ -25,8 +25,8 @@ use serde_json::{Value, from_str, from_value, json};
 use crate::authoring::DiagnosticSeverity;
 use crate::authoring::Trace;
 use crate::authoring_semantic;
-use crate::contracts::ports::{EffectClass, EffectDeclaration};
 use crate::host::LimitSet;
+use flektor_contracts::ports::{EffectClass, EffectDeclaration};
 use flektor_runtime::composition::internal::PathSegment;
 
 fn catalog_with(names: &[&str]) -> OperationCatalog {
@@ -694,6 +694,47 @@ fn authoring_profile_default_preserves_legacy_wire_shape() {
     assert_eq!(
         serde_json::to_value(AuthoringProfile::default()).expect("default profile serializes"),
         json!({"bindings": [], "secrets": []})
+    );
+}
+
+#[test]
+fn semantic_validation_accepts_any_terminal_output_and_checks_an_http_response() {
+    // Arrange
+    let errors = |input: Value| {
+        let workflow = Workflow::from_json(
+            &json!({
+                "apiVersion": "1.0.0",
+                "workflow": {"id": "terminal-output", "entry": ["finish"]},
+                "nodes": [{"id": "finish", "operation": "core.end", "input": input}]
+            })
+            .to_string(),
+        )
+        .expect("structurally valid terminal fixture");
+        workflow
+            .validate_semantic_with_profile(None)
+            .diagnostics
+            .into_iter()
+            .filter(|diagnostic| diagnostic.severity == Some(DiagnosticSeverity::Error))
+            .map(|diagnostic| (diagnostic.code, diagnostic.path))
+            .collect::<Vec<_>>()
+    };
+
+    // Act
+    let business_output = errors(json!({"orderId": "@event.orderId", "status": "processed"}));
+    let business_kind = errors(json!({"kind": "gold", "payload": [1, 2]}));
+    let http = errors(json!({"kind": "http", "statusCode": 204}));
+    let invalid_http = errors(json!({"kind": "http", "statusCode": 99}));
+
+    // Assert
+    assert!(business_output.is_empty(), "{business_output:?}");
+    assert!(business_kind.is_empty(), "{business_kind:?}");
+    assert!(http.is_empty(), "{http:?}");
+    assert_eq!(
+        invalid_http,
+        [(
+            "operation_input_mismatch".to_owned(),
+            "nodes[0].input.statusCode".to_owned()
+        )]
     );
 }
 

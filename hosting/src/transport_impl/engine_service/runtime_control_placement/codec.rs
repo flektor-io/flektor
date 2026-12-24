@@ -130,7 +130,7 @@ pub(super) fn decode_reply(operation: &str, reply: JsonReply) -> Result<JsonValu
     struct_to_json(payload)
 }
 
-pub(super) fn transport_error(operation: &str, error: tonic::Status) -> CoreError {
+pub(super) fn transport_error(operation: &str, error: &tonic::Status) -> CoreError {
     match error.code() {
         tonic::Code::NotFound => CoreError::ExecutionNotFound,
         tonic::Code::Aborted => CoreError::InvalidFencing,

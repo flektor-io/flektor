@@ -8,6 +8,9 @@
         "*.md"
       ],
       "commands": {
+        "tier1": [
+          "./scripts/check.sh docs-prose"
+        ],
         "tier2": [
           "./scripts/check.sh docs"
         ]
@@ -76,7 +79,8 @@
         "engine/host-api/src/domain/state/",
         "engine/host-api/src/ports/execution/",
         "hosting/src/migrations/",
-        "hosting/src/storage_postgres_implementation/migrations.rs"
+        "hosting/src/storage_postgres_implementation/migrations.rs",
+        "hosting/src/storage_postgres_implementation/modules.rs"
       ],
       "commands": {
         "tier2": [
@@ -244,6 +248,11 @@
           "class": "persisted-state",
           "prefix": "hosting/src/storage_postgres_implementation/migrations.rs",
           "reason": "PostgreSQL migration coordination keeps its persisted-state validation lanes."
+        },
+        {
+          "class": "persisted-state",
+          "prefix": "hosting/src/storage_postgres_implementation/modules.rs",
+          "reason": "PostgreSQL schema modules decide which persisted tables exist."
         },
         {
           "class": "public-contract-package",

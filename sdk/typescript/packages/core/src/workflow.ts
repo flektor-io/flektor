@@ -9,10 +9,10 @@ import type {
 } from './diagnostics.js';
 import { FlektorError } from './errors.js';
 import { explain } from './explain.js';
-import { type Condition, condition } from './expressions.js';
+import type { Condition } from './expressions.js';
 import { type NodeRef, nodeId } from './handles.js';
 import { defaultResourceLimits, type ResourceLimits } from './limits.js';
-import { NodeBuilder } from './node-builder.js';
+import type { NodeBuilder } from './node-builder.js';
 import { type Reference, refs } from './references.js';
 import type {
   AuthoringDocument,
@@ -20,10 +20,8 @@ import type {
   DeferDocument,
   Edge,
   EdgeErrorFilter,
-  EdgeEndpoint,
   IncludeSection,
   EventCatalog,
-  NodeDocument,
   OnBudgetExhausted,
   ProfileSelector,
   WorkerSelector,
@@ -33,6 +31,12 @@ import type {
 } from './types/document.js';
 import type { JsonObject, JsonValue } from './types/json.js';
 import { preflightDocument } from './preflight.js';
+import {
+  addWorkflowNode,
+  appendWorkflowEdge,
+  endpointFromCondition,
+  workflowCallInput,
+} from './workflow-utils.js';
 import { emitStrictYaml, parseStrictYaml } from './strict-yaml.js';
 import { validateDocument } from './validate.js';
 
@@ -131,34 +135,13 @@ export class Workflow {
   node(operation: string): NodeBuilder;
   node(id: string, operation: string): NodeBuilder;
   node(first: string, second?: string): NodeBuilder {
-    const operation = second ?? first;
-    const id =
-      second === undefined ? (first.split('.').at(-1) ?? first) : first;
-    const node: NodeDocument = { id, operation, input: {} };
-    const builder = new NodeBuilder(node);
-    this.document.nodes.push(node);
-    this.builders.set(id, builder);
-    return builder;
+    return addWorkflowNode(this.document, this.builders, first, second);
   }
 
   workflowCall(id: string, options: WorkflowCallOptions): NodeBuilder {
-    const input: JsonObject = {
-      workflowId: options.workflowId,
-      ...(options.resource === undefined ? {} : { resource: options.resource }),
-      ...(options.version === undefined ? {} : { version: options.version }),
-      ...(options.versionTag === undefined
-        ? {}
-        : { versionTag: options.versionTag }),
-      ...(options.context === undefined ? {} : { context: options.context }),
-      ...(options.event === undefined ? {} : { event: options.event }),
-      ...(options.input === undefined ? {} : { input: options.input }),
-      ...(options.output === undefined ? {} : { output: options.output }),
-      ...(options.bindVariables === undefined
-        ? {}
-        : { bindVariables: options.bindVariables }),
-      ...(options.async === undefined ? {} : { async: options.async }),
-    };
-    return this.node(id, 'core.workflow_call').input(input);
+    return this.node(id, 'core.workflow_call').input(
+      workflowCallInput(options),
+    );
   }
 
   entry(...nodeIds: NodeRef[]): this {
@@ -337,7 +320,7 @@ export class Workflow {
   }
 
   private addEdge(edge: Edge): this {
-    this.document.edges = [...(this.document.edges ?? []), edge];
+    appendWorkflowEdge(this.document, edge);
     return this;
   }
 
@@ -402,12 +385,3 @@ export class Workflow {
     return `${lines.join('\n')}\n}`;
   }
 }
-
-function endpointFromCondition(conditionValue: Condition): EdgeEndpoint {
-  if ('node' in conditionValue) return conditionValue;
-  if ('all' in conditionValue)
-    return { all: conditionValue.all.map(endpointFromCondition) };
-  return { any: conditionValue.any.map(endpointFromCondition) };
-}
-
-export { condition };

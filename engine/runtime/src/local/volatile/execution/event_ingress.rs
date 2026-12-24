@@ -2,6 +2,25 @@ use super::*;
 use crate::domain::workflow::WorkflowProgram;
 use crate::engine::{CANCEL_ON_MARKER, CANCEL_ON_MATCH_MARKER};
 
+impl VolatileExecutionStore {
+    /// Whether an event may reach `scope`; one without an organization reaches the whole project.
+    fn published_for(request: &EventIngressRequest, scope: &ProductScope) -> bool {
+        request
+            .event
+            .scope
+            .as_ref()
+            .is_none_or(|publisher| publisher.organization_id == scope.organization_id)
+    }
+
+    fn publishing_organization(request: &EventIngressRequest) -> Option<String> {
+        request
+            .event
+            .scope
+            .as_ref()
+            .map(|publisher| publisher.organization_id.clone())
+    }
+}
+
 #[async_trait]
 impl ExecutionEventIngressStore for VolatileExecutionStore {
     fn supports_event_delivery(&self) -> bool {
@@ -22,6 +41,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
         let key = (
             request.scope.namespace.clone(),
             request.scope.environment.clone(),
+            Self::publishing_organization(&request),
             request.event.event_id.clone(),
         );
         let mut ingress = self
@@ -43,6 +63,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                     identity.partition_key,
                     key.0,
                     key.1,
+                    key.2,
                     identity.sequence,
                 ));
             }
@@ -53,6 +74,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                 identity.partition_key.clone(),
                 request.scope.namespace.clone(),
                 request.scope.environment.clone(),
+                Self::publishing_organization(&request),
                 identity.sequence,
             )
         });
@@ -73,8 +95,10 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
             if wake_error.is_some() {
                 return;
             }
-            if view.metadata.namespace != request.scope.namespace
+            if view.status.is_terminal()
+                || view.metadata.namespace != request.scope.namespace
                 || view.metadata.environment != request.scope.environment
+                || !Self::published_for(&request, &view.metadata.scope)
                 || request
                     .target_execution
                     .as_ref()
@@ -82,7 +106,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
             {
                 return;
             }
-            let subscriptions = StateKeys::subscriptions(view.state.get("subscriptions"));
+            let subscriptions = view.state.subscriptions();
             for subscription in subscriptions.entries() {
                 if request
                     .target_node
@@ -117,7 +141,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                 };
                 let mut wake_node = node;
                 if cancel_on {
-                    wake_node.id = subscription.node.clone();
+                    wake_node.id.clone_from(&subscription.node);
                     wake_node
                         .input
                         .insert(CANCEL_ON_MARKER.into(), Value::Bool(true));
@@ -127,7 +151,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                             .insert(CANCEL_ON_MATCH_MARKER.into(), match_expression.clone());
                     }
                 }
-                let wake = match ingress_wake(IngressWakeInput {
+                let wake = match ingress_wake(&IngressWakeInput {
                     request: &request,
                     event_id: &request.event.event_id,
                     execution: &view.execution,
@@ -192,6 +216,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
             .filter(|registration| {
                 registration.scope.project_id == request.scope.namespace
                     && registration.scope.environment == request.scope.environment
+                    && Self::published_for(request, &registration.scope)
             })
             .filter_map(|registration| match registration.program {
                 WorkflowProgram::Graph { document } => document.event_catalog,
@@ -201,6 +226,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
         self.views.for_each(|view| {
             if view.metadata.namespace == request.scope.namespace
                 && view.metadata.environment == request.scope.environment
+                && Self::published_for(request, &view.metadata.scope)
                 && let Some(catalog) = view.definition.event_catalog.as_ref()
             {
                 catalogs.push(catalog.clone());
@@ -258,9 +284,10 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                 view.definition_hash.clone(),
                 view.generation,
                 view.definition.event_catalog.clone(),
+                view.metadata.scope.clone(),
             )
         });
-        if let Some((_, _, Some(snapshot))) = &view_metadata {
+        if let Some((_, _, Some(snapshot), _)) = &view_metadata {
             snapshot
                 .catalog
                 .validate_binding(&request.event_name)
@@ -280,6 +307,9 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                     && event.expires_at > now
                     && event.request.scope.namespace == namespace
                     && event.request.scope.environment == environment
+                    && view_metadata
+                        .as_ref()
+                        .is_none_or(|(_, _, _, scope)| Self::published_for(&event.request, scope))
                     && event
                         .request
                         .target_execution
@@ -293,7 +323,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                     && event.request.event.event_type == request.event_name
                     && view_metadata
                         .as_ref()
-                        .and_then(|(_, _, snapshot)| snapshot.as_ref())
+                        .and_then(|(_, _, snapshot, _)| snapshot.as_ref())
                         .is_none_or(|snapshot| {
                             event.request.event_catalog_digest.as_deref().is_none()
                                 || event.request.event_catalog_digest.as_deref()
@@ -317,7 +347,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                 .get(CANCEL_ON_MARKER)
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
-            let wake = ingress_wake(IngressWakeInput {
+            let wake = ingress_wake(&IngressWakeInput {
                 request: &event,
                 event_id: &event.event.event_id,
                 execution: &request.execution,
@@ -326,10 +356,10 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                 wait_id,
                 definition_hash: view_metadata
                     .as_ref()
-                    .map_or("", |(definition_hash, _, _)| definition_hash),
+                    .map_or("", |(definition_hash, _, _, _)| definition_hash),
                 generation: view_metadata
                     .as_ref()
-                    .map_or(0, |(_, generation, _)| *generation),
+                    .map_or(0, |(_, generation, _, _)| *generation),
                 now,
                 expires_at,
                 cancel_on,
@@ -423,6 +453,7 @@ impl ExecutionEventIngressStore for VolatileExecutionStore {
                     identity.partition_key,
                     key.0.clone(),
                     key.1.clone(),
+                    key.2.clone(),
                     identity.sequence,
                 ));
             }

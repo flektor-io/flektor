@@ -10,7 +10,7 @@ pub(crate) use crate::plan::Planner;
 pub(crate) use crate::plan::types::ScheduledNode;
 pub(crate) use crate::validate::ValidatedDocument;
 
-pub(crate) fn ir(value: Value) -> WorkflowDocument {
+pub(crate) fn ir(value: &Value) -> WorkflowDocument {
     let mut root = value
         .as_object()
         .cloned()
@@ -34,7 +34,7 @@ pub(crate) fn ir(value: Value) -> WorkflowDocument {
 }
 
 pub(crate) fn chain() -> WorkflowDocument {
-    ir(json!({
+    ir(&json!({
         "event_schema": {"type": "object"},
         "workflow": {"id": "chain", "entry": ["start"]},
             "nodes": [

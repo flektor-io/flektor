@@ -30,9 +30,9 @@ COMPONENT_PATHS = {
     "limits": ROOT / "contracts/1.0.0/limits.json",
 }
 LIMITS_TYPESCRIPT_PATH = ROOT / "sdk/typescript/packages/contracts/src/limits.ts"
-SDK_LIMITS_TYPESCRIPT_PATH = ROOT / "sdk/typescript/packages/sdk/src/limits.ts"
-PLUGIN_HOST_LIMITS_TYPESCRIPT_PATH = (
-    ROOT / "sdk/typescript/packages/plugin-host/src/limits.ts"
+OBSOLETE_LIMITS_TYPESCRIPT_PATHS = (
+    ROOT / "sdk/typescript/packages/sdk/src/limits.ts",
+    ROOT / "sdk/typescript/packages/plugin-host/src/limits.ts",
 )
 LIMIT_ID_PATTERN = re.compile(r"^[a-z][A-Za-z0-9]*(?:\.[a-z][A-Za-z0-9]*)+$")
 LIMIT_UNITS = {"bytes", "ms", "count"}
@@ -1274,6 +1274,10 @@ def validate_schema_compatibility(
         # PublishConfig has always used deny_unknown_fields; this schema only moves that
         # existing rejection from provider invocation to authoring validation.
         previous = {**previous, "additionalProperties": False}
+    if _terminal_output_condition_is_proven(previous, current, label):
+        # The condition repeats the HTTP limits of the previous schema, so it cannot reject an
+        # input that the previous schema accepted. The other keywords are compared as usual.
+        current = {key: value for key, value in current.items() if key not in {"if", "then"}}
     if previous is False:
         return
     if current is True:
@@ -1311,6 +1315,24 @@ def validate_schema_compatibility(
             _schema_keyword_compatible(old_value, None, keyword, identity, path)
             continue
         _schema_keyword_compatible(old_value, new_value, keyword, identity, path)
+
+
+def _terminal_output_condition_is_proven(previous: Any, current: Any, label: str) -> bool:
+    if (
+        label
+        != "contracts/1.0.0/schemas/authoring-operations.schema.json"
+        "#$/$defs/authoringOperationInputs/core.end/schema"
+        or not isinstance(previous, dict)
+        or not isinstance(current, dict)
+    ):
+        return False
+    previous_properties = previous.get("properties", {})
+    return current.get("if") == {
+        "properties": {"kind": {"const": "http"}},
+        "required": ["kind"],
+    } and current.get("then") == {
+        "properties": {name: previous_properties.get(name) for name in ("statusCode", "headers")}
+    }
 
 
 def _is_compatible_dataframe_decimal_schema_addition(
@@ -1748,8 +1770,6 @@ def output_files(bundle: dict[str, Any]) -> dict[Path, str]:
     }
     rendered_limits = LimitsRenderer().typescript(bundle["components"]["limits"])
     outputs[LIMITS_TYPESCRIPT_PATH] = rendered_limits
-    outputs[SDK_LIMITS_TYPESCRIPT_PATH] = rendered_limits
-    outputs[PLUGIN_HOST_LIMITS_TYPESCRIPT_PATH] = rendered_limits
     outputs[ROOT / "hosting/src/transport_impl/contract_bundle.rs"] = rendered_rust(bundle)
     outputs[ROOT / "sdk/typescript/packages/client/.generated/contracts/bundle.ts"] = rendered_typescript(bundle)
     outputs[ROOT / "sdk/typescript/packages/client/.generated/contracts/bundle.json"] = json.dumps(bundle, indent=2, ensure_ascii=False) + "\n"
@@ -1885,6 +1905,14 @@ def write_generated_text(path: Path, content: str) -> None:
     path.write_text(content, encoding="utf-8", newline=newline)
 
 
+def write_generated_outputs(bundle: dict[str, Any]) -> None:
+    for path, content in output_files(bundle).items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_generated_text(path, content)
+    for path in OBSOLETE_LIMITS_TYPESCRIPT_PATHS:
+        path.unlink(missing_ok=True)
+
+
 def run_write_baseline(bundle: dict[str, Any]) -> None:
     write_generated_text(
         BUNDLE_BASELINE_PATH,
@@ -1908,9 +1936,7 @@ def main() -> int:
         bundle = validate_bundle(bundle_from_legacy_sources())
         if arguments.write_baseline:
             run_write_baseline(bundle)
-            for path, content in output_files(bundle).items():
-                path.parent.mkdir(parents=True, exist_ok=True)
-                write_generated_text(path, content)
+            write_generated_outputs(bundle)
             update_manifest(bundle)
             print(
                 "Generated contract bundle and refreshed compatibility baseline from canonical sources: "
@@ -1921,9 +1947,7 @@ def main() -> int:
         baseline = read_json(BUNDLE_BASELINE_PATH)
         validate_compatibility(bundle, baseline)
         if arguments.write:
-            for path, content in output_files(bundle).items():
-                path.parent.mkdir(parents=True, exist_ok=True)
-                write_generated_text(path, content)
+            write_generated_outputs(bundle)
             update_manifest(bundle)
             print(f"Generated contract bundle outputs from canonical sources: {BUNDLE_PATH.relative_to(ROOT)}")
             return 0
@@ -1934,6 +1958,9 @@ def main() -> int:
         mismatches = []
         for path, content in output_files(bundle).items():
             if not path.is_file() or path.read_text(encoding="utf-8") != content:
+                mismatches.append(path.relative_to(ROOT).as_posix())
+        for path in OBSOLETE_LIMITS_TYPESCRIPT_PATHS:
+            if path.exists():
                 mismatches.append(path.relative_to(ROOT).as_posix())
         manifest = read_json(ROOT / "sdk/metadata/generated/generated-manifest.json")
         if manifest.get("contractDigest") != contract_bundle_digest(bundle):

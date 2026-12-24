@@ -96,6 +96,10 @@ uuid = { version = "1", features = ["v4", "js"] }
 [dev-dependencies]
 async-trait.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+sysinfo.workspace = true
+
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 proptest.workspace = true
 reqwest.workspace = true
@@ -130,10 +134,20 @@ required-features = ["runtime"]
 
 
 [[test]]
+name = "stack_budget"
+path = "tests/stack_budget.rs"
+required-features = ["runtime"]
+
+[[test]]
 name = "engine_core_prelude"
 path = "tests/engine_core_prelude.rs"
 required-features = ["host"]
 
+
+[[test]]
+name = "extension_levels"
+path = "tests/extension_levels.rs"
+required-features = ["plugin-host", "protocol"]
 
 [[test]]
 name = "plugin_host_neutral_interop"
@@ -187,6 +201,18 @@ required-features = ["code", "protocol", "postgres", "testing"]
 name = "consumer_extensibility"
 path = "tests/consumer_extensibility.rs"
 required-features = ["code", "protocol", "postgres", "testing"]
+
+
+[[test]]
+name = "order_fulfillment_example"
+path = "tests/order_fulfillment_example.rs"
+required-features = ["testing"]
+
+
+[[test]]
+name = "unevaluable_conditions"
+path = "tests/unevaluable_conditions.rs"
+required-features = ["testing"]
 
 
 [[test]]

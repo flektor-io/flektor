@@ -17,13 +17,13 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use flektor_sdk::{
-    ExecutionStatus, Flektor, HostOptions, Scope,
+    ExecutionStatus, Flektor, HostOptions, Scope, SessionTransport,
     code::host::{CodeEntrypointFuture, CodeWorkerRegistry, CodeWorkflowDefinition},
-    code::{CodeContext, CodeError},
+    code::runtime::{CodeContext, CodeError},
     host::{HostBuilder, HostComposition},
     plugins::api::{
-        Invocation, OperatorDescriptor, OperatorError, OperatorHandler, OperatorOutput,
-        OperatorRegistration, StaticConnectorPackage,
+        EffectClass, EffectDeclaration, Invocation, OperatorDescriptor, OperatorError,
+        OperatorHandler, OperatorOutput, OperatorRegistration, StaticConnectorPackage,
     },
     runtime::{FlektorRuntime, WorkflowSource},
     testing::WorkflowStatus,
@@ -67,6 +67,7 @@ async fn run_custom_operator() -> Result<Value, Box<dyn std::error::Error>> {
         config_schema: json!({"type": "object"}).as_object().cloned().unwrap_or_default(),
         output_schema: json!({"type": "object"}).as_object().cloned().unwrap_or_default(),
         graph_rules: json!({"type": "object"}).as_object().cloned().unwrap_or_default(),
+        effect: Some(EffectDeclaration::fixed(EffectClass::Idempotent)),
         ..OperatorDescriptor::default()
     };
     let package = StaticConnectorPackage::from_registrations(
@@ -116,6 +117,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let extension = flektor_sdk::code::host::workflow_extension(Arc::new(workers))?;
     let app = Flektor::builder(Scope::new("smoke-org", "default", "default"))
         .options(HostOptions::default())
+        .transport(SessionTransport::Loopback)
         .composition(HostComposition::stateless().mount_workflow_extension(extension))
         .build()
         .await?;
@@ -204,10 +206,10 @@ def main() -> int:
             dependency = (
                 'flektor-sdk = { '
                 f'path = "{args.sdk_path.resolve().as_posix()}", '
-                'default-features = false, features = ["graph-code", "testing"] }'
+                'default-features = false, features = ["code", "testing"] }'
             )
         else:
-            dependency = f'flektor-sdk = {{ version = "={args.sdk_version}", default-features = false, features = ["graph-code", "testing"] }}'
+            dependency = f'flektor-sdk = {{ version = "={args.sdk_version}", default-features = false, features = ["code", "testing"] }}'
         manifest = f'''[package]
 name = "flektor-installed-rust-smoke"
 version = "0.0.0"

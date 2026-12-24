@@ -1,9 +1,11 @@
 use std::sync::Arc;
 
 use crate::Workflow;
-use crate::application::operators::BuiltinOperators;
-use crate::application::semantic::AuthoringConverter;
-use crate::contracts::domain::{
+use chrono::Duration;
+use flektor_contracts::domain::workflow::{
+    MigrationBlocker, MigrationMap, MigrationPlan, MigrationPlanStatus, MigrationVersionDigest,
+};
+use flektor_contracts::domain::{
     state::{ExecutionPins, ExecutionView},
     utils::Version,
     workflow::WorkflowDocument,
@@ -12,11 +14,9 @@ use crate::contracts::domain::{
     workflow::WorkflowStatus,
     workflow::{DefinitionArtifact, DefinitionLifecycle, DefinitionProvenance},
 };
-use crate::contracts::ports::{ExecutionEvent, Registry};
-use crate::domain::workflow::{
-    MigrationBlocker, MigrationMap, MigrationPlan, MigrationPlanStatus, MigrationVersionDigest,
-};
-use chrono::Duration;
+use flektor_contracts::ports::{ExecutionEvent, Registry};
+use flektor_core::application::operators::BuiltinOperators;
+use flektor_core::application::semantic::AuthoringConverter;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error;
@@ -186,13 +186,13 @@ pub fn check_replay(
     )
     .map_err(|_| ReplayCheckError::MigrationUnavailable)?;
     let target_pins_resolved = !has_external_target_requirements(&target_definition)?;
-    let mut target_pins: ExecutionPins = planning_view.pins.clone();
+    let mut target_pins: ExecutionPins = planning_view.pins;
     target_pins.definition = Some(
         target_registration
             .binding()
             .map_err(|_| ReplayCheckError::InvalidTarget)?,
     );
-    target_pins.definition_provenance = Some(target_registration.artifact.provenance.clone());
+    target_pins.definition_provenance = Some(target_registration.artifact.provenance);
     let mut pin_blockers = Vec::new();
     if !target_pins_resolved {
         pin_blockers.push(MigrationBlocker {
@@ -281,20 +281,20 @@ fn has_external_target_requirements(document: &WorkflowDocument) -> Result<bool,
 mod tests {
     use super::{REPLAY_EXPORT_FORMAT, ReplayCheckError, ReplayCheckTarget, check_replay};
     use crate::Workflow;
-    use crate::contracts::domain::{
+    use crate::testing::TestSession;
+    use chrono::Utc;
+    use flektor_contracts::domain::context::ProfileSelector;
+    use flektor_contracts::domain::utils::EVENT_SCHEMA_VERSION;
+    use flektor_contracts::domain::workflow::{
+        MIGRATION_MAP_FORMAT, MigrationDataMapping, MigrationMap, MigrationNodeMapping,
+        MigrationPlanStatus,
+    };
+    use flektor_contracts::domain::{
         context::ProductScope,
         utils::Version,
         workflow::{DefinitionArtifact, DefinitionProvenance, ExecutionBinding},
     };
-    use crate::contracts::ports::ExecutionEvent;
-    use crate::domain::context::ProfileSelector;
-    use crate::domain::utils::EVENT_SCHEMA_VERSION;
-    use crate::domain::workflow::{
-        MIGRATION_MAP_FORMAT, MigrationDataMapping, MigrationMap, MigrationNodeMapping,
-        MigrationPlanStatus,
-    };
-    use crate::testing::TestSession;
-    use chrono::Utc;
+    use flektor_contracts::ports::ExecutionEvent;
     use serde_json::{Value, json};
     use std::sync::Arc;
 
@@ -338,7 +338,7 @@ mod tests {
                 source_scope,
                 view.definition.workflow.id.clone(),
                 Version::init(),
-                source_artifact.digest.clone(),
+                source_artifact.digest,
             )
             .expect("source binding"),
         );

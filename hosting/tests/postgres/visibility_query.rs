@@ -1,12 +1,12 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use sqlx::types::Json as TypesJson;
 use std::collections::BTreeSet as CollectionsBTreeSet;
 use std::env::var as EnvVar;
 use std::process::Command as ProcessCommand;
 use std::sync::Arc;
 use std::time::Instant;
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 use chrono::{Duration, TimeZone, Utc};
 use flektor_contracts::domain::state::FEATURE_DECISION_CATALOG_DIGEST;
@@ -27,9 +27,9 @@ use flektor_contracts::{
     },
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, PostgresVisibilityIndexer,
-    PostgresVisibilityQuery, TlsMode, VisibilityAttribute, VisibilityAttributeType,
-    VisibilityCursorKeys, VisibilityOptions, VisibilitySchema,
+    PostgresBase, PostgresModule, PostgresOptions, PostgresStorage, PostgresTls,
+    PostgresVisibilityIndexer, PostgresVisibilityQuery, TlsMode, VisibilityAttribute,
+    VisibilityAttributeType, VisibilityCursorKeys, VisibilityOptions, VisibilitySchema,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use serde_json::{Value, json};
@@ -50,7 +50,7 @@ impl SecretHandleResolver for TestSecretResolver {
 }
 
 fn execution_view(
-    execution: ExecutionRef,
+    execution: &ExecutionRef,
     scope: ProductScope,
     now: chrono::DateTime<Utc>,
 ) -> ExecutionView {
@@ -89,7 +89,7 @@ fn execution_view(
     view.metadata.version = "1.0.0".into();
     view.metadata.now = Some(now);
     view.pins.deployment = Some(RolloutDecision {
-        deployment: DeploymentId::new(scope.clone(), "default").expect("deployment id"),
+        deployment: DeploymentId::new(scope, "default").expect("deployment id"),
         build_id: "build-a".into(),
         policy_revision: 1,
         bucket: 0,
@@ -192,7 +192,9 @@ async fn visibility_query_scopes_filters_pages_and_invalidates_cursors_on_schema
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -202,6 +204,11 @@ async fn visibility_query_scopes_filters_pages_and_invalidates_cursors_on_schema
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Visibility),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -212,10 +219,7 @@ async fn visibility_query_scopes_filters_pages_and_invalidates_cursors_on_schema
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("apply migrations");
+    storage.migrate_schema().await.expect("apply migrations");
     let indexer = PostgresVisibilityIndexer::new(storage.clone(), VisibilityOptions::default())
         .expect("visibility defaults");
     let first_scope = ProductScope::new("visibility-query-org-a", "postgres", "integration")
@@ -263,7 +267,7 @@ async fn visibility_query_scopes_filters_pages_and_invalidates_cursors_on_schema
                 &context,
                 StartRequest::new(
                     execution_view(
-                        execution.clone(),
+                        &execution.clone(),
                         first_scope.clone(),
                         base_time + Duration::seconds(index),
                     ),
@@ -280,7 +284,7 @@ async fn visibility_query_scopes_filters_pages_and_invalidates_cursors_on_schema
         .start(
             &second_context,
             StartRequest::new(
-                execution_view(second_execution.clone(), second_scope.clone(), base_time),
+                execution_view(&second_execution.clone(), second_scope.clone(), base_time),
                 Vec::new(),
             ),
         )
@@ -307,7 +311,8 @@ async fn visibility_query_scopes_filters_pages_and_invalidates_cursors_on_schema
     .await
     .expect("seed failed-node projection");
     let provider =
-        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([7; 32], None));
+        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([7; 32], None))
+            .expect("selected schema module");
     let filter = VisibilityFilter {
         statuses: vec!["running".into()],
         pinned_workflow_versions: vec!["1.0.0".into()],
@@ -616,7 +621,9 @@ async fn visibility_query_cost_curve_and_count_cap_stay_bounded_by_page_size() {
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -626,6 +633,11 @@ async fn visibility_query_cost_curve_and_count_cap_stay_bounded_by_page_size() {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Visibility),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -636,10 +648,7 @@ async fn visibility_query_cost_curve_and_count_cap_stay_bounded_by_page_size() {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("apply migrations");
+    storage.migrate_schema().await.expect("apply migrations");
     let scope = ProductScope::new("visibility-cost-org", "postgres", "campaign")
         .expect("visibility campaign scope");
     let indexer = PostgresVisibilityIndexer::new(storage.clone(), VisibilityOptions::default())
@@ -649,7 +658,8 @@ async fn visibility_query_cost_curve_and_count_cap_stay_bounded_by_page_size() {
         .await
         .expect("enable query campaign scope");
     let provider =
-        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([11; 32], None));
+        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([11; 32], None))
+            .expect("selected schema module");
     let filter = VisibilityFilter {
         statuses: vec!["running".into()],
         ..VisibilityFilter::default()

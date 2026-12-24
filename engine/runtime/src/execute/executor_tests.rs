@@ -195,7 +195,10 @@ fn spec(kind: &str) -> NodeDefinition {
 }
 
 fn map(value: serde_json::Value) -> JsonMap {
-    value.as_object().cloned().unwrap_or_default()
+    match value {
+        serde_json::Value::Object(value) => value,
+        _ => JsonMap::new(),
+    }
 }
 
 fn attempt_planner() -> Planner {

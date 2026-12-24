@@ -91,6 +91,10 @@ pub struct AdmissionController {
 }
 
 impl AdmissionController {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Published constructor signature is deferred to CQ-1 WP5"
+    )]
     pub fn new(config: AdmissionConfig) -> Result<Arc<Self>, &'static str> {
         config.validate()?;
         Ok(Arc::new(Self {

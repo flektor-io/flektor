@@ -1196,6 +1196,50 @@ mod tests {
     }
 
     #[test]
+    fn ssh_client_supports_every_algorithm_the_profile_permits() {
+        // Arrange
+        let profile = SshProviderProfile::parse(json!({
+            "allowedHosts": [{"host": "server.example", "port": 22}],
+            "localRoots": [EnvTempDir()],
+            "remoteRoots": ["/srv/flektor"],
+            "allowedKeyExchanges": [
+                "curve25519-sha256",
+                "curve25519-sha256@libssh.org",
+                "mlkem768x25519-sha256",
+                "diffie-hellman-group14-sha256",
+                "diffie-hellman-group15-sha512",
+                "diffie-hellman-group16-sha512",
+                "diffie-hellman-group18-sha512"
+            ],
+            "allowedCiphers": [
+                "chacha20-poly1305@openssh.com",
+                "aes128-gcm@openssh.com",
+                "aes256-gcm@openssh.com",
+                "aes128-ctr",
+                "aes192-ctr",
+                "aes256-ctr"
+            ],
+            "allowedMacs": [
+                "hmac-sha2-256",
+                "hmac-sha2-512",
+                "hmac-sha2-256-etm@openssh.com",
+                "hmac-sha2-512-etm@openssh.com"
+            ],
+            "maxFileBytes": 4096,
+            "maxTransferBytes": 4096
+        }))
+        .expect("valid profile");
+
+        // Act
+        let config = SshClient::client_config(&profile).expect("supported algorithms");
+
+        // Assert
+        assert_eq!(config.preferred.kex.len(), 7);
+        assert_eq!(config.preferred.cipher.len(), 6);
+        assert_eq!(config.preferred.mac.len(), 4);
+    }
+
+    #[test]
     fn shell_metacharacters_are_single_quoted_as_literal_arguments() {
         // Arrange
         let argv = vec!["printf".into(), "$(touch /tmp/nope); 'x'".into()];

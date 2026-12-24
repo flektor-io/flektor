@@ -4,33 +4,25 @@ use std::io::Error as IoError;
 use std::io::ErrorKind as IoErrorKind;
 use std::net::SocketAddr;
 use std::process::exit as ProcessExit;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::task::JoinSet as TaskJoinSet;
-use tokio::time::sleep as TimeSleep;
-use tokio::time::timeout as TimeTimeout;
 
 use async_trait::async_trait;
 use chrono::{Duration as ChronoDuration, Utc};
-use flektor_contracts::domain::context::{
-    Clock, DefinitionHash, ExecutionRef, InvocationId, NodeContext, TransitionId,
-};
+use flektor_contracts::domain::context::{Clock, ExecutionRef, NodeContext};
 use flektor_contracts::domain::error::CoreError;
-use flektor_contracts::domain::node::WakeReason;
-use flektor_contracts::domain::state::{
-    Job, JobKind, JobNodeRef, NORMALIZED_SCHEMA_VERSION, WakePayload,
-};
 use flektor_contracts::ports::{
-    EngineMembershipConfig, EngineMembershipPort, FlowControlStorePort, JobQueue, PublicationSink,
-    PublishEventIntent, ResourceLifecycle, SchedulerAdapter, TimerPort,
+    EngineMembershipConfig, EngineMembershipPort, FlowControlStorePort, PublicationSink,
+    PublishEventIntent, SchedulerAdapter, TimerPort,
 };
 use flektor_control_redis::{RedisControlPlane, RedisFlowControlStore, RedisOptions};
 use flektor_host::host::{FlektorRuntime, FlektorRuntimeReadHandle, WorkflowSource};
 use flektor_host::host::{HostBuilder, QueueBundle};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobOutbox, PostgresMembership, PostgresOptions, PostgresScheduler, PostgresStorage,
-    PostgresTimer, PostgresTls, TlsMode,
+    PostgresJobOutbox, PostgresMembership, PostgresOptions, PostgresScheduleDispatcher,
+    PostgresScheduler, PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use flektor_queue_kafka::{KafkaOptions, KafkaQueueBundle};
@@ -38,8 +30,7 @@ use flektor_runtime::composition::internal::StartOptions;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{RwLock, Semaphore, watch};
-use tokio::task::JoinHandle;
+use tokio::sync::{RwLock, Semaphore};
 
 struct FixturePublicationSink(SocketAddr);
 
@@ -79,154 +70,6 @@ impl PublicationSink for FixturePublicationSink {
                 message: "fixture publication acknowledgement was lost".into(),
             })
         }
-    }
-}
-
-struct ScheduleDispatchResource {
-    scheduler: PostgresScheduler,
-    queue: Arc<dyn JobQueue>,
-    owner: String,
-    cancellation: watch::Sender<bool>,
-    task: Mutex<Option<JoinHandle<()>>>,
-}
-
-impl ScheduleDispatchResource {
-    fn new(scheduler: PostgresScheduler, queue: Arc<dyn JobQueue>, owner: String) -> Self {
-        let (cancellation, _) = watch::channel(false);
-        Self {
-            scheduler,
-            queue,
-            owner,
-            cancellation,
-            task: Mutex::new(None),
-        }
-    }
-
-    #[expect(
-        clippy::expect_used,
-        reason = "The local cluster fixture only schedules identifiers and nodes produced by its valid test requests."
-    )]
-    async fn run(
-        scheduler: PostgresScheduler,
-        queue: Arc<dyn JobQueue>,
-        owner: String,
-        mut cancellation: watch::Receiver<bool>,
-    ) {
-        loop {
-            tokio::select! {
-                changed = cancellation.changed() => {
-                    if changed.is_err() || *cancellation.borrow() {
-                        break;
-                    }
-                }
-                () = TimeSleep(Duration::from_millis(20)) => {}
-            }
-            if *cancellation.borrow() {
-                break;
-            }
-
-            let context = NodeContext::new();
-            let leases = match scheduler
-                .claim_due(&context, &owner, Duration::from_secs(30), 64)
-                .await
-            {
-                Ok(leases) => leases,
-                Err(_) => continue,
-            };
-            for lease in leases {
-                let schedule_id = lease.schedule_id.clone();
-                let fencing_token = lease.fencing_token;
-                let request = lease.request;
-                let job = Job {
-                    schema_version: NORMALIZED_SCHEMA_VERSION,
-                    execution: request.execution,
-                    invocation_id: InvocationId::new(request.invocation_id)
-                        .expect("scheduled invocation id"),
-                    namespace: "local".into(),
-                    environment: "local".into(),
-                    enqueued_at: Some(context.now()),
-                    generation: 0,
-                    definition_hash: DefinitionHash::legacy_empty(),
-                    transition_id: TransitionId::new(schedule_id.clone())
-                        .expect("scheduled transition id"),
-                    node: JobNodeRef::named(request.node.id).expect("scheduled node id"),
-                    kind: JobKind::Wake {
-                        reason: WakeReason::Timer,
-                        payload: WakePayload {
-                            event: request.payload,
-                            ..WakePayload::default()
-                        },
-                    },
-                };
-                if queue.enqueue(&context, job).await.is_ok() {
-                    let _ = scheduler
-                        .complete(&schedule_id, &owner, fencing_token)
-                        .await;
-                } else {
-                    let _ = scheduler.release(&schedule_id, &owner, fencing_token).await;
-                }
-            }
-        }
-    }
-}
-
-#[async_trait]
-impl ResourceLifecycle for ScheduleDispatchResource {
-    fn start(&self) -> Result<(), CoreError> {
-        let mut task = self.task.lock().map_err(|_| CoreError::Message {
-            message: "schedule dispatcher lock poisoned".into(),
-        })?;
-        if task.is_none() {
-            *task = Some(tokio::spawn(Self::run(
-                self.scheduler.clone(),
-                Arc::clone(&self.queue),
-                self.owner.clone(),
-                self.cancellation.subscribe(),
-            )));
-        }
-        Ok(())
-    }
-
-    fn name(&self) -> &str {
-        "postgres-schedule-dispatcher"
-    }
-
-    fn quiesce(&self) {
-        self.cancellation.send_replace(true);
-    }
-
-    async fn health(&self) -> Result<(), CoreError> {
-        let task = self.task.lock().map_err(|_| CoreError::Message {
-            message: "schedule dispatcher lock poisoned".into(),
-        })?;
-        if task.as_ref().is_some_and(JoinHandle::is_finished) {
-            return Err(CoreError::Message {
-                message: "PostgreSQL schedule dispatcher stopped unexpectedly".into(),
-            });
-        }
-        Ok(())
-    }
-
-    async fn shutdown(&self, deadline: Duration) -> Result<(), CoreError> {
-        self.cancellation.send_replace(true);
-        let task = self
-            .task
-            .lock()
-            .map_err(|_| CoreError::Message {
-                message: "schedule dispatcher lock poisoned".into(),
-            })?
-            .take();
-        if let Some(task) = task {
-            TimeTimeout(deadline, task)
-                .await
-                .map_err(|_| CoreError::Message {
-                    message: "schedule dispatcher shutdown timed out".into(),
-                })?
-                .map_err(|_| CoreError::Message {
-                    message: "schedule dispatcher task failed".into(),
-                })?;
-        }
-        Ok(())
     }
 }
 
@@ -319,11 +162,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
         .clock(Arc::clone(&clock) as Arc<dyn Clock>)
         .resource(Arc::new(storage.readiness_resource()))
         .resource(redis)
-        .resource(Arc::new(ScheduleDispatchResource::new(
-            scheduler.clone(),
-            kafka.job_queue.clone(),
-            format!("{owner_id}-schedule-dispatch"),
-        )))
+        .resource(Arc::new(PostgresScheduleDispatcher::new(scheduler.clone())))
         .port(
             "timer",
             Arc::new(PostgresTimer::new(storage.clone())) as Arc<dyn TimerPort>,

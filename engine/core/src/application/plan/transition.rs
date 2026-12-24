@@ -1,8 +1,9 @@
 use std::collections::HashMap;
+use std::mem::take;
 
 use crate::domain::error::CoreError;
 use crate::domain::node::VariablePatch;
-use crate::domain::state::{SagaOp, TimelineEntry};
+use crate::domain::state::{ErrorEvent, SagaOp, TimelineEntry};
 use crate::domain::utils::{EVENT_SCHEMA_VERSION, JsonMap};
 use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus};
 use crate::plan::{Planner, ScheduledNode};
@@ -69,11 +70,34 @@ pub struct KernelTransition {
 
 pub struct TransitionKernel {
     planner: Planner,
+    changed_outputs_only: bool,
+    without_statuses: bool,
 }
 
 impl TransitionKernel {
     pub fn new(planner: Planner) -> Self {
-        Self { planner }
+        Self {
+            planner,
+            changed_outputs_only: false,
+            without_statuses: false,
+        }
+    }
+
+    /// Reports in each transition only the outputs written since the previous one or the restore.
+    ///
+    /// Use it when the caller does not need the unchanged outputs, so they are not copied.
+    #[must_use]
+    pub fn with_changed_outputs_only(mut self) -> Self {
+        self.changed_outputs_only = true;
+        self
+    }
+
+    /// Leaves the statuses of each transition empty, for a caller that reads them from the planner.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn without_statuses(mut self) -> Self {
+        self.without_statuses = true;
+        self
     }
 
     pub fn planner(&self) -> &Planner {
@@ -169,7 +193,16 @@ impl TransitionKernel {
         }
         let saga_ops = self.planner.take_saga_ops();
         let blocked_by_failure = self.planner.is_blocked_by_failure();
-        let (statuses, outputs) = self.planner.snapshot();
+        let statuses = if self.without_statuses {
+            HashMap::new()
+        } else {
+            self.planner.statuses()
+        };
+        let outputs = if self.changed_outputs_only {
+            self.planner.take_written_outputs()
+        } else {
+            self.planner.outputs()
+        };
         let node_status = self
             .planner
             .status(&completion.node_id)
@@ -208,7 +241,7 @@ impl TransitionKernel {
             terminal_status: node_status.to_string(),
             error_message: completion.error.unwrap_or_default(),
             matched_trigger_rule_index: completion.matched_trigger_rule_index,
-            matched_trigger: completion.matched_trigger,
+            matched_trigger: completion.matched_trigger.into(),
             failure: None,
             cause: None,
             error: None,
@@ -218,6 +251,21 @@ impl TransitionKernel {
             pin_digests: Default::default(),
             expression_function_results: Vec::new(),
         });
+        timeline_delta.extend(
+            take(&mut self.planner.state.unevaluable_nodes)
+                .into_iter()
+                .map(|node| TimelineEntry {
+                    event_schema_version: EVENT_SCHEMA_VERSION,
+                    kind: EventKind::NodeFinished,
+                    node_id: node.name,
+                    at: transition_time,
+                    terminal_status: NodeStatus::Failed.to_string(),
+                    error_message: node.failure.message.clone(),
+                    error: Some(ErrorEvent::from_failure(&node.failure, 1)),
+                    failure: Some(node.failure),
+                    ..TimelineEntry::default()
+                }),
+        );
         Ok(KernelTransition {
             statuses,
             outputs,
@@ -243,7 +291,7 @@ mod tests {
     use crate::domain::state::SagaOp;
     use crate::domain::utils::JsonMap;
     use crate::domain::workflow::WorkflowDocument;
-    use crate::domain::workflow::{EventKind, NodeStatus};
+    use crate::domain::workflow::{EventKind, NodeStatus, WorkflowStatus};
     use crate::plan::fixtures::ir as fixture_ir;
     use crate::plan::transition::{
         KernelTransition, NodeCompletion, Planner, ScheduledNode, TransitionInput, TransitionKernel,
@@ -252,12 +300,12 @@ mod tests {
     use chrono::{DateTime, Utc};
     use serde_json::{Value, json};
 
-    fn ir(value: Value) -> WorkflowDocument {
+    fn ir(value: &Value) -> WorkflowDocument {
         fixture_ir(value)
     }
 
     fn kernel() -> TransitionKernel {
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -314,8 +362,54 @@ mod tests {
         TransitionInput::at_completion(completion(name, error))
     }
 
+    fn joined_kernel(group: &str, condition: &Value) -> TransitionKernel {
+        let definition = ir(&json!({
+            "event_schema": {"type": "object"},
+            "nodes": [
+                {"id": "left", "operation": "mapping", "input": {"values": {}}},
+                {"id": "right", "operation": "mapping", "input": {"values": {}}},
+                {"id": "target", "operation": "mapping", "input": {"values": {}}}
+            ],
+            "edges": [{"from": {group: ["left", "right"]}, "to": "target", "when": condition}],
+            "workflow": {"entry": ["left", "right"]}
+        }));
+        let definition = ValidatedDocument::try_from(definition).expect("document");
+        let mut planner =
+            Planner::new(&definition, JsonMap::new(), JsonMap::new()).expect("planner");
+        planner.initial_scheduled();
+        TransitionKernel::new(planner)
+    }
+
+    #[test]
+    fn a_join_condition_that_stays_broken_fails_the_target_after_the_last_source() {
+        for group in ["all", "any"] {
+            // Arrange
+            let condition = json!({"$gte": ["@node.right.output.missing", 1]});
+            let mut kernel = joined_kernel(group, &condition);
+
+            // Act
+            let first = kernel.apply(input("left", None)).expect("left is saved");
+            let last = kernel.apply(input("right", None)).expect("right is saved");
+
+            // Assert
+            let failed: Vec<_> = last
+                .timeline_delta
+                .iter()
+                .filter(|entry| entry.failure.is_some())
+                .map(|entry| entry.node_id.as_str())
+                .collect();
+            assert!(first.timeline_delta.iter().all(|e| e.failure.is_none()));
+            assert_eq!(first.terminal_status, WorkflowStatus::Running, "{group}");
+            assert_eq!(failed, ["target"], "{group}");
+            assert!(last.ready.is_empty(), "{group}");
+            assert!(last.blocked_by_failure, "{group}");
+            assert_eq!(last.statuses["right"], NodeStatus::Succeeded, "{group}");
+            assert_eq!(last.statuses["target"], NodeStatus::Failed, "{group}");
+        }
+    }
+
     fn compensable_kernel() -> TransitionKernel {
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -550,7 +644,7 @@ mod tests {
     #[test]
     fn the_transition_time_governs_the_entries_the_reducer_derives() {
         // Arrange
-        let definition = ir(json!({
+        let definition = ir(&json!({
             "event_schema": {
                 "type": "object"
             },
@@ -670,7 +764,7 @@ mod tests {
         use proptest::collection::hash_set;
         use proptest::prelude::{Strategy, prop_assert, prop_assert_eq, prop_oneof, proptest};
         use serde_json::{Value, json};
-        use std::collections::{HashSet, VecDeque};
+        use std::collections::{HashMap, HashSet, VecDeque};
 
         fn chain(n: usize) -> WorkflowDocument {
             let nodes: Vec<Value> = (0..n)
@@ -690,7 +784,7 @@ mod tests {
                     })
                 })
                 .collect::<Vec<_>>();
-            ir(json!({
+            ir(&json!({
                 "event_schema": {"type": "object"},
                 "workflow": {"id": "chain", "entry": ["step0"]},
                 "nodes": nodes,
@@ -711,7 +805,7 @@ mod tests {
             let entry = (0..n)
                 .map(|index| format!("step{index}"))
                 .collect::<Vec<_>>();
-            ir(json!({
+            ir(&json!({
                 "event_schema": {"type": "object"},
                 "workflow": {"id": "fan", "entry": entry},
                 "nodes": nodes
@@ -723,11 +817,19 @@ mod tests {
         }
 
         fn drive(definition: &WorkflowDocument, failing: &HashSet<usize>) -> Vec<KernelTransition> {
+            drive_with(definition, failing, TransitionKernel::new)
+        }
+
+        fn drive_with(
+            definition: &WorkflowDocument,
+            failing: &HashSet<usize>,
+            kernel: impl FnOnce(Planner) -> TransitionKernel,
+        ) -> Vec<KernelTransition> {
             let definition = ValidatedDocument::try_from(definition.clone()).expect("document");
             let mut planner =
                 Planner::new(&definition, JsonMap::new(), JsonMap::new()).expect("planner");
             let mut queue: VecDeque<ScheduledNode> = planner.initial_scheduled().into();
-            let mut kernel = TransitionKernel::new(planner);
+            let mut kernel = kernel(planner);
 
             let mut transitions = Vec::new();
             let mut budget = 64;
@@ -743,7 +845,9 @@ mod tests {
                     .parse()
                     .unwrap_or(usize::MAX);
                 let error = failing.contains(&index).then_some("boom");
-                let Ok(transition) = kernel.apply(input(&item.spec.id, error)) else {
+                let mut input = input(&item.spec.id, error);
+                input.completion.output.insert("step".into(), json!(index));
+                let Ok(transition) = kernel.apply(input) else {
                     break;
                 };
                 queue.extend(transition.ready.iter().cloned());
@@ -753,6 +857,30 @@ mod tests {
         }
 
         proptest! {
+            #[test]
+            fn changed_outputs_accumulate_to_the_complete_outputs(
+                definition in document(),
+                failing in hash_set(0usize..6, 0..3),
+            ) {
+                // Arrange
+                let mut accumulated = HashMap::new();
+                // Act
+                let complete = drive(&definition, &failing);
+                let changed = drive_with(&definition, &failing, |planner| {
+                    TransitionKernel::new(planner).with_changed_outputs_only()
+                });
+                // Assert
+                prop_assert_eq!(complete.len(), changed.len());
+                for (complete, changed) in complete.into_iter().zip(changed) {
+                    accumulated.extend(changed.outputs);
+                    accumulated.retain(|name, _| complete.outputs.contains_key(name));
+                    prop_assert_eq!(&accumulated, &complete.outputs);
+                    prop_assert_eq!(changed.statuses, complete.statuses);
+                    prop_assert_eq!(changed.terminal_status, complete.terminal_status);
+                    prop_assert_eq!(changed.timeline_delta, complete.timeline_delta);
+                }
+            }
+
             #[test]
             fn a_terminal_status_never_leaves_an_node_in_flight(
                 definition in document(),
@@ -813,12 +941,11 @@ mod tests {
                 let transitions = drive(input.0, input.1);
                 // Assert
                 for transition in transitions {
-                    let finished = transition
+
+                    prop_assert_eq!(transition
                         .timeline_delta
                         .iter()
-                        .filter(|entry| entry.kind == EventKind::NodeFinished)
-                        .collect::<Vec<_>>();
-                    prop_assert_eq!(finished.len(), 1);
+                        .filter(|entry| entry.kind == EventKind::NodeFinished).count(), 1);
                 }
             }
 

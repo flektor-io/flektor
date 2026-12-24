@@ -518,7 +518,7 @@ impl ScheduleDefinition {
         if let Some(spec) = &self.spec {
             let mut occurrences = spec.occurrences_between(from, until, explicit_backfill)?;
             for occurrence in &mut occurrences {
-                occurrence.schedule_id = self.schedule_id.clone();
+                occurrence.schedule_id.clone_from(&self.schedule_id);
             }
             return Ok(occurrences);
         }
@@ -1017,7 +1017,7 @@ mod tests {
             .unwrap();
         let invalid_interval = ScheduleSpec {
             expression: ScheduleExpression::Interval { every_ms: 0 },
-            ..interval.clone()
+            ..interval
         };
 
         // Assert
@@ -1144,7 +1144,7 @@ mod tests {
                 expression: ScheduleExpression::Calendar {
                     dates: vec!["not-a-date".into()],
                 },
-                ..interval.clone()
+                ..interval
             }
             .occurrences_between(from, from + Duration::days(2), false)
             .unwrap()

@@ -13,7 +13,7 @@ use jsonwebtoken::jwk::{
     AlgorithmParameters, EllipticCurve, Jwk, KeyAlgorithm, KeyOperations, PublicKeyUse,
 };
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header};
-use reqwest::Client;
+use reqwest::{Certificate, Client};
 use serde_json::Value;
 use thiserror::Error;
 
@@ -49,9 +49,17 @@ impl OidcIdentityVerifier {
     pub fn new(options: OidcOptions) -> Result<Self, OidcConfigurationError> {
         options.validate()?;
         tls::initialize_tls_provider().map_err(|_| OidcConfigurationError::Invalid)?;
-        let client = Client::builder()
+        let mut client = Client::builder()
             .timeout(options.request_timeout)
-            .redirect(RedirectPolicy::none())
+            .redirect(RedirectPolicy::none());
+        if let Some(pem) = &options.root_certificates_pem {
+            let roots = Certificate::from_pem_bundle(pem)
+                .ok()
+                .filter(|roots| !roots.is_empty())
+                .ok_or(OidcConfigurationError::Invalid)?;
+            client = client.tls_certs_only(roots);
+        }
+        let client = client
             .build()
             .map_err(|_| OidcConfigurationError::Invalid)?;
         Ok(Self::with_client(options, client))
@@ -376,10 +384,11 @@ mod tests {
             max_token_bytes: 16_384,
             claim_mapping: ClaimMapping::default(),
             replay: None,
+            root_certificates_pem: None,
         }
     }
 
-    fn signed_token(private_key: &[u8], claims: Value, algorithm: Algorithm) -> String {
+    fn signed_token(private_key: &[u8], claims: &Value, algorithm: Algorithm) -> String {
         let mut header = Header::new(algorithm);
         header.kid = Some("issuer-key".into());
         let encoding_key = EncodingKey::from_ed_der(private_key);
@@ -414,7 +423,7 @@ mod tests {
             .with_ymd_and_hms(2026, 10, 19, 12, 0, 0)
             .single()
             .expect("timestamp");
-        let token = signed_token(&private_key, valid_claims(now), Algorithm::EdDSA);
+        let token = signed_token(&private_key, &valid_claims(now), Algorithm::EdDSA);
         let verifier = verifier_with_jwks(options(), jwks).await;
 
         // Act
@@ -443,7 +452,7 @@ mod tests {
         let mut wrong_audience = valid_claims(now);
         wrong_audience["aud"] = json!("other-service");
         let cases = [expired, not_yet_valid, wrong_issuer, wrong_audience]
-            .map(|claims| signed_token(&private_key, claims, Algorithm::EdDSA));
+            .map(|claims| signed_token(&private_key, &claims, Algorithm::EdDSA));
 
         // Act
         let mut outcomes = Vec::with_capacity(cases.len());
@@ -478,9 +487,9 @@ mod tests {
             )
             .with_on_behalf_of_claim("actor");
         let verifier = verifier_with_jwks(options().with_claim_mapping(mapping), jwks).await;
-        let token = signed_token(&private_key, claims.clone(), Algorithm::EdDSA);
+        let token = signed_token(&private_key, &claims, Algorithm::EdDSA);
         claims["actor"] = Value::Null;
-        let missing_mapped_claim = signed_token(&private_key, claims, Algorithm::EdDSA);
+        let missing_mapped_claim = signed_token(&private_key, &claims, Algorithm::EdDSA);
 
         // Act
         let accepted = verifier.verify(&token, "flektor-engine", now).await;
@@ -508,10 +517,10 @@ mod tests {
             jwks,
         )
         .await;
-        let first = signed_token(&private_key, valid_claims(now), Algorithm::EdDSA);
+        let first = signed_token(&private_key, &valid_claims(now), Algorithm::EdDSA);
         let mut second_claims = valid_claims(now);
         second_claims["jti"] = json!("token-2");
-        let second = signed_token(&private_key, second_claims, Algorithm::EdDSA);
+        let second = signed_token(&private_key, &second_claims, Algorithm::EdDSA);
 
         // Act
         let first_result = verifier.verify(&first, "flektor-engine", now).await;
@@ -577,6 +586,16 @@ mod tests {
     }
 
     #[test]
+    fn a_configured_authority_must_contain_a_certificate() {
+        // Act
+        let results = ["", "not a certificate"]
+            .map(|pem| OidcIdentityVerifier::new(options().with_root_certificates_pem(pem)));
+
+        // Assert
+        assert!(results.iter().all(Result::is_err));
+    }
+
+    #[test]
     fn options_reject_http_credentials_unbounded_limits_and_replay_capacity() {
         // Arrange
         let http = Url::parse("http://127.0.0.1:8200/jwks").expect("URL");
@@ -591,7 +610,7 @@ mod tests {
         // Act
         let http_options = OidcOptions::new(http, ["issuer".into()], "audience");
         let credential_options = OidcOptions::new(credentials, ["issuer".into()], "audience");
-        let excessive = options.clone().with_leeway(Duration::from_secs(301));
+        let excessive = options.with_leeway(Duration::from_secs(301));
         let replay = ReplayOptions::new(MAX_REPLAY_CAPACITY + 1);
 
         // Assert

@@ -1197,6 +1197,7 @@ test('TypeScript session executes every shared facade case', async () => {
             String(input.to),
             Number(input.maxOccurrences),
             String(input.backfillCommandId),
+            Number(input.expectedRevision),
           );
           actual = {
             created: {
@@ -1247,6 +1248,7 @@ test('TypeScript session executes every shared facade case', async () => {
                 String(input.to),
                 Number(input.maxOccurrences),
                 String(input.backfillCommandId),
+                Number(input.expectedRevision),
               );
               throw new Error(
                 'backfill unexpectedly succeeded without durable storage',

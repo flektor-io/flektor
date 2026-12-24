@@ -2445,8 +2445,7 @@ impl Metrics {
     pub fn dependency_in_flight(binding: &str, value: usize) {
         let binding = MetricVocabulary::dependency_binding(binding);
         #[cfg(feature = "metrics")]
-        metrics::gauge!(names::DEPENDENCY_INFLIGHT, "dependency" => binding.clone())
-            .set(value as f64);
+        metrics::gauge!(names::DEPENDENCY_INFLIGHT, "dependency" => binding).set(value as f64);
         #[cfg(not(feature = "metrics"))]
         let _ = (binding, value);
     }

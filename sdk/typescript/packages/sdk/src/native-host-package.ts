@@ -3,7 +3,7 @@ import { release as systemRelease } from 'node:os';
 import { isAbsolute, normalize, relative, resolve, sep } from 'node:path';
 import { arch, platform } from 'node:process';
 import { FlektorError } from '@flektor-io/core';
-import { BRIDGE_ABI_MAJOR, BRIDGE_ABI_MINOR } from './limits.js';
+import { BRIDGE_ABI_MAJOR, BRIDGE_ABI_MINOR } from '@flektor-io/contracts';
 
 export const NATIVE_BRIDGE_ID = 'flektor.core-bridge';
 export const NATIVE_BRIDGE_ABI_VERSION = BRIDGE_ABI_MAJOR;
@@ -20,8 +20,8 @@ export const NATIVE_BRIDGE_SUPPORTED_TARGETS = [
   'aarch64-unknown-linux-musl',
   'x86_64-pc-windows-msvc',
 ] as const;
-export const NATIVE_BRIDGE_PROFILE = 'runtime' as const;
-export const NATIVE_SERVICE_PROFILE = 'service' as const;
+const NATIVE_BRIDGE_PROFILE = 'runtime' as const;
+const NATIVE_SERVICE_PROFILE = 'service' as const;
 export type ManagedNativeProfile =
   typeof NATIVE_BRIDGE_PROFILE | typeof NATIVE_SERVICE_PROFILE;
 

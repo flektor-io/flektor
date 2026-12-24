@@ -235,7 +235,7 @@ fn deterministic_provider(args: &Value) -> Value {
     json!({ "echo": args.clone(), "status": "ok" })
 }
 
-fn blob_ref_value(hash: String, size: usize, content_type: String) -> Value {
+fn blob_ref_value(hash: &str, size: usize, content_type: &str) -> Value {
     json!({
         "hash": hash,
         "size": size,
@@ -316,7 +316,7 @@ impl FixtureProvider {
                     .entry(hash.clone())
                     .or_insert(stored);
                 self.blobs_puts.fetch_add(1, Ordering::Relaxed);
-                blob_ref_value(hash, bytes.len(), content_type)
+                blob_ref_value(&hash, bytes.len(), &content_type)
             }
             ("blobStorePort", "get") => {
                 let reference = args.get(0).cloned().unwrap_or(Value::Null);
@@ -985,7 +985,7 @@ impl pb::port_bridge_service_server::PortBridgeService for FixturePortService {
                 .blobs
                 .lock()
                 .expect("fixture blobs lock")
-                .insert(complete.final_hash.clone(), state.bytes.clone());
+                .insert(complete.final_hash, state.bytes.clone());
         }
         self.counters
             .blob_transfer_completions
@@ -1354,7 +1354,6 @@ async fn spawn_connect_server(
         .route(
             "/flektor.port_bridge.v1.PortBridgeService/AbortBlobTransfer",
             post({
-                let transfers = transfers.clone();
                 let counters = counters.clone();
                 let blobs = provider.blobs.clone();
                 move |body: Bytes| {
@@ -1665,7 +1664,7 @@ struct TimingMetadata<'a> {
     clippy::expect_used,
     reason = "This benchmark uses fixed local workload inputs; failure indicates a defect in its benchmark fixture."
 )]
-fn timing_json(mut base: Value, timing: &UnaryTiming, metadata: TimingMetadata<'_>) -> Value {
+fn timing_json(mut base: Value, timing: &UnaryTiming, metadata: &TimingMetadata<'_>) -> Value {
     let mut samples = timing.samples.clone();
     let p50 = percentile(&mut samples, 50);
     let p95 = percentile(&mut samples, 95);
@@ -1859,7 +1858,7 @@ async fn measure_unary_lane(
             "clockRefreshesExcluded": true,
         }),
         &timing,
-        TimingMetadata {
+        &TimingMetadata {
             lane: lane_name,
             boundary,
             throughput,
@@ -2156,7 +2155,7 @@ async fn measure_remote_blob_lanes(
             "rssBytes": rss,
             "providerIncluded": true,
             "clockRefreshesExcluded": true,
-            "cacheState": cache_state.clone()
+            "cacheState": cache_state
         }),
         json!({
             "lane": hydration_lane,

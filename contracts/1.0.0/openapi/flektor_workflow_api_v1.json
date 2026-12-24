@@ -1,0 +1,664 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "flektor.api.v1.WorkflowService",
+    "version": "v1",
+    "description": "Remote workflow calls for clients that are not one of the Flektor SDKs.\n\nEvery operation needs a bearer token. A failed operation carries the structured error envelope of errors.json: in the \"flektor-error-bin\" trailer with gRPC, and in the \"flektor-error-bin\" header with HTTP/JSON. The envelope code identifies the case; the transport status is only a class.\n\nCancelling a call, or losing its connection, never cancels an execution.",
+    "x-generated-by": "scripts/internal/generate_workflow_openapi.py"
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/flektor.api.v1.WorkflowService/Negotiate": {
+      "post": {
+        "operationId": "negotiate",
+        "description": "Checks that the client and the Host support the same version of this service.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NegotiateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NegotiateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "501": {
+            "$ref": "#/components/responses/501"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          },
+          "504": {
+            "$ref": "#/components/responses/504"
+          }
+        }
+      }
+    },
+    "/flektor.api.v1.WorkflowService/StartWorkflow": {
+      "post": {
+        "operationId": "startWorkflow",
+        "description": "Starts a registered workflow. Sending the same request with the same key again returns the original execution.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartWorkflowRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartWorkflowResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "501": {
+            "$ref": "#/components/responses/501"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          },
+          "504": {
+            "$ref": "#/components/responses/504"
+          }
+        }
+      }
+    },
+    "/flektor.api.v1.WorkflowService/GetWorkflowStatus": {
+      "post": {
+        "operationId": "getWorkflowStatus",
+        "description": "Reads the current status. It never changes or consumes the result.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GetWorkflowStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetWorkflowStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "501": {
+            "$ref": "#/components/responses/501"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          },
+          "504": {
+            "$ref": "#/components/responses/504"
+          }
+        }
+      }
+    },
+    "/flektor.api.v1.WorkflowService/TakeWorkflowResult": {
+      "post": {
+        "operationId": "takeWorkflowResult",
+        "description": "Takes the terminal result. The Host delivers a result once, so this operation is not a read that can be repeated.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeWorkflowResultRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation succeeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeWorkflowResultResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "501": {
+            "$ref": "#/components/responses/501"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          },
+          "504": {
+            "$ref": "#/components/responses/504"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "responses": {
+      "400": {
+        "description": "The request is not valid.",
+        "headers": {
+          "flektor-error-bin": {
+            "description": "The structured error envelope, as base64 of its JSON text.",
+            "schema": {
+              "type": "string",
+              "contentEncoding": "base64"
+            }
+          }
+        },
+        "content": {
+          "application/connect+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "401": {
+        "description": "The bearer token is missing or not valid.",
+        "headers": {
+          "flektor-error-bin": {
+            "description": "The structured error envelope, as base64 of its JSON text.",
+            "schema": {
+              "type": "string",
+              "contentEncoding": "base64"
+            }
+          }
+        },
+        "content": {
+          "application/connect+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "403": {
+        "description": "The token does not grant this operation in the scope.",
+        "headers": {
+          "flektor-error-bin": {
+            "description": "The structured error envelope, as base64 of its JSON text.",
+            "schema": {
+              "type": "string",
+              "contentEncoding": "base64"
+            }
+          }
+        },
+        "content": {
+          "application/connect+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "404": {
+        "description": "The workflow, the execution, or its result does not exist in the scope.",
+        "headers": {
+          "flektor-error-bin": {
+            "description": "The structured error envelope, as base64 of its JSON text.",
+            "schema": {
+              "type": "string",
+              "contentEncoding": "base64"
+            }
+          }
+        },
+        "content": {
+          "application/connect+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "409": {
+        "description": "The request conflicts with the state of the Host. The envelope code names the case.",
+        "headers": {
+          "flektor-error-bin": {
+            "description": "The structured error envelope, as base64 of its JSON text.",
+            "schema": {
+              "type": "string",
+              "contentEncoding": "base64"
+            }
+          }
+        },
+        "content": {
+          "application/connect+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "429": {
+        "description": "The Host cannot accept more work now.",
+        "headers": {
+          "flektor-error-bin": {
+            "description": "The structured error envelope, as base64 of its JSON text.",
+            "schema": {
+              "type": "string",
+              "contentEncoding": "base64"
+            }
+          }
+        },
+        "content": {
+          "application/connect+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "501": {
+        "description": "The Host does not serve this API.",
+        "headers": {
+          "flektor-error-bin": {
+            "description": "The structured error envelope, as base64 of its JSON text.",
+            "schema": {
+              "type": "string",
+              "contentEncoding": "base64"
+            }
+          }
+        },
+        "content": {
+          "application/connect+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "503": {
+        "description": "The Host cannot answer now, or another Host owns the result.",
+        "headers": {
+          "flektor-error-bin": {
+            "description": "The structured error envelope, as base64 of its JSON text.",
+            "schema": {
+              "type": "string",
+              "contentEncoding": "base64"
+            }
+          }
+        },
+        "content": {
+          "application/connect+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "504": {
+        "description": "The deadline of the call passed.",
+        "headers": {
+          "flektor-error-bin": {
+            "description": "The structured error envelope, as base64 of its JSON text.",
+            "schema": {
+              "type": "string",
+              "contentEncoding": "base64"
+            }
+          }
+        },
+        "content": {
+          "application/connect+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "WorkflowScope": {
+        "type": "object",
+        "description": "Every field is required.",
+        "properties": {
+          "organization": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkflowExecution": {
+        "type": "object",
+        "properties": {
+          "executionId": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          }
+        }
+      },
+      "NegotiateRequest": {
+        "type": "object",
+        "properties": {
+          "clientMinVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "clientMaxVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "requiredCapabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The call fails with CAPABILITY_UNAVAILABLE when the Host lacks one of them."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NegotiateResponse": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "productVersion": {
+            "type": "string"
+          },
+          "contractDigest": {
+            "type": "string"
+          },
+          "errorContractVersion": {
+            "type": "string"
+          },
+          "maxRequestBytes": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$"
+          },
+          "maxResultWaitMs": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "description": "The longest accepted TakeWorkflowResultRequest.wait_ms."
+          },
+          "resultRetentionMs": {
+            "type": "string",
+            "format": "uint64",
+            "pattern": "^[0-9]+$",
+            "description": "How long the Host keeps a finished result that nobody has taken."
+          }
+        }
+      },
+      "StartWorkflowRequest": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/WorkflowScope"
+          },
+          "workflowId": {
+            "type": "string"
+          },
+          "workflowVersion": {
+            "type": "string",
+            "description": "Required. A selector such as \"latest\" could name another version when a start is sent again, and the same key would then start a second execution."
+          },
+          "inputJson": {
+            "type": "string",
+            "description": "A JSON object."
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "description": "Required. The same key with another input fails with IDEMPOTENCY_CONFLICT."
+          },
+          "executionTimeoutMs": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uint64",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer",
+                "minimum": 0
+              }
+            ],
+            "description": "The time limit of the execution, not of this call."
+          }
+        },
+        "additionalProperties": false
+      },
+      "StartWorkflowResponse": {
+        "type": "object",
+        "properties": {
+          "execution": {
+            "$ref": "#/components/schemas/WorkflowExecution"
+          },
+          "created": {
+            "type": "boolean",
+            "description": "False when an earlier start with the same key created the execution."
+          }
+        }
+      },
+      "GetWorkflowStatusRequest": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/WorkflowScope"
+          },
+          "execution": {
+            "$ref": "#/components/schemas/WorkflowExecution"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GetWorkflowStatusResponse": {
+        "type": "object",
+        "properties": {
+          "execution": {
+            "$ref": "#/components/schemas/WorkflowExecution"
+          },
+          "workflowId": {
+            "type": "string"
+          },
+          "workflowVersion": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "terminal": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "RFC 3339 timestamps. finished_at is empty until the execution is terminal."
+          },
+          "finishedAt": {
+            "type": "string"
+          }
+        }
+      },
+      "TakeWorkflowResultRequest": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/WorkflowScope"
+          },
+          "execution": {
+            "$ref": "#/components/schemas/WorkflowExecution"
+          },
+          "waitMs": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uint64",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "integer",
+                "minimum": 0
+              }
+            ],
+            "description": "How long the call may wait for the execution. Zero answers at once."
+          }
+        },
+        "additionalProperties": false
+      },
+      "TakeWorkflowResultResponse": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "boolean",
+            "description": "True when the execution did not finish within wait_ms. The result was not consumed."
+          },
+          "status": {
+            "type": "string"
+          },
+          "outputJson": {
+            "type": "string",
+            "description": "A JSON object, present only when the execution produced an output."
+          },
+          "errorJson": {
+            "type": "string",
+            "description": "The structured error envelope as JSON, present only when the execution failed."
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "description": "The transport class. Use the envelope in the header to identify the case.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

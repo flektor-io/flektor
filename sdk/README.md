@@ -7,15 +7,16 @@ the supported SDKs.
 
 ## Depends on
 
-Versioned contracts, the private Rust owner crates assembled into `flektor-sdk`, and the
-TypeScript Host bridge used by `@flektor-io/sdk`.
+Versioned contracts, the Rust owner packages consumed by `flektor-sdk`, and the TypeScript Host
+bridge used by `@flektor-io/sdk`.
 
 ## Does not own
 
 Engine behavior, connector provider implementations, plugin hosting, or the workspace checks that
-assemble and validate SDK artifacts.
+package and validate SDK artifacts.
 
-Flektor 1.0 publishes two SDKs and a separate Plugin SDK:
+Flektor defines two SDKs and a separate Plugin SDK. For current publication status, see the
+[release checklist](../docs/releasing/README.md).
 
 | Product | Source | Responsibility |
 | --- | --- | --- |
@@ -29,9 +30,11 @@ defaults to the `authoring` profile; consumers that start a local stateless Host
 packages are MIT licensed. The generated [SDK differences](../docs/reference/sdk-differences.md)
 page lists capabilities whose availability differs between the two SDKs.
 
-The Rust package is assembled from private workspace owners by `scripts/assemble/`. The published
-Rust API is defined by `sdk/rust`; its private source dependencies do not become separate public
-products. The TypeScript package consumes the versioned contract bundle and the Rust Host bridge.
+The Rust SDK and its owner crates are ordinary Cargo packages compiled directly from their source
+directories. The supported Rust facade is defined by `sdk/rust`; see the
+[architecture map](../ARCHITECTURE.md) for package ownership and dependencies. The TypeScript
+package consumes the versioned contract bundle and the Rust Host bridge. Package manifests describe
+source identities; release records describe actual publication and availability.
 
 ## Metadata
 

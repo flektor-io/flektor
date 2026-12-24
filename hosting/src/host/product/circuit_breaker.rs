@@ -303,7 +303,7 @@ impl WorkflowCircuitBreakerControl {
             });
         }
         let version = version.to_string();
-        let key_hash = control_key_hash(&self.scope, workflow_id, &version.to_string(), key)?;
+        let key_hash = control_key_hash(&self.scope, workflow_id, &version, key)?;
         let metadata = ExecutionContext {
             scope: self.scope.clone(),
             namespace: self.scope.project_id.clone(),

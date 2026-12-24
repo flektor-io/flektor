@@ -521,7 +521,7 @@ async fn admin_proxy(
             client.list_workers(request).await.map(|response| {
                 let response = response.into_inner();
                 serde_json::json!({
-                    "items": response.items.into_iter().map(worker_summary_json).collect::<Vec<_>>(),
+                    "items": response.items.into_iter().map(|worker| worker_summary_json(&worker)).collect::<Vec<_>>(),
                     "deploymentBuilds": response.deployment_builds.into_iter().map(deployment_build_json).collect::<Vec<_>>(),
                     "nextPageToken": (!response.next_page_token.is_empty()).then_some(response.next_page_token),
                 })
@@ -686,7 +686,7 @@ async fn admin_proxy(
                 "Host response could not be returned",
             ),
         },
-        Err(status) => admin_status_response(status),
+        Err(status) => admin_status_response(&status),
     }
 }
 
@@ -734,7 +734,7 @@ fn json_u64(value: &Value, key: &str) -> Option<u64> {
     value.get(key)?.as_u64()
 }
 
-fn worker_summary_json(worker: admin::WorkerSummary) -> Value {
+fn worker_summary_json(worker: &admin::WorkerSummary) -> Value {
     serde_json::json!({
         "workerId": worker.worker_id,
         "generation": worker.generation,
@@ -824,7 +824,7 @@ fn invalid_admin_request(message: &'static str) -> Response<Body> {
     error_response(StatusCode::BAD_REQUEST, "invalid_argument", message)
 }
 
-fn admin_status_response(status: Status) -> Response<Body> {
+fn admin_status_response(status: &Status) -> Response<Body> {
     let (http_status, code) = match status.code() {
         Code::Unauthenticated => (StatusCode::UNAUTHORIZED, "unauthenticated"),
         Code::PermissionDenied => (StatusCode::FORBIDDEN, "permission_denied"),
@@ -1167,7 +1167,7 @@ mod tests {
         };
 
         // Act
-        let value = worker_summary_json(worker);
+        let value = worker_summary_json(&worker);
 
         // Assert
         assert_eq!(value["workerId"], "worker-1");
@@ -1311,7 +1311,7 @@ mod tests {
         // Act
         let mut results = Vec::with_capacity(cases.len());
         for (code, expected_status, expected_code) in cases {
-            let response = admin_status_response(Status::new(code, "private details"));
+            let response = admin_status_response(&Status::new(code, "private details"));
             let actual_status = response.status();
             let disables_caching = response.headers()["cache-control"] == "no-store";
             let body = response_value(response).await?;

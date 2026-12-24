@@ -21,6 +21,11 @@ import {
 } from '../.generated/proto/plugins/host/proto/flektor_plugin_v1_pb.js';
 import { PluginHost, type PluginHostOptions } from './host.js';
 import {
+  closeServer,
+  listenServer,
+  serverAddress,
+} from './http-server-utils.js';
+import {
   artifactReference,
   capabilityInvocation,
   capabilityResult,
@@ -194,14 +199,11 @@ export class PluginHostServer {
       },
     });
     this.server = createServer(handler);
-    await new Promise<void>((resolve, reject) => {
-      this.server?.once('error', reject);
-      this.server?.listen(
-        this.options.port ?? 0,
-        this.options.host ?? '127.0.0.1',
-        resolve,
-      );
-    });
+    await listenServer(
+      this.server,
+      this.options.port ?? 0,
+      this.options.host ?? '127.0.0.1',
+    );
     this.host.start();
   }
 
@@ -210,15 +212,11 @@ export class PluginHostServer {
     const server = this.server;
     this.server = undefined;
     if (!server) return;
-    await new Promise<void>((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve())),
-    );
+    await closeServer(server);
   }
 
   address(): { host: string; port: number } | undefined {
-    const address = this.server?.address();
-    if (!address || typeof address === 'string') return undefined;
-    return { host: address.address, port: address.port };
+    return serverAddress(this.server);
   }
 }
 

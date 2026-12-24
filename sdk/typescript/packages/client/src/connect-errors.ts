@@ -100,7 +100,9 @@ export function connectError(
     return withRequestIdentity(
       new RpcClientError(
         String(error.code),
-        'RPC transport failed; delivery outcome is unknown',
+        error.code === Code.Unauthenticated
+          ? 'the server rejected the credentials of this connection'
+          : 'RPC transport failed; delivery outcome is unknown',
         undefined,
         error.metadata,
         'outcome_unknown',

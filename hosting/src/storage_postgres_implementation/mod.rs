@@ -6,6 +6,7 @@ mod batch_recovery;
 mod blob_refs;
 mod capabilities;
 mod circuit_breaker;
+mod command_receipts;
 mod definition_cache;
 mod deployment_registry;
 mod entities;
@@ -14,22 +15,28 @@ mod execution;
 mod human_tasks;
 mod ingress;
 mod job_outbox;
+mod journal;
 mod locks;
 mod membership;
+mod messages;
 mod migrations;
+mod modules;
 mod options;
 mod placement;
 mod processed_rows;
 mod promises;
 mod quarantine;
+mod query_keys;
 mod queue;
 mod schedule_control;
 mod scheduling;
 mod state;
 mod storage;
+mod terminal_wakeups;
 mod visibility;
 mod visibility_query;
 mod vqueue;
+mod workflow_registry;
 
 pub use activation::PostgresDurableActivationStore;
 pub use archive::{
@@ -59,7 +66,11 @@ pub use job_outbox::{
 };
 pub use locks::PostgresLockPort;
 pub use membership::PostgresMembership;
-pub use migrations::{MigrationReport, MigrationStatus, PostgresMigrator, SchemaStatus};
+pub use migrations::{
+    BackupConsistencyPoint, MigrationReport, MigrationStatus, ModuleVersion, PostgresMigrator,
+    SchemaStatus,
+};
+pub use modules::{PostgresBase, PostgresModule, PostgresModuleSet};
 pub use options::{
     DEFAULT_LOCK_TIMEOUT_MS, DEFAULT_MAX_CONNECTIONS, DEFAULT_STATEMENT_TIMEOUT_MS,
     MAX_LOCK_TIMEOUT_MS, MAX_POSTGRES_CONNECTIONS, MAX_STATEMENT_TIMEOUT_MS, MIN_TIMEOUT_MS,
@@ -83,7 +94,8 @@ pub use quarantine::{
 pub use queue::PostgresJobQueue;
 pub use schedule_control::PostgresScheduleControlStore;
 pub use scheduling::{
-    MAX_DUE_SCHEDULE_BATCH, PostgresScheduleLease, PostgresScheduler, PostgresTimer,
+    MAX_DUE_SCHEDULE_BATCH, PostgresScheduleDispatcher, PostgresScheduleLease, PostgresScheduler,
+    PostgresTimer,
 };
 pub use state::PostgresStateStore;
 pub use storage::{PostgresStorage, PostgresStorageResource};

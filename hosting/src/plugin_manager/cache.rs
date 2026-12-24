@@ -168,7 +168,7 @@ impl ComponentCache {
             sequence: index.sequence,
             bytes: bytes.to_vec(),
         };
-        self.store_registry_index(&record, digest)?;
+        self.store_registry_index(&record, &digest)?;
         Ok(record)
     }
 
@@ -217,7 +217,7 @@ impl ComponentCache {
         record: &CachedRegistryIndex,
     ) -> Result<(), ComponentCacheError> {
         let digest = Self::validate_digest(&record.payload_digest)?;
-        self.store_registry_index(record, digest)
+        self.store_registry_index(record, &digest)
     }
 
     pub fn store_artifact(
@@ -439,7 +439,7 @@ impl ComponentCache {
     fn store_registry_index(
         &self,
         record: &CachedRegistryIndex,
-        digest: String,
+        digest: &str,
     ) -> Result<(), ComponentCacheError> {
         if record.signature.len() != 64
             || record.registry_id.is_empty()
@@ -458,7 +458,7 @@ impl ComponentCache {
             return Err(ComponentCacheError::Integrity);
         }
         let _lock = self.open_lease(&record.payload_digest, true)?;
-        self.write_atomic(&self.index_path(&digest)?, &record.bytes)?;
+        self.write_atomic(&self.index_path(digest)?, &record.bytes)?;
         let saved = RegistryIndexRecord {
             schema: Self::INDEX_RECORD_SCHEMA.into(),
             registry_id: record.registry_id.clone(),
@@ -469,7 +469,7 @@ impl ComponentCache {
             sequence: record.sequence,
         };
         self.write_atomic(
-            &self.index_record_path(&digest)?,
+            &self.index_record_path(digest)?,
             &serde_json::to_vec(&saved)?,
         )
     }

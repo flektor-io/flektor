@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from 'bun:test';
+import { fileURLToPath } from 'node:url';
 import { Flektor, Workflow, preflight } from '../packages/sdk/src/index.js';
 import { TestSession } from '../packages/sdk/src/testing.js';
 import type {
@@ -20,10 +21,12 @@ type Fixture = { readonly scenarios: readonly Scenario[] };
 
 const fixturePath =
   process.env.FLEKTOR_CONFORMANCE_FIXTURE ??
-  new URL(
-    '../../../contracts/1.0.0/fixtures/sdk-playground.json',
-    import.meta.url,
-  ).pathname;
+  fileURLToPath(
+    new URL(
+      '../../../contracts/1.0.0/fixtures/sdk-playground.json',
+      import.meta.url,
+    ),
+  );
 const fixture = (await Bun.file(fixturePath).json()) as Fixture;
 const scenarios = new Map(
   fixture.scenarios.map((scenario) => [scenario.id, scenario]),

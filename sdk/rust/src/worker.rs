@@ -12,17 +12,17 @@ use tokio::time::{Instant, timeout_at};
 use uuid::Uuid;
 
 use crate::client::{FlektorConnection, FlektorConnectionTokenProvider};
-use crate::protocol_impl::engine_service::WorkerActivationClient;
+use flektor_host::protocol_impl::engine_service::WorkerActivationClient;
 
-pub use crate::protocol_impl::CONTRACT_DIGEST;
-pub use crate::protocol_impl::engine_service::{
-    WorkerActivationCommand, WorkerClientError as ActivationWorkerError,
-    WorkerClientEvent as ActivationWorkerEvent, WorkerNegotiationReason,
-    WorkerNegotiationRejection,
-};
 pub use flektor_contracts::ports::{
     Activation, ActivationCompletion, ActivationOutcome, ActivationReceipt, FlowControl,
     WorkerActivationReference, WorkerHello,
+};
+pub use flektor_host::protocol_impl::CONTRACT_DIGEST;
+pub use flektor_host::protocol_impl::engine_service::{
+    WorkerActivationCommand, WorkerClientError as ActivationWorkerError,
+    WorkerClientEvent as ActivationWorkerEvent, WorkerNegotiationReason,
+    WorkerNegotiationRejection,
 };
 
 /// Consumer-owned, authenticated worker connection with bounded outbound backpressure.

@@ -1,5 +1,7 @@
 //! PostgreSQL persistence for entity state, command inboxes, and completion outboxes.
 
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -342,11 +344,11 @@ pub struct PostgresEntityStore {
 }
 
 impl PostgresEntityStore {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self {
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Entities)?;
+        Ok(Self {
             entities: EntityStorage::new(storage),
-        }
+        })
     }
 }
 
@@ -356,11 +358,11 @@ pub struct PostgresEntityInbox {
 }
 
 impl PostgresEntityInbox {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self {
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Entities)?;
+        Ok(Self {
             entities: EntityStorage::new(storage),
-        }
+        })
     }
 
     async fn claim_inner(
@@ -459,11 +461,11 @@ pub struct PostgresEntityCommandOutbox {
 }
 
 impl PostgresEntityCommandOutbox {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self {
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Entities)?;
+        Ok(Self {
             entities: EntityStorage::new(storage),
-        }
+        })
     }
 }
 

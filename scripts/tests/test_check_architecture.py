@@ -14,6 +14,132 @@ import check_architecture
 
 
 class CheckArchitectureTests(unittest.TestCase):
+    def test_free_function_inventory_excludes_methods_tests_callbacks_exports_and_const_calls(self) -> None:
+        # Arrange
+        source = '''
+fn plain() {}
+fn main() {}
+#[cfg(test)]
+fn only_test() {}
+#[no_mangle]
+pub unsafe extern "C" fn ffi_export() {}
+const LIMIT: usize = limit_value();
+const fn limit_value() -> usize { 1 }
+const fn runtime_helper() -> usize { 2 }
+mod nested {
+    fn nested_free() {}
+    #[serde(default = "default_value")]
+    struct Defaults;
+    const fn default_value() -> usize { 3 }
+    impl Defaults { fn method() {} }
+    trait Behavior { fn required(&self); }
+    macro_rules! generated { () => { fn template() {} } }
+    fn inside_a_block() { fn local_item() {} }
+}
+#[cfg(test)]
+mod tests { fn module_test() {} }
+'''
+
+        # Act
+        definitions = check_architecture.free_function_definitions(source)
+        names = [definition[0] for definition in definitions]
+        const_names = check_architecture.const_context_function_names(source)
+        counted = [
+            name
+            for name, is_const, _attributes, _signature, _line_number, _module_path in definitions
+            if name not in check_architecture.serde_callback_names(source)
+            and not (is_const and name in const_names)
+        ]
+
+        # Assert
+        self.assertEqual(
+            names,
+            ["plain", "limit_value", "runtime_helper", "nested_free", "default_value", "inside_a_block"],
+        )
+        self.assertEqual(counted, ["plain", "runtime_helper", "nested_free", "inside_a_block"])
+
+    def test_free_function_inventory_ratchets_counts_and_checks_reviewed_allowlist(self) -> None:
+        # Arrange
+        sources = {"crate/src/lib.rs": "fn first() {}\nfn second() {}\n"}
+        owners = {"crate/src/lib.rs": "sample-crate"}
+        baseline = {"schemaVersion": 1, "crates": {"sample-crate": 1}, "allowlist": {}}
+
+        # Act
+        increased = check_architecture.free_function_inventory_violations(sources, owners, baseline)
+        baseline["allowlist"] = {"crate/src/lib.rs:2::second": "Required standalone API entry point."}
+        allowed = check_architecture.free_function_inventory_violations(sources, owners, baseline)
+        baseline["crates"] = {"sample-crate": 2}
+        baseline["allowlist"] = {"crate/src/lib.rs:3::removed": "No longer present."}
+        stale = check_architecture.free_function_inventory_violations(sources, owners, baseline)
+        invalid_schema = check_architecture.free_function_inventory_violations(
+            sources,
+            owners,
+            {"schemaVersion": True, "crates": {"sample-crate": 2}, "allowlist": {}},
+        )
+        invalid_allowance = check_architecture.free_function_inventory_violations(
+            sources,
+            owners,
+            {
+                "schemaVersion": 1,
+                "crates": {"sample-crate": 2},
+                "allowlist": {"second": "Missing source identity."},
+            },
+        )
+
+        # Assert
+        self.assertEqual(
+            increased,
+            ["sample-crate has 2 production free functions; baseline is 1"],
+        )
+        self.assertEqual(allowed, [])
+        self.assertEqual(stale, ["stale free-function allowance at crate/src/lib.rs:3::removed"])
+        self.assertEqual(invalid_schema, ["unsupported free-function inventory schema version"])
+        self.assertEqual(invalid_allowance, ["invalid free-function allowlist entry: 'second'"])
+
+    def test_free_function_inventory_ignores_separate_test_sources(self) -> None:
+        # Arrange
+        sources = {
+            "sample/src/lib.rs": "#[cfg(test)]\nmod support;\nfn production() {}\n",
+            "sample/src/support.rs": "fn test_module_helper() {}\n",
+            "sample/tests/acceptance.rs": "fn test_helper() {}\n",
+        }
+        owners = {path: "sample-crate" for path in sources}
+        inventory = {"schemaVersion": 1, "crates": {"sample-crate": 1}, "allowlist": {}}
+
+        # Act
+        violations = check_architecture.free_function_inventory_violations(sources, owners, inventory)
+        test_sources = check_architecture.cfg_test_module_sources(sources)
+
+        # Assert
+        self.assertEqual(violations, [])
+        self.assertEqual(test_sources, {"sample/src/support.rs"})
+
+    def test_free_function_inventory_excludes_cross_source_serde_callbacks(self) -> None:
+        # Arrange
+        sources = {
+            "sample/src/lib.rs": (
+                "mod callbacks;\n"
+                "#[serde(deserialize_with = \"callbacks::decode\")]\n"
+                "struct Payload;\n"
+                "#[serde(with = \"callbacks\")]\n"
+                "struct WrappedPayload;\n"
+                "fn production() {}\n"
+            ),
+            "sample/src/callbacks.rs": (
+                "pub fn decode() {}\n"
+                "pub fn serialize() {}\n"
+                "pub fn deserialize() {}\n"
+            ),
+        }
+        owners = {path: "sample-crate" for path in sources}
+        inventory = {"schemaVersion": 1, "crates": {"sample-crate": 1}, "allowlist": {}}
+
+        # Act
+        violations = check_architecture.free_function_inventory_violations(sources, owners, inventory)
+
+        # Assert
+        self.assertEqual(violations, [])
+
     def test_optional_pinned_egress_allowance_is_limited_to_reqwest_in_its_owner(self) -> None:
         # Assert
         self.assertEqual(

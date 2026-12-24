@@ -9,7 +9,10 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::env::var;
 use std::fs;
+use std::io::Cursor;
 use std::path::{Component, Path, PathBuf};
+use tar::{Builder as TarBuilder, Header as TarHeader};
+use zstd::stream::encode_all as ZstdEncodeAll;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -850,6 +853,47 @@ impl PluginPackageManifest {
         Ok((manifest, files))
     }
 
+    /// Encodes the package archive that [`super::PluginInstaller`] reads.
+    ///
+    /// Equal inputs produce equal bytes: entries are sorted and carry no time or owner.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PluginError::Invalid`] when the manifest is invalid or does not describe `files`.
+    pub fn encode_tar_zst(
+        &self,
+        files: &BTreeMap<String, Vec<u8>>,
+    ) -> Result<Vec<u8>, PluginError> {
+        self.validate()?;
+        let described = files.len() == self.files.len()
+            && files.iter().all(|(path, bytes)| {
+                self.files.get(path).is_some_and(|digest| {
+                    *digest == format!("sha256:{}", hex::encode(Sha256::digest(bytes)))
+                })
+            });
+        if !described {
+            return Err(PluginError::Invalid(
+                "package files do not match the manifest".into(),
+            ));
+        }
+        let mut archive = TarBuilder::new(Vec::new());
+        append_archive_file(
+            &mut archive,
+            "manifest.json",
+            &serde_json::to_vec(self)?,
+            0o644,
+        )?;
+        for (path, bytes) in files {
+            let mode = if *path == self.executable {
+                0o755
+            } else {
+                0o644
+            };
+            append_archive_file(&mut archive, path, bytes, mode)?;
+        }
+        Ok(ZstdEncodeAll(Cursor::new(archive.into_inner()?), 0)?)
+    }
+
     pub fn permissions_hash(&self) -> Result<String, PluginError> {
         self.permissions.normalized_hash()
     }
@@ -956,6 +1000,22 @@ impl PluginPackageManifest {
         self.provenance.validate()?;
         Ok(())
     }
+}
+
+fn append_archive_file(
+    archive: &mut TarBuilder<Vec<u8>>,
+    path: &str,
+    bytes: &[u8],
+    mode: u32,
+) -> Result<(), PluginError> {
+    let mut header = TarHeader::new_gnu();
+    header.set_size(bytes.len() as u64);
+    header.set_mode(mode);
+    header.set_mtime(0);
+    header.set_uid(0);
+    header.set_gid(0);
+    archive.append_data(&mut header, path, bytes)?;
+    Ok(())
 }
 
 fn validate_manifest_operator<'a>(

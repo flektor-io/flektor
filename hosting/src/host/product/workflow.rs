@@ -177,7 +177,7 @@ impl FlektorRuntime {
                     &scope,
                     &workflow_id,
                     version,
-                    document.clone(),
+                    &document,
                 );
                 if registration.validate().is_err() {
                     Metrics::host_workflow_load("failed");
@@ -422,7 +422,7 @@ impl FlektorRuntime {
             .map_err(|_| CoreError::Store {
                 reason: "workflow registry ledger is poisoned".into(),
             })?
-            .record_dynamic(key.clone(), document.clone())?;
+            .record_dynamic(key, document.clone())?;
         for (evicted_key, evicted_document) in evicted {
             self.remove_registry_maps(&evicted_key, &evicted_document)?;
         }
@@ -716,7 +716,7 @@ mod tests {
     }
 
     fn document(id: &str) -> WorkflowDocument {
-        WorkflowDocument::from_test_value(json!({
+        WorkflowDocument::from_test_value(&json!({
             "workflow": {
                 "id": id,
                 "entry": ["start"],

@@ -4,7 +4,7 @@
 <a id="resumen"></a>
 ## Summary
 
-PostgreSQL is Flektor 1.0's only durable execution backend. Stateless Hosts use volatile in-memory
+PostgreSQL is Flektor 0.1.0's only durable execution backend. Stateless Hosts use volatile in-memory
 stores; there is no file-backed durable mode. The core defines storage contracts and does not select
 a database. Rust Host composition selects PostgreSQL only when the `postgres` SDK feature is enabled
 and `HostOptions.durability.backend` is `postgres`.
@@ -38,9 +38,11 @@ Tenant activation records use NUL-free compound keys so their JSONB values remai
 PostgreSQL. Existing legacy activation keys remain recognized during recovery and are removed when
 the activation is released.
 
-PostgreSQL schema changes are forward-only, checksummed migrations. Opening a pool does not modify
+PostgreSQL schema changes are forward-only, checksummed migrations. The schema is split into modules:
+the `standard` base has 29 tables, `minimal` has 19, and [optional modules](../../hosting/postgres.md#schema-modules)
+add the rest. Opening a pool does not modify
 the schema. Operators run `PostgresMigrator::migrate` as an explicit deployment step before starting
-a Host. The Host readiness resource checks schema version and checksums, required role privileges,
+a Host. The Host readiness resource checks the version and checksum of each module, required role privileges,
 server capabilities, and the restore-reconciliation barrier before marking the database ready.
 The connection string is resolved from a secret handle; `PostgresOptions` does not accept a literal
 DSN as configuration.
@@ -68,6 +70,10 @@ Runtime, and verifies that the remaining child is cancelled. The test injects a 
 not a hard process kill at every instruction boundary; recovery depends on the parent transition and
 outbox job having committed.
 
+A PostgreSQL commit locks the execution row before it reads anything else, and it stores the view and
+its event in one statement. A repeated transition returns the stored result, after it waits for any
+writer that holds the row.
+
 `PostgresJobOutbox::lease_pending` assigns the accepted jobs in one set-based `UPDATE` within the
 lease transaction. Invalid payloads and rows at the attempt limit retain their individual
 quarantine updates; concurrent relays still use `FOR UPDATE SKIP LOCKED`.
@@ -76,12 +82,18 @@ Artifact transfer capabilities declare `awaitsExternal` when they wait on a remo
 The worker releases its executor slot during that provider wait while retaining the separate bound
 on in-flight activations.
 
+PostgreSQL stores a journal event complete, or as the changes against the previous event. The
+`patched_bytes` column is zero for a complete event. An event is stored complete again when the
+changes since the last complete one would exceed the size of the current view, so the journal grows
+with the changes and not with the view. Read events through `ExecutionJournalStore`; an SQL query on
+`event_json -> 'after'` finds only the complete ones.
+
 <a id="retención-y-borrado"></a>
 ## Retention and deletion
 
 `RetentionPolicy` windows default to `None`. Expiry marks affect reads or make journal compaction
 eligible; they are not a general deletion scheduler. `PostgresStorage::compact_journal` removes only
-the event prefix below the supplied safe point. `PostgresStorage::purge_execution` requires a
+the event prefix below the supplied safe point, and stores the first remaining event complete. `PostgresStorage::purge_execution` requires a
 terminal execution and removes execution-owned data transactionally, subject to archive and
 outstanding-obligation guards. Shared state, promises, audit records, backups, and external provider
 data have their own retention or deletion boundaries.
@@ -101,7 +113,7 @@ to `None`, and expiry marks do not schedule deletion. Archive/export remains opt
 enabled by default. The PostgreSQL operator owns database-capacity alerts, backup retention, and
 storage sizing because Flektor does not publish a portable database-free-space metric or a
 deployment-capacity guarantee. The integration coverage for export and purge is in
-`infrastructure/storage/postgres/tests/postgres_archive.rs`.
+`hosting/tests/postgres/postgres_archive.rs`.
 
 The Host observes the pending count and oldest age of six durable PostgreSQL outboxes. It warns when
 the oldest item exceeds five minutes, pauses admission of new starts after 30 minutes, and resumes
@@ -122,6 +134,19 @@ the execution and state contracts; the package also provides `PostgresJobQueue`,
 `PostgresScheduler`, `PostgresTimer`, `PostgresMembership`, and `PostgresDurableActivationStore`.
 Other providers such as Redis, Kafka, and S3 remain separately configured integrations.
 
+`PostgresScheduler` only stores the wakes of delays, retries with a backoff, and timeouts.
+`PostgresScheduleDispatcher` resumes them: one transaction marks a due wake as fired and stores its
+job. A due wake stays stored while the step that asked for it is still being suspended. The SDK
+PostgreSQL durability option installs both. A Host that composes its own adapters must
+install the dispatcher as a resource, with a clone of the scheduler that it installs as the
+`scheduler` port. Any Host with a dispatcher can resume the executions of a stopped one.
+
+A Host that waits for execution results opens one PostgreSQL connection outside its pool and listens
+on the channel `flektor_execution_terminal`. The notifications carry only a digest and are hints: the
+Host reads the execution before it returns a result, and it also checks once per second. When
+notifications do not arrive, for example behind a proxy that pools by transaction, the Host checks
+every 10 ms.
+
 The optional PostgreSQL-backed S3 `BlobStorePort` stores a pending upload obligation before the
 object write. Its relay reads the object back and verifies its size and digest before making the
 reference available. A lost PUT response or a PostgreSQL completion failure leaves the obligation
@@ -129,7 +154,7 @@ pending for retry after lease expiry; PostgreSQL and S3 do not share an atomic t
 service-backed boundary tests are in
 [`postgres_s3_blob_recovery.rs`](../../apps/playground/tests/postgres_s3_blob_recovery.rs).
 
-Focused PostgreSQL coverage lives under `infrastructure/storage/postgres/tests/`. The service-backed
+Focused PostgreSQL coverage lives under `hosting/tests/postgres/`. The service-backed
 suites require a real PostgreSQL service and set `FLEKTOR_TEST_SERVICES=1`; Docker-backed tests are
 skipped when the service is unavailable. The `postgres_adapters` external-consumer suite exercises
 provider ports outside their crate. A successful compile or a skipped service test is not evidence

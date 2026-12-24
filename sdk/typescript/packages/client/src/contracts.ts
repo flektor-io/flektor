@@ -280,7 +280,7 @@ export type ListSchedulesRequest = {
 };
 
 export type ListSchedulesResponse = {
-  readonly schedules: readonly ScheduleRecord[];
+  readonly schedules?: readonly ScheduleRecord[];
   readonly nextCursor?: string;
 };
 
@@ -299,6 +299,7 @@ export type BackfillScheduleRequest = {
   readonly to: string;
   readonly maxOccurrences: number;
   readonly commandId: string;
+  readonly expectedRevision: string | number;
 };
 
 export type ControlExecutionRef = {
@@ -647,7 +648,7 @@ export type EffectiveConfigEntry = {
   readonly pendingRestart?: boolean;
   readonly desiredValueJson?: string;
 } & JsonObject;
-export type RuntimeConfigRejection = {
+type RuntimeConfigRejection = {
   readonly code: string;
   readonly keys: readonly string[];
 };
@@ -667,7 +668,6 @@ export type GetHostStatusRequest = { readonly scope: Scope } & JsonObject;
 export type HostLifecycle =
   'built' | 'started' | 'draining' | 'shutdown' | 'unknown';
 export type HostAdmission = 'open' | 'paused' | 'unknown';
-export type HostPanicStrategy = 'unwind' | 'abort' | 'unknown';
 export type WorkerLifecycle =
   'starting' | 'running' | 'draining' | 'stopped' | 'failed' | 'not_started';
 export type MembershipState =
@@ -1102,16 +1102,16 @@ export type SettlePromiseRequest = {
   readonly scope: Scope;
   readonly token: string;
   readonly idempotencyKey: string;
-  readonly valueJson?: string;
+  readonly valueJson?: Uint8Array;
   readonly error?: PromiseError;
   readonly contentDigest: string;
   readonly deadlineMs?: number;
-} & JsonObject;
+};
 export type SettlePromiseResponse = {
   readonly promise?: PromiseReference;
-  readonly duplicate: boolean;
+  readonly duplicate?: boolean;
   readonly state: number | string;
-  readonly waiterCount: number | string;
+  readonly waiterCount?: number | string;
 } & JsonObject;
 export type GetPromiseRequest = {
   readonly scope: Scope;

@@ -48,13 +48,13 @@ fn workload_digest(expression: &Value, event: &Value) -> Result<String, Box<dyn 
 
 fn lane(
     name: &'static str,
-    source: Value,
+    source: &Value,
     event: &Value,
     expected: Value,
 ) -> Result<Lane, Box<dyn Error>> {
     Ok(Lane {
-        workload_digest: workload_digest(&source, event)?,
-        evaluation: Evaluation::Planned(Expr::compile(&source)?),
+        workload_digest: workload_digest(source, event)?,
+        evaluation: Evaluation::Planned(Expr::compile(source)?),
         name,
         expected,
     })
@@ -63,7 +63,7 @@ fn lane(
 fn operator_lane(
     name: &'static str,
     operator: &'static str,
-    arguments: Value,
+    arguments: &Value,
     event: &Value,
     expected: Value,
 ) -> Result<Lane, Box<dyn Error>> {
@@ -83,43 +83,43 @@ fn lanes(event: &Value) -> Result<Vec<Lane>, Box<dyn Error>> {
     Ok(vec![
         lane(
             "scalar",
-            json!({"$gt": ["@event.total", 20]}),
+            &json!({"$gt": ["@event.total", 20]}),
             event,
             json!(true),
         )?,
         lane(
             "text",
-            json!({"$concat": ["@event.prefix", "@event.label"]}),
+            &json!({"$concat": ["@event.prefix", "@event.label"]}),
             event,
             json!("order:paid"),
         )?,
         lane(
             "text_transform",
-            json!({"$split": {"value": "@event.label", "separator": "i"}}),
+            &json!({"$split": {"value": "@event.label", "separator": "i"}}),
             event,
             json!(["pa", "d"]),
         )?,
         lane(
             "numeric",
-            json!({"$div": {"left": "@event.total", "right": 2, "precision": 2}}),
+            &json!({"$div": {"left": "@event.total", "right": 2, "precision": 2}}),
             event,
             json!(21),
         )?,
         lane(
             "regex",
-            json!({"$regexTest": {"pattern": "^Flektor", "value": "@event.text"}}),
+            &json!({"$regexTest": {"pattern": "^Flektor", "value": "@event.text"}}),
             event,
             json!(true),
         )?,
         lane(
             "encoding",
-            json!({"$base64Encode": {"value": "@event.label"}}),
+            &json!({"$base64Encode": {"value": "@event.label"}}),
             event,
             json!("cGFpZA=="),
         )?,
         lane(
             "hash",
-            json!({"$sha512": ["@event.label"]}),
+            &json!({"$sha512": ["@event.label"]}),
             event,
             json!(
                 "87f79399a4a23f93de15d469e9228bb90777c3c341a8f84a5fb6550817dfb0c1eb47b0f8748bbd675c1f7d951921a046e64798a0fd2d55a2b32a0b02ef0d223c"
@@ -127,19 +127,19 @@ fn lanes(event: &Value) -> Result<Vec<Lane>, Box<dyn Error>> {
         )?,
         lane(
             "collection_predicate",
-            json!({"$some": {"from": "@event.items", "where": {"$eq": ["@item.score", "128"]}}}),
+            &json!({"$some": {"from": "@event.items", "where": {"$eq": ["@item.score", "128"]}}}),
             event,
             json!(true),
         )?,
         lane(
             "object",
-            json!({"$get": {"from": "@event", "path": "label"}}),
+            &json!({"$get": {"from": "@event", "path": "label"}}),
             event,
             json!("paid"),
         )?,
         lane(
             "collection",
-            json!({"$sort": {"from": "@event.items", "by": "score"}}),
+            &json!({"$sort": {"from": "@event.items", "by": "score"}}),
             event,
             Value::Array(
                 (0..256)
@@ -154,7 +154,7 @@ fn lanes(event: &Value) -> Result<Vec<Lane>, Box<dyn Error>> {
         )?,
         lane(
             "sort_by",
-            json!({"$sortBy": {"from": "@event.items", "by": [{"path": "score", "order": "asc"}]}}),
+            &json!({"$sortBy": {"from": "@event.items", "by": [{"path": "score", "order": "asc"}]}}),
             event,
             Value::Array(
                 (0..256)
@@ -169,7 +169,7 @@ fn lanes(event: &Value) -> Result<Vec<Lane>, Box<dyn Error>> {
         )?,
         lane(
             "mixed",
-            json!({
+            &json!({
                 "$concat": [
                     "sum=",
                     {"$toString": [{"$sum": {"from": "@event.numbers"}}]},
@@ -182,88 +182,88 @@ fn lanes(event: &Value) -> Result<Vec<Lane>, Box<dyn Error>> {
         )?,
         lane(
             "folded",
-            json!({"$eq": [{"$concat": ["Flek", "tor"]}, "Flektor"]}),
+            &json!({"$eq": [{"$concat": ["Flek", "tor"]}, "Flektor"]}),
             event,
             json!(true),
         )?,
         lane(
             "budget_overhead",
-            json!({"$eq": ["@event.total", 42]}),
+            &json!({"$eq": ["@event.total", 42]}),
             event,
             json!(true),
         )?,
         lane(
             "set",
-            json!({"$union": [[1, 2, 2], [2, 3]]}),
+            &json!({"$union": [[1, 2, 2], [2, 3]]}),
             event,
             json!([1, 2, 3]),
         )?,
         lane(
             "projected_aggregate",
-            json!({"$sumBy": {"from": "@event.numbers", "select": "@item"}}),
+            &json!({"$sumBy": {"from": "@event.numbers", "select": "@item"}}),
             event,
             json!(2016),
         )?,
         lane(
             "statistics",
-            json!({"$median": {"from": "@event.numbers"}}),
+            &json!({"$median": {"from": "@event.numbers"}}),
             event,
             json!(31.5),
         )?,
         lane(
             "template",
-            json!({"$template": {"template": "order {{label}}", "values": {"label": "@event.label"}}}),
+            &json!({"$template": {"template": "order {{label}}", "values": {"label": "@event.label"}}}),
             event,
             json!("order paid"),
         )?,
         lane(
             "text_extended",
-            json!({"$normalize": {"value": "é", "form": "NFC"}}),
+            &json!({"$normalize": {"value": "é", "form": "NFC"}}),
             event,
             json!("é"),
         )?,
         lane(
             "numeric_extended",
-            json!({"$sqrt": [2]}),
+            &json!({"$sqrt": [2]}),
             event,
             json!("1.414213562373095049"),
         )?,
         lane(
             "object_extended",
-            json!({"$omit": {"from": {"a": 1, "b": 2}, "keys": ["b"]}}),
+            &json!({"$omit": {"from": {"a": 1, "b": 2}, "keys": ["b"]}}),
             event,
             json!({"a": 1}),
         )?,
         lane(
             "reduce",
-            json!({"$reduce": {"from": "@event.numbers", "initial": 0, "with": {"$add": ["@accumulator", "@item"]}}}),
+            &json!({"$reduce": {"from": "@event.numbers", "initial": 0, "with": {"$add": ["@accumulator", "@item"]}}}),
             event,
             json!(2016),
         )?,
         lane(
             "table_format",
-            json!({"$csvParse": ["name,amount\r\nAda,1"]}),
+            &json!({"$csvParse": ["name,amount\r\nAda,1"]}),
             event,
             json!([{"name": "Ada", "amount": "1"}]),
         )?,
         operator_lane(
             "time_parse",
             "$timeparse",
-            json!({"value": "2025-01-02T03:04:05Z"}),
+            &json!({"value": "2025-01-02T03:04:05Z"}),
             event,
             json!("2025-01-02T03:04:05Z"),
         )?,
         operator_lane(
             "time_compare",
             "$timecompare",
-            json!({"left": "2025-01-01T00:00:00Z", "right": "2025-01-02T03:04:05Z"}),
+            &json!({"left": "2025-01-01T00:00:00Z", "right": "2025-01-02T03:04:05Z"}),
             event,
             json!(-1),
         )?,
         operator_lane(
             "time_format",
             "$timeformat",
-            json!({
+            &json!({
                 "value": "2025-01-02T03:04:05Z",
                 "format": "RFC3339",
                 "zone": "America/New_York"
@@ -274,7 +274,7 @@ fn lanes(event: &Value) -> Result<Vec<Lane>, Box<dyn Error>> {
         operator_lane(
             "time_add",
             "$timeadd",
-            json!({
+            &json!({
                 "value": "2025-01-02T03:04:05Z",
                 "duration": "PT90S",
                 "zone": "America/New_York"
@@ -285,7 +285,7 @@ fn lanes(event: &Value) -> Result<Vec<Lane>, Box<dyn Error>> {
         operator_lane(
             "time_zone",
             "$tozone",
-            json!({
+            &json!({
                 "value": "2025-01-02T03:04:05Z",
                 "zone": "America/New_York"
             }),

@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, from_slice, to_vec};
 use std::{
     error::Error,
-    fmt, mem,
+    fmt,
     panic::{AssertUnwindSafe, catch_unwind},
     ptr::{self, NonNull},
     slice, str,
@@ -1704,12 +1704,10 @@ pub(super) fn write_buffer(
             "output buffer pointer is null".into(),
         ));
     }
-    let mut owned = bytes.to_vec().into_boxed_slice();
     let buffer = FlektorLoopbackBuffer {
-        data: owned.as_mut_ptr(),
-        len: owned.len(),
+        data: Box::into_raw(bytes.to_vec().into_boxed_slice()).cast(),
+        len: bytes.len(),
     };
-    mem::forget(owned);
     // SAFETY: callers provide a valid writable output buffer under the exported function's ABI
     // contract; the explicit null check rejects absent outputs before the write.
     unsafe {
@@ -1820,22 +1818,24 @@ mod tests {
             )
         };
         assert_eq!(created, STATUS_OK);
-        let registered =
-            call_test_session(session, json!({"method": "register", "workflow": workflow}));
+        let registered = call_test_session(
+            session,
+            &json!({"method": "register", "workflow": workflow}),
+        );
         let registration_id = registered["value"]["registrationId"]
             .as_str()
             .expect("registration id");
         let started = call_test_session(
             session,
-            json!({"method": "start", "registrationId": registration_id, "input": {}}),
+            &json!({"method": "start", "registrationId": registration_id, "input": {}}),
         );
         let execution_id = started["value"]["execution"]["executionId"]
             .as_str()
             .expect("execution id");
-        let _ = call_test_session(session, json!({"method": "runUntilIdle"}));
+        let _ = call_test_session(session, &json!({"method": "runUntilIdle"}));
         let result = call_test_session(
             session,
-            json!({"method": "result", "executionId": execution_id}),
+            &json!({"method": "result", "executionId": execution_id}),
         );
         // SAFETY: this test owns the returned non-null session and releases it exactly once.
         unsafe { flektor_loopback_test_session_free(session) };
@@ -1859,7 +1859,7 @@ mod tests {
     }
 
     #[cfg(feature = "test-session")]
-    fn call_test_session(session: *mut FlektorTestSession, request: Value) -> Value {
+    fn call_test_session(session: *mut FlektorTestSession, request: &Value) -> Value {
         let request = to_vec(&request).expect("request json");
         let mut response = FlektorLoopbackBuffer::default();
         let mut error = FlektorLoopbackBuffer::default();
@@ -2049,16 +2049,18 @@ mod tests {
     fn null_handles_are_rejected_without_dereferencing() {
         // Arrange
         let mut out = FlektorLoopbackBuffer::default();
-        let mut error = FlektorLoopbackBuffer::default();
+        let mut endpoint_error = FlektorLoopbackBuffer::default();
+        let mut stop_error = FlektorLoopbackBuffer::default();
 
         // Act
         // SAFETY: null handles are an explicit error input and both non-null output pointers are
         // valid local buffers.
-        let endpoint = unsafe { flektor_loopback_host_endpoint(ptr::null(), &mut out, &mut error) };
+        let endpoint =
+            unsafe { flektor_loopback_host_endpoint(ptr::null(), &mut out, &mut endpoint_error) };
         // SAFETY: a null handle is rejected before dereferencing; `out` is a valid writable buffer.
         let token = unsafe { flektor_loopback_host_token(ptr::null(), &mut out, ptr::null_mut()) };
-        // SAFETY: a null handle is rejected before dereferencing and `error` is writable.
-        let stop = unsafe { flektor_loopback_host_stop(ptr::null_mut(), 0, &mut error) };
+        // SAFETY: a null handle is rejected before dereferencing and `stop_error` is writable.
+        let stop = unsafe { flektor_loopback_host_stop(ptr::null_mut(), 0, &mut stop_error) };
         // SAFETY: the free function explicitly treats a null handle as a no-op.
         unsafe { flektor_loopback_host_free(ptr::null_mut()) };
 
@@ -2066,9 +2068,13 @@ mod tests {
         assert_eq!(endpoint, STATUS_INVALID_ARGUMENT);
         assert_eq!(token, STATUS_INVALID_ARGUMENT);
         assert_eq!(stop, STATUS_INVALID_ARGUMENT);
-        // SAFETY: the endpoint call initialized `error` with an ABI-owned allocation.
+        // SAFETY: the endpoint call initialized `endpoint_error` with an ABI-owned allocation.
         unsafe {
-            flektor_loopback_host_buffer_free(&mut error);
+            flektor_loopback_host_buffer_free(&mut endpoint_error);
+        }
+        // SAFETY: the stop call initialized `stop_error` with an ABI-owned allocation.
+        unsafe {
+            flektor_loopback_host_buffer_free(&mut stop_error);
         }
     }
 
@@ -2388,7 +2394,7 @@ mod tests {
         });
         let selector = json!({
             "operation": "get",
-            "scope": scope.clone(),
+            "scope": scope,
             "workflowId": "authorize",
             "version": "1.0.0"
         });

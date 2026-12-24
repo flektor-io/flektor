@@ -229,11 +229,12 @@ async fn graph_message_semantics_survive_remote_grpc_transport() {
     };
     let storage = database.connect().await;
     let execution = ExecutionRef::new("graph-remote", "run-0").expect("execution");
-    let mut view = local::graph_view(execution.clone(), Utc::now());
+    let mut view = local::graph_view(&execution.clone(), Utc::now());
     view.variables = serde_json::json!({"status": "pending"})
         .as_object()
         .cloned()
-        .expect("variables");
+        .expect("variables")
+        .into();
     let mut document = (*view.definition).clone();
     document.handlers.extend([
         MessageHandlerDefinition::Query {
@@ -308,7 +309,7 @@ async fn graph_message_semantics_survive_remote_grpc_transport() {
         &execution,
         "remote-approve-order",
         "setStatus",
-        serde_json::json!({"status": "approved"}),
+        &serde_json::json!({"status": "approved"}),
     );
     let accepted = client
         .submit_update(authenticated(update.clone(), &token))
@@ -381,11 +382,12 @@ async fn code_message_semantics_survive_remote_grpc_transport() {
     };
     let storage = database.connect().await;
     let execution = ExecutionRef::new("code-remote", "run-0").expect("execution");
-    let mut view = local::code_signal_view(execution.clone(), Utc::now());
+    let mut view = local::code_signal_view(&execution.clone(), Utc::now());
     view.variables = serde_json::json!({"status": "pending"})
         .as_object()
         .cloned()
-        .expect("variables");
+        .expect("variables")
+        .into();
     storage
         .start(&NodeContext::new(), StartRequest::new(view, Vec::new()))
         .await
@@ -452,7 +454,7 @@ async fn code_message_semantics_survive_remote_grpc_transport() {
         &execution,
         "remote-code-approve",
         "setStatus",
-        serde_json::json!({"status": "approved"}),
+        &serde_json::json!({"status": "approved"}),
     );
     let accepted = client
         .submit_update(authenticated(update.clone(), &token))

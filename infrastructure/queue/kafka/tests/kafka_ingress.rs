@@ -24,7 +24,7 @@ use flektor_contracts::ports::{
     QuarantinedIngress, RuntimeEventSource, SourceBindingRegistryPort,
 };
 use flektor_host::storage_postgres_implementation::{
-    DEFAULT_INGRESS_QUARANTINE_RETENTION, PostgresMigrator, PostgresOptions,
+    DEFAULT_INGRESS_QUARANTINE_RETENTION, PostgresBase, PostgresModule, PostgresOptions,
     PostgresQuarantineStore, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -240,6 +240,11 @@ async fn kafka_ingress_retries_before_ack_and_quarantines_before_committing() {
         ),
     };
     let postgres_options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Standard
+                .modules()
+                .with(PostgresModule::Quarantine),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -250,10 +255,7 @@ async fn kafka_ingress_retries_before_ack_and_quarantines_before_committing() {
     let storage = PostgresStorage::connect(postgres_options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("migrate PostgreSQL");
+    storage.migrate_schema().await.expect("migrate PostgreSQL");
     sqlx::query(
         "CREATE TABLE test_durable_ingress_receipts (
             source_id TEXT NOT NULL,

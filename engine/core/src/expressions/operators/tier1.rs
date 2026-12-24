@@ -31,6 +31,18 @@ static DYNAMIC_REGEX_CACHE: OnceLock<Mutex<LruCache<String, Arc<Regex>>>> = Once
 
 pub(super) type CompiledRegex = Arc<Regex>;
 
+pub(super) struct RawOperatorInput<'a> {
+    id: OperatorId,
+    raw: &'a Value,
+    budget: &'a mut EvaluationBudget,
+}
+
+impl<'a> RawOperatorInput<'a> {
+    pub(super) fn new(id: OperatorId, raw: &'a Value, budget: &'a mut EvaluationBudget) -> Self {
+        Self { id, raw, budget }
+    }
+}
+
 fn text_count(value: &Value, operator: &str) -> Result<usize, ExprError> {
     value
         .as_u64()
@@ -349,20 +361,15 @@ pub(super) fn compile_regex(pattern: &str) -> Result<CompiledRegex, ExprError> {
     Ok(regex)
 }
 
-pub(super) fn evaluate_regex(
-    id: OperatorId,
-    raw: &Value,
-    budget: &mut EvaluationBudget,
-) -> Result<Value, ExprError> {
-    evaluate_regex_with_compiled(id, raw, budget, None)
+pub(super) fn evaluate_regex(input: RawOperatorInput<'_>) -> Result<Value, ExprError> {
+    evaluate_regex_with_compiled(input, None)
 }
 
 pub(super) fn evaluate_regex_with_compiled(
-    id: OperatorId,
-    raw: &Value,
-    budget: &mut EvaluationBudget,
+    input: RawOperatorInput<'_>,
     compiled: Option<&CompiledRegex>,
 ) -> Result<Value, ExprError> {
+    let RawOperatorInput { id, raw, budget } = input;
     let operator = id.name();
     let object = raw.as_object().ok_or(ExprError::OperatorField {
         operator,
@@ -537,7 +544,9 @@ pub(super) fn evaluate_numeric_object(id: OperatorId, raw: &Value) -> Result<Val
                 .transpose()?
                 .unwrap_or(18);
             let mode = rounding(NumericRoundingMode::HalfEven)?;
-            Ok(left.checked_div(right, precision, mode)?.exact_json_value())
+            Ok(left
+                .checked_div(&right, precision, mode)?
+                .exact_json_value())
         }
         OperatorId::Ceil | OperatorId::Floor | OperatorId::Round | OperatorId::Trunc => {
             let value = number_field("value")?;
@@ -559,11 +568,8 @@ pub(super) fn evaluate_numeric_object(id: OperatorId, raw: &Value) -> Result<Val
     }
 }
 
-pub(super) fn evaluate_text_object(
-    id: OperatorId,
-    raw: &Value,
-    budget: &mut EvaluationBudget,
-) -> Result<Value, ExprError> {
+pub(super) fn evaluate_text_object(input: RawOperatorInput<'_>) -> Result<Value, ExprError> {
+    let RawOperatorInput { id, raw, budget } = input;
     let operator = id.name();
     let object = raw.as_object().ok_or(ExprError::OperatorField {
         operator,
@@ -669,11 +675,8 @@ pub(super) fn evaluate_text_object(
     }
 }
 
-pub(super) fn evaluate_encoding_object(
-    id: OperatorId,
-    raw: &Value,
-    budget: &mut EvaluationBudget,
-) -> Result<Value, ExprError> {
+pub(super) fn evaluate_encoding_object(input: RawOperatorInput<'_>) -> Result<Value, ExprError> {
+    let RawOperatorInput { id, raw, budget } = input;
     let operator = id.name();
     let object = raw.as_object().ok_or(ExprError::OperatorField {
         operator,
@@ -750,11 +753,8 @@ pub(super) fn evaluate_encoding_object(
     byte_array(&decoded, budget)
 }
 
-pub(super) fn evaluate_path_object(
-    id: OperatorId,
-    raw: &Value,
-    budget: &mut EvaluationBudget,
-) -> Result<Value, ExprError> {
+pub(super) fn evaluate_path_object(input: RawOperatorInput<'_>) -> Result<Value, ExprError> {
+    let RawOperatorInput { id, raw, budget } = input;
     let operator = id.name();
     let object = raw.as_object().ok_or(ExprError::OperatorField {
         operator,
@@ -800,11 +800,8 @@ pub(super) fn evaluate_path_object(
     }
 }
 
-pub(super) fn evaluate_collection_object(
-    id: OperatorId,
-    raw: &Value,
-    budget: &mut EvaluationBudget,
-) -> Result<Value, ExprError> {
+pub(super) fn evaluate_collection_object(input: RawOperatorInput<'_>) -> Result<Value, ExprError> {
+    let RawOperatorInput { id, raw, budget } = input;
     let operator = id.name();
     let object = raw.as_object().ok_or(ExprError::OperatorField {
         operator,
@@ -959,11 +956,8 @@ pub(super) fn evaluate_concat_arrays(
     Ok(Value::Array(output))
 }
 
-pub(super) fn evaluate_hash_object(
-    id: OperatorId,
-    raw: &Value,
-    budget: &mut EvaluationBudget,
-) -> Result<Value, ExprError> {
+pub(super) fn evaluate_hash_object(input: RawOperatorInput<'_>) -> Result<Value, ExprError> {
+    let RawOperatorInput { id, raw, budget } = input;
     let operator = id.name();
     let object = raw.as_object().ok_or(ExprError::OperatorField {
         operator,
@@ -1379,6 +1373,51 @@ pub(super) fn evaluate_fixed_resolved(
             }
             .to_owned(),
         ),
+        OperatorId::First
+        | OperatorId::Last
+        | OperatorId::Reverse
+        | OperatorId::Nth
+        | OperatorId::Keys
+        | OperatorId::Values
+        | OperatorId::Entries
+        | OperatorId::FromEntries
+        | OperatorId::Includes
+        | OperatorId::In
+        | OperatorId::IndexOf => return evaluate_fixed_collection(id, arguments, budget),
+        OperatorId::StartsWith
+        | OperatorId::EndsWith
+        | OperatorId::Left
+        | OperatorId::Right
+        | OperatorId::LeftBytes
+        | OperatorId::RightBytes
+        | OperatorId::Between
+        | OperatorId::Trim
+        | OperatorId::TrimStart
+        | OperatorId::TrimEnd => return evaluate_fixed_text(id, arguments, budget),
+        OperatorId::Add
+        | OperatorId::Sub
+        | OperatorId::Mul
+        | OperatorId::Mod
+        | OperatorId::Neg
+        | OperatorId::Abs
+        | OperatorId::Sign
+        | OperatorId::Min2
+        | OperatorId::Max2
+        | OperatorId::Clamp => return evaluate_fixed_numeric(id, arguments),
+        _ => {
+            return Err(ExprError::UnknownOperator {
+                operator: id.name().into(),
+            });
+        }
+    })
+}
+
+fn evaluate_fixed_collection(
+    id: OperatorId,
+    arguments: &[BorrowCow<'_, Value>],
+    budget: &mut EvaluationBudget,
+) -> Result<Value, ExprError> {
+    Ok(match id {
         OperatorId::First | OperatorId::Last | OperatorId::Reverse => {
             let source = arguments[0].as_array().ok_or(ExprError::NotACollection {
                 operator: id.name().into(),
@@ -1598,6 +1637,20 @@ pub(super) fn evaluate_fixed_resolved(
             };
             Value::Number(Number::from(index.map_or(-1_i64, |index| index as i64)))
         }
+        _ => {
+            return Err(ExprError::UnknownOperator {
+                operator: id.name().into(),
+            });
+        }
+    })
+}
+
+fn evaluate_fixed_text(
+    id: OperatorId,
+    arguments: &[BorrowCow<'_, Value>],
+    budget: &mut EvaluationBudget,
+) -> Result<Value, ExprError> {
+    Ok(match id {
         OperatorId::StartsWith | OperatorId::EndsWith => {
             let source = arguments[0]
                 .as_str()
@@ -1667,6 +1720,33 @@ pub(super) fn evaluate_fixed_resolved(
             let upper_cmp = AggregateEvaluator::compare_json(value, upper);
             Value::Bool(!lower_cmp.is_lt() && !upper_cmp.is_gt())
         }
+        OperatorId::Trim | OperatorId::TrimStart | OperatorId::TrimEnd => {
+            let source = arguments[0]
+                .as_str()
+                .ok_or_else(|| ExprError::msg("text argument must be a string"))?;
+            budget.charge_steps(source.len())?;
+            let trimmed = match id {
+                OperatorId::Trim => source.trim(),
+                OperatorId::TrimStart => source.trim_start(),
+                OperatorId::TrimEnd => source.trim_end(),
+                _ => source,
+            };
+            budget.ensure_output_string_parts([trimmed])?;
+            Value::String(trimmed.to_owned())
+        }
+        _ => {
+            return Err(ExprError::UnknownOperator {
+                operator: id.name().into(),
+            });
+        }
+    })
+}
+
+fn evaluate_fixed_numeric(
+    id: OperatorId,
+    arguments: &[BorrowCow<'_, Value>],
+) -> Result<Value, ExprError> {
+    Ok(match id {
         OperatorId::Add
         | OperatorId::Sub
         | OperatorId::Mul
@@ -1686,9 +1766,9 @@ pub(super) fn evaluate_fixed_resolved(
             }
             let result = match id {
                 OperatorId::Add => values[0].clone().checked_add(values[1].clone())?,
-                OperatorId::Sub => values[0].clone().checked_sub(values[1].clone())?,
-                OperatorId::Mul => values[0].clone().checked_mul(values[1].clone())?,
-                OperatorId::Mod => values[0].clone().checked_rem(values[1].clone())?,
+                OperatorId::Sub => values[0].clone().checked_sub(&values[1].clone())?,
+                OperatorId::Mul => values[0].clone().checked_mul(&values[1].clone())?,
+                OperatorId::Mod => values[0].clone().checked_rem(&values[1].clone())?,
                 OperatorId::Neg => values[0].clone().checked_neg()?,
                 OperatorId::Abs => values[0].clone().checked_abs()?,
                 OperatorId::Sign => {
@@ -1732,20 +1812,6 @@ pub(super) fn evaluate_fixed_resolved(
                 }
             };
             result.exact_json_value()
-        }
-        OperatorId::Trim | OperatorId::TrimStart | OperatorId::TrimEnd => {
-            let source = arguments[0]
-                .as_str()
-                .ok_or_else(|| ExprError::msg("text argument must be a string"))?;
-            budget.charge_steps(source.len())?;
-            let trimmed = match id {
-                OperatorId::Trim => source.trim(),
-                OperatorId::TrimStart => source.trim_start(),
-                OperatorId::TrimEnd => source.trim_end(),
-                _ => source,
-            };
-            budget.ensure_output_string_parts([trimmed])?;
-            Value::String(trimmed.to_owned())
         }
         _ => {
             return Err(ExprError::UnknownOperator {

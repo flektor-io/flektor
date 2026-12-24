@@ -181,7 +181,10 @@ impl RedisOptions {
                 byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'/')
             })
     }
+}
 
+#[cfg(feature = "redis")]
+impl RedisOptions {
     pub(crate) fn endpoint(&self) -> &Url {
         &self.endpoint
     }

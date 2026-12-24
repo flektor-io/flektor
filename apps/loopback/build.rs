@@ -9,6 +9,12 @@ fn main() {
     println!("cargo:rerun-if-env-changed=FLEKTOR_SOURCE_REVISION");
     let target = env::var("TARGET").expect("Cargo provides the target triple");
     println!("cargo:rustc-env=FLEKTOR_HOST_TARGET={target}");
+    if target.ends_with("-apple-darwin") {
+        // The linker records the output path by default, which exposes the directory of the builder.
+        println!(
+            "cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/libflektor_host_loopback.dylib"
+        );
+    }
 
     let revision = env::var("FLEKTOR_SOURCE_REVISION")
         .ok()

@@ -18,16 +18,13 @@ use flektor_contracts::ports::{EngineMembershipConfig, ExecutionJournalStore, Jo
 use flektor_host::host::HostBuilder;
 use flektor_host::host::{FlektorRuntime, QueueBundle};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions, PostgresStorage,
-    PostgresTls, TlsMode,
+    PostgresJobQueue, PostgresMembership, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use flektor_runtime::composition::internal::StartOptions;
 use serde_json::{Value, json};
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{ImageExt, runners::AsyncRunner},
-};
+use testcontainers_modules::{postgres::Postgres, testcontainers::ImageExt};
 
 const CHAIN_NODES: usize = 40;
 const EXECUTIONS: usize = 1;
@@ -118,17 +115,18 @@ async fn durable_chain_reports_claim_statements_per_activation() {
         eprintln!("SKIP PostgreSQL claim measurement: Docker is unavailable");
         return;
     }
-    let container = Postgres::default()
-        .with_cmd([
+    let container = FixturePort::start(
+        Postgres::default().with_cmd([
             "postgres",
             "-c",
             "shared_preload_libraries=pg_stat_statements",
             "-c",
             "pg_stat_statements.track=all",
-        ])
-        .start()
-        .await
-        .expect("start PostgreSQL");
+        ]),
+        5432,
+    )
+    .await
+    .expect("start PostgreSQL");
     let host = container.get_host().await.expect("PostgreSQL host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -150,8 +148,8 @@ async fn durable_chain_reports_claim_statements_per_activation() {
             .await
             .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
     sqlx::query("CREATE EXTENSION IF NOT EXISTS pg_stat_statements")

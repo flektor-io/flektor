@@ -20,7 +20,7 @@ export default defineConfig({
   // INVARIANT: Published SDK artifacts omit sourcemaps to keep the first-party tarball small.
   sourcemap: false,
   checks: {
-    // INVARIANT: CommonJS and ESM are both supported package entry points for Flektor 1.0.
+    // INVARIANT: CommonJS and ESM are both supported package entry points.
     legacyCjs: false,
   },
   deps: {

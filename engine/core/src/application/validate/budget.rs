@@ -92,10 +92,10 @@ mod tests {
         }
     }
 
-    fn collect(workflow: Workflow, nodes: &[NodeDefinition]) -> IssueCollector {
+    fn collect(workflow: &Workflow, nodes: &[NodeDefinition]) -> IssueCollector {
         let names: HashSet<&str> = nodes.iter().map(|node| node.id.as_str()).collect();
         let mut out = IssueCollector::new();
-        BudgetValidator::collect(&mut out, &workflow, nodes, &names);
+        BudgetValidator::collect(&mut out, workflow, nodes, &names);
         out
     }
 
@@ -110,7 +110,7 @@ mod tests {
             ..Workflow::default()
         };
         // Act
-        let out = collect(workflow, &nodes);
+        let out = collect(&workflow, &nodes);
         // Assert
         assert!(out.has_errors());
         assert!(out.contains("workflow.on_budget_exhausted.node", "unknown_reference"));
@@ -130,7 +130,7 @@ mod tests {
             ..Workflow::default()
         };
         // Act
-        let out = collect(workflow, &nodes);
+        let out = collect(&workflow, &nodes);
         // Assert
         assert!(out.is_empty());
     }
@@ -147,7 +147,7 @@ mod tests {
             ..Workflow::default()
         };
         // Act
-        let out = collect(workflow, &nodes);
+        let out = collect(&workflow, &nodes);
         // Assert
         assert!(!out.has_errors());
         assert!(out.contains("nodes[1].type", "budget_cancelled_on_suspension"));
@@ -162,7 +162,7 @@ mod tests {
             ..Workflow::default()
         };
         // Act
-        let out = collect(workflow, &nodes);
+        let out = collect(&workflow, &nodes);
         // Assert
         assert!(!out.has_errors());
         assert_eq!(out.len(), 1);
@@ -173,7 +173,7 @@ mod tests {
         // Arrange
         let nodes = vec![node("espera", Operation::WaitEvent)];
         // Act
-        let out = collect(Workflow::default(), &nodes);
+        let out = collect(&Workflow::default(), &nodes);
         // Assert
         assert!(out.is_empty());
     }

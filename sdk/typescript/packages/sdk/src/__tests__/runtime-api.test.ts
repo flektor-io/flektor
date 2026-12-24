@@ -166,6 +166,31 @@ describe('public runtime facade', () => {
     expect(postgresConfig).toEqual(postgres);
   });
 
+  it('opens the function bridge only for a stateless Host without its own bridge', () => {
+    // Arrange
+    const connection = {
+      type: 'secret_ref',
+      ref: 'env:FLEKTOR_DATABASE_URL',
+    } as const;
+
+    // Act
+    const decisions = [
+      {},
+      { durability: { backend: 'stateless' } },
+      { durability: { backend: 'postgres', connection } },
+      { portBridgeEndpoint: 'http://127.0.0.1:4318' },
+    ].map((options) =>
+      HostOptionsProjection.callsApplicationFunctions(
+        options as Parameters<
+          typeof HostOptionsProjection.callsApplicationFunctions
+        >[0],
+      ),
+    );
+
+    // Assert
+    expect(decisions).toEqual([true, true, false, false]);
+  });
+
   it('rejects an out-of-range section before managed startup', () => {
     // Arrange
     const options = { worker: { concurrency: 0 } };

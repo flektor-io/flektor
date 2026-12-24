@@ -12,7 +12,8 @@ use crate::adapters::engine_membership::InMemoryEngineMembership;
 use crate::contracts::configuration::ResolvedSecret;
 use crate::contracts::ports::{
     EngineMembershipConfig, EngineMembershipState, HostAdminStoreConnectorKey, HostAdminStorePort,
-    HostDrainDisposition, HostDrainOutcome, IdGenerator, ProfileResolution, RuntimeProfilePort,
+    HostDrainDisposition, HostDrainOutcome, IdGenerator, JobConsumer, JobDelivery,
+    ProfileResolution, RuntimeProfilePort,
 };
 use crate::core_runtime::execution::TestIdGen;
 use crate::core_runtime::local::volatile::{
@@ -25,6 +26,7 @@ use crate::domain::error::CoreError;
 use crate::domain::runtime::{AdmissionSelector, AdmissionSnapshot};
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::WorkflowStatus;
+use crate::engine_core::host::HostDiagnosticCode;
 use crate::engine_core::host::builder::HostBuilder;
 use crate::engine_core::host::host_state::HostLifecycleState;
 use crate::engine_core::host::product::{FlektorRuntime, WorkflowSource};
@@ -88,6 +90,63 @@ async fn wait_for_membership(runtime: &FlektorRuntime, expected: EngineMembershi
     })
     .await
     .expect("Host reaches requested membership state");
+}
+
+struct BrokenConsumer;
+
+#[async_trait]
+impl JobConsumer for BrokenConsumer {
+    async fn receive_batch(
+        &self,
+        _context: &NodeContext,
+        _limit: usize,
+    ) -> Result<Vec<JobDelivery>, CoreError> {
+        Err(CoreError::Queue {
+            reason: "consumer failed".into(),
+        })
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_host_whose_worker_failed_is_not_ready() {
+    // Arrange
+    let queue = VolatileJobQueue::new(8);
+    let membership = Arc::new(
+        InMemoryEngineMembership::new(
+            Arc::new(VolatileClock::default()),
+            EngineMembershipConfig::default(),
+        )
+        .expect("membership authority"),
+    );
+    let host = HostBuilder::new()
+        .queue(queue.clone(), Arc::new(BrokenConsumer))
+        .store(VolatileExecutionStore::new(Some(queue)))
+        .engine_membership_port(membership)
+        .builtins_all()
+        .build()
+        .expect("Host");
+    let mut runtime = FlektorRuntime::from_host(host).expect("runtime");
+
+    // Act
+    runtime.serve().expect("serve Host");
+    let readiness = timeout(Duration::from_secs(2), async {
+        loop {
+            let readiness = runtime.read_handle().readiness().await;
+            let failed = readiness.diagnostics.iter().any(|diagnostic| {
+                diagnostic.code == HostDiagnosticCode::UnhealthyResource
+                    && diagnostic.selector == "worker"
+            });
+            if failed {
+                return readiness;
+            }
+            TaskYieldNow().await;
+        }
+    })
+    .await
+    .expect("a Host that processes no jobs leaves readiness");
+
+    // Assert
+    assert!(!readiness.ready);
 }
 
 #[tokio::test(flavor = "current_thread")]

@@ -1932,7 +1932,7 @@ mod tests {
             &document,
             &nodes,
             &BTreeSet::from(["invalid".into(), "terminal".into()]),
-            Scope::for_names(&changed),
+            &Scope::for_names(&changed),
         );
         DeepValidator::collect_unknown_node_output_refs(&mut unknown, &nodes, &name_set);
         DeepValidator::collect_metrics_policy_issues(&mut metrics, &document, &names);

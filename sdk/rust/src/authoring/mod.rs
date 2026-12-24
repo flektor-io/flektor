@@ -14,7 +14,6 @@ use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 
 use crate::authoring_semantic;
-use crate::contracts::ports::EffectClass;
 use flektor_contracts::domain::context::{
     EntityAccess, EntityKey, InvocationTarget, ProductScope, ProfileSelector, Scope, WorkerSelector,
 };
@@ -36,6 +35,7 @@ use flektor_contracts::domain::workflow::{
     EdgeOutcome, EdgeSelection, Endpoint, EventCatalog, EventSchema, NodeRef, SourceBinding,
     SourceBindingTarget, ToolPin, ValueExpression,
 };
+use flektor_contracts::ports::EffectClass;
 use flektor_contracts::telemetry::WorkflowMetricsBudgets;
 use flektor_core::application::semantic::{
     AUTHORING_API_VERSION, AuthoringConverter, AuthoringDiagnostic, AuthoringDiagnosticSeverity,

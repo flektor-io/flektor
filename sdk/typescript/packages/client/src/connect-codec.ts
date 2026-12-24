@@ -4,7 +4,6 @@ import {
   type DescService,
   ScalarType,
 } from '@bufbuild/protobuf';
-import type { JsonValue } from '@flektor-io/types';
 import { EngineService } from '../.generated/proto/contracts/1.0.0/proto/flektor_engine_v1_pb.js';
 import { ExecutionService } from '../.generated/proto/contracts/1.0.0/proto/flektor_execution_v1_pb.js';
 import {
@@ -91,10 +90,14 @@ export function inputMessage(
   if (value === null || typeof value !== 'object' || Array.isArray(value))
     return {};
   return Object.fromEntries(
-    Object.entries(value).map(([key, entry]) => [
-      camelCase(key),
-      inputValue(key, entry, descriptor.field[camelCase(key)]),
-    ]),
+    Object.entries(value).map(([key, entry]) => {
+      const name = camelCase(key);
+      const field = descriptor.field[name];
+      const input = inputValue(key, entry, field);
+      return field?.oneof === undefined || input === undefined
+        ? [name, input]
+        : [field.oneof.localName, { case: name, value: input }];
+    }),
   );
 }
 
@@ -132,9 +135,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function isIterable(
-  value: JsonValue | AsyncIterable<JsonValue>,
-): value is AsyncIterable<JsonValue> {
+export function isIterable<T>(
+  value: T | AsyncIterable<T>,
+): value is AsyncIterable<T> {
   return (
     typeof value === 'object' && value !== null && Symbol.asyncIterator in value
   );

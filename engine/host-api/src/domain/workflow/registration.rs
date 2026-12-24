@@ -234,7 +234,7 @@ mod tests {
     use serde_json::json;
 
     fn document() -> WorkflowDocument {
-        WorkflowDocument::from_test_value(json!({
+        WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [{"id": "start", "operation": "mapping"}]
         }))
@@ -327,7 +327,7 @@ mod tests {
     fn a_graph_whose_artifact_does_not_match_the_document_is_rejected() {
         // Arrange
         let mut registration = graph_registration();
-        let other = WorkflowDocument::from_test_value(json!({
+        let other = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [
                 {"id": "start", "operation": "mapping"},

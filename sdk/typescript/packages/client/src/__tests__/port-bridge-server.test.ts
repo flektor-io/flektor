@@ -519,8 +519,8 @@ describe('Connect port bridge server', () => {
   });
 });
 
-class PortBridgeTestHost {
-  static create(handler: PortBridgeServerHandler) {
+namespace PortBridgeTestHost {
+  export function create(handler: PortBridgeServerHandler) {
     return createRouterTransport(({ service }) =>
       registerPortBridgeServer(
         { service } as unknown as ConnectRouter,

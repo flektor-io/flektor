@@ -4,8 +4,15 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-flektor-sdk = { version = "0.1", features = ["runtime", "testing"] }
+flektor-sdk = { version = "0.1", features = ["runtime"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt"] }
 
+[dev-dependencies]
+flektor-sdk = { version = "0.1", features = ["runtime", "testing"] }
+
 [workspace]
+
+# Unoptimized dependencies need more stack than the 1 MiB main thread of a Windows program.
+[profile.dev.package."*"]
+opt-level = 1

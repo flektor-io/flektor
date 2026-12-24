@@ -578,7 +578,7 @@ mod tests {
     use crate::semantic::{AuthoringWorkflow, ResourceLimits};
     use serde_json::json;
 
-    fn analysis(source: ValueFixture) -> GraphCompactionAnalysis {
+    fn analysis(source: &ValueFixture) -> GraphCompactionAnalysis {
         let bytes = serde_json::to_vec(&source.0).expect("workflow JSON serializes");
         let workflow = AuthoringWorkflow::parse(&bytes, ResourceLimits::default())
             .expect("workflow authoring shape parses");
@@ -589,7 +589,7 @@ mod tests {
 
     #[test]
     fn reports_foldable_mapping_and_consumer_input_keys() {
-        let result = analysis(ValueFixture(json!({
+        let result = analysis(&ValueFixture(json!({
             "apiVersion": "1.0.0",
             "workflow": {"id": "fold", "entry": ["map"]},
             "nodes": [
@@ -608,7 +608,7 @@ mod tests {
 
     #[test]
     fn reports_mapping_chain_once() {
-        let result = analysis(ValueFixture(json!({
+        let result = analysis(&ValueFixture(json!({
             "apiVersion": "1.0.0",
             "workflow": {"id": "chain", "entry": ["first"]},
             "nodes": [
@@ -630,7 +630,7 @@ mod tests {
 
     #[test]
     fn reports_condition_only_mapping_when_predicate_absorbs_output() {
-        let result = analysis(ValueFixture(json!({
+        let result = analysis(&ValueFixture(json!({
             "apiVersion": "1.0.0",
             "workflow": {"id": "condition", "entry": ["start"]},
             "nodes": [
@@ -651,7 +651,7 @@ mod tests {
 
     #[test]
     fn exempts_trace_capture_and_multiple_consumers() {
-        let traced = analysis(ValueFixture(json!({
+        let traced = analysis(&ValueFixture(json!({
             "apiVersion": "1.0.0",
             "workflow": {"id": "traced", "entry": ["map"]},
             "nodes": [
@@ -662,7 +662,7 @@ mod tests {
         })));
         assert!(traced.warnings.is_empty());
 
-        let shared = analysis(ValueFixture(json!({
+        let shared = analysis(&ValueFixture(json!({
             "apiVersion": "1.0.0",
             "workflow": {"id": "shared", "entry": ["map"]},
             "nodes": [
@@ -713,7 +713,7 @@ mod tests {
                 "edges": [{"from": "map", "to": "consume"}]
             });
             source["nodes"][0][field] = value;
-            let result = analysis(ValueFixture(source));
+            let result = analysis(&ValueFixture(source));
             assert!(
                 result.warnings.is_empty(),
                 "{field} policy must prevent folding"
@@ -723,7 +723,7 @@ mod tests {
 
     #[test]
     fn exempts_workflow_outputs_and_end_consumers() {
-        let response_node = analysis(ValueFixture(json!({
+        let response_node = analysis(&ValueFixture(json!({
             "apiVersion": "1.0.0",
             "workflow": {"id": "response", "entry": ["map"], "responseNode": "map"},
             "nodes": [
@@ -734,7 +734,7 @@ mod tests {
         })));
         assert!(response_node.warnings.is_empty());
 
-        let end_input = analysis(ValueFixture(json!({
+        let end_input = analysis(&ValueFixture(json!({
             "apiVersion": "1.0.0",
             "workflow": {"id": "end-input", "entry": ["map"]},
             "nodes": [
@@ -761,13 +761,13 @@ mod tests {
                 {"from": "choose", "to": "done", "when": {"$eq": ["@node.choose.output.case", "matched"]}}
             ]
         });
-        let result = analysis(ValueFixture(source.clone()));
+        let result = analysis(&ValueFixture(source.clone()));
         assert!(result.warnings.iter().any(|warning| {
             warning.code == "condition_only_node" && warning.subject == "choose"
         }));
 
         source["nodes"][2]["input"] = json!({"case": "@node.choose.output.case"});
-        let shared_identity = analysis(ValueFixture(source));
+        let shared_identity = analysis(&ValueFixture(source));
         assert!(shared_identity.warnings.is_empty());
     }
 }

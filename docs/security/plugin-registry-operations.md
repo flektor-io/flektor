@@ -186,9 +186,21 @@ manual connector procedure instead packages CycloneDX SBOMs and a root-certified
 inventory with the signed index pair, catalog, provenance, checksums, and connector packages in one
 GitHub Release. That connector-only inventory binds source provenance and exact files, but does not
 claim the full SDK release workflow's validation-run identity or whole-repository SBOM report.
-`flektorctl` checks the latest release's index first and uses the Pages URL as a fallback for the
-automated workflow. The separate documentation workflow is preview-only and cannot replace the
-production Pages site. The signed index uses the stable registry identity `official`; the URL
+`flektorctl` reads the Pages index first and uses the latest release's index if the Pages pair is
+missing, expired, or older than the accepted sequence. An invalid signature, another registry
+identity, or different bytes for an accepted sequence stops the command; it does not try the next
+source. The release job reads both copies, keeps the higher sequence, and stops if they disagree. The
+separate documentation workflow is preview-only and cannot replace the
+production Pages site.
+
+A Pages deployment replaces the complete site. Each deployment must hold the `github-pages` lock and
+use `scripts/internal/compose_pages_site.py`. After the job has the lock, it reads the public index again.
+The tool keeps the verified pair with the highest sequence and stops on a missing file, an invalid
+signature, two different indexes with one sequence, or a broken local link. To renew only the index,
+download `flektor-docs.tar.gz` and `site.json` from the site and pass their directory with
+`--published-docs`. The archive is also the offline copy of the documentation.
+
+The signed index uses the stable registry identity `official`; the URL
 directory remains an implementation path. A failed publication or signature check does not publish
 the new index.
 
@@ -217,6 +229,38 @@ namespaces and operator kinds, revoked roots, and any
 `nextRoots` already trusted by that SDK. A root named in `nextRoots` must be active in the embedded
 bundle. This lets an old signer announce a planned transition without granting trust to a key that
 the SDK has not shipped.
+
+## Renew the index without a release
+
+The index expires 30 days after its generation. Renew it every 14 days. A renewal copies every package
+record, archive URL, digest, and revocation. It compiles nothing and needs no product tag.
+
+1. Read the public state. The command checks the signature and exits with status 1 when seven days or
+   less remain. It uses no credentials:
+
+   ```sh
+   python3 scripts/internal/renew_plugin_index.py status
+   ```
+
+2. Download the public pair with `scripts/internal/fetch_plugin_registry.py`, and prepare the next
+   generation. Give the sequence and the SHA-256 that you recorded after the last publication. An
+   older sequence, or other bytes for the same sequence, stops the command:
+
+   ```sh
+   python3 scripts/internal/renew_plugin_index.py prepare --current current \
+     --floor-sequence <sequence> --floor-sha256 <digest> --output next
+   ```
+
+3. Sign the exact bytes of `next/index.json` with the delegated release key, in the protected
+   environment.
+4. Hold the `github-pages` lock. Read the public pair again and run
+   `scripts/internal/check_plugin_promotion.py`. If another index was published, prepare the renewal
+   again. Then compose the site with `--published-docs` and deploy it.
+5. Read the public pair anonymously. Record the new sequence and digest as the next floor.
+
+If the index has expired, use the same steps: the signed history permits a higher generation. Never
+restart at sequence one and never extend the expiry of a published index. No workflow runs these steps
+or checks the date on a schedule.
 
 ## Four-step root rotation
 

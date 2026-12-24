@@ -303,6 +303,10 @@ cargo run --release --locked -p flektor-app-benchmarks \
   --output target/profiling/perf12-stages-120n.json
 ```
 
+Set `FLEKTOR_BENCH_EVENT_PADDING_BYTES` to add records of about that many bytes to the start event.
+No node reads them, so they show what the engine pays to carry a large event. The default is 0. The
+event limit of 10,000 array items allows about 180,000 bytes.
+
 Add the `alloc-count` feature to the same command to report `measurement.allocations`: bytes and
 blocks allocated per execution and the peak live heap bytes during the measured executions. It
 installs a counting global allocator that forwards to the system allocator and records no
@@ -398,7 +402,7 @@ compilation, and reference resolution. Use `FLEKTOR_BENCH_ALLOC_LANE` with each 
 operator allocation totals.
 
 Run the managed Host Code workflow comparison from `sdk/typescript` with the workspace-pinned Bun
-1.4.5 on `PATH` and the target-specific native runtime archive staged locally. Check `bun --version`
+1.5.0 on `PATH` and the target-specific native runtime archive staged locally. Check `bun --version`
 from this directory first; a shell that selects another Bun installation can produce a different
 lane runtime:
 
@@ -536,12 +540,16 @@ failures and single-run results do not support a capacity or SLA claim.
 
 `cargo run --release -p flektor-core --features kernel --example kernel_benchmark` runs the Rust
 lanes of the Flektor Kernel short suite: compile (chain and branch-join at 10, 50 and 200 nodes),
-pure runs, application operations through the convenience runner, payload mapping at 1, 10 and
-100 KiB, and 1, 2, 4 and 8 concurrent runs of one compiled definition. It builds only
-`flektor-core` and its shared dependencies, takes about five seconds, and checks every batch's
-output outside the timed section. `FLEKTOR_KERNEL_BENCH_BATCHES` (default and minimum 5) and
-`FLEKTOR_KERNEL_BENCH_OUTPUT` (a file instead of stdout) are its only settings. The report lists
-the metrics it does not measure (TypeScript/Wasm boundary, allocation, retained memory, CPU time).
+pure runs, application operations through the convenience runner, pending fan-out at 1, 8, 32 and
+64 calls with forward and reverse completion, payload mapping at 1, 10 and 100 KiB, and 1, 2, 4
+and 8 concurrent runs of one compiled definition. It builds only `flektor-core` and its shared
+dependencies, takes about eight seconds, and checks every batch's output outside the timed section.
+`FLEKTOR_KERNEL_BENCH_BATCHES` (default and minimum 5) and `FLEKTOR_KERNEL_BENCH_OUTPUT` (a file
+instead of stdout) configure the suite. `FLEKTOR_KERNEL_BENCH_ACCOUNTING_MODE` labels paired
+baseline or candidate reports; set it only when the corresponding accounting implementation is
+compiled. The pending lane reports derived counts for repeated input serialization and pending-order
+comparisons. It does not measure the TypeScript/Wasm boundary, allocations, retained memory or CPU
+time.
 
 `./scripts/check.sh kernel-suite` wraps it for local use: it first checks that the Cargo graph of
 `flektor-core` with `kernel` (and `kernel-bindings` for Wasm with `isolation --wasm`) contains no

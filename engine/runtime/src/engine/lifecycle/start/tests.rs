@@ -12,7 +12,7 @@ use crate::domain::node::{
 };
 use crate::domain::state::{
     HumanScalarType, HumanTaskCompletion, HumanTaskSpec, STATE_LIFECYCLE_OUTCOME_STATUS,
-    STATE_LIFECYCLE_TERMINAL_ERROR, ScalarField, StateKeys,
+    STATE_LIFECYCLE_TERMINAL_ERROR, ScalarField, StateMapExt,
 };
 
 use crate::application::operators::BuiltinOperators;
@@ -35,7 +35,7 @@ use crate::domain::node::{HookMoment, LifecycleHooks, NodeDefinition, Operation}
 use crate::domain::state::{
     AttemptRecord, ExecutionControl, ExecutionPins, Incident, IncidentState, IncidentType, JobKind,
     JobNodeRef, NORMALIZED_SCHEMA_VERSION, NodeState, RetentionMarks, StreamRunPhase,
-    StreamRunState, StreamWindowState, StreamWindowStatus, TryRunState, TryStepState,
+    StreamRunState, StreamWindowState, StreamWindowStatus, Timeline, TryRunState, TryStepState,
     TryStepStatus, WakePayload,
 };
 use crate::domain::state::{STATE_LIFECYCLE_TERMINAL_STATUS, STATE_STATUSES};
@@ -196,8 +196,8 @@ fn view_with(
         workflow_extension_state: BTreeMap::new(),
         workflow_extension_journal_changes: BTreeMap::new(),
         extension_versions: BTreeMap::new(),
-        variables: JsonMap::new(),
-        state: JsonMap::from_iter([("statuses".into(), Value::Object(statuses))]),
+        variables: JsonMap::new().into(),
+        state: JsonMap::from_iter([("statuses".into(), Value::Object(statuses))]).into(),
         kv_state: BTreeMap::new(),
         status,
         revision: 1,
@@ -207,10 +207,10 @@ fn view_with(
         finished_at: None,
         termination_error: None,
         retention: None,
-        timeline: Vec::new().into(),
+        timeline: Arc::new(Timeline::default()),
         timeline_boundary: None,
         incidents: Vec::new(),
-        nodes,
+        nodes: nodes.into(),
         hook_results: Vec::new(),
         control: ExecutionControl::default(),
         pins: ExecutionPins::default(),
@@ -225,10 +225,7 @@ struct FlakySink {
 #[async_trait::async_trait]
 impl RuntimeEventSink for FlakySink {
     async fn emit(&self, _context: &NodeContext, event: RuntimeEvent) -> Result<(), CoreError> {
-        self.seen
-            .lock()
-            .expect("sink lock")
-            .push(event.event_id.clone());
+        self.seen.lock().expect("sink lock").push(event.event_id);
         if self
             .failures
             .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
@@ -560,12 +557,12 @@ fn reused_nodes_keep_provenance_and_non_reused_nodes_are_reset() {
             node("rerun", NodeStatus::Failed),
         ]),
     );
-    Arc::make_mut(&mut state.nodes.get_mut("kept").unwrap().output)
+    Arc::make_mut(&mut state.nodes_mut().get_mut("kept").unwrap().output)
         .insert("value".into(), json!(true));
-    Arc::make_mut(&mut state.nodes.get_mut("rerun").unwrap().output)
+    Arc::make_mut(&mut state.nodes_mut().get_mut("rerun").unwrap().output)
         .insert("stale".into(), json!(true));
-    state.nodes.get_mut("rerun").unwrap().error = "old error".into();
-    state.nodes.get_mut("rerun").unwrap().attempts = 3;
+    state.nodes_mut().get_mut("rerun").unwrap().error = "old error".into();
+    state.nodes_mut().get_mut("rerun").unwrap().attempts = 3;
     let plan = ReusePlan {
         source_execution: source.clone(),
         source_definition_fingerprint: "source".into(),
@@ -972,8 +969,14 @@ async fn restart_as_new_derives_selected_state_and_outputs_idempotently() {
     let mut original = seed_terminal_execution(&harness).await;
     original.state.insert("customer".into(), json!("acme"));
     original.state.insert("not-selected".into(), json!(true));
-    Arc::make_mut(&mut original.nodes.get_mut("start").expect("start node").output)
-        .insert("answer".into(), json!(42));
+    Arc::make_mut(
+        &mut original
+            .nodes_mut()
+            .get_mut("start")
+            .expect("start node")
+            .output,
+    )
+    .insert("answer".into(), json!(42));
     harness
         .store
         .restore_view(original.clone())
@@ -1665,7 +1668,7 @@ async fn pausing_with_an_active_claim_enters_the_pausing_state() {
     // Arrange
     let harness = harness();
     let mut view = persisted_view(&harness, WorkflowStatus::Running, &["start"]);
-    view.nodes.get_mut("start").unwrap().status = NodeStatus::Running;
+    view.nodes_mut().get_mut("start").unwrap().status = NodeStatus::Running;
     view.state
         .insert(STATE_STATUSES.into(), json!({"start": "running"}));
     view.pending_invocations
@@ -1758,7 +1761,7 @@ async fn waking_a_waiting_node_records_the_payload_and_enqueues_a_wake_job() {
         .expect("wake");
 
     // Assert
-    let subscriptions = StateKeys::subscriptions(result.state.get(STATE_SUBSCRIPTIONS));
+    let subscriptions = result.state.subscriptions();
     let subscription = subscriptions.active_for("wait").expect("subscription");
     assert_eq!(subscription.state, SubscriptionState::Enqueued);
     assert_eq!(
@@ -1828,7 +1831,7 @@ async fn waking_a_paused_node_records_a_pending_wake_without_enqueuing() {
         .expect("paused wake");
 
     // Assert
-    let subscriptions = StateKeys::subscriptions(result.state.get(STATE_SUBSCRIPTIONS));
+    let subscriptions = result.state.subscriptions();
     let subscription = subscriptions.active_for("wait").expect("subscription");
     assert_eq!(subscription.state, SubscriptionState::Pending);
     assert!(subscription.requested_wake.is_some());
@@ -1870,7 +1873,7 @@ async fn resuming_a_wait_with_a_requested_wake_requeues_the_wake_job() {
     // Assert
     assert_eq!(resumed.status, WorkflowStatus::Running);
     assert_eq!(harness.queue.pending(), 1);
-    let subscriptions = StateKeys::subscriptions(resumed.state.get(STATE_SUBSCRIPTIONS));
+    let subscriptions = resumed.state.subscriptions();
     assert_eq!(
         subscriptions.active_for("wait").unwrap().state,
         SubscriptionState::Enqueued
@@ -1882,7 +1885,7 @@ async fn rerunning_a_failed_node_resets_its_attempt_budget_and_schedules_it_agai
     // Arrange
     let harness = harness();
     let mut view = persisted_view(&harness, WorkflowStatus::Failed, &["start"]);
-    let failed = view.nodes.get_mut("start").unwrap();
+    let failed = view.nodes_mut().get_mut("start").unwrap();
     failed.status = NodeStatus::Failed;
     failed.attempts = 1;
     failed.attempt_history.push(AttemptRecord {
@@ -1963,29 +1966,31 @@ async fn resuming_a_debug_breakpoint_restarts_only_the_failed_node_by_default() 
     );
     view.pending_invocations
         .insert("mapping".into(), mapping_invocation.into());
-    view.timeline = vec![
-        EventKind::NodeStarted,
-        EventKind::NodeFinished,
-        EventKind::NodeStarted,
-        EventKind::ExecutionSuspended,
-    ]
-    .into_iter()
-    .enumerate()
-    .map(|(index, kind)| TimelineEntry {
-        kind,
-        node_id: if index < 2 {
-            "start".into()
-        } else {
-            "mapping".into()
-        },
-        cause: (index == 3).then_some(SuspensionCause::Debug {
-            node_id: "mapping".into(),
-            attempt: 1,
-            resumed: false,
-        }),
-        ..TimelineEntry::default()
-    })
-    .collect();
+    view.timeline = Arc::new(
+        vec![
+            EventKind::NodeStarted,
+            EventKind::NodeFinished,
+            EventKind::NodeStarted,
+            EventKind::ExecutionSuspended,
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(index, kind)| TimelineEntry {
+            kind,
+            node_id: if index < 2 {
+                "start".into()
+            } else {
+                "mapping".into()
+            },
+            cause: (index == 3).then_some(SuspensionCause::Debug {
+                node_id: "mapping".into(),
+                attempt: 1,
+                resumed: false,
+            }),
+            ..TimelineEntry::default()
+        })
+        .collect::<Timeline>(),
+    );
     view.state.insert(
         STATE_STATUSES.into(),
         json!({"start": "succeeded", "mapping": "waiting"}),
@@ -2111,7 +2116,7 @@ async fn claiming_a_current_job_returns_the_reloaded_execution_view() {
 
 fn current_start_job(harness: &Harness) -> (ExecutionView, Job) {
     let mut view = persisted_view(harness, WorkflowStatus::Running, &["start"]);
-    view.nodes.get_mut("start").unwrap().status = NodeStatus::Running;
+    view.nodes_mut().get_mut("start").unwrap().status = NodeStatus::Running;
     view.state
         .insert(STATE_STATUSES.into(), json!({"start": "running"}));
     view.pending_invocations
@@ -2715,11 +2720,43 @@ async fn claiming_a_stale_job_returns_none_without_creating_a_claim() {
 }
 
 #[tokio::test]
+async fn an_event_wake_stays_queued_until_its_step_is_suspended() {
+    // Arrange
+    let harness = harness();
+    let (mut view, mut job) = current_start_job(&harness);
+    job.kind = JobKind::Wake {
+        reason: WakeReason::Event,
+        payload: WakePayload::default(),
+    };
+    let mut other = job.clone();
+    other.invocation_id = InvocationId::new("other-invocation").expect("invocation id");
+
+    // Act
+    let while_running = harness.engine.claim(&context(), &job).await;
+    let of_another_invocation = harness.engine.claim(&context(), &other).await;
+    view.nodes_mut().get_mut("start").unwrap().status = NodeStatus::Waiting;
+    harness
+        .store
+        .restore_view(view.clone())
+        .expect("suspend the step");
+    let while_waiting = harness.engine.claim(&context(), &job).await;
+    view.nodes_mut().get_mut("start").unwrap().status = NodeStatus::Succeeded;
+    harness.store.restore_view(view).expect("finish the step");
+    let after_the_end = harness.engine.claim(&context(), &job).await;
+
+    // Assert
+    assert!(matches!(while_running, Err(CoreError::ExecutionConflict)));
+    assert!(of_another_invocation.expect("claim").is_none());
+    assert!(while_waiting.expect("claim").is_some());
+    assert!(after_the_end.expect("claim").is_none());
+}
+
+#[tokio::test]
 async fn waking_a_non_waiting_node_is_rejected_even_with_a_pending_invocation() {
     // Arrange
     let harness = harness();
     let mut view = waiting_view(&harness, false);
-    view.nodes.get_mut("wait").unwrap().status = NodeStatus::Pending;
+    view.nodes_mut().get_mut("wait").unwrap().status = NodeStatus::Pending;
     view.state
         .insert(STATE_STATUSES.into(), json!({"wait": "pending"}));
     harness

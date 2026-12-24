@@ -111,7 +111,7 @@ class GenerateSbomsTests(unittest.TestCase):
         self.assertEqual(
             len(plan.artifacts),
             len(self.release_targets)
-            + len(self.targets)
+            + len(self.release_targets)
             + len(RUST_PUBLIC_PACKAGES)
             + 1,
         )
@@ -165,7 +165,7 @@ class GenerateSbomsTests(unittest.TestCase):
         self.assertEqual(len(native_artifacts), len(self.release_targets))
         self.assertTrue(all(item.cargo_features == (self.artifact_feature_set,) for item in native_artifacts))
         cli_artifacts = [item for item in plan.artifacts if item.identifier.startswith("cli-")]
-        self.assertEqual(len(cli_artifacts), len(self.targets))
+        self.assertEqual(len(cli_artifacts), len(self.release_targets))
 
     def test_native_sbom_merges_the_launcher_dependency_bom(self) -> None:
         # Arrange
@@ -221,7 +221,7 @@ class GenerateSbomsTests(unittest.TestCase):
         self.assertEqual(
             len(plan.artifacts),
             len(self.release_targets)
-            + len(self.targets)
+            + len(self.release_targets)
             + len(RUST_PUBLIC_PACKAGES)
             + 1,
         )

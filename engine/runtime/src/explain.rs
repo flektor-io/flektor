@@ -85,7 +85,10 @@ mod tests {
     use serde_json::json;
 
     fn details(value: Value) -> Map<String, Value> {
-        value.as_object().cloned().unwrap_or_default()
+        match value {
+            Value::Object(value) => value,
+            _ => Map::new(),
+        }
     }
 
     #[test]

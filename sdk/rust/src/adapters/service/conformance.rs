@@ -8,7 +8,7 @@ use crate::adapters::service::{
     ProtocolCapability, ProtocolVersion, ServiceFrame, ServiceLimits, ServiceProtocol,
     SuspendMessage, ValueOrFailure, VersionRange,
 };
-use crate::domain::context::ExecutionRef;
+use flektor_contracts::domain::context::ExecutionRef;
 
 #[derive(Clone, Debug, Deserialize)]
 #[non_exhaustive]

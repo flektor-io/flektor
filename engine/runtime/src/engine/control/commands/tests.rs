@@ -8,10 +8,10 @@ use crate::domain::utils::JsonMap;
 use crate::engine::control::commands::{
     ControlStepCtx, ControlStepJobInput, CoreError, EventKind, ExecutionView, Job, JobKind,
     NORMALIZED_SCHEMA_VERSION, NodeContext, NodeStatus, PersistControlStepInput, RunOutcome,
-    STATE_SUBSCRIPTIONS, StateKeys, SuspendRequest, TryCompensationState, TryRunState,
-    TryStepState, TryStepStatus, Value, WakePayload, WakeReason, WorkflowStatus, control_node_for,
-    control_node_with_wake, control_step_job, control_step_outcome_error, control_step_output,
-    control_wake_for, parse_control_node, prepare_cancelled_try_job, resume_job,
+    StateMapExt, SuspendRequest, TryCompensationState, TryRunState, TryStepState, TryStepStatus,
+    Value, WakePayload, WakeReason, WorkflowStatus, control_node_for, control_node_with_wake,
+    control_step_job, control_step_outcome_error, control_step_output, control_wake_for,
+    parse_control_node, prepare_cancelled_try_job, resume_job,
 };
 use tokio::time::timeout as TimeTimeout;
 
@@ -203,7 +203,7 @@ fn control_step_outcomes_expose_errors_and_outputs_by_variant() {
     };
 
     // Act
-    let complete = control_step_output(RunOutcome::Complete(output.clone()));
+    let complete = control_step_output(RunOutcome::Complete(output));
     let suspended = control_step_output(RunOutcome::Suspend(SuspendRequest::Timer {
         duration: Duration::from_secs(1),
     }));
@@ -585,7 +585,7 @@ async fn finally_failure_is_persisted_with_the_original_failure_chain() {
     snapshot
         .pending_invocations
         .insert("parent".into(), "invocation-0".into());
-    snapshot.nodes.insert(
+    snapshot.nodes_mut().insert(
         "parent".into(),
         NodeState {
             name: "parent".into(),
@@ -809,7 +809,7 @@ fn control_node_resolution_covers_body_compensation_and_resume_phases() {
         &state,
         &ControlWake {
             index: 9,
-            ..body_wake.clone()
+            ..body_wake
         },
     );
     let missing_compensation = control_node_for(
@@ -1413,7 +1413,9 @@ async fn control_step_suspend_persists_running_step_and_subscription() {
         TryStepStatus::Running
     );
     assert_eq!(
-        StateKeys::subscriptions(result.state.get(STATE_SUBSCRIPTIONS))
+        result
+            .state
+            .subscriptions()
             .entries()
             .iter()
             .filter(|subscription| subscription.node == "parent")
@@ -1449,7 +1451,7 @@ async fn control_wake_starts_the_next_body_step_and_persists_running_state() {
     snapshot
         .pending_invocations
         .insert("parent".into(), "invocation-0".into());
-    snapshot.nodes.insert(
+    snapshot.nodes_mut().insert(
         "parent".into(),
         NodeState {
             name: "parent".into(),
@@ -1574,7 +1576,7 @@ async fn control_transactions_cover_empty_starts_stale_jobs_and_noop_states() {
     snapshot
         .state
         .insert(STATE_STATUSES.into(), json!({"parent": "running"}));
-    snapshot.nodes.insert(
+    snapshot.nodes_mut().insert(
         "parent".into(),
         NodeState {
             name: "parent".into(),

@@ -1,3 +1,5 @@
+use crate::storage_postgres_implementation::PostgresMigrator;
+use crate::storage_postgres_implementation::PostgresModule;
 use sqlx::postgres::PgRow as PostgresPgRow;
 use std::time::Duration;
 
@@ -19,6 +21,10 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::{Postgres, QueryBuilder, Row, types::Json};
 
+use crate::storage_postgres_implementation::command_receipts::{
+    CommandReceiptError, CommandReceiptKey, CommandReceiptKind,
+};
+use crate::storage_postgres_implementation::query_keys::{BindKeys, push_scope};
 use crate::storage_postgres_implementation::{PostgresStorage, PostgresStorageError};
 
 pub type PostgresArchiveError = ArchiveStoreError;
@@ -31,9 +37,20 @@ pub struct PostgresArchiveStore {
 }
 
 impl PostgresArchiveStore {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self { storage }
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Retention)?;
+        Ok(Self { storage })
+    }
+
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
+    fn receipt_error(error: CommandReceiptError) -> ArchiveStoreError {
+        match error {
+            CommandReceiptError::Conflict => ArchiveStoreError::CommandConflict,
+            CommandReceiptError::Database(_) => ArchiveStoreError::Storage,
+        }
     }
 
     pub async fn scope_policy(
@@ -47,9 +64,7 @@ impl PostgresArchiveStore {
             "SELECT revision, policy_json FROM flektor_scope_retention_policies
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_optional(self.storage.pool())
         .await
         .map_err(|_| PostgresArchiveError::Storage)?;
@@ -93,31 +108,19 @@ impl PostgresArchiveStore {
             .begin()
             .await
             .map_err(|_| PostgresArchiveError::Storage)?;
-        let existing_receipt = sqlx::query(
-            "SELECT fingerprint, receipt_json FROM flektor_scope_retention_policy_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND command_id = $4 FOR UPDATE",
-        )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(&request.command_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
-        if let Some(row) = existing_receipt {
-            let stored_fingerprint: String = row
-                .try_get("fingerprint")
-                .map_err(|_| PostgresArchiveError::Storage)?;
-            if stored_fingerprint != fingerprint {
-                return Err(PostgresArchiveError::RevisionConflict);
-            }
-            let receipt: ScopeRetentionPolicyReceipt = serde_json::from_value(
-                row.try_get::<Json<Value>, _>("receipt_json")
-                    .map_err(|_| PostgresArchiveError::Storage)?
-                    .0,
-            )
-            .map_err(|_| PostgresArchiveError::Storage)?;
+        let receipt_key = CommandReceiptKey::new(
+            &scope,
+            CommandReceiptKind::RetentionPolicy,
+            &request.command_id,
+        );
+        let replayed = receipt_key
+            .replay(&mut transaction, &fingerprint)
+            .await
+            .map_err(|error| match error {
+                CommandReceiptError::Conflict => PostgresArchiveError::RevisionConflict,
+                CommandReceiptError::Database(_) => PostgresArchiveError::Storage,
+            })?;
+        if let Some(receipt) = replayed {
             transaction
                 .commit()
                 .await
@@ -129,9 +132,7 @@ impl PostgresArchiveStore {
             "SELECT revision FROM flektor_scope_retention_policies
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(&scope)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(|_| PostgresArchiveError::Storage)?;
@@ -155,9 +156,7 @@ impl PostgresArchiveStore {
                      WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                        AND revision = $7",
                 )
-                .bind(&scope.organization_id)
-                .bind(&scope.project_id)
-                .bind(&scope.environment)
+                .bind_scope(&scope)
                 .bind(i64::try_from(revision).map_err(|_| PostgresArchiveError::InvalidRequest)?)
                 .bind(Json(policy_json))
                 .bind(now)
@@ -175,9 +174,7 @@ impl PostgresArchiveStore {
                      (organization_id, project_id, environment, revision, policy_json, updated_at)
                      VALUES ($1, $2, $3, $4, $5, $6)",
                 )
-                .bind(&scope.organization_id)
-                .bind(&scope.project_id)
-                .bind(&scope.environment)
+                .bind_scope(&scope)
                 .bind(i64::try_from(revision).map_err(|_| PostgresArchiveError::InvalidRequest)?)
                 .bind(Json(policy_json))
                 .bind(now)
@@ -199,25 +196,10 @@ impl PostgresArchiveStore {
             revision,
             policy,
         };
-        let receipt_json =
-            serde_json::to_value(&receipt).map_err(|_| PostgresArchiveError::Storage)?;
-        sqlx::query(
-            "INSERT INTO flektor_scope_retention_policy_receipts
-             (organization_id, project_id, environment, command_id, fingerprint, revision,
-              receipt_json, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-        )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(&request.command_id)
-        .bind(&fingerprint)
-        .bind(i64::try_from(revision).map_err(|_| PostgresArchiveError::InvalidRequest)?)
-        .bind(Json(receipt_json))
-        .bind(now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
+        receipt_key
+            .record(&mut transaction, &fingerprint, &receipt, now)
+            .await
+            .map_err(Self::receipt_error)?;
         transaction
             .commit()
             .await
@@ -269,9 +251,7 @@ impl PostgresArchiveStore {
             "SELECT revision FROM flektor_scope_retention_policies
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 FOR SHARE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(|_| PostgresArchiveError::Storage)?
@@ -287,11 +267,8 @@ impl PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(execution)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(|_| PostgresArchiveError::Storage)?
@@ -304,13 +281,10 @@ impl PostgresArchiveStore {
         let revision: i64 = execution_row
             .try_get("revision")
             .map_err(|_| PostgresArchiveError::Storage)?;
-        if !matches!(
-            status.parse::<WorkflowStatus>(),
-            Ok(WorkflowStatus::Succeeded
-                | WorkflowStatus::Compensated
-                | WorkflowStatus::Failed
-                | WorkflowStatus::Cancelled)
-        ) {
+        if !status
+            .parse::<WorkflowStatus>()
+            .is_ok_and(WorkflowStatus::is_terminal)
+        {
             return Err(PostgresArchiveError::Blocked(
                 ArchiveBlockReason::ExecutionNotTerminal,
             ));
@@ -327,11 +301,8 @@ impl PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(execution)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(|_| PostgresArchiveError::Storage)?;
@@ -340,7 +311,7 @@ impl PostgresArchiveStore {
                 .try_get("state")
                 .map_err(|_| PostgresArchiveError::Storage)?;
             if matches!(state.as_str(), "archived" | "purged") {
-                let archived = Self::decode_archive_row(row)?;
+                let archived = Self::decode_archive_row(&row)?;
                 transaction
                     .commit()
                     .await
@@ -373,11 +344,8 @@ impl PostgresArchiveStore {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND execution_id = $4 AND run_id = $5",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
-            .bind(execution.execution_id.as_str())
-            .bind(execution.run_id.as_str())
+            .bind_scope(scope)
+            .bind_execution(execution)
             .bind(&archive_id)
             .bind(revision)
             .bind(
@@ -413,9 +381,7 @@ impl PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND state = 'exporting' AND lease_expires_at > $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(now)
         .fetch_one(&mut *transaction)
         .await
@@ -425,9 +391,7 @@ impl PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND updated_at >= $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(now - ChronoDuration::minutes(1))
         .fetch_one(&mut *transaction)
         .await
@@ -437,18 +401,18 @@ impl PostgresArchiveStore {
         {
             return Err(PostgresArchiveError::QuotaExceeded);
         }
-        sqlx::query(
+        // A retry rebuilds the manifest from the stored timestamp, so the first attempt has to use
+        // the same database precision to keep the manifest digest stable.
+        let created_at: DateTime<Utc> = sqlx::query_scalar(
             "INSERT INTO flektor_archives
              (organization_id, project_id, environment, execution_id, run_id, archive_id,
               state, revision, policy_revision, fence, lease_owner, lease_expires_at,
               updated_at, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, 'exporting', $7, $8, 1, $9, $10, $11, $11)",
+             VALUES ($1, $2, $3, $4, $5, $6, 'exporting', $7, $8, 1, $9, $10, $11, $11)
+             RETURNING created_at",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(execution)
         .bind(&archive_id)
         .bind(revision)
         .bind(
@@ -458,7 +422,7 @@ impl PostgresArchiveStore {
         .bind(owner_id)
         .bind(lease_expiry)
         .bind(now)
-        .execute(&mut *transaction)
+        .fetch_one(&mut *transaction)
         .await
         .map_err(|error| match error {
             sqlx::Error::Database(database) if database.code().as_deref() == Some("23505") => {
@@ -480,7 +444,7 @@ impl PostgresArchiveStore {
             policy_revision: current_policy_revision,
             first_sequence,
             last_sequence,
-            created_at: now,
+            created_at,
         }))
     }
 
@@ -533,9 +497,7 @@ impl PostgresArchiveStore {
             "SELECT revision FROM flektor_scope_retention_policies
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 FOR SHARE",
         )
-        .bind(&lease.scope.organization_id)
-        .bind(&lease.scope.project_id)
-        .bind(&lease.scope.environment)
+        .bind_scope(&lease.scope)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(|_| PostgresArchiveError::Storage)?
@@ -551,11 +513,8 @@ impl PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 FOR UPDATE",
         )
-        .bind(&lease.scope.organization_id)
-        .bind(&lease.scope.project_id)
-        .bind(&lease.scope.environment)
-        .bind(lease.execution.execution_id.as_str())
-        .bind(lease.execution.run_id.as_str())
+        .bind_scope(&lease.scope)
+        .bind_execution(&lease.execution)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(|_| PostgresArchiveError::Storage)?;
@@ -574,11 +533,8 @@ impl PostgresArchiveStore {
                AND fence = $6 AND lease_owner = $13 AND lease_expires_at > $12
                AND policy_revision = $14",
         )
-        .bind(&lease.scope.organization_id)
-        .bind(&lease.scope.project_id)
-        .bind(&lease.scope.environment)
-        .bind(lease.execution.execution_id.as_str())
-        .bind(lease.execution.run_id.as_str())
+        .bind_scope(&lease.scope)
+        .bind_execution(&lease.execution)
         .bind(i64::try_from(lease.fence).map_err(|_| PostgresArchiveError::StaleLease)?)
         .bind(&manifest.checksum)
         .bind(Json(manifest_json))
@@ -594,20 +550,20 @@ impl PostgresArchiveStore {
         if updated.rows_affected() != 1 {
             return Err(PostgresArchiveError::StaleLease);
         }
-        sqlx::query(
-            "UPDATE flektor_execution_index SET archived_at = $6
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND execution_id = $4 AND run_id = $5",
-        )
-        .bind(&lease.scope.organization_id)
-        .bind(&lease.scope.project_id)
-        .bind(&lease.scope.environment)
-        .bind(lease.execution.execution_id.as_str())
-        .bind(lease.execution.run_id.as_str())
-        .bind(now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
+        let installed = PostgresMigrator::installed_on(&mut transaction).await?;
+        if installed.contains(PostgresModule::Visibility) {
+            sqlx::query(
+                "UPDATE flektor_execution_index SET archived_at = $6
+                 WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+                   AND execution_id = $4 AND run_id = $5",
+            )
+            .bind_scope(&lease.scope)
+            .bind_execution(&lease.execution)
+            .bind(now)
+            .execute(&mut *transaction)
+            .await
+            .map_err(|_| PostgresArchiveError::Storage)?;
+        }
         transaction
             .commit()
             .await
@@ -634,11 +590,8 @@ impl PostgresArchiveStore {
                AND execution_id = $4 AND run_id = $5 AND state = 'exporting'
                AND fence = $6 AND lease_owner = $7",
         )
-        .bind(&lease.scope.organization_id)
-        .bind(&lease.scope.project_id)
-        .bind(&lease.scope.environment)
-        .bind(lease.execution.execution_id.as_str())
-        .bind(lease.execution.run_id.as_str())
+        .bind_scope(&lease.scope)
+        .bind_execution(&lease.execution)
         .bind(i64::try_from(lease.fence).map_err(|_| PostgresArchiveError::StaleLease)?)
         .bind(&lease.owner_id)
         .bind(now)
@@ -648,45 +601,49 @@ impl PostgresArchiveStore {
         Ok(())
     }
 
-    async fn check_obligations(
+    /// Whether the execution still has an unacknowledged outbox job.
+    async fn has_pending_outbox(
         connection: &mut sqlx::PgConnection,
-        scope: &ProductScope,
         execution: &ExecutionRef,
-        now: DateTime<Utc>,
-    ) -> Result<(), PostgresArchiveError> {
-        let pending_outbox: bool = sqlx::query_scalar(
+    ) -> Result<bool, PostgresArchiveError> {
+        sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM flektor_internal_job_outbox
              WHERE execution_id = $1 AND run_id = $2 AND acknowledged_at IS NULL)",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
-        .fetch_one(&mut *connection)
+        .bind_execution(execution)
+        .fetch_one(connection)
         .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
-        if pending_outbox {
-            return Err(PostgresArchiveError::Blocked(
-                ArchiveBlockReason::PendingOutbox,
-            ));
-        }
-        let pending_receipt: bool = sqlx::query_scalar(
+        .map_err(|_| PostgresArchiveError::Storage)
+    }
+
+    /// Whether the execution still has a control receipt without an outcome.
+    async fn has_pending_receipt(
+        connection: &mut sqlx::PgConnection,
+        scope: &ProductScope,
+        execution: &ExecutionRef,
+    ) -> Result<bool, PostgresArchiveError> {
+        sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM flektor_scoped_control_receipts
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND receipt IS NULL)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
-        .fetch_one(&mut *connection)
+        .bind_scope(scope)
+        .bind_execution(execution)
+        .fetch_one(connection)
         .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
-        if pending_receipt {
-            return Err(PostgresArchiveError::Blocked(
-                ArchiveBlockReason::PendingControlReceipt,
-            ));
+        .map_err(|_| PostgresArchiveError::Storage)
+    }
+
+    /// Whether the execution still has an activation that has not settled.
+    async fn has_pending_activation(
+        connection: &mut sqlx::PgConnection,
+        execution: &ExecutionRef,
+    ) -> Result<bool, PostgresArchiveError> {
+        let installed = PostgresMigrator::installed_on(connection).await?;
+        if !installed.contains(PostgresModule::Cluster) {
+            return Ok(false);
         }
-        let pending_activation: bool = sqlx::query_scalar(
+        sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM flektor_durable_activations
              WHERE state NOT IN ('completed', 'failed', 'cancelled', 'semantic_committed')
                AND (record_json #>> '{intent,correlationId}' IS NULL
@@ -694,9 +651,30 @@ impl PostgresArchiveStore {
                     OR record_json #>> '{intent,correlationId}' = $1))",
         )
         .bind(execution.execution_id.as_str())
-        .fetch_one(&mut *connection)
+        .fetch_one(connection)
         .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
+        .map_err(|_| PostgresArchiveError::Storage)
+    }
+
+    async fn check_obligations(
+        connection: &mut sqlx::PgConnection,
+        scope: &ProductScope,
+        execution: &ExecutionRef,
+        now: DateTime<Utc>,
+    ) -> Result<(), PostgresArchiveError> {
+        let pending_outbox = Self::has_pending_outbox(connection, execution).await?;
+        if pending_outbox {
+            return Err(PostgresArchiveError::Blocked(
+                ArchiveBlockReason::PendingOutbox,
+            ));
+        }
+        let pending_receipt = Self::has_pending_receipt(connection, scope, execution).await?;
+        if pending_receipt {
+            return Err(PostgresArchiveError::Blocked(
+                ArchiveBlockReason::PendingControlReceipt,
+            ));
+        }
+        let pending_activation = Self::has_pending_activation(connection, execution).await?;
         if pending_activation {
             return Err(PostgresArchiveError::Blocked(
                 ArchiveBlockReason::PendingActivation,
@@ -706,8 +684,7 @@ impl PostgresArchiveStore {
             "SELECT EXISTS (SELECT 1 FROM flektor_flow_control_releases
              WHERE execution_id = $1 AND run_id = $2 AND acknowledged_at IS NULL)",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .fetch_one(&mut *connection)
         .await
         .map_err(|_| PostgresArchiveError::Storage)?;
@@ -720,8 +697,7 @@ impl PostgresArchiveStore {
             "SELECT EXISTS (SELECT 1 FROM flektor_node_claims
              WHERE execution_id = $1 AND run_id = $2 AND expires_at > $3)",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .bind(now)
         .fetch_one(&mut *connection)
         .await
@@ -741,61 +717,30 @@ impl PostgresArchiveStore {
         now: DateTime<Utc>,
     ) -> Result<Vec<PurgeBlocker>, PostgresArchiveError> {
         let mut blockers = Vec::with_capacity(7);
-        let pending_outbox: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM flektor_internal_job_outbox
-             WHERE execution_id = $1 AND run_id = $2 AND acknowledged_at IS NULL)",
-        )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
-        .fetch_one(&mut *connection)
-        .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
+        let pending_outbox = Self::has_pending_outbox(connection, execution).await?;
         if pending_outbox {
             blockers.push(PurgeBlocker::OutboxUnconfirmed);
         }
-        let pending_activation: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM flektor_durable_activations
-             WHERE state NOT IN ('completed', 'failed', 'cancelled', 'semantic_committed')
-               AND (record_json #>> '{intent,correlationId}' IS NULL
-                    OR record_json #>> '{intent,correlationId}' = ''
-                    OR record_json #>> '{intent,correlationId}' = $1))",
-        )
-        .bind(execution.execution_id.as_str())
-        .fetch_one(&mut *connection)
-        .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
+        let pending_activation = Self::has_pending_activation(connection, execution).await?;
         if pending_activation {
             blockers.push(PurgeBlocker::ActivationRequired);
         }
-        let pending_receipt: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM flektor_scoped_control_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND execution_id = $4 AND run_id = $5 AND receipt IS NULL)",
-        )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
-        .fetch_one(&mut *connection)
-        .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
+        let pending_receipt = Self::has_pending_receipt(connection, scope, execution).await?;
         if pending_receipt {
             blockers.push(PurgeBlocker::ReceiptRequired);
         }
-        let live_reference: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM flektor_execution_index
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND parent_execution_id = $4 AND parent_run_id = $5)",
-        )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
-        .fetch_one(&mut *connection)
-        .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
+        let installed = PostgresMigrator::installed_on(connection).await?;
+        let live_reference = installed.contains(PostgresModule::Visibility)
+            && sqlx::query_scalar::<_, bool>(
+                "SELECT EXISTS (SELECT 1 FROM flektor_execution_index
+                 WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+                   AND parent_execution_id = $4 AND parent_run_id = $5)",
+            )
+            .bind_scope(scope)
+            .bind_execution(execution)
+            .fetch_one(&mut *connection)
+            .await
+            .map_err(|_| PostgresArchiveError::Storage)?;
         if live_reference {
             blockers.push(PurgeBlocker::LiveReference);
         }
@@ -805,8 +750,7 @@ impl PostgresArchiveStore {
              OR EXISTS (SELECT 1 FROM flektor_node_claims
              WHERE execution_id = $1 AND run_id = $2 AND expires_at > $3)",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .bind(now)
         .fetch_one(&mut *connection)
         .await
@@ -819,11 +763,8 @@ impl PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND expires_at > $6)",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(execution)
         .bind(now)
         .fetch_one(&mut *connection)
         .await
@@ -836,11 +777,8 @@ impl PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND (execution_id IS NULL OR (execution_id = $4 AND run_id = $5)))",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(execution)
         .fetch_one(&mut *connection)
         .await
         .map_err(|_| PostgresArchiveError::Storage)?;
@@ -861,8 +799,7 @@ impl PostgresArchiveStore {
                     MAX(sequence) AS last_sequence
              FROM flektor_execution_events WHERE execution_id = $1 AND run_id = $2",
         )
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_execution(execution)
         .fetch_one(&mut *connection)
         .await
         .map_err(|_| PostgresArchiveError::Storage)?;
@@ -891,7 +828,7 @@ impl PostgresArchiveStore {
         ))
     }
 
-    fn decode_archive_row(row: PostgresPgRow) -> Result<ArchivedExecution, PostgresArchiveError> {
+    fn decode_archive_row(row: &PostgresPgRow) -> Result<ArchivedExecution, PostgresArchiveError> {
         let archive_id = row
             .try_get("archive_id")
             .map_err(|_| PostgresArchiveError::Storage)?;
@@ -1031,15 +968,12 @@ impl ArchiveStorePort for PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND state IN ('archived', 'purged')",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(execution)
         .fetch_optional(self.storage.pool())
         .await
         .map_err(|_| ArchiveStoreError::Storage)?;
-        row.map(Self::decode_archive_row).transpose()
+        row.map(|row| Self::decode_archive_row(&row)).transpose()
     }
 
     async fn query_archives(
@@ -1059,12 +993,8 @@ impl ArchiveStorePort for PostgresArchiveStore {
              WHERE state IN ('archived', 'purged') AND archived_at IS NOT NULL
                AND organization_id = ",
         );
-        builder
-            .push_bind(&scope.organization_id)
-            .push(" AND project_id = ")
-            .push_bind(&scope.project_id)
-            .push(" AND environment = ")
-            .push_bind(&scope.environment);
+        push_scope(&mut builder, scope);
+
         if let Some(workflow_id) = query.workflow_id.as_deref() {
             builder
                 .push(" AND manifest_json->>'definitionId' = ")
@@ -1194,11 +1124,8 @@ impl ArchiveStorePort for PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 FOR UPDATE",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
+        .bind_scope(&request.scope)
+        .bind_execution(&request.execution)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(|_| ArchiveStoreError::Storage)?
@@ -1214,11 +1141,8 @@ impl ArchiveStorePort for PostgresArchiveStore {
              ON CONFLICT (organization_id, project_id, environment, execution_id, run_id, reader_id)
              DO UPDATE SET expires_at = EXCLUDED.expires_at",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
+        .bind_scope(&request.scope)
+        .bind_execution(&request.execution)
         .bind(&request.reader_id)
         .bind(request.expires_at)
         .execute(&mut *transaction)
@@ -1250,11 +1174,8 @@ impl ArchiveStorePort for PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND reader_id = $6",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(execution)
         .bind(reader_id)
         .execute(self.storage.pool())
         .await
@@ -1295,31 +1216,17 @@ impl ArchiveStorePort for PostgresArchiveStore {
             .begin()
             .await
             .map_err(|_| ArchiveStoreError::Storage)?;
-        let existing = sqlx::query(
-            "SELECT fingerprint, receipt_json FROM flektor_archive_restore_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND execution_id = $4 AND run_id = $5 AND command_id = $6",
-        )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
-        .bind(&request.command_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(|_| ArchiveStoreError::Storage)?;
-        if let Some(row) = existing {
-            let stored_fingerprint: String = row
-                .try_get("fingerprint")
-                .map_err(|_| ArchiveStoreError::Storage)?;
-            if stored_fingerprint != fingerprint {
-                return Err(ArchiveStoreError::CommandConflict);
-            }
-            let mut receipt: ArchiveRestoreReceipt = row
-                .try_get::<Json<ArchiveRestoreReceipt>, _>("receipt_json")
-                .map_err(|_| ArchiveStoreError::Storage)?
-                .0;
+        let receipt_key = CommandReceiptKey::for_execution(
+            &request.scope,
+            CommandReceiptKind::ArchiveRestore,
+            &request.execution,
+            &request.command_id,
+        );
+        let replayed = receipt_key
+            .replay::<ArchiveRestoreReceipt>(&mut transaction, &fingerprint)
+            .await
+            .map_err(Self::receipt_error)?;
+        if let Some(mut receipt) = replayed {
             receipt.duplicate = true;
             transaction
                 .commit()
@@ -1333,11 +1240,8 @@ impl ArchiveStorePort for PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 FOR UPDATE",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
+        .bind_scope(&request.scope)
+        .bind_execution(&request.execution)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(|_| ArchiveStoreError::Storage)?
@@ -1367,11 +1271,8 @@ impl ArchiveStorePort for PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
+        .bind_scope(&request.scope)
+        .bind_execution(&request.execution)
         .bind(request.now)
         .execute(&mut *transaction)
         .await
@@ -1385,24 +1286,10 @@ impl ArchiveStorePort for PostgresArchiveStore {
             restored_at,
             duplicate,
         };
-        sqlx::query(
-            "INSERT INTO flektor_archive_restore_receipts (
-                organization_id, project_id, environment, execution_id, run_id,
-                command_id, fingerprint, receipt_json, created_at
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-        )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
-        .bind(&request.command_id)
-        .bind(&fingerprint)
-        .bind(Json(&receipt))
-        .bind(request.now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(|_| ArchiveStoreError::Storage)?;
+        receipt_key
+            .record(&mut transaction, &fingerprint, &receipt, request.now)
+            .await
+            .map_err(Self::receipt_error)?;
         transaction
             .commit()
             .await
@@ -1451,29 +1338,16 @@ impl ArchiveStorePort for PostgresArchiveStore {
             .execute(&mut *transaction)
             .await
             .map_err(|_| ArchiveStoreError::Storage)?;
-        let existing = sqlx::query(
-            "SELECT fingerprint, receipt_json FROM flektor_retention_hold_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND command_id = $4",
-        )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
-        .bind(&request.command_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(|_| ArchiveStoreError::Storage)?;
-        if let Some(row) = existing {
-            let stored_fingerprint: String = row
-                .try_get("fingerprint")
-                .map_err(|_| ArchiveStoreError::Storage)?;
-            if stored_fingerprint != fingerprint {
-                return Err(ArchiveStoreError::CommandConflict);
-            }
-            let mut receipt: ArchiveHoldReceipt = row
-                .try_get::<Json<ArchiveHoldReceipt>, _>("receipt_json")
-                .map_err(|_| ArchiveStoreError::Storage)?
-                .0;
+        let receipt_key = CommandReceiptKey::new(
+            &request.scope,
+            CommandReceiptKind::RetentionHold,
+            &request.command_id,
+        );
+        let replayed = receipt_key
+            .replay::<ArchiveHoldReceipt>(&mut transaction, &fingerprint)
+            .await
+            .map_err(Self::receipt_error)?;
+        if let Some(mut receipt) = replayed {
             receipt.duplicate = true;
             transaction
                 .commit()
@@ -1490,9 +1364,7 @@ impl ArchiveStorePort for PostgresArchiveStore {
                  ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                  ON CONFLICT DO NOTHING",
             )
-            .bind(&request.scope.organization_id)
-            .bind(&request.scope.project_id)
-            .bind(&request.scope.environment)
+            .bind_scope(&request.scope)
             .bind(execution.map(|value| value.execution_id.as_str()))
             .bind(execution.map(|value| value.run_id.as_str()))
             .bind(&request.reason)
@@ -1509,9 +1381,7 @@ impl ArchiveStorePort for PostgresArchiveStore {
                    AND ((execution_id IS NULL AND $4::TEXT IS NULL)
                      OR (execution_id = $4 AND run_id = $5))",
             )
-            .bind(&request.scope.organization_id)
-            .bind(&request.scope.project_id)
-            .bind(&request.scope.environment)
+            .bind_scope(&request.scope)
             .bind(execution.map(|value| value.execution_id.as_str()))
             .bind(execution.map(|value| value.run_id.as_str()))
             .execute(&mut *transaction)
@@ -1527,22 +1397,10 @@ impl ArchiveStorePort for PostgresArchiveStore {
             recorded_at: request.now,
             duplicate: false,
         };
-        sqlx::query(
-            "INSERT INTO flektor_retention_hold_receipts (
-                organization_id, project_id, environment, command_id, fingerprint,
-                receipt_json, created_at
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-        )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
-        .bind(&request.command_id)
-        .bind(&fingerprint)
-        .bind(Json(&receipt))
-        .bind(request.now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(|_| ArchiveStoreError::Storage)?;
+        receipt_key
+            .record(&mut transaction, &fingerprint, &receipt, request.now)
+            .await
+            .map_err(Self::receipt_error)?;
         transaction
             .commit()
             .await
@@ -1573,11 +1431,8 @@ impl ArchiveStorePort for PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 AND state IN ('archived', 'purged'))",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(execution.execution_id.as_str())
-        .bind(execution.run_id.as_str())
+        .bind_scope(scope)
+        .bind_execution(execution)
         .fetch_one(&mut *connection)
         .await
         .map_err(|_| ArchiveStoreError::Storage)?;
@@ -1618,33 +1473,17 @@ impl ArchiveStorePort for PostgresArchiveStore {
             .begin()
             .await
             .map_err(|_| ArchiveStoreError::Storage)?;
-        let existing = sqlx::query(
-            "SELECT fingerprint, receipt_json FROM flektor_archive_purge_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND execution_id = $4 AND run_id = $5 AND command_id = $6 FOR UPDATE",
-        )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
-        .bind(&request.command_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(|_| ArchiveStoreError::Storage)?;
-        if let Some(row) = existing {
-            let stored_fingerprint = row
-                .try_get::<String, _>("fingerprint")
-                .map_err(|_| ArchiveStoreError::Storage)?;
-            if stored_fingerprint != fingerprint {
-                return Err(ArchiveStoreError::CommandConflict);
-            }
-            let mut receipt = serde_json::from_value::<ArchivePurgeReceipt>(
-                row.try_get::<Json<Value>, _>("receipt_json")
-                    .map_err(|_| ArchiveStoreError::Storage)?
-                    .0,
-            )
-            .map_err(|_| ArchiveStoreError::Storage)?;
+        let receipt_key = CommandReceiptKey::for_execution(
+            &request.scope,
+            CommandReceiptKind::ArchivePurge,
+            &request.execution,
+            &request.command_id,
+        );
+        let replayed = receipt_key
+            .replay::<ArchivePurgeReceipt>(&mut transaction, &fingerprint)
+            .await
+            .map_err(Self::receipt_error)?;
+        if let Some(mut receipt) = replayed {
             receipt.duplicate = true;
             transaction
                 .commit()
@@ -1658,11 +1497,8 @@ impl ArchiveStorePort for PostgresArchiveStore {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND execution_id = $4 AND run_id = $5 FOR UPDATE",
         )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
+        .bind_scope(&request.scope)
+        .bind_execution(&request.execution)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(|_| ArchiveStoreError::Storage)?
@@ -1721,11 +1557,8 @@ impl ArchiveStorePort for PostgresArchiveStore {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND execution_id = $4 AND run_id = $5 AND state = 'archived'",
             )
-            .bind(&request.scope.organization_id)
-            .bind(&request.scope.project_id)
-            .bind(&request.scope.environment)
-            .bind(request.execution.execution_id.as_str())
-            .bind(request.execution.run_id.as_str())
+            .bind_scope(&request.scope)
+            .bind_execution(&request.execution)
             .bind(request.now)
             .bind(request.verified_at)
             .execute(&mut *transaction)
@@ -1739,11 +1572,8 @@ impl ArchiveStorePort for PostgresArchiveStore {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND execution_id = $4 AND run_id = $5",
             )
-            .bind(&request.scope.organization_id)
-            .bind(&request.scope.project_id)
-            .bind(&request.scope.environment)
-            .bind(request.execution.execution_id.as_str())
-            .bind(request.execution.run_id.as_str())
+            .bind_scope(&request.scope)
+            .bind_execution(&request.execution)
             .execute(&mut *transaction)
             .await
             .map_err(|_| ArchiveStoreError::Storage)?;
@@ -1752,11 +1582,8 @@ impl ArchiveStorePort for PostgresArchiveStore {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND execution_id = $4 AND run_id = $5",
             )
-            .bind(&request.scope.organization_id)
-            .bind(&request.scope.project_id)
-            .bind(&request.scope.environment)
-            .bind(request.execution.execution_id.as_str())
-            .bind(request.execution.run_id.as_str())
+            .bind_scope(&request.scope)
+            .bind_execution(&request.execution)
             .execute(&mut *transaction)
             .await
             .map_err(|_| ArchiveStoreError::Storage)?;
@@ -1772,26 +1599,10 @@ impl ArchiveStorePort for PostgresArchiveStore {
             purged_at,
             duplicate: state == "purged",
         };
-        let receipt_json =
-            serde_json::to_value(&receipt).map_err(|_| ArchiveStoreError::Storage)?;
-        sqlx::query(
-            "INSERT INTO flektor_archive_purge_receipts
-             (organization_id, project_id, environment, execution_id, run_id, command_id,
-              fingerprint, receipt_json, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-        )
-        .bind(&request.scope.organization_id)
-        .bind(&request.scope.project_id)
-        .bind(&request.scope.environment)
-        .bind(request.execution.execution_id.as_str())
-        .bind(request.execution.run_id.as_str())
-        .bind(&request.command_id)
-        .bind(&fingerprint)
-        .bind(Json(receipt_json))
-        .bind(request.now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(|_| ArchiveStoreError::Storage)?;
+        receipt_key
+            .record(&mut transaction, &fingerprint, &receipt, request.now)
+            .await
+            .map_err(Self::receipt_error)?;
         transaction
             .commit()
             .await

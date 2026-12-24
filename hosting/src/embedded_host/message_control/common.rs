@@ -147,7 +147,7 @@ impl EmbeddedControlHost {
         }))
     }
 
-    pub(super) fn update_state(status: UpdateStatus) -> pb::UpdateState {
+    pub(super) fn update_state(status: &UpdateStatus) -> pb::UpdateState {
         match status {
             UpdateStatus::Accepted => pb::UpdateState::Accepted,
             UpdateStatus::Completed => pb::UpdateState::Completed,
@@ -155,6 +155,10 @@ impl EmbeddedControlHost {
         }
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
     pub(super) fn message_error(error: CoreError) -> ControlError {
         ControlError::from_core(&error, ErrorPhase::Dispatch)
     }

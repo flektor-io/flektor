@@ -103,16 +103,18 @@ mod timeline_service_tests {
 
     fn event(execution: &ExecutionRef, sequence: u64, base: &ExecutionView) -> ExecutionEvent {
         let mut after = base.clone();
-        after.timeline = vec![TimelineEntry {
-            kind: EventKind::NodeStarted,
-            node_id: if sequence.is_multiple_of(2) {
-                "selected".into()
-            } else {
-                "ignored".into()
-            },
-            ..TimelineEntry::default()
-        }]
-        .into();
+        after.timeline = Arc::new(
+            vec![TimelineEntry {
+                kind: EventKind::NodeStarted,
+                node_id: if sequence.is_multiple_of(2) {
+                    "selected".into()
+                } else {
+                    "ignored".into()
+                },
+                ..TimelineEntry::default()
+            }]
+            .into(),
+        );
         ExecutionEvent {
             event_schema_version: 1,
             sequence,

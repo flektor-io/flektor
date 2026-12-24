@@ -1,6 +1,5 @@
 use futures::stream::empty as StreamEmpty;
-#[cfg(all(feature = "protocol", feature = "memory-diagnostics"))]
-use serde_json::Value;
+#[cfg(feature = "protocol")]
 use std::io::Error as IoError;
 #[cfg(feature = "protocol")]
 use std::net::SocketAddr;
@@ -13,7 +12,7 @@ use tokio::time::timeout_at as TimeTimeoutAt;
 
 #[cfg(feature = "protocol")]
 use async_trait::async_trait;
-#[cfg(feature = "runtime")]
+#[cfg(feature = "protocol")]
 use axum::Router;
 #[cfg(feature = "protocol")]
 use chrono::Utc;
@@ -32,58 +31,61 @@ use tokio::sync::watch;
 use tonic::service::Routes;
 #[cfg(feature = "protocol")]
 use tonic::transport::{Server, server::TcpIncoming};
-#[cfg(feature = "runtime")]
+#[cfg(feature = "protocol")]
 use tower::ServiceBuilder;
 
 pub(crate) use crate::EgressAuthorizer;
-#[cfg(feature = "protocol")]
-use crate::contracts::host::{ListenerConnectionBudget, ListenerKind};
-#[cfg(feature = "protocol")]
-use crate::contracts::ports::{
-    AcceptedTokens, AdminAuditPort, AdminAuthorizerPort, EgressPolicyControlPort,
-    QuarantineReprocessPort, RequestIdentityVerifier,
-};
-#[cfg(feature = "protocol")]
-use crate::domain::workflow::LimitSet;
 #[cfg(feature = "protocol")]
 #[cfg_attr(docsrs, doc(cfg(feature = "protocol")))]
 pub use crate::host::durability::configured_durability_adapters;
 #[cfg(feature = "runtime")]
 pub(crate) use crate::host::durability::configured_durability_adapters_with_secrets_directory;
 #[cfg(feature = "protocol")]
-use crate::hosting::admin::{TenantArchiveControlPort, TenantSecretAllowlistControlPort};
-#[cfg(feature = "protocol")]
-use crate::protocol_impl::connect_json::{ConnectJsonOptions, ConnectJsonServer};
-#[cfg(feature = "protocol")]
-#[cfg(feature = "code")]
-use crate::protocol_impl::flektor_code_v1::code_service_server::CodeServiceServer;
-#[cfg(feature = "protocol")]
-use crate::protocol_impl::panic_containment::PanicContainmentLayer;
-#[cfg(feature = "protocol")]
-use crate::protocol_impl::probes::HostProbes;
-#[cfg(feature = "protocol")]
-use crate::protocol_impl::transport_io::{
-    DEFAULT_RESPONSE_WRITE_TIMEOUT, ResponseWriteTimeoutIo, limit_tcp_incoming,
-};
-#[cfg(feature = "protocol")]
-use crate::protocol_impl::{
-    CONTRACT_DIGEST, ControlDiscovery, ControlGrpcService, ControlHost, DirectWorkerAdmission,
-    EngineAuthenticator, EngineCapabilities, EngineDispatcher, EngineGrpcService, EngineHealth,
-    HostAdminGrpcService, MAX_HOST_ADMIN_REQUEST_BYTES, RequestMetadata, ServerTransportLimits,
-    WorkerActivationCommands, WorkerActivationEvents, WorkerActivationStreamRequest,
-    control_router, flektor_admin_v1, flektor_control_v1, flektor_engine_v1,
-};
-#[cfg(feature = "protocol")]
 use crate::runtime::FlektorRuntime;
 #[cfg(feature = "protocol")]
 #[cfg(feature = "protocol")]
 use crate::{FlektorConnection, Scope};
+#[cfg(feature = "protocol")]
+use flektor_contracts::domain::workflow::LimitSet;
+#[cfg(feature = "protocol")]
+use flektor_contracts::host::{ListenerConnectionBudget, ListenerKind};
+#[cfg(feature = "protocol")]
+use flektor_contracts::ports::{
+    AcceptedTokens, AdminAuditPort, AdminAuthorizerPort, EgressPolicyControlPort,
+    QuarantineReprocessPort, RequestIdentityVerifier,
+};
+#[cfg(feature = "protocol")]
+use flektor_host::admin::{TenantArchiveControlPort, TenantSecretAllowlistControlPort};
 #[cfg(feature = "protocol")]
 #[cfg(feature = "code")]
 use flektor_host::code_control::CodeGrpcService;
 #[cfg(feature = "protocol")]
 use flektor_host::embedded_host::{
     EmbeddedControlHost, EmbeddedControlOptions, HostAdminControlBindings, ScopedControlCredential,
+};
+#[cfg(feature = "protocol")]
+use flektor_host::protocol_impl::connect_json::{ConnectJsonOptions, ConnectJsonServer};
+#[cfg(feature = "protocol")]
+#[cfg(feature = "code")]
+use flektor_host::protocol_impl::flektor_code_v1::code_service_server::CodeServiceServer;
+#[cfg(feature = "protocol")]
+use flektor_host::protocol_impl::flektor_workflow_api_v1::workflow_service_server::WorkflowServiceServer;
+#[cfg(feature = "protocol")]
+use flektor_host::protocol_impl::panic_containment::PanicContainmentLayer;
+#[cfg(feature = "protocol")]
+use flektor_host::protocol_impl::probes::HostProbes;
+#[cfg(feature = "protocol")]
+use flektor_host::protocol_impl::transport_io::{
+    DEFAULT_RESPONSE_WRITE_TIMEOUT, ResponseWriteTimeoutIo, limit_tcp_incoming,
+};
+#[cfg(feature = "protocol")]
+use flektor_host::protocol_impl::{
+    CONTRACT_DIGEST, ControlDiscovery, ControlGrpcService, ControlHost, DirectWorkerAdmission,
+    EngineAuthenticator, EngineCapabilities, EngineDispatcher, EngineGrpcService, EngineHealth,
+    HostAdminGrpcService, MAX_HOST_ADMIN_REQUEST_BYTES, RequestMetadata, ServerTransportLimits,
+    WorkerActivationCommands, WorkerActivationEvents, WorkerActivationStreamRequest,
+    WorkflowApiGrpcService, control_router, flektor_admin_v1, flektor_control_v1,
+    flektor_engine_v1,
 };
 #[cfg(feature = "protocol")]
 use flektor_runtime::composition::internal::{Principal, PrincipalKind, VerifiedIdentity};
@@ -216,19 +218,35 @@ pub struct HostServer {
     quarantine_reprocessor: Option<Arc<dyn QuarantineReprocessPort>>,
     archive_control: Option<Arc<dyn TenantArchiveControlPort>>,
     secret_allowlists: Option<Arc<dyn TenantSecretAllowlistControlPort>>,
+    workflow_api: bool,
+    caller_identities: bool,
 }
 
 #[cfg(feature = "protocol")]
 struct LoopbackTokenAuthenticator {
     accepted_tokens: Arc<AcceptedTokens>,
     control: Arc<EmbeddedControlHost>,
+    caller_identities: bool,
 }
+
+/// Engine operations that a client needs before it calls the control service. Every other one
+/// belongs to workers and needs the token of the server.
+#[cfg(feature = "protocol")]
+const CLIENT_ENGINE_OPERATIONS: [&str; 3] = ["Negotiate", "Capabilities", "Health"];
 
 #[cfg(feature = "protocol")]
 #[async_trait]
 impl EngineAuthenticator for LoopbackTokenAuthenticator {
     async fn authenticate(&self, request: &RequestMetadata) -> Result<VerifiedIdentity, String> {
         if let Some(token) = request.identity.token.as_deref() {
+            if self.caller_identities && !self.accepted_tokens.accepts(token, Utc::now()) {
+                let caller = if CLIENT_ENGINE_OPERATIONS.contains(&request.operation.as_str()) {
+                    self.control.verified_caller(token).await
+                } else {
+                    None
+                };
+                return caller.ok_or_else(|| "engine authentication failed".into());
+            }
             if let Some(identity) = self.control.scope_identity_for_token(token) {
                 return Ok(identity);
             }
@@ -249,7 +267,7 @@ impl EngineAuthenticator for LoopbackTokenAuthenticator {
     }
 
     fn accepted_token_window(&self) -> Option<Arc<AcceptedTokens>> {
-        Some(Arc::clone(&self.accepted_tokens))
+        (!self.caller_identities).then(|| Arc::clone(&self.accepted_tokens))
     }
 }
 
@@ -274,6 +292,8 @@ impl HostServer {
             quarantine_reprocessor: None,
             archive_control: None,
             secret_allowlists: None,
+            workflow_api: false,
+            caller_identities: false,
         })
     }
 
@@ -361,6 +381,19 @@ impl HostServer {
     /// Sets transport request and response limits.
     pub fn with_transport_limits(mut self, limits: ServerTransportLimits) -> Self {
         self.transport_limits = limits;
+        self
+    }
+
+    /// Serves the versioned workflow API for clients that are not Flektor SDKs.
+    pub fn with_workflow_api(mut self) -> Self {
+        self.workflow_api = true;
+        self
+    }
+
+    /// Lets the HTTP gateway accept any credential that the services verify, and not only the token
+    /// of this server. Each service still authenticates every request.
+    pub fn with_caller_identities(mut self) -> Self {
+        self.caller_identities = true;
         self
     }
 
@@ -504,22 +537,20 @@ impl HostServer {
         let admin_endpoint = admin_address.map(|address| format!("http://{address}"));
         let discovery = ControlDiscovery::new(&http_endpoint, &grpc_endpoint);
         let control: Arc<dyn ControlHost> = self.control.clone();
-        let connect_router = ConnectJsonOptions {
-            grpc_endpoint: grpc_endpoint.clone(),
-            bearer_token: Some(self.token.clone()),
-            max_request_bytes: usize::try_from(self.control.server_limits().max_request_bytes)
-                .unwrap_or(usize::MAX),
-            probes: self
-                .options
-                .probe_endpoints_enabled()
-                .then(|| Arc::clone(&probes)),
-        }
-        .into_router_with_transport_limits(transport_limits)
-        .map_err(|error| HostServerError::ControlTransportConfiguration(error.to_string()))?;
+        let gateway_probes = self
+            .options
+            .probe_endpoints_enabled()
+            .then(|| Arc::clone(&probes));
+        let routes = self.grpc_routes(transport_limits, &engine_accepted_tokens, probes)?;
+        let connect_router = self.gateway_router(
+            &grpc_endpoint,
+            transport_limits,
+            routes.clone(),
+            gateway_probes,
+        )?;
         let router = control_router(Arc::clone(&control), discovery)
             .merge(connect_router)
             .layer(PanicContainmentLayer::new());
-        let routes = self.grpc_routes(transport_limits, &engine_accepted_tokens, probes)?;
         let grpc_server = Server::builder()
             .layer(PanicContainmentLayer::new())
             .concurrency_limit_per_connection(transport_limits.concurrency_per_connection)
@@ -679,20 +710,8 @@ impl HostServer {
         let control: Arc<dyn ControlHost> = self.control.clone();
         let discovery = ControlDiscovery::new(IN_MEMORY_ENDPOINT, IN_MEMORY_ENDPOINT);
         let routes = self.grpc_routes(transport_limits, &engine_accepted_tokens, probes)?;
-        let connect_router = ConnectJsonOptions {
-            grpc_endpoint: IN_MEMORY_ENDPOINT.into(),
-            bearer_token: Some(self.token.clone()),
-            max_request_bytes: usize::try_from(self.control.server_limits().max_request_bytes)
-                .unwrap_or(usize::MAX),
-            probes: None,
-        }
-        .into_in_process_router_with_transport_limits(
-            transport_limits,
-            ServiceBuilder::new()
-                .layer(PanicContainmentLayer::new())
-                .service(routes),
-        )
-        .map_err(|error| HostServerError::ControlTransportConfiguration(error.to_string()))?;
+        let connect_router =
+            self.gateway_router(IN_MEMORY_ENDPOINT, transport_limits, routes, None)?;
         let router = control_router(control, discovery)
             .merge(connect_router)
             .layer(PanicContainmentLayer::new());
@@ -701,6 +720,34 @@ impl HostServer {
             token: self.token,
             control: self.control,
         })
+    }
+
+    /// Builds the Connect JSON gateway over the gRPC services of this process.
+    ///
+    /// Result requests stay open until their execution ends. Forwarding them through one HTTP/2
+    /// connection to the engine listener would let them use every stream and block the start
+    /// requests that they wait for. The listener connection budget still bounds the requests.
+    fn gateway_router(
+        &self,
+        grpc_endpoint: &str,
+        transport_limits: ServerTransportLimits,
+        routes: Routes,
+        probes: Option<Arc<HostProbes>>,
+    ) -> Result<Router, HostServerError> {
+        ConnectJsonOptions {
+            grpc_endpoint: grpc_endpoint.into(),
+            bearer_token: (!self.caller_identities).then(|| self.token.clone()),
+            max_request_bytes: usize::try_from(self.control.server_limits().max_request_bytes)
+                .unwrap_or(usize::MAX),
+            probes,
+        }
+        .into_in_process_router_with_transport_limits(
+            transport_limits,
+            ServiceBuilder::new()
+                .layer(PanicContainmentLayer::new())
+                .service(routes),
+        )
+        .map_err(|error| HostServerError::ControlTransportConfiguration(error.to_string()))
     }
 
     fn grpc_routes(
@@ -712,6 +759,7 @@ impl HostServer {
         let authenticator: Arc<dyn EngineAuthenticator> = Arc::new(LoopbackTokenAuthenticator {
             accepted_tokens: Arc::clone(engine_accepted_tokens),
             control: Arc::clone(&self.control),
+            caller_identities: self.caller_identities,
         });
         let mut engine_service = EngineGrpcService::with_authenticator(
             Arc::new(HostEngineDispatcher { probes }),
@@ -719,7 +767,7 @@ impl HostServer {
         )
         .with_server_limits(self.control.server_limits())
         .with_contract_digest(CONTRACT_DIGEST)
-        .map_err(|error| HostServerError::ContractSetup(error.to_string()))?;
+        .map_err(HostServerError::ContractSetup)?;
         if let Some(worker_broker) = self.control.worker_broker() {
             engine_service = engine_service
                 .with_worker_admission(Arc::new(DirectWorkerAdmission::new("default")))
@@ -744,6 +792,15 @@ impl HostServer {
                 .max_decoding_message_size(transport_limits.max_message_bytes)
                 .max_encoding_message_size(transport_limits.max_message_bytes),
         );
+        let routes = if self.workflow_api {
+            routes.add_service(
+                WorkflowServiceServer::new(WorkflowApiGrpcService::new(self.control.clone()))
+                    .max_decoding_message_size(transport_limits.max_message_bytes)
+                    .max_encoding_message_size(transport_limits.max_message_bytes),
+            )
+        } else {
+            routes
+        };
         Ok(routes)
     }
 }
@@ -773,12 +830,6 @@ impl InMemoryHost {
 
     pub(crate) fn embedded_control_host(&self) -> Arc<EmbeddedControlHost> {
         Arc::clone(&self.control)
-    }
-
-    #[cfg(feature = "memory-diagnostics")]
-    #[allow(dead_code)]
-    pub(crate) async fn memory_structure_snapshot(&self) -> Value {
-        self.control.memory_structure_snapshot().await
     }
 
     /// Closes admission, drains active sessions, and shuts the runtime down.
@@ -831,15 +882,6 @@ impl ManagedHost {
         }
     }
 
-    #[cfg(feature = "memory-diagnostics")]
-    #[allow(dead_code)]
-    pub(crate) async fn memory_structure_snapshot(&self) -> Value {
-        match self {
-            Self::Listening(server) => server.memory_structure_snapshot().await,
-            Self::InMemory(host) => host.memory_structure_snapshot().await,
-        }
-    }
-
     pub(crate) async fn stop(self) -> Result<(), HostServerError> {
         match self {
             Self::Listening(server) => server.stop().await,
@@ -866,7 +908,7 @@ impl ControlShutdown<'_> {
             .control
             .shutdown(deadline.saturating_duration_since(TimeInstant::now()))
             .await
-            .map_err(|error| HostServerError::Shutdown(error.to_string()));
+            .map_err(HostServerError::Shutdown);
         if let Some(broker) = broker {
             broker.close_sessions().await;
         }
@@ -937,12 +979,6 @@ impl StartedHostServer {
         &self.token
     }
 
-    #[cfg(feature = "memory-diagnostics")]
-    #[allow(dead_code)]
-    pub(crate) async fn memory_structure_snapshot(&self) -> Value {
-        self.control.memory_structure_snapshot().await
-    }
-
     /// Creates a scoped SDK connection to the running control endpoint.
     pub fn connection(&self, scope: Scope) -> FlektorConnection {
         FlektorConnection {
@@ -977,6 +1013,20 @@ impl StartedHostServer {
                 }
             }
         }
+    }
+
+    /// Serves until `stop` completes and then drains, or returns when a listener ends by itself.
+    pub async fn serve_until(
+        mut self,
+        stop: impl Future<Output = ()>,
+    ) -> Result<(), HostServerError> {
+        let ended = tokio::select! {
+            () = stop => None,
+            result = join_host_task(&mut self.grpc_task, "engine") => Some(result),
+            result = join_host_task(&mut self.http_task, "control") => Some(result),
+            result = join_host_task(&mut self.admin_task, "host-admin"), if self.admin_task.is_some() => Some(result),
+        };
+        self.stop_after_task(ended.unwrap_or(Ok(()))).await
     }
 
     /// Closes admission, drains active sessions, and stops all listeners.
@@ -1043,10 +1093,13 @@ async fn join_host_task(
     task: &mut Option<TaskJoinHandle<Result<(), HostServerError>>>,
     name: &'static str,
 ) -> Result<(), HostServerError> {
-    let Some(task) = task.take() else {
+    let Some(running) = task.as_mut() else {
         return Ok(());
     };
-    task.await.map_err(|error| HostServerError::ServerTask {
+    // The handle stays in place until the task ends, so a caller that stops waiting can still drain it.
+    let result = running.await;
+    *task = None;
+    result.map_err(|error| HostServerError::ServerTask {
         name,
         reason: error.to_string(),
     })?
@@ -1139,44 +1192,47 @@ mod tests {
     use axum::http::Request as HttpRequest;
     use futures::StreamExt;
     use reqwest::StatusCode;
-    use serde_json::Value;
+    use serde_json::{Value, json};
     use tokio::sync::mpsc;
+    use tokio::task::JoinSet;
     use tokio_stream::wrappers::ReceiverStream;
     use tonic::{Request, metadata::MetadataValue};
     use tower::ServiceExt;
 
     use crate::client;
-    use crate::contracts::ports::{
-        AcceptedTokens, AdminAuthorizerPort, AdminRole, AuthorizationPermission, IdentityError,
-        RequestIdentityVerifier, ResourceLifecycle, ScopeGrant, VerifiedIdentity,
-    };
-    use crate::domain::context::ProductScope;
-    use crate::domain::context::{Principal, PrincipalKind};
-    use crate::domain::error::CoreError;
-    use crate::domain::runtime::AdminSelector;
-    use crate::domain::state::{FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot};
-    use crate::domain::utils::Version;
-    use crate::domain::workflow::{
-        DefinitionArtifact, DefinitionProvenance, WorkflowDocument, WorkflowProgram,
-        WorkflowRegistration,
-    };
     use crate::host::internal::{
         HostAdminServerOptions, HostServer, HostServerError, HostServerOptions,
         ScopedControlCredential,
     };
-    use crate::protocol_impl::control::ControlRequestContext;
-    use crate::protocol_impl::engine::{
-        HealthRequest, engine_service_client::EngineServiceClient, worker_activation_frame,
-    };
-    use crate::protocol_impl::flektor_admin_v1::host_admin_service_server::HostAdminService;
-    use crate::protocol_impl::{
-        CONTRACT_DIGEST, ControlHost, HostAdminGrpcService, flektor_admin_v1, flektor_control_v1,
-        flektor_engine_v1,
-    };
     use crate::runtime;
     use chrono::Utc;
+    use flektor_contracts::domain::context::ProductScope;
+    use flektor_contracts::domain::context::{Principal, PrincipalKind};
+    use flektor_contracts::domain::error::CoreError;
+    use flektor_contracts::domain::runtime::AdminSelector;
+    use flektor_contracts::domain::state::{
+        FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot,
+    };
+    use flektor_contracts::domain::utils::Version;
+    use flektor_contracts::domain::workflow::{
+        DefinitionArtifact, DefinitionProvenance, WorkflowDocument, WorkflowProgram,
+        WorkflowRegistration,
+    };
+    use flektor_contracts::ports::{
+        AcceptedTokens, AdminAuthorizerPort, AdminRole, AuthorizationPermission, IdentityError,
+        RequestIdentityVerifier, ResourceLifecycle, ScopeGrant, VerifiedIdentity,
+    };
     use flektor_host::host::builder::HostBuilder;
     use flektor_host::host::product::FlektorRuntime;
+    use flektor_host::protocol_impl::control::ControlRequestContext;
+    use flektor_host::protocol_impl::engine::{
+        HealthRequest, engine_service_client::EngineServiceClient, worker_activation_frame,
+    };
+    use flektor_host::protocol_impl::flektor_admin_v1::host_admin_service_server::HostAdminService;
+    use flektor_host::protocol_impl::{
+        CONTRACT_DIGEST, ControlHost, HostAdminGrpcService, ServerTransportLimits,
+        flektor_admin_v1, flektor_control_v1, flektor_engine_v1,
+    };
 
     struct UnavailableHostResource;
 
@@ -1379,6 +1435,81 @@ mod tests {
         assert!(!listener_answers[1].0.is_success());
         assert!(!listener_answers[2].0.is_success());
         assert_eq!(in_memory_answers[1..], listener_answers[1..]);
+    }
+
+    #[tokio::test]
+    async fn pending_results_do_not_block_other_gateway_requests() {
+        // Arrange
+        let token = "t".repeat(64);
+        let host = HostServer::new(
+            runtime::FlektorRuntime::in_memory().expect("runtime"),
+            token.clone(),
+        )
+        .expect("host")
+        .with_scope_credentials(vec![
+            ScopedControlCredential::static_token(
+                token.clone(),
+                vec![ScopeGrant {
+                    organization: "test-org".into(),
+                    project: None,
+                    environment: None,
+                    role: AdminRole::WorkflowUser,
+                }],
+            )
+            .expect("workflow user credential"),
+        ])
+        .expect("scope credentials")
+        .with_transport_limits(ServerTransportLimits {
+            concurrency_per_connection: 2,
+            http2_max_concurrent_streams: 2,
+            ..ServerTransportLimits::default()
+        })
+        .start()
+        .await
+        .expect("start listeners");
+        let probe = NegotiateProbe {
+            token: Some(&token),
+        };
+        probe
+            .over_listener(host.connect_endpoint())
+            .await
+            .expect("negotiation before the results");
+        let http = reqwest::Client::new();
+        let mut pending = JoinSet::new();
+        for index in 0..8 {
+            let request = http
+                .post(format!(
+                    "{}/flektor.control.v1.ControlService/TakeExecutionResult",
+                    host.connect_endpoint()
+                ))
+                .bearer_auth(&token)
+                .json(&json!({
+                    "scope": {
+                        "organization": "test-org",
+                        "project": "gateway",
+                        "environment": "local",
+                    },
+                    "execution": {"executionId": format!("pending-{index}"), "runId": "run-0"},
+                }));
+            pending.spawn(request.send());
+        }
+        let early = TimeTimeout(Duration::from_millis(200), pending.join_next()).await;
+
+        // Act
+        let answer = TimeTimeout(
+            Duration::from_secs(5),
+            probe.over_listener(host.connect_endpoint()),
+        )
+        .await;
+        pending.shutdown().await;
+        host.stop().await.expect("stop listeners");
+
+        // Assert
+        assert!(early.is_err(), "every result request must still be waiting");
+        let (status, _) = answer
+            .expect("a pending result must not hold the gateway")
+            .expect("negotiation");
+        assert_eq!(status, StatusCode::OK);
     }
 
     #[tokio::test]
@@ -1726,7 +1857,7 @@ mod tests {
         };
         let explicit_non_loopback = HostServerOptions {
             probe_endpoints: Some(true),
-            ..non_loopback.clone()
+            ..non_loopback
         };
 
         // Act

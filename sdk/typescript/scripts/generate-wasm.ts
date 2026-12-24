@@ -58,7 +58,8 @@ if (cargo.status !== 0) process.exit(cargo.status ?? 1);
 
 const sourceWasm = resolve(
   root,
-  'target/wasm32-unknown-unknown/release-size/flektor_sdk_wasm_authoring.wasm',
+  process.env.CARGO_TARGET_DIR ?? 'target',
+  'wasm32-unknown-unknown/release-size/flektor_sdk_wasm_authoring.wasm',
 );
 const bindgen = spawnSync(
   'wasm-bindgen',
@@ -147,7 +148,17 @@ function addWasmPathRemaps(environment: NodeJS.ProcessEnv): void {
     [resolve(environment.CARGO_HOME ?? resolve(home, '.cargo')), '/cargo'],
     [resolve(environment.RUSTUP_HOME ?? resolve(home, '.rustup')), '/rustup'],
   ] as const;
-  const flags = mappings.flatMap(([source, destination]) => [
+  const pathMappings = mappings.flatMap(([source, destination]) => {
+    const forwardSlash = source.replaceAll('\\', '/');
+    const prefixes = new Set([
+      source,
+      forwardSlash,
+      source.toLowerCase(),
+      forwardSlash.toLowerCase(),
+    ]);
+    return [...prefixes].map((prefix) => [prefix, destination] as const);
+  });
+  const flags = pathMappings.flatMap(([source, destination]) => [
     '--remap-path-prefix',
     `${source}=${destination}`,
   ]);
@@ -160,11 +171,9 @@ function addWasmPathRemaps(environment: NodeJS.ProcessEnv): void {
     );
     return;
   }
-  const additions = mappings.map(
-    ([source, destination]) =>
-      `--remap-path-prefix '${`${source}=${destination}`.replaceAll("'", "'\\''")}'`,
-  );
-  environment.RUSTFLAGS = [environment.RUSTFLAGS?.trim(), ...additions]
-    .filter((value): value is string => value !== undefined && value.length > 0)
-    .join(' ');
+  const existing =
+    environment.RUSTFLAGS?.split(/\s+/u).filter((flag) => flag.length > 0) ??
+    [];
+  environment.CARGO_ENCODED_RUSTFLAGS = [...existing, ...flags].join('\u001f');
+  delete environment.RUSTFLAGS;
 }

@@ -4,17 +4,13 @@ import {
   BRIDGE_STATUS_OK,
   BRIDGE_STATUS_PANIC,
   BRIDGE_STATUS_START_FAILED,
-  BRIDGE_STATUS_STOP_FAILED,
   BRIDGE_STATUS_TIMEOUT,
-} from './limits.js';
+} from '@flektor-io/contracts';
 import { bridgeFailure } from './native-host-package.js';
 
 export {
   BRIDGE_STATUS_INVALID_ARGUMENT,
-  BRIDGE_STATUS_OK,
-  BRIDGE_STATUS_PANIC,
   BRIDGE_STATUS_START_FAILED,
-  BRIDGE_STATUS_STOP_FAILED,
   BRIDGE_STATUS_TIMEOUT,
 };
 
@@ -33,7 +29,7 @@ export type BridgeInfo = {
 };
 
 export type BridgeHandle = object;
-export type TestSessionBridgeHandle = object;
+type TestSessionBridgeHandle = object;
 
 export class NativeBridgeStatusError extends Error {
   readonly status: number;

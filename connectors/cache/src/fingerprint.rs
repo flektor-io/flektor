@@ -110,7 +110,7 @@ fn collect_path(
     label: &str,
     entries: &mut Vec<FingerprintEntry>,
 ) -> Result<(), String> {
-    let metadata = fs::symlink_metadata(path).map_err(|error| format_input_error(path, error))?;
+    let metadata = fs::symlink_metadata(path).map_err(|error| format_input_error(path, &error))?;
     if metadata.file_type().is_symlink() {
         return Err(format!("CACHE input path `{label}` must not be a symlink"));
     }
@@ -135,10 +135,10 @@ fn collect_path(
 }
 
 fn read_children(path: &Path) -> Result<Vec<(String, PathBuf)>, String> {
-    let entries: ReadDir = fs::read_dir(path).map_err(|error| format_input_error(path, error))?;
+    let entries: ReadDir = fs::read_dir(path).map_err(|error| format_input_error(path, &error))?;
     entries
         .map(|entry| {
-            let entry = entry.map_err(|error| format_input_error(path, error))?;
+            let entry = entry.map_err(|error| format_input_error(path, &error))?;
             let name = entry.file_name().to_string_lossy().into_owned();
             Ok((name, entry.path()))
         })
@@ -146,14 +146,14 @@ fn read_children(path: &Path) -> Result<Vec<(String, PathBuf)>, String> {
 }
 
 fn hash_file(path: &Path) -> Result<Vec<u8>, String> {
-    let file = File::open(path).map_err(|error| format_input_error(path, error))?;
+    let file = File::open(path).map_err(|error| format_input_error(path, &error))?;
     let mut reader = BufReader::with_capacity(64 * 1024, file);
     let mut hasher = Sha256::new();
     let mut buffer = [0_u8; 64 * 1024];
     loop {
         let read = reader
             .read(&mut buffer)
-            .map_err(|error| format_input_error(path, error))?;
+            .map_err(|error| format_input_error(path, &error))?;
         if read == 0 {
             break;
         }
@@ -166,7 +166,7 @@ fn normalize_label(label: &str) -> String {
     label.replace('\\', "/")
 }
 
-fn format_input_error(path: &Path, error: IoError) -> String {
+fn format_input_error(path: &Path, error: &IoError) -> String {
     format!(
         "CACHE input `{}` could not be read: {error}",
         path.display()

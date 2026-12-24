@@ -1,41 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::domain::workflow::NodeStatus;
 use crate::policy::redaction::{Policy as RedactionPolicy, redact_json};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum AggregateStatus {
-    Stored,
-    Partial,
-    Failed,
-    Pending,
-}
-
-impl AggregateStatus {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Stored => "stored",
-            Self::Partial => "partial",
-            Self::Failed => "failed",
-            Self::Pending => "pending",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DestinationOutcome {
-    pub kind: String,
-    pub status: String,
-    #[serde(default)]
-    pub last_error: Option<String>,
-    #[serde(default)]
-    pub stored_at: Option<chrono::DateTime<chrono::Utc>>,
-    #[serde(default)]
-    pub payload_ref: Option<String>,
-}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -101,29 +67,6 @@ pub enum PolicyError {
     KeyTemplatePlaceholder(usize),
     #[error("destination {0} (<redacted>) requires connectionId")]
     ConnectionRequired(usize, String),
-}
-
-pub fn compute_aggregate_status(outcomes: &[DestinationOutcome]) -> AggregateStatus {
-    if outcomes.is_empty() {
-        return AggregateStatus::Pending;
-    }
-    let (mut stored, mut failed, mut pending) = (0usize, 0usize, 0usize);
-    for outcome in outcomes {
-        match outcome.status.as_str() {
-            "stored" => stored += 1,
-            "failed" => failed += 1,
-            _ => pending += 1,
-        }
-    }
-    if pending > 0 && stored == 0 && failed == 0 {
-        AggregateStatus::Pending
-    } else if failed == 0 && pending == 0 {
-        AggregateStatus::Stored
-    } else if stored == 0 && pending == 0 {
-        AggregateStatus::Failed
-    } else {
-        AggregateStatus::Partial
-    }
 }
 
 const VALID_DESTINATION_KINDS: &[&str] = &[
@@ -272,20 +215,6 @@ pub fn project(snapshot: &Value, policy: &Value) -> Value {
     })
 }
 
-pub fn aggregate_status(outcomes: &[Value]) -> &'static str {
-    if outcomes.iter().any(|outcome| {
-        outcome.get("status").and_then(Value::as_str) == Some(NodeStatus::Failed.as_str())
-    }) {
-        NodeStatus::Failed.as_str()
-    } else if outcomes.iter().any(|outcome| {
-        outcome.get("status").and_then(Value::as_str) == Some(NodeStatus::Pending.as_str())
-    }) {
-        NodeStatus::Pending.as_str()
-    } else {
-        NodeStatus::Succeeded.as_str()
-    }
-}
-
 fn filter_outputs(outputs: &Value, include: Option<&Value>) -> Value {
     let Some(object) = outputs.as_object() else {
         return Value::Object(Map::new());
@@ -316,44 +245,9 @@ fn filter_outputs(outputs: &Value, include: Option<&Value>) -> Value {
 mod tests {
     use serde_json::{Map, Value, json};
 
-    use crate::domain::workflow::NodeStatus;
     use crate::results::{
-        AggregateStatus, Destination, DestinationOutcome, IncludeActivities, PolicyError,
-        ResultStorePolicy, aggregate_status, compute_aggregate_status, project, validate_policy,
+        Destination, IncludeActivities, PolicyError, ResultStorePolicy, project, validate_policy,
     };
-
-    fn outcome(status: &str) -> DestinationOutcome {
-        DestinationOutcome {
-            kind: "postgres".into(),
-            status: status.into(),
-            ..DestinationOutcome::default()
-        }
-    }
-
-    #[test]
-    fn aggregate_status_matches_go_semantics() {
-        assert_eq!(compute_aggregate_status(&[]), AggregateStatus::Pending);
-        assert_eq!(
-            compute_aggregate_status(&[outcome("pending"), outcome("pending")]),
-            AggregateStatus::Pending
-        );
-        assert_eq!(
-            compute_aggregate_status(&[outcome("stored"), outcome("stored")]),
-            AggregateStatus::Stored
-        );
-        assert_eq!(
-            compute_aggregate_status(&[outcome("failed"), outcome("failed")]),
-            AggregateStatus::Failed
-        );
-        assert_eq!(
-            compute_aggregate_status(&[outcome("stored"), outcome("failed")]),
-            AggregateStatus::Partial
-        );
-        assert_eq!(
-            compute_aggregate_status(&[outcome("stored"), outcome("pending")]),
-            AggregateStatus::Partial
-        );
-    }
 
     #[test]
     fn policy_validation_rules_per_destination_kind() {
@@ -450,44 +344,6 @@ mod tests {
             validate_policy(&policy)
                 .unwrap_or_else(|err| panic!("{name} policy is invalid: {err}"));
         }
-    }
-
-    #[test]
-    fn aggregate_status_names_and_node_statuses_are_observable() {
-        // Arrange
-        let destination_statuses = [
-            ("stored", AggregateStatus::Stored),
-            ("failed", AggregateStatus::Failed),
-            ("pending", AggregateStatus::Pending),
-            ("other", AggregateStatus::Pending),
-        ];
-
-        // Act
-        let names: Vec<_> = [
-            AggregateStatus::Stored,
-            AggregateStatus::Partial,
-            AggregateStatus::Failed,
-            AggregateStatus::Pending,
-        ]
-        .into_iter()
-        .map(AggregateStatus::as_str)
-        .collect();
-        let computed: Vec<_> = destination_statuses
-            .iter()
-            .map(|(status, _)| compute_aggregate_status(&[outcome(status)]))
-            .collect();
-        let node = [
-            json!({"status": NodeStatus::Failed.as_str()}),
-            json!({"status": NodeStatus::Pending.as_str()}),
-            json!({"status": NodeStatus::Succeeded.as_str()}),
-        ];
-
-        // Assert
-        assert_eq!(names, ["stored", "partial", "failed", "pending"]);
-        assert_eq!(computed, destination_statuses.map(|(_, expected)| expected));
-        assert_eq!(aggregate_status(&node[..1]), NodeStatus::Failed.as_str());
-        assert_eq!(aggregate_status(&node[1..]), NodeStatus::Pending.as_str());
-        assert_eq!(aggregate_status(&node[2..]), NodeStatus::Succeeded.as_str());
     }
 
     #[test]

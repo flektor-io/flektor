@@ -4,7 +4,7 @@
 //! live in adjacent modules and keep the established facade method paths.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tokio::task::JoinHandle as TaskJoinHandle;
 
@@ -45,8 +45,9 @@ use crate::domain::runtime::{
 use crate::domain::utils::JsonMap;
 use crate::domain::utils::{Component, Version};
 use crate::domain::workflow::{
-    ClosedBatch, ReceiptOutcome, SourceBindingTarget, TriggerAdmissionOutcome, VersionSelector,
-    WorkflowDocument, WorkflowRegistryError, WorkflowRegistryPort, WorkflowStatus,
+    ClosedBatch, ReceiptOutcome, SourceBindingTarget, TriggerAdmissionOutcome,
+    TriggerAdmissionReceipt, VersionSelector, WorkflowDocument, WorkflowRegistryError,
+    WorkflowRegistryPort, WorkflowStatus,
 };
 use crate::engine_core::internal::FunctionResolver;
 use async_trait::async_trait;
@@ -80,6 +81,7 @@ mod entity;
 mod execution;
 mod ingress;
 mod lifecycle;
+mod product_services;
 mod read_handle;
 mod registry;
 mod replay;
@@ -214,7 +216,7 @@ pub struct FlektorRuntime {
     worker: Option<Arc<Orchestrator>>,
     worker_handle: Option<WorkerHandle>,
     worker_task: Option<TaskJoinHandle<Result<ShutdownOutcome, CoreError>>>,
-    terminal_callback: Option<TerminalCallback>,
+    terminal_callback: Arc<OnceLock<TerminalCallback>>,
     workflows: Arc<BTreeMap<String, WorkflowDocument>>,
     versioned_workflows: Arc<BTreeMap<(ProductScope, String, String), WorkflowDocument>>,
     workflow_registry_ledger: Arc<Mutex<WorkflowRegistryLedger>>,
@@ -378,6 +380,26 @@ fn finish_registry_execution(
             .finish(key, Some(idempotency_key));
     }
     Ok(())
+}
+
+/// Releases the registry entry of an admission that left no execution pending.
+fn settle_admission(
+    ledger: &Mutex<WorkflowRegistryLedger>,
+    result: Result<TriggerAdmissionReceipt, CoreError>,
+    registry_key: &WorkflowRegistryKey,
+    idempotency_key: &str,
+    tracked: bool,
+) -> Result<(), CoreError> {
+    let pending = result.as_ref().is_ok_and(|receipt| {
+        matches!(
+            receipt.outcome,
+            TriggerAdmissionOutcome::Active | TriggerAdmissionOutcome::Cancelled
+        )
+    });
+    if !pending {
+        finish_registry_execution(ledger, registry_key, idempotency_key, tracked)?;
+    }
+    result.map(|_| ())
 }
 
 struct LocalWorkflowCallPort {
@@ -582,14 +604,11 @@ impl SourceTriggerPort for LocalSourceTriggerPort {
                     reason: error.to_string(),
                 })?
             {
-                Some(
-                    envelope
-                        .effective_delivery_id()
-                        .map_err(|error| CoreError::InvalidCommand {
-                            reason: error.to_string(),
-                        })?
-                        .to_owned(),
-                )
+                Some(envelope.effective_delivery_id().map_err(|error| {
+                    CoreError::InvalidCommand {
+                        reason: error.to_string(),
+                    }
+                })?)
             } else {
                 None
             };
@@ -646,31 +665,13 @@ impl SourceTriggerPort for LocalSourceTriggerPort {
                 )
                 .await
         };
-        match result {
-            Ok(receipt) => {
-                if !matches!(
-                    receipt.outcome,
-                    TriggerAdmissionOutcome::Active | TriggerAdmissionOutcome::Cancelled
-                ) {
-                    finish_registry_execution(
-                        &self.workflow_registry_ledger,
-                        &registry_key,
-                        &idempotency_key,
-                        tracked,
-                    )?;
-                }
-                Ok(())
-            }
-            Err(error) => {
-                finish_registry_execution(
-                    &self.workflow_registry_ledger,
-                    &registry_key,
-                    &idempotency_key,
-                    tracked,
-                )?;
-                Err(error)
-            }
-        }
+        settle_admission(
+            &self.workflow_registry_ledger,
+            result,
+            &registry_key,
+            &idempotency_key,
+            tracked,
+        )
     }
 
     async fn start_closed_batch(
@@ -749,31 +750,13 @@ impl SourceTriggerPort for LocalSourceTriggerPort {
                 },
             )
             .await;
-        match result {
-            Ok(receipt) => {
-                if !matches!(
-                    receipt.outcome,
-                    TriggerAdmissionOutcome::Active | TriggerAdmissionOutcome::Cancelled
-                ) {
-                    finish_registry_execution(
-                        &self.workflow_registry_ledger,
-                        &registry_key,
-                        &idempotency_key,
-                        tracked,
-                    )?;
-                }
-                Ok(())
-            }
-            Err(error) => {
-                finish_registry_execution(
-                    &self.workflow_registry_ledger,
-                    &registry_key,
-                    &idempotency_key,
-                    tracked,
-                )?;
-                Err(error)
-            }
-        }
+        settle_admission(
+            &self.workflow_registry_ledger,
+            result,
+            &registry_key,
+            &idempotency_key,
+            tracked,
+        )
     }
 
     async fn command(
@@ -1200,7 +1183,7 @@ impl WorkflowCallPort for LocalWorkflowCallPort {
             version: registration.version.to_string(),
             workflow_status,
             output,
-            variables: receipt.view.variables,
+            variables: receipt.view.variables.into_inner(),
             receipt_outcome,
             started: true,
             reason: None,
@@ -1314,28 +1297,27 @@ impl FlektorRuntime {
         Ok(())
     }
 
+    /// Registers the single observer of terminal executions, before or after the runtime starts.
     pub(crate) fn set_terminal_callback(
-        &mut self,
+        &self,
         callback: TerminalCallback,
     ) -> Result<(), CoreError> {
-        if self.worker.is_some() || self.host.lifecycle_state() != HostLifecycleState::Built {
-            return Err(CoreError::InvalidCommand {
-                reason: "terminal callback must be configured before the runtime starts".into(),
-            });
-        }
-        self.terminal_callback = Some(callback);
-        Ok(())
+        self.terminal_callback
+            .set(callback)
+            .map_err(|_| CoreError::InvalidCommand {
+                reason: "terminal callback is already configured".into(),
+            })
     }
 
     pub(crate) fn terminal_callback_with_registry(&self) -> TerminalCallback {
-        let callback = self.terminal_callback.clone();
+        let callback = Arc::clone(&self.terminal_callback);
         let ledger = Arc::clone(&self.workflow_registry_ledger);
         let waiters = Arc::clone(&self.workflow_call_waiters);
         let worker = Arc::clone(&self.workflow_call_worker);
         Arc::new(move |context, view| {
             dispatch_workflow_call_waiters(&waiters, &worker, &view.execution);
             let callback_result = callback
-                .as_ref()
+                .get()
                 .map_or(Ok(()), |callback| callback(context, view));
             let key = (
                 view.metadata.scope.clone(),
@@ -1472,60 +1454,8 @@ impl FlektorRuntime {
             ConfigOrigin::Default,
             &[("worker.concurrency", ConfigOrigin::DefaultDerived)],
         )?;
-        let mut host = HostBuilder::new().load(config.host).build()?;
-        let workflow_registry = host
-            .store()
-            .map(|store| DurableWorkflowRegistry::new(store.clone()));
-        let entity_registry = host
-            .store()
-            .map(|store| DurableEntityRegistry::new(store.clone()));
-        let workflow_call_worker = Arc::new(Mutex::new(None));
-        let workflow_call_waiters = Arc::new(Mutex::new(WorkflowCallWaiterRegistry::default()));
-        let source_workflows = Arc::new(Mutex::new(BTreeMap::new()));
-        let entity_invoker = Arc::new(Mutex::new(None));
-        let workflow_registry_ledger = Arc::new(Mutex::new(WorkflowRegistryLedger::default()));
-        install_local_workflow_call_port(
-            &mut host,
-            workflow_registry.as_ref(),
-            &workflow_call_worker,
-            &workflow_call_waiters,
-            &workflow_registry_ledger,
-            &runtime_config,
-        );
-        install_local_entity_invocation(&mut host);
-        update_local_entity_invoker(&host, &entity_invoker)?;
-        install_local_event_source(
-            &mut host,
-            &workflow_call_worker,
-            &source_workflows,
-            &entity_invoker,
-            &workflow_registry_ledger,
-        );
-        Ok(Self {
-            host,
-            decimal_expressions_enabled: true,
-            runtime_config,
-            runtime_config_reload_task: None,
-            #[cfg(feature = "host")]
-            process_memory_task: None,
-            worker: None,
-            worker_handle: None,
-            worker_task: None,
-            terminal_callback: None,
-            workflows: Arc::default(),
-            versioned_workflows: Arc::default(),
-            workflow_registry_ledger,
-            workflow_registry,
-            definition_loader: None,
-            definition_loads: WorkflowDefinitionLoadMap::default(),
-            workflow_extensions: WorkflowExtensionRegistry::default(),
-            entity_registry,
-            workflow_call_worker,
-            workflow_call_waiters,
-            source_workflows,
-            entity_invoker,
-            plugin_status_provider: None,
-        })
+        let host = HostBuilder::new().load(config.host).build()?;
+        Self::assemble(host, runtime_config, None, true)
     }
 
     /// Creates a runtime with explicit Host and engine runtime settings.
@@ -1533,61 +1463,9 @@ impl FlektorRuntime {
         config: RuntimeConfig,
         engine_config: EngineRuntimeConfig,
     ) -> Result<Self, CoreError> {
-        let mut host = HostBuilder::new().load(config.host).build()?;
+        let host = HostBuilder::new().load(config.host).build()?;
         let runtime_config = RuntimeConfigManager::from_config(engine_config)?;
-        let workflow_registry = host
-            .store()
-            .map(|store| DurableWorkflowRegistry::new(store.clone()));
-        let entity_registry = host
-            .store()
-            .map(|store| DurableEntityRegistry::new(store.clone()));
-        let workflow_call_worker = Arc::new(Mutex::new(None));
-        let workflow_call_waiters = Arc::new(Mutex::new(WorkflowCallWaiterRegistry::default()));
-        let source_workflows = Arc::new(Mutex::new(BTreeMap::new()));
-        let entity_invoker = Arc::new(Mutex::new(None));
-        let workflow_registry_ledger = Arc::new(Mutex::new(WorkflowRegistryLedger::default()));
-        install_local_workflow_call_port(
-            &mut host,
-            workflow_registry.as_ref(),
-            &workflow_call_worker,
-            &workflow_call_waiters,
-            &workflow_registry_ledger,
-            &runtime_config,
-        );
-        install_local_entity_invocation(&mut host);
-        update_local_entity_invoker(&host, &entity_invoker)?;
-        install_local_event_source(
-            &mut host,
-            &workflow_call_worker,
-            &source_workflows,
-            &entity_invoker,
-            &workflow_registry_ledger,
-        );
-        Ok(Self {
-            host,
-            decimal_expressions_enabled: true,
-            runtime_config,
-            runtime_config_reload_task: None,
-            #[cfg(feature = "host")]
-            process_memory_task: None,
-            worker: None,
-            worker_handle: None,
-            worker_task: None,
-            terminal_callback: None,
-            workflows: Arc::default(),
-            versioned_workflows: Arc::default(),
-            workflow_registry_ledger,
-            workflow_registry,
-            definition_loader: None,
-            definition_loads: WorkflowDefinitionLoadMap::default(),
-            workflow_extensions: WorkflowExtensionRegistry::default(),
-            entity_registry,
-            workflow_call_worker,
-            workflow_call_waiters,
-            source_workflows,
-            entity_invoker,
-            plugin_status_provider: None,
-        })
+        Self::assemble(host, runtime_config, None, true)
     }
 
     /// Creates a runtime whose engine settings are loaded from a provider and reloaded over time.
@@ -1597,62 +1475,10 @@ impl FlektorRuntime {
         context: RuntimeConfigContext,
         reload_options: RuntimeConfigReloadOptions,
     ) -> Result<Self, CoreError> {
-        let mut host = HostBuilder::new().load(config.host).build()?;
+        let host = HostBuilder::new().load(config.host).build()?;
         let runtime_config =
             RuntimeConfigManager::from_provider(provider, context, reload_options).await?;
-        let workflow_registry = host
-            .store()
-            .map(|store| DurableWorkflowRegistry::new(store.clone()));
-        let entity_registry = host
-            .store()
-            .map(|store| DurableEntityRegistry::new(store.clone()));
-        let workflow_call_worker = Arc::new(Mutex::new(None));
-        let workflow_call_waiters = Arc::new(Mutex::new(WorkflowCallWaiterRegistry::default()));
-        let source_workflows = Arc::new(Mutex::new(BTreeMap::new()));
-        let entity_invoker = Arc::new(Mutex::new(None));
-        let workflow_registry_ledger = Arc::new(Mutex::new(WorkflowRegistryLedger::default()));
-        install_local_workflow_call_port(
-            &mut host,
-            workflow_registry.as_ref(),
-            &workflow_call_worker,
-            &workflow_call_waiters,
-            &workflow_registry_ledger,
-            &runtime_config,
-        );
-        install_local_entity_invocation(&mut host);
-        update_local_entity_invoker(&host, &entity_invoker)?;
-        install_local_event_source(
-            &mut host,
-            &workflow_call_worker,
-            &source_workflows,
-            &entity_invoker,
-            &workflow_registry_ledger,
-        );
-        Ok(Self {
-            host,
-            decimal_expressions_enabled: true,
-            runtime_config,
-            runtime_config_reload_task: None,
-            #[cfg(feature = "host")]
-            process_memory_task: None,
-            worker: None,
-            worker_handle: None,
-            worker_task: None,
-            terminal_callback: None,
-            workflows: Arc::default(),
-            versioned_workflows: Arc::default(),
-            workflow_registry_ledger,
-            workflow_registry,
-            definition_loader: None,
-            definition_loads: WorkflowDefinitionLoadMap::default(),
-            workflow_extensions: WorkflowExtensionRegistry::default(),
-            entity_registry,
-            workflow_call_worker,
-            workflow_call_waiters,
-            source_workflows,
-            entity_invoker,
-            plugin_status_provider: None,
-        })
+        Self::assemble(host, runtime_config, None, true)
     }
 
     /// Creates a runtime around an already composed Host using default engine settings.
@@ -1701,7 +1527,7 @@ impl FlektorRuntime {
 
     #[doc(hidden)]
     pub fn from_host_with_runtime_manager_and_plugin_status_and_decimal_policy(
-        mut host: Host,
+        host: Host,
         runtime_config: Arc<RuntimeConfigManager>,
         plugin_status_provider: Option<Arc<dyn HostPluginStatusProvider>>,
         decimal_expressions_enabled: bool,
@@ -1709,6 +1535,21 @@ impl FlektorRuntime {
         host.ports()
             .workflow_metrics
             .apply(runtime_config.try_config()?.observability.metrics.workflow);
+        Self::assemble(
+            host,
+            runtime_config,
+            plugin_status_provider,
+            decimal_expressions_enabled,
+        )
+    }
+
+    /// Installs the local ports on the Host and wraps it in a runtime that serves nothing yet.
+    fn assemble(
+        mut host: Host,
+        runtime_config: Arc<RuntimeConfigManager>,
+        plugin_status_provider: Option<Arc<dyn HostPluginStatusProvider>>,
+        decimal_expressions_enabled: bool,
+    ) -> Result<Self, CoreError> {
         let workflow_registry = host
             .store()
             .map(|store| DurableWorkflowRegistry::new(store.clone()));
@@ -1747,7 +1588,7 @@ impl FlektorRuntime {
             worker: None,
             worker_handle: None,
             worker_task: None,
-            terminal_callback: None,
+            terminal_callback: Arc::default(),
             workflows: Arc::default(),
             versioned_workflows: Arc::default(),
             workflow_registry_ledger,

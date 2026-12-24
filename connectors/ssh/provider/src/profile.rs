@@ -54,7 +54,7 @@ pub(crate) struct SshHostPort {
 }
 
 impl SshHostPort {
-    fn new(value: HostGrant) -> Result<Self, OperatorError> {
+    fn new(value: &HostGrant) -> Result<Self, OperatorError> {
         let host = value.host.trim().trim_end_matches('.').to_ascii_lowercase();
         if value.port == 0 || !Self::valid_host(&host) {
             return Err(SshProviderProfile::policy_denied());
@@ -149,7 +149,7 @@ impl SshProviderProfile {
         let hosts = document
             .allowed_hosts
             .into_iter()
-            .map(SshHostPort::new)
+            .map(|value| SshHostPort::new(&value))
             .collect::<Result<BTreeSet<_>, _>>()?;
         if hosts.is_empty() || hosts.len() > MAX_HOSTS {
             return Err(Self::policy_denied());

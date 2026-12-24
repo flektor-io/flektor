@@ -19,16 +19,14 @@ use flektor_contracts::domain::{
 };
 use flektor_contracts::ports::{AwakeableTokenDeliveryKey, DurablePromisePort};
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresPromiseStore, PostgresPromiseWakeResource,
-    PostgresStorage, PostgresTls, PromiseEscrowKey, TlsMode,
+    PostgresBase, PostgresModule, PostgresOptions, PostgresPromiseStore,
+    PostgresPromiseWakeResource, PostgresStorage, PostgresTls, PromiseEscrowKey, TlsMode,
 };
+use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use serde_json::{Value, json};
 use sqlx::Row;
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{ContainerAsync, runners::AsyncRunner},
-};
+use testcontainers_modules::{postgres::Postgres, testcontainers::ContainerAsync};
 
 struct TestSecretResolver(String);
 
@@ -61,8 +59,7 @@ pub async fn start_store() -> Option<(
         eprintln!("SKIP PostgreSQL promise tests: Docker is unavailable");
         return None;
     }
-    let container = Postgres::default()
-        .start()
+    let container = FixturePort::start(Postgres::default(), 5432)
         .await
         .expect("start PostgreSQL test container");
     let host = container.get_host().await.expect("container host");
@@ -74,6 +71,11 @@ pub async fn start_store() -> Option<(
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Promises),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -84,11 +86,12 @@ pub async fn start_store() -> Option<(
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL test storage");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
-    let promises = PostgresPromiseStore::new(storage.clone(), PromiseEscrowKey::new([9; 32]));
+    let promises = PostgresPromiseStore::new(storage.clone(), PromiseEscrowKey::new([9; 32]))
+        .expect("selected schema module");
     Some((container, storage, promises))
 }
 
@@ -355,6 +358,11 @@ async fn pending_promise_wake_survives_restart_and_enters_the_job_outbox_once() 
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Promises),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -365,7 +373,8 @@ async fn pending_promise_wake_survives_restart_and_enters_the_job_outbox_once() 
     let restarted_storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("reconnect PostgreSQL after process restart");
-    let wake_resource = PostgresPromiseWakeResource::new(restarted_storage.clone());
+    let wake_resource = PostgresPromiseWakeResource::new(restarted_storage.clone())
+        .expect("selected schema module");
     let dispatched = wake_resource
         .dispatch_pending(16)
         .await
@@ -589,6 +598,19 @@ async fn awakeable_tokens_are_recovered_from_authenticated_encrypted_escrow() {
     );
     force_promise_expired(&storage, &scope, &promise).await;
     assert_eq!(promises.expire_due().await.expect("expire awakeable"), 1);
+    assert_eq!(
+        promises
+            .recover_awakeable_token_owned(&context, &claim, &key)
+            .await
+            .expect("the replay after the expiry recovers the token"),
+        recovered
+    );
+    sqlx::query("DELETE FROM flektor_promises WHERE execution_id = $1 AND run_id = $2")
+        .bind(execution.execution_id.as_str())
+        .bind(execution.run_id.as_str())
+        .execute(storage.pool())
+        .await
+        .expect("delete the promise");
     let escrow_count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM flektor_awakeable_token_escrow
          WHERE execution_id = $1 AND run_id = $2 AND promise_name = $3",
@@ -598,7 +620,7 @@ async fn awakeable_tokens_are_recovered_from_authenticated_encrypted_escrow() {
     .bind(&promise.name)
     .fetch_one(storage.pool())
     .await
-    .expect("count expired escrow");
+    .expect("count the escrow of the deleted promise");
     assert_eq!(escrow_count, 0);
 }
 

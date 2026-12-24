@@ -192,19 +192,16 @@ impl DslSchemaBuilder {
     }
 
     fn nodes_schema(registry: &dyn OperatorRegistry) -> Value {
-        let mut kinds: Vec<String> = registry
+        let mut item_properties = Self::node_properties();
+        let mut kinds = registry
             .list_task_descriptors()
             .into_iter()
             .map(|descriptor| descriptor.kind)
-            .collect();
-        kinds.extend(
-            ControlNode::ALL
-                .into_iter()
-                .map(|node| node.kind().to_owned()),
-        );
-        let mut item_properties = Self::node_properties();
-        let mut kinds = kinds
-            .into_iter()
+            .chain(
+                ControlNode::ALL
+                    .into_iter()
+                    .map(|node| node.kind().to_owned()),
+            )
             .map(|kind| match kind.as_str() {
                 "DELAY" | "END" | "MAPPING" | "SET" | "WAIT_EVENT" | "WORKFLOW_CALL"
                 | "ENTITY_CALL" => kind.to_ascii_lowercase(),
@@ -242,10 +239,10 @@ impl DslSchemaBuilder {
         json!({
             "type": "object",
             "properties": {
-                "init": {"oneOf": [node.clone(), {"type": "null"}]},
-                "success": {"oneOf": [node.clone(), {"type": "null"}]},
-                "failure": {"oneOf": [node.clone(), {"type": "null"}]},
-                "cancelled": {"oneOf": [node.clone(), {"type": "null"}]},
+                "init": {"oneOf": [node, {"type": "null"}]},
+                "success": {"oneOf": [node, {"type": "null"}]},
+                "failure": {"oneOf": [node, {"type": "null"}]},
+                "cancelled": {"oneOf": [node, {"type": "null"}]},
                 "exit": {"oneOf": [node, {"type": "null"}]}
             },
             "additionalProperties": false

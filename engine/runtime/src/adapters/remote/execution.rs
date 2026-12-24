@@ -255,7 +255,7 @@ impl RemoteExecutionStore {
             json!([wire]),
         )
         .await?;
-        Ok(commit_result(value, view))
+        Ok(commit_result(&value, view))
     }
 }
 
@@ -793,7 +793,7 @@ impl ExecutionJournalStore for RemoteExecutionStore {
             json!([execution]),
         )
         .await
-        .and_then(decode_execution_events)
+        .and_then(|value| decode_execution_events(&value))
     }
 
     async fn replay_events_page(
@@ -811,7 +811,7 @@ impl ExecutionJournalStore for RemoteExecutionStore {
             json!([execution, after_sequence, limit]),
         )
         .await
-        .and_then(decode_execution_event_page)
+        .and_then(|value| decode_execution_event_page(&value))
     }
 
     async fn commit_batch(
@@ -859,7 +859,7 @@ impl ExecutionJournalStore for RemoteExecutionStore {
                                 reason: "remote batch response has fewer results than transitions"
                                     .into(),
                             })
-                            .map(|result| commit_result(result, transition.view)),
+                            .map(|result| commit_result(&result, transition.view)),
                     })
                     .collect(),
                 None => transitions
@@ -980,7 +980,7 @@ impl ExecutionClaimsAndGatesStore for RemoteExecutionStore {
         if value.is_null() {
             return Ok(None);
         }
-        let claim = decode_claim(value)?;
+        let claim = decode_claim(&value)?;
         Ok(Some(claim))
     }
 
@@ -1009,7 +1009,7 @@ impl ExecutionClaimsAndGatesStore for RemoteExecutionStore {
         if value.is_null() {
             return Ok(None);
         }
-        Ok(Some(decode_claim(value)?))
+        Ok(Some(decode_claim(&value)?))
     }
 
     async fn release_claim(

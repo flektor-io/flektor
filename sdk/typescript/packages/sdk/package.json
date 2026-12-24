@@ -10,7 +10,7 @@
   "repository": "https://github.com/flektor-io/flektor",
   "homepage": "https://github.com/flektor-io/flektor",
   "bugs": {
-    "email": "dylanbarbona97@gmail.com"
+    "email": "flektorsupport@gmail.com"
   },
   "type": "module",
   "bin": {
@@ -72,7 +72,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "bun run --cwd ../plugin-api build && bun run --cwd ../nestjs build && bunx --no-install --bun tsdown && bun ../../scripts/package-wasm.ts sdk && bun ../../scripts/package-native-host.ts",
+    "build": "bunx --no-install --bun tsdown && bun ../../scripts/package-wasm.ts sdk && bun ../../scripts/package-native-host.ts",
     "build:native-host": "bun ../../scripts/package-native-host.ts",
     "test": "bun test --preload ../../scripts/test-engine-preload.ts",
     "typecheck": "bunx --no-install --bun tsc -p tsconfig.json",
@@ -113,9 +113,6 @@
     }
   },
   "devDependencies": {
-    "@bufbuild/protobuf": "^2.17.0",
-    "@connectrpc/connect": "^2.4.1",
-    "@connectrpc/connect-node": "^2.4.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   }

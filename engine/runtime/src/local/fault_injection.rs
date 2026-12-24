@@ -238,6 +238,10 @@ impl FaultInjector {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Consume the typed injection error while converting it to the runtime store boundary"
+)]
 fn injected_error(error: FaultInjectionError) -> CoreError {
     CoreError::Store {
         reason: error.to_string(),

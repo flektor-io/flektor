@@ -29,7 +29,7 @@ unused_dependencies = "allow"
 
 [dependencies]
 flektor-plugin-sdk.workspace = true
-flektor-host = { workspace = true, features = ["archive-s3", "plugin-host", "plugin-manager", "postgres", "protocol"] }
+flektor-host = { workspace = true, features = ["archive-s3", "host-support", "plugin-host", "plugin-manager", "postgres", "protocol"] }
 flektor-core = { workspace = true }
 flektor-runtime = { workspace = true }
 flektor-data-validation.workspace = true
@@ -70,7 +70,7 @@ clap.workspace = true
 flektor-host = { workspace = true, features = ["archive-s3", "ingress-http", "plugin-host", "plugin-manager", "postgres", "protocol", "testing"] }
 flektor-app-cli.workspace = true
 flektor-console.workspace = true
-flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+flektor-hosting-testkit = { workspace = true, features = ["containers", "testing"] }
 reqwest.workspace = true
 tonic.workspace = true
 tempfile.workspace = true

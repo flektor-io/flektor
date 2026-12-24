@@ -262,6 +262,10 @@ impl WorkflowCallConfig {
 }
 
 impl DelayConfig {
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "Serde skip_serializing_if callbacks require a reference"
+    )]
     fn is_zero_i64(value: &i64) -> bool {
         *value == 0
     }
@@ -424,6 +428,10 @@ impl EndConfig {
         values.contains(&value)
     }
 
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "Serde skip_serializing_if callbacks require a reference"
+    )]
     fn is_zero_i32(value: &i32) -> bool {
         *value == 0
     }

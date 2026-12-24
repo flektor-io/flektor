@@ -144,41 +144,97 @@ impl DependencyGraph {
 
 #[derive(Debug)]
 pub(crate) struct ReadyNodeSet {
-    words: Vec<u64>,
-    first_nonempty_word: usize,
+    node_count: usize,
+    storage: ReadyNodeSetStorage,
+}
+
+#[derive(Debug)]
+enum ReadyNodeSetStorage {
+    Inline(Option<NodeId>),
+    Words {
+        words: Vec<u64>,
+        first_nonempty_word: usize,
+        live_count: usize,
+    },
 }
 
 impl ReadyNodeSet {
     pub(crate) fn new(node_count: usize) -> Self {
-        let word_count = node_count.div_ceil(u64::BITS as usize);
         Self {
-            words: vec![0; word_count],
-            first_nonempty_word: word_count,
+            node_count,
+            storage: ReadyNodeSetStorage::Inline(None),
         }
     }
 
     pub(crate) fn insert(&mut self, id: NodeId) {
+        if id.index() >= self.node_count {
+            return;
+        }
         let word_index = id.index() / u64::BITS as usize;
         let bit = 1_u64 << (id.index() % u64::BITS as usize);
-        if let Some(word) = self.words.get_mut(word_index) {
-            *word |= bit;
-            self.first_nonempty_word = self.first_nonempty_word.min(word_index);
+        match &mut self.storage {
+            ReadyNodeSetStorage::Inline(None) => {
+                self.storage = ReadyNodeSetStorage::Inline(Some(id));
+            }
+            ReadyNodeSetStorage::Inline(Some(existing)) if *existing == id => {}
+            ReadyNodeSetStorage::Inline(Some(existing)) => {
+                let word_count = self.node_count.div_ceil(u64::BITS as usize);
+                let existing = *existing;
+                let mut words = vec![0; word_count];
+                for candidate in [existing, id] {
+                    let index = candidate.index();
+                    words[index / u64::BITS as usize] |= 1_u64 << (index % u64::BITS as usize);
+                }
+                self.storage = ReadyNodeSetStorage::Words {
+                    words,
+                    first_nonempty_word: word_index.min(existing.index() / u64::BITS as usize),
+                    live_count: 2,
+                };
+            }
+            ReadyNodeSetStorage::Words {
+                words,
+                first_nonempty_word,
+                live_count,
+            } => {
+                let Some(word) = words.get_mut(word_index) else {
+                    return;
+                };
+                if *word & bit == 0 {
+                    *word |= bit;
+                    *live_count += 1;
+                    *first_nonempty_word = (*first_nonempty_word).min(word_index);
+                }
+            }
         }
     }
 
     pub(crate) fn pop_first(&mut self) -> Option<NodeId> {
-        while let Some(word) = self.words.get_mut(self.first_nonempty_word) {
-            if *word == 0 {
-                self.first_nonempty_word += 1;
-                continue;
+        match &mut self.storage {
+            ReadyNodeSetStorage::Inline(node) => node.take(),
+            ReadyNodeSetStorage::Words {
+                words,
+                first_nonempty_word,
+                live_count,
+            } => {
+                while let Some(word) = words.get_mut(*first_nonempty_word) {
+                    if *word == 0 {
+                        *first_nonempty_word += 1;
+                        continue;
+                    }
+                    let word_index = *first_nonempty_word;
+                    let bit_index = word.trailing_zeros() as usize;
+                    *word &= !(1_u64 << bit_index);
+                    *live_count -= 1;
+                    if *live_count == 0 {
+                        *first_nonempty_word = words.len();
+                    }
+                    return Some(NodeId::from_index(
+                        word_index * u64::BITS as usize + bit_index,
+                    ));
+                }
+                None
             }
-            let bit_index = word.trailing_zeros() as usize;
-            *word &= !(1_u64 << bit_index);
-            return Some(NodeId::from_index(
-                self.first_nonempty_word * u64::BITS as usize + bit_index,
-            ));
         }
-        None
     }
 }
 
@@ -261,6 +317,10 @@ impl PlanGraph {
         self.by_name.get(name).copied()
     }
 
+    pub(crate) fn node_ids(&self) -> impl Iterator<Item = NodeId> + use<> {
+        (0..self.nodes.len()).map(NodeId::from_index)
+    }
+
     pub(crate) fn node(&self, id: NodeId) -> Option<&Node> {
         self.nodes.get(id.index())
     }
@@ -301,7 +361,7 @@ pub struct WorkflowCompilerStats {
 #[cfg(test)]
 mod tests {
     use crate::domain::utils::MAX_NODES;
-    use crate::plan::types::{NodeId, ReadyNodeSet};
+    use crate::plan::types::{NodeId, ReadyNodeSet, ReadyNodeSetStorage};
 
     #[test]
     fn ready_node_set_deduplicates_and_pops_node_ids_in_ascending_order() {
@@ -328,6 +388,44 @@ mod tests {
             ]
         );
         assert!(ready.pop_first().is_none());
+    }
+
+    #[test]
+    fn ready_node_set_keeps_singletons_inline_and_stops_after_the_last_word() {
+        let mut ready = ReadyNodeSet::new(MAX_NODES);
+        assert!(matches!(&ready.storage, ReadyNodeSetStorage::Inline(None)));
+
+        let later = NodeId::from_index(130);
+        ready.insert(later);
+        ready.insert(later);
+        assert!(matches!(
+            &ready.storage,
+            ReadyNodeSetStorage::Inline(Some(node)) if *node == later
+        ));
+        assert_eq!(ready.pop_first(), Some(later));
+        assert!(matches!(&ready.storage, ReadyNodeSetStorage::Inline(None)));
+
+        ready.insert(later);
+        let earlier = NodeId::from_index(2);
+        ready.insert(earlier);
+        assert!(matches!(
+            &ready.storage,
+            ReadyNodeSetStorage::Words { live_count: 2, .. }
+        ));
+        assert_eq!(ready.pop_first(), Some(earlier));
+        let inserted_earlier = NodeId::from_index(1);
+        ready.insert(inserted_earlier);
+        assert_eq!(ready.pop_first(), Some(inserted_earlier));
+        assert_eq!(ready.pop_first(), Some(later));
+        assert!(matches!(
+            &ready.storage,
+            ReadyNodeSetStorage::Words {
+                words,
+                first_nonempty_word,
+                live_count: 0,
+            } if *first_nonempty_word == words.len()
+        ));
+        assert_eq!(ready.pop_first(), None);
     }
 
     #[test]

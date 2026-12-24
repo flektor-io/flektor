@@ -6,37 +6,39 @@
     "moduleResolution": "Bundler",
     "types": ["bun", "node"],
     "paths": {
-      "@flektor-io/core": ["./packages/core/src/index.ts"],
-      "@flektor-io/core/testing": ["./packages/core/src/testing.ts"],
-      "@flektor-io/code": ["./packages/code/src/index.ts"],
-      "@flektor-io/wasm": ["./packages/wasm/src/index.ts"],
-      "@flektor-io/client": ["./packages/client/src/index.ts"],
-      "@flektor-io/client/code": ["./packages/client/src/code.ts"],
-      "@flektor-io/plugins": ["./packages/plugin-api/src/index.ts"],
-      "@flektor-io/plugin-host": ["./packages/plugin-host/src/index.ts"],
-      "@flektor-io/contracts": ["./packages/contracts/src/index.ts"],
-      "@flektor-io/kernel": ["./packages/kernel/src/index.ts"],
-      "@flektor-io/runtime": ["./packages/runtime/src/index.ts"],
+      "@flektor-io/core": ["${configDir}/../core/src/index.ts"],
+      "@flektor-io/core/testing": ["${configDir}/../core/src/testing.ts"],
+      "@flektor-io/code": ["${configDir}/../code/src/index.ts"],
+      "@flektor-io/wasm": ["${configDir}/../wasm/src/index.ts"],
+      "@flektor-io/client": ["${configDir}/../client/src/index.ts"],
+      "@flektor-io/client/code": ["${configDir}/../client/src/code.ts"],
+      "@flektor-io/plugins": ["${configDir}/../plugin-api/src/index.ts"],
+      "@flektor-io/plugin-host": ["${configDir}/../plugin-host/src/index.ts"],
+      "@flektor-io/contracts": ["${configDir}/../contracts/src/index.ts"],
+      "@flektor-io/kernel": ["${configDir}/../kernel/src/index.ts"],
+      "@flektor-io/runtime": ["${configDir}/../runtime/src/index.ts"],
       "@flektor-io/runtime/adapter-composition": [
-        "./packages/runtime/src/adapter-composition.ts"
+        "${configDir}/../runtime/src/adapter-composition.ts"
       ],
-      "@flektor-io/runtime/bridge": ["./packages/runtime/src/bridge.ts"],
+      "@flektor-io/runtime/bridge": ["${configDir}/../runtime/src/bridge.ts"],
       "@flektor-io/runtime/dispatcher": [
-        "./packages/runtime/src/dispatcher.ts"
+        "${configDir}/../runtime/src/dispatcher.ts"
       ],
       "@flektor-io/runtime/execution-backend": [
-        "./packages/runtime/src/execution-backend.ts"
+        "${configDir}/../runtime/src/execution-backend.ts"
       ],
-      "@flektor-io/runtime/lifecycle": ["./packages/runtime/src/lifecycle.ts"],
+      "@flektor-io/runtime/lifecycle": [
+        "${configDir}/../runtime/src/lifecycle.ts"
+      ],
       "@flektor-io/runtime/rust-port-adapters": [
-        "./packages/runtime/src/rust-port-adapters.ts"
+        "${configDir}/../runtime/src/rust-port-adapters.ts"
       ],
       "@flektor-io/runtime/workflow-registry": [
-        "./packages/runtime/src/workflow-registry.ts"
+        "${configDir}/../runtime/src/workflow-registry.ts"
       ],
-      "@flektor-io/runtime/testing": ["./packages/runtime/src/testing.ts"],
-      "@flektor-io/nestjs": ["./packages/nestjs/src/index.ts"],
-      "@flektor-io/types": ["./packages/types/src/index.ts"]
+      "@flektor-io/runtime/testing": ["${configDir}/../runtime/src/testing.ts"],
+      "@flektor-io/nestjs": ["${configDir}/../nestjs/src/index.ts"],
+      "@flektor-io/types": ["${configDir}/../types/src/index.ts"]
     },
     "strict": true,
     "declaration": true,
@@ -46,6 +48,8 @@
     "skipLibCheck": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "resolveJsonModule": true,
     "noEmit": true
   }

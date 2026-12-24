@@ -11,6 +11,11 @@ are written in English. Preserve stable contract strings and fixtures when editi
 
 ## Contribute from a fork
 
+Use a short-lived branch for one change. Target `main` for independent work.
+Coordinate changes that depend on the temporary `dev` integration line with its
+maintainer first. Follow the [integration checklist](docs/development/integration.md)
+when moving a reviewed candidate to main.
+
 1. Fork the repository and create a branch for one focused change.
 2. Make the change in the owning crate or package, with tests and documentation where needed.
 3. Run `./scripts/check.sh`, `./scripts/check.sh security-static`, and the relevant API, contract,
@@ -23,6 +28,14 @@ Each commit must include a `Signed-off-by` trailer; `git commit -s` creates it a
 of the Developer Certificate of Origin (DCO). Contributions are distributed under the MIT License;
 the repository does not require a CLA. Report vulnerabilities privately through
 [`SECURITY.md`](SECURITY.md).
+
+## Conduct and maintainer responsibilities
+
+The [code of conduct](CODE_OF_CONDUCT.md) applies to every project space.
+
+Flektor has one maintainer, who handles triage, review, security reports, conduct reports, and releases. Nobody
+covers absences, and replies are best effort except for the times in [`SECURITY.md`](SECURITY.md). Ask questions
+and report bugs through the issue forms. GitHub Discussions stay off until a moderator accepts that work.
 
 ## Before changing code
 

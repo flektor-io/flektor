@@ -25,6 +25,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 /sdk/typescript/packages/sdk/dist/bin/
+/examples/deployment/*/.build/
 /sdk/typescript/packages/runtime-*/runtime/
 /sdk/typescript/packages/runtime-*/LICENSE
 /sdk/typescript/packages/runtime-*/THIRD-PARTY-NOTICES.txt

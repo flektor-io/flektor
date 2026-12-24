@@ -2,6 +2,7 @@ use crate::contracts::platform::ExecutionPlatform;
 use crate::execution_platform::DEFAULT_PLATFORM;
 use crate::telemetry::Metrics;
 use chrono::{DateTime, Utc};
+use serde_json::Value;
 use std::collections::HashMap;
 use std::fmt::{Display, Formatter, Result as FmtResult};
 use std::mem::take as MemTake;
@@ -537,7 +538,7 @@ async fn record_failure<E: RetryFailure>(
         let persisted_failure = expired_resolution.persisted_failure();
         if let Some(record) = result.history.last_mut() {
             record.status = AttemptStatus::Failed;
-            record.error = expired_resolution.failure.message.clone();
+            record.error.clone_from(&expired_resolution.failure.message);
             record.failure = Some(persisted_failure);
         }
         result.failure = Some(expired_resolution);
@@ -713,9 +714,13 @@ fn evaluate_retry_if(
     let empty = JsonMap::new();
     let mut execution = context.execution.clone();
     execution.attempt = current as i64;
+    let event = inputs
+        .event
+        .as_deref()
+        .map_or(Value::Null, |event| Value::Object(event.clone()));
     let environment = Env {
-        event: &inputs.event,
-        context: &serde_json::Value::Null,
+        event: &event,
+        context: &Value::Null,
         outputs: &outputs,
         errors: &errors,
         statuses: &statuses,
@@ -731,8 +736,7 @@ fn evaluate_retry_if(
         strict_null_comparisons: inputs.strict_null_comparisons,
         ..Env::empty()
     };
-    ExpressionResolver::evaluate(&serde_json::Value::Object(expression.clone()), &environment)
-        .unwrap_or(false)
+    ExpressionResolver::evaluate(&Value::Object(expression.clone()), &environment).unwrap_or(false)
 }
 
 fn application_error_code(failure: &NodeFailure) -> Option<&str> {

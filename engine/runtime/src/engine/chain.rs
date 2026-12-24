@@ -1,11 +1,13 @@
 //! Collects the transitions of an inlined chain before one atomic commit.
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::future::Future;
 use std::mem::take;
 
 use crate::contracts::ports::{ChainedTransition, Effects, NodeClaim, TransitionDelta};
-use crate::domain::context::NodeContext;
+use crate::domain::context::{InvocationId, NodeContext};
+use crate::domain::error::CoreError;
 use crate::domain::state::{AttemptRecord, ExecutionView, Job};
 use crate::domain::workflow::{NodeStatus, WorkflowStatus};
 
@@ -33,6 +35,8 @@ pub(crate) struct ChainState {
     pub(crate) current: Option<ExecutionView>,
     pub(crate) steps: Vec<ChainedTransition>,
     pub(crate) deferred: Vec<DeferredCompletion>,
+    /// Jobs of `steps` that the chain has not considered yet, as a step and an invocation.
+    frontier: VecDeque<(usize, InvocationId)>,
 }
 
 impl ChainState {
@@ -43,6 +47,7 @@ impl ChainState {
             current: None,
             steps: Vec::new(),
             deferred: Vec::new(),
+            frontier: VecDeque::new(),
         }
     }
 
@@ -69,6 +74,50 @@ impl ChainState {
         });
     }
 
+    /// Adds the jobs of the last step to the end of the frontier.
+    pub(crate) fn extend_frontier() {
+        Self::with(|state| {
+            if let Some(index) = state.steps.len().checked_sub(1) {
+                state.frontier.extend(
+                    state.steps[index]
+                        .effects
+                        .jobs
+                        .iter()
+                        .map(|job| (index, job.invocation_id.clone())),
+                );
+            }
+        });
+    }
+
+    /// Moves the next job out of the step that made it ready, with the view it runs on. A job that
+    /// `admits` rejects stays in its step and is published with it.
+    pub(crate) fn take_next(
+        admits: impl FnOnce(&Job, &ExecutionView) -> bool,
+    ) -> Result<Option<(Job, ExecutionView)>, CoreError> {
+        Self::with(|state| {
+            let (Some((index, invocation)), Some(view)) =
+                (state.frontier.front(), state.current.as_ref())
+            else {
+                return Ok(None);
+            };
+            let jobs = &mut state.steps[*index].effects.jobs;
+            // A second entry of one invocation has no job left and must not run again.
+            let position = jobs
+                .iter()
+                .position(|job| job.invocation_id == *invocation)
+                .ok_or(CoreError::ExecutionConflict)?;
+            if !admits(&jobs[position], view) {
+                return Ok(None);
+            }
+            let job = jobs.remove(position);
+            jobs.retain(|queued| queued.invocation_id != job.invocation_id);
+            let view = view.clone();
+            state.frontier.pop_front();
+            Ok(Some((job, view)))
+        })
+        .unwrap_or(Ok(None))
+    }
+
     pub(crate) fn push_deferred(deferred: DeferredCompletion) {
         Self::with(|state| state.deferred.push(deferred));
     }
@@ -83,6 +132,7 @@ impl ChainState {
                     current: state.current.take(),
                     steps: take(&mut state.steps),
                     deferred: take(&mut state.deferred),
+                    frontier: take(&mut state.frontier),
                 }
             })
             .ok()
@@ -92,11 +142,15 @@ impl ChainState {
 #[cfg(test)]
 mod tests {
     use chrono::Utc;
+    use serde_json::{from_value, json, to_value};
 
     use super::ChainState;
-    use crate::contracts::ports::NodeClaim;
-    use crate::domain::context::ExecutionRef;
-    use crate::domain::state::FencingToken;
+    use crate::contracts::ports::{Effects, NodeClaim, TransitionDelta};
+    use crate::domain::context::{ExecutionContext, ExecutionRef, InvocationId};
+    use crate::domain::error::CoreError;
+    use crate::domain::state::{
+        ExecutionView, FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot, FencingToken, Job,
+    };
 
     fn claim() -> NodeClaim {
         NodeClaim {
@@ -146,5 +200,139 @@ mod tests {
         assert!(taken.steps.is_empty());
         assert!(taken.deferred.is_empty());
         assert_eq!(taken.head_invocation, "invocation");
+    }
+
+    fn view() -> ExecutionView {
+        from_value(json!({
+            "schema_version": 1,
+            "execution": {"executionId": "execution", "runId": "run-0"},
+            "event": {}, "context": {},
+            "feature_decision_catalog_digest": FEATURE_DECISION_CATALOG_DIGEST,
+            "feature_decision_snapshot": to_value(FeatureDecisionSnapshot::empty()).expect("snapshot"),
+            "metadata": to_value(ExecutionContext::default()).expect("metadata"),
+            "state": {}, "status": "running",
+            "revision": 0, "pending_invocations": {}, "timeline": [], "nodes": {}
+        }))
+        .expect("view")
+    }
+
+    fn job(invocation: &str) -> Job {
+        from_value(json!({
+            "schema_version": 1,
+            "execution": {"executionId": "execution", "runId": "run-0"},
+            "invocation_id": invocation,
+            "generation": 0,
+            "transition_id": "transition",
+            "node": {"id": invocation}
+        }))
+        .expect("job")
+    }
+
+    /// Collects a step that made `invocations` ready.
+    fn push_step(invocations: &[&str]) {
+        let before = view();
+        let mut after = before.clone();
+        after.revision += 1;
+        after.metadata.now = Some(Utc::now());
+        let delta = TransitionDelta::from_transition(
+            &before,
+            &after,
+            "transition",
+            before.execution.clone(),
+            None,
+            None,
+            None,
+        )
+        .expect("delta");
+        let effects = Effects {
+            jobs: invocations
+                .iter()
+                .map(|invocation| job(invocation))
+                .collect(),
+            ..Effects::default()
+        };
+        ChainState::push_step(delta, effects, &after);
+        ChainState::extend_frontier();
+    }
+
+    fn next(admits: bool) -> Result<Option<InvocationId>, CoreError> {
+        ChainState::take_next(|_, _| admits).map(|taken| taken.map(|(job, _)| job.invocation_id))
+    }
+
+    fn published() -> Vec<Vec<String>> {
+        ChainState::take_all()
+            .expect("state inside the scope")
+            .steps
+            .iter()
+            .map(|step| {
+                step.effects
+                    .jobs
+                    .iter()
+                    .map(|job| job.invocation_id.to_string())
+                    .collect()
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn accepted_jobs_leave_their_step_in_the_order_they_became_ready() {
+        // Arrange
+        let state = ChainState::new("invocation".into(), claim());
+
+        // Act
+        let (taken, rejected, published) = state
+            .scope(async {
+                push_step(&["a", "b", "c"]);
+                let mut taken = vec![next(true).expect("a").expect("a")];
+                push_step(&["d", "e"]);
+                for _ in 0..3 {
+                    taken.push(next(true).expect("next").expect("next"));
+                }
+                (taken, next(false).expect("rejected"), published())
+            })
+            .await;
+
+        // Assert
+        let taken = taken.iter().map(ToString::to_string).collect::<Vec<_>>();
+        assert_eq!(taken, ["a", "b", "c", "d"]);
+        assert!(rejected.is_none());
+        assert_eq!(published, [vec![], vec!["e".to_owned()]]);
+    }
+
+    #[tokio::test]
+    async fn a_rejected_job_keeps_its_place_and_stops_later_siblings() {
+        // Arrange
+        let state = ChainState::new("invocation".into(), claim());
+
+        // Act
+        let (first, published) = state
+            .scope(async {
+                push_step(&["a", "b"]);
+                (next(false).expect("rejected"), published())
+            })
+            .await;
+
+        // Assert
+        assert!(first.is_none());
+        assert_eq!(published, [["a".to_owned(), "b".to_owned()]]);
+    }
+
+    #[tokio::test]
+    async fn a_repeated_invocation_never_runs_twice() {
+        // Arrange
+        let state = ChainState::new("invocation".into(), claim());
+
+        // Act
+        let (first, second, published) = state
+            .scope(async {
+                push_step(&["a", "a"]);
+                (next(true), next(true), published())
+            })
+            .await;
+
+        // Assert
+        assert!(first.expect("first").is_some());
+        assert!(matches!(second, Err(CoreError::ExecutionConflict)));
+        assert_eq!(published, [Vec::<String>::new()]);
     }
 }

@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::contracts::ports::{EffectDeclaration, EffectVariant};
+use flektor_contracts::ports::{EffectDeclaration, EffectVariant};
 use flektor_runtime::composition::internal::{
     CoreError, Error, JsonMap, NodeContext, NodeDefinition, NodeFactory, NodeOperator, NodeRuntime,
     Operation, OperatorDescriptor, OperatorRegistration, ResolvedInput, RunOutcome,

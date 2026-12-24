@@ -191,6 +191,10 @@ pub enum PromiseCombinatorMode {
 }
 
 impl PromiseCombinatorSpec {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn build(&self, execution: ExecutionRef) -> Result<PromiseCombinator, ControlPlanError> {
         if self.names.is_empty() {
             return Err(ControlPlanError::InvalidValue("of"));

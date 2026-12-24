@@ -145,8 +145,7 @@ fn visibility_query_quotas_have_bounded_startup_only_defaults() {
     // Act
     let startup_only = paths
         .iter()
-        .map(|path| RuntimeConfigRegistry::get(path).is_some_and(|key| key.is_startup_only()))
-        .collect::<Vec<_>>();
+        .all(|path| RuntimeConfigRegistry::get(path).is_some_and(|key| key.is_startup_only()));
     let mut invalid = defaults.clone();
     invalid.visibility.query_rate_per_minute = MAX_VISIBILITY_QUERY_RATE_PER_MINUTE + 1;
 
@@ -163,7 +162,7 @@ fn visibility_query_quotas_have_bounded_startup_only_defaults() {
         defaults.visibility.query_max_terms,
         MAX_VISIBILITY_QUERY_TERMS
     );
-    assert!(startup_only.into_iter().all(|value| value));
+    assert!(startup_only);
     assert!(invalid.validate().is_err());
 }
 
@@ -183,8 +182,7 @@ fn batch_recovery_limits_have_bounded_startup_only_defaults() {
     // Act
     let startup_only = paths
         .iter()
-        .map(|path| RuntimeConfigRegistry::get(path).is_some_and(|key| key.is_startup_only()))
-        .collect::<Vec<_>>();
+        .all(|path| RuntimeConfigRegistry::get(path).is_some_and(|key| key.is_startup_only()));
     let mut invalid = defaults.clone();
     invalid.recovery.max_batch_executions = MAX_BATCH_RECOVERY_MAX_EXECUTIONS + 1;
 
@@ -213,7 +211,7 @@ fn batch_recovery_limits_have_bounded_startup_only_defaults() {
         defaults.recovery.consecutive_failure_threshold,
         DEFAULT_BATCH_RECOVERY_CONSECUTIVE_FAILURE_THRESHOLD
     );
-    assert!(startup_only.into_iter().all(|value| value));
+    assert!(startup_only);
     assert!(invalid.validate().is_err());
     let mut invalid = defaults.clone();
     invalid.recovery.max_in_flight = MAX_BATCH_RECOVERY_MAX_IN_FLIGHT + 1;
@@ -221,7 +219,7 @@ fn batch_recovery_limits_have_bounded_startup_only_defaults() {
     let mut invalid = defaults.clone();
     invalid.recovery.rate_per_second = MAX_BATCH_RECOVERY_RATE_PER_SECOND + 1;
     assert!(invalid.validate().is_err());
-    let mut invalid = defaults.clone();
+    let mut invalid = defaults;
     invalid.recovery.consecutive_failure_threshold =
         MAX_BATCH_RECOVERY_CONSECUTIVE_FAILURE_THRESHOLD + 1;
     assert!(invalid.validate().is_err());

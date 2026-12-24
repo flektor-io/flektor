@@ -130,7 +130,7 @@ class ArtifactSizes:
                 "npm/@flektor-io/sdk",
             }
         )
-        support_targets = {target["triple"] for target in support["targets"]}
+        support_targets = {target["triple"] for target in support["targets"] if target.get("release", True)}
         if (self.root / "apps/cli/Cargo.toml").is_file():
             identifiers.update(f"cli/{target}" for target in support_targets)
         catalog_path = self.root / "plugins/manager/publication-catalog.json"
@@ -267,6 +267,8 @@ class ArtifactSizes:
                 matches = sorted(folder.glob(f"flektorctl-*-{triple}.{suffix}")) if folder.is_dir() else []
                 if len(matches) > 1:
                     raise ArtifactSizeError(f"CLI target {triple} has multiple staged archives")
+                if matches and not target.get("release", True):
+                    raise ArtifactSizeError(f"CLI archive for excluded target {triple}")
                 if matches:
                     result[f"cli/{triple}"] = matches[0]
         catalog_path = self.root / "plugins/manager/publication-catalog.json"

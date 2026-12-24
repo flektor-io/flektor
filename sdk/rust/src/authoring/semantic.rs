@@ -5,13 +5,13 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::authoring_semantic;
-use crate::expression_engine::{
+use flektor_contracts::domain::workflow::{Endpoint, WorkflowFunction};
+use flektor_core::application::semantic::{AuthoringNode, AuthoringWorkflow, OperationCatalog};
+use flektor_core::expressions::{
     AtReference, ExprError, ExprPlan, ExpressionDependency, REFERENCE_PREFIXES, ReferenceError,
     ReferenceKind,
 };
-use crate::json_schema::{SchemaLimits, SchemaValidationError, SchemaValidator};
-use flektor_contracts::domain::workflow::{Endpoint, WorkflowFunction};
-use flektor_core::application::semantic::{AuthoringNode, AuthoringWorkflow, OperationCatalog};
+use flektor_plugin_sdk::json_schema::{SchemaLimits, SchemaValidationError, SchemaValidator};
 use url::Url;
 
 use super::{AuthoringProfile, Diagnostic, DiagnosticSeverity};

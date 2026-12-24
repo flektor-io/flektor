@@ -70,8 +70,8 @@ fn decode_private_key_material(private_key: &[u8]) -> Result<Vec<u8>, IdentityEr
 #[async_trait]
 impl RequestIdentitySigner for FileIdentitySigner {
     async fn sign(&self, mut claims: IdentityClaims) -> Result<String, IdentityError> {
-        claims.iss = self.issuer.clone();
-        claims.kid = self.key_id.clone();
+        claims.iss.clone_from(&self.issuer);
+        claims.kid.clone_from(&self.key_id);
         claims.validate()?;
         let header = IdentityHeader {
             alg: IDENTITY_ALGORITHM,

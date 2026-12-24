@@ -18,40 +18,30 @@ for package in $packages; do
 done
 
 minimal_versions_root=$(mktemp -d "${TMPDIR:-/tmp}/flektor-minimal-versions.XXXXXX")
-original_lock_hash=$(git hash-object "$repository_root/Cargo.lock")
-original_lock_backup="$minimal_versions_root/Cargo.lock"
-cp -p "$repository_root/Cargo.lock" "$original_lock_backup"
-
-restore_lockfile() {
-  cp -p "$original_lock_backup" "$repository_root/Cargo.lock"
-}
 
 cleanup() {
-  restore_lockfile
   rm -rf "$minimal_versions_root"
 }
 
 trap cleanup EXIT HUP INT TERM
 
+# A separate workspace keeps the repository lockfile unchanged and leaves out private packages.
+python3 "$script_dir/check_published_packages.py" --stage "$minimal_versions_root"
+minimal_versions_manifest="$minimal_versions_root/Cargo.toml"
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-"$repository_root/target"}
+
 printf '%s\n' "Resolving direct dependencies to their minimum compatible versions..."
-cargo +nightly-2026-10-03 update --manifest-path "$repository_root/Cargo.toml" \
+cargo +nightly-2026-10-03 update --manifest-path "$minimal_versions_manifest" \
   -Z direct-minimal-versions
 
 for package in $packages; do
   printf 'Checking minimal direct dependency versions for %s...\n' "$package"
-  cargo +nightly-2026-10-03 check --manifest-path "$repository_root/Cargo.toml" \
+  cargo +nightly-2026-10-03 check --manifest-path "$minimal_versions_manifest" \
     --locked -p "$package" --lib
 done
 
 printf '%s\n' "Checking the SDK authoring profile with minimal direct dependency versions..."
-cargo +nightly-2026-10-03 check --manifest-path "$repository_root/Cargo.toml" \
+cargo +nightly-2026-10-03 check --manifest-path "$minimal_versions_manifest" \
   --locked -p flektor-sdk --lib --no-default-features --features authoring
-
-restore_lockfile
-final_lock_hash=$(git hash-object "$repository_root/Cargo.lock")
-if [ "$original_lock_hash" != "$final_lock_hash" ]; then
-  printf '%s\n' "Minimal-version validation modified the workspace Cargo.lock." >&2
-  exit 1
-fi
 
 printf '%s\n' "Published Rust package profiles pass direct minimal-version checks."

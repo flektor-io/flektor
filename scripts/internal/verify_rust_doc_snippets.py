@@ -21,7 +21,7 @@ FENCE = re.compile(r"^(`{3,}|~{3,})\s*([^\s`]*)\s*$")
 IGNORE_REASON = re.compile(r"^\s*<!--\s*snippet-ignore:\s*(.+?)\s*-->\s*$")
 MAIN = re.compile(r"\bfn\s+main\s*\(")
 TOP_LEVEL_ITEM = re.compile(
-    r"(?m)^\s*(?:#\[[^\n]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?"
+    r"(?m)^\s*(?:#\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?"
     r"(?:async\s+)?(?:fn|struct|enum|trait|impl|type|const|static|mod)\s+"
 )
 

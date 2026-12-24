@@ -315,7 +315,7 @@ impl NodeOperator for Patch {
         let values = if input.values.is_empty() {
             self.spec.input.clone()
         } else {
-            input.values.clone()
+            input.values
         };
         let config: PatchConfig = serde_json::from_value(Value::Object(values))
             .map_err(|error| Error::Message(format!("PATCH resolved config: {error}")))?;
@@ -372,7 +372,7 @@ mod tests {
     use serde_json::{Value, json};
     use std::slice::from_ref as SliceFromRef;
 
-    fn json_map(value: Value) -> JsonMap {
+    fn json_map(value: &Value) -> JsonMap {
         value.as_object().expect("JSON object").clone()
     }
 
@@ -688,7 +688,7 @@ mod tests {
     #[tokio::test]
     async fn patch_operator_runs_json_patch_and_returns_the_document_value() {
         // Arrange
-        let config = json_map(json!({
+        let config = json_map(&json!({
             "target": {"name": "Ada"},
             "patch": [{"op": "replace", "path": "/name", "value": "Grace"}],
         }));
@@ -712,8 +712,8 @@ mod tests {
     #[tokio::test]
     async fn patch_operator_uses_resolved_values_and_merge_patch_mode() {
         // Arrange
-        let stored_config = json_map(json!({"target": {}, "patch": []}));
-        let resolved_config = json_map(json!({
+        let stored_config = json_map(&json!({"target": {}, "patch": []}));
+        let resolved_config = json_map(&json!({
             "target": {"user": {"name": "Ada", "active": true}},
             "patch": {"user": {"name": "Grace", "active": null}},
             "mode": "merge_patch",
@@ -740,7 +740,7 @@ mod tests {
     #[tokio::test]
     async fn patch_operator_preserves_test_failure_classification() {
         // Arrange
-        let config = json_map(json!({
+        let config = json_map(&json!({
             "target": {"name": "Ada"},
             "patch": [{"op": "test", "path": "/name", "value": "Grace"}],
         }));
@@ -766,7 +766,7 @@ mod tests {
     async fn patch_operator_rejects_results_larger_than_one_mib() {
         // Arrange
         let oversized = "x".repeat(1024 * 1024 + 1);
-        let config = json_map(json!({"target": oversized, "patch": []}));
+        let config = json_map(&json!({"target": oversized, "patch": []}));
         let patch = Patch::new(Some(config));
 
         // Act

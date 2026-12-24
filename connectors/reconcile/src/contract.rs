@@ -348,7 +348,7 @@ impl<'a> ReconcileComparator<'a> {
                         value_mismatches += 1;
                         differences.try_push(
                             self.config.options.max_diff_rows,
-                            DiffRow::new(key, DiffKind::ValueMismatch, Some(left), Some(right)),
+                            &DiffRow::new(key, DiffKind::ValueMismatch, Some(left), Some(right)),
                         )?;
                     } else {
                         matched += 1;
@@ -358,14 +358,14 @@ impl<'a> ReconcileComparator<'a> {
                     left_only += 1;
                     differences.try_push(
                         self.config.options.max_diff_rows,
-                        DiffRow::new(key, DiffKind::LeftOnly, Some(left), None),
+                        &DiffRow::new(key, DiffKind::LeftOnly, Some(left), None),
                     )?;
                 }
                 (None, Some(right)) => {
                     right_only += 1;
                     differences.try_push(
                         self.config.options.max_diff_rows,
-                        DiffRow::new(key, DiffKind::RightOnly, None, Some(right)),
+                        &DiffRow::new(key, DiffKind::RightOnly, None, Some(right)),
                     )?;
                 }
                 (None, None) => {}
@@ -573,7 +573,7 @@ impl DiffBuffer {
         }
     }
 
-    fn try_push(&mut self, max_rows: usize, row: DiffRow<'_>) -> Result<bool, OperatorError> {
+    fn try_push(&mut self, max_rows: usize, row: &DiffRow<'_>) -> Result<bool, OperatorError> {
         if self.row_count >= max_rows || self.bytes_truncated {
             return Ok(false);
         }

@@ -38,7 +38,7 @@ The idempotency key is `(tenant_id, producer_id, event_key)`. The same key and c
 persisted receipt; different content returns `AUDIT_EVENT_CONFLICT`. The Host assigns an opaque ID
 and an increasing sequence within the tenant. A consumer-supplied durable adapter must commit the
 event, idempotency index, and sequence atomically. Reopening that adapter must preserve receipts and
-cursors when the same MAC key is retained. Flektor 1.0 does not ship a durable business-audit
+cursors when the same MAC key is retained. Flektor 0.1.0 does not ship a durable business-audit
 adapter.
 
 Queries accept a resource, execution reference, bounded type list, and occurrence range
@@ -68,7 +68,7 @@ before execution admission; workflows that do not require audit do not depend on
 ## Durability and composition
 
 `flektor_sdk::adapters::audit::InMemoryAuditStore` is created explicitly and declares
-`Volatile` durability; it is suitable only for tests and development. There is no built-in durable audit adapter in Flektor 1.0. `PostgresStorage` does not implement
+`Volatile` durability; it is suitable only for tests and development. There is no built-in durable audit adapter in Flektor 0.1.0. `PostgresStorage` does not implement
 `AuditStorePort`; consumers that require durable audit must supply and validate their own adapter.
 
 The Host's `AuditAppendCapability` binding pins the producer and schema; `AuditQueryCapability`

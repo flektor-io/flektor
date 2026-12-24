@@ -254,7 +254,10 @@ mod tests {
     use std::collections::HashSet;
 
     fn ctx(value: serde_json::Value) -> serde_json::Map<String, serde_json::Value> {
-        value.as_object().cloned().unwrap_or_default()
+        match value {
+            serde_json::Value::Object(value) => value,
+            _ => serde_json::Map::new(),
+        }
     }
 
     #[test]

@@ -89,7 +89,7 @@ and consumer below. Environment names and their existing defaults remain support
 | `FLEKTOR_ENGINE_POD_UID` | `RuntimeBuilder` | Optional pod identifier in engine membership registration. |
 | `FLEKTOR_ENGINE_CONTRACT_DIGEST` | `RuntimeBuilder` | Contract digest in engine membership registration; defaults to the compiled engine digest. |
 | `FLEKTOR_ENGINE_MEMBERSHIP_SAFETY_MARGIN_PERCENT` | `RuntimeBuilder` | Engine membership lease safety margin; read only when membership is configured. |
-| `FLEKTOR_CONFORMANCE_POSTGRES_URL` | `sdk/rust/src/conformance.rs` conformance profile | Optional PostgreSQL connection for SQL conformance capabilities. |
+| `FLEKTOR_CONFORMANCE_POSTGRES_URL` | `apps/loopback/src/conformance.rs` conformance profile | Optional PostgreSQL connection for SQL conformance capabilities. |
 | `FLEKTORCTL_LOCAL_HOST_BIN` | `apps/cli/src/local.rs` | Optional local CLI host executable path. |
 
 `FLEKTOR_ENGINE_MEMBERSHIP_SAFETY_MARGIN_PERCENT` is owned by
@@ -110,7 +110,7 @@ timeout. These are provider settings, not `HostOptions` or `EngineRuntimeConfig`
 
 Managed Hosts are stateless by default. PostgreSQL is the only durable backend, selected through
 `HostOptions.durability` and the opt-in Rust SDK `postgres` feature. `flektorctl dev` and
-`flektor-server` keep their stateless defaults. The durable Host opens an existing PostgreSQL schema
+`flektor-server` without a [profile](#server-profile) keep their stateless defaults. The durable Host opens an existing PostgreSQL schema
 and fails before readiness when migrations are pending or incompatible. Run the explicit migration
 operation before starting a durable Host:
 
@@ -119,9 +119,22 @@ flektorctl storage migrate postgres --connection-ref env:FLEKTOR_DATABASE_URL
 flektorctl storage status postgres --connection-ref env:FLEKTOR_DATABASE_URL
 ```
 
+Both commands accept `--base standard` (the default) or `--base minimal`, and `--module NAME`, which can
+be repeated. Use the same selection in `HostOptions.durability`. See
+[Schema modules](../../hosting/postgres.md#schema-modules).
+
 The environment reference uses the configured secret resolver; `file:NAME` resolves under the
 directory passed with `--secrets-dir`. The URL remains secret data and is redacted from storage
-errors. `HostStorage::migrate` and `HostStorage::status` expose the same operations to Rust consumers.
+errors.
+
+`flektor-server` takes its bearer token from `--token-file`, `--token`, or `FLEKTOR_TOKEN`, in that order,
+and does not print it. Without a token it generates one and prints it once. `--organization` or
+`FLEKTOR_ORGANIZATION` selects the organization that the token can use; the default is `local`. The HTTP
+listener answers `/livez` and `/readyz` without a token. The server drains and stops on Ctrl-C and, on
+Unix, on SIGTERM. `--workflow-api` adds the incubating
+[public workflow API](19-protocols-and-communication.md#public-workflow-api) to both listeners. [ADR 0004](../architecture/adr-0004-server-product.md) explains its scope.
+
+`HostStorage::migrate` and `HostStorage::status` expose the same operations to Rust consumers.
 The managed PostgreSQL Host composes `PostgresMembership` against the execution database for
 per-Host lease fencing. Multi-Host availability depends on the PostgreSQL topology, backup and
 restore procedure, and the services configured for the deployment. Local hosts use loopback
@@ -152,7 +165,10 @@ retains its `hostConfig` envelope because the loopback Host consumes it on the w
 `engine/runtime/src/runtime_config_registry.rs` through
 `scripts/internal/generate_host_options_schema.py`.
 
-`HostOptions.durability` has `stateless` (default) and `postgres { connection, schema? }` options.
+`HostOptions.durability` has `stateless` (default) and `postgres { connection, schema?, base?, modules?, promiseEscrowKey? }` options.
+An unknown base or module name is a configuration error. `promiseEscrowKey` is a `SecretRef`; it is
+required with the `promises` module and rejected without it. See
+[Schema modules](../../hosting/postgres.md#schema-modules) for the modules that add an SDK feature.
 The removed `sqlite` backend is rejected as an unsupported configuration value. PortBridge
 configuration is exclusive with in-process durability. PostgreSQL accepts a `SecretRef`; startup
 does not apply pending migrations. Rust resolves `env:NAME` through the opt-in `secret-env` feature.
@@ -251,9 +267,10 @@ runtime/storage settings, not public `HostOptions` keys. The embedded ControlSer
 `limits.maxTimerMs` is the Host-wide maximum for workflow timers. It defaults to 24 hours on a
 stateless Host and 365 days on a durable Host; an explicit value may only lower that ceiling.
 `promises.maxTtlMs` uses the same bound so a PostgreSQL promise can support any allowed callback
-wait. Its registry hard maximum and the PostgreSQL provider hard maximum are both 365 days. The
-provider is installed explicitly with `HostBuilder::postgres_promises`; pass the normalized
-`EngineRuntimeConfig.promises` limits when installing it.
+wait. Its registry hard maximum and the PostgreSQL provider hard maximum are both 365 days. An
+SDK Host installs the provider when it selects the `promises` module. A Host that is composed with
+`HostBuilder` installs it with `HostBuilder::postgres_promises` and passes the normalized
+`EngineRuntimeConfig.promises` limits.
 
 When managed `HostOptions` omit `limits.retainedPayloadBytes`, the Host derives it as 25% of its
 effective memory limit, with a 256 MiB minimum. Linux uses cgroup v2 `memory.max`; other platforms,
@@ -296,7 +313,8 @@ and CommonJS without NestJS peers. Evidence is in `sdk/typescript/scripts/check-
 `check-sdk-tarball.ts`, and the SDK Host tests.
 
 `flektorctl plugin` operates on packages installed in a local root and does not expose remote
-administration. `plugin run` verifies the executable against the digest in the package manifest,
+administration. Its `init`, `test`, `validate`, and `package` commands work on a connector project; see
+[Package a connector](../guides/package-a-connector.md). `plugin run` verifies the executable against the digest in the package manifest,
 then reuses the loopback sidecar host in development mode for a smoke run; production isolation
 remains the responsibility of the Linux host. Installation consent is stored under the plugin root
 and scoped to the registry, platform, actor, package major, and normalized permissions hash.
@@ -711,6 +729,56 @@ execution. The Host logs value-free diagnostics for disabled metrics.
    keys, `pending_restart` for startup-only keys, and atomic rejection.
 6. Add the row to the table above.
 
+## Server profile
+
+`flektor-server --config <file>` serves clients on other computers. It is source-only and not a released
+product; [ADR 0004](../architecture/adr-0004-server-product.md) has its rules.
+
+```json
+{
+  "schemaVersion": 1,
+  "listener": {"grpcBind": "0.0.0.0:50051", "httpBind": "0.0.0.0:3000"},
+  "durability": {
+    "backend": "postgres",
+    "connection": {"type": "secret_ref", "ref": "env:FLEKTOR_DATABASE_URL"}
+  },
+  "identity": {
+    "issuer": "https://issuer.example",
+    "jwksUrl": "https://issuer.example/jwks.json"
+  },
+  "callers": [
+    {"subject": "orders", "grants": [{"organization": "acme", "role": "workflow_user"}]}
+  ],
+  "admin": {"bind": "127.0.0.1:50052", "tokenFile": "/run/secrets/admin-token"},
+  "workflowApi": true
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `listener` | Both addresses are required. The listeners do not terminate TLS |
+| `durability` | Required. `{"backend": "stateless"}` keeps everything in memory |
+| `identity` | Issuer and HTTPS key URL. `caFile` replaces the public certificate authorities for that URL |
+| `callers` | At least one. A grant can also name a `project` and an `environment` |
+| `admin` | Optional. Loopback address and a file with a token of at least 64 bytes |
+| `egressOrigins` | Optional origins that HTTP operations can reach |
+| `workflowApi` | Adds the [public workflow API](19-protocols-and-communication.md#public-workflow-api). Default: false |
+
+An unknown field, a duplicate subject, or a missing required field stops the server, and no error shows a
+value of the file.
+
+- **Tokens.** A caller token is a JWT for the audience `flektor.control.v1`, signed with a key of the
+  provider. A subject without a grant is refused.
+- **PostgreSQL.** The connection always verifies the certificate and host name; `sslmode=disable` in the URL
+  has no effect. For a private authority, add `sslrootcert=<path>` to the URL. Run the migrations first.
+- **Administration.** Each event is one JSON line on standard error, under `adminAudit`.
+- **Several servers.** Servers with the same database share executions, and another server continues the work
+  of one that stopped. A result can be taken only from the server that accepted the start; from another one,
+  read the status.
+- **Not supported.** Remote workers, plugins, and secrets in HTTP operations.
+
+`apps/cli/tests/server_profile.rs` starts the real binary against PostgreSQL and a local key server.
+
 ## Non-loopback listeners and TLS
 
 The engine and capability gRPC listeners do not terminate TLS. Every non-loopback engine listener
@@ -744,6 +812,13 @@ these bounded settings before binding:
 | Routes | required | 1–256 | `HttpIngressConfig::routes` |
 | Remote peer allowlist | empty | 0–256 unique IP addresses per route | `HttpIngressRoute::allowed_remote_ips` |
 | Bearer secret handle | Host supplied | 1–256 bytes; resolved token 32–512 ASCII bytes | `BearerProfile` |
+
+A published event wakes the open executions of its organization, project and environment; executions
+in a terminal state are never woken. An embedded caller that leaves the event scope unset addresses
+every organization that shares the project and environment names.
+
+Event IDs and source positions identify an event within one organization, project and environment, so
+two organizations can publish the same ID. Events without an organization have their own identities.
 
 Event ingress receipt retention uses `EventDeliveryPolicy::buffer_ttl_ms`, set through
 `HostBuilder::event_delivery`; it is not an adapter-specific runtime key. See the

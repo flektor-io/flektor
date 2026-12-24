@@ -15,8 +15,10 @@ default feature set.
 
 The direct Rust provider supports Ed25519 and ECDSA P-256/P-384/P-521 host keys and private-key
 authentication. RSA host-key negotiation and RSA private-key authentication are disabled; RSA was
-removed from the `russh` feature graph to pass the repository dependency-security gate. Password
-authentication and the capability-forwarding route are unchanged.
+removed from the `russh` feature graph to pass the repository dependency-security gate. The provider
+enables only the `russh` features for the key exchanges, ciphers, and host keys that a profile can
+permit; SHA-1, CBC, and 3DES stay out of the build. Password authentication and the
+capability-forwarding route are unchanged.
 The signed component requirement declares SSH-2.0, the protocol floor implemented by the provider;
 it does not name a minimum OpenSSH release. Activation checks operating-system support but does not
 install or probe an SSH server.
@@ -146,7 +148,6 @@ the matching Host capability. These versioned fixtures describe that route.
   codes and do not disclose secret or payload contents.
 - **Fixture:** [request](../../connectors/ssh/tests/fixtures/capability-ssh-exec.request.json),
   [response](../../connectors/ssh/tests/fixtures/capability-ssh-exec.response.json).
-- **Host example:** `sdk/rust/tests/capability_examples.rs`.
 
 ### `flektor.ssh.transfer.v1`
 
@@ -159,7 +160,6 @@ the matching Host capability. These versioned fixtures describe that route.
   duration, and redacts credentials from diagnostics.
 - **Fixture:** [request](../../connectors/ssh/tests/fixtures/capability-ssh-transfer.request.json),
   [response](../../connectors/ssh/tests/fixtures/capability-ssh-transfer.response.json).
-- **Host example:** `sdk/rust/tests/capability_examples.rs`.
 
 ## First-party release package
 

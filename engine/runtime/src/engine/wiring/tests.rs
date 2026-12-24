@@ -3,6 +3,9 @@
     reason = "Ignored benchmark tests read their documented tuning environment variables."
 )]
 
+use crate::adapters::engine_membership::InMemoryEngineMembership;
+use crate::clock::SystemClock;
+use crate::contracts::ports::EngineMembershipConfig;
 use futures::future::join_all as FutureJoinAll;
 use futures::stream::iter as StreamIter;
 use std::env;
@@ -12,8 +15,10 @@ use std::slice::from_ref as SliceFromRef;
 use std::sync::Mutex as SyncMutex;
 use std::time::Duration as TimeDuration;
 use std::time::Instant as TimeInstant;
+use tokio::sync::Notify;
 use tokio::sync::RwLock as SyncRwLock;
 use tokio::task::yield_now as TaskYieldNow;
+use tokio::time::timeout as TimeTimeout;
 
 use crate::application::plan::{ScheduledNode, SkippedNode};
 use crate::contracts::ports::{
@@ -51,12 +56,13 @@ use crate::engine::wiring::{
     ExecutionPins, ExecutionRef, ExecutionView, HookMoment, HydrationSession, Idempotency,
     IdempotencyKey, InvocationTarget, Job, JobKind, NORMALIZED_SCHEMA_VERSION, NodeContext,
     REDACTION_PLAN_CACHE_CAPACITY, Registry, RuntimePorts, RuntimeProfileBinding, SchemaMode,
-    SubscriptionKind, TestIdGen, Utc, WorkflowDocument, WorkflowStatus, artifact_refs_in_snapshot,
-    attach_artifact_provenance, blob_ref_from_map, build_start_timeline, collect_artifact_refs,
-    collect_artifact_refs_in_map, derive_keyless_execution_id, derive_start_identity,
-    invalid_input_error, json_depth, materialize_output_value, materialize_output_value_cached,
-    offload_output_value, redaction_plan_for, referenced_blob_nodes, schema_mode,
-    subscription_from, validate_hydration_policy, validate_keys_only_hydration, view_has_blob_refs,
+    StartMetadataContext, SubscriptionKind, TestIdGen, Utc, WorkflowDocument, WorkflowStatus,
+    artifact_refs_in_snapshot, attach_artifact_provenance, blob_ref_from_map, build_start_timeline,
+    collect_artifact_refs, collect_artifact_refs_in_map, derive_keyless_execution_id,
+    derive_start_identity, invalid_input_error, json_depth, materialize_output_value,
+    materialize_output_value_cached, offload_output_value, redaction_plan_for,
+    referenced_blob_nodes, schema_mode, subscription_from, validate_hydration_policy,
+    validate_keys_only_hydration, view_has_blob_refs,
 };
 use flektor_contracts::domain::deployment::{
     DeploymentBuild, DeploymentId, RolloutDecision, RolloutPolicyRecord, SetRolloutPolicyRequest,
@@ -244,6 +250,75 @@ impl EngineMembershipPort for UnavailableEngineMembership {
         _limit: usize,
     ) -> Result<Vec<ExpiredEngineLease>, EngineMembershipError> {
         Err(EngineMembershipError::Unavailable)
+    }
+}
+
+/// Applies heartbeats at once and returns their answer only when the test allows it.
+struct LateHeartbeatMembership {
+    inner: InMemoryEngineMembership,
+    applied: Notify,
+    answer: Notify,
+}
+
+#[async_trait::async_trait]
+impl EngineMembershipPort for LateHeartbeatMembership {
+    async fn register(
+        &self,
+        context: &NodeContext,
+        registration: EngineRegistration,
+    ) -> Result<EngineLease, EngineMembershipError> {
+        self.inner.register(context, registration).await
+    }
+
+    async fn activate(
+        &self,
+        context: &NodeContext,
+        activation: EngineActivation,
+    ) -> Result<EngineLease, EngineMembershipError> {
+        self.inner.activate(context, activation).await
+    }
+
+    async fn heartbeat(
+        &self,
+        context: &NodeContext,
+        heartbeat: EngineHeartbeat,
+    ) -> Result<EngineLease, EngineMembershipError> {
+        let lease = self.inner.heartbeat(context, heartbeat).await;
+        self.applied.notify_one();
+        self.answer.notified().await;
+        lease
+    }
+
+    async fn begin_drain(
+        &self,
+        context: &NodeContext,
+        request: EngineDrainRequest,
+    ) -> Result<EngineLease, EngineMembershipError> {
+        self.inner.begin_drain(context, request).await
+    }
+
+    async fn terminate(
+        &self,
+        context: &NodeContext,
+        termination: EngineTermination,
+    ) -> Result<EngineLease, EngineMembershipError> {
+        self.inner.terminate(context, termination).await
+    }
+
+    async fn list(
+        &self,
+        context: &NodeContext,
+        query: EngineMembershipQuery,
+    ) -> Result<Vec<EngineDescriptor>, EngineMembershipError> {
+        self.inner.list(context, query).await
+    }
+
+    async fn recover_stale(
+        &self,
+        context: &NodeContext,
+        limit: usize,
+    ) -> Result<Vec<ExpiredEngineLease>, EngineMembershipError> {
+        self.inner.recover_stale(context, limit).await
     }
 }
 
@@ -600,7 +675,7 @@ async fn a_cas_retry_reuses_the_same_transition_timestamp() {
             observed.push(current.metadata.now);
             clock.set(later_now);
             current.revision += 1;
-            current.timeline.push(Default::default());
+            current.timeline_mut().push(Default::default());
             async move {
                 Ok(TxnOutcome::commit(TxnMutation {
                     expected_revision: current.revision - 1,
@@ -731,7 +806,7 @@ fn keys_only_hydration_rejects_a_referenced_blob_without_fetching() {
         "nodes": {}
     });
     let mut view: ExecutionView = serde_json::from_value(raw_view.take()).expect("keys-only view");
-    view.nodes.insert(
+    view.nodes_mut().insert(
         "upstream".into(),
         NodeState {
             name: "upstream".into(),
@@ -836,7 +911,7 @@ fn invalid_input_error_preserves_pointer_rule_and_detail() {
     };
 
     // Act
-    let error = invalid_input_error(violation);
+    let error = invalid_input_error(&violation);
 
     // Assert
     let details = match error {
@@ -915,7 +990,7 @@ fn artifact_refs_in_snapshot_discovers_only_valid_nested_references() {
         "nodes": {}
     }))
     .expect("snapshot");
-    snapshot.nodes.insert(
+    snapshot.nodes_mut().insert(
         "producer".into(),
         NodeState {
             output: JsonMap::from_iter([("artifact".into(), json!({"nested": reference}))]).into(),
@@ -2129,7 +2204,7 @@ async fn cancellation_unwinds_the_saga_once_before_running_cancel_hooks() {
     let now = view.metadata.now.expect("transition time");
     let mut saga = SagaStack::default();
     saga.push("start".into(), "undo".into(), now);
-    view.nodes.insert(
+    view.nodes_mut().insert(
         "start".into(),
         NodeState {
             name: "start".into(),
@@ -2138,7 +2213,7 @@ async fn cancellation_unwinds_the_saga_once_before_running_cancel_hooks() {
             ..NodeState::default()
         },
     );
-    view.nodes.insert(
+    view.nodes_mut().insert(
         "undo".into(),
         NodeState {
             name: "undo".into(),
@@ -2726,7 +2801,7 @@ async fn engine_blob_offload_and_materialization_round_trip_node_outputs() {
         "nodes": {}
     }))
     .expect("snapshot");
-    snapshot.nodes.insert(
+    snapshot.nodes_mut().insert(
         "mapping".into(),
         NodeState {
             name: "mapping".into(),
@@ -3689,31 +3764,31 @@ fn start_identity_and_metadata_cover_idempotent_explicit_and_budgeted_starts() {
         &None,
     )
     .expect("idempotent identity");
-    let (metadata, metadata_execution) = Engine::finalize_start_metadata(
-        &StartOptions::default(),
-        "generated",
-        &definition,
-        None,
-        &NodeContext::new(),
-        &DecisionBudgetConfig::default(),
-        MAX_TIMER_MS,
-        Utc::now(),
-    )
+    let (metadata, metadata_execution) = Engine::finalize_start_metadata(&StartMetadataContext {
+        options: &StartOptions::default(),
+        id: "generated",
+        definition: &definition,
+        profile_binding: None,
+        context: &NodeContext::new(),
+        budget: &DecisionBudgetConfig::default(),
+        max_timer_ms: MAX_TIMER_MS,
+        start_at: &Utc::now(),
+    })
     .expect("metadata");
-    let (idempotent_metadata, _) = Engine::finalize_start_metadata(
-        &StartOptions {
+    let (idempotent_metadata, _) = Engine::finalize_start_metadata(&StartMetadataContext {
+        options: &StartOptions {
             execution: Some(explicit.clone()),
             idempotency: Idempotency::Key(IdempotencyKey::new("request-1").expect("key")),
             ..StartOptions::default()
         },
-        &idempotent,
-        &definition,
-        None,
-        &NodeContext::new(),
-        &DecisionBudgetConfig::default(),
-        MAX_TIMER_MS,
-        Utc::now(),
-    )
+        id: &idempotent,
+        definition: &definition,
+        profile_binding: None,
+        context: &NodeContext::new(),
+        budget: &DecisionBudgetConfig::default(),
+        max_timer_ms: MAX_TIMER_MS,
+        start_at: &Utc::now(),
+    })
     .expect("idempotent metadata");
 
     // Assert
@@ -3750,16 +3825,16 @@ fn start_timeout_can_only_shorten_the_declared_workflow_timeout() {
         ..StartOptions::default()
     };
 
-    let (metadata, _) = Engine::finalize_start_metadata(
-        &shortened,
-        "execution",
-        &definition,
-        None,
-        &NodeContext::new(),
-        &DecisionBudgetConfig::default(),
-        MAX_TIMER_MS,
-        start_at,
-    )
+    let (metadata, _) = Engine::finalize_start_metadata(&StartMetadataContext {
+        options: &shortened,
+        id: "execution",
+        definition: &definition,
+        profile_binding: None,
+        context: &NodeContext::new(),
+        budget: &DecisionBudgetConfig::default(),
+        max_timer_ms: MAX_TIMER_MS,
+        start_at: &start_at,
+    })
     .expect("shortened workflow timeout");
     assert_eq!(
         metadata.workflow_timeout_at,
@@ -3771,30 +3846,30 @@ fn start_timeout_can_only_shorten_the_declared_workflow_timeout() {
         ..StartOptions::default()
     };
     assert!(matches!(
-        Engine::finalize_start_metadata(
-            &extended,
-            "execution",
-            &definition,
-            None,
-            &NodeContext::new(),
-            &DecisionBudgetConfig::default(),
-            MAX_TIMER_MS,
-            start_at,
-        ),
+        Engine::finalize_start_metadata(&StartMetadataContext {
+            options: &extended,
+            id: "execution",
+            definition: &definition,
+            profile_binding: None,
+            context: &NodeContext::new(),
+            budget: &DecisionBudgetConfig::default(),
+            max_timer_ms: MAX_TIMER_MS,
+            start_at: &start_at,
+        }),
         Err(CoreError::InvalidCommand { .. })
     ));
 
     assert!(matches!(
-        Engine::finalize_start_metadata(
-            &StartOptions::default(),
-            "execution",
-            &definition,
-            None,
-            &NodeContext::new(),
-            &DecisionBudgetConfig::default(),
-            30_000,
-            start_at,
-        ),
+        Engine::finalize_start_metadata(&StartMetadataContext {
+            options: &StartOptions::default(),
+            id: "execution",
+            definition: &definition,
+            profile_binding: None,
+            context: &NodeContext::new(),
+            budget: &DecisionBudgetConfig::default(),
+            max_timer_ms: 30_000,
+            start_at: &start_at,
+        }),
         Err(CoreError::InvalidCommand { .. })
     ));
 }
@@ -4157,10 +4232,10 @@ async fn keyless_engine_starts_reuse_the_deterministic_execution_and_queue_once(
     let input = JsonMap::from_iter([(String::from("value"), json!(42))]);
     let preview = engine
         .preview_keyless_start_execution_id(
-            document.clone(),
+            &document,
             input.clone(),
-            JsonMap::new(),
-            Default::default(),
+            &JsonMap::new(),
+            &Default::default(),
         )
         .expect("preview keyless identity");
     // Act
@@ -4905,7 +4980,7 @@ async fn wiring_guards_reject_invalid_pins_profiles_and_blob_provider_states() {
         schema_version: 1,
     };
     let mut blob_view = valid.clone();
-    blob_view.nodes.insert(
+    blob_view.nodes_mut().insert(
         "mapping".into(),
         NodeState {
             name: "mapping".into(),
@@ -5092,7 +5167,7 @@ fn engine_membership_uses_each_composed_identity_options() {
                 planner: Default::default(),
             },
             WorkflowExtensionRegistry::default(),
-            identity,
+            &identity,
         )
         .unwrap()
     };
@@ -5160,6 +5235,154 @@ async fn unavailable_membership_authority_fails_engine_start_closed() {
     );
 }
 
+/// An engine whose heartbeats are applied at once and answered only when the test allows it.
+fn engine_with_late_heartbeats(owner_id: &str) -> (Engine, Arc<LateHeartbeatMembership>) {
+    let queue = VolatileJobQueue::new(1);
+    let mut ports = RuntimePorts::default();
+    let membership = Arc::new(LateHeartbeatMembership {
+        inner: InMemoryEngineMembership::new(
+            Arc::new(SystemClock),
+            EngineMembershipConfig::default(),
+        )
+        .expect("membership"),
+        applied: Notify::new(),
+        answer: Notify::new(),
+    });
+    let port: Arc<dyn EngineMembershipPort> = membership.clone();
+    ports.insert_connector::<EngineMembershipConnectorKey>(port);
+    let engine = Engine::new(Options {
+        store: VolatileExecutionStore::new(Some(queue.clone())),
+        queue,
+        registry: Arc::new(BuiltinOperators::with_builtins().unwrap()),
+        cache: None,
+        clock: None,
+        id_gen: None,
+        ports,
+        claim_lease: Duration::from_secs(30),
+        owner_id: owner_id.into(),
+        planner: Default::default(),
+    })
+    .unwrap();
+    (engine, membership)
+}
+
+#[tokio::test]
+async fn shutdown_waits_for_a_heartbeat_that_already_changed_the_membership_revision() {
+    // Arrange
+    let (engine, membership) = engine_with_late_heartbeats("late-heartbeat");
+    let context = NodeContext::new();
+    engine
+        .ensure_membership(&context)
+        .await
+        .expect("active membership");
+    membership.applied.notified().await;
+
+    // Act
+    let shutdown = async {
+        engine.begin_membership_drain(&context, None).await?;
+        engine.terminate_membership(&context).await
+    };
+    let answer = async {
+        TaskYieldNow().await;
+        membership.answer.notify_one();
+    };
+    let (outcome, ()) = tokio::join!(shutdown, answer);
+
+    // Assert
+    outcome.expect("the late answer must not fail the shutdown");
+}
+
+/// An engine with an active membership whose authority uses the returned clock.
+async fn engine_with_expiring_membership(owner_id: &str) -> (Engine, Arc<VolatileClock>) {
+    let queue = VolatileJobQueue::new(1);
+    let clock = Arc::new(VolatileClock::at(Utc::now()));
+    let port: Arc<dyn EngineMembershipPort> = Arc::new(
+        InMemoryEngineMembership::new(clock.clone(), EngineMembershipConfig::default())
+            .expect("membership"),
+    );
+    let mut ports = RuntimePorts::default();
+    ports.insert_connector::<EngineMembershipConnectorKey>(port);
+    let engine = Engine::new(Options {
+        store: VolatileExecutionStore::new(Some(queue.clone())),
+        queue,
+        registry: Arc::new(BuiltinOperators::with_builtins().unwrap()),
+        cache: None,
+        clock: None,
+        id_gen: None,
+        ports,
+        claim_lease: Duration::from_secs(30),
+        owner_id: owner_id.into(),
+        planner: Default::default(),
+    })
+    .unwrap();
+    engine
+        .ensure_membership(&NodeContext::new())
+        .await
+        .expect("active membership");
+    (engine, clock)
+}
+
+#[tokio::test]
+async fn an_idle_host_registers_again_after_its_lease_expired() {
+    // Arrange
+    let (engine, clock) = engine_with_expiring_membership("idle-host").await;
+    let first_epoch = engine.engine_epoch().expect("first epoch");
+
+    // Act: the authority expires the lease, and no start or job arrives afterwards.
+    clock.set(Utc::now() + ChronoDuration::hours(1));
+    let rejoined = TimeTimeout(Duration::from_secs(5), async {
+        while engine.engine_epoch() == Some(first_epoch) || !engine.has_current_membership().await {
+            TaskYieldNow().await;
+        }
+    })
+    .await;
+
+    // Assert
+    rejoined.expect("the heartbeat registers the Host again");
+    assert!(engine.engine_epoch().expect("second epoch") > first_epoch);
+}
+
+#[tokio::test]
+async fn a_heartbeat_without_an_answer_does_not_stop_the_next_one() {
+    // Arrange
+    let (engine, membership) = engine_with_late_heartbeats("silent-authority");
+    engine
+        .ensure_membership(&NodeContext::new())
+        .await
+        .expect("active membership");
+    membership.applied.notified().await;
+
+    // Act: the first heartbeat never gets its answer.
+    let next = TimeTimeout(Duration::from_secs(8), membership.applied.notified()).await;
+
+    // Assert
+    next.expect("a later heartbeat reaches the authority");
+}
+
+#[tokio::test]
+async fn a_draining_host_does_not_register_again_after_its_lease_expired() {
+    // Arrange
+    let (engine, clock) = engine_with_expiring_membership("draining-host").await;
+    let first_epoch = engine.engine_epoch().expect("first epoch");
+    engine
+        .begin_membership_drain(&NodeContext::new(), None)
+        .await
+        .expect("drain");
+
+    // Act
+    clock.set(Utc::now() + ChronoDuration::hours(1));
+    let rejoined = TimeTimeout(Duration::from_millis(2_500), async {
+        while engine.engine_epoch() == Some(first_epoch) {
+            TaskYieldNow().await;
+        }
+    })
+    .await;
+
+    // Assert
+    assert!(rejoined.is_err());
+    assert!(!engine.has_current_membership().await);
+}
+
 #[tokio::test]
 async fn failed_membership_renewal_marks_active_lease_unready_and_rejects_commits() {
     // Arrange
@@ -5193,7 +5416,7 @@ async fn failed_membership_renewal_marks_active_lease_unready_and_rejects_commit
     let guard = MembershipLeaseGuard::from_authority(lease, TimeInstant::now(), 20)
         .expect("current authority lease");
     engine.membership.epoch.store(4, Ordering::Release);
-    *engine.membership.lease.lock().await = Some(guard);
+    engine.membership.lease.replace(Some(guard));
     engine.membership.ready.store(false, Ordering::Release);
 
     // Act
@@ -5248,7 +5471,7 @@ async fn expired_membership_lease_marks_host_unready_and_rejects_commits() {
     )
     .expect("expired local lease deadline");
     engine.membership.epoch.store(5, Ordering::Release);
-    *engine.membership.lease.lock().await = Some(guard);
+    engine.membership.lease.replace(Some(guard));
     engine.membership.ready.store(true, Ordering::Release);
 
     // Act
@@ -5706,7 +5929,7 @@ async fn terminal_defer_persists_a_receipt_and_starts_one_child() {
             current.status = WorkflowStatus::Succeeded;
             current.finished_at = Some(finished_at);
             current.revision += 1;
-            current.timeline.push(TimelineEntry {
+            current.timeline_mut().push(TimelineEntry {
                 kind: EventKind::WorkflowFinished,
                 at: finished_at,
                 ..super::TimelineEntry::default()

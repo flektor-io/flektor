@@ -85,6 +85,7 @@ sasl2-sys = { workspace = true, optional = true }
 flektor-hosting-testkit = { workspace = true, features = ["testing"] }
 testcontainers-modules = { version = "0.15.0", features = ["elasticmq", "kafka", "localstack", "rabbitmq"] }
 rustls.workspace = true
+tokio = { workspace = true, features = ["io-util"] }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 flektor-host = { workspace = true, features = ["plugin-host"] }
 [lints]

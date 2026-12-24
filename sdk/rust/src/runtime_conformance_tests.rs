@@ -2,13 +2,13 @@ use std::error::Error as ErrorError;
 use std::io::Error as IoError;
 
 use crate::adapters::conformance::assert_control_receipt_commit_replay_conformance;
-use crate::contracts::domain::{
+use flektor_contracts::domain::{
     context::NodeContext,
     state::ExecutionView,
     state::{FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot},
 };
-use crate::contracts::ports::ExecutionJournalStore;
-use crate::core_runtime::local::volatile::{VolatileExecutionStore, VolatileJobQueue};
+use flektor_contracts::ports::ExecutionJournalStore;
+use flektor_runtime::local::volatile::{VolatileExecutionStore, VolatileJobQueue};
 use serde_json::json;
 
 struct ExecutionViewFixture;

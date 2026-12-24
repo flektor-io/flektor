@@ -34,7 +34,7 @@ that activation; the package contract does not claim exactly-once external effec
 The default feature set is empty. `json-schema` validates the bounded profile, and
 `json-schema-derive` adds optional Schemars-derived schemas for typed operators. The
 `plugin-manager`, `plugin-host`, and `protocol` features are internal integration points used by
-the assembled SDK and do not install those runtimes. The `json-schema` feature uses the bounded
+the published SDK and do not install those runtimes. The `json-schema` feature uses the bounded
 `regex-lite` engine; patterns are limited to 512 bytes by default and invalid expressions retain the stable
 `invalid_schema` diagnostic. Its regular-expression syntax is intentionally smaller than the full
 Unicode-aware Rust `regex` syntax. In particular, Unicode property escapes such as `\p{Letter}` are

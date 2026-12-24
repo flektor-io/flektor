@@ -58,6 +58,10 @@ pub struct ExecutionTrace {
     pub history_limit_warning: bool,
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "Serde skip_serializing_if callbacks require a reference"
+)]
 fn is_false(value: &bool) -> bool {
     !value
 }
@@ -237,14 +241,14 @@ impl ExecutionTrace {
             paused_duration_ms += elapsed_ms(start, end).unwrap_or_default();
         }
 
-        for (node_id, state) in &view.nodes {
+        for (node_id, state) in view.nodes.iter() {
             let node = nodes
                 .entry(node_id.clone())
                 .or_insert_with(|| NodeTrace::new(node_id.clone()));
             if node.status == "unknown" {
                 node.status = state.status.to_string();
             }
-            node.skip_reason = state.skip_reason.clone();
+            node.skip_reason.clone_from(&state.skip_reason);
             if state.status == NodeStatus::Waiting {
                 node.waiting_on = view
                     .timeline
@@ -736,7 +740,7 @@ mod tests {
     use serde_json::{Value, json};
     use std::sync::Arc;
 
-    fn view_with_nodes(nodes: Value) -> ExecutionView {
+    fn view_with_nodes(nodes: &Value) -> ExecutionView {
         serde_json::from_value(json!({
             "schema_version": 1,
             "execution": {"executionId": "exec-1", "runId": "run-0"},
@@ -760,7 +764,7 @@ mod tests {
         .expect("execution view")
     }
 
-    fn successful_node(output: Value) -> Value {
+    fn successful_node(output: &Value) -> Value {
         json!({
             "name": "test",
             "status": "succeeded",
@@ -804,9 +808,9 @@ mod tests {
     #[test]
     fn output_capture_is_opt_in_and_redacts_final_node_output() {
         // Arrange
-        let mut finished = successful_node(json!({"secret": "private", "value": 7}));
+        let mut finished = successful_node(&json!({"secret": "private", "value": 7}));
         finished["held_output"] = json!({"held": "must not appear"});
-        let view = view_with_nodes(json!({
+        let view = view_with_nodes(&json!({
             "finished": finished,
             "failed": {
                 "name": "test",
@@ -863,7 +867,7 @@ mod tests {
         let wake_at = DateTime::parse_from_rfc3339("2026-09-23T12:00:05Z")
             .unwrap()
             .with_timezone(&Utc);
-        let mut view = view_with_nodes(json!({
+        let mut view = view_with_nodes(&json!({
             "waiting": {
                 "name": "wait",
                 "status": "waiting",
@@ -884,13 +888,15 @@ mod tests {
                 "finished_at": "2026-09-23T12:00:01Z"
             }
         }));
-        view.timeline = vec![TimelineEntry {
-            kind: EventKind::ExecutionSuspended,
-            node_id: "waiting".into(),
-            cause: Some(SuspensionCause::Timer { wake_at }),
-            ..TimelineEntry::default()
-        }]
-        .into();
+        view.timeline = Arc::new(
+            vec![TimelineEntry {
+                kind: EventKind::ExecutionSuspended,
+                node_id: "waiting".into(),
+                cause: Some(SuspensionCause::Timer { wake_at }),
+                ..TimelineEntry::default()
+            }]
+            .into(),
+        );
 
         // Act
         let trace = ExecutionTrace::from_view(&view);
@@ -913,7 +919,7 @@ mod tests {
     #[test]
     fn execution_trace_exposes_history_limit_warning_only_when_set() {
         // Arrange
-        let mut view = view_with_nodes(json!({}));
+        let mut view = view_with_nodes(&json!({}));
         let default_trace = ExecutionTrace::from_view(&view);
         view.state
             .insert(STATE_HISTORY_LIMIT_WARNING.into(), Value::Bool(true));
@@ -933,8 +939,8 @@ mod tests {
     #[test]
     fn output_capture_distinguishes_empty_final_output_from_unavailable() {
         // Arrange
-        let view = view_with_nodes(json!({
-            "empty": successful_node(json!({})),
+        let view = view_with_nodes(&json!({
+            "empty": successful_node(&json!({})),
             "failed": {
                 "name": "test",
                 "status": "failed",
@@ -967,9 +973,9 @@ mod tests {
     #[test]
     fn output_capture_omits_complete_maps_after_the_fixed_budget() {
         // Arrange
-        let view = view_with_nodes(json!({
-            "a": successful_node(json!({"value": "x".repeat(200_000)})),
-            "b": successful_node(json!({"value": "y".repeat(80_000)})),
+        let view = view_with_nodes(&json!({
+            "a": successful_node(&json!({"value": "x".repeat(200_000)})),
+            "b": successful_node(&json!({"value": "y".repeat(80_000)})),
             "c": {
                 "name": "test",
                 "status": "failed",
@@ -1011,8 +1017,8 @@ mod tests {
 
     #[test]
     fn typed_output_policy_projects_and_masks_when_start_option_is_disabled() {
-        let mut view = view_with_nodes(json!({
-            "scoring": successful_node(json!({
+        let mut view = view_with_nodes(&json!({
+            "scoring": successful_node(&json!({
                 "score": 84,
                 "band": "low-risk",
                 "document": {"number": "12345", "type": "passport"},
@@ -1084,9 +1090,9 @@ mod tests {
 
     #[test]
     fn output_budget_prioritizes_node_policy_before_workflow_all() {
-        let mut view = view_with_nodes(json!({
-            "a_all": successful_node(json!({"large": "x".repeat(200)})),
-            "z_declared": successful_node(json!({"keep": true, "drop": "x".repeat(200)}))
+        let mut view = view_with_nodes(&json!({
+            "a_all": successful_node(&json!({"large": "x".repeat(200)})),
+            "z_declared": successful_node(&json!({"keep": true, "drop": "x".repeat(200)}))
         }));
         view.metadata.trace_capture_budget_bytes = Some(32);
         let definition = WorkflowDocument {
@@ -1149,8 +1155,8 @@ mod tests {
 
     #[test]
     fn disabled_node_output_policy_overrides_workflow_all() {
-        let mut view = view_with_nodes(json!({
-            "scoring": successful_node(json!({"score": 84, "private": "omit"}))
+        let mut view = view_with_nodes(&json!({
+            "scoring": successful_node(&json!({"score": 84, "private": "omit"}))
         }));
         let definition = WorkflowDocument {
             workflow: Workflow {
@@ -1234,8 +1240,8 @@ mod tests {
             .expect("empty output JSON")
             .len();
         let value = "é".repeat((NODE_OUTPUTS_TRACE_BUDGET_BYTES - overhead) / 2 + 1);
-        let view = view_with_nodes(json!({
-            "node": successful_node(json!({"value": value}))
+        let view = view_with_nodes(&json!({
+            "node": successful_node(&json!({"value": value}))
         }));
 
         // Act
@@ -1260,8 +1266,8 @@ mod tests {
             .expect("empty output JSON")
             .len();
         let value = "x".repeat(NODE_OUTPUTS_TRACE_BUDGET_BYTES - overhead);
-        let view = view_with_nodes(json!({
-            "node": successful_node(json!({"value": value}))
+        let view = view_with_nodes(&json!({
+            "node": successful_node(&json!({"value": value}))
         }));
 
         // Act

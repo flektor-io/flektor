@@ -367,6 +367,10 @@ pub(super) async fn read_bounded_body(
     Ok(body)
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Error adapters are passed directly to map_err"
+)]
 pub(super) fn provider_failed(error: reqwest::Error) -> OperatorError {
     let kind = if error.is_timeout() {
         ConnectorErrorKind::Timeout

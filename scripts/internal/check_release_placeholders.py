@@ -22,10 +22,13 @@ class ReleasePlaceholderChecker:
             return [f"security policy is missing: {self.security_path}"]
         if not for_release:
             return []
-        if SECURITY_CONTACT_PLACEHOLDER.search(self.security_path.read_text(encoding="utf-8")):
+        policy = self.security_path.read_text(encoding="utf-8")
+        if SECURITY_CONTACT_PLACEHOLDER.search(policy):
             return [
                 "SECURITY.md still contains SECURITY_CONTACT; set the security contact before release validation"
             ]
+        if not re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", policy):
+            return ["SECURITY.md requires a private fallback email before release"]
         return []
 
 
@@ -49,7 +52,7 @@ def main() -> int:
         print("\n".join(errors), file=sys.stderr)
         return 1
     if args.for_release:
-        print("Security contact is configured for release validation.")
+        print("Security contact is present. Confirm delivery and monitoring separately.")
     else:
         print("Security policy exists; release contact validation runs in release mode.")
     return 0

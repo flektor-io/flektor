@@ -104,6 +104,10 @@ impl<T> AppendOnlyHistory<T> {
         }
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn append_shared(&mut self, entries: Arc<Vec<T>>) {
         if entries.is_empty() {
             return;

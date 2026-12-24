@@ -5,7 +5,8 @@ implementation details and unpublished package shapes are not compatibility comm
 release contains only the supported Rust and TypeScript SDKs, Plugin SDK, and declared Host,
 connector, and CLI artifacts.
 
-The first registry release of the Rust SDK, Plugin SDK, and TypeScript SDK is `0.1.0`; the
+The first TypeScript registry candidate is `0.1.0`. Rust and Plugin SDK crate publication
+is deferred under the [first-release scope](../releasing/README.md). The
 versioned contract bundle remains `contracts/1.0.0`. During the 0.x series, compatible additions
 increment the minor version, compatible fixes increment the patch version, and incompatible changes
 may increment the minor version. After 1.0, incompatible public API changes require a major version.
@@ -43,10 +44,11 @@ release programme and should be considered by adopters. General questions have n
 response time.
 
 Security reports follow the response expectations and reporting routes in [SECURITY.md](../../SECURITY.md):
-acknowledgment within 3 business days and an initial assessment within 10 business days. The route is
-GitHub private vulnerability reporting when enabled, or `SECURITY_CONTACT` as the fallback. The
-private reporting setting and monitored fallback contact are not yet verified or provisioned;
-repository administration must configure them before the first registry release.
+best effort, with no guaranteed response time and no backup responder. The route is GitHub private
+vulnerability reporting when enabled, with the published security email as fallback. Before release the
+maintainer must confirm mailbox monitoring. Check GitHub availability from a non-maintainer account. A login
+redirect or a configured address alone cannot prove delivery. Record the date, responder and outcome
+privately. Use only an authorized benign delivery test.
 
 ## Compatibility baselines
 

@@ -7,7 +7,7 @@ one delayed workflow so the shutdown smoke can observe an accepted run drain.
 ## Build the image
 
 Build on Linux with glibc on the architecture you want to run. The repository toolchain requires
-Rust 1.95 or newer, the pinned workspace toolchain, Bun 1.4.5, Node 22.13 or newer, `protoc`,
+Rust 1.95 or newer, the pinned workspace toolchain, Bun 1.5.0, Node 22.13 or newer, `protoc`,
 `wasm-bindgen-cli` 0.2.130, Binaryen 133, and Docker. The artifact helper runs the repository's
 source-to-package flow; it does not hand-edit SDK outputs.
 
@@ -22,7 +22,7 @@ docker buildx build --load \
 
 On a native ARM64 Linux host, use `--platform linux/arm64` and
 `--build-arg FLEKTOR_TARGET_TRIPLE=aarch64-unknown-linux-gnu`. The Dockerfile installs the SDK tarball
-created from this checkout, omits the optional platform package, and runs
+created from this checkout, removes the optional Flektor platform package, and runs
 `npx flektor runtime prepare --profile service --target <triple> --output /opt/flektor/runtime`.
 The CLI verifies the image-build asset against the SDK manifest. The runtime image keeps this
 directory read-only and uses the writable cache only to extract and verify the runtime archive.

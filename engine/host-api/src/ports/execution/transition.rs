@@ -5,7 +5,7 @@ use crate::domain::extension::WorkflowExtensionJournalPatch;
 use crate::domain::node::HookResult;
 use crate::domain::runtime::PinnedProtocol;
 use crate::domain::state::{
-    ExecutionControl, ExecutionPins, ExecutionView, FeatureDecisionCatalogDigest,
+    CopyOnWrite, ExecutionControl, ExecutionPins, ExecutionView, FeatureDecisionCatalogDigest,
     FeatureDecisionSnapshot, FencingToken, Incident, Job, NodeState, RetentionMarks, StateEntry,
     StateKey, StateMutation, TimelineBoundary,
 };
@@ -57,7 +57,7 @@ pub struct TransitionProjection {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub workflow_extension_changes: BTreeMap<String, WorkflowExtensionJournalPatch>,
     pub extension_versions: BTreeMap<String, Version>,
-    pub variables: JsonMap,
+    pub variables: CopyOnWrite<JsonMap>,
     pub state: JsonMapDelta,
     pub kv_state: BTreeMap<StateKey, StateEntry>,
     pub status: WorkflowStatus,
@@ -143,8 +143,8 @@ impl TransitionProjection {
     pub(super) fn apply_to(&self, view: &mut ExecutionView) {
         view.schema_version = self.schema_version;
         view.engine_semantics = self.engine_semantics;
-        view.pinned_protocol = self.pinned_protocol.clone();
-        view.program = self.program.clone();
+        view.pinned_protocol.clone_from(&self.pinned_protocol);
+        view.program.clone_from(&self.program);
         view.random_seed = self.random_seed;
         view.generation = self.generation;
         view.target = self.target.clone();
@@ -177,18 +177,18 @@ impl TransitionProjection {
         view.metadata.now = Some(self.now);
         view.started_at = self.started_at;
         view.finished_at = self.finished_at;
-        view.termination_error = self.termination_error.clone();
-        view.retention = self.retention.clone();
+        view.termination_error.clone_from(&self.termination_error);
+        view.retention.clone_from(&self.retention);
         for key in &self.nodes.remove {
-            view.nodes.remove(key);
+            view.nodes_mut().remove(key);
         }
         for (key, value) in &self.nodes.set {
-            view.nodes.insert(key.clone(), value.clone());
+            view.nodes_mut().insert(key.clone(), value.clone());
         }
-        view.hook_results = self.hook_results.clone();
+        view.hook_results.clone_from(&self.hook_results);
         view.control = self.control.clone();
         view.pins = self.pins.clone();
-        view.timeline_boundary = self.timeline_boundary.clone();
-        view.incidents = self.incidents.clone();
+        view.timeline_boundary.clone_from(&self.timeline_boundary);
+        view.incidents.clone_from(&self.incidents);
     }
 }

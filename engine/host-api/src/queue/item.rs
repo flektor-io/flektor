@@ -361,7 +361,7 @@ mod tests {
         };
         let other_id = ItemKey {
             item_id: "z".into(),
-            ..unlocked.clone()
+            ..unlocked
         };
 
         // Act

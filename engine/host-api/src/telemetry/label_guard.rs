@@ -66,6 +66,10 @@ mod tests {
         // Arrange
         let guard = Arc::new(WorkflowLabelGuard::new(8));
         let barrier = Arc::new(Barrier::new(33));
+        #[expect(
+            clippy::needless_collect,
+            reason = "Spawn every thread before joining any so they run concurrently"
+        )]
         let threads = (0..32)
             .map(|index| {
                 let guard = Arc::clone(&guard);

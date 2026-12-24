@@ -568,7 +568,7 @@ mod tests {
     #[test]
     fn lifecycle_hook_references_are_walked_too() {
         // Arrange
-        let document = WorkflowDocument::from_test_value(json!({
+        let document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "hooks": {
                 "init": {
@@ -927,7 +927,7 @@ mod tests {
     #[test]
     fn a_document_reports_references_that_do_not_resolve() {
         // Arrange
-        let document = WorkflowDocument::from_test_value(json!({
+        let document = WorkflowDocument::from_test_value(&json!({
             "workflow": {
                 "id": "orders",
                 "entry": ["start"],
@@ -959,7 +959,7 @@ mod tests {
     #[test]
     fn a_document_whose_references_resolve_reports_no_issues() {
         // Arrange
-        let document = WorkflowDocument::from_test_value(json!({
+        let document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [
                 {
@@ -983,7 +983,7 @@ mod tests {
     #[test]
     fn the_document_helper_resolves_its_own_constants() {
         // Arrange
-        let mut document = WorkflowDocument::from_test_value(json!({
+        let mut document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [{"id": "start", "operation": "mapping"}]
         }));
@@ -1001,7 +1001,7 @@ mod tests {
     #[test]
     fn cache_trigger_and_repeat_references_are_walked() {
         // Arrange
-        let document = WorkflowDocument::from_test_value(json!({
+        let document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [
                 {
@@ -1054,7 +1054,7 @@ mod tests {
     #[test]
     fn a_bare_consts_reference_in_a_document_always_resolves() {
         // Arrange
-        let document = WorkflowDocument::from_test_value(json!({
+        let document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [
                 {"id": "start", "operation": "mapping", "input": {"all": "@consts"}}
@@ -1072,7 +1072,7 @@ mod tests {
     #[test]
     fn references_inside_arrays_of_a_document_are_reported_with_their_index() {
         // Arrange
-        let document = WorkflowDocument::from_test_value(json!({
+        let document = WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "orders", "entry": ["start"]},
             "nodes": [
                 {

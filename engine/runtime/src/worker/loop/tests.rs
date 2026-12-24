@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use chrono::{TimeZone, Utc};
 use serde_json::Value;
-use tokio::sync::Notify;
+use tokio::sync::{Notify, mpsc};
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 
@@ -608,7 +608,7 @@ async fn workflow_start_authorization_uses_the_workflow_id_before_execution_exis
     let orchestrator = Orchestrator::new(orchestrator_options).expect("orchestrator");
     let mut context = protected_context();
     context.invocation_id.clear();
-    context.execution.execution_id = ExecutionContext::default().execution.execution_id.clone();
+    context.execution.execution_id = ExecutionContext::default().execution.execution_id;
 
     // Act
     let result = orchestrator
@@ -1529,6 +1529,75 @@ async fn worker_loop_marks_failure_when_the_consumer_returns_an_error() {
         WorkerLifecycle::from_raw(orchestrator.lifecycle.load(Ordering::Acquire) as u8),
         WorkerLifecycle::Failed
     );
+}
+
+/// Fails its first receives as a storage that is away does, and then delivers the queued jobs.
+struct InterruptedConsumer {
+    inner: Arc<VolatileJobQueue>,
+    failures: AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl JobConsumer for InterruptedConsumer {
+    async fn receive_batch(
+        &self,
+        context: &NodeContext,
+        limit: usize,
+    ) -> Result<Vec<JobDelivery>, CoreError> {
+        let failed = self
+            .failures
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(1)
+            });
+        if failed.is_ok() {
+            return Err(CoreError::Store {
+                reason: "storage is away".into(),
+            });
+        }
+        self.inner.receive_batch(context, limit).await
+    }
+}
+
+#[tokio::test]
+async fn worker_loop_receives_again_after_the_storage_was_away() {
+    // Arrange
+    let queue = VolatileJobQueue::new(16);
+    let store = VolatileExecutionStore::new(Some(queue.clone()));
+    let mut worker_options = options();
+    worker_options.queue = queue.clone();
+    worker_options.store = store;
+    worker_options.consumer = Arc::new(InterruptedConsumer {
+        inner: queue,
+        failures: AtomicUsize::new(3),
+    });
+    worker_options.delivery_retry_delay = Duration::from_millis(1);
+    let (finished, mut completion) = mpsc::unbounded_channel();
+    worker_options.on_terminal = Some(Arc::new(move |_, _| {
+        let _ = finished.send(());
+        Ok(())
+    }));
+    let orchestrator = Arc::new(Orchestrator::new(worker_options).expect("orchestrator"));
+    orchestrator
+        .start(
+            &NodeContext::new(),
+            mapping_document("after-outage"),
+            JsonMap::new(),
+        )
+        .await
+        .expect("start");
+    let context = NodeContext::new();
+    let shutdown = context.cancellation.clone();
+    let worker = orchestrator.clone();
+    let running = tokio::spawn(async move { worker.run_worker(&context).await });
+
+    // Act
+    let completed = timeout(Duration::from_secs(5), completion.recv()).await;
+    shutdown.cancel();
+    let outcome = running.await.expect("worker task");
+
+    // Assert
+    assert_eq!(completed.expect("the queued execution finishes"), Some(()));
+    outcome.expect("the worker stops only when the Host asks");
 }
 
 #[tokio::test]

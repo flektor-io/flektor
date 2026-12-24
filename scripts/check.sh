@@ -49,7 +49,9 @@ Suites:
   msrv            Rust 1.95.0 check + test
   generated       sync_generated --check (forwards remaining args)
   cli-docs        Generated flektorctl docs drift check
-  docs            Permanent documentation language and Markdown links (forwards --paths)
+  docs            Complete documentation checks, including Rust snippets (links accept --paths)
+  docs-prose      Partial feedback: language and Markdown links (links accept --paths)
+  docs-snippets   Partial feedback: Rust documentation snippets and doctests
   env             Verify local development tools (forwards --for <suite>)
   regen           Regenerate and check generated scopes selected by the diff
   scripts         Unit/smoke tests for repository scripts
@@ -170,8 +172,16 @@ run_workspace_tests() {
 }
 
 run_docs() {
+  run_docs_prose "$@"
+  run_docs_snippets
+}
+
+run_docs_prose() {
   run_step "permanent documentation language" python3 "$internal/check_doc_language.py"
   run_step "documentation links" python3 "$internal/check_doc_links.py" "$@"
+}
+
+run_docs_snippets() {
   run_step "Rust documentation snippets" python3 "$internal/verify_rust_doc_snippets.py"
 }
 
@@ -239,8 +249,9 @@ run_stable_static() {
 run_script_tests() {
   (
     cd "$tests"
+    # Fixtures run this script again; without an empty value they would reset this run's timings.
     run_step "repository script unit tests" \
-      env PYTHONPATH="$internal${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest \
+      env FLEKTOR_TIMINGS_FILE= PYTHONPATH="$internal${PYTHONPATH:+:$PYTHONPATH}" python3 -m unittest \
       test_check_architecture \
       test_ci_affected \
       test_ci_changed_sdks \
@@ -262,6 +273,7 @@ run_script_tests() {
       test_check_configuration_inventory \
       test_check_control_authorization \
       test_check_source_concentration \
+      test_maintainability_report \
       test_port_profile_inventory \
       test_flaky_report \
       test_mutants_report \
@@ -293,17 +305,22 @@ run_script_tests() {
       test_package_cli \
       test_sign_release_artifacts \
       test_publish_plugin_packages \
+      test_plugin_independent_release \
       test_first_release_scope \
       test_contract_bundle \
+      test_workflow_openapi \
       test_capacity_duration \
       test_gates_selftest \
       test_clippy_replacements \
       test_tooling_inventory \
       test_platform_workflows \
+      test_workflow_trust \
       test_doc_links \
       test_check_doc_language \
       test_rust_doc_snippets \
       test_verify_quickstarts \
+      test_typescript_build_order \
+      test_typescript_consumer \
       test_guides \
       test_repository_setup \
       test_check_error_messages \
@@ -316,6 +333,42 @@ run_script_tests() {
       test_check_codeowners \
       test_check_dco \
       test_governance_docs \
+      test_admin_catalog_generation \
+      test_certify_plugin_release_key \
+      test_compatibility_baseline \
+      test_compose_pages_site \
+      test_renew_plugin_index \
+      test_conformance \
+      test_connector_promotion \
+      test_contract_workflow_paths \
+      test_data_handling_doc \
+      test_dependabot_config \
+      test_docs_lanes \
+      test_expression_catalog_generation \
+      test_fetch_plugin_registry \
+      test_fuzz_workflow \
+      test_generate_cli_docs \
+      test_generated_scopes \
+      test_glibc_floor \
+      test_heavy_dependency_measurement \
+      test_host_options_type_generation \
+      test_operation_authoring_schema \
+      test_owner_feature_graph \
+      test_perf12_cpu_guard \
+      test_proto_breaking_paths \
+      test_publish_crate_artifact \
+      test_quarterly_dependency_review \
+      test_reference_docs \
+      test_release_candidate_digests \
+      test_release_docker_scripts \
+      test_release_prepare \
+      test_release_state \
+      test_server_helm_chart \
+      test_schema_compatibility \
+      test_sdk_playground \
+      test_sdk_product_profiles \
+      test_sustained_load \
+      test_tool_inventory \
       test_changelog \
       test_release_version \
       test_release_notes \
@@ -420,6 +473,11 @@ run_all() {
 }
 
 suite=${1:-stable}
+# Some steps change directory, so a relative output path has to be resolved first.
+case ${FLEKTOR_TIMINGS_FILE-target/timings.json} in
+  "" | /* | [A-Za-z]:*) ;;
+  *) FLEKTOR_TIMINGS_FILE=$PWD/${FLEKTOR_TIMINGS_FILE-target/timings.json} ;;
+esac
 reset_timings
 finish_timings() {
   result=$?
@@ -577,6 +635,20 @@ case $suite in
   docs)
     shift
     run_docs "$@"
+    ;;
+  docs-prose)
+    shift
+    printf '%s\n' 'Partial documentation feedback: Rust snippets are not checked.'
+    run_docs_prose "$@"
+    ;;
+  docs-snippets)
+    shift
+    if [ "$#" -ne 0 ]; then
+      printf '%s\n' 'Usage: ./scripts/check.sh docs-snippets' >&2
+      exit 2
+    fi
+    printf '%s\n' 'Partial documentation feedback: language and links are not checked.'
+    run_docs_snippets
     ;;
   env)
     shift

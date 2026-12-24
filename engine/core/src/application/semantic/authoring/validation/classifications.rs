@@ -27,7 +27,7 @@ pub(super) fn validate_data_classification(
     for path in sensitive_data {
         if let Some((node, output_path)) = node_output_sensitive_path(path) {
             classified_outputs
-                .entry(node.to_string())
+                .entry(node)
                 .or_default()
                 .insert(output_path);
         }

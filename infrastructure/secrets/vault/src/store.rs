@@ -13,7 +13,7 @@ pub struct VaultSecretStore {
 }
 
 impl VaultSecretStore {
-    pub fn new(provider: Arc<VaultSecretProvider>) -> Self {
+    pub fn new(provider: &Arc<VaultSecretProvider>) -> Self {
         Self {
             client: Arc::clone(&provider.client),
         }

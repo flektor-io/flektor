@@ -1592,7 +1592,7 @@ impl core::marker::UnsafeUnpin for flektor_core::plan::PlanGraph
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_core::plan::PlanGraph
 impl core::panic::unwind_safe::UnwindSafe for flektor_core::plan::PlanGraph
 pub struct flektor_core::application::plan::PlanState
-impl core::marker::Freeze for flektor_core::plan::PlanState
+impl !core::marker::Freeze for flektor_core::plan::PlanState
 impl core::marker::Send for flektor_core::plan::PlanState
 impl core::marker::Sync for flektor_core::plan::PlanState
 impl core::marker::Unpin for flektor_core::plan::PlanState
@@ -1637,6 +1637,7 @@ pub fn flektor_core::plan::Planner::extensions_state(&self) -> &alloc::collectio
 pub fn flektor_core::plan::Planner::outputs(&self) -> std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::utils::json_map::JsonMap>
 pub fn flektor_core::plan::Planner::restore(&mut self, &std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::status::NodeStatus>, std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::utils::json_map::JsonMap>)
 pub fn flektor_core::plan::Planner::restore_from_nodes(&mut self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::snapshot::durable::NodeState>, std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::utils::json_map::JsonMap>, flektor_contracts::domain::utils::json_map::JsonMap)
+pub fn flektor_core::plan::Planner::restore_sharing_outputs(&mut self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::snapshot::durable::NodeState>, flektor_contracts::domain::utils::json_map::JsonMap)
 pub fn flektor_core::plan::Planner::restore_skip_reasons(&mut self, impl core::iter::traits::collect::IntoIterator<Item = (alloc::string::String, flektor_contracts::domain::workflow::status::SkipReason)>)
 pub fn flektor_core::plan::Planner::restore_timed_out_nodes(&mut self, &[flektor_contracts::domain::state::snapshot::durable::TimelineEntry])
 pub fn flektor_core::plan::Planner::restore_timeline_errors(&mut self, &[flektor_contracts::domain::state::snapshot::durable::TimelineEntry])
@@ -1671,8 +1672,9 @@ pub fn flektor_core::plan::Planner::plan_restart_frontier(&mut self) -> alloc::v
 impl flektor_core::plan::Planner
 pub fn flektor_core::plan::Planner::inline_eligible_nodes(&self) -> alloc::vec::Vec<&str>
 impl flektor_core::StatusLookup for flektor_core::plan::Planner
+pub fn flektor_core::plan::Planner::node_output(&self, &str) -> core::option::Option<&serde_json::value::Value>
 pub fn flektor_core::plan::Planner::status(&self, &str) -> alloc::string::String
-impl core::marker::Freeze for flektor_core::plan::Planner
+impl !core::marker::Freeze for flektor_core::plan::Planner
 impl core::marker::Send for flektor_core::plan::Planner
 impl core::marker::Sync for flektor_core::plan::Planner
 impl core::marker::Unpin for flektor_core::plan::Planner
@@ -1913,7 +1915,8 @@ pub fn flektor_core::plan::TransitionKernel::apply_waiting_skip(&mut self, flekt
 pub fn flektor_core::plan::TransitionKernel::new(flektor_core::plan::Planner) -> Self
 pub fn flektor_core::plan::TransitionKernel::planner(&self) -> &flektor_core::plan::Planner
 pub fn flektor_core::plan::TransitionKernel::planner_mut(&mut self) -> &mut flektor_core::plan::Planner
-impl core::marker::Freeze for flektor_core::plan::TransitionKernel
+pub fn flektor_core::plan::TransitionKernel::with_changed_outputs_only(self) -> Self
+impl !core::marker::Freeze for flektor_core::plan::TransitionKernel
 impl core::marker::Send for flektor_core::plan::TransitionKernel
 impl core::marker::Sync for flektor_core::plan::TransitionKernel
 impl core::marker::Unpin for flektor_core::plan::TransitionKernel
@@ -7165,10 +7168,13 @@ pub fn flektor_core::UnregisteredFunctionResolver::recorded_results(&self) -> al
 pub fn flektor_core::UnregisteredFunctionResolver::resolve(&self, &flektor_core::FunctionCall) -> flektor_core::FunctionAnswer
 pub fn flektor_core::UnregisteredFunctionResolver::supports(&self, &flektor_contracts::domain::workflow::document::function::WorkflowFunction) -> bool
 pub trait flektor_core::expressions::StatusLookup
+pub fn flektor_core::expressions::StatusLookup::node_output(&self, &str) -> core::option::Option<&serde_json::value::Value>
 pub fn flektor_core::expressions::StatusLookup::status(&self, &str) -> alloc::string::String
 impl flektor_core::StatusLookup for flektor_core::plan::Planner
+pub fn flektor_core::plan::Planner::node_output(&self, &str) -> core::option::Option<&serde_json::value::Value>
 pub fn flektor_core::plan::Planner::status(&self, &str) -> alloc::string::String
 impl<T> flektor_core::StatusLookup for std::collections::hash::map::HashMap<alloc::string::String, T> where T: core::fmt::Display
+pub fn std::collections::hash::map::HashMap<alloc::string::String, T>::node_output(&self, &str) -> core::option::Option<&serde_json::value::Value>
 pub fn std::collections::hash::map::HashMap<alloc::string::String, T>::status(&self, &str) -> alloc::string::String
 pub fn flektor_core::expressions::compile_standalone(&serde_json::value::Value) -> core::result::Result<flektor_core::StandaloneExpression, flektor_core::StandaloneExpressionError>
 pub fn flektor_core::expressions::compile_standalone_with_limits(&serde_json::value::Value, flektor_core::StandaloneLimits) -> core::result::Result<flektor_core::StandaloneExpression, flektor_core::StandaloneExpressionError>
@@ -8438,7 +8444,7 @@ impl core::marker::UnsafeUnpin for flektor_core::plan::PlanGraph
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_core::plan::PlanGraph
 impl core::panic::unwind_safe::UnwindSafe for flektor_core::plan::PlanGraph
 pub struct flektor_core::plan::PlanState
-impl core::marker::Freeze for flektor_core::plan::PlanState
+impl !core::marker::Freeze for flektor_core::plan::PlanState
 impl core::marker::Send for flektor_core::plan::PlanState
 impl core::marker::Sync for flektor_core::plan::PlanState
 impl core::marker::Unpin for flektor_core::plan::PlanState
@@ -8483,6 +8489,7 @@ pub fn flektor_core::plan::Planner::extensions_state(&self) -> &alloc::collectio
 pub fn flektor_core::plan::Planner::outputs(&self) -> std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::utils::json_map::JsonMap>
 pub fn flektor_core::plan::Planner::restore(&mut self, &std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::workflow::status::NodeStatus>, std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::utils::json_map::JsonMap>)
 pub fn flektor_core::plan::Planner::restore_from_nodes(&mut self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::snapshot::durable::NodeState>, std::collections::hash::map::HashMap<alloc::string::String, flektor_contracts::domain::utils::json_map::JsonMap>, flektor_contracts::domain::utils::json_map::JsonMap)
+pub fn flektor_core::plan::Planner::restore_sharing_outputs(&mut self, &alloc::collections::btree::map::BTreeMap<alloc::string::String, flektor_contracts::domain::state::snapshot::durable::NodeState>, flektor_contracts::domain::utils::json_map::JsonMap)
 pub fn flektor_core::plan::Planner::restore_skip_reasons(&mut self, impl core::iter::traits::collect::IntoIterator<Item = (alloc::string::String, flektor_contracts::domain::workflow::status::SkipReason)>)
 pub fn flektor_core::plan::Planner::restore_timed_out_nodes(&mut self, &[flektor_contracts::domain::state::snapshot::durable::TimelineEntry])
 pub fn flektor_core::plan::Planner::restore_timeline_errors(&mut self, &[flektor_contracts::domain::state::snapshot::durable::TimelineEntry])
@@ -8517,8 +8524,9 @@ pub fn flektor_core::plan::Planner::plan_restart_frontier(&mut self) -> alloc::v
 impl flektor_core::plan::Planner
 pub fn flektor_core::plan::Planner::inline_eligible_nodes(&self) -> alloc::vec::Vec<&str>
 impl flektor_core::StatusLookup for flektor_core::plan::Planner
+pub fn flektor_core::plan::Planner::node_output(&self, &str) -> core::option::Option<&serde_json::value::Value>
 pub fn flektor_core::plan::Planner::status(&self, &str) -> alloc::string::String
-impl core::marker::Freeze for flektor_core::plan::Planner
+impl !core::marker::Freeze for flektor_core::plan::Planner
 impl core::marker::Send for flektor_core::plan::Planner
 impl core::marker::Sync for flektor_core::plan::Planner
 impl core::marker::Unpin for flektor_core::plan::Planner
@@ -8759,7 +8767,8 @@ pub fn flektor_core::plan::TransitionKernel::apply_waiting_skip(&mut self, flekt
 pub fn flektor_core::plan::TransitionKernel::new(flektor_core::plan::Planner) -> Self
 pub fn flektor_core::plan::TransitionKernel::planner(&self) -> &flektor_core::plan::Planner
 pub fn flektor_core::plan::TransitionKernel::planner_mut(&mut self) -> &mut flektor_core::plan::Planner
-impl core::marker::Freeze for flektor_core::plan::TransitionKernel
+pub fn flektor_core::plan::TransitionKernel::with_changed_outputs_only(self) -> Self
+impl !core::marker::Freeze for flektor_core::plan::TransitionKernel
 impl core::marker::Send for flektor_core::plan::TransitionKernel
 impl core::marker::Sync for flektor_core::plan::TransitionKernel
 impl core::marker::Unpin for flektor_core::plan::TransitionKernel
@@ -13453,10 +13462,13 @@ pub fn flektor_core::UnregisteredFunctionResolver::recorded_results(&self) -> al
 pub fn flektor_core::UnregisteredFunctionResolver::resolve(&self, &flektor_core::FunctionCall) -> flektor_core::FunctionAnswer
 pub fn flektor_core::UnregisteredFunctionResolver::supports(&self, &flektor_contracts::domain::workflow::document::function::WorkflowFunction) -> bool
 pub trait flektor_core::StatusLookup
+pub fn flektor_core::StatusLookup::node_output(&self, &str) -> core::option::Option<&serde_json::value::Value>
 pub fn flektor_core::StatusLookup::status(&self, &str) -> alloc::string::String
 impl flektor_core::StatusLookup for flektor_core::plan::Planner
+pub fn flektor_core::plan::Planner::node_output(&self, &str) -> core::option::Option<&serde_json::value::Value>
 pub fn flektor_core::plan::Planner::status(&self, &str) -> alloc::string::String
 impl<T> flektor_core::StatusLookup for std::collections::hash::map::HashMap<alloc::string::String, T> where T: core::fmt::Display
+pub fn std::collections::hash::map::HashMap<alloc::string::String, T>::node_output(&self, &str) -> core::option::Option<&serde_json::value::Value>
 pub fn std::collections::hash::map::HashMap<alloc::string::String, T>::status(&self, &str) -> alloc::string::String
 pub fn flektor_core::compile_standalone(&serde_json::value::Value) -> core::result::Result<flektor_core::StandaloneExpression, flektor_core::StandaloneExpressionError>
 pub fn flektor_core::compile_standalone_with_limits(&serde_json::value::Value, flektor_core::StandaloneLimits) -> core::result::Result<flektor_core::StandaloneExpression, flektor_core::StandaloneExpressionError>

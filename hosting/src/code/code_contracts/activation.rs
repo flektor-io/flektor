@@ -329,7 +329,7 @@ mod tests {
         }
     }
 
-    fn completion_with_batch(batch: CodeCommandBatch) -> ActivationCompletion {
+    fn completion_with_batch(batch: &CodeCommandBatch) -> ActivationCompletion {
         ActivationCompletion {
             activation_id: "activation-1".into(),
             session_id: "session-1".into(),
@@ -398,7 +398,7 @@ mod tests {
         )
         .expect("code batch");
 
-        let decoded = completion_with_batch(batch)
+        let decoded = completion_with_batch(&batch)
             .into_workflow_batch(0, 0, &[])
             .expect("neutral batch");
 
@@ -441,7 +441,7 @@ mod tests {
         )
         .expect("replayed Code batch");
 
-        let decoded = completion_with_batch(batch)
+        let decoded = completion_with_batch(&batch)
             .into_workflow_batch(0, 0, &history)
             .expect("neutral replay batch");
 
@@ -476,7 +476,7 @@ mod tests {
         )
         .expect("code batch");
 
-        let error = completion_with_batch(batch)
+        let error = completion_with_batch(&batch)
             .into_workflow_batch(0, 0, &[])
             .expect_err("missing durable effect result");
 
@@ -517,7 +517,7 @@ mod tests {
             0,
         )
         .expect("first batch");
-        let first = completion_with_batch(first_batch)
+        let first = completion_with_batch(&first_batch)
             .into_workflow_batch(0, 0, &[])
             .expect("first neutral batch");
 
@@ -529,7 +529,7 @@ mod tests {
             0,
         )
         .expect("resumed batch");
-        let resumed = completion_with_batch(resumed_batch)
+        let resumed = completion_with_batch(&resumed_batch)
             .into_workflow_batch(0, 0, &first.extension_state)
             .expect("resumed neutral batch");
 
@@ -554,7 +554,7 @@ mod tests {
             3,
         )
         .expect("first batch");
-        let first = completion_with_batch(first_batch)
+        let first = completion_with_batch(&first_batch)
             .into_workflow_batch(3, 3, &[])
             .expect("first neutral batch");
 
@@ -566,7 +566,7 @@ mod tests {
             3,
         )
         .expect("replayed batch");
-        let replayed = completion_with_batch(replayed_batch)
+        let replayed = completion_with_batch(&replayed_batch)
             .into_workflow_batch(3, 3, &first.extension_state)
             .expect("replayed neutral batch");
         let state =

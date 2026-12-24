@@ -567,7 +567,7 @@ mod tests {
 
         // Assert
         assert_eq!(operations, DeltaOperation::diff_values(&before, &after));
-        let mut projected = before.clone();
+        let mut projected = before;
         DeltaOperation::apply_delta_operations(&mut projected, &operations).expect("apply");
         assert_eq!(projected, after);
         let mut applied_again = projected.clone();

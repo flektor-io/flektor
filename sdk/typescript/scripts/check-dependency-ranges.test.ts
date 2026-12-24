@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import declaredSdk from '../packages/sdk/package.json';
 import { DependencyRange, RangeMatrix } from './check-dependency-ranges';
 
 describe('DependencyRange', () => {
@@ -49,6 +50,7 @@ describe('RangeMatrix', () => {
   test('creates minimum and maximum manifest snapshots from repository declarations', () => {
     // Arrange
     const matrix = new RangeMatrix();
+    const declared = declaredSdk.dependencies.koffi;
 
     // Act
     const minimum = matrix.minimumManifest();
@@ -62,8 +64,10 @@ describe('RangeMatrix', () => {
     };
 
     // Assert
-    expect(minimumSdk.dependencies.koffi).toBe('3.3.2');
-    expect(maximumSdk.dependencies.koffi).toBe('~3.3.2');
+    expect(minimumSdk.dependencies.koffi).toBe(
+      new DependencyRange('koffi', declared).minimum(),
+    );
+    expect(maximumSdk.dependencies.koffi).toBe(declared);
     expect(minimum.size).toBe(maximum.size);
   });
 });

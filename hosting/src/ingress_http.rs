@@ -824,8 +824,14 @@ impl RouteState {
     fn context(&self, deadline: DateTime<Utc>) -> NodeContext {
         let mut context = NodeContext::new();
         context.execution.scope = self.config.scope.clone();
-        context.execution.namespace = self.config.scope.project_id.clone();
-        context.execution.environment = self.config.scope.environment.clone();
+        context
+            .execution
+            .namespace
+            .clone_from(&self.config.scope.project_id);
+        context
+            .execution
+            .environment
+            .clone_from(&self.config.scope.environment);
         context.execution.principal = self.config.principal.clone();
         context.execution.deadline_at = Some(deadline);
         context
@@ -1041,11 +1047,14 @@ impl HttpIngressState {
                 if let Err(failure) =
                     profile.verify_signature(&parts.headers, body.as_ref(), Utc::now())
                 {
-                    return Self::github_rejection(GitHubRequestError::Signature(failure), started);
+                    return Self::github_rejection(
+                        &GitHubRequestError::Signature(failure),
+                        started,
+                    );
                 }
                 let delivery = match profile.verify_delivery(&parts.headers, body.as_ref()) {
                     Ok(delivery) => delivery,
-                    Err(error) => return Self::github_rejection(error, started),
+                    Err(error) => return Self::github_rejection(&error, started),
                 };
                 let binding =
                     match Self::active_binding(&state, route, &context, deadline, started).await {
@@ -1168,7 +1177,7 @@ impl HttpIngressState {
         }
     }
 
-    fn github_rejection(error: GitHubRequestError, started: Instant) -> Response {
+    fn github_rejection(error: &GitHubRequestError, started: Instant) -> Response {
         let (status, code) = match error {
             GitHubRequestError::Signature(failure) => {
                 counter!("flektor_http_ingress_github_signature_rejections_total", "reason" => failure.metric_label()).increment(1);

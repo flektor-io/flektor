@@ -5,7 +5,7 @@ use crate::domain::node::NodeDefinition;
 use crate::domain::utils::JsonMap;
 use crate::domain::workflow::{SchemaLimits, SchemaMode, SchemaValidator, WorkflowDocument};
 
-fn object(value: Value) -> JsonMap {
+fn object(value: &Value) -> JsonMap {
     value.as_object().cloned().unwrap_or_default()
 }
 
@@ -32,8 +32,8 @@ fn nested_value(depth: usize) -> Value {
 #[test]
 fn two_validators_compare_by_their_compiled_patterns() {
     // Arrange
-    let schema = object(json!({"type": "string", "pattern": "^a"}));
-    let other = object(json!({"type": "string", "pattern": "^b"}));
+    let schema = object(&json!({"type": "string", "pattern": "^a"}));
+    let other = object(&json!({"type": "string", "pattern": "^b"}));
 
     // Act
     let left = SchemaValidator::compile(&schema, SchemaLimits::default()).expect("compiles");
@@ -48,12 +48,12 @@ fn two_validators_compare_by_their_compiled_patterns() {
 #[test]
 fn declared_properties_are_exempt_from_the_additional_property_rules() {
     // Arrange
-    let closed = object(json!({
+    let closed = object(&json!({
         "type": "object",
         "properties": {"kept": {"type": "string"}},
         "additionalProperties": false
     }));
-    let constrained = object(json!({
+    let constrained = object(&json!({
         "type": "object",
         "properties": {"kept": {"type": "string"}},
         "additionalProperties": {"type": "number"}
@@ -72,7 +72,7 @@ fn declared_properties_are_exempt_from_the_additional_property_rules() {
 #[test]
 fn an_array_without_a_declared_item_schema_is_left_alone() {
     // Arrange
-    let schema = object(json!({"type": "array", "minItems": 1}));
+    let schema = object(&json!({"type": "array", "minItems": 1}));
 
     // Act
     let issues = SchemaValidator::validate_instance(&schema, &json!([1, "x"]), "input");
@@ -84,7 +84,7 @@ fn an_array_without_a_declared_item_schema_is_left_alone() {
 #[test]
 fn a_declared_type_that_is_not_a_name_is_rejected() {
     // Arrange
-    let schema = object(json!({"type": 5}));
+    let schema = object(&json!({"type": 5}));
 
     // Act
     let issues = SchemaValidator::validate_instance(&schema, &json!("x"), "input");
@@ -96,7 +96,7 @@ fn a_declared_type_that_is_not_a_name_is_rejected() {
 #[test]
 fn coercion_in_enforce_mode_returns_the_canonical_value() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "object",
         "properties": {"kind": {"type": "string", "default": "order"}}
     }));
@@ -112,7 +112,7 @@ fn coercion_in_enforce_mode_returns_the_canonical_value() {
 #[test]
 fn defaults_are_not_applied_through_a_boolean_child_schema() {
     // Arrange
-    let schema = object(json!({"type": "object", "properties": {"free": true}}));
+    let schema = object(&json!({"type": "object", "properties": {"free": true}}));
     let validator = SchemaValidator::compile(&schema, SchemaLimits::default()).expect("compiles");
 
     // Act
@@ -129,7 +129,7 @@ fn a_value_deeper_than_the_engine_depth_limit_is_rejected() {
         max_depth: 200,
         ..SchemaLimits::default()
     };
-    let schema = object(nested_schema(70));
+    let schema = object(&nested_schema(70));
     let validator = SchemaValidator::compile(&schema, limits).expect("compiles");
 
     // Act
@@ -142,7 +142,7 @@ fn a_value_deeper_than_the_engine_depth_limit_is_rejected() {
 #[test]
 fn a_schema_document_deeper_than_the_engine_limit_is_rejected() {
     // Arrange
-    let schema = object(nested_schema(70));
+    let schema = object(&nested_schema(70));
 
     // Act
     let result = SchemaValidator::validate_schema_document(&schema);
@@ -154,7 +154,7 @@ fn a_schema_document_deeper_than_the_engine_limit_is_rejected() {
 #[test]
 fn a_schema_document_accepts_boolean_property_schemas() {
     // Arrange
-    let schema = object(json!({"type": "object", "properties": {"free": true}}));
+    let schema = object(&json!({"type": "object", "properties": {"free": true}}));
 
     // Act
     let result = SchemaValidator::validate_schema_document(&schema);
@@ -166,7 +166,7 @@ fn a_schema_document_accepts_boolean_property_schemas() {
 #[test]
 fn instance_checking_rejects_a_schema_that_exceeds_the_engine_depth_limit() {
     // Arrange
-    let schema = object(nested_schema(70));
+    let schema = object(&nested_schema(70));
 
     // Act
     let issues = SchemaValidator::validate_instance(&schema, &nested_value(70), "input");
@@ -178,7 +178,7 @@ fn instance_checking_rejects_a_schema_that_exceeds_the_engine_depth_limit() {
 #[test]
 fn instance_checking_walks_declared_array_items() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "array",
         "items": {"type": "string"}
     }));
@@ -194,7 +194,7 @@ fn instance_checking_walks_declared_array_items() {
 #[test]
 fn an_unknown_declared_type_is_rejected() {
     // Arrange
-    let schema = object(json!({"type": "decimal"}));
+    let schema = object(&json!({"type": "decimal"}));
 
     // Act
     let issues = SchemaValidator::validate_instance(&schema, &json!(1), "input");
@@ -206,7 +206,7 @@ fn an_unknown_declared_type_is_rejected() {
 #[test]
 fn a_union_type_is_reported_with_every_accepted_name() {
     // Arrange
-    let schema = object(json!({"type": ["string", "number"]}));
+    let schema = object(&json!({"type": ["string", "number"]}));
     let validator = SchemaValidator::compile(&schema, SchemaLimits::default()).expect("compiles");
 
     // Act
@@ -221,7 +221,7 @@ fn a_union_type_is_reported_with_every_accepted_name() {
 #[test]
 fn declared_schema_issues_are_prefixed_with_their_document_location() {
     // Arrange
-    let document = WorkflowDocument::from_test_value(json!({
+    let document = WorkflowDocument::from_test_value(&json!({
         "workflow": {
             "id": "orders",
             "entry": ["start"],
@@ -267,7 +267,7 @@ fn malformed_schemas_are_rejected() {
     // Act
     let rejected = cases
         .each_ref()
-        .map(|case| SchemaValidator::validate_schema_document(&object(case.clone())).is_err());
+        .map(|case| SchemaValidator::validate_schema_document(&object(case)).is_err());
 
     // Assert
     assert_eq!(rejected, [true; 8], "{cases:?}");
@@ -276,7 +276,7 @@ fn malformed_schemas_are_rejected() {
 #[test]
 fn numeric_bounds_are_checked_against_the_right_end_of_the_range() {
     // Arrange
-    let schema = object(json!({"type": "integer", "minimum": 0, "maximum": 1000}));
+    let schema = object(&json!({"type": "integer", "minimum": 0, "maximum": 1000}));
     let validator = SchemaValidator::compile(&schema, SchemaLimits::default()).unwrap();
 
     // Act
@@ -298,7 +298,8 @@ fn numeric_bounds_are_checked_against_the_right_end_of_the_range() {
         "a value above the maximum violates maximum"
     );
 
-    let exclusive = object(json!({"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}));
+    let exclusive =
+        object(&json!({"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1}));
     let validator = SchemaValidator::compile(&exclusive, SchemaLimits::default()).unwrap();
     assert!(validator.validate(&json!(0.5)).is_ok());
     assert_eq!(
@@ -314,7 +315,7 @@ fn numeric_bounds_are_checked_against_the_right_end_of_the_range() {
 #[test]
 fn min_items_and_min_length_are_enforced() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "object",
         "properties": {
             "tags": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 2}}
@@ -336,7 +337,7 @@ fn min_items_and_min_length_are_enforced() {
 #[test]
 fn integer_accepts_whole_floats_like_the_go_json_decoder() {
     // Arrange
-    let schema = object(json!({"type": "integer"}));
+    let schema = object(&json!({"type": "integer"}));
 
     // Act
     let whole = SchemaValidator::validate_instance(&schema, &json!(3), "");
@@ -352,7 +353,7 @@ fn integer_accepts_whole_floats_like_the_go_json_decoder() {
 #[test]
 fn unsupported_schema_formats_are_rejected_before_instance_validation() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "string",
         "pattern": "^a",
@@ -375,7 +376,7 @@ fn unsupported_schema_formats_are_rejected_before_instance_validation() {
 #[test]
 fn a_root_finding_is_addressable() {
     // Arrange
-    let schema = object(json!({"type": "object"}));
+    let schema = object(&json!({"type": "object"}));
 
     // Act
     let issues = SchemaValidator::validate_instance(&schema, &json!("nope"), "");
@@ -387,7 +388,7 @@ fn a_root_finding_is_addressable() {
 
 #[test]
 fn defaults_are_applied_recursively_and_observe_mode_returns_invalid_values() {
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "object",
         "properties": {
             "name": {"type": "string", "default": "anonymous"},
@@ -424,14 +425,14 @@ fn defaults_are_applied_recursively_and_observe_mode_returns_invalid_values() {
     );
     assert_eq!(validator.mode(), SchemaMode::Observe);
     assert_eq!(
-        validator.clone().with_mode(SchemaMode::Enforce).mode(),
+        validator.with_mode(SchemaMode::Enforce).mode(),
         SchemaMode::Enforce
     );
 }
 
 #[test]
 fn string_enum_and_additional_property_rules_report_precise_violations() {
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "object",
         "properties": {"kind": {"type": "string", "pattern": "^[a-z]+$", "enum": ["open", "closed"]}},
         "additionalProperties": false
@@ -445,7 +446,7 @@ fn string_enum_and_additional_property_rules_report_precise_violations() {
     let result = validator.validate(&value);
     let issues = SchemaValidator::validate_instance(&schema, &value, "payload");
     let pattern_validator = SchemaValidator::compile(
-        &object(json!({"type": "string", "pattern": "^[a-z]+$"})),
+        &object(&json!({"type": "string", "pattern": "^[a-z]+$"})),
         SchemaLimits::default(),
     )
     .unwrap();
@@ -462,7 +463,7 @@ fn string_enum_and_additional_property_rules_report_precise_violations() {
 
 #[test]
 fn combinators_distinguish_any_one_and_all_matches() {
-    let schema = object(json!({
+    let schema = object(&json!({
         "anyOf": [{"type": "string"}, {"type": "integer"}],
         "oneOf": [{"type": "integer"}, {"minimum": 0}],
         "allOf": [{"type": "number"}, {"minimum": 0}]
@@ -493,7 +494,7 @@ fn schema_limits_reject_deep_documents_and_long_patterns() {
     };
 
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "object",
         "properties": {"first": {"type": "object"}, "second": {"type": "string"}},
         "enum": [1, 2],
@@ -514,7 +515,7 @@ fn schema_limits_reject_deep_documents_and_long_patterns() {
 #[test]
 fn schema_validation_covers_required_const_shape_and_bounds() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "object",
         "required": ["name", "count"],
         "properties": {
@@ -593,30 +594,30 @@ fn schema_validation_reports_invalid_keyword_shapes_and_prefixed_declarations() 
         json!({"type": ["string", 1]}),
     ];
     let mut document = WorkflowDocument::default();
-    document.workflow.input_schema = Some(object(json!({
+    document.workflow.input_schema = Some(object(&json!({
         "properties": {"nested": {"type": "unknown"}}
     })));
     document.nodes.push(NodeDefinition {
         id: "mapping".into(),
-        output_schema: Some(object(json!({"required": "name"}))),
+        output_schema: Some(object(&json!({"required": "name"}))),
         ..NodeDefinition::default()
     });
 
     // Act
     let invalid_results = invalid_schemas
         .iter()
-        .map(|schema| SchemaValidator::validate_schema_document(&object(schema.clone())))
+        .map(|schema| SchemaValidator::validate_schema_document(&object(schema)))
         .collect::<Vec<_>>();
     let compiled_results = compiled_only
         .iter()
-        .map(|schema| SchemaValidator::compile(&object(schema.clone()), SchemaLimits::default()))
+        .map(|schema| SchemaValidator::compile(&object(schema), SchemaLimits::default()))
         .collect::<Vec<_>>();
     let all_compiled = invalid_schemas
         .iter()
-        .map(|schema| SchemaValidator::compile(&object(schema.clone()), SchemaLimits::default()))
+        .map(|schema| SchemaValidator::compile(&object(schema), SchemaLimits::default()))
         .collect::<Vec<_>>();
     let declared = SchemaValidator::validate_declared_schemas(&document);
-    let nested_document = SchemaValidator::validate_schema_document(&object(json!({
+    let nested_document = SchemaValidator::validate_schema_document(&object(&json!({
         "properties": {"nested": {"type": "unknown"}},
         "anyOf": [{"type": "unknown"}]
     })));
@@ -644,7 +645,7 @@ fn schema_validation_reports_invalid_keyword_shapes_and_prefixed_declarations() 
 #[test]
 fn schema_validation_covers_combinator_and_boolean_schema_edges() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "anyOf": [{"type": "string"}, {"type": "integer"}],
         "oneOf": [{"type": "string"}, {"minLength": 1}],
         "allOf": [{"type": "string"}, {"pattern": "^[a-z]+$"}]
@@ -655,29 +656,29 @@ fn schema_validation_covers_combinator_and_boolean_schema_edges() {
     let validator = SchemaValidator::compile(&schema, SchemaLimits::default()).unwrap();
     let one = validator.validate(&json!("ok"));
     let all_validator = SchemaValidator::compile(
-        &object(json!({"allOf": [{"type": "string"}, {"pattern": "^[a-z]+$"}]})),
+        &object(&json!({"allOf": [{"type": "string"}, {"pattern": "^[a-z]+$"}]})),
         SchemaLimits::default(),
     )
     .unwrap();
     let all = all_validator.validate(&json!("123"));
-    let boolean_schema = SchemaValidator::compile(&object(json!({})), SchemaLimits::default());
+    let boolean_schema = SchemaValidator::compile(&object(&json!({})), SchemaLimits::default());
     let type_mismatch = SchemaValidator::validate_instance(
-        &object(json!({"type": ["string", "integer"]})),
+        &object(&json!({"type": ["string", "integer"]})),
         &json!(true),
         "value",
     );
     let any_match = SchemaValidator::validate_instance(
-        &object(json!({"anyOf": [true]})),
+        &object(&json!({"anyOf": [true]})),
         &json!(true),
         "value",
     );
     let numeric_instance = SchemaValidator::validate_instance(
-        &object(json!({"minimum": 1, "maximum": 4})),
+        &object(&json!({"minimum": 1, "maximum": 4})),
         &json!(5),
         "value",
     );
     let additional_instance = SchemaValidator::validate_instance(
-        &object(json!({
+        &object(&json!({
             "type": "object",
             "additionalProperties": {"type": "integer"}
         })),
@@ -685,19 +686,19 @@ fn schema_validation_covers_combinator_and_boolean_schema_edges() {
         "value",
     );
     let minimum_instance = SchemaValidator::validate_instance(
-        &object(json!({"minimum": 1, "maximum": 4})),
+        &object(&json!({"minimum": 1, "maximum": 4})),
         &json!(0),
         "value",
     );
     let array_instance = SchemaValidator::validate_instance(
-        &object(json!({"items": {"type": "string"}})),
+        &object(&json!({"items": {"type": "string"}})),
         &json!(["ok"]),
         "value",
     );
     let any_invalid_branch =
-        SchemaValidator::validate_instance(&object(json!({"anyOf": [1]})), &json!(true), "value");
+        SchemaValidator::validate_instance(&object(&json!({"anyOf": [1]})), &json!(true), "value");
     let arbitrary_type =
-        SchemaValidator::validate_instance(&object(json!({"type": 1})), &json!(null), "value");
+        SchemaValidator::validate_instance(&object(&json!({"type": 1})), &json!(null), "value");
     let mut type_names = Vec::new();
     for value in [
         json!(null),
@@ -708,10 +709,14 @@ fn schema_validation_covers_combinator_and_boolean_schema_edges() {
         json!({}),
     ] {
         type_names.push(
-            SchemaValidator::validate_instance(&object(json!({"type": "string"})), &value, "value")
-                .first()
-                .map(|issue| issue.message.clone())
-                .unwrap_or_default(),
+            SchemaValidator::validate_instance(
+                &object(&json!({"type": "string"})),
+                &value,
+                "value",
+            )
+            .first()
+            .map(|issue| issue.message.clone())
+            .unwrap_or_default(),
         );
     }
 
@@ -736,13 +741,13 @@ fn schema_validation_covers_combinator_and_boolean_schema_edges() {
     assert_eq!(codes(&arbitrary_type), ["invalid_schema"]);
     assert_eq!(type_names.len(), 6);
     assert_eq!(additional_instance[0].code, "type");
-    assert!(SchemaValidator::validate_schema_document(&object(json!({"items": true}))).is_ok());
+    assert!(SchemaValidator::validate_schema_document(&object(&json!({"items": true}))).is_ok());
 }
 
 #[test]
 fn schema_validator_covers_modes_patterns_additional_schemas_and_type_arrays() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": ["string", "integer", "null"],
         "maxLength": 3,
         "exclusiveMinimum": 1,
@@ -751,7 +756,7 @@ fn schema_validator_covers_modes_patterns_additional_schemas_and_type_arrays() {
         "oneOf": [{"type": "string"}, {"type": "integer"}],
         "allOf": [{"type": ["string", "integer", "null"]}]
     }));
-    let object_schema = object(json!({
+    let object_schema = object(&json!({
         "type": "object",
         "properties": {"known": {"type": "string"}},
         "additionalProperties": {"type": "integer"}
@@ -759,7 +764,7 @@ fn schema_validator_covers_modes_patterns_additional_schemas_and_type_arrays() {
     let mut document = WorkflowDocument::default();
     document.hooks.init = Some(Box::new(NodeDefinition {
         id: "init".into(),
-        output_schema: Some(object(json!({"type": "unknown"}))),
+        output_schema: Some(object(&json!({"type": "unknown"}))),
         ..NodeDefinition::default()
     }));
     let limits = SchemaLimits::default();
@@ -771,7 +776,8 @@ fn schema_validator_covers_modes_patterns_additional_schemas_and_type_arrays() {
     let object_validator = SchemaValidator::compile(&object_schema, limits).unwrap();
     let object_result = object_validator.validate(&json!({"known": "ok", "extra": 2}));
     let boolean_rejecting =
-        SchemaValidator::compile(&object(json!({"properties": {"value": false}})), limits).unwrap();
+        SchemaValidator::compile(&object(&json!({"properties": {"value": false}})), limits)
+            .unwrap();
     let boolean_result = boolean_rejecting.validate(&json!({"value": 1}));
     let declared = SchemaValidator::validate_declared_schemas(&document);
 
@@ -793,12 +799,12 @@ fn schema_validator_covers_modes_patterns_additional_schemas_and_type_arrays() {
 fn schema_validation_reports_string_and_array_size_violations() {
     // Arrange
     let string_validator = SchemaValidator::compile(
-        &object(json!({"type": "string", "minLength": 3})),
+        &object(&json!({"type": "string", "minLength": 3})),
         SchemaLimits::default(),
     )
     .unwrap();
     let array_validator = SchemaValidator::compile(
-        &object(json!({"type": "array", "minItems": 2, "maxItems": 3})),
+        &object(&json!({"type": "array", "minItems": 2, "maxItems": 3})),
         SchemaLimits::default(),
     )
     .unwrap();
@@ -817,7 +823,7 @@ fn schema_validation_reports_string_and_array_size_violations() {
 #[test]
 fn observe_mode_returns_the_canonical_value_even_when_it_is_invalid() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "object",
         "properties": {"a": {"type": "integer", "default": 1}},
         "required": ["b"]
@@ -839,7 +845,7 @@ fn observe_mode_returns_the_canonical_value_even_when_it_is_invalid() {
 #[test]
 fn enforce_mode_rejects_a_value_that_breaks_the_schema() {
     // Arrange
-    let schema = object(json!({"type": "object", "required": ["b"]}));
+    let schema = object(&json!({"type": "object", "required": ["b"]}));
     let validator = SchemaValidator::compile(&schema, SchemaLimits::default())
         .expect("compiles")
         .with_mode(SchemaMode::Enforce);
@@ -855,7 +861,7 @@ fn enforce_mode_rejects_a_value_that_breaks_the_schema() {
 #[test]
 fn defaults_are_applied_inside_an_array_of_objects() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "object",
         "properties": {
             "items": {
@@ -881,7 +887,7 @@ fn defaults_are_applied_inside_an_array_of_objects() {
 #[test]
 fn a_false_schema_rejects_every_value() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "object",
         "properties": {"a": false}
     }));
@@ -897,7 +903,7 @@ fn a_false_schema_rejects_every_value() {
 #[test]
 fn an_additional_properties_subschema_is_applied_to_the_unknown_keys() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "object",
         "properties": {"known": {"type": "string"}},
         "additionalProperties": {"type": "integer"}
@@ -916,7 +922,7 @@ fn an_additional_properties_subschema_is_applied_to_the_unknown_keys() {
 #[test]
 fn a_document_with_an_additional_properties_subschema_is_checked_recursively() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "object",
         "additionalProperties": {"type": "nope"}
     }));
@@ -931,7 +937,7 @@ fn a_document_with_an_additional_properties_subschema_is_checked_recursively() {
 #[test]
 fn a_combinator_that_is_not_a_non_empty_array_is_rejected_in_a_document() {
     // Arrange
-    let schema = object(json!({"type": "object", "anyOf": []}));
+    let schema = object(&json!({"type": "object", "anyOf": []}));
 
     // Act
     let issues = SchemaValidator::validate_schema_document(&schema).expect_err("invalid");
@@ -943,7 +949,7 @@ fn a_combinator_that_is_not_a_non_empty_array_is_rejected_in_a_document() {
 #[test]
 fn a_declared_type_array_is_reported_in_the_expected_type_message() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "object",
         "properties": {"a": {"type": ["string", "integer"]}}
     }));
@@ -960,7 +966,7 @@ fn a_declared_type_array_is_reported_in_the_expected_type_message() {
 #[test]
 fn a_pattern_that_is_not_a_string_is_rejected_when_the_schema_is_compiled() {
     // Arrange
-    let schema = object(json!({
+    let schema = object(&json!({
         "type": "object",
         "properties": {"a": {"type": "string", "pattern": 1}}
     }));

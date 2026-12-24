@@ -584,10 +584,18 @@ pub mod config {
         }
     }
 
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "Serde skip_serializing_if callbacks require a reference"
+    )]
     fn is_zero(value: &i32) -> bool {
         *value == 0
     }
 
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "Serde skip_serializing_if callbacks require a reference"
+    )]
     fn is_false(value: &bool) -> bool {
         !value
     }
@@ -790,7 +798,7 @@ pub mod config {
     }
 }
 
-pub fn parse_request_config(value: Value) -> Result<config::HttpConfig, OperatorError> {
+pub fn parse_request_config(value: &Value) -> Result<config::HttpConfig, OperatorError> {
     let mut object = value
         .as_object()
         .cloned()
@@ -1060,7 +1068,7 @@ mod tests {
 
     #[test]
     fn token_exchange_configuration_accepts_static_secret_references() {
-        let config = parse_request_config(json!({
+        let config = parse_request_config(&json!({
             "url": "https://service.invalid/decision",
             "method": "POST",
             "auth": {
@@ -1124,11 +1132,11 @@ mod tests {
                         "value": {"audience": {"$ref": "input.audience"}}
                     }
                 },
-                "response": response.clone()
+                "response": response
             }),
             json!({
                 "type": "token_exchange",
-                "request": request.clone(),
+                "request": request,
                 "response": {
                     "tokenPointer": "/access~2token",
                     "expiresFrom": "expiresIn",
@@ -1137,7 +1145,7 @@ mod tests {
             }),
             json!({
                 "type": "token_exchange",
-                "request": request.clone(),
+                "request": request,
                 "response": {
                     "tokenPointer": "/access_token",
                     "expiresFrom": "expiresIn",
@@ -1148,14 +1156,14 @@ mod tests {
             }),
             json!({
                 "type": "token_exchange",
-                "request": request.clone(),
-                "response": response.clone(),
+                "request": request,
+                "response": response,
                 "apply": {"header": "bad header"}
             }),
         ];
         for auth in invalid_auth {
             assert!(
-                parse_request_config(json!({
+                parse_request_config(&json!({
                     "url": "https://service.invalid/decision",
                     "method": "GET",
                     "auth": auth
@@ -1203,7 +1211,7 @@ mod tests {
 
     #[test]
     fn request_config_rejects_auth_fields_ignored_by_the_selected_type() {
-        let error = parse_request_config(json!({
+        let error = parse_request_config(&json!({
             "url": "https://example.invalid",
             "method": "GET",
             "auth": {

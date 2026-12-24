@@ -1,9 +1,9 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::var as EnvVar;
 use std::process::Command as ProcessCommand;
 use std::time::Duration;
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 use chrono::{Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::{
@@ -16,8 +16,8 @@ use sqlx::Row;
 use testcontainers_modules::postgres::Postgres;
 
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresScheduler, PostgresStorage, PostgresTimer,
-    PostgresTls, TlsMode,
+    PostgresBase, PostgresOptions, PostgresScheduler, PostgresStorage, PostgresTimer, PostgresTls,
+    TlsMode,
 };
 
 struct TestSecretResolver(String);
@@ -50,7 +50,9 @@ async fn timer_survives_a_restart_after_commit() {
     }
 
     // Arrange
-    let container = Postgres::default().start().await.expect("start PostgreSQL");
+    let container = FixturePort::start(Postgres::default(), 5432)
+        .await
+        .expect("start PostgreSQL");
     let host = container.get_host().await.expect("container host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -60,6 +62,7 @@ async fn timer_survives_a_restart_after_commit() {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresBase::Minimal.modules())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -70,8 +73,8 @@ async fn timer_survives_a_restart_after_commit() {
     let storage = PostgresStorage::connect(options.clone(), &resolver)
         .await
         .expect("connect first host");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     let execution = ExecutionRef::new("postgres-timer-restart", "run-0").expect("execution");

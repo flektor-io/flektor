@@ -7,7 +7,6 @@ use crate::domain::error::CoreError;
 use crate::domain::node::{ExtensionStatePatches, Subscriptions};
 use crate::domain::state::{ExecutionView, NodeClaim, NodeState, PendingGate, Promises, SagaStack};
 use crate::domain::utils::JsonMap;
-use crate::domain::utils::JsonOps;
 use crate::domain::workflow::{NodeStatus, WorkflowStatus};
 
 pub const STATE_STATUSES: &str = "statuses";
@@ -26,8 +25,6 @@ pub const STATE_ARTIFACT_PROVENANCE: &str = "artifact_provenance";
 pub const STATE_PENDING_GATE: &str = "pending_gate";
 pub const STATE_PENDING_GATE_COMMANDS: &str = "pending_gate_commands";
 pub const STATE_HISTORY_LIMIT_WARNING: &str = "history_limit_warning";
-
-pub struct StateKeys;
 
 /// Typed view of engine-owned values stored in an execution state's JSON object.
 ///
@@ -128,46 +125,87 @@ fn take_state_field<T: DeserializeOwned>(state: &mut JsonMap, key: &str) -> Opti
     }
 }
 
-impl StateKeys {
-    /// Returns typed fields for the engine-owned keys in a durable state map.
-    pub fn fields(state: &JsonMap) -> ExecutionStateFields {
-        ExecutionStateFields::from_json_map(state.clone())
+/// Reads and writes the engine-owned values of a durable state map.
+///
+/// A missing or malformed value reads as its default, so older snapshots stay readable.
+pub trait StateMapExt {
+    /// Returns the recorded saga compensations.
+    fn saga_stack(&self) -> SagaStack;
+    /// Returns the event subscriptions.
+    fn subscriptions(&self) -> Subscriptions;
+    /// Returns the durable promises.
+    fn promises(&self) -> Promises;
+    /// Returns the open gate, if any.
+    fn pending_gate(&self) -> Option<PendingGate>;
+    /// Stores the open gate, or removes it.
+    fn set_pending_gate(&mut self, gate: Option<&PendingGate>);
+    /// Returns the state object of each extension.
+    fn extensions_state(&self) -> BTreeMap<String, JsonMap>;
+    /// Stores the state object of each extension, or removes the key when there is none.
+    fn set_extensions_state(&mut self, extensions: &BTreeMap<String, JsonMap>);
+    /// Returns a copy with these node statuses and every collection the engine expects.
+    #[must_use]
+    fn with_statuses(&self, statuses: &HashMap<String, NodeStatus>) -> JsonMap;
+}
+
+/// Reads projections of an execution's node states.
+pub trait NodeStatesExt {
+    /// Returns the status of every node.
+    fn status_map(&self) -> HashMap<String, NodeStatus>;
+}
+
+impl NodeStatesExt for BTreeMap<String, NodeState> {
+    fn status_map(&self) -> HashMap<String, NodeStatus> {
+        self.iter()
+            .map(|(name, node)| (name.clone(), node.status))
+            .collect()
+    }
+}
+
+/// Decodes one engine-owned value and treats a missing or malformed one as absent.
+trait StateValue {
+    fn typed<T: DeserializeOwned>(&self, key: &str) -> Option<T>;
+}
+
+impl StateValue for JsonMap {
+    fn typed<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
+        self.get(key).and_then(|value| T::deserialize(value).ok())
+    }
+}
+
+impl StateMapExt for JsonMap {
+    fn saga_stack(&self) -> SagaStack {
+        self.typed(STATE_SAGA).unwrap_or_default()
     }
 
-    pub fn saga_stack(raw: Option<&Value>) -> SagaStack {
-        raw.and_then(|value| serde_json::from_value(value.clone()).ok())
-            .unwrap_or_default()
+    fn subscriptions(&self) -> Subscriptions {
+        self.typed(STATE_SUBSCRIPTIONS).unwrap_or_default()
     }
 
-    pub fn subscriptions(raw: Option<&Value>) -> Subscriptions {
-        raw.and_then(|value| serde_json::from_value(value.clone()).ok())
-            .unwrap_or_default()
+    fn promises(&self) -> Promises {
+        self.typed(STATE_PROMISES).unwrap_or_default()
     }
 
-    pub fn promises(raw: Option<&Value>) -> Promises {
-        raw.and_then(|value| serde_json::from_value(value.clone()).ok())
-            .unwrap_or_default()
+    fn pending_gate(&self) -> Option<PendingGate> {
+        self.typed(STATE_PENDING_GATE)
     }
 
-    pub fn pending_gate(raw: Option<&Value>) -> Option<PendingGate> {
-        raw.and_then(|value| serde_json::from_value(value.clone()).ok())
-    }
-
-    pub fn put_pending_gate(state: &mut JsonMap, gate: Option<&PendingGate>) {
+    fn set_pending_gate(&mut self, gate: Option<&PendingGate>) {
         match gate {
             Some(gate) => {
                 if let Ok(value) = serde_json::to_value(gate) {
-                    state.insert(STATE_PENDING_GATE.into(), value);
+                    self.insert(STATE_PENDING_GATE.into(), value);
                 }
             }
             None => {
-                state.remove(STATE_PENDING_GATE);
+                self.remove(STATE_PENDING_GATE);
             }
         }
     }
 
-    pub fn extensions_state(raw: Option<&Value>) -> BTreeMap<String, JsonMap> {
-        raw.and_then(Value::as_object)
+    fn extensions_state(&self) -> BTreeMap<String, JsonMap> {
+        self.get(STATE_EXTENSIONS)
+            .and_then(Value::as_object)
             .map(|extensions| {
                 extensions
                     .iter()
@@ -182,89 +220,20 @@ impl StateKeys {
             .unwrap_or_default()
     }
 
-    pub fn put_extensions_state(state: &mut JsonMap, extensions: &BTreeMap<String, JsonMap>) {
+    fn set_extensions_state(&mut self, extensions: &BTreeMap<String, JsonMap>) {
         if extensions.is_empty() {
-            state.remove(STATE_EXTENSIONS);
+            self.remove(STATE_EXTENSIONS);
         } else {
             let value = extensions
                 .iter()
                 .map(|(id, value)| (id.clone(), Value::Object(value.clone())))
                 .collect();
-            state.insert(STATE_EXTENSIONS.into(), Value::Object(value));
+            self.insert(STATE_EXTENSIONS.into(), Value::Object(value));
         }
     }
 
-    pub fn apply_extension_state_patches(
-        view: &mut ExecutionView,
-        patches: &ExtensionStatePatches,
-    ) -> Result<(), CoreError> {
-        for (extension_id, patch) in patches {
-            if extension_id.trim().is_empty() {
-                return Err(CoreError::Message {
-                    message: "extension state patch requires an extension id".into(),
-                });
-            }
-            patch.validate().map_err(|error| CoreError::Message {
-                message: error.to_string(),
-            })?;
-            if let Some(journal_patch) = patch.workflow_journal.as_ref() {
-                view.workflow_extension_state
-                    .get(extension_id)
-                    .cloned()
-                    .unwrap_or_default()
-                    .validate_patch(journal_patch)
-                    .map_err(|message| CoreError::InvalidCommand {
-                        reason: message.into(),
-                    })?;
-            }
-        }
-        for (extension_id, patch) in patches {
-            let state = view
-                .extensions_state
-                .entry(extension_id.clone())
-                .or_default();
-            patch
-                .apply_validated(state)
-                .map_err(|error| CoreError::Message {
-                    message: error.to_string(),
-                })?;
-            if let Some(journal_patch) = patch.workflow_journal.as_ref() {
-                let journal = view
-                    .workflow_extension_state
-                    .entry(extension_id.clone())
-                    .or_default();
-                journal.apply_patch(journal_patch);
-                view.workflow_extension_journal_changes
-                    .entry(extension_id.clone())
-                    .or_default()
-                    .merge(journal_patch);
-            }
-        }
-        view.extensions_state.retain(|_, state| !state.is_empty());
-        StateKeys::put_extensions_state(&mut view.state, &view.extensions_state);
-        Ok(())
-    }
-
-    pub fn string_map(raw: Option<&Value>) -> HashMap<String, String> {
-        JsonOps::string_map_opt(raw)
-    }
-
-    pub fn status_map(nodes: &BTreeMap<String, NodeState>) -> HashMap<String, NodeStatus> {
-        nodes
-            .iter()
-            .map(|(name, node)| (name.clone(), node.status))
-            .collect()
-    }
-
-    pub fn state_map(statuses: &HashMap<String, NodeStatus>) -> JsonMap {
-        StateKeys::state_map_preserving(&JsonMap::new(), statuses)
-    }
-
-    pub fn state_map_preserving(
-        previous: &JsonMap,
-        statuses: &HashMap<String, NodeStatus>,
-    ) -> JsonMap {
-        let mut result = previous.clone();
+    fn with_statuses(&self, statuses: &HashMap<String, NodeStatus>) -> JsonMap {
+        let mut result = self.clone();
         let status_values = statuses
             .iter()
             .map(|(name, status)| (name.clone(), Value::String(status.to_string())))
@@ -288,6 +257,60 @@ impl StateKeys {
     }
 }
 
+impl ExecutionView {
+    /// Validates every patch, then applies them to the extension states and journals.
+    pub fn apply_extension_state_patches(
+        &mut self,
+        patches: &ExtensionStatePatches,
+    ) -> Result<(), CoreError> {
+        for (extension_id, patch) in patches {
+            if extension_id.trim().is_empty() {
+                return Err(CoreError::Message {
+                    message: "extension state patch requires an extension id".into(),
+                });
+            }
+            patch.validate().map_err(|error| CoreError::Message {
+                message: error.to_string(),
+            })?;
+            if let Some(journal_patch) = patch.workflow_journal.as_ref() {
+                self.workflow_extension_state
+                    .get(extension_id)
+                    .cloned()
+                    .unwrap_or_default()
+                    .validate_patch(journal_patch)
+                    .map_err(|message| CoreError::InvalidCommand {
+                        reason: message.into(),
+                    })?;
+            }
+        }
+        for (extension_id, patch) in patches {
+            let state = self
+                .extensions_state
+                .entry(extension_id.clone())
+                .or_default();
+            patch
+                .apply_validated(state)
+                .map_err(|error| CoreError::Message {
+                    message: error.to_string(),
+                })?;
+            if let Some(journal_patch) = patch.workflow_journal.as_ref() {
+                let journal = self
+                    .workflow_extension_state
+                    .entry(extension_id.clone())
+                    .or_default();
+                journal.apply_patch(journal_patch);
+                self.workflow_extension_journal_changes
+                    .entry(extension_id.clone())
+                    .or_default()
+                    .merge(journal_patch);
+            }
+        }
+        self.extensions_state.retain(|_, state| !state.is_empty());
+        self.state.set_extensions_state(&self.extensions_state);
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::domain::context::{ExecutionContext, ExecutionRef, NodeId};
@@ -301,11 +324,11 @@ mod tests {
     };
     use crate::domain::state::{
         BTreeMap, CoreError, ExecutionStateFields, ExecutionView, HashMap, JsonMap, NodeState,
-        NodeStatus, PendingGate, Promises, STATE_BUDGET_CANCELLED_AT, STATE_CLAIMS,
+        NodeStatesExt, NodeStatus, PendingGate, Promises, STATE_BUDGET_CANCELLED_AT, STATE_CLAIMS,
         STATE_EXTENSIONS, STATE_LIFECYCLE_FAILED_NODE, STATE_LIFECYCLE_OUTCOME_STATUS,
         STATE_LIFECYCLE_TERMINAL_ERROR, STATE_LIFECYCLE_TERMINAL_STATUS, STATE_OUTPUTS,
         STATE_PENDING_GATE, STATE_PROMISES, STATE_SAGA, STATE_STATUSES, STATE_SUBSCRIPTIONS,
-        SagaStack, StateKeys, Subscriptions, Value,
+        SagaStack, StateMapExt, Subscriptions, Value,
     };
     use crate::domain::state::{
         FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot, PendingGateScope, PromiseToken,
@@ -315,6 +338,10 @@ mod tests {
     use proptest::prelude::*;
     use std::collections::BTreeSet;
     use std::sync::Arc;
+
+    fn stored(key: &str, value: &Value) -> JsonMap {
+        JsonMap::from_iter([(key.to_owned(), value.clone())])
+    }
 
     fn view() -> ExecutionView {
         serde_json::from_value(serde_json::json!({
@@ -374,7 +401,7 @@ mod tests {
         let expected = state.clone();
 
         // Act
-        let fields = StateKeys::fields(&state);
+        let fields = ExecutionStateFields::from_json_map(state.clone());
         let encoded = fields.to_json_map().expect("typed state map");
 
         // Assert
@@ -437,14 +464,14 @@ mod tests {
     #[test]
     fn every_state_reader_falls_back_to_its_default_shape() {
         // Arrange
-        let missing: Option<&Value> = None;
+        let missing = JsonMap::new();
         let malformed = serde_json::json!("not-a-list");
 
         // Act
-        let saga = StateKeys::saga_stack(missing);
-        let subscriptions = StateKeys::subscriptions(Some(&malformed));
-        let promises = StateKeys::promises(missing);
-        let extensions = StateKeys::extensions_state(missing);
+        let saga = missing.saga_stack();
+        let subscriptions = stored(STATE_SUBSCRIPTIONS, &malformed).subscriptions();
+        let promises = missing.promises();
+        let extensions = missing.extensions_state();
 
         // Assert
         assert_eq!(saga, SagaStack::default());
@@ -461,9 +488,9 @@ mod tests {
         let promises = serde_json::json!([]);
 
         // Act
-        let decoded_saga = StateKeys::saga_stack(Some(&saga));
-        let decoded_subscriptions = StateKeys::subscriptions(Some(&subscriptions));
-        let decoded_promises = StateKeys::promises(Some(&promises));
+        let decoded_saga = stored(STATE_SAGA, &saga).saga_stack();
+        let decoded_subscriptions = stored(STATE_SUBSCRIPTIONS, &subscriptions).subscriptions();
+        let decoded_promises = stored(STATE_PROMISES, &promises).promises();
 
         // Assert
         assert_eq!(decoded_saga, SagaStack::default());
@@ -504,9 +531,9 @@ mod tests {
         let raw_promises = serde_json::to_value(&promises).expect("promises JSON");
 
         // Act
-        let decoded_saga = StateKeys::saga_stack(Some(&raw_saga));
-        let decoded_subscriptions = StateKeys::subscriptions(Some(&raw_subscriptions));
-        let decoded_promises = StateKeys::promises(Some(&raw_promises));
+        let decoded_saga = stored(STATE_SAGA, &raw_saga).saga_stack();
+        let decoded_subscriptions = stored(STATE_SUBSCRIPTIONS, &raw_subscriptions).subscriptions();
+        let decoded_promises = stored(STATE_PROMISES, &raw_promises).promises();
 
         // Assert
         assert_eq!(decoded_saga, saga);
@@ -530,10 +557,10 @@ mod tests {
         let mut state = JsonMap::new();
 
         // Act
-        StateKeys::put_pending_gate(&mut state, Some(&gate));
+        state.set_pending_gate(Some(&gate));
         let stored = state.get(STATE_PENDING_GATE).cloned();
-        let read_back = StateKeys::pending_gate(stored.as_ref());
-        StateKeys::put_pending_gate(&mut state, None);
+        let read_back = state.pending_gate();
+        state.set_pending_gate(None);
 
         // Assert
         assert!(stored.is_some());
@@ -547,7 +574,7 @@ mod tests {
         let raw = serde_json::json!({"kept": {"a": 1}, "dropped": 3});
 
         // Act
-        let extensions = StateKeys::extensions_state(Some(&raw));
+        let extensions = stored(STATE_EXTENSIONS, &raw).extensions_state();
 
         // Assert
         assert_eq!(extensions.len(), 1);
@@ -561,7 +588,7 @@ mod tests {
             JsonMap::from_iter([(STATE_EXTENSIONS.to_string(), serde_json::json!({"a": {}}))]);
 
         // Act
-        StateKeys::put_extensions_state(&mut state, &BTreeMap::new());
+        state.set_extensions_state(&BTreeMap::new());
 
         // Assert
         assert!(!state.contains_key(STATE_EXTENSIONS));
@@ -577,7 +604,7 @@ mod tests {
         )]);
 
         // Act
-        StateKeys::put_extensions_state(&mut state, &extensions);
+        state.set_extensions_state(&extensions);
 
         // Assert
         assert_eq!(
@@ -593,7 +620,7 @@ mod tests {
         let patches = BTreeMap::from([("  ".to_string(), ExtensionStatePatch::default())]);
 
         // Act
-        let result = StateKeys::apply_extension_state_patches(&mut view, &patches);
+        let result = view.apply_extension_state_patches(&patches);
 
         // Assert
         assert!(matches!(result, Err(CoreError::Message { .. })));
@@ -613,7 +640,7 @@ mod tests {
         )]);
 
         // Act
-        let result = StateKeys::apply_extension_state_patches(&mut view, &patches);
+        let result = view.apply_extension_state_patches(&patches);
 
         // Assert
         assert!(matches!(result, Err(CoreError::Message { .. })));
@@ -637,7 +664,8 @@ mod tests {
         )]);
 
         // Act
-        StateKeys::apply_extension_state_patches(&mut view, &patches).expect("applies");
+        view.apply_extension_state_patches(&patches)
+            .expect("applies");
 
         // Assert
         assert!(view.extensions_state.is_empty());
@@ -678,7 +706,7 @@ mod tests {
             },
         )]);
 
-        StateKeys::apply_extension_state_patches(&mut view, &patches)
+        view.apply_extension_state_patches(&patches)
             .expect("typed workflow journal patch applies");
 
         let journal = &view.workflow_extension_state["owner"];
@@ -726,7 +754,7 @@ mod tests {
         ]);
 
         // Act
-        let statuses = StateKeys::status_map(&nodes);
+        let statuses = nodes.status_map();
 
         // Assert
         assert_eq!(statuses.get("a"), Some(&NodeStatus::Succeeded));
@@ -737,7 +765,7 @@ mod tests {
     fn snapshot_serialization_derives_statuses_and_rejects_unknown_typed_statuses() {
         // Arrange
         let mut snapshot = view();
-        snapshot.nodes.insert(
+        snapshot.nodes_mut().insert(
             "start".into(),
             NodeState {
                 name: "start".into(),
@@ -775,7 +803,7 @@ mod tests {
             })
         ) {
             let mut snapshot = view();
-            snapshot.nodes.insert(
+            snapshot.nodes_mut().insert(
                 "node".into(),
                 NodeState {
                     name: "node".into(),
@@ -794,7 +822,7 @@ mod tests {
         // Arrange
         let statuses = HashMap::from([("start".to_string(), NodeStatus::Running)]);
         // Act
-        let state = StateKeys::state_map(&statuses);
+        let state = JsonMap::new().with_statuses(&statuses);
 
         // Assert
         assert_eq!(
@@ -819,7 +847,7 @@ mod tests {
         let statuses = HashMap::new();
 
         // Act
-        let state = StateKeys::state_map_preserving(&previous, &statuses);
+        let state = previous.with_statuses(&statuses);
 
         // Assert
         assert_eq!(state.get("custom"), Some(&serde_json::json!(1)));
@@ -909,7 +937,7 @@ mod tests {
         let round_tripped: ExecutionView =
             serde_json::from_slice(&serde_json::to_vec(&view).expect("serialize"))
                 .expect("deserialize");
-        let cloned = view.clone();
+        let cloned = view;
 
         // Assert
         assert_eq!(
@@ -929,11 +957,11 @@ mod tests {
         );
 
         // Act
-        let next = StateKeys::state_map_preserving(&previous, &HashMap::new());
+        let next = previous.with_statuses(&HashMap::new());
 
         // Assert
         assert_eq!(
-            StateKeys::extensions_state(next.get(STATE_EXTENSIONS)),
+            next.extensions_state(),
             BTreeMap::from([(
                 "acme.batch".into(),
                 JsonMap::from_iter([("cursor".into(), serde_json::json!("page-2"))])
@@ -975,7 +1003,7 @@ mod tests {
         )]);
 
         // Act
-        StateKeys::apply_extension_state_patches(&mut view, &patches).unwrap();
+        view.apply_extension_state_patches(&patches).unwrap();
 
         // Assert
         assert_eq!(view.extensions_state["acme.batch"]["cursor"], "page-3");

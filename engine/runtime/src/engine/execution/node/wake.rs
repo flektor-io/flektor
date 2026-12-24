@@ -8,23 +8,21 @@ use crate::domain::expressions::DEFAULT_MAX_FUNCTION_ROUNDS;
 use crate::domain::node::{Operation, SubscriptionState, Subscriptions, WakeReason};
 use crate::domain::state::{
     CancelPolicy, ControlFailure, ExecutionView, ExpirePolicy, ExtensionWakePayload, Job, JobKind,
-    NodeState, RejectPolicy, STATE_CLAIMS, STATE_SUBSCRIPTIONS, SagaOp, SagaStack, StateKeys,
+    NodeState, NodeStatesExt, RejectPolicy, STATE_CLAIMS, SagaOp, SagaStack, StateMapExt,
     TimelineEntry, WakePayload,
 };
 use crate::domain::utils::JsonMap;
 use crate::domain::utils::Version;
 use crate::domain::workflow::{EventKind, NodeStatus, SkipReason, WorkflowStatus};
+use crate::engine::claims::HookJobBase;
 use crate::engine::control::control_wake_for;
-use crate::engine::core::{
-    RuntimeJobExt, append_node_starts, apply_node_statuses, clear_claim, next_batch_index,
-    node_batch_index, node_start_time, node_trigger, node_trigger_rule_index,
-};
+use crate::engine::core::{RuntimeJobExt, RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::execution::node::{
     WakeCommitValue, WakeTransitionInput, append_control_failures, append_wake_failure,
     event_wake_matches, human_task_event_kind, normalize_timer_wake_reason, post_gate_config,
     release_held_output, wake_error, wake_output,
 };
-use crate::engine::transition::enqueue_compensation_jobs;
+use crate::engine::transition::{advance_saga, enqueue_compensation_jobs};
 use crate::engine::{Arc, CompiledRedaction, Engine, put_subscriptions};
 use crate::engine_api::WorkflowOwnerKey;
 use crate::execute::FunctionMemoResolver;
@@ -96,7 +94,7 @@ fn apply_post_gate(
                     rejection = Some(PostGateRejection::Compensate { step: config.step });
                 }
                 RejectPolicy::Skip => {
-                    let node = current.nodes.get_mut(&config.step).ok_or_else(|| {
+                    let node = current.nodes_mut().get_mut(&config.step).ok_or_else(|| {
                         CoreError::InvalidCommand {
                             reason: format!("held post-gate step {:?} is missing", config.step),
                         }
@@ -398,7 +396,7 @@ impl Engine {
             });
         }
         let current = self
-            .materialize_view_outputs(materialize_context, &current)
+            .materialize_owned_view_outputs(materialize_context, current)
             .await?;
         let finished_at =
             current
@@ -422,7 +420,25 @@ impl Engine {
             finished_at,
         };
         let plan = self.plan_wake_transition(prepared)?;
-        Ok(TxnOutcome::commit(Self::finish_wake_transition(plan, job)))
+        let hook = HookJobBase::of(&plan.current);
+        let transitions = plan.timeline_delta.clone();
+        let mut mutation = Self::finish_wake_transition(plan, job);
+        if mutation
+            .snapshot
+            .store_unstarted_failures(&job.node.id, &transitions)
+        {
+            let status = mutation.snapshot.status;
+            let (status, jobs) = self.finalize_terminal_state(
+                &hook.scope(),
+                &mut mutation.snapshot,
+                status,
+                None,
+                finished_at,
+            )?;
+            mutation.snapshot.status = status;
+            mutation.jobs.extend(jobs);
+        }
+        Ok(TxnOutcome::commit(mutation))
     }
 
     fn plan_wake_transition(
@@ -443,27 +459,24 @@ impl Engine {
             finished_at,
         } = prepared;
         let rejection = apply_post_gate(&mut current, job, &output, &mut run_err, timed_out)?;
-        let current_statuses = StateKeys::status_map(&current.nodes);
         let mut current_planner = self.new_planner_for_view(&current)?;
         if let Some(function_resolver) = &function_resolver {
             current_planner.set_function_resolver(function_resolver.clone());
         }
-        current_planner.restore_with_variables(
-            &current_statuses,
-            current.node_outputs(),
-            current.variables.clone(),
-        );
+        current_planner.restore_sharing_outputs(&current.nodes, (*current.variables).clone());
         if let Some(PostGateRejection::Skip { step }) = &rejection {
             current_planner.skip_succeeded(step, SkipReason::PostApprovalRejected)?;
         }
-        let mut kernel = TransitionKernel::new(current_planner);
+        let mut kernel = TransitionKernel::new(current_planner)
+            .with_changed_outputs_only()
+            .without_statuses();
         let completion = NodeCompletion {
             node_id: job.node.id.to_string(),
             output: output.clone(),
             error: run_err.clone(),
-            scheduling_batch_index: node_batch_index(&current, &job.node.id),
-            matched_trigger_rule_index: node_trigger_rule_index(&current, &job.node.id),
-            matched_trigger: node_trigger(&current, &job.node.id),
+            scheduling_batch_index: current.node_batch_index(&job.node.id),
+            matched_trigger_rule_index: current.node_trigger_rule_index(&job.node.id),
+            matched_trigger: current.node_trigger(&job.node.id),
             finished_at,
             variables: Default::default(),
         };
@@ -476,6 +489,11 @@ impl Engine {
             kernel.apply_waiting(TransitionInput::at_completion(completion))?
         };
         if let Some(function_resolver) = &function_resolver {
+            if !function_resolver.pending_calls().is_empty() {
+                return Err(CoreError::Message {
+                    message: "FLEKTOR.EXPR.FUNCTION_PENDING".into(),
+                });
+            }
             let results = function_resolver.recorded_results();
             if !results.is_empty()
                 && let Some(entry) = transition.timeline_delta.iter_mut().rev().find(|entry| {
@@ -486,7 +504,7 @@ impl Engine {
             }
         }
         let mut ready = transition.ready;
-        let mut saga_stack = StateKeys::saga_stack(current.state.get("saga"));
+        let mut saga_stack = current.state.saga_stack();
         if let Some(PostGateRejection::Skip { step }) = &rejection {
             saga_stack.discard(step);
         }
@@ -510,7 +528,24 @@ impl Engine {
             );
             status = WorkflowStatus::Compensating;
         }
-        let (statuses, _) = kernel.planner().snapshot();
+        let mut compensating = None;
+        if rejection.is_none()
+            && transition
+                .timeline_delta
+                .iter()
+                .any(|entry| entry.failure.is_some() && entry.node_id != job.node.id.as_ref())
+        {
+            (status, compensating) = advance_saga(
+                &mut saga_stack,
+                &mut kernel,
+                &mut ready,
+                status,
+                transition.blocked_by_failure,
+                false,
+                finished_at,
+            );
+        }
+        let statuses = kernel.planner().statuses();
         let (mut new_jobs, ready_pending) = self.jobs_for(
             &current.execution,
             current.generation,
@@ -527,12 +562,18 @@ impl Engine {
                 step,
             );
         }
+        enqueue_compensation_jobs(
+            &mut new_jobs,
+            compensating.as_deref(),
+            &current.execution.execution_id,
+            compensating.as_deref().unwrap_or_default(),
+        );
         let mut pending = current.pending_invocations.clone();
         pending.remove(job.node.id.as_ref());
         for (name, invocation_id) in &ready_pending {
             pending.insert(name.clone(), invocation_id.clone());
         }
-        let mut subscriptions = StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+        let mut subscriptions = current.state.subscriptions();
         let settled = subscriptions
             .settle(&job.node.id, SubscriptionState::Resolved)
             .map(|entry| entry.registration);
@@ -587,21 +628,21 @@ impl Engine {
             skip_reason,
         } = plan;
         let mut final_snapshot = current.clone();
-        final_snapshot.timeline.push(TimelineEntry {
+        final_snapshot.timeline_mut().push(TimelineEntry {
             kind: EventKind::WaitWoken,
             node_id: job.node.id.to_string(),
             at: finished_at,
             ..TimelineEntry::default()
         });
         if let Some(kind) = human_task_event {
-            final_snapshot.timeline.push(TimelineEntry {
+            final_snapshot.timeline_mut().push(TimelineEntry {
                 kind,
                 node_id: job.node.id.to_string(),
                 at: finished_at,
                 ..TimelineEntry::default()
             });
         }
-        final_snapshot.timeline.extend(timeline_delta);
+        final_snapshot.timeline_mut().extend(timeline_delta);
         append_control_failures(&mut final_snapshot, &control_failures, finished_at);
         append_wake_failure(
             &mut final_snapshot,
@@ -610,29 +651,27 @@ impl Engine {
             error_code,
             finished_at,
         );
-        append_node_starts(
-            &mut final_snapshot.timeline,
+        final_snapshot.timeline_mut().append_node_starts(
             &ready,
             finished_at,
-            next_batch_index(&current.timeline),
+            current.timeline.next_scheduling_batch_index(),
         );
-        final_snapshot.state = StateKeys::state_map_preserving(&current.state, &statuses);
-        apply_node_statuses(&mut final_snapshot, &statuses);
+        final_snapshot.state = current.state.with_statuses(&statuses).into();
+        final_snapshot.apply_node_statuses(&statuses);
         final_snapshot.state.insert(
             "saga".into(),
             serde_json::to_value(&saga_stack).unwrap_or(Value::Array(Vec::new())),
         );
         put_subscriptions(&mut final_snapshot.state, &subscriptions);
-        final_snapshot.state.insert(
-            "claims".into(),
-            clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
-        );
-        final_snapshot.nodes.insert(
+        final_snapshot
+            .state
+            .insert("claims".into(), current.claims_without(&job.invocation_id));
+        final_snapshot.nodes_mut().insert(
             job.node.id.to_string(),
             NodeState {
                 name: job.node.id.to_string(),
                 status: node_status,
-                output: output.clone().into(),
+                output: output.into(),
                 held_output: None,
                 error: run_err.clone().unwrap_or_default(),
                 attempts: current
@@ -652,12 +691,12 @@ impl Engine {
                 skip_reason,
                 repeat_state: current.repeat_state(&job.node.id).cloned(),
                 provenance: None,
-                started_at: node_start_time(&current, &job.node.id).unwrap_or(finished_at),
+                started_at: current.node_start_time(&job.node.id).unwrap_or(finished_at),
                 finished_at,
             },
         );
         if let Some(PostGateRejection::Skip { step }) = &rejection
-            && let Some(node) = final_snapshot.nodes.get_mut(step)
+            && let Some(node) = final_snapshot.nodes_mut().get_mut(step)
         {
             node.status = NodeStatus::Skipped;
             node.output = JsonMap::new().into();
@@ -666,7 +705,7 @@ impl Engine {
             node.finished_at = finished_at;
         }
         if let Some(PostGateRejection::Compensate { step }) = &rejection
-            && let Some(node) = final_snapshot.nodes.get_mut(step)
+            && let Some(node) = final_snapshot.nodes_mut().get_mut(step)
         {
             node.status = NodeStatus::Compensating;
             node.held_output = None;
@@ -675,7 +714,7 @@ impl Engine {
         for scheduled in &ready {
             let name = scheduled.spec.id.clone();
             let node = final_snapshot
-                .nodes
+                .nodes_mut()
                 .entry(name.clone())
                 .or_insert_with(|| NodeState {
                     name,
@@ -751,7 +790,7 @@ impl Engine {
                             field: "now".into(),
                         }
                     })?;
-                    let statuses = StateKeys::status_map(&current.nodes);
+                    let statuses = current.nodes.status_map();
                     if statuses.get(job.node.id.as_ref()) != Some(&NodeStatus::Waiting) {
                         return Ok(TxnOutcome::Noop {
                             snapshot: Box::new(current),
@@ -761,20 +800,19 @@ impl Engine {
                     let mut next_statuses = statuses;
                     next_statuses.insert(job.node.id.to_string(), NodeStatus::Running);
                     let mut next = current.clone();
-                    next.state = StateKeys::state_map_preserving(&current.state, &next_statuses);
-                    apply_node_statuses(&mut next, &next_statuses);
+                    next.state = current.state.with_statuses(&next_statuses).into();
+                    next.apply_node_statuses(&next_statuses);
                     next.state.insert(
                         STATE_CLAIMS.into(),
-                        clear_claim(current.state.get(STATE_CLAIMS), &job.invocation_id),
+                        current.claims_without(&job.invocation_id),
                     );
-                    let mut subscriptions =
-                        StateKeys::subscriptions(current.state.get(STATE_SUBSCRIPTIONS));
+                    let mut subscriptions = current.state.subscriptions();
                     let registration = subscriptions
                         .active_for(&job.node.id)
                         .map(|entry| entry.registration.clone());
                     subscriptions.settle(&job.node.id, SubscriptionState::Resolved);
                     put_subscriptions(&mut next.state, &subscriptions);
-                    next.nodes
+                    next.nodes_mut()
                         .entry(job.node.id.to_string())
                         .and_modify(|node| {
                             node.status = NodeStatus::Running;
@@ -787,17 +825,17 @@ impl Engine {
                             finished_at: now,
                             ..NodeState::default()
                         });
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::WaitWoken,
                         node_id: job.node.id.to_string(),
                         at: now,
                         ..TimelineEntry::default()
                     });
-                    next.timeline.push(TimelineEntry {
+                    next.timeline_mut().push(TimelineEntry {
                         kind: EventKind::NodeStarted,
                         node_id: job.node.id.to_string(),
                         at: now,
-                        scheduling_batch_index: next_batch_index(&current.timeline),
+                        scheduling_batch_index: current.timeline.next_scheduling_batch_index(),
                         ..TimelineEntry::default()
                     });
                     next.status = WorkflowStatus::Running;

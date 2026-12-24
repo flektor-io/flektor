@@ -306,6 +306,12 @@ pub struct PendingCall {
     pub attempt: u32,
 }
 
+#[derive(Clone)]
+struct PendingRecord {
+    call: PendingCall,
+    input_size: usize,
+}
+
 /// Typed external operation result supplied by the application.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CallResult {
@@ -412,8 +418,9 @@ pub struct KernelRun {
     definition: KernelDefinition,
     transition: TransitionKernel,
     ready: VecDeque<ScheduledNode>,
-    outstanding: BTreeMap<String, PendingCall>,
+    outstanding: BTreeMap<String, PendingRecord>,
     outstanding_order: VecDeque<String>,
+    outstanding_input_bytes: usize,
     pending_nodes: BTreeMap<String, ScheduledNode>,
     completed_calls: BTreeSet<String>,
     invalidated_calls: BTreeSet<String>,
@@ -430,6 +437,10 @@ pub struct KernelRun {
 
 impl KernelRun {
     /// Starts a run after validating the supplied event and execution identity.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "The published API signature takes ownership"
+    )]
     pub fn start(
         definition: &KernelDefinition,
         input: Value,
@@ -487,7 +498,7 @@ impl KernelRun {
             planner_options,
         )
         .map_err(|_| KernelError::InvalidDefinition)?;
-        let mut transition = TransitionKernel::new(planner);
+        let mut transition = TransitionKernel::new(planner).with_changed_outputs_only();
         let ready = transition.planner_mut().initial_scheduled().into();
         execution.attempt = 1;
         Ok(Self {
@@ -496,6 +507,7 @@ impl KernelRun {
             ready,
             outstanding: BTreeMap::new(),
             outstanding_order: VecDeque::new(),
+            outstanding_input_bytes: 0,
             pending_nodes: BTreeMap::new(),
             completed_calls: BTreeSet::new(),
             invalidated_calls: BTreeSet::new(),
@@ -549,7 +561,7 @@ impl KernelRun {
                 } else {
                     self.execute_pure(&scheduled, input)?
                 };
-                self.complete_node(scheduled, output, variables, error_code, self.now)?;
+                self.complete_node(scheduled, output, variables, error_code, self.now, None)?;
             } else {
                 self.validate_operation_input(&kind, &input_value)?;
                 if self.outstanding.len() >= self.limits.max_pending_calls {
@@ -567,9 +579,15 @@ impl KernelRun {
                     input: input_value,
                     attempt: 1,
                 };
+                let next_pending_input_bytes = self
+                    .outstanding_input_bytes
+                    .checked_add(input_size)
+                    .ok_or(KernelError::LimitExceeded("retainedBytes"))?;
                 self.pending_nodes.insert(call_id.clone(), scheduled);
                 self.outstanding_order.push_back(call_id.clone());
-                self.outstanding.insert(call_id, call);
+                self.outstanding
+                    .insert(call_id, PendingRecord { call, input_size });
+                self.outstanding_input_bytes = next_pending_input_bytes;
             }
             if self.status().is_terminal() {
                 self.invalidate_outstanding();
@@ -585,7 +603,11 @@ impl KernelRun {
                 calls: self
                     .outstanding_order
                     .iter()
-                    .filter_map(|call_id| self.outstanding.get(call_id).cloned())
+                    .filter_map(|call_id| {
+                        self.outstanding
+                            .get(call_id)
+                            .map(|record| record.call.clone())
+                    })
                     .collect(),
             });
         }
@@ -611,11 +633,12 @@ impl KernelRun {
         if observed_at < self.now {
             return Err(KernelError::NonMonotonicTime);
         }
-        let call = self
+        let record = self
             .outstanding
             .get(call_id)
             .cloned()
             .ok_or(KernelError::UnknownCall)?;
+        let call = record.call;
         if let CallResult::Success(output) = &result {
             if !output.is_object() {
                 return Err(KernelError::InvalidOutput);
@@ -637,7 +660,12 @@ impl KernelRun {
             CallResult::Failure(_) => serialized_size(&Value::Object(JsonMap::new()))?,
         };
         self.ensure_retained_capacity(completion_size)?;
+        let remaining_pending_input_bytes = self
+            .outstanding_input_bytes
+            .checked_sub(record.input_size)
+            .ok_or(KernelError::LimitExceeded("retainedBytes"))?;
         self.outstanding.remove(call_id);
+        self.outstanding_input_bytes = remaining_pending_input_bytes;
         if let Some(position) = self
             .outstanding_order
             .iter()
@@ -666,6 +694,7 @@ impl KernelRun {
                     VariablePatch::default(),
                     None,
                     observed_at,
+                    Some(completion_size),
                 )?;
             }
             CallResult::Failure(failure) => {
@@ -675,6 +704,7 @@ impl KernelRun {
                     VariablePatch::default(),
                     Some(failure.code.clone()),
                     observed_at,
+                    Some(completion_size),
                 )?;
                 self.terminal_failure = Some(failure);
             }
@@ -785,13 +815,17 @@ impl KernelRun {
         variables: VariablePatch,
         error_code: Option<String>,
         finished_at: DateTime<Utc>,
+        measured_output_size: Option<usize>,
     ) -> Result<(), KernelError> {
         let output_value = Value::Object(output.clone());
         self.ensure_output_capacity(&output_value)?;
         if error_code.is_none() {
             self.validate_node_output(&scheduled.spec.id, &output_value)?;
         }
-        let output_size = serialized_size(&output_value)?;
+        let output_size = match measured_output_size {
+            Some(size) => size,
+            None => serialized_size(&output_value)?,
+        };
         self.ensure_retained_capacity(output_size)?;
         if self.steps >= self.limits.max_steps {
             return Err(KernelError::LimitExceeded("steps"));
@@ -865,17 +899,10 @@ impl KernelRun {
     }
 
     fn ensure_retained_capacity(&self, additional: usize) -> Result<(), KernelError> {
-        let pending_bytes = self
-            .outstanding
-            .values()
-            .try_fold(0usize, |total, call| {
-                total.checked_add(serialized_size(&call.input).ok()?)
-            })
-            .ok_or(KernelError::LimitExceeded("retainedBytes"))?;
         let retained = self
             .base_retained_bytes
             .checked_add(self.output_bytes)
-            .and_then(|total| total.checked_add(pending_bytes))
+            .and_then(|total| total.checked_add(self.outstanding_input_bytes))
             .and_then(|total| total.checked_add(additional))
             .ok_or(KernelError::LimitExceeded("retainedBytes"))?;
         if retained > self.limits.max_retained_bytes {
@@ -934,6 +961,7 @@ impl KernelRun {
             .extend(self.outstanding.keys().cloned());
         self.outstanding.clear();
         self.outstanding_order.clear();
+        self.outstanding_input_bytes = 0;
         self.pending_nodes.clear();
     }
 
@@ -1003,7 +1031,7 @@ mod tests {
     use super::{
         CallResult, HandlerRegistry, KernelCancellation, KernelError, KernelLimits, KernelRun,
         KernelRunnerOptions, KernelStep, OperationHandler, PendingCall, RunOptions,
-        run_to_completion, run_to_completion_with_cancellation,
+        run_to_completion, run_to_completion_with_cancellation, serialized_size,
     };
     use crate::kernel::{KernelDefinition, KernelFailure, KernelProfile};
     use async_trait::async_trait;
@@ -1017,7 +1045,7 @@ mod tests {
         DateTime::<Utc>::from_timestamp(1_798_761_600, 0).expect("timestamp")
     }
 
-    fn compile(document: Value, profile: &KernelProfile) -> KernelDefinition {
+    fn compile(document: &Value, profile: &KernelProfile) -> KernelDefinition {
         KernelDefinition::compile(
             serde_json::to_string(&document)
                 .expect("encode definition")
@@ -1027,7 +1055,7 @@ mod tests {
         .expect("compile kernel definition")
     }
 
-    fn external_profile(output_schema: Value) -> KernelProfile {
+    fn external_profile(output_schema: &Value) -> KernelProfile {
         let mut descriptor = OperatorDescriptor {
             kind: "app.lookup".into(),
             schema_version: 1,
@@ -1035,6 +1063,19 @@ mod tests {
                 .as_object()
                 .cloned()
                 .expect("schema"),
+            graph_rules: json!({
+                "role": "task",
+                "inputs": {"min": 1, "max": 256},
+                "outputs": {"succeeded": {"max": 256}, "failed": {"max": 256}},
+                "allowedSources": ["*"],
+                "allowedTargets": ["*"],
+                "allowedEdgeKinds": ["trigger"],
+                "canBeStart": true,
+                "canBeTerminal": true
+            })
+            .as_object()
+            .cloned()
+            .expect("graph rules"),
             output_schema: output_schema.as_object().cloned().unwrap_or_default(),
             effect: Some(EffectDeclaration::fixed(EffectClass::Pure)),
             ..OperatorDescriptor::default()
@@ -1051,10 +1092,19 @@ mod tests {
         })
     }
 
+    fn assert_pending_input_bytes_match_records(run: &KernelRun) {
+        let measured = run
+            .outstanding
+            .values()
+            .map(|record| serialized_size(&record.call.input).expect("serialize pending input"))
+            .sum::<usize>();
+        assert_eq!(run.outstanding_input_bytes, measured);
+    }
+
     #[test]
     fn pure_mapping_runs_to_completion_through_the_shared_planner() {
         let definition = compile(
-            json!({
+            &json!({
                 "api_version": "1.0.0",
                 "workflow": {"id": "mapping", "entry": ["map"], "response_node": "map"},
                 "nodes": [{"id": "map", "operation": "mapping", "input": {"answer": 42}}]
@@ -1080,8 +1130,8 @@ mod tests {
 
     #[test]
     fn external_call_is_stable_and_duplicate_results_are_rejected() {
-        let profile = external_profile(Value::Null);
-        let definition = compile(external_definition(), &profile);
+        let profile = external_profile(&Value::Null);
+        let definition = compile(&external_definition(), &profile);
         let mut run = KernelRun::start(
             &definition,
             json!({"key": "customer"}),
@@ -1114,6 +1164,7 @@ mod tests {
             ),
             Err(KernelError::DuplicateCompletion)
         ));
+        assert_pending_input_bytes_match_records(&run);
         assert_eq!(
             run.next().expect("completed"),
             KernelStep::Completed {
@@ -1125,8 +1176,8 @@ mod tests {
 
     #[test]
     fn invalid_output_does_not_consume_the_pending_call() {
-        let profile = external_profile(json!({"type": "object", "required": ["value"]}));
-        let definition = compile(external_definition(), &profile);
+        let profile = external_profile(&json!({"type": "object", "required": ["value"]}));
+        let definition = compile(&external_definition(), &profile);
         let mut run = KernelRun::start(
             &definition,
             json!({"key": "customer"}),
@@ -1147,8 +1198,10 @@ mod tests {
             Err(KernelError::InvalidOutput)
         );
         assert_eq!(run.inspect().pending_calls, 1);
+        assert_pending_input_bytes_match_records(&run);
         run.complete(&call_id, CallResult::Success(json!({"value": true})), now())
             .expect("valid retry of completion");
+        assert_pending_input_bytes_match_records(&run);
     }
 
     #[test]
@@ -1197,7 +1250,7 @@ mod tests {
     #[test]
     fn run_rejects_input_and_retained_state_over_limits() {
         let definition = compile(
-            json!({
+            &json!({
                 "api_version": "1.0.0",
                 "workflow": {"id": "mapping", "entry": ["map"], "response_node": "map"},
                 "nodes": [{"id": "map", "operation": "mapping", "input": {"answer": 42}}]
@@ -1221,7 +1274,7 @@ mod tests {
 
     #[test]
     fn run_rejects_zero_limits_before_execution() {
-        let definition = compile(external_definition(), &external_profile(Value::Null));
+        let definition = compile(&external_definition(), &external_profile(&Value::Null));
         let mut options = RunOptions::new("exec-invalid-limit", now());
         options.limits = KernelLimits {
             max_steps: 0,
@@ -1236,7 +1289,7 @@ mod tests {
 
     #[test]
     fn run_rejects_unknown_and_non_monotonic_completions_without_consuming_the_call() {
-        let definition = compile(external_definition(), &external_profile(Value::Null));
+        let definition = compile(&external_definition(), &external_profile(&Value::Null));
         let mut run = KernelRun::start(
             &definition,
             json!({"key": "customer"}),
@@ -1270,7 +1323,7 @@ mod tests {
     #[test]
     fn run_enforces_pending_call_limit() {
         let definition = compile(
-            json!({
+            &json!({
                 "api_version": "1.0.0",
                 "workflow": {"id": "lookup", "entry": ["lookup-a", "lookup-b"]},
                 "nodes": [
@@ -1278,7 +1331,7 @@ mod tests {
                     {"id": "lookup-b", "operation": "app.lookup", "input": {"key": "b"}}
                 ]
             }),
-            &external_profile(Value::Null),
+            &external_profile(&Value::Null),
         );
         let mut options = RunOptions::new("exec-pending-limit", now());
         options.limits.max_pending_calls = 1;
@@ -1294,7 +1347,7 @@ mod tests {
     #[test]
     fn pending_calls_keep_the_planner_ready_order() {
         let definition = compile(
-            json!({
+            &json!({
                 "api_version": "1.0.0",
                 "workflow": {
                     "id": "parallel-lookup",
@@ -1306,7 +1359,7 @@ mod tests {
                     {"id": "lookup-a", "operation": "app.lookup", "input": {"key": "a"}}
                 ]
             }),
-            &external_profile(Value::Null),
+            &external_profile(&Value::Null),
         );
         let mut run =
             KernelRun::start(&definition, json!({}), RunOptions::new("exec-order", now()))
@@ -1321,6 +1374,293 @@ mod tests {
                 .map(|call| call.node_id.as_str())
                 .collect::<Vec<_>>(),
             ["lookup-b", "lookup-a"]
+        );
+    }
+
+    #[test]
+    fn pending_input_byte_cache_tracks_permuted_completions_and_invalid_results() {
+        let profile = external_profile(&json!({"type": "object", "required": ["value"]}));
+        let definition = compile(
+            &json!({
+                "api_version": "1.0.0",
+                "workflow": {
+                    "id": "parallel-lookup",
+                    "entry": ["lookup-a", "lookup-b", "lookup-c"]
+                },
+                "nodes": [
+                    {"id": "lookup-a", "operation": "app.lookup", "input": {"key": "@event.a"}},
+                    {"id": "lookup-b", "operation": "app.lookup", "input": {"key": "@event.b"}},
+                    {"id": "lookup-c", "operation": "app.lookup", "input": {"key": "@event.c"}}
+                ]
+            }),
+            &profile,
+        );
+        let orders = [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ];
+
+        for (order_index, order) in orders.into_iter().enumerate() {
+            let mut run = KernelRun::start(
+                &definition,
+                json!({"a": "short", "b": "medium-value", "c": "longer-pending-value"}),
+                RunOptions::new(format!("exec-pending-accounting-{order_index}"), now()),
+            )
+            .expect("start run");
+            let KernelStep::Pending { calls } = run.next().expect("pending") else {
+                panic!("expected pending calls");
+            };
+            assert_eq!(calls.len(), 3);
+            assert_pending_input_bytes_match_records(&run);
+
+            assert_eq!(
+                run.complete(
+                    &calls[order[0]].call_id,
+                    CallResult::Success(json!({"missing": true})),
+                    now(),
+                ),
+                Err(KernelError::InvalidOutput)
+            );
+            assert_pending_input_bytes_match_records(&run);
+
+            for index in order {
+                run.complete(
+                    &calls[index].call_id,
+                    CallResult::Success(json!({"value": index})),
+                    now(),
+                )
+                .expect("complete call");
+                assert_pending_input_bytes_match_records(&run);
+            }
+            assert_eq!(run.outstanding_input_bytes, 0);
+        }
+    }
+
+    #[test]
+    fn pending_input_byte_cache_covers_wide_batches_through_the_default_limit() {
+        for width in [1, 8, 32, 64] {
+            let node_ids = (0..width)
+                .map(|index| format!("lookup-{index}"))
+                .collect::<Vec<_>>();
+            let definition = compile(
+                &json!({
+                    "api_version": "1.0.0",
+                    "workflow": {"id": "wide-lookup", "entry": node_ids},
+                    "nodes": (0..width)
+                        .map(|index| json!({
+                            "id": format!("lookup-{index}"),
+                            "operation": "app.lookup",
+                            "input": {"key": format!("key-{index:04}")}
+                        }))
+                        .collect::<Vec<_>>()
+                }),
+                &external_profile(&Value::Null),
+            );
+            let mut run = KernelRun::start(
+                &definition,
+                json!({}),
+                RunOptions::new(format!("exec-wide-pending-{width}"), now()),
+            )
+            .expect("start run");
+            let KernelStep::Pending { calls } = run.next().expect("pending") else {
+                panic!("expected pending calls");
+            };
+            assert_eq!(calls.len(), width);
+            assert_pending_input_bytes_match_records(&run);
+
+            for call in calls.iter().rev() {
+                run.complete(
+                    &call.call_id,
+                    CallResult::Success(json!({"value": "found"})),
+                    now(),
+                )
+                .expect("complete call");
+                assert_pending_input_bytes_match_records(&run);
+            }
+            assert_eq!(run.outstanding_input_bytes, 0);
+        }
+    }
+
+    #[test]
+    fn pending_input_byte_cache_tracks_new_work_after_partial_completion() {
+        let definition = compile(
+            &json!({
+                "api_version": "1.0.0",
+                "workflow": {
+                    "id": "chained-lookup",
+                    "entry": ["lookup-a", "lookup-b"],
+                    "completion_policy": "all_completed",
+                    "response_node": "lookup-c"
+                },
+                "edges": [{"from": "lookup-a", "to": "lookup-c"}],
+                "nodes": [
+                    {"id": "lookup-a", "operation": "app.lookup", "input": {"key": "@event.a"}},
+                    {"id": "lookup-b", "operation": "app.lookup", "input": {"key": "@event.b"}},
+                    {"id": "lookup-c", "operation": "app.lookup", "input": {"key": "@node.lookup-a.output.value"}}
+                ]
+            }),
+            &external_profile(&Value::Null),
+        );
+        let mut run = KernelRun::start(
+            &definition,
+            json!({"a": "initial", "b": "still-pending"}),
+            RunOptions::new("exec-new-pending-work", now()),
+        )
+        .expect("start run");
+        let KernelStep::Pending { calls } = run.next().expect("initial pending") else {
+            panic!("expected initial pending calls");
+        };
+        let lookup_a = calls
+            .iter()
+            .find(|call| call.node_id == "lookup-a")
+            .expect("lookup a");
+        let lookup_b_id = calls
+            .iter()
+            .find(|call| call.node_id == "lookup-b")
+            .expect("lookup b")
+            .call_id
+            .clone();
+        assert_eq!(calls.len(), 2);
+        assert_pending_input_bytes_match_records(&run);
+
+        run.complete(
+            &lookup_a.call_id,
+            CallResult::Success(json!({"value": "resolved"})),
+            now(),
+        )
+        .expect("complete lookup a");
+        assert_pending_input_bytes_match_records(&run);
+        let KernelStep::Pending { calls } = run.next().expect("new dependent pending call") else {
+            panic!("expected pending calls after scheduling dependent work");
+        };
+        let lookup_c = calls
+            .iter()
+            .find(|call| call.node_id == "lookup-c")
+            .expect("lookup c was scheduled");
+        assert_eq!(calls.len(), 2);
+        assert!(calls.iter().any(|call| call.call_id == lookup_b_id));
+        assert_eq!(lookup_c.input, json!({"key": "resolved"}));
+        assert_pending_input_bytes_match_records(&run);
+
+        run.complete(
+            &lookup_b_id,
+            CallResult::Success(json!({"value": "b"})),
+            now(),
+        )
+        .expect("complete lookup b");
+        assert_pending_input_bytes_match_records(&run);
+        run.complete(
+            &lookup_c.call_id,
+            CallResult::Success(json!({"value": "c"})),
+            now(),
+        )
+        .expect("complete lookup c");
+        assert_eq!(run.outstanding_input_bytes, 0);
+        assert_pending_input_bytes_match_records(&run);
+    }
+
+    #[test]
+    fn pending_input_byte_cache_preserves_simultaneous_completion_limits() {
+        let definition = compile(&external_definition(), &external_profile(&Value::Null));
+        let input = json!({"key": "customer"});
+        let output = json!({"value": "found"});
+        let mut measuring_run = KernelRun::start(
+            &definition,
+            input.clone(),
+            RunOptions::new("exec-measure-retained", now()),
+        )
+        .expect("start measuring run");
+        let base_retained_bytes = measuring_run.base_retained_bytes;
+        let pending_bytes = serialized_size(&json!({"key": "customer"})).expect("input size");
+        let completion_bytes = serialized_size(&output).expect("output size");
+        let exact_limit = base_retained_bytes + pending_bytes + completion_bytes;
+        let KernelStep::Pending { calls } = measuring_run.next().expect("pending") else {
+            panic!("expected pending call");
+        };
+        assert_eq!(measuring_run.outstanding_input_bytes, pending_bytes);
+        measuring_run
+            .complete(
+                &calls[0].call_id,
+                CallResult::Success(output.clone()),
+                now(),
+            )
+            .expect("exact retained limit fits");
+
+        let mut over_limit_options = RunOptions::new("exec-over-retained-limit", now());
+        over_limit_options.limits.max_retained_bytes = exact_limit - 1;
+        let mut over_limit_run =
+            KernelRun::start(&definition, input, over_limit_options).expect("start run");
+        let KernelStep::Pending { calls } = over_limit_run.next().expect("pending") else {
+            panic!("expected pending call");
+        };
+        assert_eq!(
+            over_limit_run.complete(&calls[0].call_id, CallResult::Success(output), now(),),
+            Err(KernelError::LimitExceeded("retainedBytes"))
+        );
+        assert_eq!(over_limit_run.outstanding_input_bytes, pending_bytes);
+        assert_pending_input_bytes_match_records(&over_limit_run);
+    }
+
+    #[test]
+    fn pending_input_byte_cache_tracks_mixed_failures_and_cancellation() {
+        let definition = compile(
+            &json!({
+                "api_version": "1.0.0",
+                "workflow": {
+                    "id": "parallel-lookup",
+                    "entry": ["lookup-a", "lookup-b", "lookup-c"],
+                    "response_node": "lookup-a"
+                },
+                "nodes": [
+                    {"id": "lookup-a", "operation": "app.lookup", "input": {"key": "a"}},
+                    {"id": "lookup-b", "operation": "app.lookup", "input": {"key": "b"}},
+                    {"id": "lookup-c", "operation": "app.lookup", "input": {"key": "c"}}
+                ]
+            }),
+            &external_profile(&Value::Null),
+        );
+        let mut run = KernelRun::start(
+            &definition,
+            json!({}),
+            RunOptions::new("exec-failed-pending-accounting", now()),
+        )
+        .expect("start run");
+        let KernelStep::Pending { calls } = run.next().expect("pending") else {
+            panic!("expected pending calls");
+        };
+        let call_id = calls[0].call_id.clone();
+        let invalidated_call_id = calls[2].call_id.clone();
+        assert_pending_input_bytes_match_records(&run);
+
+        run.complete(
+            &call_id,
+            CallResult::Failure(KernelFailure::new("APP.LOOKUP.FAILED", false)),
+            now(),
+        )
+        .expect("complete with a handler failure");
+        assert_pending_input_bytes_match_records(&run);
+        assert_eq!(run.outstanding.len(), 2);
+        run.complete(
+            &calls[1].call_id,
+            CallResult::Success(json!({"value": "ok"})),
+            now(),
+        )
+        .expect("complete one successful call");
+        assert_pending_input_bytes_match_records(&run);
+        run.cancel().expect("cancel remaining calls");
+        assert_eq!(run.outstanding_input_bytes, 0);
+        assert_pending_input_bytes_match_records(&run);
+        assert_eq!(
+            run.complete(
+                &invalidated_call_id,
+                CallResult::Success(json!({"value": "late"})),
+                now(),
+            ),
+            Err(KernelError::LateCompletion)
         );
     }
 
@@ -1346,7 +1686,7 @@ mod tests {
         ));
 
         let definition = compile(
-            json!({
+            &json!({
                 "api_version": "1.0.0",
                 "workflow": {"id": "large-expression", "entry": ["map"], "response_node": "map"},
                 "nodes": [{"id": "map", "operation": "mapping", "input": {"value": "x".repeat(1_048_576)}}]
@@ -1368,8 +1708,8 @@ mod tests {
 
     #[test]
     fn cancellation_invalidates_outstanding_results_idempotently() {
-        let profile = external_profile(Value::Null);
-        let definition = compile(external_definition(), &profile);
+        let profile = external_profile(&Value::Null);
+        let definition = compile(&external_definition(), &profile);
         let mut run = KernelRun::start(
             &definition,
             json!({"key": "customer"}),
@@ -1381,6 +1721,8 @@ mod tests {
         };
         run.cancel().expect("cancel");
         run.cancel().expect("cancel twice");
+        assert_eq!(run.outstanding_input_bytes, 0);
+        assert_pending_input_bytes_match_records(&run);
         assert_eq!(run.next().expect("cancelled"), KernelStep::Cancelled);
         assert_eq!(
             run.complete(
@@ -1427,8 +1769,8 @@ mod tests {
 
     #[test]
     fn convenience_runner_requires_and_executes_registered_handlers() {
-        let profile = external_profile(Value::Null);
-        let definition = compile(external_definition(), &profile);
+        let profile = external_profile(&Value::Null);
+        let definition = compile(&external_definition(), &profile);
         let missing = HandlerRegistry::default();
         let missing_result = block_on(run_to_completion(
             &definition,
@@ -1462,8 +1804,8 @@ mod tests {
 
     #[test]
     fn convenience_runner_preserves_a_typed_handler_failure() {
-        let profile = external_profile(Value::Null);
-        let definition = compile(external_definition(), &profile);
+        let profile = external_profile(&Value::Null);
+        let definition = compile(&external_definition(), &profile);
         let mut handlers = HandlerRegistry::default();
         handlers
             .register("app.lookup", FailingHandler)
@@ -1487,8 +1829,8 @@ mod tests {
 
     #[test]
     fn convenience_runner_cancellation_drops_active_handler_work() {
-        let profile = external_profile(Value::Null);
-        let definition = compile(external_definition(), &profile);
+        let profile = external_profile(&Value::Null);
+        let definition = compile(&external_definition(), &profile);
         let mut handlers = HandlerRegistry::default();
         handlers
             .register("app.lookup", CancellingHandler)

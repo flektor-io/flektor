@@ -27,27 +27,27 @@ mod tests {
     #[cfg(feature = "protocol")]
     use crate::client::{FlektorError, FlektorTransportError, MAX_EVENT_FRAME_BYTES};
     #[cfg(feature = "runtime")]
-    use crate::contracts::ports::{
-        EngineMembershipConfig, EngineMembershipPort, PersistenceCapabilities,
-    };
-    #[cfg(feature = "runtime")]
-    use crate::core_runtime::execution::SystemClock;
-    #[cfg(feature = "runtime")]
-    use crate::core_runtime::local::volatile::{
-        VolatileExecutionStore, VolatileJobQueue, VolatileStateStore,
-    };
-    #[cfg(feature = "protocol")]
-    use crate::domain::error::{ErrorPhase, FlektorError as DomainError};
-    #[cfg(feature = "protocol")]
-    use crate::domain::state::FeatureDecisionSnapshot;
-    #[cfg(feature = "runtime")]
     use crate::host::HostComposition;
     #[cfg(feature = "protocol")]
     use crate::runtime::{RegistryEviction, WorkflowRegistryLimits};
     #[cfg(feature = "protocol")]
     use base64::{Engine as _, engine::general_purpose::STANDARD};
+    #[cfg(feature = "protocol")]
+    use flektor_contracts::domain::error::{ErrorPhase, FlektorError as DomainError};
+    #[cfg(feature = "protocol")]
+    use flektor_contracts::domain::state::FeatureDecisionSnapshot;
+    #[cfg(feature = "runtime")]
+    use flektor_contracts::ports::{
+        EngineMembershipConfig, EngineMembershipPort, PersistenceCapabilities,
+    };
     #[cfg(feature = "runtime")]
     use flektor_host::host::{AdapterBundle, PersistenceBundle, QueueBundle};
+    #[cfg(feature = "runtime")]
+    use flektor_runtime::execution::SystemClock;
+    #[cfg(feature = "runtime")]
+    use flektor_runtime::local::volatile::{
+        VolatileExecutionStore, VolatileJobQueue, VolatileStateStore,
+    };
     #[cfg(feature = "protocol")]
     use futures::{StreamExt, pin_mut};
     #[cfg(feature = "protocol")]
@@ -274,6 +274,79 @@ mod tests {
     #[cfg(feature = "protocol")]
     use std::thread;
     use std::time::Duration;
+
+    #[cfg(feature = "protocol")]
+    #[tokio::test]
+    async fn refused_connection_is_retried_until_the_listener_accepts() {
+        // Arrange
+        let reserved = TcpListener::bind("127.0.0.1:0").expect("reserve a local port");
+        let address = reserved.local_addr().expect("reserved address");
+        drop(reserved);
+        let http = client::test_http_client();
+        let state = AppState::new(
+            http.clone(),
+            http.clone(),
+            format!("http://{address}"),
+            None,
+            ResponseLimits::default(),
+        );
+        let request = http
+            .post(format!("http://{address}/retried"))
+            .body("payload");
+        let response = state.send(request);
+        pin_mut!(response);
+
+        // Act
+        let refused = TimeTimeout(Duration::from_millis(20), &mut response).await;
+        let listener = TcpListener::bind(address).expect("bind the reserved port");
+        let server = thread::spawn(move || {
+            let (mut socket, _) = listener.accept().expect("accept the retried request");
+            let mut request = Vec::new();
+            let mut buffer = [0_u8; 1024];
+            while !request.ends_with(b"payload") {
+                let read = socket.read(&mut buffer).expect("read the retried request");
+                assert_ne!(read, 0, "the client closed before sending the body");
+                request.extend_from_slice(&buffer[..read]);
+            }
+            socket
+                .write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
+                .expect("answer the retried request");
+            String::from_utf8_lossy(&request).into_owned()
+        });
+        let response = response.await;
+
+        // Assert
+        assert!(refused.is_err(), "the refusal must not end the request");
+        assert_eq!(
+            response.expect("the retried request succeeds").status(),
+            reqwest::StatusCode::NO_CONTENT
+        );
+        let request = server.join().expect("fixture thread");
+        assert!(request.starts_with("POST /retried"));
+    }
+
+    #[cfg(feature = "protocol")]
+    #[tokio::test]
+    async fn refused_connection_reports_the_error_after_the_last_retry() {
+        // Arrange
+        let reserved = TcpListener::bind("127.0.0.1:0").expect("reserve a local port");
+        let address = reserved.local_addr().expect("reserved address");
+        drop(reserved);
+        let http = client::test_http_client();
+        let state = AppState::new(
+            http.clone(),
+            http.clone(),
+            format!("http://{address}"),
+            None,
+            ResponseLimits::default(),
+        );
+
+        // Act
+        let response = state.send(http.get(format!("http://{address}/"))).await;
+
+        // Assert
+        assert!(response.expect_err("nothing listens").is_connect());
+    }
 
     #[cfg(feature = "protocol")]
     #[tokio::test]

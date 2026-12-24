@@ -50,7 +50,7 @@ impl StateStorePort for RemoteStateStore {
         )
         .await?;
         let entries = decode_state_entries(
-            value.get("entries").cloned().unwrap_or(Value::Null),
+            &value.get("entries").cloned().unwrap_or(Value::Null),
             context,
         )?;
         let values = entries.into_iter().collect::<BTreeMap<_, _>>();
@@ -82,7 +82,7 @@ impl StateStorePort for RemoteStateStore {
             json!([scope_wire(scope), key.to_string(), revision]),
         )
         .await
-        .and_then(|value| decode_state_lookup(value, context))
+        .and_then(|value| decode_state_lookup(&value, context))
     }
 
     async fn get(
@@ -99,7 +99,7 @@ impl StateStorePort for RemoteStateStore {
             json!([scope_wire(scope), key.to_string()]),
         )
         .await
-        .and_then(|value| decode_state_lookup(value, context))
+        .and_then(|value| decode_state_lookup(&value, context))
     }
 
     async fn diff(
@@ -137,7 +137,9 @@ impl StateStorePort for RemoteStateStore {
             ]),
         )
         .await?;
-        Ok(decode_state_entries(values, context)?.into_iter().collect())
+        Ok(decode_state_entries(&values, context)?
+            .into_iter()
+            .collect())
     }
 
     async fn list_keys(

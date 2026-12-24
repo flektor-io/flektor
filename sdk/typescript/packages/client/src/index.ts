@@ -330,7 +330,12 @@ export {
   PortStreamCommandSchema,
   PortStreamEventSchema,
 } from '../.generated/proto/transport/proto/flektor_port_bridge_v1_pb.js';
-export type { CallOptions, DeliveryState, RpcTransport } from './transport.js';
+export type {
+  CallOptions,
+  DeliveryState,
+  RpcInput,
+  RpcTransport,
+} from './transport.js';
 export {
   MemoryTransport,
   RpcClientError,

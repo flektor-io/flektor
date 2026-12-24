@@ -7,7 +7,7 @@ use crate::domain::node::{HookMoment, OnRepeatLimit, RunOutcome, SubscriptionKin
 use crate::domain::state::{
     ExecutionView, ExpressionFunctionMemoEntry, FEATURE_DECISION_CATALOG_DIGEST,
     FeatureDecisionSnapshot, Job, JobKind, STATE_LIFECYCLE_FAILED_NODE,
-    STATE_LIFECYCLE_OUTCOME_STATUS, STATE_LIFECYCLE_TERMINAL_ERROR, STATE_SUBSCRIPTIONS, StateKeys,
+    STATE_LIFECYCLE_OUTCOME_STATUS, STATE_LIFECYCLE_TERMINAL_ERROR, StateMapExt,
 };
 use crate::domain::workflow::{EdgeOutcome, NodeStatus, SchemaMode, SkipReason, WorkflowStatus};
 use crate::engine::execution::node::{
@@ -210,6 +210,13 @@ struct RecordingEventSink(Arc<Mutex<Vec<RuntimeEvent>>>);
 #[cfg(feature = "metrics")]
 struct RecordingLogSink(Arc<Mutex<Vec<LogRecord>>>);
 
+/// Evictions of the process-wide caches depend on what other tests cached before.
+#[cfg(feature = "metrics")]
+const SHARED_CACHE_EVICTIONS: [&str; 2] = [
+    "flektor_validation_cache_evictions_total",
+    "flektor_workflow_compiler_evictions_total",
+];
+
 #[cfg(feature = "metrics")]
 #[derive(Default)]
 struct SnapshotRecorder(Mutex<Vec<Value>>);
@@ -240,6 +247,11 @@ impl SnapshotRecorder {
         let mut metrics = self
             .emissions()
             .iter()
+            .filter(|metric| {
+                !metric["name"]
+                    .as_str()
+                    .is_some_and(|name| SHARED_CACHE_EVICTIONS.contains(&name))
+            })
             .map(|metric| {
                 json!({
                     "kind": metric["kind"],
@@ -4172,11 +4184,7 @@ async fn a_non_matching_event_keeps_the_wait_open_until_a_matching_event_arrives
 
     // Assert
     assert_eq!(waiting.nodes["wait"].status, NodeStatus::Waiting);
-    assert!(
-        StateKeys::subscriptions(waiting.state.get(STATE_SUBSCRIPTIONS))
-            .active_for("wait")
-            .is_some()
-    );
+    assert!(waiting.state.subscriptions().active_for("wait").is_some());
     assert_eq!(result.nodes["wait"].status, NodeStatus::Succeeded);
     assert_eq!(result.nodes["wait"].output["event"]["kind"], "order");
     assert_eq!(
@@ -4787,6 +4795,103 @@ async fn a_timer_wake_commits_ready_nodes_and_releases_the_wake_claim() {
 }
 
 #[tokio::test]
+async fn a_condition_after_a_wait_resolves_its_function_before_it_can_fail() {
+    // Arrange
+    let queue = VolatileJobQueue::new(16);
+    let function_port = Arc::new(AllowExpressionFunctionPort {
+        batches: Mutex::new(Vec::new()),
+    });
+    let mut engine = engine_with_wait_ports(queue.clone());
+    engine
+        .ports
+        .insert_connector::<ExpressionFunctionConnectorKey>(function_port.clone());
+    let mut document = WorkflowDocument::new(
+        Version::new(1, 0, 0),
+        Workflow {
+            id: "wake-function".into(),
+            entry: vec!["delay".into()],
+            ..Workflow::default()
+        },
+        vec![
+            NodeDefinition {
+                id: "delay".into(),
+                operation: Operation::Delay,
+                input: json!({"durationMs": 1}).as_object().unwrap().clone(),
+                ..NodeDefinition::default()
+            },
+            NodeDefinition {
+                id: "mapping".into(),
+                operation: Operation::Mapping,
+                ..NodeDefinition::default()
+            },
+        ],
+    );
+    document.functions.push(WorkflowFunction {
+        name: "app.is_allowed".into(),
+        version: "1".into(),
+        args: 0,
+        args_schema: None,
+        result_schema: None,
+    });
+    document.edges = vec![Edge {
+        from: Endpoint::node("delay"),
+        to: Endpoint::node("mapping"),
+        on: None,
+        when: json!({"$call": {"fn": "app.is_allowed", "args": []}})
+            .as_object()
+            .cloned(),
+        error: None,
+    }];
+    let context = NodeContext::new();
+    let view = engine
+        .start_view_with_options(
+            &context,
+            document,
+            JsonMap::new(),
+            JsonMap::new(),
+            StartOptions::default(),
+        )
+        .await
+        .expect("start view");
+    let initial = queue.receive(&context).await.expect("delay job");
+    engine
+        .handle_run(&context, initial.job)
+        .await
+        .expect("delay suspension");
+    let wake = queue
+        .receive_batch_wait(&context, 1, Duration::from_secs(5))
+        .await
+        .expect("timer wake")
+        .remove(0);
+
+    // Act
+    engine
+        .handle_wake(
+            &context,
+            wake.job,
+            WakeReason::Timer,
+            WakePayload::default(),
+        )
+        .await
+        .expect("wake");
+
+    // Assert
+    let result = engine
+        .load(&context, &view.execution)
+        .await
+        .expect("load result")
+        .expect("result view");
+    let batches = function_port
+        .batches
+        .lock()
+        .unwrap_or_else(SyncPoisonError::into_inner)
+        .len();
+    assert_eq!(batches, 1);
+    assert_eq!(result.nodes["delay"].status, NodeStatus::Succeeded);
+    assert_eq!(result.nodes["mapping"].status, NodeStatus::Running);
+}
+
+#[tokio::test]
 async fn a_paused_wake_is_released_and_recorded_as_a_requested_wake() {
     let queue = VolatileJobQueue::new(16);
     let store = VolatileExecutionStore::new(Some(queue.clone()));
@@ -4865,7 +4970,9 @@ async fn a_paused_wake_is_released_and_recorded_as_a_requested_wake() {
         .expect("load paused result")
         .expect("paused result");
     assert!(
-        StateKeys::subscriptions(paused_result.state.get(STATE_SUBSCRIPTIONS))
+        paused_result
+            .state
+            .subscriptions()
             .active_for("delay")
             .and_then(|subscription| subscription.requested_wake.as_ref())
             .is_some()

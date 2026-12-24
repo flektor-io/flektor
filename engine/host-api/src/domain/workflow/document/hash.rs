@@ -158,8 +158,8 @@ mod tests {
     use proptest::test_runner::Config as ProptestConfig;
     use serde_json::{json, to_string};
 
-    fn document(name: &str, input: Value) -> WorkflowDocument {
-        WorkflowDocument::from_test_value(json!({
+    fn document(name: &str, input: &Value) -> WorkflowDocument {
+        WorkflowDocument::from_test_value(&json!({
             "workflow": {"id": "reuse", "name": name, "event_schema": {"type": "object"}, "entry": ["Work"]},
             "nodes": [{
                 "id": "Work",
@@ -200,8 +200,8 @@ mod tests {
     #[test]
     fn the_semantic_fingerprint_ignores_names_and_derived_readiness_ids() {
         // Arrange
-        let first = document("first", json!({"a": 1}));
-        let second = document("second", json!({"a": 1}));
+        let first = document("first", &json!({"a": 1}));
+        let second = document("second", &json!({"a": 1}));
 
         // Act
         let left = DocumentHash::semantic_fingerprint(&first).expect("fingerprint");
@@ -214,8 +214,8 @@ mod tests {
     #[test]
     fn the_semantic_fingerprint_ignores_the_descriptive_title() {
         // Arrange
-        let before = document("Invoice collection", json!({"values": {"ok": true}}));
-        let after = document("Invoice collection (v2)", json!({"values": {"ok": true}}));
+        let before = document("Invoice collection", &json!({"values": {"ok": true}}));
+        let after = document("Invoice collection (v2)", &json!({"values": {"ok": true}}));
 
         // Act
 
@@ -235,10 +235,10 @@ mod tests {
 
     #[test]
     fn empty_workflow_policies_keep_legacy_definition_hashes() {
-        let legacy = document("stable", json!({"value": 1}));
+        let legacy = document("stable", &json!({"value": 1}));
         let mut explicit_empty = serde_json::to_value(&legacy).expect("legacy document serializes");
         explicit_empty["workflow"]["policies"] = json!({});
-        let explicit_empty = WorkflowDocument::from_test_value(explicit_empty);
+        let explicit_empty = WorkflowDocument::from_test_value(&explicit_empty);
 
         assert_eq!(
             DocumentHash::definition_hash(&legacy).expect("legacy hash"),
@@ -254,8 +254,8 @@ mod tests {
     #[test]
     fn the_semantic_fingerprint_changes_with_an_executable_field() {
         // Arrange
-        let before = document("Cobro", json!({"values": {"ok": true}}));
-        let after = document("Cobro", json!({"values": {"ok": false}}));
+        let before = document("Cobro", &json!({"values": {"ok": true}}));
+        let after = document("Cobro", &json!({"values": {"ok": false}}));
 
         // Act
         let before_fingerprint = DocumentHash::semantic_fingerprint(&before).expect("fingerprint");
@@ -268,8 +268,8 @@ mod tests {
     #[test]
     fn the_node_fingerprint_separates_input_from_identity() {
         // Arrange
-        let before = document("Cobro", json!({"values": {"ok": true}}));
-        let after = document("Cobro", json!({"values": {"ok": false}}));
+        let before = document("Cobro", &json!({"values": {"ok": true}}));
+        let after = document("Cobro", &json!({"values": {"ok": false}}));
 
         let first = DocumentHash::node_fingerprint(&before.nodes[0]).unwrap();
 

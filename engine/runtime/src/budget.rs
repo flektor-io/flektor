@@ -35,14 +35,6 @@ impl DecisionBudget {
             Duration::zero()
         }
     }
-
-    pub fn remaining_ms(&self, now: DateTime<Utc>) -> i64 {
-        self.remaining(now).num_milliseconds().max(0)
-    }
-
-    pub fn is_exhausted(&self, now: DateTime<Utc>) -> bool {
-        self.remaining(now).is_zero()
-    }
 }
 
 #[cfg(test)]
@@ -63,29 +55,25 @@ mod tests {
     #[test]
     fn remaining_subtracts_the_reserve() {
         let budget = budget(180, 10);
-        assert_eq!(budget.remaining_ms(base()), 170);
+        assert_eq!(budget.remaining(base()), Duration::milliseconds(170));
     }
 
     #[test]
     fn a_reserve_equal_to_the_window_exhausts_the_budget() {
         let budget = budget(10, 10);
-        assert_eq!(budget.remaining_ms(base()), 0);
-        assert!(budget.is_exhausted(base()));
+        assert_eq!(budget.remaining(base()), Duration::milliseconds(0));
     }
 
     #[test]
     fn remaining_saturates_at_zero_instead_of_going_negative() {
         let budget = budget(-5_000, 10);
-        assert_eq!(budget.remaining(base()), Duration::zero());
-        assert_eq!(budget.remaining_ms(base()), 0);
-        assert!(budget.is_exhausted(base()));
+        assert_eq!(budget.remaining(base()), Duration::milliseconds(0));
     }
 
     #[test]
-    fn a_budget_with_room_is_not_exhausted() {
+    fn a_budget_with_room_keeps_the_rest() {
         let budget = budget(800, 10);
-        assert_eq!(budget.remaining_ms(base()), 790);
-        assert!(!budget.is_exhausted(base()));
+        assert_eq!(budget.remaining(base()), Duration::milliseconds(790));
     }
 
     #[test]
@@ -103,7 +91,7 @@ mod tests {
         };
         let budget = DecisionBudget::from_execution(&execution).expect("budget");
         assert_eq!(budget.reserve_ms, 25);
-        assert_eq!(budget.remaining_ms(base()), 155);
+        assert_eq!(budget.remaining(base()), Duration::milliseconds(155));
     }
 
     #[test]
@@ -114,6 +102,6 @@ mod tests {
         };
         let budget = DecisionBudget::from_execution(&execution).expect("budget");
         assert_eq!(budget.reserve_ms, 0);
-        assert_eq!(budget.remaining_ms(base()), 180);
+        assert_eq!(budget.remaining(base()), Duration::milliseconds(180));
     }
 }

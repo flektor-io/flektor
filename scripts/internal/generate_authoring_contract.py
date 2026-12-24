@@ -9,7 +9,7 @@ SCHEMA_PATH = ROOT / "contracts/1.0.0/schemas/authoring.schema.json"
 SEMANTIC_PATH = ROOT / "sdk/rust/src/authoring_semantic.rs"
 MANIFEST_PATH = ROOT / "sdk/metadata/generated/generated-manifest.json"
 
-STR_ARRAY_ITEM = re.compile(r'"((?:\\.|[^"])*)"')
+STR_ARRAY_ITEM = re.compile(r'"((?:\\.|[^"\\])*)"')
 
 
 def snake_case(value: str) -> str:

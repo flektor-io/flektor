@@ -15,10 +15,8 @@ use crate::provider_sql::definition::{
     BATCH_CAPABILITY, BATCH_KIND, EXECUTE_CAPABILITY, EXECUTE_KIND, KIND, OWNER, QUERY_CAPABILITY,
     descriptor, manifest, validator,
 };
-#[cfg(all(feature = "sql-mysql", not(feature = "sql-postgres")))]
-use crate::provider_sql::mysql::SqlMysqlSettings;
-#[cfg(feature = "sql-postgres")]
-use crate::provider_sql::postgres::SqlPostgresSettings;
+#[cfg(any(feature = "sql-postgres", feature = "sql-mysql"))]
+use crate::provider_sql::engine::SqlSettings;
 
 pub use pool::{Database, SqlPoolManager, SqlPoolPermit};
 
@@ -221,10 +219,7 @@ impl SqlProvider {
 
     #[cfg(any(feature = "sql-postgres", feature = "sql-mysql"))]
     pub fn configured_package(settings: Value) -> Result<StaticConnectorPackage, OperatorError> {
-        #[cfg(feature = "sql-postgres")]
-        SqlPostgresSettings::from_value(settings)?;
-        #[cfg(all(feature = "sql-mysql", not(feature = "sql-postgres")))]
-        SqlMysqlSettings::from_value(settings)?;
+        SqlSettings::from_value(settings)?;
         Ok(package())
     }
 }

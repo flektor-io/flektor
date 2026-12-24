@@ -26,6 +26,7 @@ pub(crate) use extended::{
 pub(crate) use plan_state::{
     OperatorPlanState, compile_plan_state, evaluate_in_literal, evaluate_regex_with_state,
 };
+use tier1::RawOperatorInput;
 
 /// Evaluates the built-in workflow expression operators.
 pub struct OperatorEvaluator;
@@ -244,21 +245,23 @@ impl OperatorEvaluator {
         let value = match id {
             OperatorId::Join => OperatorEvaluator::evaluate_join_resolved(raw, budget)?,
             OperatorId::Split | OperatorId::Substring | OperatorId::SubstringBytes => {
-                tier1::evaluate_text_object(id, raw, budget)?
+                tier1::evaluate_text_object(RawOperatorInput::new(id, raw, budget))?
             }
             OperatorId::Take | OperatorId::Drop | OperatorId::Flatten => {
-                tier1::evaluate_collection_object(id, raw, budget)?
+                tier1::evaluate_collection_object(RawOperatorInput::new(id, raw, budget))?
             }
-            OperatorId::Get | OperatorId::Has => tier1::evaluate_path_object(id, raw, budget)?,
+            OperatorId::Get | OperatorId::Has => {
+                tier1::evaluate_path_object(RawOperatorInput::new(id, raw, budget))?
+            }
             OperatorId::ConcatArrays => tier1::evaluate_concat_arrays(raw, budget)?,
             OperatorId::Base64Decode | OperatorId::Base64Encode => {
-                tier1::evaluate_encoding_object(id, raw, budget)?
+                tier1::evaluate_encoding_object(RawOperatorInput::new(id, raw, budget))?
             }
             OperatorId::Hmac | OperatorId::HashBucket | OperatorId::WeightedPick => {
-                tier1::evaluate_hash_object(id, raw, budget)?
+                tier1::evaluate_hash_object(RawOperatorInput::new(id, raw, budget))?
             }
             OperatorId::RegexMatch | OperatorId::RegexTest => {
-                tier1::evaluate_regex(id, raw, budget)?
+                tier1::evaluate_regex(RawOperatorInput::new(id, raw, budget))?
             }
             OperatorId::Uuid => OperatorEvaluator::evaluate_uuid(environment, budget)?,
             OperatorId::Count
@@ -1522,9 +1525,9 @@ mod tests {
         }
     }
 
-    fn run(operator: &str, raw: Value) -> Result<Value, ExprError> {
+    fn run(operator: &str, raw: &Value) -> Result<Value, ExprError> {
         let environment = env();
-        OperatorEvaluator::evaluate_operator(operator, &raw, &environment.as_env())
+        OperatorEvaluator::evaluate_operator(operator, raw, &environment.as_env())
     }
 
     #[test]
@@ -1581,7 +1584,7 @@ mod tests {
         let raw = json!([{"a": 1}, 2]);
 
         // Act
-        let result = run("$merge", raw);
+        let result = run("$merge", &raw);
 
         // Assert
         assert!(result.is_err());
@@ -1594,8 +1597,8 @@ mod tests {
         let missing_predicate = json!({"from": [1, 2]});
 
         // Act
-        let no_from = run("$filter", missing_from);
-        let no_where = run("$filter", missing_predicate);
+        let no_from = run("$filter", &missing_from);
+        let no_where = run("$filter", &missing_predicate);
 
         // Assert
         assert!(no_from.is_err());
@@ -1608,7 +1611,7 @@ mod tests {
         let raw = json!({"formula": "1 +"});
 
         // Act
-        let result = run("$math", raw);
+        let result = run("$math", &raw);
 
         // Assert
         assert!(result.is_err());
@@ -1622,9 +1625,9 @@ mod tests {
         let key_not_string = json!({"from": {"a": 1}, "keys": [7]});
 
         // Act
-        let no_from = run("$pick", missing_from);
-        let bad_keys = run("$pick", keys_not_array);
-        let bad_key = run("$pick", key_not_string);
+        let no_from = run("$pick", &missing_from);
+        let bad_keys = run("$pick", &keys_not_array);
+        let bad_key = run("$pick", &key_not_string);
 
         // Assert
         assert!(no_from.is_err());
@@ -1651,7 +1654,7 @@ mod tests {
         let raw = json!(5);
 
         // Act
-        let result = run("$eq", raw);
+        let result = run("$eq", &raw);
 
         // Assert
         assert!(result.is_err());
@@ -1680,7 +1683,7 @@ mod tests {
         let raw = json!({"from": null, "keys": ["a"]});
 
         // Act
-        let result = run("$pick", raw);
+        let result = run("$pick", &raw);
 
         // Assert
         assert_eq!(result.expect("picks"), Value::Null);
@@ -1695,7 +1698,7 @@ mod tests {
         OperatorEvaluator::insert_projected_path(&mut projected, "a.b", json!(1)).expect("inserts");
 
         // Act
-        let scalar_branch = run("$sha256", nested_under_scalar);
+        let scalar_branch = run("$sha256", &nested_under_scalar);
         let leaf_conflict = OperatorEvaluator::insert_projected_path(&mut projected, "a", json!(1));
 
         // Assert
@@ -1709,7 +1712,7 @@ mod tests {
         let raw = json!({"from": items, "where": true});
 
         // Act
-        let result = run("$filter", raw);
+        let result = run("$filter", &raw);
 
         // Assert
         assert!(matches!(
@@ -1728,7 +1731,7 @@ mod tests {
         let raw = json!([1, 2]);
 
         // Act
-        let result = run("$map", raw);
+        let result = run("$map", &raw);
 
         // Assert
         assert!(result.is_err());
@@ -1741,8 +1744,8 @@ mod tests {
         let missing_from = json!({"where": true});
 
         // Act
-        let shape_result = run("$filter", not_an_array);
-        let from_result = run("$filter", missing_from);
+        let shape_result = run("$filter", &not_an_array);
+        let from_result = run("$filter", &missing_from);
 
         // Assert
         assert!(shape_result.is_err());
@@ -1758,10 +1761,10 @@ mod tests {
         let not_found = json!({"from": [1], "where": {"$eq": ["@item", 9]}});
 
         // Act
-        let filter = run("$filter", filtered).expect("evaluates");
-        let map = run("$map", mapped).expect("evaluates");
-        let find = run("$find", found).expect("evaluates");
-        let missing = run("$find", not_found).expect("evaluates");
+        let filter = run("$filter", &filtered).expect("evaluates");
+        let map = run("$map", &mapped).expect("evaluates");
+        let find = run("$find", &found).expect("evaluates");
+        let missing = run("$find", &not_found).expect("evaluates");
 
         // Assert
         assert_eq!(filter, json!([2, 3]));
@@ -1777,8 +1780,8 @@ mod tests {
         let not_an_object = json!({"from": 1, "keys": ["a"]});
 
         // Act
-        let keys_result = run("$pick", missing_keys);
-        let shape_result = run("$pick", not_an_object);
+        let keys_result = run("$pick", &missing_keys);
+        let shape_result = run("$pick", &not_an_object);
 
         // Assert
         assert!(keys_result.is_err());
@@ -1792,8 +1795,8 @@ mod tests {
         let invalid_items = json!({"items": [1], "separator": ","});
 
         // Act
-        let joined = run("$join", items).expect("join");
-        let invalid = run("$join", invalid_items);
+        let joined = run("$join", &items).expect("join");
+        let invalid = run("$join", &invalid_items);
 
         // Assert
         assert_eq!(joined, json!("a,b"));
@@ -1810,13 +1813,13 @@ mod tests {
         });
 
         // Act
-        let parsed = run("$dateParse", parse_input).expect("date parse");
+        let parsed = run("$dateParse", &parse_input).expect("date parse");
         let formatted = run(
             "$dateFormat",
-            json!({"value": &parsed, "format": "YYYYMMDD"}),
+            &json!({"value": &parsed, "format": "YYYYMMDD"}),
         )
         .expect("date format");
-        let order = run("$dateCompare", compare_input).expect("date compare");
+        let order = run("$dateCompare", &compare_input).expect("date compare");
 
         // Assert
         assert_eq!(parsed, json!({"__flektor_date": "2024-02-29"}));
@@ -1831,8 +1834,8 @@ mod tests {
         let overflowing_date = json!({"value": {"__flektor_date": "+999999-12-31"}, "days": 1});
 
         // Act
-        let parse_result = run("$dateParse", invalid_date);
-        let add_result = run("$dateAddDays", overflowing_date);
+        let parse_result = run("$dateParse", &invalid_date);
+        let add_result = run("$dateAddDays", &overflowing_date);
 
         // Assert
         assert!(parse_result.is_err());
@@ -1856,7 +1859,7 @@ mod tests {
         // Act
         let results: Vec<Result<Value, ExprError>> = cases
             .iter()
-            .map(|(operator, raw)| run(operator, raw.clone()))
+            .map(|(operator, raw)| run(operator, raw))
             .collect();
 
         // Assert
@@ -1869,7 +1872,7 @@ mod tests {
         let raw = json!({"formula": "a + b", "vars": {"a": 1, "b": 2}});
 
         // Act
-        let result = run("$math", raw).expect("evaluates");
+        let result = run("$math", &raw).expect("evaluates");
 
         // Assert
         assert_eq!(result.as_f64(), Some(3.0));
@@ -1881,7 +1884,7 @@ mod tests {
         let raw = json!(1);
 
         // Act
-        let result = run("$math", raw);
+        let result = run("$math", &raw);
 
         // Assert
         assert!(result.is_err());
@@ -1895,9 +1898,9 @@ mod tests {
         let same = json!([{"source": {"a": 1, "b": 99}, "paths": ["a"]}]);
 
         // Act
-        let digest = run("$sha256", raw).expect("evaluates");
-        let different = run("$sha256", other).expect("evaluates");
-        let unchanged = run("$sha256", same).expect("evaluates");
+        let digest = run("$sha256", &raw).expect("evaluates");
+        let different = run("$sha256", &other).expect("evaluates");
+        let unchanged = run("$sha256", &same).expect("evaluates");
 
         // Assert
         assert_ne!(digest, different);
@@ -1917,14 +1920,14 @@ mod tests {
 
         // Act
         let results = [
-            run("$sha256", invalid),
-            run("$sha256", empty),
-            run("$sha256", mixed_wildcard),
-            run("$sha256", not_an_array),
-            run("$sha256", non_string),
-            run("$sha256", without_source),
+            run("$sha256", &invalid),
+            run("$sha256", &empty),
+            run("$sha256", &mixed_wildcard),
+            run("$sha256", &not_an_array),
+            run("$sha256", &non_string),
+            run("$sha256", &without_source),
         ];
-        let hashed_all = run("$sha256", wildcard).expect("evaluates");
+        let hashed_all = run("$sha256", &wildcard).expect("evaluates");
 
         // Assert
         assert!(results.iter().all(Result::is_err));
@@ -1937,7 +1940,7 @@ mod tests {
         let raw = json!({"from": {"a": 1, "b": 2}, "keys": ["a"]});
 
         // Act
-        let picked = run("$pick", raw).expect("evaluates");
+        let picked = run("$pick", &raw).expect("evaluates");
 
         // Assert
         assert_eq!(picked, json!({"a": 1}));
@@ -1957,7 +1960,7 @@ mod tests {
         // Act
         let results: Vec<Result<Value, ExprError>> = cases
             .iter()
-            .map(|(operator, raw)| run(operator, raw.clone()))
+            .map(|(operator, raw)| run(operator, raw))
             .collect();
 
         // Assert
@@ -1971,8 +1974,8 @@ mod tests {
         let falsy = json!([false, "yes", "no"]);
 
         // Act
-        let taken = run("$if", truthy).expect("evaluates");
-        let skipped = run("$if", falsy).expect("evaluates");
+        let taken = run("$if", &truthy).expect("evaluates");
+        let skipped = run("$if", &falsy).expect("evaluates");
 
         // Assert
         assert_eq!(taken, json!("yes"));
@@ -1986,8 +1989,8 @@ mod tests {
         let all_null = json!([null, null]);
 
         // Act
-        let found = run("$coalesce", with_value).expect("evaluates");
-        let fallback = run("$coalesce", all_null).expect("evaluates");
+        let found = run("$coalesce", &with_value).expect("evaluates");
+        let fallback = run("$coalesce", &all_null).expect("evaluates");
 
         // Assert
         assert_eq!(found, json!(3));
@@ -2007,9 +2010,9 @@ mod tests {
         // Act
         let results: Vec<Value> = cases
             .iter()
-            .map(|(operator, raw, _)| run(operator, raw.clone()).expect("evaluates"))
+            .map(|(operator, raw, _)| run(operator, raw).expect("evaluates"))
             .collect();
-        let wrong_arity = run("$toNumber", json!([1, 2]));
+        let wrong_arity = run("$toNumber", &json!([1, 2]));
 
         // Assert
         for ((_, _, expected), actual) in cases.iter().zip(results) {
@@ -2028,11 +2031,11 @@ mod tests {
         let contains = json!(["abc", "b"]);
 
         // Act
-        let uppercased = run("$upper", upper).expect("evaluates");
-        let lowercased = run("$lower", lower).expect("evaluates");
-        let replaced = run("$replace", replace).expect("evaluates");
-        let joined = run("$concat", concat).expect("evaluates");
-        let found = run("$contains", contains).expect("evaluates");
+        let uppercased = run("$upper", &upper).expect("evaluates");
+        let lowercased = run("$lower", &lower).expect("evaluates");
+        let replaced = run("$replace", &replace).expect("evaluates");
+        let joined = run("$concat", &concat).expect("evaluates");
+        let found = run("$contains", &contains).expect("evaluates");
 
         // Assert
         assert_eq!(uppercased, json!("ABC"));
@@ -2050,9 +2053,9 @@ mod tests {
         let negated = json!([false]);
 
         // Act
-        let all = run("$all", all_true).expect("evaluates");
-        let any = run("$any", any_false).expect("evaluates");
-        let not = run("$not", negated).expect("evaluates");
+        let all = run("$all", &all_true).expect("evaluates");
+        let any = run("$any", &any_false).expect("evaluates");
+        let not = run("$not", &negated).expect("evaluates");
 
         // Assert
         assert_eq!(all, json!(true));
@@ -2075,7 +2078,7 @@ mod tests {
         // Act
         let results: Vec<Value> = cases
             .iter()
-            .map(|(operator, raw, _)| run(operator, raw.clone()).expect("evaluates"))
+            .map(|(operator, raw, _)| run(operator, raw).expect("evaluates"))
             .collect();
 
         // Assert
@@ -2092,21 +2095,21 @@ mod tests {
         let below_max = json!(i64::MAX - 1);
 
         assert_eq!(
-            run("$eq", json!([lower, upper])).expect("compares"),
+            run("$eq", &json!([lower, upper])).expect("compares"),
             json!(false)
         );
         assert_eq!(
-            run("$lt", json!([lower, upper])).expect("orders"),
+            run("$lt", &json!([lower, upper])).expect("orders"),
             json!(true)
         );
         assert_eq!(
-            run("$gt", json!([max, below_max])).expect("orders"),
+            run("$gt", &json!([max, below_max])).expect("orders"),
             json!(true)
         );
         assert_eq!(
             run(
                 "$eq",
-                json!([{"nested": i64::MAX}, {"nested": i64::MAX - 1}])
+                &json!([{"nested": i64::MAX}, {"nested": i64::MAX - 1}])
             )
             .expect("compares nested values"),
             json!(false)
@@ -2119,7 +2122,7 @@ mod tests {
         let raw = json!([1]);
 
         // Act
-        let result = run("$nope", raw);
+        let result = run("$nope", &raw);
 
         // Assert
         assert_redacted_message(
@@ -2134,7 +2137,7 @@ mod tests {
         let raw = json!([{"a": 1}, {"a": 2, "b": 3}]);
 
         // Act
-        let merged = run("$merge", raw).expect("evaluates");
+        let merged = run("$merge", &raw).expect("evaluates");
 
         // Assert
         assert_eq!(merged, json!({"a": 2, "b": 3}));
@@ -2146,7 +2149,7 @@ mod tests {
         let raw = json!(["abc"]);
 
         // Act
-        let digest = run("$sha256", raw).expect("evaluates");
+        let digest = run("$sha256", &raw).expect("evaluates");
 
         // Assert
         assert!(digest.as_str().is_some_and(|text| text.len() >= 64));

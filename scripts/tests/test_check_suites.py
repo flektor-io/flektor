@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -111,7 +112,8 @@ class CheckSuiteTests(unittest.TestCase):
         self.assertIn("-Z direct-minimal-versions", source)
         self.assertNotIn("--lockfile-path", source)
         self.assertIn('trap cleanup EXIT HUP INT TERM', source)
-        self.assertIn('cp -p "$original_lock_backup" "$repository_root/Cargo.lock"', source)
+        self.assertIn('--stage "$minimal_versions_root"', source)
+        self.assertNotIn('--manifest-path "$repository_root', source)
 
     def test_contract_suite_materializes_every_wasm_profile_before_package_builds(self) -> None:
         source = (ROOT / "scripts/internal/check_contracts.sh").read_text(encoding="utf-8")
@@ -133,6 +135,14 @@ class CheckSuiteTests(unittest.TestCase):
 
         self.assertLess(native_host_build, skip_rebuild)
         self.assertLess(skip_rebuild, package_checks)
+
+    def test_every_script_test_module_runs_in_a_suite(self) -> None:
+        entry_points = (ROOT / "scripts/check.sh", ROOT / "scripts/internal/check_contracts.sh")
+        source = "\n".join(path.read_text(encoding="utf-8") for path in entry_points)
+        registered = set(re.findall(r"\btest_\w+", source))
+        modules = {path.stem for path in (ROOT / "scripts/tests").glob("test_*.py")}
+
+        self.assertEqual(modules - registered, set())
 
 
 if __name__ == "__main__":

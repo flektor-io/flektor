@@ -213,6 +213,25 @@ test('shared worker protocol fixture decodes every lifecycle frame', async () =>
   });
 });
 
+test('worker credential renewal encodes protobuf uint64 values as bigint', () => {
+  expect(
+    workerFrameWire({
+      credentialRenewal: {
+        nextNotAfterUnixMs: 1_900_000_000_000n,
+        renewAfterMs: 1_234,
+      },
+    }),
+  ).toEqual({
+    payload: {
+      case: 'credentialRenewal',
+      value: {
+        nextNotAfterUnixMs: 1_900_000_000_000n,
+        renewAfterMs: 1_234n,
+      },
+    },
+  });
+});
+
 test('protocol worker completes, rejects stale streams, and reconnects', async () => {
   // Arrange
   const controller = new AbortController();

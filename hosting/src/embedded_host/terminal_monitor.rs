@@ -27,7 +27,7 @@ use crate::contracts::telemetry::Metrics;
 use crate::domain::context::NodeContext;
 use crate::domain::error::{CoreError, ErrorCode, ErrorPhase, FlektorError};
 use crate::domain::state::{ExecutionTrace, ExecutionView};
-use crate::domain::utils::CanonicalJson;
+use crate::domain::utils::{CanonicalJson, JsonMap};
 use crate::engine_core::host::product::terminal_output;
 use crate::engine_core::internal::{
     ControlScope, ExecutionRef as CoreExecutionRef, FlektorRuntime,
@@ -37,6 +37,8 @@ use crate::protocol_impl::embedded_host::result_reservations::ResultReservations
 use crate::protocol_impl::embedded_host::start_admission::StatelessStartLease;
 use crate::protocol_impl::embedded_host::terminal_cleanup::TerminalCleanup;
 use crate::protocol_impl::embedded_host::terminal_retention::{RetentionLease, TerminalRetention};
+use crate::protocol_impl::embedded_host::terminal_wakeups::TerminalWaiter;
+use crate::protocol_impl::embedded_host::workflow_results::WorkflowResults;
 use crate::protocol_impl::embedded_host::{
     ResultSessionKey, TERMINAL_PURGE_RETRY_INITIAL, TERMINAL_RESULT_POLL_INTERVAL,
     durable_error_envelope, log_terminal_cleanup_failure, result_session_key, span_export_enabled,
@@ -50,7 +52,10 @@ const TERMINAL_SIGNAL_FALLBACK_INTERVAL: Duration = Duration::from_secs(1);
 pub(super) struct TerminalResultMonitor {
     pub(super) runtime: Arc<RwLock<FlektorRuntime>>,
     pub(super) reservations: Arc<ResultReservations>,
+    pub(super) workflow_results: Arc<WorkflowResults>,
     pub(super) terminal_signal: Option<watch::Receiver<bool>>,
+    /// Set when the store shares executions with other processes and sends hints.
+    pub(super) terminal_waiter: Option<TerminalWaiter>,
     pub(super) receipts: Arc<Mutex<BTreeMap<ControlReceiptIdentity, ControlReceiptRecord>>>,
     pub(super) pending_purges: Arc<Mutex<BTreeSet<ResultSessionKey>>>,
     pub(super) failed_purges: Arc<Mutex<BTreeSet<ResultSessionKey>>>,
@@ -101,15 +106,21 @@ impl TerminalResultMonitor {
                         span_export_enabled(&runtime)
                     };
                     let trace = trace_for_view(&view, include_trace_id);
-                    let mut response = Self::terminal_response_with_trace(&view, &trace);
-                    if let Some(audit) = {
+                    let audit = {
                         let runtime = self.runtime.read().await;
                         runtime
                             .host()
                             .ports()
                             .connector::<ExecutionAuditConnectorKey>()
                             .ok()
-                    } {
+                    };
+                    let (mut response, output_digest) = if audit.is_some() {
+                        Self::terminal_response_with_trace_and_digest(&view, &trace)
+                    } else {
+                        (Self::terminal_response_with_trace(&view, &trace), None)
+                    };
+                    let mut audit_failed = false;
+                    if let Some(audit) = audit {
                         let mut context = NodeContext::new().with_execution(
                             &view.execution,
                             "execution-audit-complete",
@@ -135,9 +146,10 @@ impl TerminalResultMonitor {
                             started_at: view.started_at,
                             finished_at: view.finished_at.unwrap_or_else(chrono::Utc::now),
                             trace: serde_json::to_value(&trace).unwrap_or(Value::Null),
-                            output_digest: execution_output_digest(&view),
+                            output_digest,
                         };
                         if audit.complete(&context, record).await.is_err() {
+                            audit_failed = true;
                             response = execution_audit_failed_response(response, &view);
                         }
                     }
@@ -145,6 +157,7 @@ impl TerminalResultMonitor {
                         self.pending_purges.lock().await.insert(key.clone());
                     }
                     self.reservations.complete(&key, response);
+                    self.workflow_results.finish(&key, audit_failed);
                     if self.purge_terminal_record {
                         self.cleanup(&key).await;
                     } else if let (Some(retention), Some((lease, evicted))) =
@@ -158,7 +171,15 @@ impl TerminalResultMonitor {
                 Ok(_) => {
                     load_failures = 0;
                     retry_delay = self.retry_initial;
-                    if let Some(signal) = terminal_signal.as_mut() {
+                    if let Some(waiter) = &self.terminal_waiter {
+                        tokio::select! {
+                            () = self.cancellation.cancelled() => return,
+                            () = waiter.wait(
+                                TERMINAL_RESULT_POLL_INTERVAL,
+                                TERMINAL_SIGNAL_FALLBACK_INTERVAL,
+                            ) => {}
+                        }
+                    } else if let Some(signal) = terminal_signal.as_mut() {
                         let changed = tokio::select! {
                             () = self.cancellation.cancelled() => return,
                             changed = signal.changed() => Some(changed),
@@ -179,6 +200,7 @@ impl TerminalResultMonitor {
                         self.pending_purges.lock().await.insert(key.clone());
                         self.failed_purges.lock().await.insert(key.clone());
                         self.reservations.discard(&key);
+                        self.workflow_results.abandon(&key);
                         return;
                     }
                     if !self.pause(retry_delay).await {
@@ -187,6 +209,20 @@ impl TerminalResultMonitor {
                     retry_delay = retry_delay.saturating_mul(2).min(self.retry_max);
                 }
             }
+        }
+    }
+
+    /// Builds the response of a finished execution again, for a result that is taken after this
+    /// monitor ended. An execution whose audit record failed keeps its output withheld.
+    pub(super) fn deliverable_response(
+        view: &ExecutionView,
+        audit_failed: bool,
+    ) -> pb::TakeExecutionResultResponse {
+        let response = Self::terminal_response_with_trace(view, &trace_for_view(view, false));
+        if audit_failed {
+            execution_audit_failed_response(response, view)
+        } else {
+            response
         }
     }
 
@@ -203,18 +239,39 @@ impl TerminalResultMonitor {
         view: &ExecutionView,
         trace: &ExecutionTrace,
     ) -> pb::TakeExecutionResultResponse {
+        Self::terminal_response_with_optional_digest(view, trace, false).0
+    }
+
+    fn terminal_response_with_trace_and_digest(
+        view: &ExecutionView,
+        trace: &ExecutionTrace,
+    ) -> (pb::TakeExecutionResultResponse, Option<String>) {
+        Self::terminal_response_with_optional_digest(view, trace, true)
+    }
+
+    fn terminal_response_with_optional_digest(
+        view: &ExecutionView,
+        trace: &ExecutionTrace,
+        include_digest: bool,
+    ) -> (pb::TakeExecutionResultResponse, Option<String>) {
         let status = view.status.as_str().to_owned();
         let trace_id = trace.trace_id.clone().unwrap_or_default();
         let trace_json = serde_json::to_string(trace).unwrap_or_else(|_| "{}".into());
+        let mut output_digest = None;
         let (result_json, error_message, error_envelope_json) =
             if status == "succeeded" || status == "completed" || status == "short_circuited" {
                 match terminal_output(view) {
-                    Ok(output) => (
-                        serde_json::to_vec(&Value::Object(output))
-                            .unwrap_or_else(|_| b"{}".to_vec()),
-                        String::new(),
-                        Vec::new(),
-                    ),
+                    Ok(output) => {
+                        if include_digest {
+                            output_digest = execution_output_digest_from_output(&output);
+                        }
+                        (
+                            serde_json::to_vec(&Value::Object(output))
+                                .unwrap_or_else(|_| b"{}".to_vec()),
+                            String::new(),
+                            Vec::new(),
+                        )
+                    }
                     Err(error) => {
                         let envelope = FlektorError::scoped(
                             "sdk",
@@ -231,20 +288,26 @@ impl TerminalResultMonitor {
                 }
             } else {
                 let envelope = durable_error_envelope(view, &status);
+                if include_digest {
+                    output_digest = execution_output_digest(view);
+                }
                 (
                     Vec::new(),
                     envelope.message.clone(),
                     serde_json::to_vec(&envelope).unwrap_or_default(),
                 )
             };
-        pb::TakeExecutionResultResponse {
-            status,
-            result_json,
-            error_message,
-            trace_json,
-            error_envelope_json,
-            trace_id,
-        }
+        (
+            pb::TakeExecutionResultResponse {
+                status,
+                result_json,
+                error_message,
+                trace_json,
+                error_envelope_json,
+                trace_id,
+            },
+            output_digest,
+        )
     }
 
     async fn cleanup(&self, key: &ResultSessionKey) {
@@ -358,7 +421,11 @@ impl TerminalResultMonitor {
 
 fn execution_output_digest(view: &ExecutionView) -> Option<String> {
     let output = terminal_output(view).ok()?;
-    let bytes = CanonicalJson::serialize(&output).ok()?;
+    execution_output_digest_from_output(&output)
+}
+
+fn execution_output_digest_from_output(output: &JsonMap) -> Option<String> {
+    let bytes = CanonicalJson::serialize(output).ok()?;
     Some(format!("sha256:{}", hex::encode(Sha256::digest(bytes))))
 }
 
@@ -394,12 +461,20 @@ fn execution_audit_failed_response(
 
 #[cfg(test)]
 mod tests {
+    use std::hint::black_box;
+    use std::time::Instant;
+
     use serde_json::json;
 
-    use super::{TerminalResultMonitor, execution_audit_failed_response};
-    use crate::domain::state::{
-        ExecutionView, FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot,
+    use super::{
+        TerminalResultMonitor, execution_audit_failed_response, execution_output_digest,
+        trace_for_view,
     };
+    use crate::domain::node::{NodeDefinition, Operation};
+    use crate::domain::state::{
+        ExecutionView, FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot, NodeState,
+    };
+    use crate::domain::workflow::{NodeStatus, WorkflowStatus};
     use crate::protocol_impl::flektor_control_v1 as pb;
 
     fn failed_view(trace_id: &str) -> ExecutionView {
@@ -478,6 +553,21 @@ mod tests {
     }
 
     #[test]
+    fn audited_terminal_response_reuses_output_without_changing_its_digest() {
+        let mut view = failed_view("");
+        view.status = WorkflowStatus::Succeeded;
+        let trace = trace_for_view(&view, false);
+
+        let (response, digest) =
+            TerminalResultMonitor::terminal_response_with_trace_and_digest(&view, &trace);
+        let expected = TerminalResultMonitor::terminal_response(&view, false);
+
+        assert_eq!(response.result_json, expected.result_json);
+        assert_eq!(response.error_envelope_json, expected.error_envelope_json);
+        assert_eq!(digest, execution_output_digest(&view));
+    }
+
+    #[test]
     fn failed_audit_completion_withholds_the_terminal_output() {
         let view = failed_view("");
         let response = pb::TakeExecutionResultResponse {
@@ -493,5 +583,96 @@ mod tests {
         assert_eq!(error["code"], "AUDIT_RECORD_FAILED");
         assert_eq!(error["details"]["executionId"], "execution-1");
         assert_eq!(error["details"]["effectsMayExist"], true);
+    }
+
+    /// A succeeded graph whose end node returns `rows` records.
+    fn succeeded_view(rows: usize) -> ExecutionView {
+        let mut view = failed_view("");
+        view.status = WorkflowStatus::Succeeded;
+        let mut definition = view.definition.as_ref().clone();
+        definition.nodes.push(NodeDefinition {
+            id: "done".into(),
+            operation: Operation::End,
+            ..NodeDefinition::default()
+        });
+        view.definition = definition.into();
+        let records = (0..rows)
+            .map(|index| json!({"id": index, "name": format!("customer-{index}"), "active": true}))
+            .collect::<Vec<_>>();
+        let output = json!({"kind": "data", "records": records});
+        view.nodes.insert(
+            "done".into(),
+            NodeState {
+                status: NodeStatus::Succeeded,
+                output: output.as_object().cloned().expect("end output").into(),
+                ..NodeState::default()
+            },
+        );
+        view
+    }
+
+    #[test]
+    fn audited_graph_output_keeps_its_response_and_digest() {
+        // Arrange
+        let view = succeeded_view(3);
+        let trace = trace_for_view(&view, false);
+
+        // Act
+        let (response, digest) =
+            TerminalResultMonitor::terminal_response_with_trace_and_digest(&view, &trace);
+
+        // Assert
+        let output: serde_json::Value =
+            serde_json::from_slice(&response.result_json).expect("terminal output");
+        assert_eq!(output["records"].as_array().map(Vec::len), Some(3));
+        assert!(digest.is_some());
+        assert_eq!(digest, execution_output_digest(&view));
+    }
+
+    /// Prints the time to build an audited response when the digest resolves the output again and
+    /// when it reuses the output. Run it in Release with `--ignored --nocapture`.
+    #[test]
+    #[ignore = "measurement"]
+    fn measure_audited_responses_with_and_without_a_second_resolution() {
+        for rows in [10usize, 1_000, 20_000] {
+            let view = succeeded_view(rows);
+            let trace = trace_for_view(&view, false);
+            let twice = || {
+                let started = Instant::now();
+                let response = TerminalResultMonitor::terminal_response_with_trace(&view, &trace);
+                let digest = execution_output_digest(&view);
+                let elapsed = started.elapsed();
+                black_box((response, digest));
+                elapsed
+            };
+            let once = || {
+                let started = Instant::now();
+                let result =
+                    TerminalResultMonitor::terminal_response_with_trace_and_digest(&view, &trace);
+                let elapsed = started.elapsed();
+                black_box(result);
+                elapsed
+            };
+            let (mut before, mut after) = (Vec::new(), Vec::new());
+            for round in 0..101 {
+                if round % 2 == 0 {
+                    before.push(twice());
+                    after.push(once());
+                } else {
+                    after.push(once());
+                    before.push(twice());
+                }
+            }
+            before.sort_unstable();
+            after.sort_unstable();
+            println!(
+                "rows={rows} bytes={} twice_us={:.1} once_us={:.1}",
+                TerminalResultMonitor::terminal_response(&view, false)
+                    .result_json
+                    .len(),
+                before[50].as_secs_f64() * 1e6,
+                after[50].as_secs_f64() * 1e6
+            );
+        }
     }
 }

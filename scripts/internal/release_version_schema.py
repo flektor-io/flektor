@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -105,13 +106,15 @@ class ReleaseManifest:
         if not path.is_file():
             raise ReleaseVersionError(f"release manifest is missing: {self.path}")
         contents = self._read_text(path)
+        if self.kind.startswith("cargo-"):
+            self._toml(contents, self.path)
         if self.kind == "cargo-package":
             try:
                 version = self._toml_section_version(contents, "package")
             except ReleaseVersionError:
                 _, _, section = self._section(contents, "package")
                 inherited = re.search(
-                    r"(?m)^[ \t]*version[ \t]*\.workspace[ \t]*=[ \t]*true[ \t]*$",
+                    r"(?m)^[ \t]*version[ \t]*\.workspace[ \t]*=[ \t]*true[ \t]*(?=\r?$)",
                     section,
                 )
                 if inherited is None:
@@ -137,10 +140,12 @@ class ReleaseManifest:
         raise ReleaseVersionError(f"{self.path}: unsupported manifest kind {self.kind!r}")
 
     def write(self, contents: str, version: str) -> str:
+        if self.kind.startswith("cargo-"):
+            self._toml(contents, self.path)
         if self.kind == "cargo-package":
             _, _, section = self._section(contents, "package")
             if re.search(
-                r"(?m)^[ \t]*version[ \t]*\.workspace[ \t]*=[ \t]*true[ \t]*$",
+                r"(?m)^[ \t]*version[ \t]*\.workspace[ \t]*=[ \t]*true[ \t]*(?=\r?$)",
                 section,
             ):
                 return contents
@@ -151,11 +156,33 @@ class ReleaseManifest:
             return self._replace_cargo_dependency_versions(contents, version)
         if self.kind == "npm":
             pattern = re.compile(
-                r'^([ \t]{2}"version"[ \t]*:[ \t]*")[^"]*("[ \t]*,?)$',
+                r'^([ \t]{2}"version"[ \t]*:[ \t]*")[^"]*("[ \t]*,?)(?=\r?$)',
                 re.MULTILINE,
             )
             return self._sub_one(pattern, contents, rf"\g<1>{version}\g<2>", self.path)
         raise ReleaseVersionError(f"{self.path}: unsupported manifest kind {self.kind!r}")
+
+    @staticmethod
+    def _toml(contents: str, source: str) -> dict:
+        try:
+            return tomllib.loads(contents)
+        except tomllib.TOMLDecodeError as error:
+            raise ReleaseVersionError(f"{source}: invalid TOML: {error}") from error
+
+    @classmethod
+    def package_version(cls, root: Path, relative: str, expected_name: str) -> str:
+        """Resolve a packaged owner's version, including workspace inheritance."""
+        package = cls._toml(cls._read_text(root / relative), relative).get("package", {})
+        if package.get("name") != expected_name:
+            raise ReleaseVersionError(f"{relative}: expected package {expected_name}")
+        value = package.get("version")
+        if isinstance(value, dict) and set(value) == {"workspace"} and value["workspace"] is True:
+            workspace = cls._toml(cls._read_text(root / "Cargo.toml"), "Cargo.toml")
+            value = workspace.get("workspace", {}).get("package", {}).get("version")
+        if not isinstance(value, str):
+            raise ReleaseVersionError(f"{relative}: missing or invalid package version")
+        VersionMapping.parts(value)
+        return value
 
     @staticmethod
     def _read_text(path: Path) -> str:
@@ -198,7 +225,7 @@ class ReleaseManifest:
     @staticmethod
     def _field_version(section: str, field: str, source: str) -> str:
         match = re.search(
-            rf'(?m)^[ \t]*{re.escape(field)}[ \t]*=[ \t]*"([^"]+)"[ \t]*$',
+            rf'(?m)^[ \t]*{re.escape(field)}[ \t]*=[ \t]*"([^"]+)"[ \t]*(?=\r?$)',
             section,
         )
         if match is None:
@@ -214,7 +241,7 @@ class ReleaseManifest:
     def _replace_section_version(cls, contents: str, section_name: str, version: str) -> str:
         start, end, section = cls._section(contents, section_name)
         updated = cls._sub_one(
-            re.compile(r'(?m)^([ \t]*version[ \t]*=[ \t]*")[^"]*("[ \t]*)$'),
+            re.compile(r'(?m)^([ \t]*version[ \t]*=[ \t]*")[^"]*("[ \t]*)(?=\r?$)'),
             section,
             rf"\g<1>{version}\g<2>",
             f"[{section_name}]",
@@ -265,7 +292,7 @@ class ReleaseManifest:
 
     @staticmethod
     def _sub_one(pattern: re.Pattern[str], contents: str, replacement: str, source: str) -> str:
-        updated, count = pattern.subn(replacement, contents, count=1)
+        updated, count = pattern.subn(replacement, contents)
         if count != 1:
             raise ReleaseVersionError(f"{source}: version selector did not match exactly once")
         return updated

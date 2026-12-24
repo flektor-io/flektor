@@ -246,7 +246,7 @@ mod tests {
         // Act
         let complete = RunOutcome::complete(values);
         let complete_with = RunOutcome::complete_with(output.clone(), None);
-        let suspended = RunOutcome::suspend(suspend.clone(), None);
+        let suspended = RunOutcome::suspend(suspend, None);
         let complete_ref = complete.as_complete();
         let suspend_ref = suspended.as_suspend();
         let owned = complete_with.into_complete();

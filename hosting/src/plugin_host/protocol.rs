@@ -585,7 +585,7 @@ mod tests {
         let exact_events = vec![event.clone(), event.clone()];
         let too_many_events = vec![event.clone(), event.clone(), event.clone()];
         let too_many_bytes = vec![
-            event.clone(),
+            event,
             ExecuteEvent {
                 complete: Some(vec![3]),
                 ..ExecuteEvent::default()

@@ -40,7 +40,10 @@ class SdkCiMatrixTests(unittest.TestCase):
         minimum = self.matrix.values["typescript"]["minimum"]
         self.assertEqual(minimum["node"], workspace["engines"]["node"].removeprefix(">="))
         self.assertEqual(minimum["node"], sdk["engines"]["node"].removeprefix(">="))
-        self.assertEqual(minimum["bun"], workspace["packageManager"].removeprefix("bun@"))
+        self.assertEqual(
+            self.matrix.values["typescript"]["current"]["bun"],
+            workspace["packageManager"].removeprefix("bun@"),
+        )
 
     def test_current_versions_are_numeric_and_explicit(self) -> None:
         versions = self.matrix.values["typescript"]["current"].values()
@@ -53,8 +56,14 @@ class SdkCiMatrixTests(unittest.TestCase):
         outputs = self.matrix.action_outputs(changed, selection)
         self.assertTrue(outputs["full_suite"])
         self.assertEqual(
-            tuple(smoke["sdk"] for smoke in outputs["consumer_smokes"]["include"]),
-            ("rust", "typescript"),
+            tuple((smoke["sdk"], smoke.get("node")) for smoke in outputs["consumer_smokes"]["include"]),
+            (
+                ("rust", None),
+                *(
+                    ("typescript", self.matrix.values["typescript"][version]["node"])
+                    for version in ("minimum", "current")
+                ),
+            ),
         )
         self.assertEqual(
             tuple(smoke["target"] for smoke in outputs["musl_smokes"]["include"]),

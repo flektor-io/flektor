@@ -47,10 +47,10 @@ pub(super) fn prepare_local_run(
     let mode = schema_mode(&context.execution.metadata);
     let event = if let Some(validator) = validated.input_validator() {
         let canonical = validator
-            .coerce_and_validate_with_mode(&serde_json::Value::Object(event.clone()), mode)
-            .map_err(invalid_input_error)?;
+            .coerce_and_validate_with_mode(&serde_json::Value::Object(event), mode)
+            .map_err(|error| invalid_input_error(&error))?;
         canonical.as_object().cloned().ok_or_else(|| {
-            invalid_input_error(SchemaViolation {
+            invalid_input_error(&SchemaViolation {
                 pointer: String::new(),
                 rule: "type",
                 detail: "workflow input must be an object".into(),
@@ -108,7 +108,7 @@ pub(super) fn schema_mode(metadata: &JsonMap) -> SchemaMode {
     }
 }
 
-pub(crate) fn invalid_input_error(violation: SchemaViolation) -> CoreError {
+pub(crate) fn invalid_input_error(violation: &SchemaViolation) -> CoreError {
     let mut error = StructuredError::new(
         "INVALID_INPUT",
         format!(

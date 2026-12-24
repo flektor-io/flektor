@@ -62,7 +62,7 @@ mod provider_impl {
             })
         }
 
-        fn control_error(error: OperatorError) -> SchemaValidationError {
+        fn control_error(error: &OperatorError) -> SchemaValidationError {
             match error.code.as_str() {
                 "FLEKTOR.OPERATOR.CANCELLED" => SchemaValidationError::Cancelled,
                 _ => SchemaValidationError::DeadlineExceeded,
@@ -130,7 +130,7 @@ mod provider_impl {
                 invocation
                     .services
                     .check_cancelled()
-                    .map_err(Self::control_error)
+                    .map_err(|error| Self::control_error(&error))
             };
             match source.validate(&request.value, &self.cache, &mut control)? {
                 ValidationOutcome::Valid => Ok(OperatorOutput {

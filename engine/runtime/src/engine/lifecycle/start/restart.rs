@@ -5,15 +5,16 @@ use crate::domain::context::{DefinitionHash, InvocationTarget, ProfileSelector};
 use crate::domain::state::{STATE_PROMISES, TimelineBoundary};
 use crate::domain::utils::Version;
 use crate::domain::workflow::{DocumentHash, LimitMode, SuspensionCause};
-use crate::engine::core::{append_node_starts, apply_node_statuses};
+use crate::engine::core::{RuntimeTimelineExt, RuntimeViewExt};
 use crate::engine::lifecycle::start::{
     apply_reuse_plan, derive_restart_as_new_seed, has_unconfirmed_effects, planner_seed,
 };
 use crate::engine::{
     Arc, BTreeSet, CoreError, DefinitionDigest, ENGINE_SEMANTICS_VERSION, Engine, EventKind,
     ExecutionBinding, ExecutionRef, ExecutionView, Idempotency, IdempotencyKey, InvocationOutcome,
-    LimitSet, NodeContext, NodeStatus, RequestFingerprint, STATE_CLAIMS, STATE_SUBSCRIPTIONS,
-    StartOptions, StateKeys, TimelineEntry, WorkflowDocument, WorkflowStatus,
+    LimitSet, NodeContext, NodeStatesExt, NodeStatus, RequestFingerprint, STATE_CLAIMS,
+    STATE_SUBSCRIPTIONS, StartOptions, StateMapExt, TimelineEntry, WorkflowDocument,
+    WorkflowStatus,
 };
 use crate::restart::{
     BoundaryFacts, JournalRange, JournalSequence, PrefixVerdict, PreviewInputs, PreviewToken,
@@ -56,7 +57,7 @@ impl Engine {
         current: &ExecutionView,
         node_id: &str,
     ) -> Result<(), CoreError> {
-        let statuses = StateKeys::status_map(&current.nodes);
+        let statuses = current.nodes.status_map();
         let valid = current.status == WorkflowStatus::Paused
             && statuses.get(node_id) == Some(&NodeStatus::Waiting)
             && current.pending_invocations.contains_key(node_id)
@@ -681,21 +682,23 @@ impl Engine {
         )?;
         state.pending_invocations = pending;
 
-        let (statuses, _) = planner.snapshot();
-        state.state = StateKeys::state_map_preserving(&state.state, &statuses);
-        apply_node_statuses(&mut state, &statuses);
-        for (name, node) in &mut state.nodes {
+        let statuses = planner.statuses();
+        state.state = state.state.with_statuses(&statuses).into();
+        state.apply_node_statuses(&statuses);
+        for (name, node) in state.nodes_mut().iter_mut() {
             if let Some(status) = statuses.get(name) {
                 node.status = *status;
             }
         }
 
-        state.timeline.push(TimelineEntry {
+        state.timeline_mut().push(TimelineEntry {
             kind: EventKind::ExecutionRestarted,
             at: restarted_at,
             ..Default::default()
         });
-        append_node_starts(&mut state.timeline, &scheduled, restarted_at, 0);
+        state
+            .timeline_mut()
+            .append_node_starts(&scheduled, restarted_at, 0);
         state.timeline_boundary = Some(TimelineBoundary::from_timeline(&state.timeline));
 
         let fingerprint = RequestFingerprint::of(

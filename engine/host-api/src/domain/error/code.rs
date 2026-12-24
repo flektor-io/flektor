@@ -19,6 +19,9 @@ pub enum ErrorCode {
     RepeatLimitExhausted,
     LifecycleHookFailed,
     ExecutionNotFound,
+    ExecutionResultConsumed,
+    ExecutionResultExpired,
+    ExecutionResultNotOwned,
     ExecutionStateInvalid,
     ExecutionHistoryLimit,
     HistoryNotRetained,
@@ -324,6 +327,9 @@ impl ErrorCode {
             | ErrorCode::RepeatLimitExhausted
             | ErrorCode::LifecycleHookFailed
             | ErrorCode::ExecutionNotFound
+            | ErrorCode::ExecutionResultConsumed
+            | ErrorCode::ExecutionResultExpired
+            | ErrorCode::ExecutionResultNotOwned
             | ErrorCode::HistoryNotRetained
             | ErrorCode::MigrationNotAvailable
             | ErrorCode::MigrationBlocked
@@ -468,6 +474,9 @@ impl ErrorCode {
             ErrorCode::RepeatLimitExhausted => "REPEAT_LIMIT_EXHAUSTED",
             ErrorCode::LifecycleHookFailed => "LIFECYCLE_HOOK_FAILED",
             ErrorCode::ExecutionNotFound => "EXECUTION_NOT_FOUND",
+            ErrorCode::ExecutionResultConsumed => "EXECUTION_RESULT_CONSUMED",
+            ErrorCode::ExecutionResultExpired => "EXECUTION_RESULT_EXPIRED",
+            ErrorCode::ExecutionResultNotOwned => "EXECUTION_RESULT_NOT_OWNED",
             ErrorCode::ExecutionStateInvalid => "EXECUTION_STATE_INVALID",
             ErrorCode::ExecutionHistoryLimit => "EXECUTION_HISTORY_LIMIT",
             ErrorCode::HistoryNotRetained => "HISTORY_NOT_RETAINED",
@@ -654,7 +663,7 @@ impl ErrorCode {
     }
 
     /// All stable error codes in declaration order.
-    pub const ALL: [ErrorCode; 190] = [
+    pub const ALL: [ErrorCode; 193] = [
         ErrorCode::InvalidWorkflow,
         ErrorCode::UnsupportedOperator,
         ErrorCode::OperatorUnavailable,
@@ -663,6 +672,9 @@ impl ErrorCode {
         ErrorCode::RepeatLimitExhausted,
         ErrorCode::LifecycleHookFailed,
         ErrorCode::ExecutionNotFound,
+        ErrorCode::ExecutionResultConsumed,
+        ErrorCode::ExecutionResultExpired,
+        ErrorCode::ExecutionResultNotOwned,
         ErrorCode::ExecutionStateInvalid,
         ErrorCode::ExecutionHistoryLimit,
         ErrorCode::HistoryNotRetained,
@@ -875,6 +887,7 @@ impl ErrorCode {
             | Self::EntityLocked
             | Self::EpochFenced
             | Self::ExecutionConflict
+            | Self::ExecutionResultConsumed
             | Self::MigrationPlanStale
             | Self::MigrationBlocked
             | Self::MigrationFenceStale
@@ -961,6 +974,8 @@ impl ErrorCode {
             | Self::HostMemoryPressure
             | Self::HostQueueFull
             | Self::ExecutionNotFound
+            | Self::ExecutionResultExpired
+            | Self::ExecutionResultNotOwned
             | Self::MigrationNotAvailable
             | Self::MigrationUnsupported
             | Self::ExtensionNotInstalled
@@ -1209,7 +1224,7 @@ mod tests {
         });
 
         // Assert
-        assert_eq!(codes.len(), 190);
+        assert_eq!(codes.len(), 193);
         assert!(
             described
                 .iter()

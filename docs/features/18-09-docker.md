@@ -83,10 +83,11 @@ The provider is `operational` for explicitly configured Host profiles; the defau
 still forwards to the host capability. Unit tests cover path policy, Engine API parsing, log
 bounds, and secret handling. The local-daemon promotion suite covers digest verification, resource
 settings, network denial, mounts, redaction, typed failures, cleanup, cancellation, timeout,
-reconciliation, and uncertain outcomes. It requires `FLEKTOR_TEST_SERVICES=1`, a local Docker
-daemon, and the exact fixture image digest preloaded locally. It checks the image before starting
-testcontainers, so the suite does not pull from an external registry. The verified fixture is
-`flektor-devcontainer@sha256:9518a13abce85ad6999fdf567ea0ed53a8d5044f5dd9aeb14b03d84395ec79bb`.
+reconciliation, and uncertain outcomes. It requires `FLEKTOR_TEST_SERVICES=1` and a local Docker
+daemon. The fixture is the public image
+`postgres@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`. The suite pulls it
+by digest when it is not in the local store. The provider always limits the writable layer, so the
+suite prints a skip message when the Docker storage driver does not support that limit.
 The Docker sidecar entrypoint is a six-line wrapper around the generic plugin host and is excluded
 from provider component coverage; the provider logic measures 87.60% line coverage (1,554 of 1,774
 lines) in the recorded run.

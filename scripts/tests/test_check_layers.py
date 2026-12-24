@@ -287,7 +287,8 @@ class RepositoryMapTests(unittest.TestCase):
             text=True,
             check=True,
         )
-        current = set(result.stdout.splitlines())
+        # GitHub would show a README in `.github` in place of the repository README.
+        current = set(result.stdout.splitlines()) - {".github"}
         targets = {
             "apps",
             "architecture",

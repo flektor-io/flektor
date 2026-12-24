@@ -81,8 +81,8 @@ impl PolicyEnvironment {
             );
         }
         Self {
-            event: Value::Object(input.snapshot.event.clone()),
-            context: Value::Object(input.snapshot.context.clone()),
+            event: Value::Object(input.event().clone()),
+            context: Value::Object(input.context().clone()),
             outputs: input
                 .snapshot
                 .node_outputs
@@ -917,7 +917,7 @@ mod tests {
         let context = NodeContext {
             execution: ExecutionContext {
                 execution: ExecutionRef::new("execution-1", "run-1").expect("execution"),
-                scope: scope.clone(),
+                scope,
                 ..Default::default()
             },
             ..Default::default()

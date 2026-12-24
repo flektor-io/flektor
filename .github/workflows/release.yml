@@ -75,6 +75,7 @@ jobs:
           cli_targets = [
               {"target": item["triple"], "runner": item["runner"], "suffix": ".exe" if item["triple"].endswith("-msvc") else ""}
               for item in support["targets"]
+              if item.get("release", True)
           ]
           print("cli_targets=" + json.dumps(cli_targets, separators=(",", ":")))
           PY
@@ -465,6 +466,7 @@ jobs:
         run: |
           if [[ "$RELEASE_TAG" == "v0.1.0" ]]; then
             python3 scripts/internal/release_version.py --check --tag "$RELEASE_TAG" --first-release
+            python3 scripts/internal/check_first_release_scope.py --json
           else
             python3 scripts/internal/release_version.py --check --tag "$RELEASE_TAG"
           fi
@@ -515,7 +517,7 @@ jobs:
         if: inputs.confirm == 'VALIDATE'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: inputs.confirm == 'VALIDATE'
         with:
@@ -536,7 +538,8 @@ jobs:
           bun install --frozen-lockfile
           bun run generate:wasm
           bun run generate:wasm-kernel
-          bun run --cwd packages/kernel build
+          bun run generate
+          bunx --no-install turbo run build --filter=@flektor-io/kernel --filter=@flektor-io/nestjs --filter=@flektor-io/plugin-host
           bun run --cwd packages/sdk build
           bun run --cwd packages/kernel typecheck
           bun run --cwd packages/kernel test
@@ -553,6 +556,7 @@ jobs:
         run: |
           python3 scripts/internal/build_api_reference.py \
             --version "$RELEASE_TAG" \
+            --release \
             --output-dir target/release-site
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.confirm == 'VALIDATE'
@@ -588,26 +592,21 @@ jobs:
           release_root="$GITHUB_WORKSPACE/target/release-artifacts"
           mkdir -p "$release_root"/{native,rust,typescript}
           export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
-          for package_entry in \
-            flektor-plugin-sdk:plugins/api/Cargo.toml \
-            flektor-contracts:engine/host-api/Cargo.toml \
-            flektor-core:engine/core/Cargo.toml \
-            flektor-runtime:engine/runtime/Cargo.toml \
-            flektor-host:hosting/Cargo.toml \
-            flektor-sdk:sdk/rust/Cargo.toml; do
-            package_name="${package_entry%%:*}"
-            manifest="${package_entry#*:}"
-            package_version="$(python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["package"]["version"])' "$manifest")"
-            cargo +1.100.1 package \
-              --manifest-path "$manifest" \
-              --locked --no-verify --allow-dirty
+          python3 scripts/internal/check_first_release_scope.py --stage-cargo > "$RUNNER_TEMP/cargo-owners.tsv"
+          package_args=()
+          while IFS=$'\t' read -r package_name manifest package_version; do
+            package_args+=(--package "$package_name")
+          done < "$RUNNER_TEMP/cargo-owners.tsv"
+          cargo +1.100.1 package "${package_args[@]}" --locked --no-verify --allow-dirty
+          while IFS=$'\t' read -r package_name manifest package_version; do
             cp "target/package/${package_name}-${package_version}.crate" "$release_root/rust/"
-          done
+          done < "$RUNNER_TEMP/cargo-owners.tsv"
           (cd sdk/typescript/packages/sdk && npm pack --pack-destination "$release_root/typescript")
-          for runtime_manifest in sdk/typescript/packages/runtime-*/package.json; do
+          python3 scripts/internal/check_first_release_scope.py --runtime-manifests > "$RUNNER_TEMP/runtimes.txt"
+          while IFS= read -r runtime_manifest; do
             runtime_directory="${runtime_manifest%/package.json}"
             (cd "$runtime_directory" && npm pack --pack-destination "$release_root/typescript")
-          done
+          done < "$RUNNER_TEMP/runtimes.txt"
           mkdir -p target/size-inputs/sdk/typescript/packages/sdk/dist
           cp -R sdk/typescript/packages/sdk/dist/wasm target/size-inputs/sdk/typescript/packages/sdk/dist/
           mkdir -p target/size-inputs/sdk/typescript/packages/kernel/dist
@@ -737,7 +736,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: inputs.confirm == 'VALIDATE'
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.14.0
@@ -782,7 +781,7 @@ jobs:
           runtime_filename="${runtime_filename//\//-}-${sdk_version}.tgz"
           cd "$consumer_dir"
           npm init --yes
-          npm install --omit=optional \
+          npm install \
             "$pack_dir/flektor-io-sdk-${sdk_version}.tgz" \
             "$pack_dir/$runtime_filename"
           cp "$GITHUB_WORKSPACE/sdk/typescript/scripts/smoke-installed-package.mjs" ./smoke.mjs
@@ -816,7 +815,7 @@ jobs:
           mkdir -p "$consumer_dir"
           cd "$consumer_dir"
           npm init --yes
-          npm install --omit=optional "$sdk_tarball" "$runtime_tarball"
+          npm install "$sdk_tarball" "$runtime_tarball"
           cp "$GITHUB_WORKSPACE/sdk/typescript/scripts/smoke-installed-package.mjs" ./smoke.mjs
           for profile in runtime service testing; do
             FLEKTOR_SMOKE_PROFILE="$profile" node ./smoke.mjs
@@ -891,6 +890,9 @@ jobs:
           expected="$(python3 -c 'import json; d=json.load(open("plugins/manager/publication-catalog.json", encoding="utf-8")); print(sum(len(v["targets"]) for p in d["packages"] for v in p["variants"]))')"
           actual="$(find target/release-artifacts/plugins -maxdepth 1 -type f -name '*.tar.zst' | wc -l | tr -d ' ')"
           test "$actual" = "$expected"
+          if [[ "$RELEASE_TAG" == "v0.1.0" ]]; then
+            python3 scripts/internal/check_first_release_scope.py --staged target/release-artifacts
+          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15.2"
@@ -1074,7 +1076,7 @@ jobs:
 
   sign-release-artifacts:
     name: Sign release inventory with the certified production key
-    needs: [supply-chain, publish-npm]
+    needs: [supply-chain, prepare-draft-release]
     if: inputs.confirm == 'PUBLISH'
     runs-on: ubuntu-24.04
     environment: release-signing
@@ -1191,7 +1193,7 @@ jobs:
 
   publish-release-assets:
     name: Upload and verify signed release assets
-    needs: [prepare-draft-release, sign-release-artifacts, publish-npm, publish-native-runtimes]
+    needs: [prepare-draft-release, sign-release-artifacts]
     environment: release-publication
     if: inputs.confirm == 'PUBLISH'
     runs-on: ubuntu-24.04
@@ -1283,7 +1285,7 @@ jobs:
 
   publish-native-runtimes:
     name: Publish verified native runtime archives
-    needs: [validate, native-sdk-smokes, prepare-draft-release, verify-validation-run]
+    needs: [validate, native-sdk-smokes, publish-release-assets, verify-validation-run]
     environment: release-publication
     if: (inputs.confirm == 'PUBLISH') && needs.validate.result == 'success' && needs['native-sdk-smokes'].result == 'success'
     runs-on: ubuntu-24.04
@@ -1525,9 +1527,10 @@ jobs:
           set -euo pipefail
           sdk_version="$(python3 -c 'import json; print(json.load(open("sdk/metadata/inventory/native-host-support.json", encoding="utf-8"))["sdkVersion"])')"
           mkdir -p target/published/npm/unpacked target/published/rust target/published/native
-          for package_name in flektor-plugin-sdk flektor-contracts flektor-core flektor-runtime flektor-host flektor-sdk; do
-            crate_path="$(find target/release-artifacts/rust -maxdepth 1 -name "${package_name}-*.crate" -print -quit)"
-            if [[ -z "$crate_path" ]]; then
+          python3 scripts/internal/check_first_release_scope.py --published-cargo "$RELEASE_TAG" > "$RUNNER_TEMP/public-cargo.tsv"
+          while IFS=$'\t' read -r package_name manifest package_version; do
+            crate_path="target/release-artifacts/rust/${package_name}-${package_version}.crate"
+            if [[ ! -f "$crate_path" ]]; then
               echo "::error::Staged crate is missing: ${package_name}"
               exit 1
             fi
@@ -1536,7 +1539,7 @@ jobs:
               "https://static.crates.io/crates/${package_name}/${crate}" \
               --output "target/published/rust/${crate}"
             cmp "$crate_path" "target/published/rust/${crate}"
-          done
+          done < "$RUNNER_TEMP/public-cargo.tsv"
           npm_metadata=target/published/npm/metadata.json
           curl --fail --silent --show-error --location \
             "https://registry.npmjs.org/%40flektor-io%2Fsdk/${sdk_version}" \
@@ -1672,44 +1675,11 @@ jobs:
         id: npm-check
         run: |
           set -euo pipefail
-          release_root="$GITHUB_WORKSPACE/target/release-artifacts/typescript"
-          missing=()
-          for package_manifest in sdk/typescript/packages/runtime-*/package.json sdk/typescript/packages/sdk/package.json; do
-            package="$(node -e 'const fs=require("fs"); console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).name)' "$package_manifest")"
-            version="$(node -e 'const fs=require("fs"); console.log(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).version)' "$package_manifest")"
-            filename="${package#@}"
-            filename="${filename//\//-}-${version}.tgz"
-            tarball="$release_root/$filename"
-            test -s "$tarball"
-            encoded_package="${package//\//%2f}"
-            npm_metadata="$(mktemp)"
-            status="$(curl --silent --show-error --output "$npm_metadata" --write-out '%{http_code}' \
-              "https://registry.npmjs.org/${encoded_package}/${version}")"
-            case "$status" in
-              200)
-                remote_shasum="$(node -e 'const fs=require("fs"); const value=JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.stdout.write(value.dist?.shasum ?? "")' "$npm_metadata")"
-                local_shasum="$(shasum -a 1 "$tarball" | awk '{print $1}')"
-                if [[ -z "$remote_shasum" || "$local_shasum" != "$remote_shasum" ]]; then
-                  echo "::error::Published npm package ${package}@${version} differs from the validated tarball"
-                  rm -f "$npm_metadata"
-                  exit 1
-                fi
-                echo "::notice::Skipping already published npm package ${package}@${version}"
-                ;;
-              404)
-                missing+=("$filename")
-                ;;
-              *)
-                echo "::error::Could not verify ${package}@${version} on npm (HTTP ${status})"
-                rm -f "$npm_metadata"
-                exit 1
-                ;;
-            esac
-            rm -f "$npm_metadata"
-          done
+          publish_tarballs="$(python3 scripts/internal/release_state.py npm-plan \
+            --artifacts target/release-artifacts/typescript)"
           {
             echo 'publish_tarballs<<EOF'
-            printf '%s\n' "${missing[@]}"
+            printf '%s\n' "$publish_tarballs"
             echo EOF
           } >> "$GITHUB_OUTPUT"
       - name: Publish npm runtime packages and SDK with OIDC
@@ -1717,7 +1687,7 @@ jobs:
         run: |
           set -euo pipefail
           while IFS= read -r tarball; do
-            [[ -n "$tarball" ]] && npm publish "$GITHUB_WORKSPACE/target/release-artifacts/typescript/$tarball" --access public
+            [[ -n "$tarball" ]] && npm publish "$GITHUB_WORKSPACE/target/release-artifacts/typescript/$tarball" --access public --tag candidate
           done <<< '${{ steps.npm-check.outputs.publish_tarballs }}'
 
   prepare-plugin-matrix:
@@ -1788,6 +1758,8 @@ jobs:
           TARGET: ${{ matrix.target }}
       - uses: ./.github/actions/install-protoc
         if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl')
+      - uses: ./.github/actions/delegate-cgroups
+        if: inputs.confirm == 'VALIDATE' && runner.os == 'Linux' && !endsWith(matrix.target, '-unknown-linux-musl')
       - name: Test, build, and stage every provider for the target
         if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl')
         run: python3 scripts/release/build_plugin_sidecars.py "$TARGET"
@@ -1918,7 +1890,7 @@ jobs:
 
   publish-plugins:
     name: Publish plugin packages
-    needs: [validate, native-sdk-smokes, prepare-plugin-matrix, publish-release-assets, publish-audit-report]
+    needs: [validate, native-sdk-smokes, prepare-plugin-matrix, publish-release-assets, publish-native-runtimes, publish-audit-report]
     if: (inputs.confirm == 'PUBLISH') && needs.validate.result == 'success' && needs['native-sdk-smokes'].result == 'success'
     runs-on: ubuntu-24.04
     environment: plugin-registry
@@ -2301,22 +2273,30 @@ jobs:
       pages: write
       id-token: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-api-reference-${{ env.RELEASE_TAG }}
           run-id: ${{ inputs.validation_run_id }}
           github-token: ${{ github.token }}
-          path: target/site
+          path: target/site-docs
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: signed-plugin-registry-${{ env.RELEASE_TAG }}
           path: target/signed-plugin-registry
-      - name: Merge the signed registry into the validated API site
+      - name: Compose the site with the newest verified registry
         run: |
           set -euo pipefail
-          mkdir -p target/site/plugin-registry/first-party
-          cp target/signed-plugin-registry/index.json target/site/plugin-registry/first-party/index.json
-          cp target/signed-plugin-registry/index.json.sig target/site/plugin-registry/first-party/index.json.sig
+          registries=(--registry target/signed-plugin-registry)
+          python3 scripts/internal/fetch_plugin_registry.py --output-dir target/current-registry
+          if [[ -e target/current-registry ]]; then
+            registries+=(--registry target/current-registry)
+          fi
+          python3 scripts/internal/compose_pages_site.py \
+            --docs target/site-docs "${registries[@]}" --output target/site
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: target/site

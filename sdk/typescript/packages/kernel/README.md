@@ -9,7 +9,7 @@ internal build outputs.
 
 ## Security reports
 
-Email vulnerability reports to [dylanbarbona97@gmail.com](mailto:dylanbarbona97@gmail.com) with the
+Email vulnerability reports to [flektorsupport@gmail.com](mailto:flektorsupport@gmail.com) with the
 subject `Flektor security report`. Please do not disclose vulnerability details in a public issue.
 
 The internal package exposes a synchronous step API, a bounded async runner for the same `DefinedHostOperator`

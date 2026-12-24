@@ -135,7 +135,7 @@ impl OutputState {
             .ok()
             .flatten()
             .map_or_else(
-                || Value::Object(view.variables.clone()),
+                || Value::Object((*view.variables).clone()),
                 |terminal| Value::Object(terminal.payload),
             );
         Self::Succeeded { value, finished_at }

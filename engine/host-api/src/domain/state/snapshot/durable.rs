@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Deref as OpsDeref;
 use std::sync::Arc;
 
+use super::copy_on_write::CopyOnWrite;
 use super::stream::StreamRunState;
 
 use crate::domain::context::{
@@ -749,8 +750,8 @@ pub struct ExecutionView {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extension_versions: BTreeMap<String, Version>,
     #[serde(default)]
-    pub variables: JsonMap,
-    pub state: JsonMap,
+    pub variables: CopyOnWrite<JsonMap>,
+    pub state: CopyOnWrite<JsonMap>,
     #[serde(
         default,
         with = "crate::domain::state::kv::state_entries_serde",
@@ -770,13 +771,13 @@ pub struct ExecutionView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retention: Option<RetentionMarks>,
     #[serde(default)]
-    pub timeline: Timeline,
+    pub timeline: Arc<Timeline>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeline_boundary: Option<TimelineBoundary>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub incidents: Vec<Incident>,
     #[serde(default)]
-    pub nodes: BTreeMap<String, NodeState>,
+    pub nodes: CopyOnWrite<BTreeMap<String, NodeState>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hook_results: Vec<HookResult>,
     #[serde(default)]
@@ -884,33 +885,19 @@ impl Serialize for ExecutionView {
 }
 
 impl ExecutionView {
+    /// Returns unique mutable access to node state, copying the map only when shared.
+    pub fn nodes_mut(&mut self) -> &mut BTreeMap<String, NodeState> {
+        &mut self.nodes
+    }
+
+    /// Returns unique mutable access to the timeline, copying it only when shared.
+    pub fn timeline_mut(&mut self) -> &mut Timeline {
+        Arc::make_mut(&mut self.timeline)
+    }
+
     /// Validates that persisted incidents belong to this execution and are unique.
     pub fn validate_incidents(&self) -> Result<(), CoreError> {
-        let mut keys = BTreeSet::new();
-        let mut ids = BTreeSet::new();
-        for incident in &self.incidents {
-            incident
-                .validate()
-                .map_err(|error| CoreError::InvalidCommand {
-                    reason: error.into(),
-                })?;
-            if incident.execution_id.as_str() != self.execution.execution_id.as_ref() {
-                return Err(CoreError::InvalidCommand {
-                    reason: "incident execution_id does not match the snapshot".into(),
-                });
-            }
-            if !keys.insert(incident.key()) {
-                return Err(CoreError::InvalidCommand {
-                    reason: "duplicate incident key in the snapshot".into(),
-                });
-            }
-            if !ids.insert(incident.incident_id) {
-                return Err(CoreError::InvalidCommand {
-                    reason: "duplicate incident id in the snapshot".into(),
-                });
-            }
-        }
-        Ok(())
+        Incident::validate_all(&self.incidents, &self.execution)
     }
 
     /// Returns each node's output keyed by its node identifier.
@@ -1672,7 +1659,7 @@ pub struct TimelineEntry {
     pub terminal_status: String,
     pub error_message: String,
     pub matched_trigger_rule_index: i32,
-    pub matched_trigger: JsonMap,
+    pub matched_trigger: CopyOnWrite<JsonMap>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pin_digests: BTreeMap<String, PinDigestChange>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1711,7 +1698,7 @@ impl Default for TimelineEntry {
             terminal_status: String::new(),
             error_message: String::new(),
             matched_trigger_rule_index: 0,
-            matched_trigger: JsonMap::new(),
+            matched_trigger: CopyOnWrite::default(),
             pin_digests: BTreeMap::new(),
             failure: None,
             cause: None,

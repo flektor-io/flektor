@@ -203,18 +203,18 @@ impl TransitionDelta {
         let status_changes = after
             .nodes
             .iter()
-            .filter_map(|(name, node)| {
-                (before.nodes.get(name).map(|old| old.status) != Some(node.status))
-                    .then_some((name.clone(), node.status))
+            .filter(|(name, node)| {
+                before.nodes.get(*name).map(|old| old.status) != Some(node.status)
             })
+            .map(|(name, node)| (name.clone(), node.status))
             .collect();
         let outputs = after
             .nodes
             .iter()
-            .filter_map(|(name, node)| {
-                (before.nodes.get(name).map(|old| &old.output) != Some(&node.output))
-                    .then_some((name.clone(), node.output.clone()))
+            .filter(|(name, node)| {
+                before.nodes.get(*name).map(|old| &old.output) != Some(&node.output)
             })
+            .map(|(name, node)| (name.clone(), node.output.clone()))
             .collect();
         let state_ops = state_mutation
             .as_ref()
@@ -293,7 +293,7 @@ impl TransitionDelta {
         let mut view = before;
         self.projection.apply_to(&mut view);
         view.revision = self.revision;
-        view.timeline.extend(self.timeline_append.clone());
+        Arc::make_mut(&mut view.timeline).extend(self.timeline_append.clone());
         view.timeline_boundary = Some(
             self.projection
                 .timeline_boundary
@@ -330,7 +330,7 @@ impl TransitionDelta {
         let mut view = before;
         self.projection.apply_to(&mut view);
         view.revision = self.revision;
-        view.timeline.extend(timeline_append);
+        Arc::make_mut(&mut view.timeline).extend(timeline_append);
         view.timeline_boundary = Some(
             self.projection
                 .timeline_boundary

@@ -59,7 +59,11 @@ class BridgeDeclaration:
 POLICY_ROWS = {
     "connectors/http/src/lib.rs": (
         "flektor-connector-http",
-        (r"flektor_connector_http\s*::\s*internal", r"connector_http\s*::\s*internal"),
+        (
+            r"flektor_connector_http\s*::\s*internal",
+            r"connector_http\s*::\s*internal",
+            r"provider_http\s*::\s*connector\s*::\s*internal",
+        ),
         "The connector contract modules and its co-located provider package.",
         "Retire only after provider consumers use the contract owner and compatibility checks pass.",
         "Retained; connector-specific hidden API.",
@@ -73,7 +77,11 @@ POLICY_ROWS = {
     ),
     "connectors/s3/src/lib.rs": (
         "flektor-connector-s3",
-        (r"flektor_connector_s3\s*::\s*internal", r"connector_s3\s*::\s*internal"),
+        (
+            r"flektor_connector_s3\s*::\s*internal",
+            r"connector_s3\s*::\s*internal",
+            r"provider_aws_s3\s*::\s*connector\s*::\s*internal",
+        ),
         "The connector contract modules and its co-located provider package.",
         "Retire only after provider consumers use the contract owner and compatibility checks pass.",
         "Retained; connector-specific hidden API.",
@@ -185,6 +193,13 @@ POLICY_ROWS = {
         "Owner-local JSON Schema identity helpers consumed by Host API and runtime contracts.",
         "Retire after cross-package consumers use a dedicated schema identity contract.",
         "Retained; Host API and registry require canonical schema identity.",
+    ),
+    "plugins/api/src/lib.rs": (
+        "flektor-plugin-sdk",
+        (r"flektor_plugin_sdk\s*::\s*sandbox_linux",),
+        "None; plugin authors do not need the Linux sandbox.",
+        "Retire after the Host and the shell provider share the sandbox through a private package.",
+        "Retained; the Host and the shell provider share the Linux sandbox.",
     ),
     "sdk/rust/src/adapters.rs": (
         "flektor-sdk",

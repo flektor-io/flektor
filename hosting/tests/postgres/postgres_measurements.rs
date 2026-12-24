@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
+use flektor_hosting_testkit::FixturePort;
 use std::env::consts::ARCH as EnvConstsARCH;
 use std::env::consts::OS as EnvConstsOS;
 use std::env::var as EnvVar;
@@ -7,7 +8,6 @@ use std::hint::black_box;
 use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 use chrono::{Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::context::DefinitionHash;
@@ -28,7 +28,7 @@ use flektor_contracts::ports::{
     NodeClaimRequest, PurgeScope, StartRequest, TransitionDelta,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobOutbox, PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls,
+    PostgresBase, PostgresJobOutbox, PostgresModule, PostgresOptions, PostgresStorage, PostgresTls,
     PostgresVisibilityIndexer, TlsMode, VisibilityAttribute, VisibilityAttributeType,
     VisibilityOptions, VisibilitySchema,
 };
@@ -54,17 +54,18 @@ impl SecretHandleResolver for TestSecretResolver {
 }
 
 async fn start_storage() -> (ContainerAsync<Postgres>, PostgresStorage) {
-    let container = Postgres::default()
-        .with_cmd([
+    let container = FixturePort::start(
+        Postgres::default().with_cmd([
             "postgres",
             "-c",
             "shared_preload_libraries=pg_stat_statements",
             "-c",
             "pg_stat_statements.track=all",
-        ])
-        .start()
-        .await
-        .expect("start PostgreSQL benchmark service");
+        ]),
+        5432,
+    )
+    .await
+    .expect("start PostgreSQL benchmark service");
     let host = container.get_host().await.expect("PostgreSQL host");
     let port = container
         .get_host_port_ipv4(5432)
@@ -74,6 +75,11 @@ async fn start_storage() -> (ContainerAsync<Postgres>, PostgresStorage) {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/perf00-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Visibility),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -84,8 +90,8 @@ async fn start_storage() -> (ContainerAsync<Postgres>, PostgresStorage) {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect benchmark PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
     sqlx::query("CREATE EXTENSION IF NOT EXISTS pg_stat_statements")
@@ -99,7 +105,7 @@ fn scope() -> ProductScope {
     ProductScope::new("perf00", "measurements", "integration").expect("benchmark scope")
 }
 
-fn execution_view(execution: ExecutionRef, scope: &ProductScope) -> ExecutionView {
+fn execution_view(execution: &ExecutionRef, scope: &ProductScope) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
         "schema_version": NORMALIZED_SCHEMA_VERSION,
@@ -235,7 +241,7 @@ async fn record_commit(
         at: now,
         ..TimelineEntry::default()
     };
-    after.timeline.push(entry);
+    after.timeline_mut().push(entry);
     let delta = TransitionDelta::from_transition(
         before,
         &after,
@@ -258,7 +264,7 @@ async fn commit_bytes_lane(storage: &PostgresStorage, size: usize) -> Value {
     let execution = ExecutionRef::new(format!("perf00-commit-bytes-{size}"), "run-0")
         .expect("execution identity");
     let context = test_context(&scope, &execution);
-    let mut view = execution_view(execution.clone(), &scope);
+    let mut view = execution_view(&execution, &scope);
     storage
         .start(&context, StartRequest::new(view.clone(), Vec::new()))
         .await
@@ -400,7 +406,7 @@ async fn commit_shape_lane(storage: &PostgresStorage, size: usize, variant: Shap
     let execution = ExecutionRef::new(format!("perf18-shape-{}-{size}", variant.name), "run-0")
         .expect("execution identity");
     let context = test_context(&scope, &execution);
-    let mut view = execution_view(execution.clone(), &scope);
+    let mut view = execution_view(&execution, &scope);
     if variant.fenced {
         view.pending_invocations
             .insert("benchmark-node".into(), "shape-invocation".into());
@@ -454,7 +460,7 @@ async fn commit_shape_lane(storage: &PostgresStorage, size: usize, variant: Shap
                 .visibility_attributes
                 .insert("tenant".into(), json!(format!("tenant-{}", index % 4)));
         }
-        after.timeline.push(TimelineEntry {
+        after.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeStarted,
             node_id: "benchmark-node".into(),
             at: now,
@@ -564,7 +570,7 @@ async fn failed_attempt_input_lane(
     let execution = ExecutionRef::new(format!("dbg00-failed-input-{mode}-{input_bytes}"), "run-0")
         .expect("execution identity");
     let context = test_context(&scope, &execution);
-    let view = execution_view(execution.clone(), &scope);
+    let view = execution_view(&execution, &scope);
     storage
         .start(&context, StartRequest::new(view.clone(), Vec::new()))
         .await
@@ -623,7 +629,9 @@ async fn failed_attempt_input_lane(
     after.status = WorkflowStatus::Failed;
     after.started_at = Some(now);
     after.finished_at = Some(now);
-    after.nodes.insert("benchmark-node".into(), failed_node);
+    after
+        .nodes_mut()
+        .insert("benchmark-node".into(), failed_node);
     let entry = TimelineEntry {
         kind: EventKind::NodeFailedTerminal,
         node_id: "benchmark-node".into(),
@@ -632,7 +640,7 @@ async fn failed_attempt_input_lane(
         failure: Some(failure),
         ..TimelineEntry::default()
     };
-    after.timeline.push(entry);
+    after.timeline_mut().push(entry);
 
     let commit_started = Instant::now();
     let delta = TransitionDelta::from_transition(
@@ -725,7 +733,7 @@ async fn visibility_commit_lane(storage: &PostgresStorage, size: usize) -> Value
         let execution = ExecutionRef::new(format!("perf00-visibility-{size}-{index}"), "run-0")
             .expect("visibility execution identity");
         let context = test_context(&scope, &execution);
-        let mut view = execution_view(execution, &scope);
+        let mut view = execution_view(&execution, &scope);
         view.metadata
             .visibility_attributes
             .insert("tenant".into(), json!("tenant-a"));
@@ -819,7 +827,7 @@ async fn outbox_lease_lane(storage: &PostgresStorage, size: usize) -> Value {
         .expect("outbox execution identity");
     let mut context = test_context(&scope, &execution);
     context.execution.now = Some(Utc::now() - ChronoDuration::minutes(1));
-    let view = execution_view(execution.clone(), &scope);
+    let view = execution_view(&execution, &scope);
     storage
         .start(&context, StartRequest::new(view, Vec::new()))
         .await
@@ -906,21 +914,26 @@ async fn durable_backlog_observation_lane(storage: &PostgresStorage, size: usize
     storage
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), &scope), Vec::new()),
+            StartRequest::new(execution_view(&execution, &scope), Vec::new()),
         )
         .await
         .expect("start backlog measurement execution");
     let delayed_since = Utc::now() - ChronoDuration::minutes(10);
     sqlx::query(
-        "INSERT INTO flektor_execution_outbox
-         (execution_id, run_id, transition_id, item_index, payload, created_at)
-         SELECT $1, $2, 'delayed-' || item::TEXT, 0, '{}'::jsonb, $4
+        "INSERT INTO flektor_internal_job_outbox
+         (job_id, execution_id, run_id, organization_id, project_id, environment,
+          transition_id, item_index, job_json, available_at, created_at)
+         SELECT 'delayed-' || $3::TEXT || '-' || item::TEXT, $1, $2, $5, $6, $7,
+                'delayed-' || item::TEXT, 0, '{}'::jsonb, $4, $4
          FROM generate_series(0, $3::INTEGER - 1) AS item",
     )
     .bind(execution.execution_id.as_str())
     .bind(execution.run_id.as_str())
     .bind(i32::try_from(size).expect("backlog measurement size fits i32"))
     .bind(delayed_since)
+    .bind(&scope.organization_id)
+    .bind(&scope.project_id)
+    .bind(&scope.environment)
     .execute(storage.pool())
     .await
     .expect("prepare delayed durable backlog");
@@ -939,18 +952,14 @@ async fn durable_backlog_observation_lane(storage: &PostgresStorage, size: usize
             .await
             .expect("observe delayed durable backlog");
         samples.push(started.elapsed().as_nanos());
-        let execution_outbox = observations
+        let job_outbox = observations
             .iter()
-            .find(|observation| observation.kind.as_str() == "execution")
-            .expect("execution outbox observation");
-        assert_eq!(execution_outbox.pending, size as u64);
-        assert!(
-            execution_outbox
-                .oldest_age_seconds
-                .is_some_and(|age| age >= 600)
-        );
+            .find(|observation| observation.kind.as_str() == "job")
+            .expect("job outbox observation");
+        assert_eq!(job_outbox.pending, size as u64);
+        assert!(job_outbox.oldest_age_seconds.is_some_and(|age| age >= 600));
     }
-    sqlx::query("DELETE FROM flektor_execution_outbox WHERE execution_id = $1 AND run_id = $2")
+    sqlx::query("DELETE FROM flektor_internal_job_outbox WHERE execution_id = $1 AND run_id = $2")
         .bind(execution.execution_id.as_str())
         .bind(execution.run_id.as_str())
         .execute(storage.pool())
@@ -964,7 +973,7 @@ async fn durable_backlog_observation_lane(storage: &PostgresStorage, size: usize
     json!({
         "lane": "durable_backlog_observation",
         "size": size,
-        "sizeUnit": "delayedExecutionOutboxRows",
+        "sizeUnit": "delayedJobOutboxRows",
         "p50Nanos": p50_nanos,
         "p95Nanos": p95_nanos,
         "p99Nanos": p99_nanos,
@@ -999,9 +1008,6 @@ async fn count_rows(storage: &PostgresStorage, table: &str, execution: &Executio
         "flektor_internal_job_outbox" => {
             "SELECT COUNT(*)::BIGINT FROM flektor_internal_job_outbox WHERE execution_id = $1 AND run_id = $2"
         }
-        "flektor_execution_outbox" => {
-            "SELECT COUNT(*)::BIGINT FROM flektor_execution_outbox WHERE execution_id = $1 AND run_id = $2"
-        }
         "flektor_executions" => {
             "SELECT COUNT(*)::BIGINT FROM flektor_executions WHERE execution_id = $1 AND run_id = $2"
         }
@@ -1026,7 +1032,7 @@ async fn outbox_purge_lane(storage: &PostgresStorage, size: usize) -> Value {
     let started = storage
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), &scope), start_jobs),
+            StartRequest::new(execution_view(&execution, &scope), start_jobs),
         )
         .await
         .expect("start execution with jobs");
@@ -1052,8 +1058,6 @@ async fn outbox_purge_lane(storage: &PostgresStorage, size: usize) -> Value {
         .expect("commit transition with one job");
     let internal_after_commits =
         count_rows(storage, "flektor_internal_job_outbox", &execution).await;
-    let execution_outbox_after_commits =
-        count_rows(storage, "flektor_execution_outbox", &execution).await;
     let outbox = PostgresJobOutbox::new(storage.clone());
     let leased = outbox
         .lease_pending(
@@ -1094,15 +1098,6 @@ async fn outbox_purge_lane(storage: &PostgresStorage, size: usize) -> Value {
         .await
         .expect("purge terminal execution");
     let execution_rows_after_purge = count_rows(storage, "flektor_executions", &execution).await;
-    let pending_after_purge: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*)::BIGINT FROM flektor_execution_outbox
-         WHERE execution_id = $1 AND run_id = $2 AND delivered_at IS NULL",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(storage.pool())
-    .await
-    .expect("count undelivered execution outbox rows");
     json!({
         "lane": "outbox_purge",
         "size": size,
@@ -1112,11 +1107,9 @@ async fn outbox_purge_lane(storage: &PostgresStorage, size: usize) -> Value {
             "jobsLeasedAndAcknowledged": leased.len(),
             "internalJobOutboxRowsAfterCommits": internal_after_commits,
             "internalJobOutboxRowsAfterAcknowledgement": internal_after_ack,
-            "executionOutboxRowsAfterCommits": execution_outbox_after_commits,
             "purgeRetained": serde_json::to_value(&report.retained).expect("retained classes"),
             "purgeJournalEventsRemoved": report.journal_events_removed,
-            "executionRowsAfterPurge": execution_rows_after_purge,
-            "undeliveredExecutionOutboxRowsAfterPurge": pending_after_purge
+            "executionRowsAfterPurge": execution_rows_after_purge
         },
         "warmupIterations": 0,
         "measuredIterations": 1
@@ -1202,11 +1195,12 @@ async fn storage_growth_lane(
     let mut current = storage
         .start(
             &context,
-            StartRequest::new(execution_view(execution.clone(), &scope), Vec::new()),
+            StartRequest::new(execution_view(&execution, &scope), Vec::new()),
         )
         .await
         .expect("start growth execution")
         .view;
+    let mut commits = Vec::with_capacity(transitions);
     for step in 0..transitions {
         let mut next = current.clone();
         next.revision += 1;
@@ -1224,11 +1218,13 @@ async fn storage_growth_lane(
             None,
         )
         .expect("growth transition");
+        let started = Instant::now();
         current = storage
             .commit_delta(&context, delta, Effects::default())
             .await
             .expect("commit growth transition")
             .view;
+        commits.push(started.elapsed().as_micros());
     }
     let wal_bytes: i64 =
         sqlx::query_scalar("SELECT pg_wal_lsn_diff(pg_current_wal_lsn(), $1::pg_lsn)::BIGINT")
@@ -1236,6 +1232,33 @@ async fn storage_growth_lane(
             .fetch_one(storage.pool())
             .await
             .expect("WAL bytes for lane");
+    let (mut replays, mut last_events) = (Vec::new(), Vec::new());
+    for _ in 0..21 {
+        let started = Instant::now();
+        let events = storage
+            .replay_events(&context, &execution)
+            .await
+            .expect("replay growth execution");
+        replays.push(started.elapsed().as_micros());
+        assert_eq!(events.len(), transitions + 1);
+        for (step, event) in events.iter().enumerate() {
+            let payload: usize = event
+                .after
+                .variables
+                .values()
+                .filter_map(Value::as_str)
+                .map(str::len)
+                .sum();
+            assert_eq!(payload, step * payload_bytes);
+        }
+        let started = Instant::now();
+        let page = storage
+            .replay_events_page(&context, &execution, Some(transitions as u64 - 1), 1)
+            .await
+            .expect("read the last event");
+        last_events.push(started.elapsed().as_micros());
+        assert_eq!(page.events.len(), 1);
+    }
     let (executions_live_after, executions_dead_after) =
         dead_and_live_bytes(storage, "flektor_executions").await;
     let (executions_table_dirty, executions_index_dirty) =
@@ -1257,17 +1280,19 @@ async fn storage_growth_lane(
     .fetch_one(storage.pool())
     .await
     .expect("final view bytes");
-    let (journal_rows, journal_stored, journal_text): (i64, i64, i64) = sqlx::query_as(
-        "SELECT COUNT(*)::BIGINT,
+    let (journal_rows, journal_stored, journal_text, journal_envelope_text): (i64, i64, i64, i64) =
+        sqlx::query_as(
+            "SELECT COUNT(*)::BIGINT,
                 COALESCE(SUM(pg_column_size(event_json)), 0)::BIGINT,
-                COALESCE(SUM(octet_length(event_json::TEXT)), 0)::BIGINT
+                COALESCE(SUM(octet_length(event_json::TEXT)), 0)::BIGINT,
+                COALESCE(SUM(octet_length((event_json - 'after')::TEXT)), 0)::BIGINT
          FROM flektor_execution_events WHERE execution_id = $1 AND run_id = $2",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(storage.pool())
-    .await
-    .expect("journal bytes");
+        )
+        .bind(execution.execution_id.as_str())
+        .bind(execution.run_id.as_str())
+        .fetch_one(storage.pool())
+        .await
+        .expect("journal bytes");
     json!({
         "lane": "storage_growth",
         "size": transitions,
@@ -1279,10 +1304,15 @@ async fn storage_growth_lane(
             "journalRows": journal_rows,
             "journalStoredBytes": journal_stored,
             "journalTextBytes": journal_text,
+            "journalEnvelopeTextBytes": journal_envelope_text,
             "finalViewStoredBytes": final_view_stored,
             "finalViewTextBytes": final_view_text,
             "journalToFinalViewStoredRatio": journal_stored as f64 / final_view_stored as f64,
             "walBytes": wal_bytes,
+            "commitP50Micros": percentile(&mut commits, 50),
+            "commitP95Micros": percentile(&mut commits, 95),
+            "replayP50Micros": percentile(&mut replays, 50),
+            "lastEventP50Micros": percentile(&mut last_events, 50),
             "executionsDeadTupleBytesAdded": executions_dead_after - executions_dead_before,
             "executionsLiveTupleBytesAdded": executions_live_after - executions_live_before,
             "executionsTableBytesAdded": executions_table_dirty - executions_table_before,

@@ -83,7 +83,8 @@ jobs:
       contains(needs.changes.outputs.cargo_packages, 'flektor-plugin-sdk') ||
       contains(needs.changes.outputs.cargo_packages, 'flektor-sdk') ||
       contains(needs.changes.outputs.cargo_packages, 'flektor-host')
-    runs-on: ${{ vars.FLEKTOR_SECURITY_RUNNER_LABEL || 'ubuntu-24.04' }}
+    # A pull request can come from a fork, so only a manual run may use another runner.
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && vars.FLEKTOR_SECURITY_RUNNER_LABEL || 'ubuntu-24.04' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -98,13 +99,30 @@ jobs:
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.100.1 --profile minimal
       - name: Probe Linux kernel capabilities
+        id: kernel
+        env:
+          REQUIRED_LANDLOCK_ABI: "10"
         run: |
           set -euo pipefail
           cargo test -p flektor-plugin-sdk --locked --features security-test-support --test sandbox_linux_kernel_capabilities -- --nocapture | tee "$RUNNER_TEMP/security-kernel-capabilities.txt"
           cat "$RUNNER_TEMP/security-kernel-capabilities.txt" >> "$GITHUB_STEP_SUMMARY"
+          abi="$(sed -nE 's/.*Landlock ABI: ([0-9]+)$/\1/p' "$RUNNER_TEMP/security-kernel-capabilities.txt")"
+          if [[ -z "$abi" ]]; then
+            echo "::error title=Linux sandbox::The kernel probe did not report a Landlock ABI."
+            exit 1
+          fi
+          if (( abi >= REQUIRED_LANDLOCK_ABI )); then
+            echo "enforcement=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enforcement=false" >> "$GITHUB_OUTPUT"
+            message="Sandbox enforcement tests skipped: Landlock ABI $REQUIRED_LANDLOCK_ABI is required and this kernel has $abi. See RFC REL-16 for the evidence."
+            echo "::warning title=Linux sandbox::$message"
+            echo "**$message**" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: List ignored sandbox enforcement tests
         run: cargo test -p flektor-plugin-sdk --locked --features sandbox-linux --lib -- --ignored --list | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run ignored sandbox enforcement tests
+        if: steps.kernel.outputs.enforcement == 'true'
         run: cargo test -p flektor-plugin-sdk --locked --features sandbox-linux --lib -- --ignored
       - name: List multiuser security tests
         run: cargo test -p flektor-sdk --features plugin-host --locked --test multiuser_fixture -- --list | tee -a "$GITHUB_STEP_SUMMARY"
@@ -140,6 +158,10 @@ jobs:
       matrix:
         part: ${{ fromJSON(needs.changes.outputs.full_suite == 'true' && '["static","tests","package"]' || '["static"]') }}
     env:
+      # Debug information fills the runner disk, and the linker then stops with a bus error.
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
       FLEKTOR_STABLE_PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -203,7 +225,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: needs.changes.outputs.full_suite == 'true' && matrix.part == 'static'
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - name: Generate TypeScript contract bindings for the session inventory
         if: needs.changes.outputs.full_suite == 'true' && matrix.part == 'static'
         working-directory: sdk/typescript
@@ -229,6 +251,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/free-disk-space
       - uses: ./.github/actions/runner-memory
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
       - name: Install nightly Miri toolchain
         run: rustup toolchain install nightly --profile minimal --component miri --component rust-src
       - name: Build the Miri sysroot
@@ -446,6 +470,7 @@ jobs:
           CARGO_INCREMENTAL: "0"
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"
+          FLEKTOR_TEST_SERVICES: "1"
         run: ./scripts/check.sh coverage
       - name: Enforce core ring coverage
         if: always()

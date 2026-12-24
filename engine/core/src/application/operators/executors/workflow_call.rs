@@ -158,7 +158,7 @@ impl NodeOperator for WorkflowCall {
         if !async_ && !status.is_terminal() {
             return Ok(RunOutcome::Suspend(SuspendRequest::WorkflowCallPoll {
                 duration: poll_interval,
-                child_execution: Some(response.execution.clone()),
+                child_execution: Some(response.execution),
             }));
         }
         let values = Self::project_node_values(response)?;

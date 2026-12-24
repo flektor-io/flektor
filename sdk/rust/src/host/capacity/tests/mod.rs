@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 
-use crate::contracts::domain::workflow::LimitSet;
-use crate::core_runtime::internal::{EngineRuntimeConfig, MAX_RUNTIME_WORKER_CONCURRENCY};
 use crate::host::config::{HostConfigEnvelope, HostConfigInputs, HostConfigNormalizer};
+use flektor_contracts::domain::workflow::LimitSet;
+use flektor_runtime::internal::{EngineRuntimeConfig, MAX_RUNTIME_WORKER_CONCURRENCY};
 
 use super::{
     CapacityCheckOptions, CapacityEnforcement, CapacityFindingSeverity, CapacityInvariantChecker,

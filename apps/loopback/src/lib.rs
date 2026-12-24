@@ -15,7 +15,8 @@ use flektor_contracts::domain::error::{ErrorPhase, FlektorError};
 use flektor_contracts::port_bridge::PortBridgeTransport;
 #[cfg(feature = "graph-code")]
 use flektor_contracts::ports::{
-    ActivationIntent, DurableActivationConnectorKey, WorkerActivationPort, WorkerActivationResult,
+    ActivationIntent, DURABLE_ACTIVATION_PORT_NAME, DurableActivationConnectorKey,
+    WorkerActivationPort, WorkerActivationResult,
 };
 use flektor_contracts::ports::{AdminRole, EgressAuthorizer, EgressPolicyControlPort, ScopeGrant};
 use flektor_host::plugin_manager::ComponentBootstrapOptions;
@@ -554,6 +555,7 @@ async fn build_control(
     let mut engine_config = normalized.engine_runtime;
     #[cfg(feature = "service")]
     let metric_views = engine_config.observability.metrics.clone();
+    let promise_limits = engine_config.promises;
     let mut host_options_paths = normalized.host_options_paths;
     if summary_export_enabled {
         engine_config.observability.summary_events_enabled = true;
@@ -584,21 +586,28 @@ async fn build_control(
             worker_concurrency_environment,
         )
         .with_remote_engine_membership(engine_membership_adapter_configured);
-    #[cfg(feature = "graph-code")]
-    {
-        builder = builder.worker_activation_port(activation_port.clone());
-    }
     #[cfg(feature = "service")]
     if let Some(options) = normalized.otlp {
         builder = otlp::install(builder, options, metric_views, &EnvSecretHandles::default())
             .map_err(profile_startup_error)?;
     }
+    #[cfg(feature = "graph-code")]
+    let mut accepts_remote_workers = true;
     if !durability.is_stateless() {
-        let adapters = configured_durability_adapters(&durability, None)
+        let adapters = configured_durability_adapters(&durability, &promise_limits, None)
             .await
             .map_err(profile_startup_error)?
             .ok_or_else(|| "durability adapter configuration is missing".to_owned())?;
+        #[cfg(feature = "graph-code")]
+        {
+            accepts_remote_workers = adapters.profile_has_port(DURABLE_ACTIVATION_PORT_NAME);
+        }
         builder = builder.with_in_process_adapters(adapters);
+    }
+    // A schema without the `cluster` module cannot store the activations of remote workers.
+    #[cfg(feature = "graph-code")]
+    if accepts_remote_workers {
+        builder = builder.worker_activation_port(activation_port.clone());
     }
     #[cfg(feature = "service")]
     let (authorizer, egress_control) = {
@@ -651,70 +660,20 @@ async fn build_control(
         }
     }
     if let Some(bridge) = bridge {
-        let transport: Arc<dyn PortBridgeTransport> = match bridge.protocol {
-            PortBridgeProtocol::Json => Arc::new(
-                JsonPortBridgeClient::connect(bridge.endpoint.clone())
-                    .map_err(|error| {
-                        format!("JSON port bridge client construction failed: {error}")
-                    })?
-                    .with_max_body_bytes(server_limits.max_request_bytes)
-                    .with_optional_authorization(bridge.token.clone()),
-            ),
-            PortBridgeProtocol::Connect => Arc::new(
-                ConnectPortBridgeClient::connect(bridge.endpoint.clone())
-                    .map_err(|_| "port bridge client construction failed".to_owned())?
-                    .with_optional_authorization(bridge.token.clone()),
-            ),
-            _ => return Err("unsupported port bridge protocol".into()),
-        };
-        for package in parse_host_operators(host_operator_configs, Arc::clone(&transport))? {
-            builder = builder.install_connector(package);
+        builder = RemoteBridgeEndpoint {
+            endpoint: bridge.endpoint,
+            token: bridge.token,
+            protocol: bridge.protocol,
         }
-        if durability.is_stateless() && !host_operator_callback_only {
-            #[cfg(feature = "service")]
-            let capabilities = timeout(Duration::from_secs(10), transport.capabilities_detailed())
-                .await
-                .map_err(|_| "port bridge capability check timed out".to_owned())?
-                .map_err(|_| "port bridge capabilities could not be read".to_owned())?;
-            #[cfg(not(feature = "service"))]
-            let capabilities = transport
-                .capabilities_detailed()
-                .await
-                .map_err(|_| "port bridge capabilities could not be read".to_owned())?;
-            #[cfg(feature = "service")]
-            let asset_only = asset_only_bridge(options.host_config.as_ref(), &capabilities);
-            #[cfg(not(feature = "service"))]
-            let asset_only = false;
-            if asset_only {
-                #[cfg(feature = "service")]
-                {
-                    let health = timeout(Duration::from_secs(10), transport.health())
-                        .await
-                        .map_err(|_| "asset port bridge health check timed out".to_owned())?
-                        .map_err(|_| "asset port bridge health check failed".to_owned())?;
-                    if !health.ok {
-                        return Err("asset port bridge is not healthy".to_owned());
-                    }
-                    builder = builder.with_remote_asset_registry(transport);
-                }
-            } else if !declares_adapters(options.host_config.as_ref()) {
-                if capabilities
-                    .iter()
-                    .any(|capability| capability == "expressionFunctions")
-                {
-                    builder = builder.with_remote_expression_functions(transport);
-                }
-            } else {
-                let deployment_registry_enabled = capabilities
-                    .iter()
-                    .any(|capability| capability == "deploymentRegistry");
-                let config = RemotePortBridgeConfig::new(bridge.endpoint, 10_000)
-                    .with_optional_authorization(bridge.token)
-                    .with_deployment_registry_enabled(deployment_registry_enabled)
-                    .with_transport(transport);
-                builder = builder.with_remote_ports(config);
-            }
-        }
+        .install(
+            builder,
+            host_operator_configs,
+            durability.is_stateless(),
+            host_operator_callback_only,
+            options.host_config.as_ref(),
+            server_limits.max_request_bytes,
+        )
+        .await?;
     }
     let mut runtime = builder.build().await.map_err(|error| {
         if require_graph_admission {
@@ -755,7 +714,7 @@ async fn build_control(
     })?;
     let admin_options = admin_config
         .map(|config| {
-            admin::NativeAdminServer::new(config, token.as_str(), Utc::now())
+            admin::NativeAdminServer::new(&config, token.as_str(), Utc::now())
                 .map(|server| server.options)
         })
         .transpose()?;
@@ -775,8 +734,7 @@ async fn build_control(
             capacity_findings,
         },
         Some((selected_profile.id().to_owned(), selected_profile.version())),
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     if let Some(scope) = options.managed_scope.as_ref() {
         let credential = ScopedControlCredential::static_token(
             token,
@@ -807,6 +765,95 @@ async fn build_control(
         admin_options,
         egress_control,
     ))
+}
+
+struct RemoteBridgeEndpoint {
+    endpoint: String,
+    token: Option<String>,
+    protocol: PortBridgeProtocol,
+}
+
+impl RemoteBridgeEndpoint {
+    async fn install(
+        self,
+        mut builder: RuntimeBuilder,
+        host_operator_configs: Option<Vec<Value>>,
+        durability_is_stateless: bool,
+        host_operator_callback_only: bool,
+        host_config: Option<&Value>,
+        max_request_bytes: u64,
+    ) -> Result<RuntimeBuilder, String> {
+        let RemoteBridgeEndpoint {
+            endpoint,
+            token,
+            protocol,
+        } = self;
+        let transport: Arc<dyn PortBridgeTransport> = match protocol {
+            PortBridgeProtocol::Json => Arc::new(
+                JsonPortBridgeClient::connect(endpoint.clone())
+                    .map_err(|error| {
+                        format!("JSON port bridge client construction failed: {error}")
+                    })?
+                    .with_max_body_bytes(max_request_bytes)
+                    .with_optional_authorization(token.clone()),
+            ),
+            PortBridgeProtocol::Connect => Arc::new(
+                ConnectPortBridgeClient::connect(endpoint.clone())
+                    .map_err(|_| "port bridge client construction failed".to_owned())?
+                    .with_optional_authorization(token.clone()),
+            ),
+            _ => return Err("unsupported port bridge protocol".into()),
+        };
+        for package in parse_host_operators(host_operator_configs, &Arc::clone(&transport))? {
+            builder = builder.install_connector(package);
+        }
+        if durability_is_stateless && !host_operator_callback_only {
+            #[cfg(feature = "service")]
+            let capabilities = timeout(Duration::from_secs(10), transport.capabilities_detailed())
+                .await
+                .map_err(|_| "port bridge capability check timed out".to_owned())?
+                .map_err(|_| "port bridge capabilities could not be read".to_owned())?;
+            #[cfg(not(feature = "service"))]
+            let capabilities = transport
+                .capabilities_detailed()
+                .await
+                .map_err(|_| "port bridge capabilities could not be read".to_owned())?;
+            #[cfg(feature = "service")]
+            let asset_only = asset_only_bridge(host_config, &capabilities);
+            #[cfg(not(feature = "service"))]
+            let asset_only = false;
+            if asset_only {
+                #[cfg(feature = "service")]
+                {
+                    let health = timeout(Duration::from_secs(10), transport.health())
+                        .await
+                        .map_err(|_| "asset port bridge health check timed out".to_owned())?
+                        .map_err(|_| "asset port bridge health check failed".to_owned())?;
+                    if !health.ok {
+                        return Err("asset port bridge is not healthy".to_owned());
+                    }
+                    builder = builder.with_remote_asset_registry(transport);
+                }
+            } else if !declares_adapters(host_config) {
+                if capabilities
+                    .iter()
+                    .any(|capability| capability == "expressionFunctions")
+                {
+                    builder = builder.with_remote_expression_functions(transport);
+                }
+            } else {
+                let deployment_registry_enabled = capabilities
+                    .iter()
+                    .any(|capability| capability == "deploymentRegistry");
+                let config = RemotePortBridgeConfig::new(endpoint, 10_000)
+                    .with_optional_authorization(token)
+                    .with_deployment_registry_enabled(deployment_registry_enabled)
+                    .with_transport(transport);
+                builder = builder.with_remote_ports(config);
+            }
+        }
+        Ok(builder)
+    }
 }
 
 fn validate_native_profile_capabilities(
@@ -863,6 +910,10 @@ fn host_operator_bridge_is_callback_only(
         })
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Error adapters are passed directly to map_err"
+)]
 fn profile_startup_error(error: CoreError) -> String {
     let envelope = FlektorError::from_core(&error, ErrorPhase::Planning);
     // The existing ABI error buffer carries UTF-8; preserve the neutral envelope at this boundary.

@@ -1,3 +1,4 @@
+use crate::storage_postgres_implementation::PostgresModule;
 use std::collections::BTreeSet as CollectionsBTreeSet;
 use std::{
     sync::{Arc, Mutex},
@@ -22,11 +23,12 @@ use flektor_contracts::telemetry::names;
 use metrics::{counter, histogram};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use sqlx::{PgConnection, Row, types::Json};
+use sqlx::{PgConnection, Row, postgres::PgRow, types::Json};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
 
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 use crate::storage_postgres_implementation::{PostgresStorage, PostgresStorageError};
 
 pub use flektor_contracts::ports::{
@@ -376,6 +378,289 @@ impl VisibilityIndexRecord {
     }
 }
 
+/// The scope settings that a publication depends on. A schema change advances `schema_revision`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct VisibilitySettings {
+    max_attributes: i32,
+    max_attribute_bytes: i32,
+    max_cardinality: i32,
+    schema_revision: i64,
+}
+
+impl VisibilitySettings {
+    fn from_row(row: &PgRow) -> Result<Self, CoreError> {
+        Ok(Self {
+            max_attributes: row
+                .try_get("max_attributes")
+                .map_err(PostgresStorage::core_sqlx)?,
+            max_attribute_bytes: row
+                .try_get("max_attribute_bytes")
+                .map_err(PostgresStorage::core_sqlx)?,
+            max_cardinality: row
+                .try_get("max_cardinality")
+                .map_err(PostgresStorage::core_sqlx)?,
+            schema_revision: row
+                .try_get("schema_revision")
+                .map_err(PostgresStorage::core_sqlx)?,
+        })
+    }
+
+    /// Locks the row of an enabled scope and returns its last committed settings.
+    async fn lock_on(
+        connection: &mut PgConnection,
+        scope: &ProductScope,
+    ) -> Result<Option<Self>, CoreError> {
+        let row = sqlx::query(
+            "SELECT max_attributes, max_attribute_bytes, max_cardinality, schema_revision
+             FROM flektor_visibility_scopes
+             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+               AND enabled = TRUE
+             FOR NO KEY UPDATE",
+        )
+        .bind_scope(scope)
+        .fetch_optional(connection)
+        .await
+        .map_err(PostgresStorage::core_sqlx)?;
+        row.as_ref().map(Self::from_row).transpose()
+    }
+
+    fn limit(value: i32) -> Result<usize, CoreError> {
+        usize::try_from(value).map_err(|_| CoreError::InvalidCommand {
+            reason: "visibility configuration is invalid".into(),
+        })
+    }
+}
+
+/// One visibility update that was prepared against the settings of its scope.
+struct VisibilityPublication<'a> {
+    view: &'a ExecutionView,
+    settings: VisibilitySettings,
+    schema: Option<VisibilitySchema>,
+    attributes: Map<String, Value>,
+    previous_attributes: Map<String, Value>,
+}
+
+impl<'a> VisibilityPublication<'a> {
+    /// Reads the settings, the schema, and the last published attributes of the execution without a
+    /// lock. Returns `None` when the scope is not enabled.
+    ///
+    /// The caller's transaction owns the execution, so no other publication can replace its
+    /// attributes.
+    async fn prepare_on(
+        connection: &mut PgConnection,
+        view: &'a ExecutionView,
+    ) -> Result<Option<Self>, CoreError> {
+        let scope = &view.metadata.scope;
+        let Some(row) = sqlx::query(
+            "SELECT scopes.max_attributes, scopes.max_attribute_bytes, scopes.max_cardinality,
+                    scopes.schema_revision, schemas.schema_json,
+                    CASE WHEN schemas.schema_json IS NOT NULL THEN COALESCE(
+                        (SELECT payload -> 'attributes'
+                         FROM flektor_visibility_index_updates
+                         WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+                           AND execution_id = $5 AND run_id = $6 AND indexed_at IS NULL
+                         ORDER BY sequence DESC LIMIT 1),
+                        (SELECT attributes FROM flektor_execution_index
+                         WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+                           AND execution_id = $5 AND run_id = $6))
+                    END AS previous_attributes
+             FROM flektor_visibility_scopes AS scopes
+             LEFT JOIN flektor_visibility_attribute_schemas AS schemas
+                ON schemas.organization_id = scopes.organization_id
+               AND schemas.project_id = scopes.project_id
+               AND schemas.environment = scopes.environment
+               AND schemas.workflow_id = $4
+             WHERE scopes.organization_id = $1 AND scopes.project_id = $2
+               AND scopes.environment = $3 AND scopes.enabled = TRUE",
+        )
+        .bind_scope(scope)
+        .bind(&view.metadata.workflow_id)
+        .bind_execution(&view.execution)
+        .fetch_optional(connection)
+        .await
+        .map_err(PostgresStorage::core_sqlx)?
+        else {
+            return Ok(None);
+        };
+        let settings = VisibilitySettings::from_row(&row)?;
+        let schema = row
+            .try_get::<Option<Json<Value>>, _>("schema_json")
+            .map_err(PostgresStorage::core_sqlx)?
+            .map(|json| {
+                serde_json::from_value::<VisibilitySchema>(json.0)
+                    .ok()
+                    .filter(|schema| schema.validate().is_ok())
+                    .ok_or_else(|| CoreError::InvalidCommand {
+                        reason: "visibility attribute schema is invalid".into(),
+                    })
+            })
+            .transpose()?;
+        let attributes = VisibilityIndexRecord::attributes_from(
+            view,
+            schema.as_ref(),
+            VisibilitySettings::limit(settings.max_attributes)?,
+            VisibilitySettings::limit(settings.max_attribute_bytes)?,
+        )?;
+        let previous_attributes = row
+            .try_get::<Option<Json<Map<String, Value>>>, _>("previous_attributes")
+            .map_err(PostgresStorage::core_sqlx)?
+            .map(|attributes| attributes.0)
+            .unwrap_or_default();
+        Ok(Some(Self {
+            view,
+            settings,
+            schema,
+            attributes,
+            previous_attributes,
+        }))
+    }
+
+    /// Returns the attributes whose value this execution did not publish last, in schema order.
+    fn new_values(&self) -> impl Iterator<Item = (&str, &Value)> {
+        self.schema
+            .iter()
+            .flat_map(|schema| &schema.attributes)
+            .filter_map(|attribute| {
+                let value = self.attributes.get(&attribute.name)?;
+                (self.previous_attributes.get(&attribute.name) != Some(value))
+                    .then_some((attribute.name.as_str(), value))
+            })
+    }
+
+    fn has_new_values(&self) -> bool {
+        self.new_values().next().is_some()
+    }
+
+    /// Rejects a value that would exceed the cardinality limit. The caller holds the scope row, so
+    /// no other publication can add a value at the same time.
+    ///
+    /// A value that another execution already has needs no count, and the attribute index finds it.
+    /// One scan then counts the values of every attribute that gets a value nobody has.
+    ///
+    /// `LIMIT 16` removes no value, because a scope accepts at most 16 attributes. PostgreSQL would
+    /// otherwise plan for 100, and sort the scanned rows on disk instead of hashing them.
+    async fn check_cardinality_on(&self, connection: &mut PgConnection) -> Result<(), CoreError> {
+        let (names, values): (Vec<_>, Vec<_>) = self
+            .new_values()
+            .map(|(name, value)| (name, Json(value)))
+            .unzip();
+        if names.is_empty() {
+            return Ok(());
+        }
+        let scope = &self.view.metadata.scope;
+        let exceeded = sqlx::query_scalar::<_, bool>(
+            "WITH pending AS (
+                SELECT DISTINCT ON (execution_id, run_id)
+                       execution_id, run_id, payload -> 'attributes' AS attributes
+                FROM flektor_visibility_index_updates
+                WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+                  AND indexed_at IS NULL AND (execution_id, run_id) <> ($4, $5)
+                ORDER BY execution_id, run_id, sequence DESC
+             ), added AS (
+                SELECT name, value
+                FROM (SELECT * FROM unnest($6::text[], $7::jsonb[]) AS new_values(name, value)
+                      LIMIT 16) AS changed
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM pending WHERE attributes -> name = value
+                ) AND NOT EXISTS (
+                    SELECT 1 FROM flektor_execution_index AS idx
+                    WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+                      AND (execution_id, run_id) <> ($4, $5)
+                      AND attributes @> jsonb_build_object(name, value)
+                      AND NOT EXISTS (
+                          SELECT 1 FROM pending
+                          WHERE pending.execution_id = idx.execution_id
+                            AND pending.run_id = idx.run_id
+                      )
+                )
+             ), current_values AS (
+                SELECT added.name, idx.attributes -> added.name AS value
+                FROM flektor_execution_index AS idx CROSS JOIN added
+                WHERE (SELECT EXISTS (SELECT 1 FROM added))
+                  AND organization_id = $1 AND project_id = $2 AND environment = $3
+                  AND (execution_id, run_id) <> ($4, $5)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM pending
+                      WHERE pending.execution_id = idx.execution_id
+                        AND pending.run_id = idx.run_id
+                  )
+                GROUP BY 1, 2
+                UNION ALL
+                SELECT added.name, pending.attributes -> added.name
+                FROM pending CROSS JOIN added
+             )
+             SELECT EXISTS (
+                SELECT 1 FROM added
+                WHERE (SELECT COUNT(DISTINCT value) FROM current_values
+                       WHERE current_values.name = added.name) >= $8
+             )",
+        )
+        .bind_scope(scope)
+        .bind_execution(&self.view.execution)
+        .bind(names)
+        .bind(values)
+        .bind(i64::from(self.settings.max_cardinality))
+        .fetch_one(connection)
+        .await
+        .map_err(PostgresStorage::core_sqlx)?;
+        if exceeded {
+            return Err(CoreError::InvalidCommand {
+                reason: "visibility attribute cardinality limit exceeded".into(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Takes the next sequence of the scope and stores the update in one statement. Returns `false`,
+    /// and stores nothing, when the scope no longer has the settings of this publication.
+    async fn store_on(
+        &self,
+        connection: &mut PgConnection,
+        updated_at: DateTime<Utc>,
+    ) -> Result<bool, CoreError> {
+        let scope = &self.view.metadata.scope;
+        let schema_version = self.schema.as_ref().map_or(1, |schema| schema.version);
+        let record = VisibilityIndexRecord::from_view(
+            self.view,
+            updated_at,
+            schema_version,
+            self.attributes.clone(),
+        );
+        let payload = serde_json::to_value(&record).map_err(|_| CoreError::Store {
+            reason: "visibility index serialization failed".into(),
+        })?;
+        let stored = sqlx::query(
+            "WITH scope AS (
+                UPDATE flektor_visibility_scopes
+                SET next_sequence = next_sequence + 1
+                WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+                  AND enabled = TRUE AND max_attributes = $4 AND max_attribute_bytes = $5
+                  AND max_cardinality = $6 AND schema_revision = $7
+                RETURNING next_sequence - 1 AS sequence
+             )
+             INSERT INTO flektor_visibility_index_updates
+                (organization_id, project_id, environment, sequence, execution_id, run_id,
+                 source_revision, schema_version, payload, created_at)
+             SELECT $1, $2, $3, sequence, $8, $9, $10, $11, $12, $13 FROM scope",
+        )
+        .bind_scope(scope)
+        .bind(self.settings.max_attributes)
+        .bind(self.settings.max_attribute_bytes)
+        .bind(self.settings.max_cardinality)
+        .bind(self.settings.schema_revision)
+        .bind_execution(&self.view.execution)
+        .bind(self.view.revision)
+        .bind(schema_version)
+        .bind(Json(payload))
+        .bind(updated_at)
+        .execute(connection)
+        .await
+        .map_err(PostgresStorage::core_sqlx)?
+        .rows_affected();
+        Ok(stored == 1)
+    }
+}
+
 #[derive(Clone)]
 pub struct PostgresVisibilityIndexer {
     storage: PostgresStorage,
@@ -403,8 +688,17 @@ impl PostgresVisibilityIndexer {
         storage: PostgresStorage,
         options: VisibilityOptions,
     ) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Visibility)?;
         options.validate()?;
         Ok(Self { storage, options })
+    }
+
+    fn validate_scope(scope: &ProductScope) -> Result<(), PostgresStorageError> {
+        scope
+            .validate()
+            .map_err(|_| PostgresStorageError::InvalidOption {
+                name: "visibility scope",
+            })
     }
 
     /// Wraps this indexer in a Host-managed background resource.
@@ -530,11 +824,7 @@ impl PostgresVisibilityIndexer {
         enabled: bool,
         now: DateTime<Utc>,
     ) -> Result<(), PostgresStorageError> {
-        scope
-            .validate()
-            .map_err(|_| PostgresStorageError::InvalidOption {
-                name: "visibility scope",
-            })?;
+        Self::validate_scope(scope)?;
         let lag_threshold_ms =
             i64::try_from(self.options.lag_threshold.as_millis()).map_err(|_| {
                 PostgresStorageError::InvalidOption {
@@ -563,9 +853,7 @@ impl PostgresVisibilityIndexer {
                                                   EXCLUDED.rebuild_rate_per_second),
                            rebuild_refilled_at = EXCLUDED.rebuild_refilled_at",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(enabled)
         .bind(lag_threshold_ms)
         .bind(rebuild_rate)
@@ -586,11 +874,7 @@ impl PostgresVisibilityIndexer {
         schema: &VisibilitySchema,
         now: DateTime<Utc>,
     ) -> Result<(), PostgresStorageError> {
-        scope
-            .validate()
-            .map_err(|_| PostgresStorageError::InvalidOption {
-                name: "visibility scope",
-            })?;
+        Self::validate_scope(scope)?;
         schema.validate_with_options(&self.options)?;
         if workflow_id.trim().is_empty() || workflow_id.trim() != workflow_id {
             return Err(PostgresStorageError::InvalidOption {
@@ -624,9 +908,7 @@ impl PostgresVisibilityIndexer {
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $5::BIGINT, $9)
              ON CONFLICT (organization_id, project_id, environment) DO NOTHING",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(lag_threshold_ms)
         .bind(rebuild_rate)
         .bind(i32::try_from(self.options.max_attributes).unwrap_or(i32::MAX))
@@ -645,9 +927,7 @@ impl PostgresVisibilityIndexer {
                  rebuild_refilled_at = $9
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(lag_threshold_ms)
         .bind(rebuild_rate)
         .bind(i32::try_from(self.options.max_attributes).unwrap_or(i32::MAX))
@@ -662,9 +942,7 @@ impl PostgresVisibilityIndexer {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND workflow_id = $4 FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(workflow_id)
         .fetch_optional(&mut *tx)
         .await
@@ -695,9 +973,7 @@ impl PostgresVisibilityIndexer {
                            schema_json = EXCLUDED.schema_json,
                            updated_at = EXCLUDED.updated_at",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(workflow_id)
         .bind(schema.version)
         .bind(Json(schema_json))
@@ -711,9 +987,7 @@ impl PostgresVisibilityIndexer {
                  SET schema_revision = schema_revision + 1
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .execute(&mut *tx)
             .await
             .map_err(PostgresStorageError::from_sqlx)?;
@@ -731,9 +1005,7 @@ impl PostgresVisibilityIndexer {
              FROM flektor_visibility_scopes
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_optional(self.storage.pool())
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -765,9 +1037,7 @@ impl PostgresVisibilityIndexer {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND indexed_at IS NULL",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_one(self.storage.pool())
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -775,9 +1045,7 @@ impl PostgresVisibilityIndexer {
             "SELECT COUNT(*) FROM flektor_execution_index
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_one(self.storage.pool())
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -786,9 +1054,7 @@ impl PostgresVisibilityIndexer {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND indexed_at IS NULL",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .fetch_one(self.storage.pool())
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -829,11 +1095,7 @@ impl PostgresVisibilityIndexer {
         now: DateTime<Utc>,
         lease: Option<Duration>,
     ) -> Result<Option<VisibilityUpdateLease>, PostgresStorageError> {
-        scope
-            .validate()
-            .map_err(|_| PostgresStorageError::InvalidOption {
-                name: "visibility scope",
-            })?;
+        Self::validate_scope(scope)?;
         if owner.trim().is_empty() || owner.trim() != owner || owner.len() > 128 {
             return Err(PostgresStorageError::InvalidOption {
                 name: "visibility lease owner",
@@ -876,9 +1138,7 @@ impl PostgresVisibilityIndexer {
                        updates.source_revision, updates.schema_version, updates.payload,
                        updates.lease_fence, updates.lease_expires_at",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(owner)
         .bind(now)
         .bind(lease_ms)
@@ -945,9 +1205,7 @@ impl PostgresVisibilityIndexer {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
              FOR UPDATE",
         )
-        .bind(&lease.scope.organization_id)
-        .bind(&lease.scope.project_id)
-        .bind(&lease.scope.environment)
+        .bind_scope(&lease.scope)
         .fetch_optional(&mut *tx)
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -969,9 +1227,7 @@ impl PostgresVisibilityIndexer {
                    AND sequence > $4 AND sequence < $5 AND indexed_at IS NULL
              )",
         )
-        .bind(&lease.scope.organization_id)
-        .bind(&lease.scope.project_id)
-        .bind(&lease.scope.environment)
+        .bind_scope(&lease.scope)
         .bind(indexed_through)
         .bind(lease_sequence)
         .fetch_one(&mut *tx)
@@ -1010,11 +1266,8 @@ impl PostgresVisibilityIndexer {
                            indexed_at = EXCLUDED.indexed_at
              WHERE EXCLUDED.source_revision > flektor_execution_index.source_revision",
         )
-        .bind(&lease.record.scope.organization_id)
-        .bind(&lease.record.scope.project_id)
-        .bind(&lease.record.scope.environment)
-        .bind(lease.record.execution.execution_id.as_str())
-        .bind(lease.record.execution.run_id.as_str())
+        .bind_scope(&lease.record.scope)
+        .bind_execution(&lease.record.execution)
         .bind(&lease.record.workflow_id)
         .bind(&lease.record.workflow_version)
         .bind(&lease.record.pinned_workflow_version)
@@ -1057,12 +1310,9 @@ impl PostgresVisibilityIndexer {
                AND lease_expires_at > $1 AND indexed_at IS NULL",
         )
         .bind(now)
-        .bind(&lease.scope.organization_id)
-        .bind(&lease.scope.project_id)
-        .bind(&lease.scope.environment)
+        .bind_scope(&lease.scope)
         .bind(i64::try_from(lease.sequence).map_err(|_| PostgresStorageError::StaleFence)?)
-        .bind(lease.execution.execution_id.as_str())
-        .bind(lease.execution.run_id.as_str())
+        .bind_execution(&lease.execution)
         .bind(lease.source_revision)
         .bind(&lease.owner)
         .bind(i64::try_from(lease.fence).map_err(|_| PostgresStorageError::StaleFence)?)
@@ -1081,9 +1331,7 @@ impl PostgresVisibilityIndexer {
         )
         .bind(i64::try_from(lease.sequence).map_err(|_| PostgresStorageError::StaleFence)?)
         .bind(now)
-        .bind(&lease.scope.organization_id)
-        .bind(&lease.scope.project_id)
-        .bind(&lease.scope.environment)
+        .bind_scope(&lease.scope)
         .execute(&mut *tx)
         .await
         .map_err(PostgresStorageError::from_sqlx)?
@@ -1129,19 +1377,16 @@ impl PostgresVisibilityIndexer {
                 name: "visibility rebuild batch",
             });
         }
-        scope
-            .validate()
-            .map_err(|_| PostgresStorageError::InvalidOption {
-                name: "visibility scope",
-            })?;
+        Self::validate_scope(scope)?;
         let candidate_limit = limit.min(MAX_VISIBILITY_BATCH);
         let rows = sqlx::query(
             "SELECT executions.execution_id, executions.run_id,
-                    latest.event_json -> 'after' AS view_json,
+                    CASE WHEN latest.created_at IS NOT NULL THEN executions.view_json END
+                        AS view_json,
                     executions.definition_json, latest.created_at
              FROM flektor_executions AS executions
              LEFT JOIN LATERAL (
-                 SELECT event_json, created_at
+                 SELECT created_at
                  FROM flektor_execution_events
                  WHERE execution_id = executions.execution_id
                    AND run_id = executions.run_id
@@ -1154,9 +1399,7 @@ impl PostgresVisibilityIndexer {
              ORDER BY executions.execution_id, executions.run_id
              LIMIT $6",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(
             cursor
                 .after
@@ -1196,9 +1439,7 @@ impl PostgresVisibilityIndexer {
              VALUES ($1, $2, $3)
              ON CONFLICT (organization_id, project_id, environment) DO NOTHING",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .execute(&mut *token_tx)
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -1209,9 +1450,7 @@ impl PostgresVisibilityIndexer {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
              FOR UPDATE",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .fetch_one(&mut *token_tx)
             .await
             .map_err(PostgresStorageError::from_sqlx)?;
@@ -1235,9 +1474,7 @@ impl PostgresVisibilityIndexer {
             )
             .bind(available_tokens)
             .bind(now)
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .execute(&mut *token_tx)
             .await
             .map_err(PostgresStorageError::from_sqlx)?;
@@ -1260,9 +1497,7 @@ impl PostgresVisibilityIndexer {
         )
         .bind(remaining_tokens)
         .bind(now)
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .execute(&mut *token_tx)
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
@@ -1337,9 +1572,7 @@ impl PostgresVisibilityIndexer {
                  WHERE organization_id = $2 AND project_id = $3 AND environment = $4",
             )
             .bind(now)
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .execute(self.storage.pool())
             .await
             .map_err(PostgresStorageError::from_sqlx)?;
@@ -1362,9 +1595,7 @@ impl PostgresVisibilityIndexer {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND workflow_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(workflow_id)
         .fetch_optional(&mut *connection)
         .await
@@ -1415,11 +1646,8 @@ impl PostgresVisibilityIndexer {
                            indexed_at = EXCLUDED.indexed_at
              WHERE EXCLUDED.source_revision > flektor_execution_index.source_revision",
         )
-        .bind(&record.scope.organization_id)
-        .bind(&record.scope.project_id)
-        .bind(&record.scope.environment)
-        .bind(record.execution.execution_id.as_str())
-        .bind(record.execution.run_id.as_str())
+        .bind_scope(&record.scope)
+        .bind_execution(&record.execution)
         .bind(&record.workflow_id)
         .bind(&record.workflow_version)
         .bind(&record.pinned_workflow_version)
@@ -1449,186 +1677,36 @@ impl PostgresVisibilityIndexer {
         Ok(())
     }
 
+    /// Publishes the visibility update of a committed view, when its scope is enabled.
+    ///
+    /// The scope row orders the updates, so its lock lasts until the transaction ends. Everything
+    /// that does not depend on other executions happens before that lock.
     pub(crate) async fn append_update_on(
         connection: &mut PgConnection,
         view: &ExecutionView,
         updated_at: DateTime<Utc>,
     ) -> Result<(), CoreError> {
-        let scope = &view.metadata.scope;
-        let scope_row = sqlx::query(
-            "UPDATE flektor_visibility_scopes
-             SET next_sequence = next_sequence + 1
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND enabled = TRUE
-             RETURNING next_sequence - 1 AS sequence, max_attributes,
-                       max_attribute_bytes, max_cardinality",
-        )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .fetch_optional(&mut *connection)
-        .await
-        .map_err(PostgresStorage::core_sqlx)?;
-        let Some(scope_row) = scope_row else {
+        let Some(mut publication) = VisibilityPublication::prepare_on(connection, view).await?
+        else {
             return Ok(());
         };
-        let sequence: i64 = scope_row
-            .try_get("sequence")
-            .map_err(PostgresStorage::core_sqlx)?;
-        let max_attributes = usize::try_from(
-            scope_row
-                .try_get::<i32, _>("max_attributes")
-                .map_err(PostgresStorage::core_sqlx)?,
-        )
-        .map_err(|_| CoreError::InvalidCommand {
-            reason: "visibility configuration is invalid".into(),
-        })?;
-        let max_attribute_bytes = usize::try_from(
-            scope_row
-                .try_get::<i32, _>("max_attribute_bytes")
-                .map_err(PostgresStorage::core_sqlx)?,
-        )
-        .map_err(|_| CoreError::InvalidCommand {
-            reason: "visibility configuration is invalid".into(),
-        })?;
-        let max_cardinality = i64::from(
-            scope_row
-                .try_get::<i32, _>("max_cardinality")
-                .map_err(PostgresStorage::core_sqlx)?,
-        );
-        let schema_json = sqlx::query_scalar::<_, Json<Value>>(
-            "SELECT schema_json FROM flektor_visibility_attribute_schemas
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND workflow_id = $4",
-        )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(&view.metadata.workflow_id)
-        .fetch_optional(&mut *connection)
-        .await
-        .map_err(PostgresStorage::core_sqlx)?
-        .map(|json| serde_json::from_value::<VisibilitySchema>(json.0))
-        .transpose()
-        .map_err(|_| CoreError::InvalidCommand {
-            reason: "visibility attribute schema is invalid".into(),
-        })?;
-        if let Some(schema) = &schema_json {
-            schema.validate().map_err(|_| CoreError::InvalidCommand {
-                reason: "visibility attribute schema is invalid".into(),
-            })?;
+        if !publication.has_new_values() && publication.store_on(connection, updated_at).await? {
+            return Ok(());
         }
-        let schema_version = schema_json.as_ref().map_or(1, |schema| schema.version);
-        let attributes = VisibilityIndexRecord::attributes_from(
-            view,
-            schema_json.as_ref(),
-            max_attributes,
-            max_attribute_bytes,
-        )?;
-        if let Some(schema) = &schema_json {
-            let previous_attributes = sqlx::query_scalar::<_, Option<Json<Map<String, Value>>>>(
-                "SELECT COALESCE(
-                    (SELECT payload -> 'attributes'
-                     FROM flektor_visibility_index_updates
-                     WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-                       AND execution_id = $4 AND run_id = $5 AND indexed_at IS NULL
-                     ORDER BY sequence DESC LIMIT 1),
-                    (SELECT attributes FROM flektor_execution_index
-                     WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-                       AND execution_id = $4 AND run_id = $5)
-                 ) AS attributes",
-            )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
-            .bind(view.execution.execution_id.as_str())
-            .bind(view.execution.run_id.as_str())
-            .fetch_one(&mut *connection)
-            .await
-            .map_err(PostgresStorage::core_sqlx)?
-            .map(|attributes| attributes.0)
-            .unwrap_or_default();
-            for attribute in &schema.attributes {
-                let Some(value) = attributes.get(&attribute.name) else {
-                    continue;
-                };
-                if previous_attributes.get(&attribute.name) == Some(value) {
-                    continue;
-                }
-                let (cardinality, contains_value): (i64, bool) = sqlx::query_as(
-                    "WITH current_values AS (
-                         SELECT idx.attributes -> $6 AS value
-                         FROM flektor_execution_index AS idx
-                         WHERE idx.organization_id = $1 AND idx.project_id = $2
-                           AND idx.environment = $3
-                           AND (idx.execution_id, idx.run_id) <> ($4, $5)
-                           AND idx.attributes ? $6
-                           AND NOT EXISTS (
-                               SELECT 1 FROM flektor_visibility_index_updates AS pending
-                               WHERE pending.organization_id = idx.organization_id
-                                 AND pending.project_id = idx.project_id
-                                 AND pending.environment = idx.environment
-                                 AND pending.execution_id = idx.execution_id
-                                 AND pending.run_id = idx.run_id
-                                 AND pending.indexed_at IS NULL
-                           )
-                         UNION ALL
-                         SELECT latest.payload -> 'attributes' -> $6 AS value
-                         FROM (
-                             SELECT DISTINCT ON (execution_id, run_id)
-                                    execution_id, run_id, payload
-                             FROM flektor_visibility_index_updates
-                             WHERE organization_id = $1 AND project_id = $2
-                               AND environment = $3 AND indexed_at IS NULL
-                               AND (execution_id, run_id) <> ($4, $5)
-                             ORDER BY execution_id, run_id, sequence DESC
-                         ) AS latest
-                         WHERE (latest.payload -> 'attributes') ? $6
-                     )
-                     SELECT COUNT(DISTINCT value)::BIGINT,
-                            COALESCE(BOOL_OR(value = $7), FALSE)
-                     FROM current_values WHERE value IS NOT NULL",
-                )
-                .bind(&scope.organization_id)
-                .bind(&scope.project_id)
-                .bind(&scope.environment)
-                .bind(view.execution.execution_id.as_str())
-                .bind(view.execution.run_id.as_str())
-                .bind(&attribute.name)
-                .bind(Json(value.clone()))
-                .fetch_one(&mut *connection)
-                .await
-                .map_err(PostgresStorage::core_sqlx)?;
-                if !contains_value && cardinality >= max_cardinality {
-                    return Err(CoreError::InvalidCommand {
-                        reason: "visibility attribute cardinality limit exceeded".into(),
-                    });
-                }
-            }
+        let Some(settings) = VisibilitySettings::lock_on(connection, &view.metadata.scope).await?
+        else {
+            return Ok(());
+        };
+        if settings != publication.settings {
+            let Some(current) = VisibilityPublication::prepare_on(connection, view).await? else {
+                return Ok(());
+            };
+            publication = current;
         }
-        let record = VisibilityIndexRecord::from_view(view, updated_at, schema_version, attributes);
-        let payload = serde_json::to_value(&record).map_err(|_| CoreError::Store {
-            reason: "visibility index serialization failed".into(),
-        })?;
-        sqlx::query(
-            "INSERT INTO flektor_visibility_index_updates
-                (organization_id, project_id, environment, sequence, execution_id, run_id,
-                 source_revision, schema_version, payload, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-        )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
-        .bind(sequence)
-        .bind(view.execution.execution_id.as_str())
-        .bind(view.execution.run_id.as_str())
-        .bind(view.revision)
-        .bind(schema_version)
-        .bind(Json(payload))
-        .bind(updated_at)
-        .execute(connection)
-        .await
-        .map_err(PostgresStorage::core_sqlx)?;
+        publication.check_cardinality_on(connection).await?;
+        if !publication.store_on(connection, updated_at).await? {
+            return Err(CoreError::ExecutionConflict);
+        }
         Ok(())
     }
 }
@@ -2007,7 +2085,7 @@ mod tests {
         view.status = WorkflowStatus::Failed;
         let earlier_finish = Utc::now();
         let later_finish = earlier_finish + chrono::Duration::seconds(1);
-        view.nodes.insert(
+        view.nodes_mut().insert(
             "z-earlier".into(),
             NodeState {
                 name: "recovery provider".into(),
@@ -2016,7 +2094,7 @@ mod tests {
                 ..NodeState::default()
             },
         );
-        view.nodes.insert(
+        view.nodes_mut().insert(
             "a-later".into(),
             NodeState {
                 name: "recovery provider".into(),
@@ -2038,7 +2116,7 @@ mod tests {
         // Arrange
         let mut view = execution_view();
         view.status = WorkflowStatus::Failed;
-        view.nodes.insert(
+        view.nodes_mut().insert(
             "node-state".into(),
             NodeState {
                 name: "recovery provider".into(),
@@ -2047,7 +2125,7 @@ mod tests {
                 ..NodeState::default()
             },
         );
-        view.timeline.push(TimelineEntry {
+        view.timeline_mut().push(TimelineEntry {
             kind: EventKind::NodeFailedTerminal,
             node_id: "timeline-terminal".into(),
             ..TimelineEntry::default()

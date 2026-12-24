@@ -314,7 +314,6 @@ mod tests {
 
         // Act
         let expanded = document
-            .clone()
             .expand_templates(&LimitSet::default())
             .expect("expands");
 

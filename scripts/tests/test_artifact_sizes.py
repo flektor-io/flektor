@@ -104,6 +104,19 @@ class ArtifactSizesTests(unittest.TestCase):
                 self.assertEqual(artifact["mode"], "hard-ceiling")
                 self.assertEqual(artifact["limitsBytes"]["tarballBytes"], 20 * 1024 * 1024)
 
+    def test_budget_entries_match_the_published_artifacts(self) -> None:
+        # Arrange
+        budget_path = Path(__file__).parents[1] / "config/size-budgets.json"
+        budgets = json.loads(budget_path.read_text(encoding="utf-8"))
+        root = Path(__file__).parents[2]
+        sizes = ArtifactSizes(root, root, (), budget_path, "sdk-pr")
+
+        # Act
+        published = sizes._all_release_artifact_ids()
+
+        # Assert
+        self.assertEqual(set(budgets["artifacts"]), published)
+
     def test_budget_exceeded_beyond_tolerance_fails(self) -> None:
         # Arrange
         baseline = 100

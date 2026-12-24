@@ -1,3 +1,5 @@
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -16,6 +18,7 @@ use serde_json::Value;
 use sqlx::{Row, postgres::PgRow, types::Json};
 
 use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 pub const MAX_POSTGRES_ACTIVE_QUEUES: usize = 4096;
 
@@ -27,9 +30,9 @@ pub struct PostgresVQueue {
 
 impl PostgresVQueue {
     /// Creates a virtual queue adapter that shares the execution authority's PostgreSQL pool.
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self { storage }
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Queues)?;
+        Ok(Self { storage })
     }
 
     fn scope(context: &NodeContext) -> Result<&ProductScope, CoreError> {
@@ -104,7 +107,7 @@ impl PostgresVQueue {
         ))?)
     }
 
-    fn duplicate_receipt(row: PgRow, item: &QueueItem) -> Result<EnqueueReceipt, CoreError> {
+    fn duplicate_receipt(row: &PgRow, item: &QueueItem) -> Result<EnqueueReceipt, CoreError> {
         let queue_id: String = row
             .try_get("queue_id")
             .map_err(PostgresStorage::core_sqlx)?;
@@ -229,9 +232,7 @@ impl PostgresVQueue {
         .bind(lease_token)
         .bind(Json(item_json))
         .bind(updated_at)
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&item.item_id)
         .execute(&mut **transaction)
         .await
@@ -267,9 +268,7 @@ impl VQueuePort for PostgresVQueue {
              VALUES ($1, $2, $3, $4, FALSE, 0, $5)
              ON CONFLICT (organization_id, project_id, environment, queue_id) DO NOTHING",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(item.queue.as_str())
         .bind(context.now())
         .execute(&mut *transaction)
@@ -282,15 +281,13 @@ impl VQueuePort for PostgresVQueue {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND item_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(&item.item_id)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(PostgresStorage::core_sqlx)?;
         if let Some(row) = existing {
-            let receipt = Self::duplicate_receipt(row, &item)?;
+            let receipt = Self::duplicate_receipt(&row, &item)?;
             transaction
                 .commit()
                 .await
@@ -304,9 +301,7 @@ impl VQueuePort for PostgresVQueue {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND queue_id = $4
              RETURNING next_sequence - 1",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(item.queue.as_str())
         .bind(context.now())
         .fetch_one(&mut *transaction)
@@ -322,9 +317,7 @@ impl VQueuePort for PostgresVQueue {
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'inbox', $11, NULL, 0, $12, $13)
              ON CONFLICT (organization_id, project_id, environment, item_id) DO NOTHING",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(item.queue.as_str())
         .bind(&item.item_id)
         .bind(sequence)
@@ -345,14 +338,12 @@ impl VQueuePort for PostgresVQueue {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND item_id = $4",
             )
-            .bind(&scope.organization_id)
-            .bind(&scope.project_id)
-            .bind(&scope.environment)
+            .bind_scope(scope)
             .bind(&item.item_id)
             .fetch_one(&mut *transaction)
             .await
             .map_err(PostgresStorage::core_sqlx)?;
-            let receipt = Self::duplicate_receipt(row, &item)?;
+            let receipt = Self::duplicate_receipt(&row, &item)?;
             transaction
                 .commit()
                 .await
@@ -399,9 +390,7 @@ impl VQueuePort for PostgresVQueue {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND queue_id = $4
              FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(queue.as_str())
         .fetch_optional(&mut *transaction)
         .await
@@ -422,9 +411,7 @@ impl VQueuePort for PostgresVQueue {
              ORDER BY has_lock DESC, run_at, sequence, item_id COLLATE \"C\"
              LIMIT 1 FOR UPDATE SKIP LOCKED",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(queue.as_str())
         .bind(now)
         .fetch_optional(&mut *transaction)
@@ -484,9 +471,7 @@ impl VQueuePort for PostgresVQueue {
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND item_id = $4
              FOR UPDATE",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(item_id)
         .fetch_optional(&mut *transaction)
         .await
@@ -530,9 +515,7 @@ impl VQueuePort for PostgresVQueue {
              FROM flektor_vqueue_items
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3 AND queue_id = $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(queue.as_str())
         .fetch_one(self.storage.pool())
         .await
@@ -586,9 +569,7 @@ impl VQueuePort for PostgresVQueue {
              ORDER BY queues.queue_id COLLATE \"C\"
              LIMIT $4",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(limit)
         .fetch_all(self.storage.pool())
         .await
@@ -618,9 +599,7 @@ impl VQueuePort for PostgresVQueue {
              ON CONFLICT (organization_id, project_id, environment, queue_id)
              DO UPDATE SET paused = EXCLUDED.paused, updated_at = EXCLUDED.updated_at",
         )
-        .bind(&scope.organization_id)
-        .bind(&scope.project_id)
-        .bind(&scope.environment)
+        .bind_scope(scope)
         .bind(queue.as_str())
         .bind(paused)
         .bind(context.now())

@@ -1,15 +1,16 @@
 use crate::contracts::ports::{
-    DeploymentMutationIdentity, EngineActivation, EngineDrainRequest, EngineHeartbeat, EngineLease,
-    EngineMembershipError, EngineMembershipPort, EngineMembershipQuery, EngineMembershipState,
-    EngineRegistration, EngineTermination, MAX_ENGINE_LIST_LIMIT,
+    DEFAULT_ENGINE_LEASE_MS, DeploymentMutationIdentity, EngineActivation, EngineDrainRequest,
+    EngineHeartbeat, EngineLease, EngineMembershipError, EngineMembershipPort,
+    EngineMembershipQuery, EngineMembershipState, EngineRegistration, EngineTermination,
+    MAX_ENGINE_LIST_LIMIT,
 };
 use crate::engine::wiring::Engine;
 use crate::engine::{CoreError, Duration, NodeContext};
 use crate::telemetry::Metrics;
 use sha2::{Digest, Sha256};
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::{Arc, PoisonError, RwLock};
 use std::time::{Duration as StdDuration, Instant};
 use tokio::sync::Mutex as AsyncMutex;
 use tokio::time::MissedTickBehavior as TimeMissedTickBehavior;
@@ -105,7 +106,36 @@ impl MembershipLeaseGuard {
     }
 }
 
-/// Membership authority and fencing state owned together by the Engine.
+/// The lease that every claim and commit checks and the heartbeat refreshes once per second.
+///
+/// Checks take nanoseconds and run at least twice per node, so they share a read lock. A fair async
+/// mutex here queues every execution of the process behind one waiter wake-up at a time. Access is
+/// limited to closures so that no caller can hold the lock across an await.
+#[derive(Default)]
+pub(super) struct MembershipLease(RwLock<Option<MembershipLeaseGuard>>);
+
+impl MembershipLease {
+    pub(super) fn inspect<T>(&self, read: impl FnOnce(Option<&MembershipLeaseGuard>) -> T) -> T {
+        read(
+            self.0
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_ref(),
+        )
+    }
+
+    pub(super) fn replace(&self, guard: Option<MembershipLeaseGuard>) {
+        *self.0.write().unwrap_or_else(PoisonError::into_inner) = guard;
+    }
+}
+
+/// How long the heartbeat waits for the authority. A connection to a database that left the network can
+/// stay silent for many minutes, and a lease renewed later than its own length is of no use.
+const AUTHORITY_ANSWER_LIMIT: Duration = Duration::from_millis(DEFAULT_ENGINE_LEASE_MS);
+
+/// Membership authority and fencing state owned together by the Engine. The heartbeat task holds a
+/// clone, which shares every counter, lock, and flag.
+#[derive(Clone)]
 pub(super) struct EngineMembership {
     pub(super) instance_id: Option<String>,
     pub(super) registration: Option<EngineRegistration>,
@@ -114,9 +144,12 @@ pub(super) struct EngineMembership {
     pub(super) epoch: Arc<AtomicU64>,
     pub(super) ready: Arc<AtomicBool>,
     pub(super) authority_unavailable: Arc<AtomicBool>,
-    pub(super) lease: Arc<AsyncMutex<Option<MembershipLeaseGuard>>>,
+    pub(super) lease: Arc<MembershipLease>,
     pub(super) drain_started: Arc<AsyncMutex<Option<Instant>>>,
     pub(super) start: Arc<AsyncMutex<()>>,
+    /// Held while the lease changes at the authority. Each change bumps the revision that a drain
+    /// or a termination must name, so one that overlapped a heartbeat would be rejected.
+    pub(super) lease_change: Arc<AsyncMutex<()>>,
     pub(super) heartbeat_started: Arc<AtomicBool>,
     pub(super) stop: CancellationToken,
 }
@@ -124,6 +157,107 @@ pub(super) struct EngineMembership {
 fn membership_error(_error: EngineMembershipError) -> CoreError {
     CoreError::Store {
         reason: format!("engine membership: {error}", error = "<redacted>"),
+    }
+}
+
+impl EngineMembership {
+    fn map_error(&self, error: EngineMembershipError) -> CoreError {
+        self.authority_unavailable.store(
+            matches!(&error, EngineMembershipError::Unavailable),
+            Ordering::Release,
+        );
+        membership_error(error)
+    }
+
+    /// Registers and activates this Host. An expired registration gets a new epoch, which fences every
+    /// claim of the previous one. The caller holds `start`.
+    async fn join(&self, context: &NodeContext) -> Result<(), CoreError> {
+        let Some(port) = self.port.as_ref() else {
+            return Ok(());
+        };
+        let registration = self.registration.clone().ok_or_else(|| CoreError::Store {
+            reason: "engine membership identity is missing".into(),
+        })?;
+        let recovery_started = Instant::now();
+        let recovered = port
+            .recover_stale(context, MAX_ENGINE_LIST_LIMIT)
+            .await
+            .map_err(|error| self.map_error(error))?;
+        Metrics::engine_recovery(recovery_started.elapsed().as_secs_f64(), "engine");
+        Metrics::engine_lease_recoveries(recovered.len());
+        if !recovered.is_empty() {
+            Metrics::engine_claim("recovered");
+        }
+        let registration_started = Instant::now();
+        let lease = port
+            .register(context, registration)
+            .await
+            .map_err(|error| self.map_error(error))?;
+        let (lease, request_started) = if lease.state == EngineMembershipState::Starting {
+            let activation_started = Instant::now();
+            let activated = port
+                .activate(
+                    context,
+                    EngineActivation {
+                        instance_id: lease.instance_id.clone(),
+                        epoch: lease.epoch,
+                        expected_revision: lease.revision,
+                    },
+                )
+                .await
+                .map_err(|error| self.map_error(error))?;
+            (activated, activation_started)
+        } else {
+            (lease, registration_started)
+        };
+        if !lease.is_ready() {
+            return Err(CoreError::Store {
+                reason: format!(
+                    "engine membership did not become active: {:?}",
+                    "<redacted>"
+                ),
+            });
+        }
+        let prior_deadline = self.lease.inspect(|previous| {
+            previous
+                .filter(|previous| {
+                    previous.lease.epoch == lease.epoch
+                        && previous.lease.expires_at == lease.expires_at
+                })
+                .map(|previous| previous.valid_until)
+        });
+        let guard = MembershipLeaseGuard::from_authority(
+            lease.clone(),
+            request_started,
+            self.safety_margin_percent,
+        )
+        .map(|mut guard| {
+            if let Some(prior_deadline) = prior_deadline {
+                guard.valid_until = guard.valid_until.min(prior_deadline);
+            }
+            guard
+        })
+        .filter(|guard| guard.is_current(lease.epoch, Instant::now()))
+        .ok_or_else(|| CoreError::Store {
+            reason: "engine membership lease is inside its safety margin".into(),
+        })?;
+        self.epoch.store(lease.epoch, Ordering::Release);
+        self.lease.replace(Some(guard));
+        self.ready.store(true, Ordering::Release);
+        self.authority_unavailable.store(false, Ordering::Release);
+        Metrics::engine_membership("active");
+        Ok(())
+    }
+
+    /// Joins again after the authority expired the lease. An idle Host receives no start that would do
+    /// it, because it is not ready. A draining Host must stay out.
+    async fn rejoin(&self, context: &NodeContext) {
+        let _start = self.start.lock().await;
+        if self.ready.load(Ordering::Acquire) || self.drain_started.lock().await.is_some() {
+            return;
+        }
+        // A failure leaves the Host unready, and the next heartbeat tries again.
+        let _ = self.join(context).await;
     }
 }
 
@@ -186,11 +320,7 @@ impl Engine {
 
 impl Engine {
     fn map_membership_error(&self, error: EngineMembershipError) -> CoreError {
-        self.membership.authority_unavailable.store(
-            matches!(&error, EngineMembershipError::Unavailable),
-            Ordering::Release,
-        );
-        membership_error(error)
+        self.membership.map_error(error)
     }
 
     pub(crate) async fn deployment_mutation_identity(&self) -> Option<DeploymentMutationIdentity> {
@@ -207,39 +337,33 @@ impl Engine {
         &self,
     ) -> (bool, Option<EngineMembershipState>, Option<u64>) {
         let configured = self.membership.port.is_some();
-        let lease = self.membership.lease.lock().await;
-        let state = lease.as_ref().map(|lease| {
-            if lease.lease.state == EngineMembershipState::Terminated {
-                return EngineMembershipState::Terminated;
-            }
-            let draining = lease.lease.state == EngineMembershipState::Draining;
-            if lease.is_valid(Instant::now())
-                && (draining || self.membership.ready.load(Ordering::Acquire))
-            {
-                lease.lease.state.clone()
-            } else {
-                EngineMembershipState::Stale
-            }
+        let (state, epoch) = self.membership.lease.inspect(|lease| {
+            let state = lease.map(|lease| {
+                if lease.lease.state == EngineMembershipState::Terminated {
+                    return EngineMembershipState::Terminated;
+                }
+                let draining = lease.lease.state == EngineMembershipState::Draining;
+                if lease.is_valid(Instant::now())
+                    && (draining || self.membership.ready.load(Ordering::Acquire))
+                {
+                    lease.lease.state.clone()
+                } else {
+                    EngineMembershipState::Stale
+                }
+            });
+            (state, lease.map(|lease| lease.lease.epoch))
         });
-        let epoch = lease
-            .as_ref()
-            .map(|lease| lease.lease.epoch)
-            .or_else(|| self.engine_epoch());
-        (configured, state, epoch)
+        (configured, state, epoch.or_else(|| self.engine_epoch()))
     }
 
     pub(crate) async fn has_current_membership(&self) -> bool {
         let Some(epoch) = self.engine_epoch() else {
             return false;
         };
-        let current = self
-            .membership
-            .lease
-            .lock()
-            .await
-            .as_ref()
-            .is_some_and(|lease| lease.is_current(epoch, Instant::now()))
-            && self.membership.ready.load(Ordering::Acquire);
+        let current =
+            self.membership.lease.inspect(|lease| {
+                lease.is_some_and(|lease| lease.is_current(epoch, Instant::now()))
+            }) && self.membership.ready.load(Ordering::Acquire);
         if !current {
             self.membership.ready.store(false, Ordering::Release);
         }
@@ -260,9 +384,9 @@ impl Engine {
     }
 
     pub(crate) async fn ensure_membership(&self, context: &NodeContext) -> Result<(), CoreError> {
-        let Some(port) = self.membership.port.as_ref() else {
+        if self.membership.port.is_none() {
             return Ok(());
-        };
+        }
         if self.membership.ready.load(Ordering::Acquire) && self.has_current_membership().await {
             return Ok(());
         }
@@ -270,85 +394,7 @@ impl Engine {
         if self.membership.ready.load(Ordering::Acquire) && self.has_current_membership().await {
             return Ok(());
         }
-        let registration =
-            self.membership
-                .registration
-                .clone()
-                .ok_or_else(|| CoreError::Store {
-                    reason: "engine membership identity is missing".into(),
-                })?;
-        let recovery_started = Instant::now();
-        let recovered = port
-            .recover_stale(context, MAX_ENGINE_LIST_LIMIT)
-            .await
-            .map_err(|error| self.map_membership_error(error))?;
-        Metrics::engine_recovery(recovery_started.elapsed().as_secs_f64(), "engine");
-        Metrics::engine_lease_recoveries(recovered.len());
-        if !recovered.is_empty() {
-            Metrics::engine_claim("recovered");
-        }
-        let registration_started = Instant::now();
-        let lease = port
-            .register(context, registration)
-            .await
-            .map_err(|error| self.map_membership_error(error))?;
-        let (lease, request_started) = if lease.state == EngineMembershipState::Starting {
-            let activation_started = Instant::now();
-            let activated = port
-                .activate(
-                    context,
-                    EngineActivation {
-                        instance_id: lease.instance_id.clone(),
-                        epoch: lease.epoch,
-                        expected_revision: lease.revision,
-                    },
-                )
-                .await
-                .map_err(|error| self.map_membership_error(error))?;
-            (activated, activation_started)
-        } else {
-            (lease, registration_started)
-        };
-        if !lease.is_ready() {
-            return Err(CoreError::Store {
-                reason: format!(
-                    "engine membership did not become active: {:?}",
-                    "<redacted>"
-                ),
-            });
-        }
-        let prior_deadline = self
-            .membership
-            .lease
-            .lock()
-            .await
-            .as_ref()
-            .filter(|previous| {
-                previous.lease.epoch == lease.epoch && previous.lease.expires_at == lease.expires_at
-            })
-            .map(|previous| previous.valid_until);
-        let guard = MembershipLeaseGuard::from_authority(
-            lease.clone(),
-            request_started,
-            self.membership.safety_margin_percent,
-        )
-        .map(|mut guard| {
-            if let Some(prior_deadline) = prior_deadline {
-                guard.valid_until = guard.valid_until.min(prior_deadline);
-            }
-            guard
-        })
-        .filter(|guard| guard.is_current(lease.epoch, Instant::now()))
-        .ok_or_else(|| CoreError::Store {
-            reason: "engine membership lease is inside its safety margin".into(),
-        })?;
-        self.membership.epoch.store(lease.epoch, Ordering::Release);
-        *self.membership.lease.lock().await = Some(guard);
-        self.membership.ready.store(true, Ordering::Release);
-        self.membership
-            .authority_unavailable
-            .store(false, Ordering::Release);
-        Metrics::engine_membership("active");
+        self.membership.join(context).await?;
         self.start_membership_heartbeat(context);
         Ok(())
     }
@@ -357,14 +403,16 @@ impl Engine {
         if self.membership.port.is_none() {
             return Ok(());
         }
-        let lease = self.membership.lease.lock().await.clone();
-        if lease.is_some_and(|lease| {
-            self.engine_epoch().is_some_and(|epoch| {
-                lease.permits_commit(epoch, Instant::now())
-                    && (lease.lease.state == EngineMembershipState::Draining
-                        || self.membership.ready.load(Ordering::Acquire))
+        let permitted = self.membership.lease.inspect(|lease| {
+            lease.is_some_and(|lease| {
+                self.engine_epoch().is_some_and(|epoch| {
+                    lease.permits_commit(epoch, Instant::now())
+                        && (lease.lease.state == EngineMembershipState::Draining
+                            || self.membership.ready.load(Ordering::Acquire))
+                })
             })
-        }) {
+        });
+        if permitted {
             return Ok(());
         }
         Err(CoreError::Store {
@@ -386,13 +434,7 @@ impl Engine {
         let Some(instance_id) = self.membership.instance_id.clone() else {
             return;
         };
-        let epoch = self.membership.epoch.clone();
-        let lease = self.membership.lease.clone();
-        let ready = self.membership.ready.clone();
-        let authority_unavailable = self.membership.authority_unavailable.clone();
-        let started = self.membership.heartbeat_started.clone();
-        let membership_safety_margin_percent = self.membership.safety_margin_percent;
-        let stop = self.membership.stop.clone();
+        let membership = self.membership.clone();
         let active_claims = self.active_claims.clone();
         let claim_capacity = 1u32;
         let cancellation = context.cancellation.clone();
@@ -404,15 +446,19 @@ impl Engine {
             loop {
                 tokio::select! {
                     () = cancellation.cancelled() => break,
-                    () = stop.cancelled() => break,
+                    () = membership.stop.cancelled() => break,
                     _ = ticker.tick() => {
-                        let current_epoch = epoch.load(Ordering::Acquire);
+                        let current_epoch = membership.epoch.load(Ordering::Acquire);
                         if current_epoch == 0 {
                             break;
                         }
                         let in_flight = active_claims.len().unwrap_or_default() as u32;
+                        let _change = membership.lease_change.lock().await;
+                        if membership.stop.is_cancelled() {
+                            break;
+                        }
                         let request_started = Instant::now();
-                        let result = port.heartbeat(
+                        let heartbeat = port.heartbeat(
                             &heartbeat_context,
                             EngineHeartbeat {
                                 instance_id: instance_id.clone(),
@@ -420,11 +466,14 @@ impl Engine {
                                 available_capacity: claim_capacity.saturating_sub(in_flight),
                                 in_flight,
                             },
-                        ).await;
+                        );
+                        let result = TimeTimeout(AUTHORITY_ANSWER_LIMIT, heartbeat)
+                            .await
+                            .unwrap_or(Err(EngineMembershipError::Unavailable));
                         match result {
                             Ok(updated) => {
                                 Metrics::engine_heartbeat("succeeded");
-                                authority_unavailable.store(false, Ordering::Release);
+                                membership.authority_unavailable.store(false, Ordering::Release);
                                 Metrics::engine_membership(match &updated.state {
                                     EngineMembershipState::Starting => "starting",
                                     EngineMembershipState::Active => "active",
@@ -435,14 +484,14 @@ impl Engine {
                                 let refreshed = MembershipLeaseGuard::from_authority(
                                     updated.clone(),
                                     request_started,
-                                    membership_safety_margin_percent,
+                                    membership.safety_margin_percent,
                                 );
                                 let current = refreshed
                                     .as_ref()
                                     .is_some_and(|guard| guard.is_current(updated.epoch, Instant::now()));
-                                epoch.store(updated.epoch, Ordering::Release);
-                                *lease.lock().await = refreshed;
-                                ready.store(current, Ordering::Release);
+                                membership.epoch.store(updated.epoch, Ordering::Release);
+                                membership.lease.replace(refreshed);
+                                membership.ready.store(current, Ordering::Release);
                             }
                             Err(error) => {
                                 let unavailable = matches!(
@@ -455,14 +504,22 @@ impl Engine {
                                     "stale"
                                 });
                                 Metrics::engine_membership("stale");
-                                authority_unavailable.store(unavailable, Ordering::Release);
-                                ready.store(false, Ordering::Release);
+                                membership.authority_unavailable.store(unavailable, Ordering::Release);
+                                membership.ready.store(false, Ordering::Release);
+                                if matches!(error, EngineMembershipError::StaleEpoch) {
+                                    // Without an answer the Host stays out until the next heartbeat.
+                                    let _ = TimeTimeout(
+                                        AUTHORITY_ANSWER_LIMIT,
+                                        membership.rejoin(&heartbeat_context),
+                                    )
+                                    .await;
+                                }
                             }
                         }
                     }
                 }
             }
-            started.store(false, Ordering::Release);
+            membership.heartbeat_started.store(false, Ordering::Release);
         });
     }
 
@@ -474,13 +531,11 @@ impl Engine {
         let Some(port) = self.membership.port.as_ref() else {
             return Ok(());
         };
+        let _change = self.membership.lease_change.lock().await;
         let lease = self
             .membership
             .lease
-            .lock()
-            .await
-            .as_ref()
-            .map(|lease| lease.lease.clone());
+            .inspect(|lease| lease.map(|lease| lease.lease.clone()));
         let Some(lease) = lease else {
             return Ok(());
         };
@@ -508,7 +563,7 @@ impl Engine {
             request_started,
             self.membership.safety_margin_percent,
         );
-        *self.membership.lease.lock().await = guard;
+        self.membership.lease.replace(guard);
         self.membership.ready.store(false, Ordering::Release);
         if !was_draining {
             *self.membership.drain_started.lock().await = Some(Instant::now());
@@ -526,13 +581,11 @@ impl Engine {
             return Ok(());
         };
         self.membership.stop.cancel();
+        let _change = self.membership.lease_change.lock().await;
         let lease = self
             .membership
             .lease
-            .lock()
-            .await
-            .as_ref()
-            .map(|lease| lease.lease.clone());
+            .inspect(|lease| lease.map(|lease| lease.lease.clone()));
         let Some(lease) = lease else {
             return Ok(());
         };
@@ -547,11 +600,13 @@ impl Engine {
             )
             .await
             .map_err(|error| self.map_membership_error(error))?;
-        *self.membership.lease.lock().await = MembershipLeaseGuard::from_authority(
-            updated,
-            Instant::now(),
-            self.membership.safety_margin_percent,
-        );
+        self.membership
+            .lease
+            .replace(MembershipLeaseGuard::from_authority(
+                updated,
+                Instant::now(),
+                self.membership.safety_margin_percent,
+            ));
         self.membership.ready.store(false, Ordering::Release);
         self.membership.epoch.store(0, Ordering::Release);
         if let Some(started) = self.membership.drain_started.lock().await.take() {

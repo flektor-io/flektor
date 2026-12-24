@@ -405,7 +405,7 @@ impl VaultClient {
                         None,
                     )
                     .await
-                    .map_err(|error| Self::send_error(error, self.options.max_response_bytes))?;
+                    .map_err(|error| Self::send_error(&error, self.options.max_response_bytes))?;
                 if !lookup.0.is_success() {
                     return Err(Self::status_error(lookup.0));
                 }
@@ -450,7 +450,7 @@ impl VaultClient {
         let (status, response) = self
             .send(&Method::POST, path, Some(&body), None, None)
             .await
-            .map_err(|error| Self::send_error(error, self.options.max_response_bytes))?;
+            .map_err(|error| Self::send_error(&error, self.options.max_response_bytes))?;
         if !status.is_success() {
             return Err(Self::status_error(status));
         }
@@ -475,7 +475,7 @@ impl VaultClient {
                 None,
             )
             .await
-            .map_err(|error| Self::send_error(error, self.options.max_response_bytes))?;
+            .map_err(|error| Self::send_error(&error, self.options.max_response_bytes))?;
         if !status.is_success() {
             return Err(Self::status_error(status));
         }
@@ -571,12 +571,12 @@ impl VaultClient {
         Ok(())
     }
 
-    fn send_error(error: SendError, max_response_bytes: usize) -> SecretError {
+    fn send_error(error: &SendError, max_response_bytes: usize) -> SecretError {
         match error {
             SendError::Unavailable => Self::unavailable(),
             SendError::ResponseTooLarge(measured) => SecretError::LimitExceeded {
                 limit: "Vault response bytes".into(),
-                measured,
+                measured: *measured,
                 max: max_response_bytes,
             },
         }

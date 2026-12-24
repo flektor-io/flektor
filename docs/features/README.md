@@ -22,7 +22,7 @@ Permanent documentation and commit messages are written in English.
 | Fleet operations | [Batch operations](../operations/batch-recovery.md), [durable schedules](../../sdk/schedules.md) |
 | Observability and security | [Observability](22-observability-and-debugging.md), [security](23-security.md) |
 | Testing and current limits | [Testing](25-testing-and-validation.md), [limitations and resource policy](28-limitations-and-absent-capabilities.md#resource-and-backlog-policy) |
-| Applications and examples | [Use cases and examples](26-use-cases.md), [TypeScript service container](../../examples/deployment/typescript-service/README.md) |
+| Applications and examples | [Use cases and examples](26-use-cases.md), [TypeScript service container](../../examples/deployment/typescript-service/README.md), [local server image](../../examples/deployment/server/README.md) |
 | Rust entities and Code extension | [Entities and events](30-entities-events-and-rust-authoring.md), [Code](31-code-extension.md#code-workflow-evolution-and-worker-build-pinning) |
 | Audit and Core bridge | [Audit](32-append-only-business-audit.md), [bridge](33-native-core-bridge.md) |
 

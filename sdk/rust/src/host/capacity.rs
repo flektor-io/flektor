@@ -4,10 +4,10 @@ use std::fs;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::core_runtime::internal::{
+use crate::host::config::HostConfigError;
+use flektor_runtime::internal::{
     EngineRuntimeConfig, MAX_RUNTIME_CACHE_CAPACITY, MAX_RUNTIME_WORKER_CONCURRENCY,
 };
-use crate::host::config::HostConfigError;
 
 const POISSON_P999_SIGMAS: f64 = 3.09;
 const FILE_DESCRIPTOR_MARGIN: f64 = 32.0;

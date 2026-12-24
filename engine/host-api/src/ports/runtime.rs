@@ -795,8 +795,8 @@ pub trait DurablePromisePort: Send + Sync {
     ) -> Result<PromiseToken, CoreError>;
 
     /// Records the Worker's acknowledgment after its activation batch has committed. This is
-    /// idempotent; encrypted replay recovery remains available to the owning execution until the
-    /// promise settles or expires.
+    /// idempotent. Encrypted replay recovery remains available to the owning execution after the
+    /// promise settles or expires, because the replay that reads the outcome also reads the token.
     async fn acknowledge_awakeable_delivery(
         &self,
         context: &NodeContext,
@@ -1255,7 +1255,7 @@ mod tests {
             .with_extensions(["vendor.telemetry", "vendor.metrics"])
             .expect("extensions");
         let builtin = ports.clone().with_extensions(["control"]);
-        let blank = ports.clone().with_extensions(["  "]);
+        let blank = ports.with_extensions(["  "]);
 
         // Assert
         assert!(registered.has_port(&RuntimePort::Extension("vendor.telemetry".into())));

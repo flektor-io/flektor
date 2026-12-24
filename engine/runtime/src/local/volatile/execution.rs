@@ -1,3 +1,7 @@
+use serde::Deserialize;
+#[cfg(test)]
+use std::array::from_fn as array_from_fn;
+
 #[cfg(any(test, feature = "testing"))]
 use super::super::fault_injection::FaultInjector;
 use super::*;
@@ -44,6 +48,10 @@ pub struct VolatileExecutionStore {
     pub(super) entity_registry: Mutex<EntityRegistryState>,
     pub(super) idempotency: Mutex<BTreeMap<String, VolatileIdempotencyReceipt>>,
     pub(super) idempotency_by_execution: Mutex<BTreeMap<ExecutionRef, BTreeSet<String>>>,
+    #[cfg(any(test, feature = "testing"))]
+    pub(super) premeasured_start_view_bytes_wasted: AtomicUsize,
+    #[cfg(test)]
+    pub(super) start_admission_lock_samples: StartAdmissionLockSamples,
     control_receipts: Mutex<
         BTreeMap<ExecutionRef, BTreeMap<ControlReceiptIdentity, VolatileControlReceiptEntry>>,
     >,
@@ -64,6 +72,40 @@ pub(super) struct VolatileIdempotencyReceipt {
     pub(super) fingerprint: RequestFingerprint,
 }
 
+#[cfg(test)]
+pub(super) struct StartAdmissionLockSamples {
+    pub(super) wait_ns: [AtomicU64; 11],
+    pub(super) hold_ns: [AtomicU64; 11],
+}
+
+#[cfg(test)]
+impl StartAdmissionLockSamples {
+    const BUCKETS_NS: [u64; 10] = [
+        1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000,
+    ];
+
+    fn new() -> Self {
+        Self {
+            wait_ns: array_from_fn(|_| AtomicU64::new(0)),
+            hold_ns: array_from_fn(|_| AtomicU64::new(0)),
+        }
+    }
+
+    pub(super) fn record(&self, wait: Duration, hold: Duration) {
+        Self::record_duration(&self.wait_ns, wait);
+        Self::record_duration(&self.hold_ns, hold);
+    }
+
+    fn record_duration(buckets: &[AtomicU64; 11], elapsed: Duration) {
+        let nanos = u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX);
+        let bucket = Self::BUCKETS_NS
+            .iter()
+            .position(|upper| nanos <= *upper)
+            .unwrap_or(Self::BUCKETS_NS.len());
+        buckets[bucket].fetch_add(1, Ordering::Relaxed);
+    }
+}
+
 enum VolatileControlReceiptEntry {
     Claim(ControlReceiptClaim),
     Receipt(ControlReceiptRecord),
@@ -77,8 +119,9 @@ pub(super) struct VolatileFlowControlRelease {
 
 #[derive(Default)]
 struct VolatileEventIngressState {
-    events: BTreeMap<(String, String, String), VolatileEventIngressEvent>,
-    source_keys: BTreeSet<(String, String, String, String, u64)>,
+    /// Keyed by namespace, environment, publishing organization, and event ID.
+    events: BTreeMap<(String, String, Option<String>, String), VolatileEventIngressEvent>,
+    source_keys: BTreeSet<(String, String, String, String, Option<String>, u64)>,
     wakes: BTreeMap<String, VolatileEventIngressWake>,
 }
 
@@ -131,6 +174,10 @@ impl VolatileExecutionStore {
             entity_registry: Mutex::new(EntityRegistryState::default()),
             idempotency: Mutex::new(BTreeMap::new()),
             idempotency_by_execution: Mutex::new(BTreeMap::new()),
+            #[cfg(any(test, feature = "testing"))]
+            premeasured_start_view_bytes_wasted: AtomicUsize::new(0),
+            #[cfg(test)]
+            start_admission_lock_samples: StartAdmissionLockSamples::new(),
             control_receipts: Mutex::new(BTreeMap::new()),
             control_receipt_fence: AtomicU64::new(0),
             flow_control_releases: Mutex::new(BTreeMap::new()),
@@ -234,7 +281,7 @@ impl VolatileExecutionStore {
 
     pub fn restore_view(&self, view: ExecutionView) -> Result<(), CoreError> {
         let bytes = execution_payload_bytes(&view);
-        let previous = self.views.insert(view.execution.clone(), view, bytes);
+        let previous = self.views.insert(view, bytes);
         self.retained_payloads.replace(previous, bytes);
         Ok(())
     }
@@ -600,8 +647,8 @@ impl VolatileExecutionStore {
         else {
             return Ok(None);
         };
-        let record: PendingGateCommandRecord =
-            serde_json::from_value(record.clone()).map_err(|error| CoreError::Store {
+        let record: PendingGateCommandRecord = PendingGateCommandRecord::deserialize(record)
+            .map_err(|error| CoreError::Store {
                 reason: error.to_string(),
             })?;
         if record.kind != kind || record.gate_id != gate_id {
@@ -758,7 +805,7 @@ struct IngressWakeInput<'a> {
     cancel_on: bool,
 }
 
-fn ingress_wake(input: IngressWakeInput<'_>) -> Result<EventIngressWake, CoreError> {
+fn ingress_wake(input: &IngressWakeInput<'_>) -> Result<EventIngressWake, CoreError> {
     let IngressWakeInput {
         request,
         event_id,
@@ -772,25 +819,25 @@ fn ingress_wake(input: IngressWakeInput<'_>) -> Result<EventIngressWake, CoreErr
         expires_at,
         cancel_on,
     } = input;
-    let delivery_id = ingress_delivery_id(request, event_id, execution, wait_id, expires_at);
+    let delivery_id = ingress_delivery_id(request, event_id, execution, wait_id, *expires_at);
     Ok(EventIngressWake {
         delivery_id: delivery_id.clone(),
         job: Job {
             schema_version: NORMALIZED_SCHEMA_VERSION,
-            execution: execution.clone(),
+            execution: (**execution).clone(),
             invocation_id: InvocationId::new(invocation_id)?,
             namespace: request.scope.namespace.clone(),
             environment: request.scope.environment.clone(),
-            enqueued_at: Some(now),
-            generation,
+            enqueued_at: Some(*now),
+            generation: *generation,
             definition_hash: if definition_hash.is_empty() {
                 DefinitionHash::legacy_empty()
             } else {
                 DefinitionHash::new(definition_hash)?
             },
             transition_id: TransitionId::new(delivery_id)?,
-            node: JobNodeRef::try_from(node)?,
-            kind: if cancel_on {
+            node: JobNodeRef::try_from(*node)?,
+            kind: if *cancel_on {
                 JobKind::CancelOn {
                     payload: WakePayload {
                         event_name: Some(request.event.event_type.clone()),

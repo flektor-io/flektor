@@ -1,12 +1,5 @@
 import type { JsonObject, JsonValue } from './json.js';
 import type { MetricsPolicy, NodeMetricsPolicy } from './metric-policy.js';
-export type {
-  BuiltInFamily,
-  CustomMetric,
-  MetricDimension,
-  MetricsPolicy,
-  NodeMetricsPolicy,
-} from './metric-policy.js';
 import type { DocumentInclude, Edge } from './edges.js';
 import type { MessageHandlerDefinition } from './message-handler.js';
 import type { TriggerValueExpression } from './trigger-value.js';

@@ -59,7 +59,7 @@ notices use locked package metadata and the package license files. Unknown or di
 fail the release check.
 
 The shared dependency policy is in [`deny.toml`](../../deny.toml). The opt-in DataFrame provider
-currently requires `xxhash-rust` 0.8.19 under BSL-1.0; its exact-version exception is mirrored in
+currently requires `xxhash-rust` 0.8.21 under BSL-1.0; its exact-version exception is mirrored in
 `about.toml` and `license-policy.toml` and expires on 2027-05-03. Remove it when the Polars
 dependency no longer requires that version. The same graph temporarily ignores RUSTSEC-2026-0194,
 RUSTSEC-2026-0195, and RUSTSEC-2025-0141 in `deny.toml` and `.cargo/audit.toml`, with reasons

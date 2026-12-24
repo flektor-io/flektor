@@ -23,14 +23,14 @@ class SdkPlaygroundTests(unittest.TestCase):
             {
                 "sdk-graph-authoring",
                 "sdk-graph-invalid",
-                "sdk-simulation-terminal",
+                "sdk-test-session-terminal",
                 "sdk-remote-terminal",
             },
         )
         self.assertTrue(scenarios["sdk-graph-authoring"]["expect"]["valid"])
         self.assertFalse(scenarios["sdk-graph-invalid"]["expect"]["valid"])
         self.assertEqual(
-            scenarios["sdk-simulation-terminal"]["expect"]["status"],
+            scenarios["sdk-test-session-terminal"]["expect"]["status"],
             "succeeded",
         )
         self.assertEqual(
