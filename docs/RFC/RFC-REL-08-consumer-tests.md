@@ -53,7 +53,8 @@ package itself after the installation.
 | Target | Bun | Node.js |
 | --- | --- | --- |
 | Linux x64 GNU | Passed | Passed |
-| Linux x64 musl, Linux arm64 GNU and musl, macOS arm64, Windows x64 | Pending | Pending |
+| macOS arm64 | Passed | Passed |
+| Linux x64 musl, Linux arm64 GNU and musl, Windows x64 | Pending | Pending |
 
 A missing runtime package gives an error with the remedy on both runtimes. The Host tests cover absent
 consent and a corrupted package. The release workflow does not run a Bun consumer yet, and the changed smokes

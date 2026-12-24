@@ -110,9 +110,30 @@ unoptimized binaries:
 
 The profile needs CA certificates in the base image. Without them it stops and says so.
 
+### linux/arm64, 2026-12-23
+
+The image was built and tested at `3e4e73428` on an Apple Silicon Mac, in native arm64 containers. The base was
+a local Debian 12 development image, and PostgreSQL was version 17.
+
+| Check | Result |
+| --- | --- |
+| Changed artifact | The build fails |
+| `smoke-container.sh`: offline start, orders, volatile restart, `SIGTERM` | Passed |
+| `smoke-durable.sh`: migration, verified caller, `SIGTERM`, restart of PostgreSQL and the server | Passed |
+| Kill one of two servers during an 8 s delay | The other server finished the same execution 8 s after the kill |
+
+The volatile Compose file was not run on arm64. The image size is not comparable, because the base has
+the development tools.
+
+The release profile needs more memory than the 8 GB of this Docker installation: the compiler used 6.7 GB for
+`flektor-host` alone and was killed. These binaries used `CARGO_PROFILE_RELEASE_LTO=off` and
+`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`, which left at least 2.8 GB free.
+
+The arm64 build also reports that `X32_SYSCALL_BIT` in `plugins/api/src/sandbox_linux.rs` is never used.
+
 ### Pending
 
 - **Release measurements.** Size, start time, and memory of the durable profile with release binaries.
-- **arm64.** Not built or tested.
+- **arm64 release build.** Measurements with the release profile and a slim base image.
 - **Bill of materials and signature.** The release tools make them for released packages; the server is
   not one.

@@ -11,7 +11,7 @@ still needs.
 | --- | --- | --- |
 | Storage | Memory only. A restart loses every execution. | PostgreSQL, or memory if the file says so |
 | Clients | Only containers that share its network namespace, such as a sidecar | Any client with a token of your identity provider |
-| Target tested | `linux/amd64` with glibc | `linux/amd64` with glibc |
+| Targets tested | `linux/amd64` and `linux/arm64` with glibc | `linux/amd64` and `linux/arm64` with glibc |
 
 Local mode refuses any listener outside loopback, so `--publish` does not reach it. Do not work around that
 with a proxy: a single static token is not enough for a public listener. Use a

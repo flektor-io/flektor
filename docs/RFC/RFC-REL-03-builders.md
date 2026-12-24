@@ -40,7 +40,7 @@ Status: blocked. This work had one Windows PC with Docker and no Apple Silicon M
 | Builder | State |
 | --- | --- |
 | Windows x64 PC | 16 threads, WSL2, and Docker with 13 GB of memory. The Host, the CLI, and Linux x64 GNU containers build here |
-| Apple Silicon Mac | Not available. macOS, Linux arm64, and their consumer tests cannot start |
+| Apple Silicon Mac | macOS 27, 18 cores, and Docker with 8 GB of memory. The macOS native archive builds and its [consumer tests](RFC-OSS-04-bun-node.md) pass. The Linux arm64 release archives were not built, and the release profile of the server needs more memory than this Docker has |
 
 [REL-08](RFC-REL-08-consumer-tests.md) lists the consumer results for Linux x64. `release_state.py` already
 binds every imported file to one plan and rejects a changed, missing, or additional file.

@@ -44,4 +44,8 @@ and changes no code.
 
 `test_release_version` passed on Windows and Linux as part of an 85-test run.
 
-**Pending.** macOS was not available here. Its result comes from CI for this revision.
+**macOS.** On macOS 27 arm64, the correct tag passes, `--tag v9.9.9` exits with status 1, and
+`--stage-cargo` prints the same six packages at 0.1.0. `test_release_version` (19 tests) and
+`test_first_release_scope` (18 tests) passed.
+
+**Pending.** The same checks in CI on macOS.

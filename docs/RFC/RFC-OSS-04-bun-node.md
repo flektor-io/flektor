@@ -51,9 +51,35 @@ The TypeScript guide now starts with Bun and needs no build step for either runt
 Node.js stays as a third, mixed path. The consumer job of `sdk-quality` runs both checks for the minimum and
 the current pair of versions. Before, it used the current pair only.
 
+### macOS arm64, 2026-12-23
+
+`smoke_typescript_consumer.py` ran on macOS 27 at `fe868b4c5` with the STORAGE-01 change, published
+as `3e4e73428`. The registry was local for the Flektor packages and public for the others.
+
+| Item | Bun | Node.js |
+| --- | --- | --- |
+| Version | 1.5.0 | 24.23.0 |
+| Native package selected | `runtime-darwin-arm64` | `runtime-darwin-arm64` |
+| Expected output | Yes | Yes |
+| First and second run | 919 ms, 101 ms | 714 ms, 161 ms |
+| Native package removed | Error with the remedy | Error with the remedy |
+
+The installed package loads its native library in the `runtime`, `service`, and `testing` profiles
+with Node.js. These checks ran with Bun:
+
+- **PostgreSQL recovery.** The durable conformance test passed against PostgreSQL 17 with TLS. The
+  order fulfillment example, with only `bun` on `PATH`, stopped with `--crash` after its reservation. A
+  second run finished the same order without another reservation.
+- **Service profile.** All 11 tests passed, with a Redis server that uses TLS.
+
+A plugin that `flektorctl plugin init` creates also builds, starts in its own process, passes its two
+fixtures, and packages on macOS. It cannot be installed there: macOS and Windows accept only signed native
+packages. The command reports this refusal as `<redacted>`, without the reason.
+
 ### Not covered
 
-- macOS, Windows, Linux arm64, and Linux with musl.
-- Native plugin startup, PostgreSQL recovery, and a remote connection under Bun alone. The remote client
+- Windows, Linux arm64, and Linux with musl.
+- Native plugin startup from the SDK, which needs signed packages.
+- A remote connection under Bun alone. The remote client
   was checked with Node.js in [SDK-13](RFC-SDK-13-consumer-profiles.md).
 - The changed CI step has not run. Its result is pending.

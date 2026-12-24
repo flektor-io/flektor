@@ -341,4 +341,20 @@ These gates found defects that the earlier partial runs could not show:
   `EMBEDDED_SHUTDOWN_TIMEOUT`, and the test now accepts both.
 - A native runtime test read `FLEKTOR_NATIVE_RUNTIME_ASSET_DIR` from the shell of the developer.
 
-Not covered: other native targets and the pinned Bun version. Both run in CI.
+### macOS arm64, 2026-12-23
+
+At `3e4e73428` with the pinned Bun 1.5.0 and a native Host packaged on the same Mac, `build`,
+`typecheck` (22 tasks), `test:conformance`, and the checks in the table passed. All 22 test tasks passed
+with `--concurrency=1`: 532 tests passed and 13 were skipped. Twelve of those need PostgreSQL or a service
+fixture, and passed in the separate run that [OSS-04](RFC-OSS-04-bun-node.md) records.
+
+Three limits remain:
+
+- With the default concurrency, `turbo run test` can fail in `plugin-host` or `nestjs`. The SDK build
+  cleans and rebuilds `plugin-api/dist` while those tests import it. The cause is not specific to macOS.
+- `lint` and `format:check` report the generated `runtime/manifest.json` of a local native package,
+  which Git ignores.
+- `check:dependency-ranges`, which has its own scheduled workflow, failed. Its temporary workspace does not
+  resolve `@flektor-io/core`. The cause is not known.
+
+Not covered: other native targets.
