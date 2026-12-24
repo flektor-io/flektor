@@ -51,3 +51,16 @@ binds every imported file to one plan and rejects a changed, missing, or additio
 2. Build the six targets with sections 2 to 4 of the
    [manual runbook](../releasing/0.1.0-manual-runbook.md), and record time, memory, and disk.
 3. Import the Windows archives on the Mac and freeze the plan. Then write the import tool from that experience.
+
+### Local Linux builds, 2026-12-24
+
+| Build (Apple silicon, Docker with 16 GB) | Result |
+| --- | --- |
+| Native Host `aarch64-unknown-linux-gnu`, profile `universal` | Passed, 1394 s, about 15 GiB of intermediate output |
+| Provider packages `aarch64-unknown-linux-musl` | Failed in the Shell tests: the container has no delegated cgroup v2 root |
+| Provider packages and CLI `aarch64-unknown-linux-gnu` | Not built: the two scripts did not pass standard input to the container and still exited 0. Fixed; not rerun |
+| Every other musl output, and the server image | Not run |
+
+The release workflow now delegates cgroups before the provider tests on Linux runners. The provider
+scripts that run in containers still have no delegated root. The remaining builds stopped with 40 GiB of
+free disk.
