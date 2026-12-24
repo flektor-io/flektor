@@ -9,10 +9,10 @@ import type {
 } from './diagnostics.js';
 import { FlektorError } from './errors.js';
 import { explain } from './explain.js';
-import { type Condition } from './expressions.js';
+import type { Condition } from './expressions.js';
 import { type NodeRef, nodeId } from './handles.js';
 import { defaultResourceLimits, type ResourceLimits } from './limits.js';
-import { NodeBuilder } from './node-builder.js';
+import type { NodeBuilder } from './node-builder.js';
 import { type Reference, refs } from './references.js';
 import type {
   AuthoringDocument,

@@ -72,7 +72,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "bun run --cwd ../plugin-api build && bun run --cwd ../nestjs build && bunx --no-install --bun tsdown && bun ../../scripts/package-wasm.ts sdk && bun ../../scripts/package-native-host.ts",
+    "build": "bunx --no-install --bun tsdown && bun ../../scripts/package-wasm.ts sdk && bun ../../scripts/package-native-host.ts",
     "build:native-host": "bun ../../scripts/package-native-host.ts",
     "test": "bun test --preload ../../scripts/test-engine-preload.ts",
     "typecheck": "bunx --no-install --bun tsc -p tsconfig.json",

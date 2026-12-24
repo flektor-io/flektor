@@ -233,11 +233,9 @@ export class RangeMatrix {
         filter: (source) => !this.isBuildDirectory(source),
       });
       cpSync(
-        resolve(
-          this.sourceRoot,
-          '../../sdk/metadata/conformance/native-bridge-conformance.json',
-        ),
-        join(temporaryRoot, 'sdk', 'native-bridge-conformance.json'),
+        resolve(this.sourceRoot, '../metadata'),
+        join(temporaryRoot, 'sdk', 'metadata'),
+        { recursive: true },
       );
       cpSync(
         resolve(this.sourceRoot, '../../contracts/1.0.0'),
@@ -251,11 +249,50 @@ export class RangeMatrix {
       }
       rmSync(join(workspace, 'bun.lock'), { force: true });
       rmSync(join(workspace, 'bun.lockb'), { force: true });
-      this.runCommand('bun', ['install'], workspace, name);
-      this.runCommand('bun', ['test'], join(workspace, 'packages/sdk'), name);
+      // INVARIANT: The SDK resolves workspace packages from the root, as the committed lockfile installs them.
+      this.runCommand(
+        'bun',
+        ['install', '--linker', 'hoisted'],
+        workspace,
+        name,
+      );
+      this.runCommand(
+        'bunx',
+        [
+          '--no-install',
+          'turbo',
+          'run',
+          'build',
+          '--filter=@flektor-io/kernel',
+          '--filter=@flektor-io/nestjs',
+          '--filter=@flektor-io/plugin-host',
+        ],
+        workspace,
+        name,
+      );
+      this.stageNativeManifest(workspace);
+      this.runCommand(
+        'bun',
+        ['run', 'test'],
+        join(workspace, 'packages/sdk'),
+        name,
+      );
     } finally {
       rmSync(temporaryRoot, { recursive: true, force: true });
     }
+  }
+
+  private stageNativeManifest(workspace: string): void {
+    const assets =
+      process.env.FLEKTOR_NATIVE_RUNTIME_ASSET_DIR ??
+      resolve(this.sourceRoot, '../../target/sdk-host-assets');
+    const manifest = join(assets, 'manifest.json');
+    if (!existsSync(manifest)) {
+      throw new Error(
+        'Native SDK assets are missing; run python3 scripts/release/package_native_hosts.py first',
+      );
+    }
+    cpSync(manifest, join(workspace, 'packages/sdk/dist/bin/manifest.json'));
   }
 
   private isBuildDirectory(source: string): boolean {
@@ -263,9 +300,14 @@ export class RangeMatrix {
     return path
       .split(/[\\/]/)
       .some((segment) =>
-        ['node_modules', '.git', '.turbo', 'target', 'coverage'].includes(
-          segment,
-        ),
+        [
+          'node_modules',
+          '.git',
+          '.turbo',
+          'target',
+          'coverage',
+          'dist',
+        ].includes(segment),
       );
   }
 

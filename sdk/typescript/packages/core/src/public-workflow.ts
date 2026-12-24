@@ -17,7 +17,7 @@ import { defaultResourceLimits, type ResourceLimits } from './limits.js';
 import type { NodeRef } from './handles.js';
 import { nodeId } from './handles.js';
 import { refs, type Reference } from './references.js';
-import { NodeBuilder } from './node-builder.js';
+import type { NodeBuilder } from './node-builder.js';
 import { preflightDocument } from './preflight.js';
 import { FlektorError } from './errors.js';
 import type { TraceSpec, WorkflowCallOptions } from './workflow.js';

@@ -8,6 +8,7 @@
       "!**/.turbo",
       "!**/node_modules",
       "!**/generated",
+      "!packages/runtime-*/runtime",
       "!packages/client/src/admin-catalog.generated.ts",
       "!packages/core/src/expressions.generated.*",
       "!packages/core/src/expressions.types.generated.ts",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { condition } from '../expressions.js';
-import { NodeBuilder } from '../node-builder.js';
+import type { NodeBuilder } from '../node-builder.js';
 import {
   addWorkflowNode,
   appendWorkflowEdge,
