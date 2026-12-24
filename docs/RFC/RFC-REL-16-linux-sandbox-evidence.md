@@ -1,0 +1,166 @@
+# RFC REL-16 · Prove the Linux sandbox on a recent kernel
+
+**In progress · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+
+## Problem and source evidence
+
+Production hosting runs a native sidecar only on Linux with delegated cgroups v2 and Landlock ABI 10. See
+[plugins](../features/17-plugins.md) and [security](../features/23-security.md). The `Linux sandbox enforcement`
+job in [rust-quality.yml](../../.github/workflows/rust-quality.yml) has the tests for that boundary, but no computer
+of this project could run them:
+
+| Environment | Landlock ABI | Result |
+| --- | --- | --- |
+| GitHub `ubuntu-24.04` runner, 2026-12-24 | 8 | Nine tests fail with `Landlock ABI 10 is required, found 8`, and the job stops |
+| Docker Desktop on macOS, kernel 7.0.14 | 8 | Not sufficient |
+| Fedora 45, kernel 7.2.11 | 10 | Sufficient |
+
+The job is not a required check. A red result there does not show a product defect, and it also gives no evidence.
+
+## Starting point
+
+- **First task** — Run the x64 procedure below in a Linux virtual machine on the Windows x64 PC.
+- **Required inputs** — A clone of `main` that contains this file. No earlier session is necessary.
+- **Budget** — Zero additional charges. Use a free virtual machine program and a free Linux distribution.
+
+## Proposed work
+
+1. Run the commands of the CI job in a Fedora 45 virtual machine on Linux arm64. Done, see the record below.
+2. Repeat them on Linux x64 with a native x64 processor. Pending.
+3. Keep the job as it is. When hosted runners have Landlock ABI 10, it gives this evidence without a virtual machine.
+
+The two architectures need separate evidence. Landlock and cgroups have the same behavior on both. The seccomp filter
+does not: system call numbers are different, and x86_64 also has the x32 numbers, which the filter must refuse.
+
+## Procedure for Linux x64
+
+### 1. Prepare the virtual machine
+
+WSL2 is not sufficient unless its kernel reports ABI 10. Use Hyper-V (Windows Pro) or VirtualBox (Windows Home) with:
+
+- the network installer `Fedora-Server-netinst-x86_64-45-1.4.iso` (1.2 GB) from the
+  [Fedora 45 x86_64 directory](https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Server/x86_64/iso/).
+  Compare its SHA-256 with the `CHECKSUM` file in the same directory;
+- 8 virtual processors, 12 GB of memory, and 40 GB of disk. The arm64 run used less than 4 GB of disk;
+- a user that can run `sudo` without a password during the tests, and no shared folders. In Hyper-V, use a
+  generation 2 machine with the secure boot template `Microsoft UEFI Certificate Authority`.
+
+The multiuser tests create and remove local users named `flektor-sec-attacker-*`. Use a disposable machine.
+
+### 2. Install the tools
+
+```bash
+sudo dnf install -y gcc gcc-c++ make cmake perl pkgconf-pkg-config openssl-devel \
+  protobuf-compiler protobuf-devel git util-linux procps-ng shadow-utils clang acl
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.1
+. "$HOME/.cargo/env"
+git clone https://github.com/flektor-io/flektor.git && cd flektor
+```
+
+### 3. Check the kernel before the tests
+
+Stop if the last line is less than 10. Install the kernel updates of Fedora 45, start again, and repeat the check.
+
+```bash
+uname -rm
+stat -fc %T /sys/fs/cgroup
+python3 -c 'import ctypes; print("landlock abi", ctypes.CDLL(None).syscall(444, None, ctypes.c_size_t(0), ctypes.c_uint(1)))'
+```
+
+The number 444 is `landlock_create_ruleset`. The file system must be `cgroup2fs`.
+
+### 4. Delegate the cgroup
+
+This is the same setup as [delegate-cgroups](../../.github/actions/delegate-cgroups/action.yml). It is lost at each
+restart.
+
+```bash
+root=/sys/fs/cgroup
+unshare --user --map-root-user --net -- true && echo "user namespaces available"
+sudo sh -c "echo '+cpu +memory +pids' > $root/cgroup.subtree_control"
+sudo mkdir -p $root/flektor
+sudo sh -c "echo '+cpu +memory +pids' > $root/flektor/cgroup.subtree_control"
+sudo chown -R "$(id -u):$(id -g)" $root/flektor
+sudo chown "$(id -u):$(id -g)" $root/cgroup.procs
+export FLEKTOR_PLUGIN_CGROUP_ROOT=$root/flektor
+```
+
+### 5. Run the tests
+
+Run every command, also after a failure. The CI job stops at the first one, and that hid two defects.
+
+```bash
+cargo test -p flektor-plugin-sdk --locked --features security-test-support --test sandbox_linux_kernel_capabilities -- --nocapture
+cargo test -p flektor-plugin-sdk --locked --features sandbox-linux --lib -- --ignored --nocapture
+FLEKTOR_SECURITY_MULTIUSER=1 cargo test -p flektor-sdk --features plugin-host --locked --test multiuser_fixture -- --nocapture
+FLEKTOR_SECURITY_MULTIUSER=1 RUST_TEST_THREADS=1 cargo test -p flektor-sdk --features plugin-host --locked --test sidecar_private_lifecycle -- --nocapture
+cargo test -p flektor-host --features ingress-http,security-test-support --locked --test ingress_http_github
+cargo test -p flektor-plugin-sdk --locked --all-features
+getent passwd | grep flektor-sec-attacker
+```
+
+The last command must print nothing.
+
+### 6. Prove that the probes can fail
+
+A denial test is evidence only if the same operation succeeds without the sandbox. Both commands must **fail** with
+`was unexpectedly allowed`:
+
+```bash
+name=sandbox_linux::tests::linux_integration::sandbox_probe_child
+for probe in udp non-stream-families; do
+  FLEKTOR_SEC02_SANDBOX_PROBE=$probe cargo test -p flektor-plugin-sdk --locked --features sandbox-linux --lib -- --exact $name --nocapture
+done
+```
+
+### 7. Read the x32 result
+
+`x32_socket_numbers_are_denied_on_x86_64_when_supported_by_the_kernel` exists only on x64. It passes with the text
+`skip: kernel does not accept x32 socket syscalls` when the kernel has no x32 support. Record that text: the x32 rule
+is then not exercised, and the result must say so.
+
+## Acceptance and evidence
+
+Record in this file, for each architecture: the commit, the processor, `uname -r`, the Landlock ABI, and the number of
+tests that passed, failed, and were ignored for each command. A command that ran zero tests is not evidence. The RFC is
+complete when both architectures have a record with no failure, and the launch table in
+[OSS-20](RFC-OSS-20-launch.md) names it.
+
+## Failure and recovery
+
+Do not lower the required ABI, and do not change a test to make it pass on an older kernel. If a denial test fails in a
+supported kernel, treat it as a possible security defect: follow [the security policy](../../SECURITY.md), do not
+open a public issue, and keep the isolated profile unannounced. If the machine cannot be prepared, the x64 result
+stays pending.
+
+## Implementation record (December 2026)
+
+### Linux arm64, 2026-12-24
+
+Fedora 45 Cloud, kernel `7.2.11-300.fc45.aarch64`, Landlock ABI 10, SELinux enforcing, Rust 1.100.1. The virtual machine
+ran on an Apple M5 Pro with Lima 2.3.1, 8 processors, 12 GB of memory, and no shared folders.
+
+| Command | Result |
+| --- | --- |
+| Kernel capabilities | 1 passed. cgroups v2 with `cpu`, `memory`, and `pids` delegated |
+| Ignored sandbox enforcement tests | 10 passed, in six consecutive runs |
+| Multiuser fixture | 1 passed |
+| Private sidecar lifecycle | 4 passed |
+| GitHub replay fixtures | 20 passed |
+| Plugin SDK, all features | 134 passed, 10 ignored. The ignored tests are the ten above |
+| Probes without the sandbox | UDP, netlink, and signal probes fail, as expected |
+
+The first run found four defects, all in the tests:
+
+- Six probe tests passed without a check. The parent test started its child with a wrong test name, so the child ran
+  zero tests and exited with success. The parent now fails unless the child runs one test.
+- The enforcement tests did not compile on arm64, because they imported a constant that exists only on x86_64.
+- `sidecar_private_lifecycle` did not compile with the features of the CI command, on any Linux architecture, because
+  `sysinfo` was not a development dependency.
+- The Unix socket probe used an absolute path longer than the socket address limit. This was hidden by the first defect.
+
+No defect was found in the sandbox. Earlier passing results of those six tests are not evidence.
+
+### Linux x64
+
+Pending. The next session starts at [Procedure for Linux x64](#procedure-for-linux-x64).

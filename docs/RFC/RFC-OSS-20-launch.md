@@ -50,6 +50,7 @@ later candidate. Freeze the candidate first, and then repeat every row for its c
 | Bun, Linux x64 GNU | Passed | [OSS-04](RFC-OSS-04-bun-node.md) | |
 | Node.js, Linux x64 GNU | Passed | [OSS-04](RFC-OSS-04-bun-node.md) | |
 | Bun and Node.js, five other targets | Pending | [REL-03](RFC-REL-03-builders.md), [REL-08](RFC-REL-08-consumer-tests.md) | Release owner |
+| Linux sandbox enforcement | Partial | [REL-16](RFC-REL-16-linux-sandbox-evidence.md): passed on Linux arm64 with Landlock ABI 10. Linux x64 is pending | Release owner |
 | Durable restart from a clean consumer | Pending | Host tests pass on PostgreSQL. No packaged consumer ran it | |
 | Offline project with a provider | Pending | [REL-09](RFC-REL-09-offline.md) | |
 | Promotion order and recovery | Partial | [REL-07](RFC-REL-07-promotion.md): order and npm reconciliation tested | |
