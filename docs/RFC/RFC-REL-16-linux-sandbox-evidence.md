@@ -1,6 +1,6 @@
 # RFC REL-16 · Prove the Linux sandbox on a recent kernel
 
-**In progress · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Implemented · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -26,7 +26,7 @@ The job is not a required check. A red result there does not show a product defe
 ## Proposed work
 
 1. Run the commands of the CI job in a Fedora 45 virtual machine on Linux arm64. Done, see the record below.
-2. Repeat them on Linux x64 with a native x64 processor. Pending.
+2. Repeat them on Linux x64 with a native x64 processor. Done, see the record below.
 3. Keep the job as it is. When hosted runners have Landlock ABI 10, it gives this evidence without a virtual machine.
 
 The two architectures need separate evidence. Landlock and cgroups have the same behavior on both. The seccomp filter
@@ -161,6 +161,28 @@ The first run found four defects, all in the tests:
 
 No defect was found in the sandbox. Earlier passing results of those six tests are not evidence.
 
-### Linux x64
+### Linux x64, 2026-12-24
 
-Pending. The next session starts at [Procedure for Linux x64](#procedure-for-linux-x64).
+Commit `e0f9d303f8d98c362f33eeba25a79524ee556807` on `integration/v0.1.0`, because `main` did not contain this file.
+Fedora Server 45, kernel `7.2.11-300.fc45.x86_64`, Landlock ABI 10, SELinux enforcing, Rust 1.100.1. The generation 2
+Hyper-V machine ran on an AMD Ryzen 7 7700X with 8 virtual processors, 12 GB of memory, secure boot, and no shared
+folders.
+
+| Command | Result |
+| --- | --- |
+| Kernel capabilities | 1 passed, 0 failed, 0 ignored. cgroups v2 with `cpu`, `memory`, and `pids` delegated |
+| Ignored sandbox enforcement tests | 11 passed, 0 failed, 0 ignored, in seven consecutive runs. The x32 test passed with a skip |
+| Multiuser fixture | 1 passed, 0 failed, 0 ignored |
+| Private sidecar lifecycle | 4 passed, 0 failed, 0 ignored |
+| GitHub replay fixtures | 20 passed, 0 failed, 0 ignored |
+| Plugin SDK, all features | 134 passed, 0 failed, 11 ignored. The ignored tests are the eleven above |
+| Remaining `flektor-sec-attacker-*` users | None |
+| Probes without the sandbox | `udp` and `non-stream-families` fail with `was unexpectedly allowed`, as expected |
+
+The x32 test printed `skip: kernel does not accept x32 socket syscalls (Function not implemented (os error 38))`. The
+x32 rule was therefore not exercised against a kernel that accepts those numbers. Only the unit test
+`socket_filter_preserves_unrestricted_policy_and_denies_x32_syscalls`, which compares the generated filter
+instructions, covers it.
+
+The first builds used two target directories at the same time. The tests ran one command at a time. No defect was
+found, and no test or requirement was changed.
