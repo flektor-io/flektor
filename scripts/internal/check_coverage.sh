@@ -41,23 +41,8 @@ cargo llvm-cov \
   -- \
   --test-threads=1
 
-cargo llvm-cov \
-  --no-clean \
-  --workspace \
-  --exclude flektor-app-benchmarks \
-  --exclude rdkafka \
-  --all-targets \
-  --all-features \
-  --locked \
-  --summary-only \
-  --text \
-  --output-path "$coverage_dir/coverage.txt" \
-  -- \
-  --test-threads=1
-
 printf '%s\n' "Coverage report written to:" \
-  "  $coverage_dir/coverage.json" \
-  "  $coverage_dir/coverage.txt"
+  "  $coverage_dir/coverage.json"
 
 set -- --report "$coverage_dir/coverage.json" --summary-output "$coverage_dir/coverage-summary.json"
 if [ -n "${FLEKTOR_COVERAGE_PREVIOUS:-}" ]; then
