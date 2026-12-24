@@ -34,6 +34,7 @@ class ArtifactSizeWorkflowTests(unittest.TestCase):
         self.assertIn("generate:wasm-kernel", commands)
         self.assertIn("bun --cwd packages/kernel run build", commands)
         self.assertIn("bun --cwd packages/kernel run check:wasm", commands)
+        self.assertIn("packages/runtime-linux-x64-gnu && npm pack", commands)
         self.assertIn("artifact-sizes.md", commands)
         self.assertEqual(uploaded, ["sdk-size-report"])
 

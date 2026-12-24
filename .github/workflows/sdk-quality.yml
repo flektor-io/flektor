@@ -328,6 +328,7 @@ jobs:
           done < "$RUNNER_TEMP/cargo-owners.tsv"
           (cd sdk/typescript/packages/sdk && npm pack --pack-destination "$release_root/typescript")
           (cd sdk/typescript/packages/kernel && npm pack --pack-destination "$release_root/typescript")
+          (cd sdk/typescript/packages/runtime-linux-x64-gnu && npm pack --pack-destination "$release_root/typescript")
       - name: Publish size and composition reports
         env:
           TARGET: x86_64-unknown-linux-gnu
