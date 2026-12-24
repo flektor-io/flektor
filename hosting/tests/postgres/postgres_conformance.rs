@@ -1374,6 +1374,20 @@ async fn deployment_registry_is_shared_and_fenced(
         expected_revision: draining_build.revision,
         command_id: "orders-build-retire".into(),
     };
+    sqlx::query(
+        "INSERT INTO flektor_executions
+         (execution_id, run_id, organization_id, project_id, environment, workflow_id,
+          status, revision, view_json, definition_json, updated_at)
+         SELECT 'orders-short-circuited', run_id, organization_id, project_id, environment,
+                workflow_id, 'short_circuited', revision,
+                jsonb_set(view_json, '{status}', to_jsonb('short_circuited'::TEXT)),
+                definition_json, updated_at
+         FROM flektor_executions WHERE execution_id = $1 AND run_id = 'run-0'",
+    )
+    .bind(long_execution.execution_id.as_str())
+    .execute(first_host.pool())
+    .await
+    .expect("insert a finished execution pinned to the same build");
     let blocked_retirement = first_registry
         .set_build_state(&context, &retire_request, &identity)
         .await;

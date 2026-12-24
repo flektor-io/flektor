@@ -893,7 +893,8 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
                  WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                    AND view_json #>> '{pins,deployment,buildId}' = $4
                    AND view_json #>> '{pins,deployment,deployment,name}' = $5
-                   AND status NOT IN ('succeeded', 'compensated', 'failed', 'cancelled')",
+                   AND status NOT IN
+                       ('succeeded', 'compensated', 'failed', 'cancelled', 'short_circuited')",
             )
             .bind_scope(scope)
             .bind(&request.build_id)

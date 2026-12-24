@@ -776,7 +776,8 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                        AND executions.project_id = registry.project_id
                        AND executions.environment = registry.environment
                        AND executions.workflow_id = registry.definition_id
-                       AND executions.status NOT IN ('succeeded', 'compensated', 'failed', 'cancelled')
+                       AND executions.status NOT IN
+                           ('succeeded', 'compensated', 'failed', 'cancelled', 'short_circuited')
                        AND executions.view_json #>> '{pins,definition,version}' = registry.version)
                         AS active_executions
              FROM flektor_workflow_registry registry

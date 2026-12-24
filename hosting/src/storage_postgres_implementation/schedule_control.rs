@@ -1359,7 +1359,7 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
                             AND running_occurrences.schedule_id = schedules.schedule_id
                             AND running_occurrences.status = 'started'
                             AND executions.status NOT IN
-                                ('succeeded', 'compensated', 'failed', 'cancelled')
+                                ('succeeded', 'compensated', 'failed', 'cancelled', 'short_circuited')
                       ))
                      OR (schedules.status = 'active' AND schedules.next_run_at <= $1
                          AND (occurrences.status IS NULL
@@ -1526,7 +1526,8 @@ impl DurableScheduleDispatchPort for PostgresScheduleControlStore {
              WHERE occurrences.organization_id = $1 AND occurrences.project_id = $2
                AND occurrences.environment = $3 AND occurrences.schedule_id = $4
                AND occurrences.status = 'started'
-               AND executions.status NOT IN ('succeeded', 'compensated', 'failed', 'cancelled')
+               AND executions.status NOT IN
+                   ('succeeded', 'compensated', 'failed', 'cancelled', 'short_circuited')
              ORDER BY occurrences.occurrence_at
              LIMIT 4096",
         )

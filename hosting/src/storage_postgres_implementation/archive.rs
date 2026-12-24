@@ -279,13 +279,10 @@ impl PostgresArchiveStore {
         let revision: i64 = execution_row
             .try_get("revision")
             .map_err(|_| PostgresArchiveError::Storage)?;
-        if !matches!(
-            status.parse::<WorkflowStatus>(),
-            Ok(WorkflowStatus::Succeeded
-                | WorkflowStatus::Compensated
-                | WorkflowStatus::Failed
-                | WorkflowStatus::Cancelled)
-        ) {
+        if !status
+            .parse::<WorkflowStatus>()
+            .is_ok_and(WorkflowStatus::is_terminal)
+        {
             return Err(PostgresArchiveError::Blocked(
                 ArchiveBlockReason::ExecutionNotTerminal,
             ));

@@ -68,6 +68,8 @@ mod postgres_schedule_dispatch;
 mod postgres_scheduling;
 #[path = "postgres/postgres_state_conformance.rs"]
 mod postgres_state_conformance;
+#[path = "postgres/postgres_terminal_statuses.rs"]
+mod postgres_terminal_statuses;
 #[path = "postgres/postgres_terminal_wakeups.rs"]
 mod postgres_terminal_wakeups;
 #[path = "postgres/postgres_visibility.rs"]

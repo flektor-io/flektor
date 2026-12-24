@@ -959,6 +959,64 @@ async fn concurrent_job_acknowledgement_and_purge_preserve_delivery_obligations(
 }
 
 #[tokio::test]
+async fn archive_claim_accepts_every_terminal_status_and_no_open_one() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+    let store = PostgresArchiveStore::new(storage.clone());
+    let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
+    let now = Utc::now();
+    store
+        .write_scope_policy(
+            ArchivePolicyWrite {
+                policy: policy(scope.clone()),
+                expected_revision: None,
+                command_id: "terminal-policy-create".into(),
+            },
+            now,
+        )
+        .await
+        .expect("create policy");
+    let statuses = [
+        WorkflowStatus::Running,
+        WorkflowStatus::Pausing,
+        WorkflowStatus::Paused,
+        WorkflowStatus::Compensating,
+        WorkflowStatus::Compensated,
+        WorkflowStatus::Succeeded,
+        WorkflowStatus::Failed,
+        WorkflowStatus::Cancelled,
+        WorkflowStatus::ShortCircuited,
+    ];
+
+    // Act
+    let mut claimed = Vec::new();
+    for status in statuses {
+        let execution = ExecutionRef::new(status.as_str(), "run-1").expect("execution");
+        seed_execution(&storage, &scope, &execution, status.as_str(), &[0]).await;
+        let claim = store
+            .claim_archive(ArchiveClaimRequest {
+                max_concurrent_per_scope: 9,
+                ..claim_request(&scope, &execution, "exporter", 1, now)
+            })
+            .await;
+        match claim {
+            Ok(_) => claimed.push(status),
+            Err(PostgresArchiveError::Blocked(ArchiveBlockReason::ExecutionNotTerminal)) => {}
+            Err(error) => panic!("unexpected archive claim failure: {error}"),
+        }
+    }
+
+    // Assert
+    let terminal = statuses
+        .into_iter()
+        .filter(|status| status.is_terminal())
+        .collect::<Vec<_>>();
+    assert_eq!(claimed, terminal);
+}
+
+#[tokio::test]
 async fn archive_claim_rejects_invalid_incomplete_stale_and_over_quota_requests() {
     // Arrange
     let Some((_container, storage)) = start_store().await else {
