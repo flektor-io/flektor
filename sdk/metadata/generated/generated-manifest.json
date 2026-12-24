@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "contractVersion": "1.0.0",
   "protoDigest": "sha256:3bc3df7928b6a7a5d7aba7798511c06dae5a97335b51e82d13a0d5bc67211fec",
-  "publicSurfaceDigest": "sha256:9846f0f06a9f51e039555f9ea836ee79c0f039e605f09f8d1e69b5ebd8772772",
+  "publicSurfaceDigest": "sha256:d71a994c06e5ccea99671a9859130dba882f60a4a24a285296f7af12fe2f0004",
   "authoringSchemaDigest": "sha256:7c724f228a42c5dbd48c5322c05de04984c441ec44aec73652b9d00c466f31b8",
   "authoringSource": "contracts/1.0.0/schemas/authoring.schema.json",
   "contractDigests": {
