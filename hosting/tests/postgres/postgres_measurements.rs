@@ -915,15 +915,20 @@ async fn durable_backlog_observation_lane(storage: &PostgresStorage, size: usize
         .expect("start backlog measurement execution");
     let delayed_since = Utc::now() - ChronoDuration::minutes(10);
     sqlx::query(
-        "INSERT INTO flektor_execution_outbox
-         (execution_id, run_id, transition_id, item_index, payload, created_at)
-         SELECT $1, $2, 'delayed-' || item::TEXT, 0, '{}'::jsonb, $4
+        "INSERT INTO flektor_internal_job_outbox
+         (job_id, execution_id, run_id, organization_id, project_id, environment,
+          transition_id, item_index, job_json, available_at, created_at)
+         SELECT 'delayed-' || $3::TEXT || '-' || item::TEXT, $1, $2, $5, $6, $7,
+                'delayed-' || item::TEXT, 0, '{}'::jsonb, $4, $4
          FROM generate_series(0, $3::INTEGER - 1) AS item",
     )
     .bind(execution.execution_id.as_str())
     .bind(execution.run_id.as_str())
     .bind(i32::try_from(size).expect("backlog measurement size fits i32"))
     .bind(delayed_since)
+    .bind(&scope.organization_id)
+    .bind(&scope.project_id)
+    .bind(&scope.environment)
     .execute(storage.pool())
     .await
     .expect("prepare delayed durable backlog");
@@ -942,18 +947,14 @@ async fn durable_backlog_observation_lane(storage: &PostgresStorage, size: usize
             .await
             .expect("observe delayed durable backlog");
         samples.push(started.elapsed().as_nanos());
-        let execution_outbox = observations
+        let job_outbox = observations
             .iter()
-            .find(|observation| observation.kind.as_str() == "execution")
-            .expect("execution outbox observation");
-        assert_eq!(execution_outbox.pending, size as u64);
-        assert!(
-            execution_outbox
-                .oldest_age_seconds
-                .is_some_and(|age| age >= 600)
-        );
+            .find(|observation| observation.kind.as_str() == "job")
+            .expect("job outbox observation");
+        assert_eq!(job_outbox.pending, size as u64);
+        assert!(job_outbox.oldest_age_seconds.is_some_and(|age| age >= 600));
     }
-    sqlx::query("DELETE FROM flektor_execution_outbox WHERE execution_id = $1 AND run_id = $2")
+    sqlx::query("DELETE FROM flektor_internal_job_outbox WHERE execution_id = $1 AND run_id = $2")
         .bind(execution.execution_id.as_str())
         .bind(execution.run_id.as_str())
         .execute(storage.pool())
@@ -967,7 +968,7 @@ async fn durable_backlog_observation_lane(storage: &PostgresStorage, size: usize
     json!({
         "lane": "durable_backlog_observation",
         "size": size,
-        "sizeUnit": "delayedExecutionOutboxRows",
+        "sizeUnit": "delayedJobOutboxRows",
         "p50Nanos": p50_nanos,
         "p95Nanos": p95_nanos,
         "p99Nanos": p99_nanos,
@@ -1001,9 +1002,6 @@ async fn count_rows(storage: &PostgresStorage, table: &str, execution: &Executio
     let sql = match table {
         "flektor_internal_job_outbox" => {
             "SELECT COUNT(*)::BIGINT FROM flektor_internal_job_outbox WHERE execution_id = $1 AND run_id = $2"
-        }
-        "flektor_execution_outbox" => {
-            "SELECT COUNT(*)::BIGINT FROM flektor_execution_outbox WHERE execution_id = $1 AND run_id = $2"
         }
         "flektor_executions" => {
             "SELECT COUNT(*)::BIGINT FROM flektor_executions WHERE execution_id = $1 AND run_id = $2"
@@ -1055,8 +1053,6 @@ async fn outbox_purge_lane(storage: &PostgresStorage, size: usize) -> Value {
         .expect("commit transition with one job");
     let internal_after_commits =
         count_rows(storage, "flektor_internal_job_outbox", &execution).await;
-    let execution_outbox_after_commits =
-        count_rows(storage, "flektor_execution_outbox", &execution).await;
     let outbox = PostgresJobOutbox::new(storage.clone());
     let leased = outbox
         .lease_pending(
@@ -1097,15 +1093,6 @@ async fn outbox_purge_lane(storage: &PostgresStorage, size: usize) -> Value {
         .await
         .expect("purge terminal execution");
     let execution_rows_after_purge = count_rows(storage, "flektor_executions", &execution).await;
-    let pending_after_purge: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*)::BIGINT FROM flektor_execution_outbox
-         WHERE execution_id = $1 AND run_id = $2 AND delivered_at IS NULL",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(storage.pool())
-    .await
-    .expect("count undelivered execution outbox rows");
     json!({
         "lane": "outbox_purge",
         "size": size,
@@ -1115,11 +1102,9 @@ async fn outbox_purge_lane(storage: &PostgresStorage, size: usize) -> Value {
             "jobsLeasedAndAcknowledged": leased.len(),
             "internalJobOutboxRowsAfterCommits": internal_after_commits,
             "internalJobOutboxRowsAfterAcknowledgement": internal_after_ack,
-            "executionOutboxRowsAfterCommits": execution_outbox_after_commits,
             "purgeRetained": serde_json::to_value(&report.retained).expect("retained classes"),
             "purgeJournalEventsRemoved": report.journal_events_removed,
-            "executionRowsAfterPurge": execution_rows_after_purge,
-            "undeliveredExecutionOutboxRowsAfterPurge": pending_after_purge
+            "executionRowsAfterPurge": execution_rows_after_purge
         },
         "warmupIterations": 0,
         "measuredIterations": 1

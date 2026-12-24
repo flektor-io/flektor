@@ -19,6 +19,9 @@ use sqlx::{PgConnection, Row, Transaction, types::Json};
 use std::fmt::Display as FmtDisplay;
 
 use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::command_receipts::{
+    CommandReceiptError, CommandReceiptKey, CommandReceiptKind,
+};
 use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 const MAX_DEPLOYMENT_BUILD_QUERY: usize = 10_000;
@@ -450,72 +453,11 @@ impl PostgresDeploymentRegistry {
         Ok(())
     }
 
-    async fn lock_build_state_command(
-        transaction: &mut Transaction<'_, sqlx::Postgres>,
-        scope: &ProductScope,
-        command_id: &str,
-    ) -> Result<(), CoreError> {
-        let identity = format!("{}:build-state:{command_id}", scope.canonical_key());
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-            .bind(identity)
-            .execute(&mut **transaction)
-            .await
-            .map_err(Self::unavailable)?;
-        Ok(())
-    }
-
-    async fn read_rollout_receipt(
-        connection: &mut PgConnection,
-        scope: &ProductScope,
-        command_id: &str,
-    ) -> Result<Option<(String, RolloutPolicyRecord)>, CoreError> {
-        let row = sqlx::query(
-            "SELECT fingerprint, receipt_json FROM flektor_rollout_command_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND command_id = $4",
-        )
-        .bind_scope(scope)
-        .bind(command_id)
-        .fetch_optional(connection)
-        .await
-        .map_err(Self::unavailable)?;
-        row.map(|row| {
-            let fingerprint = row.try_get("fingerprint").map_err(Self::unavailable)?;
-            let value = row
-                .try_get::<Json<Value>, _>("receipt_json")
-                .map_err(Self::unavailable)?
-                .0;
-            let receipt = serde_json::from_value(value).map_err(Self::unavailable)?;
-            Ok((fingerprint, receipt))
-        })
-        .transpose()
-    }
-
-    async fn read_build_state_receipt(
-        connection: &mut PgConnection,
-        scope: &ProductScope,
-        command_id: &str,
-    ) -> Result<Option<(String, DeploymentBuild)>, CoreError> {
-        let row = sqlx::query(
-            "SELECT fingerprint, receipt_json FROM flektor_build_state_command_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND command_id = $4",
-        )
-        .bind_scope(scope)
-        .bind(command_id)
-        .fetch_optional(connection)
-        .await
-        .map_err(Self::unavailable)?;
-        row.map(|row| {
-            let fingerprint = row.try_get("fingerprint").map_err(Self::unavailable)?;
-            let value = row
-                .try_get::<Json<Value>, _>("receipt_json")
-                .map_err(Self::unavailable)?
-                .0;
-            let receipt = serde_json::from_value(value).map_err(Self::unavailable)?;
-            Ok((fingerprint, receipt))
-        })
-        .transpose()
+    fn receipt_error(error: CommandReceiptError) -> CoreError {
+        match error {
+            CommandReceiptError::Conflict => CoreError::AdminCommandConflict,
+            CommandReceiptError::Database(error) => Self::unavailable(error),
+        }
     }
 }
 
@@ -813,13 +755,16 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
         let mut transaction = self.storage.pool.begin().await.map_err(Self::unavailable)?;
         Self::verify_membership(&mut transaction, identity, now).await?;
         Self::lock_policy(&mut transaction, &request.scope, &request.workflow_id).await?;
-        if let Some((saved_fingerprint, receipt)) =
-            Self::read_rollout_receipt(&mut transaction, &request.scope, &request.command_id)
-                .await?
-        {
-            if saved_fingerprint != fingerprint.as_str() {
-                return Err(CoreError::AdminCommandConflict);
-            }
+        let receipt_key = CommandReceiptKey::new(
+            &request.scope,
+            CommandReceiptKind::RolloutPolicy,
+            &request.command_id,
+        );
+        let replayed = receipt_key
+            .replay(&mut transaction, fingerprint.as_str())
+            .await
+            .map_err(Self::receipt_error)?;
+        if let Some(receipt) = replayed {
             transaction.commit().await.map_err(Self::unavailable)?;
             return Ok(receipt);
         }
@@ -868,22 +813,10 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
         .execute(&mut *transaction)
         .await
         .map_err(Self::unavailable)?;
-        let receipt_json =
-            serde_json::to_value(&record).map_err(|_| CoreError::DeploymentRegistryUnavailable)?;
-        sqlx::query(
-            "INSERT INTO flektor_rollout_command_receipts (
-                organization_id, project_id, environment, command_id,
-                fingerprint, receipt_json, created_at
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-        )
-        .bind_scope(&request.scope)
-        .bind(&request.command_id)
-        .bind(fingerprint.as_str())
-        .bind(Json(receipt_json))
-        .bind(now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(Self::unavailable)?;
+        receipt_key
+            .record(&mut transaction, fingerprint.as_str(), &record, now)
+            .await
+            .map_err(Self::receipt_error)?;
         transaction.commit().await.map_err(Self::unavailable)?;
         Ok(record)
     }
@@ -901,17 +834,17 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
         let scope = &request.deployment.scope;
         let mut transaction = self.storage.pool.begin().await.map_err(Self::unavailable)?;
         Self::verify_membership(&mut transaction, identity, now).await?;
-        Self::lock_build_state_command(&mut transaction, scope, &request.command_id).await?;
-        Self::ensure_deployment(&mut transaction, &request.deployment, now).await?;
-        if let Some((saved_fingerprint, receipt)) =
-            Self::read_build_state_receipt(&mut transaction, scope, &request.command_id).await?
-        {
-            if saved_fingerprint != fingerprint.as_str() {
-                return Err(CoreError::AdminCommandConflict);
-            }
+        let receipt_key =
+            CommandReceiptKey::new(scope, CommandReceiptKind::BuildState, &request.command_id);
+        let replayed = receipt_key
+            .replay(&mut transaction, fingerprint.as_str())
+            .await
+            .map_err(Self::receipt_error)?;
+        if let Some(receipt) = replayed {
             transaction.commit().await.map_err(Self::unavailable)?;
             return Ok(receipt);
         }
+        Self::ensure_deployment(&mut transaction, &request.deployment, now).await?;
         let Some(mut build) =
             Self::load_build(&mut transaction, scope, &request.build_id, true).await?
         else {
@@ -978,23 +911,10 @@ impl DeploymentRegistryPort for PostgresDeploymentRegistry {
         build.transition(request.state, now)?;
         Self::upsert_build_row(&mut transaction, &build, now).await?;
         Self::bump_deployment_revision(&mut transaction, &build, now).await?;
-        let receipt_json =
-            serde_json::to_value(&build).map_err(|_| CoreError::DeploymentRegistryUnavailable)?;
-        sqlx::query(
-            "INSERT INTO flektor_build_state_command_receipts (
-                organization_id, project_id, environment, deployment_name, command_id,
-                fingerprint, receipt_json, created_at
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-        )
-        .bind_scope(scope)
-        .bind(&request.deployment.name)
-        .bind(&request.command_id)
-        .bind(fingerprint.as_str())
-        .bind(Json(receipt_json))
-        .bind(now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(Self::unavailable)?;
+        receipt_key
+            .record(&mut transaction, fingerprint.as_str(), &build, now)
+            .await
+            .map_err(Self::receipt_error)?;
         transaction.commit().await.map_err(Self::unavailable)?;
         Ok(build)
     }

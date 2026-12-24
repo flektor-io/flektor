@@ -19,6 +19,9 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::{Postgres, QueryBuilder, Row, types::Json};
 
+use crate::storage_postgres_implementation::command_receipts::{
+    CommandReceiptError, CommandReceiptKey, CommandReceiptKind,
+};
 use crate::storage_postgres_implementation::query_keys::{BindKeys, push_scope};
 use crate::storage_postgres_implementation::{PostgresStorage, PostgresStorageError};
 
@@ -35,6 +38,17 @@ impl PostgresArchiveStore {
     #[must_use]
     pub fn new(storage: PostgresStorage) -> Self {
         Self { storage }
+    }
+
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Error adapters are passed directly to map_err"
+    )]
+    fn receipt_error(error: CommandReceiptError) -> ArchiveStoreError {
+        match error {
+            CommandReceiptError::Conflict => ArchiveStoreError::CommandConflict,
+            CommandReceiptError::Database(_) => ArchiveStoreError::Storage,
+        }
     }
 
     pub async fn scope_policy(
@@ -92,29 +106,19 @@ impl PostgresArchiveStore {
             .begin()
             .await
             .map_err(|_| PostgresArchiveError::Storage)?;
-        let existing_receipt = sqlx::query(
-            "SELECT fingerprint, receipt_json FROM flektor_scope_retention_policy_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND command_id = $4 FOR UPDATE",
-        )
-        .bind_scope(&scope)
-        .bind(&request.command_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
-        if let Some(row) = existing_receipt {
-            let stored_fingerprint: String = row
-                .try_get("fingerprint")
-                .map_err(|_| PostgresArchiveError::Storage)?;
-            if stored_fingerprint != fingerprint {
-                return Err(PostgresArchiveError::RevisionConflict);
-            }
-            let receipt: ScopeRetentionPolicyReceipt = serde_json::from_value(
-                row.try_get::<Json<Value>, _>("receipt_json")
-                    .map_err(|_| PostgresArchiveError::Storage)?
-                    .0,
-            )
-            .map_err(|_| PostgresArchiveError::Storage)?;
+        let receipt_key = CommandReceiptKey::new(
+            &scope,
+            CommandReceiptKind::RetentionPolicy,
+            &request.command_id,
+        );
+        let replayed = receipt_key
+            .replay(&mut transaction, &fingerprint)
+            .await
+            .map_err(|error| match error {
+                CommandReceiptError::Conflict => PostgresArchiveError::RevisionConflict,
+                CommandReceiptError::Database(_) => PostgresArchiveError::Storage,
+            })?;
+        if let Some(receipt) = replayed {
             transaction
                 .commit()
                 .await
@@ -190,23 +194,10 @@ impl PostgresArchiveStore {
             revision,
             policy,
         };
-        let receipt_json =
-            serde_json::to_value(&receipt).map_err(|_| PostgresArchiveError::Storage)?;
-        sqlx::query(
-            "INSERT INTO flektor_scope_retention_policy_receipts
-             (organization_id, project_id, environment, command_id, fingerprint, revision,
-              receipt_json, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-        )
-        .bind_scope(&scope)
-        .bind(&request.command_id)
-        .bind(&fingerprint)
-        .bind(i64::try_from(revision).map_err(|_| PostgresArchiveError::InvalidRequest)?)
-        .bind(Json(receipt_json))
-        .bind(now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
+        receipt_key
+            .record(&mut transaction, &fingerprint, &receipt, now)
+            .await
+            .map_err(Self::receipt_error)?;
         transaction
             .commit()
             .await
@@ -1214,28 +1205,17 @@ impl ArchiveStorePort for PostgresArchiveStore {
             .begin()
             .await
             .map_err(|_| ArchiveStoreError::Storage)?;
-        let existing = sqlx::query(
-            "SELECT fingerprint, receipt_json FROM flektor_archive_restore_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND execution_id = $4 AND run_id = $5 AND command_id = $6",
-        )
-        .bind_scope(&request.scope)
-        .bind_execution(&request.execution)
-        .bind(&request.command_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(|_| ArchiveStoreError::Storage)?;
-        if let Some(row) = existing {
-            let stored_fingerprint: String = row
-                .try_get("fingerprint")
-                .map_err(|_| ArchiveStoreError::Storage)?;
-            if stored_fingerprint != fingerprint {
-                return Err(ArchiveStoreError::CommandConflict);
-            }
-            let mut receipt: ArchiveRestoreReceipt = row
-                .try_get::<Json<ArchiveRestoreReceipt>, _>("receipt_json")
-                .map_err(|_| ArchiveStoreError::Storage)?
-                .0;
+        let receipt_key = CommandReceiptKey::for_execution(
+            &request.scope,
+            CommandReceiptKind::ArchiveRestore,
+            &request.execution,
+            &request.command_id,
+        );
+        let replayed = receipt_key
+            .replay::<ArchiveRestoreReceipt>(&mut transaction, &fingerprint)
+            .await
+            .map_err(Self::receipt_error)?;
+        if let Some(mut receipt) = replayed {
             receipt.duplicate = true;
             transaction
                 .commit()
@@ -1295,21 +1275,10 @@ impl ArchiveStorePort for PostgresArchiveStore {
             restored_at,
             duplicate,
         };
-        sqlx::query(
-            "INSERT INTO flektor_archive_restore_receipts (
-                organization_id, project_id, environment, execution_id, run_id,
-                command_id, fingerprint, receipt_json, created_at
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-        )
-        .bind_scope(&request.scope)
-        .bind_execution(&request.execution)
-        .bind(&request.command_id)
-        .bind(&fingerprint)
-        .bind(Json(&receipt))
-        .bind(request.now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(|_| ArchiveStoreError::Storage)?;
+        receipt_key
+            .record(&mut transaction, &fingerprint, &receipt, request.now)
+            .await
+            .map_err(Self::receipt_error)?;
         transaction
             .commit()
             .await
@@ -1358,27 +1327,16 @@ impl ArchiveStorePort for PostgresArchiveStore {
             .execute(&mut *transaction)
             .await
             .map_err(|_| ArchiveStoreError::Storage)?;
-        let existing = sqlx::query(
-            "SELECT fingerprint, receipt_json FROM flektor_retention_hold_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND command_id = $4",
-        )
-        .bind_scope(&request.scope)
-        .bind(&request.command_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(|_| ArchiveStoreError::Storage)?;
-        if let Some(row) = existing {
-            let stored_fingerprint: String = row
-                .try_get("fingerprint")
-                .map_err(|_| ArchiveStoreError::Storage)?;
-            if stored_fingerprint != fingerprint {
-                return Err(ArchiveStoreError::CommandConflict);
-            }
-            let mut receipt: ArchiveHoldReceipt = row
-                .try_get::<Json<ArchiveHoldReceipt>, _>("receipt_json")
-                .map_err(|_| ArchiveStoreError::Storage)?
-                .0;
+        let receipt_key = CommandReceiptKey::new(
+            &request.scope,
+            CommandReceiptKind::RetentionHold,
+            &request.command_id,
+        );
+        let replayed = receipt_key
+            .replay::<ArchiveHoldReceipt>(&mut transaction, &fingerprint)
+            .await
+            .map_err(Self::receipt_error)?;
+        if let Some(mut receipt) = replayed {
             receipt.duplicate = true;
             transaction
                 .commit()
@@ -1428,20 +1386,10 @@ impl ArchiveStorePort for PostgresArchiveStore {
             recorded_at: request.now,
             duplicate: false,
         };
-        sqlx::query(
-            "INSERT INTO flektor_retention_hold_receipts (
-                organization_id, project_id, environment, command_id, fingerprint,
-                receipt_json, created_at
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-        )
-        .bind_scope(&request.scope)
-        .bind(&request.command_id)
-        .bind(&fingerprint)
-        .bind(Json(&receipt))
-        .bind(request.now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(|_| ArchiveStoreError::Storage)?;
+        receipt_key
+            .record(&mut transaction, &fingerprint, &receipt, request.now)
+            .await
+            .map_err(Self::receipt_error)?;
         transaction
             .commit()
             .await
@@ -1514,30 +1462,17 @@ impl ArchiveStorePort for PostgresArchiveStore {
             .begin()
             .await
             .map_err(|_| ArchiveStoreError::Storage)?;
-        let existing = sqlx::query(
-            "SELECT fingerprint, receipt_json FROM flektor_archive_purge_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND execution_id = $4 AND run_id = $5 AND command_id = $6 FOR UPDATE",
-        )
-        .bind_scope(&request.scope)
-        .bind_execution(&request.execution)
-        .bind(&request.command_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(|_| ArchiveStoreError::Storage)?;
-        if let Some(row) = existing {
-            let stored_fingerprint = row
-                .try_get::<String, _>("fingerprint")
-                .map_err(|_| ArchiveStoreError::Storage)?;
-            if stored_fingerprint != fingerprint {
-                return Err(ArchiveStoreError::CommandConflict);
-            }
-            let mut receipt = serde_json::from_value::<ArchivePurgeReceipt>(
-                row.try_get::<Json<Value>, _>("receipt_json")
-                    .map_err(|_| ArchiveStoreError::Storage)?
-                    .0,
-            )
-            .map_err(|_| ArchiveStoreError::Storage)?;
+        let receipt_key = CommandReceiptKey::for_execution(
+            &request.scope,
+            CommandReceiptKind::ArchivePurge,
+            &request.execution,
+            &request.command_id,
+        );
+        let replayed = receipt_key
+            .replay::<ArchivePurgeReceipt>(&mut transaction, &fingerprint)
+            .await
+            .map_err(Self::receipt_error)?;
+        if let Some(mut receipt) = replayed {
             receipt.duplicate = true;
             transaction
                 .commit()
@@ -1653,23 +1588,10 @@ impl ArchiveStorePort for PostgresArchiveStore {
             purged_at,
             duplicate: state == "purged",
         };
-        let receipt_json =
-            serde_json::to_value(&receipt).map_err(|_| ArchiveStoreError::Storage)?;
-        sqlx::query(
-            "INSERT INTO flektor_archive_purge_receipts
-             (organization_id, project_id, environment, execution_id, run_id, command_id,
-              fingerprint, receipt_json, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-        )
-        .bind_scope(&request.scope)
-        .bind_execution(&request.execution)
-        .bind(&request.command_id)
-        .bind(&fingerprint)
-        .bind(Json(receipt_json))
-        .bind(request.now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(|_| ArchiveStoreError::Storage)?;
+        receipt_key
+            .record(&mut transaction, &fingerprint, &receipt, request.now)
+            .await
+            .map_err(Self::receipt_error)?;
         transaction
             .commit()
             .await

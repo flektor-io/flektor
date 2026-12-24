@@ -1861,8 +1861,8 @@ async fn run_postgres_conformance() {
     assert!(readiness_resource.health().await.is_err());
     let migration = migrator.migrate().await.expect("apply schema migrations");
     let ready = store.verify_ready().await.expect("verify host readiness");
-    assert_eq!(migration.applied_versions, (1_i64..=52).collect::<Vec<_>>());
-    assert_eq!(ready.version, 52);
+    assert_eq!(migration.applied_versions, (1_i64..=53).collect::<Vec<_>>());
+    assert_eq!(ready.version, 53);
     assert!(ready.checksums_valid && ready.privileges_valid);
     readiness_resource
         .health()
@@ -2190,14 +2190,6 @@ async fn run_postgres_conformance() {
     .fetch_one(store.pool())
     .await
     .expect("count journal events");
-    let outbox_count: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM flektor_execution_outbox WHERE execution_id = $1 AND run_id = $2",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(store.pool())
-    .await
-    .expect("count outbox rows");
     let queued_jobs_after_rollback: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM flektor_internal_job_outbox
          WHERE execution_id = $1 AND run_id = $2 AND transition_id = $3",
@@ -2901,15 +2893,6 @@ async fn run_postgres_conformance() {
     .fetch_one(store.pool())
     .await
     .expect("count deliverable jobs after restore reconciliation");
-    let legacy_execution_outbox_after_restore: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM flektor_execution_outbox
-         WHERE execution_id = $1 AND run_id = $2 AND delivered_at IS NULL",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(store.pool())
-    .await
-    .expect("count legacy execution outbox rows after restore reconciliation");
 
     // Assert
     assert_eq!(started.view.revision, 1);
@@ -2921,7 +2904,6 @@ async fn run_postgres_conformance() {
     ));
     assert_eq!(unchanged.revision, 1);
     assert_eq!(event_count, 1);
-    assert_eq!(outbox_count, 0);
     assert!(!duplicate.committed);
     assert_eq!(outbox_sweep_count, 0);
     assert_eq!(
@@ -3013,7 +2995,6 @@ async fn run_postgres_conformance() {
     assert!(!backup.wal_lsn.is_empty());
     assert!(restored_at.is_some() && reconciled_at.is_some());
     assert_eq!(pending_job_outbox_after_restore, 1);
-    assert_eq!(legacy_execution_outbox_after_restore, 0);
 
     let original_checksum: String =
         sqlx::query_scalar("SELECT checksum FROM flektor_schema_migrations WHERE version = 1")

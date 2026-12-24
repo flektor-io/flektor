@@ -50,6 +50,9 @@ use flektor_host::storage_postgres_implementation::{
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use serde_json::json;
 use sha2::{Digest, Sha256};
+use sqlx::AssertSqlSafe;
+use std::fs::{read_dir, read_to_string};
+use std::path::Path;
 use testcontainers_modules::postgres::Postgres;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -57,11 +60,57 @@ use tokio::{
     task::JoinHandle,
 };
 
+use crate::postgres_terminal_wakeups::{connect, start_database};
+
+/// One row for each table that migration 53 drops.
+const DROPPED_TABLE_ROWS: [(&str, &str); 10] = [
+    (
+        "flektor_workflow_schedule_receipts",
+        "VALUES ('o', 'p', 'e', 'command', 'schedule', 'fingerprint', '{}', now())",
+    ),
+    (
+        "flektor_rollout_command_receipts",
+        "VALUES ('o', 'p', 'e', 'command', 'fingerprint', '{}', now())",
+    ),
+    (
+        "flektor_build_state_command_receipts",
+        "VALUES ('o', 'p', 'e', 'deployment', 'command', 'fingerprint', '{}', now())",
+    ),
+    (
+        "flektor_scope_retention_policy_receipts",
+        "VALUES ('o', 'p', 'e', 'command', 'fingerprint', 1, '{}', now())",
+    ),
+    (
+        "flektor_retention_hold_receipts",
+        "VALUES ('o', 'p', 'e', 'command', 'fingerprint', '{}', now())",
+    ),
+    (
+        "flektor_archive_purge_receipts",
+        "VALUES ('o', 'p', 'e', 'execution', 'run', 'command', 'fingerprint', '{}', now())",
+    ),
+    (
+        "flektor_archive_restore_receipts",
+        "VALUES ('o', 'p', 'e', 'execution', 'run', 'command', 'fingerprint', '{}', now())",
+    ),
+    (
+        "flektor_execution_outbox",
+        "(execution_id, run_id, transition_id, item_index, payload, created_at)
+         VALUES ('execution', 'run', 'transition', 0, '{}', now())",
+    ),
+    (
+        "flektor_execution_outbox_reconciliation_log",
+        "VALUES (1, 'runtime_event', 0, 0, now())",
+    ),
+    (
+        "flektor_workflow_registry_version_lifecycle",
+        "VALUES ('o', 'p', 'e', 'workflow', '1.0.0', 'reason', 'actor', now())",
+    ),
+];
+
 #[derive(Debug, PartialEq, Eq)]
 struct DurableTransitionState {
     revision: i64,
     events: i64,
-    execution_outbox: i64,
     job_outbox: i64,
     control_receipts: i64,
     migration_receipts: i64,
@@ -285,14 +334,6 @@ async fn durable_transition_state(
     .fetch_one(storage.pool())
     .await
     .expect("count execution events");
-    let execution_outbox: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM flektor_execution_outbox WHERE execution_id = $1 AND run_id = $2",
-    )
-    .bind(execution.execution_id.as_str())
-    .bind(execution.run_id.as_str())
-    .fetch_one(storage.pool())
-    .await
-    .expect("count execution outbox rows");
     let job_outbox: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM flektor_internal_job_outbox
          WHERE execution_id = $1 AND run_id = $2",
@@ -352,7 +393,6 @@ async fn durable_transition_state(
     DurableTransitionState {
         revision,
         events,
-        execution_outbox,
         job_outbox,
         control_receipts,
         migration_receipts,
@@ -365,7 +405,6 @@ fn assert_single_transition_added(before: &DurableTransitionState, after: &Durab
     assert_eq!(after.revision, before.revision + 1);
     assert_eq!(after.events, before.events + 1);
     assert_eq!(after.job_outbox, before.job_outbox + 1);
-    assert_eq!(after.execution_outbox, before.execution_outbox);
     assert_eq!(after.control_receipts, before.control_receipts);
     assert_eq!(after.migration_receipts, before.migration_receipts);
     assert_eq!(after.visibility_updates, before.visibility_updates + 1);
@@ -1317,4 +1356,100 @@ async fn migration_commit_persists_target_snapshot_journal_and_receipt_together(
     .expect("count external receipts after purge");
     assert_eq!(external_receipts_after_purge, 0);
     reopened.pool().close().await;
+}
+
+/// Applies the migrations before `version` as the migrator of an earlier release did.
+async fn migrate_before(storage: &PostgresStorage, version: i64) {
+    sqlx::raw_sql(
+        "CREATE TABLE flektor_schema_migrations (
+            version BIGINT PRIMARY KEY,
+            checksum TEXT NOT NULL,
+            applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )",
+    )
+    .execute(storage.pool())
+    .await
+    .expect("create migration history");
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/migrations");
+    let mut paths = read_dir(directory)
+        .expect("list migrations")
+        .map(|entry| entry.expect("migration entry").path())
+        .collect::<Vec<_>>();
+    paths.sort();
+    for path in paths {
+        let name = path.file_name().expect("migration name").to_string_lossy();
+        let applied: i64 = name[..4].parse().expect("migration version");
+        if applied >= version {
+            break;
+        }
+        let source = read_to_string(&path).expect("read migration");
+        let checksum = format!("sha256:{}", hex::encode(Sha256::digest(source.as_bytes())));
+        sqlx::raw_sql(AssertSqlSafe(source))
+            .execute(storage.pool())
+            .await
+            .expect("apply earlier migration");
+        sqlx::query("INSERT INTO flektor_schema_migrations (version, checksum) VALUES ($1, $2)")
+            .bind(applied)
+            .bind(checksum)
+            .execute(storage.pool())
+            .await
+            .expect("record earlier migration");
+    }
+}
+
+async fn table_count(storage: &PostgresStorage) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM pg_tables WHERE schemaname = current_schema()")
+        .fetch_one(storage.pool())
+        .await
+        .expect("count tables")
+}
+
+#[tokio::test]
+async fn table_consolidation_refuses_to_drop_a_table_with_data() {
+    // Arrange
+    let Some((_container, dsn)) = start_database().await else {
+        return;
+    };
+    let current = connect(&dsn).await;
+    sqlx::raw_sql("CREATE DATABASE earlier_release")
+        .execute(current.pool())
+        .await
+        .expect("create earlier database");
+    let earlier = connect(&dsn.replace("/postgres?", "/earlier_release?")).await;
+    migrate_before(&earlier, 53).await;
+    let migrator = PostgresMigrator::new(earlier.pool().clone());
+    let tables_before = table_count(&earlier).await;
+
+    // Act
+    let mut refusals = Vec::new();
+    for (table, row) in DROPPED_TABLE_ROWS {
+        // The replica role skips foreign keys, so a row needs no parent rows.
+        sqlx::raw_sql(AssertSqlSafe(format!(
+            "BEGIN; SET LOCAL session_replication_role = replica; INSERT INTO {table} {row}; COMMIT"
+        )))
+        .execute(earlier.pool())
+        .await
+        .expect("seed dropped table");
+        let refused = migrator.migrate().await.is_err();
+        let version = migrator.status().await.expect("migration status").version;
+        let removed = sqlx::query(AssertSqlSafe(format!("DELETE FROM {table}")))
+            .execute(earlier.pool())
+            .await
+            .expect("empty dropped table")
+            .rows_affected();
+        refusals.push((table, refused, version, removed));
+    }
+    let report = migrator.migrate().await.expect("migrate empty tables");
+    let tables_after = table_count(&earlier).await;
+    let new_database_tables = table_count(&current).await;
+
+    // Assert
+    assert_eq!(
+        refusals,
+        DROPPED_TABLE_ROWS.map(|(table, _)| (table, true, 52, 1))
+    );
+    assert_eq!(report.applied_versions, vec![53]);
+    assert_eq!(tables_before, 83);
+    assert_eq!(tables_after, 74);
+    assert_eq!(new_database_tables, 74);
 }

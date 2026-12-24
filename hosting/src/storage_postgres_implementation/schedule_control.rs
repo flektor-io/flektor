@@ -19,6 +19,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::command_receipts::{
+    CommandReceiptError, CommandReceiptKey, CommandReceiptKind,
+};
 use crate::storage_postgres_implementation::query_keys::BindKeys;
 
 const MAX_SCHEDULE_COMMAND_ID_BYTES: usize = 128;
@@ -122,6 +125,13 @@ impl PostgresScheduleControlStore {
             });
         }
         Ok(())
+    }
+
+    fn receipt_error(error: CommandReceiptError) -> CoreError {
+        match error {
+            CommandReceiptError::Conflict => CoreError::AdminCommandConflict,
+            CommandReceiptError::Database(error) => PostgresStorage::core_sqlx(error),
+        }
     }
 
     fn lock_identity(
@@ -383,40 +393,16 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
     ) -> Result<ScheduleWriteReceipt, CoreError> {
         Self::validate_request(&request)?;
         let mut transaction = self.begin_transaction().await?;
-        for identity in [
-            Self::lock_identity(&request.scope, "command", &request.command_id)?,
-            Self::lock_identity(&request.scope, "schedule", &request.schedule_id)?,
-        ] {
-            sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-                .bind(identity)
-                .execute(&mut *transaction)
-                .await
-                .map_err(PostgresStorage::core_sqlx)?;
-        }
-        let receipt_row = sqlx::query(
-            "SELECT fingerprint, receipt_json
-             FROM flektor_workflow_schedule_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND command_id = $4
-             FOR UPDATE",
-        )
-        .bind_scope(&request.scope)
-        .bind(&request.command_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(PostgresStorage::core_sqlx)?;
-        if let Some(row) = receipt_row {
-            let fingerprint = row
-                .try_get::<String, _>("fingerprint")
-                .map_err(PostgresStorage::core_sqlx)?;
-            if fingerprint != request.fingerprint {
-                return Err(CoreError::AdminCommandConflict);
-            }
-            let mut receipt: ScheduleWriteReceipt = PostgresStorage::decode(
-                row.try_get::<Json<Value>, _>("receipt_json")
-                    .map_err(PostgresStorage::core_sqlx)?
-                    .0,
-            )?;
+        let receipt_key = CommandReceiptKey::new(
+            &request.scope,
+            CommandReceiptKind::WorkflowSchedule,
+            &request.command_id,
+        );
+        let replayed = receipt_key
+            .replay::<ScheduleWriteReceipt>(&mut transaction, &request.fingerprint)
+            .await
+            .map_err(Self::receipt_error)?;
+        if let Some(mut receipt) = replayed {
             receipt.duplicate = true;
             transaction
                 .commit()
@@ -424,6 +410,15 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                 .map_err(PostgresStorage::core_sqlx)?;
             return Ok(receipt);
         }
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(Self::lock_identity(
+                &request.scope,
+                "schedule",
+                &request.schedule_id,
+            )?)
+            .execute(&mut *transaction)
+            .await
+            .map_err(PostgresStorage::core_sqlx)?;
 
         let current_row = sqlx::query(
             "SELECT organization_id, project_id, environment, schedule_id, workflow_id,
@@ -489,21 +484,10 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
             expected_revision: Some(request.expected_revision),
             principal: Some(request.principal.clone()),
         };
-        sqlx::query(
-            "INSERT INTO flektor_workflow_schedule_receipts
-                (organization_id, project_id, environment, command_id, schedule_id,
-                 fingerprint, receipt_json, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-        )
-        .bind_scope(&request.scope)
-        .bind(&request.command_id)
-        .bind(&request.schedule_id)
-        .bind(&request.fingerprint)
-        .bind(Json(PostgresStorage::encode(&receipt)?))
-        .bind(now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(PostgresStorage::core_sqlx)?;
+        receipt_key
+            .record(&mut transaction, &request.fingerprint, &receipt, now)
+            .await
+            .map_err(Self::receipt_error)?;
         transaction
             .commit()
             .await
@@ -908,24 +892,10 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
                 reason: "schedule command id is invalid".into(),
             });
         }
-        let row = sqlx::query(
-            "SELECT receipt_json FROM flektor_workflow_schedule_receipts
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND command_id = $4",
-        )
-        .bind_scope(scope)
-        .bind(command_id)
-        .fetch_optional(self.storage.pool())
-        .await
-        .map_err(PostgresStorage::core_sqlx)?;
-        row.map(|row| {
-            let receipt = row
-                .try_get::<Json<Value>, _>("receipt_json")
-                .map_err(PostgresStorage::core_sqlx)?
-                .0;
-            PostgresStorage::decode(receipt)
-        })
-        .transpose()
+        CommandReceiptKey::new(scope, CommandReceiptKind::WorkflowSchedule, command_id)
+            .load(self.storage.pool())
+            .await
+            .map_err(PostgresStorage::core_sqlx)
     }
 
     async fn get_schedule(
@@ -1063,9 +1033,8 @@ impl ScheduleStorePort for PostgresScheduleControlStore {
             .execute(&mut *transaction)
             .await
             .map_err(PostgresStorage::core_sqlx)?;
-        sqlx::query("DELETE FROM flektor_workflow_schedule_receipts WHERE organization_id = $1")
-            .bind(organization_id)
-            .execute(&mut *transaction)
+        CommandReceiptKind::WorkflowSchedule
+            .remove_organization(&mut transaction, organization_id)
             .await
             .map_err(PostgresStorage::core_sqlx)?;
         let removed =

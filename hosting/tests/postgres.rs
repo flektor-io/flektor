@@ -12,6 +12,8 @@ mod migration_apply;
 mod postgres_archive;
 #[path = "postgres/postgres_blob_refs.rs"]
 mod postgres_blob_refs;
+#[path = "postgres/postgres_command_receipts.rs"]
+mod postgres_command_receipts;
 #[path = "postgres/postgres_commit_round_trips.rs"]
 mod postgres_commit_round_trips;
 #[path = "postgres/postgres_conformance.rs"]
@@ -70,5 +72,7 @@ mod postgres_terminal_wakeups;
 mod postgres_visibility;
 #[path = "postgres/postgres_vqueue.rs"]
 mod postgres_vqueue;
+#[path = "postgres/postgres_workflow_versions.rs"]
+mod postgres_workflow_versions;
 #[path = "postgres/visibility_query.rs"]
 mod visibility_query;

@@ -6,6 +6,7 @@ mod batch_recovery;
 mod blob_refs;
 mod capabilities;
 mod circuit_breaker;
+mod command_receipts;
 mod definition_cache;
 mod deployment_registry;
 mod entities;

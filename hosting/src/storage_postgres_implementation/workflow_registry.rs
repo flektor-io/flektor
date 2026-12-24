@@ -18,6 +18,7 @@ use flektor_contracts::domain::workflow::{
 };
 use flektor_contracts::ports::{ExecutionWorkflowRegistryStore, OrganizationRegistrationRemoval};
 use serde_json::Value;
+use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Postgres, QueryBuilder, Row, types::Json};
 
 const WORKFLOW_VERSION_EXISTS: &str = "SELECT EXISTS (
@@ -26,12 +27,24 @@ const WORKFLOW_VERSION_EXISTS: &str = "SELECT EXISTS (
        AND definition_id = $4 AND version = $5
  )";
 const WORKFLOW_VERSION_DISABLED: &str = "SELECT EXISTS (
-     SELECT 1 FROM flektor_workflow_registry_version_lifecycle
+     SELECT 1 FROM flektor_workflow_registry
      WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-       AND definition_id = $4 AND version = $5
+       AND definition_id = $4 AND version = $5 AND disabled_at IS NOT NULL
  )";
 
 impl PostgresStorage {
+    fn version_status(row: &PgRow) -> Result<VersionStatus, CoreError> {
+        let reason: Option<String> = row.try_get("disabled_reason").map_err(Self::core_sqlx)?;
+        let Some(reason) = reason else {
+            return Ok(VersionStatus::Active);
+        };
+        Ok(VersionStatus::Disabled {
+            reason,
+            actor: row.try_get("disabled_actor").map_err(Self::core_sqlx)?,
+            changed_at: row.try_get("disabled_at").map_err(Self::core_sqlx)?,
+        })
+    }
+
     async fn ensure_workflow_registry_revision(
         connection: &mut PgConnection,
         scope: &ProductScope,
@@ -378,19 +391,13 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
             return Ok(None);
         };
         let version = record.registration.version.to_string();
-        let disabled = sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS (
-                 SELECT 1 FROM flektor_workflow_registry_version_lifecycle
-                 WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-                   AND definition_id = $4 AND version = $5
-             )",
-        )
-        .bind_scope(scope)
-        .bind(definition_id)
-        .bind(&version)
-        .fetch_one(&self.pool)
-        .await
-        .map_err(Self::core_sqlx)?;
+        let disabled = sqlx::query_scalar::<_, bool>(WORKFLOW_VERSION_DISABLED)
+            .bind_scope(scope)
+            .bind(definition_id)
+            .bind(&version)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(Self::core_sqlx)?;
         if disabled {
             return Err(CoreError::WorkflowVersionDisabled {
                 workflow_id: definition_id.to_owned(),
@@ -578,22 +585,9 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                 actual: u64::try_from(actual_revision).unwrap_or_default(),
             });
         }
-        let version_exists = Self::registry_row_exists(
-            &mut transaction,
-            WORKFLOW_VERSION_EXISTS,
-            scope,
-            &mutation.workflow_id,
-            &version,
-        )
-        .await?;
-        if !version_exists {
-            return Err(CoreError::CommandNotFound {
-                identifier: "workflow version".into(),
-            });
-        }
         let status = sqlx::query(
             "SELECT disabled_reason, disabled_actor, disabled_at
-             FROM flektor_workflow_registry_version_lifecycle
+             FROM flektor_workflow_registry
              WHERE organization_id = $1 AND project_id = $2 AND environment = $3
                AND definition_id = $4 AND version = $5",
         )
@@ -602,16 +596,11 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
         .bind(&version)
         .fetch_optional(&mut *transaction)
         .await
-        .map_err(Self::core_sqlx)?;
-        let existing_status = if let Some(row) = status {
-            VersionStatus::Disabled {
-                reason: row.try_get("disabled_reason").map_err(Self::core_sqlx)?,
-                actor: row.try_get("disabled_actor").map_err(Self::core_sqlx)?,
-                changed_at: row.try_get("disabled_at").map_err(Self::core_sqlx)?,
-            }
-        } else {
-            VersionStatus::Active
-        };
+        .map_err(Self::core_sqlx)?
+        .ok_or_else(|| CoreError::CommandNotFound {
+            identifier: "workflow version".into(),
+        })?;
+        let existing_status = Self::version_status(&status)?;
         if existing_status.is_disabled() == mutation.disabled {
             transaction.commit().await.map_err(Self::core_sqlx)?;
             return Ok(VersionDisableUpdate {
@@ -642,44 +631,37 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
             Self::bump_workflow_registry_revision(&mut transaction, scope, &mutation.workflow_id)
                 .await?;
         let next_status = if mutation.disabled {
-            sqlx::query(
-                "INSERT INTO flektor_workflow_registry_version_lifecycle
-                 (organization_id, project_id, environment, definition_id, version,
-                  disabled_reason, disabled_actor, disabled_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-                 ON CONFLICT (organization_id, project_id, environment, definition_id, version)
-                 DO UPDATE SET disabled_reason = EXCLUDED.disabled_reason,
-                               disabled_actor = EXCLUDED.disabled_actor,
-                               disabled_at = EXCLUDED.disabled_at",
-            )
-            .bind_scope(scope)
-            .bind(&mutation.workflow_id)
-            .bind(&version)
-            .bind(&mutation.context.reason)
-            .bind(&mutation.context.actor)
-            .bind(mutation.context.at)
-            .execute(&mut *transaction)
-            .await
-            .map_err(Self::core_sqlx)?;
             VersionStatus::Disabled {
                 reason: mutation.context.reason,
                 actor: mutation.context.actor,
                 changed_at: mutation.context.at,
             }
         } else {
-            sqlx::query(
-                "DELETE FROM flektor_workflow_registry_version_lifecycle
-                 WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-                   AND definition_id = $4 AND version = $5",
-            )
-            .bind_scope(scope)
-            .bind(&mutation.workflow_id)
-            .bind(&version)
-            .execute(&mut *transaction)
-            .await
-            .map_err(Self::core_sqlx)?;
             VersionStatus::Active
         };
+        let (reason, actor, changed_at) = match &next_status {
+            VersionStatus::Disabled {
+                reason,
+                actor,
+                changed_at,
+            } => (Some(reason), Some(actor), Some(changed_at)),
+            VersionStatus::Active => (None, None, None),
+        };
+        sqlx::query(
+            "UPDATE flektor_workflow_registry
+             SET disabled_reason = $6, disabled_actor = $7, disabled_at = $8
+             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+               AND definition_id = $4 AND version = $5",
+        )
+        .bind_scope(scope)
+        .bind(&mutation.workflow_id)
+        .bind(&version)
+        .bind(reason)
+        .bind(actor)
+        .bind(changed_at)
+        .execute(&mut *transaction)
+        .await
+        .map_err(Self::core_sqlx)?;
         transaction.commit().await.map_err(Self::core_sqlx)?;
         Ok(VersionDisableUpdate {
             version: mutation.version,
@@ -785,8 +767,8 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
         let limit = query.limit.clamp(1, MAX_WORKFLOW_VERSION_PAGE_SIZE);
         let fetch_limit = i64::try_from(limit + 1).unwrap_or(i64::MAX);
         let mut statement = QueryBuilder::<Postgres>::new(
-            "SELECT registry.version, lifecycle.disabled_reason, lifecycle.disabled_actor,
-                    lifecycle.disabled_at,
+            "SELECT registry.version, registry.disabled_reason, registry.disabled_actor,
+                    registry.disabled_at,
                     COALESCE(array_agg(tags.tag ORDER BY tags.tag)
                         FILTER (WHERE tags.tag IS NOT NULL), ARRAY[]::text[]) AS tags,
                     (SELECT COUNT(*) FROM flektor_executions executions
@@ -798,12 +780,6 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                        AND executions.view_json #>> '{pins,definition,version}' = registry.version)
                         AS active_executions
              FROM flektor_workflow_registry registry
-             LEFT JOIN flektor_workflow_registry_version_lifecycle lifecycle
-               ON lifecycle.organization_id = registry.organization_id
-              AND lifecycle.project_id = registry.project_id
-              AND lifecycle.environment = registry.environment
-              AND lifecycle.definition_id = registry.definition_id
-              AND lifecycle.version = registry.version
              LEFT JOIN flektor_workflow_registry_tags tags
                ON tags.organization_id = registry.organization_id
               AND tags.project_id = registry.project_id
@@ -842,8 +818,8 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
         statement
             .push(" GROUP BY registry.organization_id, registry.project_id, registry.environment,")
             .push(" registry.definition_id, registry.version, registry.version_major,")
-            .push(" registry.version_minor, registry.version_patch, lifecycle.disabled_reason,")
-            .push(" lifecycle.disabled_actor, lifecycle.disabled_at")
+            .push(" registry.version_minor, registry.version_patch, registry.disabled_reason,")
+            .push(" registry.disabled_actor, registry.disabled_at")
             .push(" ORDER BY registry.version_major, registry.version_minor,")
             .push(" registry.version_patch LIMIT ")
             .push_bind(fetch_limit);
@@ -862,17 +838,7 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
                 .map_err(|_| CoreError::InvalidCommand {
                     reason: "stored workflow version is invalid".into(),
                 })?;
-            let disabled_reason: Option<String> =
-                row.try_get("disabled_reason").map_err(Self::core_sqlx)?;
-            let status = if let Some(reason) = disabled_reason {
-                VersionStatus::Disabled {
-                    reason,
-                    actor: row.try_get("disabled_actor").map_err(Self::core_sqlx)?,
-                    changed_at: row.try_get("disabled_at").map_err(Self::core_sqlx)?,
-                }
-            } else {
-                VersionStatus::Active
-            };
+            let status = Self::version_status(&row)?;
             let tags: Vec<String> = row.try_get("tags").map_err(Self::core_sqlx)?;
             let active_executions: i64 =
                 row.try_get("active_executions").map_err(Self::core_sqlx)?;

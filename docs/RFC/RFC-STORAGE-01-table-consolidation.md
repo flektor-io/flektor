@@ -1,6 +1,6 @@
 # RFC STORAGE-01 · Remove and merge redundant PostgreSQL tables
 
-**Proposed · P1 · Host PostgreSQL storage owners**
+**Implemented · P1 · Host PostgreSQL storage owners**
 
 ## Context and problem
 
@@ -104,3 +104,39 @@ count, and the `api` suite. Run `bash ./scripts/check.sh docs` for the documents
 [repository instructions](../../AGENTS.md). Record the revision, commands, results, and open risks
 here. Next: [STORAGE-02](RFC-STORAGE-02-schema-modules.md) ·
 [Series index](RFC-product-roadmap.md) · Source review `4e4b80f`.
+
+## Implementation record
+
+**Receipt comparison.** The seven stores read a receipt by its key and use only `fingerprint` and
+`receipt_json`. No query read the `schedule_id`, `deployment_name`, or `revision` columns. The
+documents still hold the schedule ID, the deployment, and the policy revision. No query used the
+index on the age of schedule receipts, so the new table does not have it. All seven tables merged.
+
+**Receipts.** `command_receipts.rs` owns the key, the lock, the read, the comparison, and the insert.
+`target_key` prefixes the execution ID and the run ID with their lengths, so two executions never
+share a key.
+
+A command now locks its ID before it reads the receipt. The schedule and build state commands
+already did this. For the other kinds, one of two identical concurrent commands could fail with a
+storage or revision error. It now waits and returns the stored receipt. Error codes, stored
+documents, and public Rust types did not change.
+
+**Outbox.** The two tables, the function, and the sequence are gone. The `execution` value of the
+backlog metric stays in the Rust API because it is a public type. The backlog measurement expected
+rows of the removed table that production code had stopped counting, so it could not pass. It now
+measures the job outbox.
+
+**Workflow versions.** The three columns are in `flektor_workflow_registry`, and
+`flektor_workflow_registry_disabled_check` requires all or none.
+
+**Migration.** `0053_consolidate_tables.sql` locks each table that it drops and stops when one has a
+row. A development database with such rows must be recreated. The migrator reports only that the
+migration failed; the PostgreSQL log names the table.
+
+| Field | Record |
+| --- | --- |
+| Tables | 83 before and 74 after, in a new database and in one migrated from version 52 |
+| Tests | Five new PostgreSQL tests cover the seven receipt kinds, purge and restore of two executions with one command ID, organization removal, the workflow version states, and the refusal for each dropped table |
+| Checks | On `1767db0e5` with this change, macOS arm64: static, package, docs, and API checks passed; 6,994 Rust tests, 124 PostgreSQL service tests, 7 playground tests, and 22 cluster tests passed |
+| Rollback | Revert the commit and recreate the database. Version 52 does not start on version 53 |
+| Open risks | The `msrv` suite and CI have not run on this change |

@@ -3,7 +3,7 @@ use sqlx::{Connection, PgConnection, PgPool, Postgres, Row, Transaction};
 
 use crate::storage_postgres_implementation::PostgresStorageError;
 
-pub const LATEST_SCHEMA_VERSION: i64 = 52;
+pub const LATEST_SCHEMA_VERSION: i64 = 53;
 const MIGRATION_LOCK_ID: i64 = 0x464c_454b_544f_5250;
 const MIGRATIONS: &[(i64, &str)] = &[
     (
@@ -172,6 +172,10 @@ const MIGRATIONS: &[(i64, &str)] = &[
         include_str!("../migrations/0051_processed_row_sweep_indexes.sql"),
     ),
     (52, include_str!("../migrations/0052_journal_patches.sql")),
+    (
+        53,
+        include_str!("../migrations/0053_consolidate_tables.sql"),
+    ),
 ];
 
 #[derive(Clone)]
@@ -405,9 +409,8 @@ impl PostgresMigrator {
                 'flektor_executions', 'flektor_execution_events',
                 'flektor_execution_idempotency', 'flektor_execution_fence_counters',
                 'flektor_node_claims', 'flektor_scoped_control_receipts',
-                'flektor_execution_outbox', 'flektor_durable_activations',
-                'flektor_storage_backup_points', 'flektor_state_scopes',
-                'flektor_state_key_revisions', 'flektor_state_entries',
+                'flektor_durable_activations', 'flektor_storage_backup_points',
+                'flektor_state_scopes', 'flektor_state_key_revisions', 'flektor_state_entries',
                 'flektor_durable_timers', 'flektor_durable_schedules',
                 'flektor_resource_locks', 'flektor_lock_waiters',
                 'flektor_source_bindings', 'flektor_event_ingress_events',
