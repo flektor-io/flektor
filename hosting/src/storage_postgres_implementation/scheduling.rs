@@ -138,8 +138,10 @@ impl PostgresScheduler {
                     fired.push(schedule_id);
                 }
                 Err(error) => {
+                    let envelope = ErrorEnvelope::from_core(&error, ErrorPhase::Dispatch);
+                    let code = envelope.code_str();
                     tracing::error!(
-                        code = ErrorEnvelope::from_core(&error, ErrorPhase::Dispatch).code_str(),
+                        code,
                         "stored wake is invalid and cannot resume its execution"
                     );
                     rejected.push(schedule_id);
@@ -487,10 +489,9 @@ impl PostgresScheduleDispatcher {
             let pause = match Self::dispatch(&scheduler).await {
                 Ok(pause) => pause,
                 Err(error) => {
-                    tracing::warn!(
-                        code = ErrorEnvelope::from_core(&error, ErrorPhase::Dispatch).code_str(),
-                        "due wakes could not be dispatched; retrying"
-                    );
+                    let envelope = ErrorEnvelope::from_core(&error, ErrorPhase::Dispatch);
+                    let code = envelope.code_str();
+                    tracing::warn!(code, "due wakes could not be dispatched; retrying");
                     SCHEDULE_POLL_INTERVAL
                 }
             };
