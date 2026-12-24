@@ -32,11 +32,20 @@ class DisposableRegistry:
     def __init__(self) -> None:
         self.versions: dict[str, bytes] = {}
         self.status = 200
+        self.index: dict[str, str] = {}
         registry = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self) -> None:
-                contents = registry.versions.get(urllib.parse.unquote(self.path).lstrip("/"))
+                requested = urllib.parse.unquote(self.path).lstrip("/")
+                lines = registry.index.get(requested)
+                if lines is not None and registry.status == 200:
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(lines)))
+                    self.end_headers()
+                    self.wfile.write(lines.encode())
+                    return
+                contents = registry.versions.get(requested)
                 status = registry.status if registry.status != 200 else (200 if contents else 404)
                 body = b"{}"
                 if status == 200:
@@ -120,6 +129,22 @@ class ReleaseStateTests(unittest.TestCase):
 
     def _reconcile(self, now: datetime = NOW) -> str:
         return self._run("reconcile-npm", "--registry", self.registry.url, now=now)
+
+    def _stage_crates(self) -> None:
+        for name in release_state.CRATES:
+            manifest = f'[package]\nname = "{name}"\nversion = "0.1.0"\n'.encode()
+            with tarfile.open(self.artifacts / f"{name}-0.1.0.crate", "w:gz") as archive:
+                entry = tarfile.TarInfo(f"{name}-0.1.0/Cargo.toml")
+                entry.size = len(manifest)
+                archive.addfile(entry, io.BytesIO(manifest))
+
+    def _publish_crate(self, name: str, *, contents: bytes | None = None, yanked: bool = False) -> None:
+        contents = contents or (self.artifacts / f"{name}-0.1.0.crate").read_bytes()
+        line = {"name": name, "vers": "0.1.0", "cksum": hashlib.sha256(contents).hexdigest(), "yanked": yanked}
+        self.registry.index[release_state.index_path(name)] = json.dumps(line) + "\n"
+
+    def _reconcile_cargo(self) -> str:
+        return self._run("reconcile-cargo", "--index", self.registry.url)
 
     def assert_rejected(self, message: str, call, *arguments, **options) -> None:
         with self.assertRaisesRegex(ValueError, message):
@@ -239,6 +264,52 @@ class ReleaseStateTests(unittest.TestCase):
 
     def _journal_stages(self) -> dict:
         return json.loads((self.state / "journal.json").read_text())["stages"]
+
+    def test_crates_are_pending_in_dependency_order_until_the_index_has_them(self) -> None:
+        self._stage_crates()
+        self._approve()
+        self._publish_crate("flektor-plugin-sdk")
+
+        status = self._reconcile_cargo()
+
+        pending = [line.split()[-1] for line in status.splitlines() if line.endswith(".crate")]
+        self.assertEqual(pending, [f"{name}-0.1.0.crate" for name in release_state.CRATES[1:]])
+        self.assertIn("publish  pending", status)
+
+    def test_a_published_crate_with_other_bytes_stops_the_release(self) -> None:
+        self._stage_crates()
+        self._approve()
+        self._publish_crate("flektor-core", contents=b"other")
+
+        self.assert_rejected("flektor-core@0.1.0 is published with other contents", self._reconcile_cargo)
+
+    def test_a_yanked_crate_stops_the_release(self) -> None:
+        self._stage_crates()
+        self._approve()
+        self._publish_crate("flektor-core", yanked=True)
+
+        self.assert_rejected("flektor-core@0.1.0 was yanked", self._reconcile_cargo)
+
+    def test_an_unanswered_index_records_nothing(self) -> None:
+        self._stage_crates()
+        self._approve()
+        self.registry.status = 503
+
+        self.assert_rejected("HTTP 503", self._reconcile_cargo)
+        self.assertNotIn('"cargo"', (self.state / "journal.json").read_text())
+
+    def test_publish_waits_for_both_registries(self) -> None:
+        self._stage_crates()
+        self._approve()
+        for name in (*RUNTIMES, SDK):
+            self._publish(name)
+        self.assertIn("publish  pending", self._reconcile())
+        for name in release_state.CRATES:
+            self._publish_crate(name)
+
+        finished = self._reconcile_cargo()
+
+        self.assertIn("publish  done: 3 npm packages and 6 crates match the candidate", finished)
 
 
 if __name__ == "__main__":

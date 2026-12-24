@@ -64,5 +64,11 @@ Two projects outside the workspace used only the unpacked archives, in a contain
 - The consumers used Rust 1.100.1. `protoc` was installed in the image, so this run does not prove that a
   consumer can build without it.
 - Nothing was published. All six names answered 404 on 2026-12-23. That is not a reservation.
-- [`release_state.py`](../../scripts/internal/release_state.py) reconciles npm only. A delayed index, an
-  identical version, and different bytes need the same treatment for Cargo before the channel opens.
+
+### Owner decision, 2026-12-24
+
+The owner opens the Cargo channel in 0.1.0. `release_state.py reconcile-cargo` now covers a delayed index,
+an identical version, different bytes, and a yanked version (`test_release_state`, 17 passed against a local
+index). Nothing was published. These items still declare Cargo deferred and need their own change: the release
+scope of [OSS-17](RFC-OSS-17-scope.md), the availability page, the manual runbook, and `release.yml`. A run
+with Rust 1.95 is also pending.

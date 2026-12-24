@@ -84,7 +84,20 @@ python3.14 scripts/internal/release_state.py reconcile-npm \
 | Has the version with other contents | The release stops. Prepare a new patch version. |
 | Does not answer, or answers with an error | The state is unknown and nothing is recorded. Try again later. |
 
-`publish` becomes done only when all packages match. The plan identity does not change between attempts.
+A candidate that contains `.crate` files also needs the Cargo index:
+
+```sh
+python3.14 scripts/internal/release_state.py reconcile-cargo \
+  --artifacts "$ASSET_ROOT" --state "$STATE"
+```
+
+It compares the SHA-256 of each archive with the index, in dependency order: `flektor-plugin-sdk`,
+`flektor-contracts`, `flektor-core`, `flektor-runtime`, `flektor-host`, `flektor-sdk`. A crate that the index
+does not show yet stays pending, so wait before you upload its dependents. Other contents, a yanked version,
+or an index that does not answer stop the command.
+
+`publish` becomes done only when all packages of both registries match. The plan identity does not change
+between attempts.
 
 ## What stops a candidate
 

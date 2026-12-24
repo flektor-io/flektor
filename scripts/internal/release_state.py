@@ -32,6 +32,15 @@ STAGES = ("prepare", "validate", "approve", "publish", "verify", "announce")
 RECORDED_STAGES = ("validate", "approve", "verify", "announce")
 VALIDITY = timedelta(days=14)
 SDK_MANIFEST = "sdk/typescript/packages/sdk/package.json"
+# Publication order: each crate depends only on the ones before it.
+CRATES = (
+    "flektor-plugin-sdk",
+    "flektor-contracts",
+    "flektor-core",
+    "flektor-runtime",
+    "flektor-host",
+    "flektor-sdk",
+)
 FROZEN_INPUTS = (
     "Cargo.lock",
     "rust-toolchain.toml",
@@ -239,6 +248,71 @@ def reconcile_npm(root: Path, artifacts: Path, fetch: Fetch) -> tuple[list[str],
     return published, missing
 
 
+def index_path(name: str) -> str:
+    """Locate a package of four or more characters in a sparse Cargo index."""
+    return f"{name[:2]}/{name[2:4]}/{name}"
+
+
+def cargo_index(base: str) -> Callable[[str], list[dict[str, Any]]]:
+    def fetch(name: str) -> list[dict[str, Any]]:
+        request = urllib.request.Request(
+            f"{base.rstrip('/')}/{index_path(name)}", headers={"User-Agent": "flektor-release-state"}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return [json.loads(line) for line in response.read().decode("utf-8").splitlines() if line]
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                return []
+            raise ReleaseStateError(f"the index answered HTTP {error.code}") from error
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise ReleaseStateError("the index state is unknown") from error
+
+    return fetch
+
+
+def reconcile_cargo(
+    artifacts: Path, version: str, fetch: Callable[[str], list[dict[str, Any]]]
+) -> tuple[list[str], list[Path]]:
+    """Return the published crates and the archives that still have to be published.
+
+    A crate that the index does not show yet stays pending, so its dependents must wait.
+    A version with other contents, a yanked version, or an index that does not answer stops the release.
+    """
+    published, missing = [], []
+    for name in CRATES:
+        filename = f"{name}-{version}.crate"
+        found = [path for path in artifacts.rglob(filename) if path.is_file()]
+        if len(found) != 1:
+            raise ReleaseStateError(f"expected one {filename}; found {len(found)}")
+        entry = next((line for line in fetch(name) if line.get("vers") == version), None)
+        if entry is None:
+            missing.append(found[0])
+        elif entry.get("cksum") != hashlib.sha256(found[0].read_bytes()).hexdigest():
+            raise ReleaseStateError(f"{name}@{version} is published with other contents")
+        elif entry.get("yanked"):
+            raise ReleaseStateError(f"{name}@{version} was yanked")
+        else:
+            published.append(f"{name}@{version}")
+    return published, missing
+
+
+def _finish_publication(
+    plan: dict[str, Any], journal: dict[str, Any], artifacts: Path, now: datetime
+) -> None:
+    """Record `publish` when every registry of the candidate holds all of its packages."""
+    channels = [("registry", "npm packages")]
+    if any(artifacts.rglob("*.crate")):
+        channels.append(("cargo", "crates"))
+    if any(not journal.get(key) or journal[key]["missing"] for key, _ in channels):
+        return
+    counts = " and ".join(f"{len(journal[key]['published'])} {label}" for key, label in channels)
+    journal["stages"].setdefault(
+        "publish",
+        {"at": now.isoformat(), "evidence": f"{counts} match the candidate", "planDigest": plan["digest"]},
+    )
+
+
 def render_status(plan: dict[str, Any], journal: dict[str, Any], now: datetime) -> str:
     candidate = plan["candidate"]
     lines = [
@@ -252,10 +326,11 @@ def render_status(plan: dict[str, Any], journal: dict[str, Any], now: datetime) 
     for stage in STAGES[1:]:
         entry = journal["stages"].get(stage)
         lines.append(f"{stage:<9}{'done: ' + entry['evidence'] if entry else 'pending'}")
-    registry = journal["registry"]
-    if registry:
-        lines.append(f"npm: {len(registry['published'])} published, {len(registry['missing'])} pending")
-        lines.extend(f"  pending {name}" for name in registry["missing"])
+    for key, label in (("registry", "npm"), ("cargo", "cargo")):
+        registry = journal.get(key)
+        if registry:
+            lines.append(f"{label}: {len(registry['published'])} published, {len(registry['missing'])} pending")
+            lines.extend(f"  pending {name}" for name in registry["missing"])
     return "\n".join(lines)
 
 
@@ -279,6 +354,8 @@ def _parser() -> argparse.ArgumentParser:
     recorded.add_argument("--evidence", required=True)
     reconciled = command("reconcile-npm", "compare the approved candidate with the registry")
     reconciled.add_argument("--registry", default="https://registry.npmjs.org")
+    crates = command("reconcile-cargo", "compare the approved candidate with the Cargo index")
+    crates.add_argument("--index", default="https://index.crates.io")
     planned = command("npm-plan", "print the tarballs that npm does not have yet", state=False)
     planned.add_argument("--registry", default="https://registry.npmjs.org")
     return parser
@@ -308,24 +385,21 @@ def run(arguments: argparse.Namespace, root: Path, now: datetime) -> str:
         else:
             if "approve" not in journal["stages"]:
                 raise ReleaseStateError("the candidate is not approved")
-            published, missing = reconcile_npm(
-                root, arguments.artifacts, npm_registry(arguments.registry)
-            )
+            if arguments.command == "reconcile-cargo":
+                key = "cargo"
+                version = plan["candidate"]["releaseTag"].removeprefix("v")
+                published, missing = reconcile_cargo(
+                    arguments.artifacts, version, cargo_index(arguments.index)
+                )
+            else:
+                key = "registry"
+                published, missing = reconcile_npm(
+                    root, arguments.artifacts, npm_registry(arguments.registry)
+                )
             if missing:
                 _require_current(plan, now)
-            journal["registry"] = {
-                "published": published,
-                "missing": [path.name for path in missing],
-            }
-            if not missing:
-                journal["stages"].setdefault(
-                    "publish",
-                    {
-                        "at": now.isoformat(),
-                        "evidence": f"{len(published)} npm packages match the candidate",
-                        "planDigest": plan["digest"],
-                    },
-                )
+            journal[key] = {"published": published, "missing": [path.name for path in missing]}
+            _finish_publication(plan, journal, arguments.artifacts, now)
         _write(arguments.state / "journal.json", journal)
         return render_status(plan, journal, now)
 
