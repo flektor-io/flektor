@@ -49,6 +49,22 @@ fn event_request_digest(request: &EventIngressRequest) -> Result<String, CoreErr
     Ok(Component::fingerprint(request)?)
 }
 
+/// Digest of the same event as stored by a release that did not record its product scope.
+fn unscoped_event_request_digest(request: &EventIngressRequest) -> Result<String, CoreError> {
+    let mut unscoped = request.clone();
+    unscoped.event.scope = None;
+    event_request_digest(&unscoped)
+}
+
+/// Organization that published the event; `None` when the publisher did not state it.
+fn event_organization(request: &EventIngressRequest) -> Option<&str> {
+    request
+        .event
+        .scope
+        .as_ref()
+        .map(|scope| scope.organization_id.as_str())
+}
+
 fn subscription_wait_id(subscription: &EventSubscription) -> String {
     subscription
         .registration
@@ -431,6 +447,7 @@ impl PostgresStorage {
             "SELECT definition_json->'event_catalog' AS event_catalog
              FROM flektor_executions
              WHERE project_id = $1 AND environment = $2
+               AND ($4::TEXT IS NULL OR organization_id = $4)
                AND definition_json ? 'event_catalog'
                AND definition_json #> '{event_catalog,catalog,events}'
                    @> jsonb_build_object($3::text, '{}'::jsonb)",
@@ -438,6 +455,7 @@ impl PostgresStorage {
         .bind(&request.scope.namespace)
         .bind(&request.scope.environment)
         .bind(&request.event.event_type)
+        .bind(event_organization(request))
         .fetch_all(&self.pool)
         .await
         .map_err(Self::core_sqlx)?;
@@ -508,12 +526,15 @@ impl PostgresStorage {
             "SELECT view_json, definition_json FROM flektor_executions
              WHERE project_id = $1 AND environment = $2
                AND ($3::TEXT IS NULL OR (execution_id = $3 AND run_id = $4))
-               AND status NOT IN ('completed', 'failed', 'cancelled', 'terminated', 'continued')",
+               AND ($5::TEXT IS NULL OR organization_id = $5)
+               AND status NOT IN
+                   ('succeeded', 'compensated', 'failed', 'cancelled', 'short_circuited')",
         )
         .bind(&request.scope.namespace)
         .bind(&request.scope.environment)
         .bind(target.map(|target| target.execution_id.as_str()))
         .bind(target.map(|target| target.run_id.as_str()))
+        .bind(event_organization(request))
         .fetch_all(&mut *connection)
         .await
         .map_err(Self::core_sqlx)?;
@@ -688,7 +709,7 @@ impl PostgresStorage {
             let Some(existing) = existing else {
                 return Err(CoreError::ExecutionConflict);
             };
-            if existing != request_digest {
+            if existing != request_digest && existing != unscoped_event_request_digest(request)? {
                 return Err(CoreError::ExecutionConflict);
             }
             return Ok(false);
@@ -831,10 +852,12 @@ impl PostgresStorage {
                     .0,
             )?;
             let expires_at: DateTime<Utc> = row.try_get("expires_at").map_err(Self::core_sqlx)?;
-            if event_request
-                .target_execution
-                .as_ref()
-                .is_some_and(|target| target != &request.execution)
+            if event_organization(&event_request)
+                .is_some_and(|organization| organization != view.metadata.scope.organization_id)
+                || event_request
+                    .target_execution
+                    .as_ref()
+                    .is_some_and(|target| target != &request.execution)
                 || event_request
                     .target_node
                     .as_deref()

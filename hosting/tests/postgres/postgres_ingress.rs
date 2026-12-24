@@ -1,7 +1,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 use std::env::var as EnvVar;
-use std::{process::Command, sync::Arc};
+use std::{collections::BTreeSet, process::Command, sync::Arc};
 
 use chrono::{Duration, Utc};
 use flektor_contracts::domain::state::FEATURE_DECISION_CATALOG_DIGEST;
@@ -13,7 +13,7 @@ use flektor_contracts::domain::{
     utils::Version,
     workflow::{
         DocumentHash, EventCatalog, EventSchema, SourceBinding, SourceBindingRecord,
-        SourceBindingStatus, SourceBindingTarget, Workflow, WorkflowDocument,
+        SourceBindingStatus, SourceBindingTarget, Workflow, WorkflowDocument, WorkflowStatus,
     },
 };
 use flektor_contracts::ports::{
@@ -164,6 +164,24 @@ pub(crate) fn execution_view(execution: &ExecutionRef, scope: ProductScope) -> E
     view.metadata.scope = scope;
     view.metadata.now = Some(Utc::now());
     view
+}
+
+fn pending_order_wait() -> Value {
+    serde_json::to_value([EventSubscription {
+        node: "wait".into(),
+        invocation_id: "wait-invocation".into(),
+        kind: SubscriptionKind::event("order.created", "order-7"),
+        registered_at: Utc::now(),
+        expires_at: None,
+        state: SubscriptionState::Pending,
+        registration: json!({
+            "waitId": "wait-1",
+            "eventName": "order.created",
+            "correlationKey": "order-7"
+        }),
+        requested_wake: None,
+    }])
+    .expect("subscription json")
 }
 
 #[tokio::test]
@@ -418,24 +436,8 @@ async fn postgres_event_wait_registration_wakes_from_a_buffered_event() {
     let execution = ExecutionRef::new("postgres-event-wait", "run-0").expect("execution");
     let context = context(&scope, &execution);
     let mut view = execution_view(&execution, scope.clone());
-    view.state.insert(
-        "subscriptions".into(),
-        serde_json::to_value([EventSubscription {
-            node: "wait".into(),
-            invocation_id: "wait-invocation".into(),
-            kind: SubscriptionKind::event("order.created", "order-7"),
-            registered_at: Utc::now(),
-            expires_at: None,
-            state: SubscriptionState::Pending,
-            registration: json!({
-                "waitId": "wait-1",
-                "eventName": "order.created",
-                "correlationKey": "order-7"
-            }),
-            requested_wake: None,
-        }])
-        .expect("subscription json"),
-    );
+    view.state
+        .insert("subscriptions".into(), pending_order_wait());
     storage
         .start(&context, StartRequest::new(view, Vec::new()))
         .await
@@ -475,6 +477,183 @@ async fn postgres_event_wait_registration_wakes_from_a_buffered_event() {
     // Assert
     assert_eq!(wakes.len(), 1);
     assert_eq!(wakes[0].job.execution.execution_id, "postgres-event-wait");
+}
+
+#[tokio::test]
+async fn events_wake_every_open_execution_and_no_terminal_one() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+    let scope = ProductScope::new("org-event", "test-project", "integration").expect("scope");
+    let statuses = [
+        WorkflowStatus::Running,
+        WorkflowStatus::Pausing,
+        WorkflowStatus::Paused,
+        WorkflowStatus::Compensating,
+        WorkflowStatus::Compensated,
+        WorkflowStatus::Succeeded,
+        WorkflowStatus::Failed,
+        WorkflowStatus::Cancelled,
+        WorkflowStatus::ShortCircuited,
+    ];
+    for status in statuses {
+        let execution = ExecutionRef::new(status.as_str(), "run-0").expect("execution");
+        let mut view = execution_view(&execution, scope.clone());
+        view.state
+            .insert("subscriptions".into(), pending_order_wait());
+        view.status = status;
+        storage
+            .start(
+                &context(&scope, &execution),
+                StartRequest::new(view, Vec::new()),
+            )
+            .await
+            .expect("start execution");
+    }
+    let now = Utc::now();
+
+    // Act
+    let plan = storage
+        .persist_event_ingress(
+            &NodeContext::new(),
+            event_request("event-terminal", json!({"order": 7})),
+            now,
+            now + Duration::hours(1),
+        )
+        .await
+        .expect("persist event");
+
+    // Assert
+    let woken = plan
+        .wakes
+        .iter()
+        .map(|wake| wake.job.execution.execution_id.as_str())
+        .collect::<BTreeSet<_>>();
+    let open = statuses
+        .into_iter()
+        .filter(|status| !status.is_terminal())
+        .map(WorkflowStatus::as_str)
+        .collect::<BTreeSet<_>>();
+    assert_eq!(woken, open);
+}
+
+#[tokio::test]
+async fn events_reach_only_the_organization_that_published_them() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+    let mut contexts = Vec::new();
+    for organization in ["org-a", "org-b"] {
+        let scope = ProductScope::new(organization, "test-project", "integration").expect("scope");
+        let execution = ExecutionRef::new(organization, "run-0").expect("execution");
+        let mut view = execution_view(&execution, scope.clone());
+        view.state
+            .insert("subscriptions".into(), pending_order_wait());
+        let context = context(&scope, &execution);
+        storage
+            .start(&context, StartRequest::new(view, Vec::new()))
+            .await
+            .expect("start execution");
+        contexts.push(context);
+    }
+    let now = Utc::now();
+    let publish = |event_id: &str, event_type: &str, sequence: u64| {
+        let mut request = event_request(event_id, json!({"order": 7}));
+        request.event.event_type = event_type.into();
+        request.event.scope =
+            Some(ProductScope::new("org-a", "test-project", "integration").expect("scope"));
+        if let Some(identity) = &mut request.source_identity {
+            identity.sequence = sequence;
+        }
+        request
+    };
+
+    // Act
+    let direct = storage
+        .persist_event_ingress(
+            &contexts[0],
+            publish("direct", "order.created", 1),
+            now,
+            now + Duration::hours(1),
+        )
+        .await
+        .expect("publish to a pending wait");
+    storage
+        .persist_event_ingress(
+            &contexts[0],
+            publish("buffered", "order.paid", 2),
+            now,
+            now + Duration::hours(1),
+        )
+        .await
+        .expect("buffer an event without a wait");
+    let mut buffered = Vec::new();
+    for context in contexts.iter().rev() {
+        buffered.push(
+            storage
+                .register_event_ingress_wait(
+                    context,
+                    EventWaitRequest {
+                        execution: context.execution.execution.clone(),
+                        invocation_id: "paid-invocation".into(),
+                        node_id: "wait".into(),
+                        node: NodeDefinition {
+                            id: "wait".into(),
+                            operation: Operation::Mapping,
+                            ..NodeDefinition::default()
+                        },
+                        event_name: "order.paid".into(),
+                        correlation_key: "order-7".into(),
+                        timeout: Duration::minutes(5).to_std().expect("timeout"),
+                        match_expression: None,
+                        payload: Default::default(),
+                    },
+                    "paid-wait",
+                    now,
+                )
+                .await
+                .expect("register event wait")
+                .len(),
+        );
+    }
+
+    // Assert
+    let woken = direct
+        .wakes
+        .iter()
+        .map(|wake| wake.job.execution.execution_id.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(woken, ["org-a"]);
+    assert_eq!(buffered, [0, 1]);
+}
+
+#[tokio::test]
+async fn an_event_stored_without_its_organization_is_still_a_duplicate() {
+    // Arrange
+    let Some((_container, storage)) = start_store().await else {
+        return;
+    };
+    let now = Utc::now();
+    let expires_at = now + Duration::hours(1);
+    let stored = event_request("event-upgrade", json!({"order": 7}));
+    let mut redelivered = stored.clone();
+    redelivered.event.scope =
+        Some(ProductScope::new("org-a", "test-project", "integration").expect("scope"));
+    storage
+        .persist_event_ingress(&NodeContext::new(), stored, now, expires_at)
+        .await
+        .expect("store the event of an earlier release");
+
+    // Act
+    let plan = storage
+        .persist_event_ingress(&NodeContext::new(), redelivered, now, expires_at)
+        .await
+        .expect("accept the redelivery");
+
+    // Assert
+    assert!(plan.duplicate);
 }
 
 #[tokio::test]

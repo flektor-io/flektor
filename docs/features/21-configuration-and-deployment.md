@@ -805,6 +805,10 @@ these bounded settings before binding:
 | Remote peer allowlist | empty | 0–256 unique IP addresses per route | `HttpIngressRoute::allowed_remote_ips` |
 | Bearer secret handle | Host supplied | 1–256 bytes; resolved token 32–512 ASCII bytes | `BearerProfile` |
 
+A published event wakes the open executions of its organization, project and environment; executions
+in a terminal state are never woken. An embedded caller that leaves the event scope unset addresses
+every organization that shares the project and environment names.
+
 Event ingress receipt retention uses `EventDeliveryPolicy::buffer_ttl_ms`, set through
 `HostBuilder::event_delivery`; it is not an adapter-specific runtime key. See the
 [HTTP ingress reference](20-host-workers-and-remote-execution.md#http-cloudevents-source-ingress)

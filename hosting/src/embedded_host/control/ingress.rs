@@ -149,6 +149,11 @@ impl EmbeddedControlHost {
                     event_type: request.event_name,
                     payload,
                     event_id: request.event_id.clone(),
+                    scope: Some(ProductScope {
+                        organization_id: scope.organization.clone(),
+                        project_id: scope.project.clone(),
+                        environment: scope.environment.clone(),
+                    }),
                     correlation_key: request.correlation_key,
                     occurred_at,
                     ..EventEnvelope::default()

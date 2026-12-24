@@ -190,7 +190,9 @@ mod tests {
         EventDeliveryPolicy, EventEnvelope, EventIngressPort, EventIngressRequest,
         EventIngressScope, EventPort, EventWaitRequest, ExecutionEventIngressStore,
     };
-    use crate::domain::context::{Clock, ExecutionContext, ExecutionRef, NodeContext};
+    use crate::domain::context::{
+        Clock, ExecutionContext, ExecutionRef, NodeContext, ProductScope,
+    };
     use crate::domain::node::{
         EventSubscription, NodeDefinition, Operation, SubscriptionKind, SubscriptionState,
     };
@@ -199,11 +201,14 @@ mod tests {
     };
     use crate::domain::utils::JsonMap;
     use crate::domain::utils::Version;
-    use crate::domain::workflow::{EventCatalog, EventSchema, Workflow, WorkflowDocument};
+    use crate::domain::workflow::{
+        EventCatalog, EventSchema, Workflow, WorkflowDocument, WorkflowStatus,
+    };
     use crate::event_ingress::DurableEventBroker;
     use crate::local::volatile::{VolatileClock, VolatileExecutionStore, VolatileJobQueue};
     use futures::future::join_all as FutureJoinAll;
     use serde_json::json;
+    use std::collections::BTreeSet;
     use std::sync::Arc;
     use std::time::Duration;
 
@@ -411,6 +416,119 @@ mod tests {
 
         assert_eq!(receipt.delivered_waits, 3);
         assert_eq!(queue.len(), 3);
+    }
+
+    #[tokio::test]
+    async fn events_wake_every_open_execution_and_no_terminal_one() {
+        // Arrange
+        let store = VolatileExecutionStore::new(Some(VolatileJobQueue::new(64)));
+        let statuses = [
+            WorkflowStatus::Running,
+            WorkflowStatus::Pausing,
+            WorkflowStatus::Paused,
+            WorkflowStatus::Compensating,
+            WorkflowStatus::Compensated,
+            WorkflowStatus::Succeeded,
+            WorkflowStatus::Failed,
+            WorkflowStatus::Cancelled,
+            WorkflowStatus::ShortCircuited,
+        ];
+        for status in statuses {
+            let mut view = view(status.as_str());
+            view.status = status;
+            store.restore_view(view).expect("view");
+        }
+        let now = VolatileClock::default().now();
+
+        // Act
+        let plan = store
+            .persist_event_ingress(
+                &context(),
+                request("terminal-event"),
+                now,
+                now + chrono::Duration::seconds(30),
+            )
+            .await
+            .expect("persist event");
+
+        // Assert
+        let woken = plan
+            .wakes
+            .iter()
+            .map(|wake| wake.job.execution.execution_id.to_string())
+            .collect::<BTreeSet<_>>();
+        let open = statuses
+            .into_iter()
+            .filter(|status| !status.is_terminal())
+            .map(|status| status.to_string())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(woken, open);
+    }
+
+    #[tokio::test]
+    async fn events_reach_only_the_organization_that_published_them() {
+        // Arrange
+        let store = VolatileExecutionStore::new(Some(VolatileJobQueue::new(64)));
+        let scope = |organization: &str| {
+            ProductScope::new(organization, "test", "local").expect("product scope")
+        };
+        for organization in ["org-a", "org-b"] {
+            let mut view = view(organization);
+            view.metadata.scope = scope(organization);
+            store.restore_view(view).expect("view");
+        }
+        let now = VolatileClock::default().now();
+        let expires_at = now + chrono::Duration::seconds(30);
+        let mut direct = request("direct");
+        direct.event.scope = Some(scope("org-a"));
+        let mut paid = request("buffered");
+        paid.event.event_type = "order.paid".into();
+        paid.event.scope = Some(scope("org-a"));
+
+        // Act
+        let plan = store
+            .persist_event_ingress(&context(), direct, now, expires_at)
+            .await
+            .expect("publish to a pending wait");
+        store
+            .persist_event_ingress(&context(), paid, now, expires_at)
+            .await
+            .expect("buffer an event without a wait");
+        let mut buffered = Vec::new();
+        for organization in ["org-b", "org-a"] {
+            let wakes = store
+                .register_event_ingress_wait(
+                    &context(),
+                    EventWaitRequest {
+                        execution: ExecutionRef::new(organization, "run-0").expect("execution"),
+                        invocation_id: "paid-invocation".into(),
+                        node_id: "wait".into(),
+                        node: NodeDefinition {
+                            id: "wait".into(),
+                            ..NodeDefinition::default()
+                        },
+                        event_name: "order.paid".into(),
+                        correlation_key: "order-1".into(),
+                        timeout: Duration::from_secs(5),
+                        match_expression: None,
+                        payload: JsonMap::new(),
+                    },
+                    "paid-wait",
+                    now,
+                )
+                .await
+                .expect("register event wait");
+            buffered.push(wakes.len());
+        }
+
+        // Assert
+        let woken = plan
+            .wakes
+            .iter()
+            .map(|wake| wake.job.execution.execution_id.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(woken, ["org-a"]);
+        assert_eq!(buffered, [0, 1]);
     }
 
     #[tokio::test]

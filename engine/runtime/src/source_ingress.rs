@@ -212,7 +212,11 @@ impl ReferenceEventSource {
                 namespace: binding.scope.project_id.clone(),
                 environment: binding.scope.environment.clone(),
             },
-            event: EventEnvelope { event_id, ..event },
+            event: EventEnvelope {
+                event_id,
+                scope: Some(binding.scope.clone()),
+                ..event
+            },
             target_execution: None,
             target_node: None,
             source_identity: Self::source_identity(envelope)?,
@@ -831,6 +835,7 @@ mod tests {
         assert!(!receipt.duplicate);
         assert_eq!(request.event.correlation_key, "customer-1");
         assert_eq!(request.event.event_id, "event-7");
+        assert_eq!(request.event.scope, Some(binding.scope));
         assert_eq!(
             request.source_identity.expect("source identity").sequence,
             7
