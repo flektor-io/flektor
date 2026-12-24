@@ -46,4 +46,6 @@ Status: blocked on the npm account, which only the owner can use.
 1. Confirm the free public organization, its members, two-factor authentication, and recovery.
 2. Publish the seven packages once with two-factor authentication, because a trusted publisher is configured on
    an existing package.
-3. Bind each package to this repository, `release.yml`, and the `npm` environment.
+3. When the next release has passed `VALIDATE`, bind each package to this repository, `release.yml`, and the `npm`
+   environment, and allow `npm publish`. npm removes a binding that does not complete a publication in two days.
+   Follow [Configure npm Trusted Publishing](../releasing/1.0-manual-runbook.md#configure-npm-trusted-publishing).
