@@ -555,7 +555,7 @@ async fn build_control(
     let mut engine_config = normalized.engine_runtime;
     #[cfg(feature = "service")]
     let metric_views = engine_config.observability.metrics.clone();
-    let promise_limits = engine_config.promises.clone();
+    let promise_limits = engine_config.promises;
     let mut host_options_paths = normalized.host_options_paths;
     if summary_export_enabled {
         engine_config.observability.summary_events_enabled = true;

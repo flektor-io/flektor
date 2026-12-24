@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, from_slice, to_vec};
 use std::{
     error::Error,
-    fmt, mem,
+    fmt,
     panic::{AssertUnwindSafe, catch_unwind},
     ptr::{self, NonNull},
     slice, str,
@@ -1704,12 +1704,10 @@ pub(super) fn write_buffer(
             "output buffer pointer is null".into(),
         ));
     }
-    let mut owned = bytes.to_vec().into_boxed_slice();
     let buffer = FlektorLoopbackBuffer {
-        data: owned.as_mut_ptr(),
-        len: owned.len(),
+        data: Box::into_raw(bytes.to_vec().into_boxed_slice()).cast(),
+        len: bytes.len(),
     };
-    mem::forget(owned);
     // SAFETY: callers provide a valid writable output buffer under the exported function's ABI
     // contract; the explicit null check rejects absent outputs before the write.
     unsafe {
