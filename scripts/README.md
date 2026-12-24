@@ -284,7 +284,7 @@ PowerShell can invoke the Python checks directly with `python` instead of `pytho
 ### Advisory change plan
 
 See [the integration procedure](../docs/development/integration.md) for
-`--integration`, ref movement checks and owner review before merging dev.
+`--integration`, ref movement checks and owner review before merging a branch into `main`.
 
 `./scripts/check.sh plan` reads staged, unstaged, untracked, deleted, and renamed paths from the
 current worktree and prints owners, compiling owners, risk classes, reasons, and validation tiers.
