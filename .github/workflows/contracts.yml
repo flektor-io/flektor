@@ -84,13 +84,16 @@ jobs:
         run: ./scripts/check.sh proto-breaking
       - name: Check cross-version compatibility matrix
         if: matrix.phase == 'checks'
-        run: cargo test -p flektor-sdk --features protocol,postgres,code,bindings,testing --test compat_matrix --locked
+        run: cargo test -p flektor-sdk --features protocol,postgres,code,kernel-bindings,testing --test compat_matrix --locked
       - name: Release Cargo build artifacts before regeneration
         if: matrix.phase == 'checks'
         run: cargo clean
       - name: Check sync_generated argument parsing
         if: matrix.phase == 'checks'
         run: ./scripts/tests/test_sync_generated.sh
+      - name: Fetch Cargo dependencies for the offline package checks
+        if: matrix.phase == 'typescript'
+        run: cargo fetch --locked
       - name: Check generated contracts and Wasm artifacts
         env:
           FLEKTOR_CONTRACTS_PHASE: ${{ matrix.phase }}
@@ -110,8 +113,7 @@ jobs:
             lanes: >-
               --lane rust-fixtures --lane rust-runtime-config-admin --lane protocol-embedded-host
               --lane rust-code-workflow-call-fixture --lane rust-worker-protocol-fixture
-              --lane capability-provider-http --lane active-active-ownership --lane facade-rust
-              --lane facade-corpus-coverage
+              --lane capability-provider-http --lane active-active-ownership
           - group: playground
             lanes: >-
               --lane sdk-rust-playground --lane playground-scenarios
@@ -120,7 +122,7 @@ jobs:
               --lane typescript-fixtures --lane sdk-typescript-playground --lane wasm-runtime
               --lane typescript-code-worker-e2e --lane ga-evidence
               --lane first-party-catalog --lane sdk-capability-matrix --lane facade-corpus-schema
-              --lane facade-typescript
+              --lane facade-typescript --lane facade-rust --lane facade-corpus-coverage
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
@@ -165,7 +167,13 @@ jobs:
         run: cargo fetch --locked
       - name: Generate Wasm artifacts for the TypeScript lanes
         if: matrix.group == 'typescript'
-        run: bun run --cwd sdk/typescript generate:wasm
+        working-directory: sdk/typescript
+        run: |
+          bun run generate:wasm
+          bun run generate:wasm-kernel
+      - name: Build the TypeScript packages that the lanes import
+        if: matrix.group == 'typescript'
+        run: bun run --cwd sdk/typescript build
       - name: Run conformance matrix
         env:
           CONFORMANCE_LANES: ${{ matrix.lanes }}

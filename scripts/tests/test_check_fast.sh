@@ -55,9 +55,9 @@ flektor-sdk
 --lib
 --locked
 --features
-testing,bindings
+testing,kernel-bindings
 EOF
-assert_run flektor-sdk --features testing,bindings
+assert_run flektor-sdk --features testing,kernel-bindings
 
 cat > "$expected_args" <<'EOF'
 check

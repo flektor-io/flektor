@@ -55,6 +55,19 @@ class WasmSizeReportTests(unittest.TestCase):
         self.assertEqual(sizes["beta"], 5)
         self.assertEqual(sizes["__body_bytes__"], 6)
 
+    def test_crate_name_reads_a_base_62_disambiguator(self) -> None:
+        # Arrange
+        symbols = {
+            "_RNvCsdWek8XHXUHv_12wasm_bindgen19___wbindgen_describe": "wasm_bindgen",
+            "_RNvNvMs3C_CscvdoTg2l7se_6js_sysNtB8_5Array4from27___wbg_from": "js_sys",
+        }
+
+        # Act
+        crates = {symbol: WasmCodeReport.crate_name(symbol) for symbol in symbols}
+
+        # Assert
+        self.assertEqual(crates, symbols)
+
     def test_report_matches_total_code_size(self) -> None:
         # Arrange
         module, expected_code_section_bytes = wasm_fixture()

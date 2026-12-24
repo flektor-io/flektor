@@ -48,7 +48,11 @@ docker run --rm --platform "$container_platform" \
   --env CARGO_TARGET_DIR="/native-build/$target/$artifact_profile" \
   --env "CARGO_BUILD_JOBS=$cargo_build_jobs" \
   --env "RUSTFLAGS=$rustflags" \
+  --env HOST_UID="$(id -u)" \
+  --env HOST_GID="$(id -g)" \
   rust:1.100.1-alpine sh -euc '
+    # The container runs as root, but the caller writes the build record and reuses these files.
+    trap "chown -R $HOST_UID:$HOST_GID /native-build /usr/local/cargo/registry /usr/local/cargo/git" EXIT
     apk add --no-cache build-base protobuf-dev pkgconf openssl-dev perl cmake linux-headers
     host="$(rustc -vV | sed -n "s/^host: //p")"
     if [ "$host" != "$TARGET" ]; then

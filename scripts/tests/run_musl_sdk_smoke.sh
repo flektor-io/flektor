@@ -26,12 +26,14 @@ process_host="$native_build_root/$target/universal/$target/release/flektor-proce
 pack_dir="$repository_root/target/musl-sdk-consumer"
 mkdir -p "$pack_dir"
 
-bridge_libraries="$(python3 -c 'import json,sys; print(json.dumps({sys.argv[1] + "/runtime": sys.argv[2]}))' "$target" "$library")"
-process_hosts="$(python3 -c 'import json,sys; print(json.dumps({sys.argv[1] + "/runtime": sys.argv[2]}))' "$target" "$process_host")"
+bridge_libraries="$(python3 -c 'import json,sys; print(json.dumps({sys.argv[1] + "/universal": sys.argv[2]}))' "$target" "$library")"
+process_hosts="$(python3 -c 'import json,sys; print(json.dumps({sys.argv[1] + "/universal": sys.argv[2]}))' "$target" "$process_host")"
 
 (
   cd "$repository_root/sdk/typescript"
   bun install --frozen-lockfile
+  bun run generate:wasm
+  bun run generate:wasm-kernel
   FLEKTOR_SKIP_NATIVE_BUILD=1 \
   FLEKTOR_SOURCE_REVISION="$source_revision" \
   FLEKTOR_BRIDGE_LIBRARIES="$bridge_libraries" \
@@ -58,8 +60,8 @@ docker run --rm --platform "$consumer_platform" \
   --workdir /workspace/target/musl-sdk-consumer \
   --env FLEKTOR_NATIVE_RUNTIME_ASSET_DIR=/workspace/target/sdk-host-assets \
   --env FLEKTOR_SKIP_NATIVE_BUILD=1 \
-  --env MUSL_BRIDGE_LIBRARY="/native-build/$target/runtime/$target/release/libflektor_host_loopback.so" \
-  --env MUSL_PROCESS_HOST="/native-build/$target/runtime/$target/release/flektor-process-host" \
+  --env MUSL_BRIDGE_LIBRARY="/native-build/$target/universal/$target/release/libflektor_host_loopback.so" \
+  --env MUSL_PROCESS_HOST="/native-build/$target/universal/$target/release/flektor-process-host" \
   node:22.17.0-alpine sh -euc '
     apk add --no-cache musl-utils >/dev/null
     ldd "$MUSL_BRIDGE_LIBRARY"
