@@ -194,6 +194,13 @@ POLICY_ROWS = {
         "Retire after cross-package consumers use a dedicated schema identity contract.",
         "Retained; Host API and registry require canonical schema identity.",
     ),
+    "plugins/api/src/lib.rs": (
+        "flektor-plugin-sdk",
+        (r"flektor_plugin_sdk\s*::\s*sandbox_linux",),
+        "None; plugin authors do not need the Linux sandbox.",
+        "Retire after the Host and the shell provider share the sandbox through a private package.",
+        "Retained; the Host and the shell provider share the Linux sandbox.",
+    ),
     "sdk/rust/src/adapters.rs": (
         "flektor-sdk",
         (r"adapters\s*::\s*service",),
