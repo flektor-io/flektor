@@ -4580,45 +4580,43 @@
     "area": "core",
     "description": "Nodo terminal del workflow.",
     "effectClass": "pure",
-    "example": {
-      "kind": "http"
-    },
+    "example": {},
     "inputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "http"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
       "properties": {
         "body": {},
-        "eventType": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "headers": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "type": "object"
-        },
-        "kind": {
-          "enum": [
-            "http",
-            "event",
-            "data",
-            "none"
-          ],
-          "type": "string"
-        },
-        "payload": {
-          "type": "object"
-        },
+        "eventType": {},
+        "headers": {},
+        "kind": {},
+        "payload": {},
         "result": {},
-        "statusCode": {
-          "maximum": 599,
-          "minimum": 100,
-          "type": "integer"
+        "statusCode": {}
+      },
+      "then": {
+        "properties": {
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "statusCode": {
+            "maximum": 599,
+            "minimum": 100,
+            "type": "integer"
+          }
         }
       },
-      "required": [
-        "kind"
-      ],
       "type": "object"
     },
     "limits": {
