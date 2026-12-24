@@ -188,12 +188,12 @@
       "expect": 12,
       "unwrap": 0
     },
-    "apps/loopback/tests/bridge_lifecycle.rs::native_http_connector_profile": {
-      "expect": 5,
-      "unwrap": 0
-    },
     "apps/loopback/tests/bridge_lifecycle.rs::lock_host_start_test": {
       "expect": 1,
+      "unwrap": 0
+    },
+    "apps/loopback/tests/bridge_lifecycle.rs::native_http_connector_profile": {
+      "expect": 5,
       "unwrap": 0
     },
     "apps/playground/src/harness/clock.rs::normalized_timestamp": {
@@ -440,16 +440,16 @@
       "expect": 4,
       "unwrap": 0
     },
-    "connectors/docker/provider/tests/promotion.rs::assert_fixture_image_is_local": {
-      "expect": 1,
-      "unwrap": 0
-    },
     "connectors/docker/provider/tests/promotion.rs::configured_handler_with_network": {
       "expect": 2,
       "unwrap": 0
     },
     "connectors/docker/provider/tests/promotion.rs::configured_identity": {
       "expect": 1,
+      "unwrap": 0
+    },
+    "connectors/docker/provider/tests/promotion.rs::fixture_is_supported": {
+      "expect": 2,
       "unwrap": 0
     },
     "connectors/docker/src/lib.rs::descriptor": {
@@ -628,62 +628,6 @@
       "expect": 1,
       "unwrap": 0
     },
-    "engine/runtime/src/adapters/plugin/connector.rs::install_connector_package_with_pin": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "engine/runtime/src/adapters/replay/model.rs::adjusted_add_undo_path": {
-      "expect": 4,
-      "unwrap": 0
-    },
-    "engine/runtime/src/adapters/replay/model.rs::apply_patch_round_trip": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "engine/runtime/src/adapters/replay/model.rs::check_invariants": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "engine/runtime/src/adapters/replay/model.rs::comparable_bytes": {
-      "expect": 2,
-      "unwrap": 0
-    },
-    "engine/runtime/src/adapters/replay/model.rs::from_states": {
-      "expect": 2,
-      "unwrap": 0
-    },
-    "engine/runtime/src/adapters/replay/model.rs::rollback": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "engine/runtime/src/adapters/replay/model.rs::validate": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "engine/runtime/src/adapters/replay/model.rs::write_btree_map": {
-      "expect": 5,
-      "unwrap": 0
-    },
-    "engine/runtime/src/adapters/replay/model.rs::write_hash_key": {
-      "expect": 3,
-      "unwrap": 0
-    },
-    "engine/runtime/src/adapters/replay/model.rs::write_json_map": {
-      "expect": 5,
-      "unwrap": 0
-    },
-    "engine/runtime/src/adapters/replay/model.rs::write_json_value": {
-      "expect": 13,
-      "unwrap": 0
-    },
-    "engine/runtime/src/adapters/replay/model.rs::write_state_hash": {
-      "expect": 3,
-      "unwrap": 0
-    },
-    "engine/runtime/src/adapters/replay/model/patch.rs::diff_value": {
-      "expect": 2,
-      "unwrap": 0
-    },
     "engine/core/src/application/domain_expressions/consts.rs::resolve_constant_entry": {
       "expect": 1,
       "unwrap": 0
@@ -746,6 +690,42 @@
     },
     "engine/core/src/application/validate/validated_document/cache.rs::get_or_validate_with_hash": {
       "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/expressions/math.rs::normalize_result": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/expressions/operators.rs::evaluate_sha256_value": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/src/expressions/operators.rs::insert_projected_path": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/tests/lite_equivalence.rs::lite_value": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/tests/lite_validation.rs::lite_value": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/tests/operator_reresolution.rs::assert_both_paths": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "engine/core/tests/operator_reresolution.rs::assert_both_paths_fail": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/core/tests/operator_reresolution.rs::compiled_and_resolved": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "engine/core/tests/tier1_operators.rs::evaluate_with_env": {
+      "expect": 2,
       "unwrap": 0
     },
     "engine/host-api/src/domain/context/node.rs::metadata_value": {
@@ -872,42 +852,6 @@
       "expect": 1,
       "unwrap": 0
     },
-    "engine/core/src/expressions/math.rs::normalize_result": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "engine/core/src/expressions/operators.rs::evaluate_sha256_value": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "engine/core/src/expressions/operators.rs::insert_projected_path": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "engine/core/tests/lite_equivalence.rs::lite_value": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "engine/core/tests/lite_validation.rs::lite_value": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "engine/core/tests/operator_reresolution.rs::assert_both_paths": {
-      "expect": 3,
-      "unwrap": 0
-    },
-    "engine/core/tests/operator_reresolution.rs::assert_both_paths_fail": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "engine/core/tests/operator_reresolution.rs::compiled_and_resolved": {
-      "expect": 3,
-      "unwrap": 0
-    },
-    "engine/core/tests/tier1_operators.rs::evaluate_with_env": {
-      "expect": 2,
-      "unwrap": 0
-    },
     "engine/host-api/src/durable_migration.rs::default": {
       "expect": 1,
       "unwrap": 0
@@ -920,15 +864,71 @@
       "expect": 1,
       "unwrap": 0
     },
+    "engine/runtime/src/adapters/plugin/connector.rs::install_connector_package_with_pin": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::adjusted_add_undo_path": {
+      "expect": 4,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::apply_patch_round_trip": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::check_invariants": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::comparable_bytes": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::from_states": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::rollback": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::validate": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::write_btree_map": {
+      "expect": 5,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::write_hash_key": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::write_json_map": {
+      "expect": 5,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::write_json_value": {
+      "expect": 13,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model.rs::write_state_hash": {
+      "expect": 3,
+      "unwrap": 0
+    },
+    "engine/runtime/src/adapters/replay/model/patch.rs::diff_value": {
+      "expect": 2,
+      "unwrap": 0
+    },
     "engine/runtime/src/engine/commit.rs::commit_mutation": {
       "expect": 1,
       "unwrap": 0
     },
-    "engine/runtime/src/engine/control/commands.rs::step_job": {
+    "engine/runtime/src/engine/control/commands.rs::resume_step_job": {
       "expect": 1,
       "unwrap": 0
     },
-    "engine/runtime/src/engine/control/commands.rs::resume_step_job": {
+    "engine/runtime/src/engine/control/commands.rs::step_job": {
       "expect": 1,
       "unwrap": 0
     },
@@ -1008,6 +1008,10 @@
       "expect": 1,
       "unwrap": 0
     },
+    "hosting/build_support.rs::generate": {
+      "expect": 3,
+      "unwrap": 0
+    },
     "hosting/src/code/code_host.rs::canonical_bytes": {
       "expect": 1,
       "unwrap": 0
@@ -1052,20 +1056,32 @@
       "expect": 1,
       "unwrap": 0
     },
+    "hosting/src/plugin_manager/installation.rs::path": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/transport_impl/engine_service/control.rs::from": {
+      "expect": 1,
+      "unwrap": 0
+    },
+    "hosting/src/transport_impl/engine_service/control/rest.rs::into_response": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "hosting/src/transport_impl/engine_service/conversion.rs::error_envelope": {
+      "expect": 2,
+      "unwrap": 0
+    },
+    "hosting/src/transport_impl/engine_service/port_bridge/json.rs::json_context": {
+      "expect": 1,
+      "unwrap": 0
+    },
     "hosting/tests/tenant_admin.rs::commands": {
       "expect": 1,
       "unwrap": 0
     },
     "plugins/api/src/api/json_schema/shape.rs::push_pointer_index": {
       "expect": 1,
-      "unwrap": 0
-    },
-    "hosting/src/plugin_manager/installation.rs::path": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "hosting/build_support.rs::generate": {
-      "expect": 3,
       "unwrap": 0
     },
     "sdk/rust/src/adapters/service/conformance.rs::run_commands": {
@@ -1106,22 +1122,6 @@
     },
     "sdk/rust/tests/host_composition.rs::wait_for_recovered_success": {
       "expect": 3,
-      "unwrap": 0
-    },
-    "hosting/src/transport_impl/engine_service/control.rs::from": {
-      "expect": 1,
-      "unwrap": 0
-    },
-    "hosting/src/transport_impl/engine_service/control/rest.rs::into_response": {
-      "expect": 2,
-      "unwrap": 0
-    },
-    "hosting/src/transport_impl/engine_service/conversion.rs::error_envelope": {
-      "expect": 2,
-      "unwrap": 0
-    },
-    "hosting/src/transport_impl/engine_service/port_bridge/json.rs::json_context": {
-      "expect": 1,
       "unwrap": 0
     }
   },

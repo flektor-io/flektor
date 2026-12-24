@@ -22,6 +22,11 @@
       "reason": "The telemetry integration matrix polls asynchronous Host delivery and PostgreSQL execution and schedule state; virtual Tokio time cannot advance the database clock or external transactions."
     },
     {
+      "path": "apps/playground/tests/batch_recovery.rs",
+      "count": 1,
+      "reason": "The PostgreSQL batch recovery test polls the committed state of 1,000 executions on the thread that also runs them. PostgreSQL commits run on real time, so Tokio virtual time cannot advance them; the short wait throttles polling under a bounded timeout."
+    },
+    {
       "path": "apps/playground/tests/batch_recovery_startup.rs",
       "count": 1,
       "reason": "The PostgreSQL batch migration integration test keeps a provider lease active while Apply observes and retries the active_lease blocker; PostgreSQL owns the lease deadline, so Tokio virtual time cannot advance it."
