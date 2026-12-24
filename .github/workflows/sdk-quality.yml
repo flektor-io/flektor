@@ -533,7 +533,7 @@ jobs:
           done
       - name: Run installed Rust consumer outside the checkout
         if: matrix.sdk == 'rust'
-        run: python3 scripts/conformance/consumers/smoke_rust_consumer.py --target x86_64-unknown-linux-gnu --sdk-path "$GITHUB_WORKSPACE"
+        run: python3 scripts/conformance/consumers/smoke_rust_consumer.py --target x86_64-unknown-linux-gnu --sdk-path "$GITHUB_WORKSPACE/sdk/rust"
       - name: Publish job duration
         if: always()
         env:
