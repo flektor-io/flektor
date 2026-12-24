@@ -10,7 +10,7 @@ mod abi_catalog {
 fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo:rustc-check-cfg=cfg(flektor_host_composition)");
     println!("cargo:rustc-check-cfg=cfg(flektor_host_s3)");
-    println!("cargo:rerun-if-changed=../../Cargo.toml");
+    println!("cargo:rerun-if-changed=../Cargo.toml");
     if env::var_os("CARGO_FEATURE_PLUGIN_WASM").is_some() {
         let workspace_manifest =
             PathBuf::from(env::var("CARGO_MANIFEST_DIR")?).join("../Cargo.toml");
