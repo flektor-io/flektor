@@ -112,7 +112,8 @@ class CheckSuiteTests(unittest.TestCase):
         self.assertIn("-Z direct-minimal-versions", source)
         self.assertNotIn("--lockfile-path", source)
         self.assertIn('trap cleanup EXIT HUP INT TERM', source)
-        self.assertIn('cp -p "$original_lock_backup" "$repository_root/Cargo.lock"', source)
+        self.assertIn('--stage "$minimal_versions_root"', source)
+        self.assertNotIn('--manifest-path "$repository_root', source)
 
     def test_contract_suite_materializes_every_wasm_profile_before_package_builds(self) -> None:
         source = (ROOT / "scripts/internal/check_contracts.sh").read_text(encoding="utf-8")

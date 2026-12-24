@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -25,6 +28,10 @@ SDK_OWNER_DEPENDENCIES = {
     "flektor-plugin-sdk",
     "flektor-runtime",
 }
+
+DEVELOPMENT_TABLE = re.compile(
+    r"(?ms)^\[(?:target\.[^\n]*\.)?dev-dependencies(?:\.[^\]\n]+)?\]\n.*?(?=^\[|\Z)"
+)
 
 
 def package_errors(metadata: dict[str, Any]) -> list[str]:
@@ -72,7 +79,51 @@ def package_errors(metadata: dict[str, Any]) -> list[str]:
     return errors
 
 
+def stage_workspace(destination: Path) -> None:
+    """Copy the checkout with the published packages as its only members.
+
+    The private packages, the vendored client, and the development dependencies would otherwise
+    constrain the minimum versions, although a consumer of the published packages never sees them.
+    """
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+    for name in filter(None, tracked.split("\0")):
+        source = ROOT / name
+        if source.is_file():
+            target = destination / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+
+    directories = [str(Path(manifest).parent.as_posix()) for manifest in PUBLIC_PACKAGES.values()]
+    manifest = destination / "Cargo.toml"
+    text, replaced = re.subn(
+        r"(?ms)^members = \[.*?^\]",
+        f"members = {json.dumps(directories)}",
+        manifest.read_text(encoding="utf-8"),
+        count=1,
+    )
+    if replaced != 1:
+        raise ValueError("the workspace manifest has no member list")
+    manifest.write_text(text, encoding="utf-8")
+    for directory in directories:
+        manifest = destination / directory / "Cargo.toml"
+        text = manifest.read_text(encoding="utf-8")
+        manifest.write_text(DEVELOPMENT_TABLE.sub("", text), encoding="utf-8")
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--stage",
+        type=Path,
+        metavar="DIRECTORY",
+        help="copy a workspace that contains only the published packages",
+    )
+    arguments = parser.parse_args()
+    if arguments.stage is not None:
+        stage_workspace(arguments.stage)
+        return 0
     result = subprocess.run(
         ["cargo", "metadata", "--format-version", "1", "--no-deps", "--locked"],
         cwd=ROOT,
