@@ -134,7 +134,8 @@ Each has a regression test: `silent_connections_do_not_block_the_pool`,
 
 - **Network policy.** The manifest has one, but the test cluster does not enforce it: its kernel cannot
   program the rules. The script skips that check only with `SKIP_NETWORK_POLICY=1`.
-- **Helm chart.** `helm` is not installed here. Create the chart from these manifests after a review.
+- **Helm in a cluster.** The chart was added on 2026-12-24. `helm lint` passes, and its output equals the
+  manifests (`test_server_helm_chart`, 2 passed). No `helm install` or upgrade ran in a cluster.
 - **Remote workers and scaling by capability.** `flektor-server` does not offer remote workers.
 - **A worker that disappears after an effect.** [DEPLOY-05](RFC-DEPLOY-05-recovery-upgrades.md) tests it with
   two Hosts, not in a cluster.

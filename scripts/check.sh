@@ -362,6 +362,7 @@ run_script_tests() {
       test_release_candidate_digests \
       test_release_prepare \
       test_release_state \
+      test_server_helm_chart \
       test_schema_compatibility \
       test_sdk_playground \
       test_sdk_product_profiles \

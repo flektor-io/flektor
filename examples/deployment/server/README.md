@@ -108,6 +108,20 @@ during work, and changes the signing key of the identity provider:
 KUBECONFIG=<file> bash examples/deployment/server/scripts/smoke-kubernetes.sh <postgres image> <python image>
 ```
 
+### With Helm
+
+[`helm/flektor-server`](helm/flektor-server) renders the same objects from [`values.yaml`](helm/flektor-server/values.yaml).
+It needs the same Secret and ConfigMap objects. In durable mode the migration Job runs as a hook before an
+install and before an upgrade. `mode=volatile` renders the single server in memory.
+
+```sh
+helm install flektor examples/deployment/server/helm/flektor-server \
+  --namespace <namespace> --set image=<image>@sha256:<digest>
+```
+
+The chart is not published, and no install in a cluster has been tested. A test compares its output with the
+manifests.
+
 ### If a server does not work
 
 | What you see | What to check |
