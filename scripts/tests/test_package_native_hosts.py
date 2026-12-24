@@ -769,6 +769,37 @@ class PackageNativeHostsTests(unittest.TestCase):
                 package_native_hosts.hashlib.sha256(b"fresh bridge").hexdigest(),
             )
 
+    def test_a_downloaded_local_target_artifact_is_staged_when_the_build_is_skipped(self) -> None:
+        # Arrange
+        target = "x86_64-unknown-linux-gnu"
+        library_name = package_native_hosts.LIBRARY_BY_TARGET[target]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "LICENSE").write_text("Flektor license text\n", encoding="utf-8")
+            downloaded = root / "target/native-host-artifacts/universal" / target / "release"
+            downloaded.mkdir(parents=True)
+            (downloaded / library_name).write_bytes(b"downloaded bridge")
+            (downloaded / package_native_hosts.PROCESS_HOST_BY_TARGET[target]).write_bytes(b"host")
+            environment = dict(package_native_hosts.os.environ)
+            for name in ("CARGO_TARGET_DIR", "FLEKTOR_FORCE_NATIVE_BUILD"):
+                environment.pop(name, None)
+            environment.update(FLEKTOR_SKIP_NATIVE_BUILD="1", FLEKTOR_SOURCE_REVISION="e" * 40)
+
+            # Act
+            with patch.multiple(package_native_hosts, ROOT=root, TARGETS=[target]), patch.object(
+                package_native_hosts, "current_target", return_value=target
+            ), patch.dict(package_native_hosts.os.environ, environment, clear=True):
+                package_native_hosts.main()
+
+            # Assert
+            manifest = json.loads(
+                (root / "target/sdk-host-assets/manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                manifest["entries"][0]["librarySha256"],
+                package_native_hosts.hashlib.sha256(b"downloaded bridge").hexdigest(),
+            )
+
     def test_release_manifest_binds_exact_bridge_bytes_across_all_sdks(self) -> None:
         # Arrange
         revision = "c" * 40

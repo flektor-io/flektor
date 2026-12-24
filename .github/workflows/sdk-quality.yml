@@ -117,6 +117,21 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.5.0
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain and Wasm target
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
+          rustup default 1.100.1
+      - uses: ./.github/actions/cargo-tool
+        with:
+          tool: wasm-bindgen-cli
+          version: 0.2.130
+          toolchain: 1.100.1
+      - name: Install Binaryen wasm-opt 133
+        run: |
+          ./scripts/toolchain/install_binaryen.sh "$RUNNER_TEMP/binaryen-133"
+          echo "$RUNNER_TEMP/binaryen-133/bin" >> "$GITHUB_PATH"
       - name: Cache Cargo sources for the Alpine build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -152,10 +167,19 @@ jobs:
         run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
       - name: Install protoc
         uses: ./.github/actions/install-protoc
-      - name: Install pinned Rust toolchain
+      - name: Install pinned Rust toolchain and Wasm target
         run: |
-          rustup toolchain install 1.100.1 --profile minimal
+          rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown
           rustup default 1.100.1
+      - uses: ./.github/actions/cargo-tool
+        with:
+          tool: wasm-bindgen-cli
+          version: 0.2.130
+          toolchain: 1.100.1
+      - name: Install Binaryen wasm-opt 133
+        run: |
+          ./scripts/toolchain/install_binaryen.sh "$RUNNER_TEMP/binaryen-133"
+          echo "$RUNNER_TEMP/binaryen-133/bin" >> "$GITHUB_PATH"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.13.0
@@ -382,9 +406,13 @@ jobs:
       - name: Install TypeScript workspace dependencies
         working-directory: sdk/typescript
         run: bun install --frozen-lockfile
+      - name: Fetch Cargo dependencies for the offline package checks
+        run: cargo fetch --locked
       - name: Run TypeScript SDK check and package tests
         working-directory: sdk/typescript
         run: |
+          bun run generate:wasm
+          bun run generate:wasm-kernel
           bun run check
           bun --cwd packages/sdk run test
       - name: Load built SDK with the selected Node version
@@ -478,6 +506,7 @@ jobs:
           cd sdk/typescript
           bun install --frozen-lockfile
           bun run generate:wasm
+          bun run generate:wasm-kernel
           bun run generate
           bun run --cwd packages/sdk build
           package_dir="$GITHUB_WORKSPACE/sdk/typescript/packages/sdk"

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
+use std::env::temp_dir as EnvTempDir;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command as FixtureCommand;
+use std::process::id as ProcessId;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::process::Command as ProcessCommand;
@@ -151,21 +151,21 @@ impl SecretHandleResolver for TestSecrets {
         }
     }
 }
+/// Reports whether a process has `marker` among its arguments.
 #[expect(
     clippy::expect_used,
     reason = "Integration fixtures intentionally stop with context when setup or assertions fail."
 )]
-fn create_fifo(path: &Path) {
-    let executable = ["/usr/bin/mkfifo", "/bin/mkfifo"]
-        .into_iter()
-        .find(|candidate| Path::new(candidate).is_file())
-        .expect("mkfifo fixture utility");
-    let status = FixtureCommand::new(executable)
-        .arg(path)
-        .status()
-        .expect("create FIFO fixture");
-    assert!(status.success());
+async fn process_with_argument(marker: &str) -> bool {
+    let listing = ProcessCommand::new("/bin/ps")
+        .args(["-A", "-ww", "-o", "args="])
+        .output()
+        .await
+        .expect("list the running processes");
+    assert!(listing.status.success());
+    String::from_utf8_lossy(&listing.stdout).contains(marker)
 }
+
 #[expect(
     clippy::expect_used,
     reason = "Integration fixtures intentionally stop with context when setup or assertions fail."
@@ -320,39 +320,26 @@ async fn shell_mass_cancellation_uses_the_provider_fault_kit_and_releases_resour
     // Arrange
     let handler = shell_package();
     let reservations = Arc::new(ReservationCounts::default());
-    let directory = tempfile::tempdir().expect("Shell cancellation fixture directory");
-    let wait_fifo = directory.path().join("wait");
-    create_fifo(&wait_fifo);
-    let pid_files = Arc::new(
-        (0..16)
-            .map(|index| directory.path().join(format!("shell-{index}.pid")))
-            .collect::<Vec<PathBuf>>(),
-    );
-    let inspection_pid_files = Arc::clone(&pid_files);
+    // The sandbox denies files outside the private working directory, so an argument marks the
+    // processes and each one stops itself instead of waiting on a shared file.
+    let marker = format!("shell-cancellation-{}", ProcessId());
+    let invocation_marker = marker.clone();
     let harness = MassCancellationHarness::new(16, 0x38_165).expect("cancellation harness");
     let observed_external_cancellations = Arc::new(AtomicUsize::new(0));
     let cancellation_count = Arc::clone(&observed_external_cancellations);
     let invocation_reservations = Arc::clone(&reservations);
     let invocation_handler = Arc::clone(&handler);
-    let invocation_fifo = wait_fifo.to_string_lossy().into_owned();
 
     // Act
     let report = harness
         .run(move |index, cancellation| {
             let handler = Arc::clone(&invocation_handler);
             let reservations = Arc::clone(&invocation_reservations);
-            let pid_file = pid_files[index].to_string_lossy().into_owned();
-            let wait_fifo = invocation_fifo.clone();
+            let marker = format!("{invocation_marker}-{index}");
             let observed_cancellations = Arc::clone(&cancellation_count);
             async move {
                 let invocation = shell_invocation(
-                    &[
-                        "-c".into(),
-                        "printf '%s' \"$$\" > \"$1\"; read -r _ < \"$2\"".into(),
-                        "shell-fixture".into(),
-                        pid_file,
-                        wait_fifo,
-                    ],
+                    &["-c".into(), "kill -STOP $$".into(), marker],
                     cancellation,
                     &reservations,
                 );
@@ -376,16 +363,7 @@ async fn shell_mass_cancellation_uses_the_provider_fault_kit_and_releases_resour
     assert_eq!(reservations.acquired.load(Ordering::Relaxed), 16);
     assert_eq!(reservations.released.load(Ordering::Relaxed), 16);
     assert_eq!(reservations.retained.load(Ordering::Relaxed), 0);
-    for path in inspection_pid_files.iter() {
-        if let Ok(pid) = fs::read_to_string(path) {
-            let process_listing = ProcessCommand::new("/bin/ps")
-                .args(["-o", "pid=", "-p", pid.trim()])
-                .output()
-                .await
-                .expect("inspect a cancelled Shell process");
-            assert!(process_listing.stdout.is_empty(), "process {pid} survived");
-        }
-    }
+    assert!(!process_with_argument(&marker).await);
 }
 
 #[tokio::test]
@@ -393,14 +371,14 @@ async fn shell_private_working_directory_is_removed_after_an_error() {
     // Arrange
     let handler = shell_package();
     let reservations = Arc::new(ReservationCounts::default());
-    let directory = tempfile::tempdir().expect("Shell working directory fixture");
-    let capture = directory.path().join("cwd.txt");
+    let marker = format!("shell-directory-{}", ProcessId());
     let mut invocation = shell_invocation(
         &[
             "-c".into(),
-            "pwd > \"$1\"; exit 23".into(),
+            // The exit code proves that the marker was in the private directory.
+            ": > \"$1\" && exit 23".into(),
             "shell-fixture".into(),
-            capture.to_string_lossy().into_owned(),
+            marker.clone(),
         ],
         CancellationContext::default(),
         &reservations,
@@ -415,6 +393,10 @@ async fn shell_private_working_directory_is_removed_after_an_error() {
 
     // Assert
     assert_eq!(error.code, "EXTERNAL_REMOTE_FAILED");
-    let working_directory = fs::read_to_string(capture).expect("capture Shell working directory");
-    assert!(!Path::new(working_directory.trim()).exists());
+    assert_eq!(error.details["exitCode"], json!(23));
+    let remaining = fs::read_dir(EnvTempDir())
+        .expect("list the temporary directory")
+        .filter_map(Result::ok)
+        .any(|entry| entry.path().join("workspace").join(&marker).exists());
+    assert!(!remaining);
 }

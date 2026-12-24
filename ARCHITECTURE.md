@@ -519,7 +519,8 @@ Production unsafe code has three owners: `apps/loopback/src/ffi.rs` (the Core br
 `flektor.core-bridge`, loaded in-process by the TypeScript SDK; see
 `docs/features/33-native-core-bridge.md`), `apps/process-launcher/src/loader.rs` (the absolute-path
 dynamic loader for the process-mode bridge), and `plugins/api/src/sandbox_linux.rs` (Linux
-sidecar cgroups and Landlock enforcement). The sandbox module is private to the Plugin SDK.
+sidecar cgroups and Landlock enforcement). The sandbox module is hidden from the public API of the
+Plugin SDK; only the Host and the shell provider use it.
 `scripts/internal/check_architecture.py` checks these source owners and the narrow `unsafe_code`
 allowances
 across production and test sources. Only the standalone Wasm guest allocator fixture is allowlisted

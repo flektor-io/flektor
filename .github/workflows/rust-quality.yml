@@ -141,6 +141,10 @@ jobs:
       matrix:
         part: ${{ fromJSON(needs.changes.outputs.full_suite == 'true' && '["static","tests","package"]' || '["static"]') }}
     env:
+      # Debug information fills the runner disk, and the linker then stops with a bus error.
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
       FLEKTOR_STABLE_PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -230,6 +234,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/free-disk-space
       - uses: ./.github/actions/runner-memory
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
       - name: Install nightly Miri toolchain
         run: rustup toolchain install nightly --profile minimal --component miri --component rust-src
       - name: Build the Miri sysroot

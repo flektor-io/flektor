@@ -15,7 +15,7 @@ flektor-python.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 sha2 = "0.11"
-thiserror = "2"
+thiserror.workspace = true
 wasmtime = { workspace = true }
 tokio = { workspace = true, default-features = false, features = ["macros", "rt", "sync", "time"] }
 

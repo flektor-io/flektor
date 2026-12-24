@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 UNATTRIBUTED = "[unattributed]"
 MODULE_OVERHEAD = "[module overhead]"
 LEGACY_CRATE = re.compile(r"^_ZN([0-9]+)([A-Za-z_][A-Za-z0-9_]*)")
-V0_CRATE = re.compile(r"C(?:s[0-9a-f]+|[0-9]+)?_([0-9]+)([A-Za-z_][A-Za-z0-9_]*)")
+# The v0 crate root is `C`, a base-62 disambiguator such as `sdWek8XHXUHv_`, and the crate name.
+V0_CRATE = re.compile(r"Cs[0-9A-Za-z]*_([0-9]+)([A-Za-z_][A-Za-z0-9_]*)")
 
 
 class WasmFormatError(ValueError):

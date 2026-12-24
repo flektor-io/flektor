@@ -67,7 +67,7 @@ impl Server {
             .map(|word| word.trim_end_matches(';').to_owned())
             .collect();
         assert_eq!(endpoints.len(), 2, "unexpected startup output: {first}");
-        let (endpoints_sender, extra) = channel();
+        let (lines_sender, extra) = channel();
         Self {
             child,
             grpc: endpoints[0].clone(),
@@ -75,9 +75,7 @@ impl Server {
             stderr: Some(ThreadSpawn(move || {
                 let mut line = String::new();
                 while reader.read_line(&mut line).expect("server stderr") > 0 {
-                    if let Some(position) = line.find("http://") {
-                        let _ = endpoints_sender.send(line[position..].trim().to_owned());
-                    }
+                    let _ = lines_sender.send(line.trim_end().to_owned());
                     first.push_str(&line);
                     line.clear();
                 }
@@ -89,7 +87,17 @@ impl Server {
 
     /// The endpoint of the next startup line, which names the administration listener.
     pub fn next_endpoint(&mut self) -> String {
-        self.extra.recv().expect("another startup line")
+        self.wait_for("http://")
+    }
+
+    /// Waits for a line that contains `marker` and returns the line from the marker on.
+    pub fn wait_for(&mut self, marker: &str) -> String {
+        loop {
+            let line = self.extra.recv().expect("another startup line");
+            if let Some(position) = line.find(marker) {
+                return line[position..].to_owned();
+            }
+        }
     }
 
     pub fn stop(mut self) -> String {

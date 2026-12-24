@@ -1,4 +1,6 @@
 import importlib.util
+import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -42,6 +44,27 @@ def metadata(public=None, sdk_dependencies=None):
 class PublishedPackageTests(unittest.TestCase):
     def test_six_direct_owner_packages_are_publishable(self):
         self.assertEqual(check.package_errors(metadata()), [])
+
+    def test_the_staged_workspace_has_only_published_members_and_no_development_tables(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            check.stage_workspace(root)
+
+            workspace = (root / "Cargo.toml").read_text(encoding="utf-8")
+            members = next(
+                line for line in workspace.splitlines() if line.startswith("members = ")
+            )
+            self.assertEqual(
+                json.loads(members.removeprefix("members = ")),
+                [
+                    Path(manifest).parent.as_posix()
+                    for manifest in check.PUBLIC_PACKAGES.values()
+                ],
+            )
+            for manifest in check.PUBLIC_PACKAGES.values():
+                text = (root / manifest).read_text(encoding="utf-8")
+                self.assertNotIn("dev-dependencies", text)
+                self.assertIn("[dependencies]", text)
 
     def test_private_workspace_package_cannot_be_publishable(self):
         result = metadata(public=set(check.PUBLIC_PACKAGES) | {"flektor-connector-http"})

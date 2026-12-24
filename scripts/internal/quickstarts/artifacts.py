@@ -126,6 +126,7 @@ class ArtifactBuilder:
         self._run(["bun", "install", "--frozen-lockfile"], cwd=sdk_root)
         self._run(["bun", "run", "generate"], cwd=sdk_root)
         self._run(["bun", "run", "generate:wasm"], cwd=sdk_root)
+        self._run(["bun", "run", "generate:wasm-kernel"], cwd=sdk_root)
         self._run(
             ["bun", "run", "build"],
             cwd=package_root,

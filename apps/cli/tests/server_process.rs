@@ -112,8 +112,12 @@ async fn another_token_or_organization_is_rejected() {
 
 #[test]
 fn a_generated_token_is_printed_once() {
+    // Arrange
+    let mut server = Server::start(&[], None);
+
     // Act
-    let printed = Server::start(&[], None).stop();
+    server.wait_for("FLEKTOR_TOKEN=");
+    let printed = server.stop();
 
     // Assert
     assert_eq!(printed.matches("FLEKTOR_TOKEN=").count(), 1);
