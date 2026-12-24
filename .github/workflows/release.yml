@@ -1758,6 +1758,8 @@ jobs:
           TARGET: ${{ matrix.target }}
       - uses: ./.github/actions/install-protoc
         if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl')
+      - uses: ./.github/actions/delegate-cgroups
+        if: inputs.confirm == 'VALIDATE' && runner.os == 'Linux' && !endsWith(matrix.target, '-unknown-linux-musl')
       - name: Test, build, and stage every provider for the target
         if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl')
         run: python3 scripts/release/build_plugin_sidecars.py "$TARGET"

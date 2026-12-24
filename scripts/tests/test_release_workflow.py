@@ -672,6 +672,18 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("for profile in runtime service testing", smoke_scripts)
         self.assertNotIn("profile: ${{ matrix.profile }}", json.dumps(smoke_job))
 
+    def test_linux_provider_tests_receive_delegated_cgroups(self) -> None:
+        # Arrange
+        workflow = (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+
+        # Act
+        delegation = workflow.find("uses: ./.github/actions/delegate-cgroups")
+        providers = workflow.find("Test, build, and stage every provider for the target")
+
+        # Assert
+        self.assertNotEqual(delegation, -1)
+        self.assertLess(delegation, providers)
+
     def test_plugin_build_plan_preserves_provider_features_and_runner_checks(self) -> None:
         catalog = json.loads((REPOSITORY_ROOT / "plugins/manager/publication-catalog.json").read_text(encoding="utf-8"))
         linux = PLUGIN_BUILD.packages_for_target(catalog, "x86_64-unknown-linux-gnu")
