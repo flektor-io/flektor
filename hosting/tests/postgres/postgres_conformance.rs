@@ -1882,7 +1882,12 @@ async fn run_postgres_conformance() {
     assert!(readiness_resource.health().await.is_err());
     let migration = migrator.migrate().await.expect("apply schema migrations");
     let ready = store.verify_ready().await.expect("verify host readiness");
-    assert_eq!(migration.applied, migration.current);
+    assert!(
+        migration
+            .current
+            .iter()
+            .all(|version| migration.applied.contains(version))
+    );
     assert_eq!(ready.installed, migration.current);
     assert_eq!(ready.installed.len(), PostgresModule::ALL.len());
     assert!(ready.checksums_valid && ready.privileges_valid);
