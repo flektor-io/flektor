@@ -89,7 +89,7 @@ describe('session promise callbacks', () => {
       },
       token: 'opaque-callback-token',
       idempotencyKey: 'callback-key',
-      valueJson: btoa('{"approved":true}'),
+      valueJson: new TextEncoder().encode('{"approved":true}'),
     });
     expect(transport.calls[1]?.request).not.toHaveProperty('token');
   });

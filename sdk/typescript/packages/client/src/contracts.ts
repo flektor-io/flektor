@@ -1101,16 +1101,16 @@ export type SettlePromiseRequest = {
   readonly scope: Scope;
   readonly token: string;
   readonly idempotencyKey: string;
-  readonly valueJson?: string;
+  readonly valueJson?: Uint8Array;
   readonly error?: PromiseError;
   readonly contentDigest: string;
   readonly deadlineMs?: number;
-} & JsonObject;
+};
 export type SettlePromiseResponse = {
   readonly promise?: PromiseReference;
-  readonly duplicate: boolean;
+  readonly duplicate?: boolean;
   readonly state: number | string;
-  readonly waiterCount: number | string;
+  readonly waiterCount?: number | string;
 } & JsonObject;
 export type GetPromiseRequest = {
   readonly scope: Scope;

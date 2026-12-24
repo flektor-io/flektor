@@ -26,19 +26,6 @@ export namespace MessageCodec {
     }
   }
 
-  export function encodeBase64(value: JsonValue): string {
-    const bytes = encode(value);
-    let binary = '';
-    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-      const chunk = bytes.subarray(
-        offset,
-        Math.min(offset + 0x8000, bytes.length),
-      );
-      binary += String.fromCharCode(...chunk);
-    }
-    return btoa(binary);
-  }
-
   export function updateState(value: number | string): UpdateState {
     const normalized =
       typeof value === 'number'

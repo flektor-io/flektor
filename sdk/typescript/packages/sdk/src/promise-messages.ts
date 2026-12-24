@@ -58,7 +58,7 @@ export class PromiseMessageOperations {
       token,
       idempotencyKey,
       ...(resolving
-        ? { valueJson: MessageCodec.encodeBase64(outcome.value) }
+        ? { valueJson: MessageCodec.encode(outcome.value) }
         : { error: outcome.error }),
       contentDigest: promiseContentDigest(
         resolving ? 'resolve' : 'reject',
@@ -80,9 +80,9 @@ export class PromiseMessageOperations {
     return {
       promise: response.promise,
       idempotencyKey,
-      duplicate: response.duplicate,
+      duplicate: response.duplicate === true,
       state: MessageCodec.promiseStatus(response.state),
-      waiterCount: Number(response.waiterCount),
+      waiterCount: Number(response.waiterCount ?? 0),
     };
   }
 

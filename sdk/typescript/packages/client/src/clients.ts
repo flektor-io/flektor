@@ -623,7 +623,7 @@ export class FlektorControlClient extends ServiceClient {
     request: SettlePromiseRequest,
     options?: CallOptions,
   ): Promise<SettlePromiseResponse> {
-    return this.unary('SettlePromise', request, options);
+    return this.unary('SettlePromise', request as unknown as Request, options);
   }
   getPromise(
     request: GetPromiseRequest,

@@ -90,10 +90,14 @@ export function inputMessage(
   if (value === null || typeof value !== 'object' || Array.isArray(value))
     return {};
   return Object.fromEntries(
-    Object.entries(value).map(([key, entry]) => [
-      camelCase(key),
-      inputValue(key, entry, descriptor.field[camelCase(key)]),
-    ]),
+    Object.entries(value).map(([key, entry]) => {
+      const name = camelCase(key);
+      const field = descriptor.field[name];
+      const input = inputValue(key, entry, field);
+      return field?.oneof === undefined || input === undefined
+        ? [name, input]
+        : [field.oneof.localName, { case: name, value: input }];
+    }),
   );
 }
 
