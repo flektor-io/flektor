@@ -74,7 +74,8 @@ type NativeRuntimePackage = {
 const packageRoot = resolve(import.meta.dirname, '../packages/sdk');
 const workspaceRoot = resolve(packageRoot, '../..');
 const repositoryRoot = resolve(packageRoot, '../../../..');
-const conformanceHostStartupTimeoutMs = 300_000;
+const conformanceHostStartupTimeoutMs = 60_000;
+const conformanceHostBinary = 'flektor-conformance-runtime-host';
 async function checkTarball(): Promise<void> {
   const temporaryRoot = mkdtempSync(resolve(tmpdir(), 'flektor-sdk-pack-'));
   try {
@@ -1173,36 +1174,20 @@ class CodeConformanceHost {
   }
 
   async start(): Promise<void> {
+    const executable = await this.build();
     const grpcPort = await this.freePort();
     const httpPort = await this.freePort();
-    this.child = Bun.spawn(
-      [
-        'cargo',
-        'run',
-        '--locked',
-        '--offline',
-        '-p',
-        'flektor-app-loopback',
-        '--no-default-features',
-        '--features',
-        'conformance',
-        '--bin',
-        'flektor-conformance-runtime-host',
-      ],
-      {
-        cwd: repositoryRoot,
-        env: {
-          ...process.env,
-          CARGO_PROFILE_DEV_DEBUG: '0',
-          CARGO_PROFILE_DEV_OPT_LEVEL: '1',
-          FLEKTOR_CONFORMANCE_GRPC_BIND: `127.0.0.1:${grpcPort}`,
-          FLEKTOR_CONFORMANCE_HTTP_BIND: `127.0.0.1:${httpPort}`,
-          FLEKTOR_CONFORMANCE_TOKEN: this.authToken,
-        },
-        stdout: 'inherit',
-        stderr: 'pipe',
+    this.child = Bun.spawn([executable], {
+      cwd: repositoryRoot,
+      env: {
+        ...process.env,
+        FLEKTOR_CONFORMANCE_GRPC_BIND: `127.0.0.1:${grpcPort}`,
+        FLEKTOR_CONFORMANCE_HTTP_BIND: `127.0.0.1:${httpPort}`,
+        FLEKTOR_CONFORMANCE_TOKEN: this.authToken,
       },
-    );
+      stdout: 'inherit',
+      stderr: 'pipe',
+    });
     try {
       const endpoints = await this.withTimeout(
         this.waitForEndpoints(),
@@ -1214,6 +1199,52 @@ class CodeConformanceHost {
       await this.close();
       throw error;
     }
+  }
+
+  private async build(): Promise<string> {
+    const build = Bun.spawn(
+      [
+        'cargo',
+        'build',
+        '--locked',
+        '--offline',
+        '-p',
+        'flektor-app-loopback',
+        '--no-default-features',
+        '--features',
+        'conformance',
+        '--bin',
+        conformanceHostBinary,
+        '--message-format=json-render-diagnostics',
+      ],
+      {
+        cwd: repositoryRoot,
+        env: {
+          ...process.env,
+          CARGO_PROFILE_DEV_DEBUG: '0',
+          CARGO_PROFILE_DEV_OPT_LEVEL: '1',
+        },
+        stdout: 'pipe',
+        stderr: 'inherit',
+      },
+    );
+    const messages = await new Response(build.stdout).text();
+    const status = await build.exited;
+    if (status !== 0)
+      throw new Error(`Code conformance Host build exited with ${status}`);
+    for (const line of messages.split('\n')) {
+      if (line.length === 0) continue;
+      const message = JSON.parse(line) as {
+        target?: { name?: string };
+        executable?: string | null;
+      };
+      if (
+        message.target?.name === conformanceHostBinary &&
+        typeof message.executable === 'string'
+      )
+        return message.executable;
+    }
+    throw new Error('Code conformance Host executable was not built');
   }
 
   async close(): Promise<void> {
