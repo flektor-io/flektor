@@ -253,6 +253,7 @@ flektor-sdk = { version = \"=1.0.0\", default-features = false, features = [\"pr
                     ["bun", "install", "--frozen-lockfile"],
                     ["bun", "run", "generate"],
                     ["bun", "run", "generate:wasm"],
+                    ["bun", "run", "generate:wasm-kernel"],
                     ["bun", "run", "build"],
                 ],
             )
