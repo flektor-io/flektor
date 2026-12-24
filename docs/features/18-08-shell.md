@@ -72,7 +72,9 @@ Secrets must use `@secret.NAME`; timeout ranges from 1 to 300,000 ms and output 
 64 MiB. `workingDirectory` in the Host runner is limited to relative subdirectories of a private
 0700 temporary directory; absolute paths, parent traversal, and symlinks are rejected. Mounts are
 not supported by this profile. The temporary directory is removed after success, error, confirmed
-cancellation, or timeout. Linux Host execution requires delegated cgroup v2 CPU, memory, and pids
+cancellation, or timeout. A command that hit its memory or process limit reports
+`EXTERNAL_LIMIT_EXCEEDED`, even when its deadline also expired. Linux Host execution requires
+delegated cgroup v2 CPU, memory, and pids
 controllers. `hermeticNetwork` uses the Host's absolute `unshare` binary to create a user and network
 namespace; inability to create it returns a typed error and never falls back to the Host network.
 On Linux, the runner installs a Landlock policy (ABI 5 or later) and a seccomp filter in the child
