@@ -25,7 +25,8 @@ PUBLIC = {
     "sdk-quality.yml",
     "security.yml",
 }
-# Metadata: has write permission, and must not run the code of a pull request.
+# Metadata: has write permission for Dependabot only, and must not run the code of a pull request.
+# GitHub gives a fork a read-only token on `pull_request`, and blocks `pull_request_target` by default.
 METADATA = {"dependabot-priority-label.yml"}
 # Release: the only workflow with signing material and identity tokens.
 RELEASE = {"release.yml"}
@@ -110,7 +111,7 @@ class WorkflowTrustTests(unittest.TestCase):
         for name in METADATA:
             workflow = self.workflows[name]
             with self.subTest(name):
-                self.assertEqual(workflow.events, {"pull_request_target"})
+                self.assertEqual(workflow.events, {"pull_request"})
                 for definition in workflow.jobs.values():
                     self.assertEqual(definition["if"], "github.actor == 'dependabot[bot]'")
                     for step in definition["steps"]:

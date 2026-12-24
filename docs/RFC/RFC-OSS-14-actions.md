@@ -35,7 +35,7 @@ each workflow against it. A workflow that is not in the table fails the test.
 | Trust level | Workflows | Event | Write permission and secrets |
 | --- | --- | --- | --- |
 | Fork validation | `commit-lint`, `contracts`, `dco`, `rust-quality`, `sdk-quality`, `security` | `pull_request` or manual | None |
-| Metadata only | `dependabot-priority-label` | `pull_request_target`, Dependabot actor | Labels. It does not check out code |
+| Metadata only | `dependabot-priority-label` | `pull_request`, Dependabot actor | Labels. It does not check out code |
 | Maintenance | 12 workflows | Manual | None, except issue alerts in `dependency-duplicates`, `fuzz`, and `platforms-nightly` |
 | Release | `release` | Manual | Seven jobs in `PUBLISH` mode, each with a protected environment |
 
@@ -44,6 +44,9 @@ each workflow against it. A workflow that is not in the table fails the test.
 The sandbox job of `rust-quality` could take its runner from a repository variable, also for a pull request.
 A personal machine named in that variable would then run code from a fork. Only a manual run can use the
 variable now.
+
+GitHub blocks `pull_request_target` by default since 2026-12-02, so the labeling workflow failed at startup.
+It uses `pull_request` now. A fork gets a read-only token on that event.
 
 ### Verified
 
