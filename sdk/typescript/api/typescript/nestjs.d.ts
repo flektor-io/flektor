@@ -692,7 +692,7 @@ export declare class FlektorPortBridgeHandler implements PortBridgeServerHandler
   durableCapabilities(): readonly string[];
   health(): {
     ok: boolean;
-    status: "created" | "connecting" | "ready" | "draining" | "closed";
+    status: PortReadiness['phase'];
     reason: string | undefined;
   };
   beginBlobTransfer(start: BlobTransferStart): BlobTransferSession;
