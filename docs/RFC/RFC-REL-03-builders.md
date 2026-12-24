@@ -57,10 +57,16 @@ binds every imported file to one plan and rejects a changed, missing, or additio
 | Build (Apple silicon, Docker with 16 GB) | Result |
 | --- | --- |
 | Native Host `aarch64-unknown-linux-gnu`, profile `universal` | Passed, 1394 s, about 15 GiB of intermediate output |
-| Provider packages `aarch64-unknown-linux-musl` | Failed in the Shell tests: the container has no delegated cgroup v2 root |
+| Provider packages `aarch64-unknown-linux-musl` | First run failed in the Shell tests. Shell tests now pass 46 of 46; the other packages were not rebuilt |
 | Provider packages and CLI `aarch64-unknown-linux-gnu` | Not built: the two scripts did not pass standard input to the container and still exited 0. Fixed; not rerun |
 | Every other musl output, and the server image | Not run |
 
-The release workflow now delegates cgroups before the provider tests on Linux runners. The provider
-scripts that run in containers still have no delegated root. The remaining builds stopped with 40 GiB of
-free disk.
+The release workflow now delegates cgroups before the provider tests on Linux runners. The owner
+approved a privileged container for the Shell tests only: the two provider scripts run them there and
+build the release binaries in an unprivileged container. The first runs of those scripts found three more
+defects, now fixed: the Shell connector lost the BusyBox program name, the Alpine builder had no `bash`,
+and the GNU builder ran Python 3.6.
+
+On the `aarch64-unknown-linux-gnu` builder, 45 of 46 Shell tests pass. Its `/bin/sh` is bash, which retries
+a refused `fork` until the deadline, so the connector reports `EXTERNAL_TIMEOUT` instead of
+`EXTERNAL_LIMIT_EXCEEDED`. That is open.

@@ -63,6 +63,11 @@ allows 1–256. `hermeticNetwork` defaults to `true`. Profile parsing rejects un
 relative paths, duplicate canonical paths, invalid digests, and digest mismatches. A configured
 digest is checked when the profile loads and again before each invocation.
 
+The process runs the canonical file and receives the allowlisted `path` as its program name, so a
+multi-call binary such as BusyBox behaves as the applet the operator declared. A request cannot choose
+that name. Hermetic mode passes the canonical file to `unshare`, so it does not support multi-call
+shells.
+
 Secrets must use `@secret.NAME`; timeout ranges from 1 to 300,000 ms and output from 1 byte to
 64 MiB. `workingDirectory` in the Host runner is limited to relative subdirectories of a private
 0700 temporary directory; absolute paths, parent traversal, and symlinks are rejected. Mounts are

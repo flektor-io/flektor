@@ -28,16 +28,20 @@ if [[ -z "$image_reference" ]]; then
 fi
 printf 'Using %s\n' "$image_reference"
 
-docker run --rm --platform "$docker_platform" \
-  --volume "$repository_root:/workspace" \
-  --volume "$cache_root/registry:/usr/local/cargo/registry" \
-  --volume "$cache_root/git:/usr/local/cargo/git" \
-  --workdir /workspace \
-  --env TARGET="$target" \
-  --env CARGO_TARGET_DIR=/workspace/target \
-  --env "CARGO_BUILD_JOBS=$builder_cargo_jobs" \
+run_builder() {
+  local mode="$1"
+  shift
+  docker run --rm --platform "$docker_platform" "$@" \
+    --env SIDECAR_MODE="$mode" \
+    --volume "$repository_root:/workspace" \
+    --volume "$cache_root/registry:/usr/local/cargo/registry" \
+    --volume "$cache_root/git:/usr/local/cargo/git" \
+    --workdir /workspace \
+    --env TARGET="$target" \
+    --env CARGO_TARGET_DIR=/workspace/target \
+    --env "CARGO_BUILD_JOBS=$builder_cargo_jobs" \
   "$image_reference" sh -euc '
-    apk add --no-cache build-base cmake cyrus-sasl-dev krb5-dev linux-headers \
+    apk add --no-cache bash build-base cmake cyrus-sasl-dev krb5-dev linux-headers \
       openssl-dev perl pkgconf protobuf-dev python3 zlib-dev
     host="$(rustc -vV | sed -n "s/^host: //p")"
     if [ "$host" != "$TARGET" ]; then
@@ -45,5 +49,12 @@ docker run --rm --platform "$docker_platform" \
       exit 2
     fi
     protoc --version
-    python3 scripts/release/build_plugin_sidecars.py "$TARGET"
+    if [ "$SIDECAR_MODE" = --only-privileged-tests ]; then
+      . scripts/release/delegate_container_cgroups.sh
+    fi
+    python3 scripts/release/build_plugin_sidecars.py "$TARGET" "$SIDECAR_MODE"
   '
+}
+
+run_builder --only-privileged-tests --privileged --cgroupns=private
+run_builder --without-privileged-tests

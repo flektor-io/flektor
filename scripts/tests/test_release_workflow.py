@@ -699,6 +699,41 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertTrue(all("x86_64-unknown-linux-gnu" in command for command in sql_commands))
         self.assertEqual(len(sql_commands), 2)
 
+    def test_privileged_provider_tests_run_apart_from_the_release_binaries(self) -> None:
+        # Arrange
+        catalog = json.loads((REPOSITORY_ROOT / "plugins/manager/publication-catalog.json").read_text(encoding="utf-8"))
+        packages = PLUGIN_BUILD.packages_for_target(catalog, "x86_64-unknown-linux-musl")
+
+        # Act
+        privileged = PLUGIN_BUILD.privileged_test_commands(packages)
+        unprivileged = [
+            command for package in packages for command in PLUGIN_BUILD.unprivileged_commands(package)
+        ]
+
+        # Assert
+        self.assertEqual([command[command.index("--package") + 1] for command in privileged],
+                         ["flektor-connector-shell-provider"])
+        self.assertTrue(all(command[2] == "test" for command in privileged))
+        self.assertFalse([command for command in unprivileged if command in privileged])
+        self.assertEqual(
+            len(unprivileged) + len(privileged),
+            sum(len(PLUGIN_BUILD.cargo_commands(package)) for package in packages),
+        )
+
+    def test_only_the_cgroup_test_container_is_privileged(self) -> None:
+        for script in ("build_plugin_sidecars_docker.sh", "build_plugin_sidecars_alpine.sh"):
+            with self.subTest(script=script):
+                # Arrange
+                text = (REPOSITORY_ROOT / "scripts/release" / script).read_text(encoding="utf-8")
+
+                # Act
+                privileged = [line.strip() for line in text.splitlines() if "--privileged " in line]
+
+                # Assert
+                self.assertEqual(privileged, ["run_builder --only-privileged-tests --privileged --cgroupns=private"])
+                self.assertIn("run_builder --without-privileged-tests\n", text)
+                self.assertIn("delegate_container_cgroups.sh", text)
+
     def test_manual_linux_connector_builders_pin_gnu_and_musl_inputs(self) -> None:
         gnu_builder = (REPOSITORY_ROOT / "scripts/release/build_plugin_sidecars_docker.sh").read_text(
             encoding="utf-8"
@@ -715,6 +750,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn('manylinux_2_28_aarch64', gnu_builder)
         self.assertIn('default-toolchain 1.100.1', gnu_builder)
         self.assertIn('libprotoc 33.0', gnu_builder)
+        # The image's system python3 is 3.6; the sidecar builder needs a newer one.
+        self.assertIn('python3.12 scripts/release/build_plugin_sidecars.py', gnu_builder)
         self.assertIn('x86_64-unknown-linux-musl', musl_builder)
         self.assertIn('aarch64-unknown-linux-musl', musl_builder)
         self.assertIn('rust:1.100.1-alpine', musl_builder)

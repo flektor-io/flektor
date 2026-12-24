@@ -6,7 +6,7 @@ from pathlib import Path
 
 RELEASE = Path(__file__).resolve().parents[1] / "release"
 # One command with its continuation lines, up to the here-document it reads.
-DOCKER_RUN = re.compile(r"^docker run(?:.*\\\n)*.*<<'", re.MULTILINE)
+DOCKER_RUN = re.compile(r"^[ \t]*docker run(?:.*\\\n)*.*<<'", re.MULTILINE)
 
 
 class ReleaseDockerScriptTest(unittest.TestCase):

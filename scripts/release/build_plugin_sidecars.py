@@ -11,6 +11,9 @@ from typing import Any
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+CGROUP_TEST_PACKAGES = frozenset({"flektor-connector-shell-provider"})
+ONLY_PRIVILEGED_TESTS = "--only-privileged-tests"
+WITHOUT_PRIVILEGED_TESTS = "--without-privileged-tests"
 CATALOG_PATH = REPOSITORY_ROOT / "plugins/manager/publication-catalog.json"
 
 
@@ -77,13 +80,35 @@ def cargo_commands(package: dict[str, Any]) -> list[list[str]]:
     ]
 
 
-def build_target(target: str) -> int:
+def needs_delegated_cgroups(package: dict[str, Any]) -> bool:
+    return package["cargoPackage"] in CGROUP_TEST_PACKAGES
+
+
+def privileged_test_commands(packages: list[dict[str, Any]]) -> list[list[str]]:
+    return [cargo_commands(package)[0] for package in packages if needs_delegated_cgroups(package)]
+
+
+def unprivileged_commands(package: dict[str, Any]) -> list[list[str]]:
+    commands = cargo_commands(package)
+    return commands[1:] if needs_delegated_cgroups(package) else commands
+
+
+def run(command: list[str]) -> None:
+    print("$ " + " ".join(command), flush=True)
+    subprocess.run(command, cwd=REPOSITORY_ROOT, check=True)
+
+
+def build_target(target: str, mode: str | None = None) -> int:
     catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
     packages = packages_for_target(catalog, target)
+    if mode == ONLY_PRIVILEGED_TESTS:
+        commands = privileged_test_commands(packages)
+        for command in commands:
+            run(command)
+        return len(commands)
     for package in packages:
-        for command in cargo_commands(package):
-            print("$ " + " ".join(command), flush=True)
-            subprocess.run(command, cwd=REPOSITORY_ROOT, check=True)
+        for command in cargo_commands(package) if mode is None else unprivileged_commands(package):
+            run(command)
 
         binary = REPOSITORY_ROOT / "target" / target / "release" / (
             package["binaryName"] + package["suffix"]
@@ -110,15 +135,18 @@ def build_target(target: str) -> int:
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print("usage: build_plugin_sidecars.py TARGET", file=sys.stderr)
+    modes = (ONLY_PRIVILEGED_TESTS, WITHOUT_PRIVILEGED_TESTS)
+    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] not in modes):
+        print(f"usage: build_plugin_sidecars.py TARGET [{' | '.join(modes)}]", file=sys.stderr)
         return 2
+    mode = sys.argv[2] if len(sys.argv) == 3 else None
     try:
-        count = build_target(sys.argv[1])
+        count = build_target(sys.argv[1], mode)
     except (OSError, json.JSONDecodeError, KeyError, PluginBuildError, subprocess.CalledProcessError) as error:
         print(f"build_plugin_sidecars: {error}", file=sys.stderr)
         return 1
-    print(f"built and staged {count} plugin packages for {sys.argv[1]}")
+    done = "ran privileged tests of" if mode == ONLY_PRIVILEGED_TESTS else "built and staged"
+    print(f"{done} {count} plugin packages for {sys.argv[1]}")
     return 0
 
 
