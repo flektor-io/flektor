@@ -242,6 +242,8 @@ export function createCodeWorkerBoundaryAdapter(
       validateIdentifier(name, 'boundaryId');
       if (!isJsonValue(input))
         throw new TypeError('boundary input must be JSON');
+      const command = run(name);
+      if (command instanceof Promise) await command;
       const invocationId = createCodeBoundaryId(identity, name);
       const previous = known.get(name);
       if (previous !== undefined) {
@@ -255,8 +257,6 @@ export function createCodeWorkerBoundaryAdapter(
           );
         return decodeInlineJson(previous.result) as T;
       }
-      const command = run(name);
-      if (command instanceof Promise) await command;
       const value = await handler(input);
       if (!isJsonValue(value))
         throw new TypeError('boundary result must be JSON');
