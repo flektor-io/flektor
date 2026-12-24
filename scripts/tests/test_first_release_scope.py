@@ -36,8 +36,8 @@ class FirstReleaseScopeTests(unittest.TestCase):
         report = availability_inventory(checker.inventory, host, cargo_rows(ROOT))
         self.assertEqual(report, availability_inventory(checker.inventory, host, cargo_rows(ROOT)))
         artifacts = report["artifacts"]
-        self.assertEqual(sum(row["scope"] == "planned" for row in artifacts), 193)
-        self.assertEqual(sum(row["scope"] == "deferred" for row in artifacts), 6)
+        self.assertEqual(sum(row["scope"] == "planned" for row in artifacts), 199)
+        self.assertEqual(sum(row["scope"] == "deferred" for row in artifacts), 0)
         self.assertEqual(sum(row["scope"] == "excluded" for row in artifacts), 2)
         self.assertTrue(all(row["availability"] == "unknown" for row in artifacts))
         self.assertTrue(all(row["digest"] is None and row["evidence"] is None for row in artifacts))
@@ -58,12 +58,12 @@ class FirstReleaseScopeTests(unittest.TestCase):
         checker = ReleaseScopeChecker(ROOT)
         self.assertEqual(checker.check(), [])
         plan = checker.inventory
-        self.assertEqual(plan["productCount"], 193)
+        self.assertEqual(plan["productCount"], 199)
         self.assertEqual(plan["connectorSboms"], 87)
         self.assertEqual(plan["hostTargets"], plan["cliTargets"])
         self.assertEqual(len(plan["consumerChecks"]), 12)
         self.assertEqual(plan["consumerChecks"][0][0], "bun")
-        self.assertEqual(plan["cargo"], [])
+        self.assertEqual(len(plan["cargo"]), 6)
         self.assertEqual(len(runtime_manifests(ROOT)), 6)
         for flat in (False, True):
             with self.subTest(flat=flat), tempfile.TemporaryDirectory() as directory:
@@ -80,9 +80,9 @@ class FirstReleaseScopeTests(unittest.TestCase):
                 self.assertIn("missing", errors[0])
                 self.assertIn("unexpected", errors[1])
 
-    def test_public_readback_and_internal_owner_archives_are_distinct(self) -> None:
-        self.assertEqual(cargo_rows(ROOT, "v0.1.0"), [])
+    def test_public_readback_covers_every_staged_owner_archive(self) -> None:
         staged = cargo_rows(ROOT)
+        self.assertEqual(cargo_rows(ROOT, "v0.1.0"), staged)
         self.assertEqual(len(staged), 6)
         self.assertEqual(staged, cargo_rows(ROOT, "v0.2.0"))
         self.assertTrue(all(row.split("\t")[2] == "0.1.0" for row in staged))
@@ -164,7 +164,7 @@ class FirstReleaseScopeTests(unittest.TestCase):
         self.assertNotIn("aarch64-pc-windows-msvc", supported)
         self.assertNotIn("x86_64-apple-darwin", supported)
 
-    def test_first_release_registry_allowlist_contains_sdk_and_native_runtime_packages(self) -> None:
+    def test_first_release_registry_allowlist_contains_sdk_runtime_and_cargo_packages(self) -> None:
         checker = ReleaseScopeChecker(ROOT)
 
         self.assertEqual(
@@ -177,6 +177,12 @@ class FirstReleaseScopeTests(unittest.TestCase):
                 "@flektor-io/runtime-linux-x64-musl",
                 "@flektor-io/runtime-win32-x64-msvc",
                 "@flektor-io/sdk",
+                "flektor-contracts",
+                "flektor-core",
+                "flektor-host",
+                "flektor-plugin-sdk",
+                "flektor-runtime",
+                "flektor-sdk",
             ],
         )
 
@@ -252,7 +258,10 @@ class ReleaseReceiptTests(unittest.TestCase):
             ],
         )
 
-    def test_a_deferred_cargo_release_can_be_validated_but_not_published(self) -> None:
+    def test_a_deferred_product_can_be_validated_but_not_published(self) -> None:
+        for row in self.report["artifacts"]:
+            if row["kind"] == "cargo":
+                row["scope"] = "deferred"
         self.assertEqual(self.apply(self.claims("cargo", "validated")), [])
         errors = self.apply(self.claims("cargo", "published"))
         self.assertEqual(len(errors), 6)
@@ -319,7 +328,8 @@ class ReleaseReceiptTests(unittest.TestCase):
 
     def test_receipt_digests_match_the_candidate_archives(self) -> None:
         profile = self.inventory["artifactProfile"]
-        names = {archive_name(row, profile) for row in self.report["artifacts"] if row["scope"] == "planned"}
+        planned = [row for row in self.report["artifacts"] if row["scope"] == "planned" and row["kind"] != "cargo"]
+        names = {archive_name(row, profile) for row in planned}
         self.assertEqual(names, set().union(*expected_archives(self.inventory).values()))
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

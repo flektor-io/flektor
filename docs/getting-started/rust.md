@@ -1,7 +1,7 @@
 # Get started with Rust
 
-**Availability.** Cargo publication is deferred for 0.1.0. The steps below describe the
-registry path once published. For now use the [source setup](../development/contributor-path.md).
+**Availability.** Nothing is published yet. The 0.1.0 release includes the Cargo packages. The steps
+below describe the registry path once published. For now use the [source setup](../development/contributor-path.md).
 
 ## Requirements and installation
 

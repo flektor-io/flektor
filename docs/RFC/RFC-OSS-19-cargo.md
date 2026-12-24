@@ -69,6 +69,7 @@ Two projects outside the workspace used only the unpacked archives, in a contain
 
 The owner opens the Cargo channel in 0.1.0. `release_state.py reconcile-cargo` now covers a delayed index,
 an identical version, different bytes, and a yanked version (`test_release_state`, 17 passed against a local
-index). Nothing was published. These items still declare Cargo deferred and need their own change: the release
-scope of [OSS-17](RFC-OSS-17-scope.md), the availability page, the manual runbook, and `release.yml`. A run
-with Rust 1.95 is also pending.
+index). Nothing was published. The same day the six crates joined the first-release scope, which now has 199
+public items. The [manual runbook](../releasing/0.1.0-manual-runbook.md#publish-the-cargo-packages) has the
+upload steps. `release.yml` keeps no crate publisher: a first publication needs an owner token. A run with
+Rust 1.95 is pending.

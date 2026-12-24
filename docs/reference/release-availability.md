@@ -15,12 +15,12 @@ declared for the target.
 
 | Kind | Product | Version | Any target | `aarch64-apple-darwin` | `aarch64-pc-windows-msvc` | `aarch64-unknown-linux-gnu` | `aarch64-unknown-linux-musl` | `x86_64-apple-darwin` | `x86_64-pc-windows-msvc` | `x86_64-unknown-linux-gnu` | `x86_64-unknown-linux-musl` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| cargo | `flektor-contracts` | 0.1.0 | deferred | — | — | — | — | — | — | — | — |
-| cargo | `flektor-core` | 0.1.0 | deferred | — | — | — | — | — | — | — | — |
-| cargo | `flektor-host` | 0.1.0 | deferred | — | — | — | — | — | — | — | — |
-| cargo | `flektor-plugin-sdk` | 0.1.0 | deferred | — | — | — | — | — | — | — | — |
-| cargo | `flektor-runtime` | 0.1.0 | deferred | — | — | — | — | — | — | — | — |
-| cargo | `flektor-sdk` | 0.1.0 | deferred | — | — | — | — | — | — | — | — |
+| cargo | `flektor-contracts` | 0.1.0 | planned | — | — | — | — | — | — | — | — |
+| cargo | `flektor-core` | 0.1.0 | planned | — | — | — | — | — | — | — | — |
+| cargo | `flektor-host` | 0.1.0 | planned | — | — | — | — | — | — | — | — |
+| cargo | `flektor-plugin-sdk` | 0.1.0 | planned | — | — | — | — | — | — | — | — |
+| cargo | `flektor-runtime` | 0.1.0 | planned | — | — | — | — | — | — | — | — |
+| cargo | `flektor-sdk` | 0.1.0 | planned | — | — | — | — | — | — | — | — |
 | cli | `flektorctl` | 0.1.0 | — | planned | — | planned | planned | — | planned | planned | planned |
 | connector | `flektor-cache` | 0.1.0 | — | planned | — | planned | planned | — | planned | planned | planned |
 | connector | `flektor-data-plane` | 0.1.0 | — | planned | — | planned | planned | — | planned | planned | planned |

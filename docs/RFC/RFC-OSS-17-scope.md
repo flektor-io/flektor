@@ -49,3 +49,8 @@ The scope, version, changelog, workflow, and release state tests passed: 85 on W
 **Pending.** `changelog.py --check --tag v0.1.0` fails now because new commits are not in the candidate
 section. This is the expected failure for a stale changelog. Regenerate it from the final integration
 history, not before. No signed candidate exists, so `--staged` and `--flat` did not run on real files.
+
+### Owner decision, 2026-12-24
+
+The six Cargo packages are part of 0.1.0. The scope now has 199 public items. The 193 items and the Cargo
+deferral above describe the earlier decision.

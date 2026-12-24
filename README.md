@@ -208,7 +208,7 @@ the same kind of session.
 | --- | --- | --- |
 | TypeScript with Bun | [Run it with Bun](docs/getting-started/typescript.md#run-it-with-bun) | Primary route. Verified with packed files on Linux x64. The registry package is pending. |
 | Node.js with npm | [Run it with Node.js](docs/getting-started/typescript.md#run-it-with-nodejs) | Verified with packed files on Linux x64. The registry package is pending. |
-| Rust | [Rust guide](docs/getting-started/rust.md) | The first release defers crates.io. Use the [SDK source](sdk/rust/). |
+| Rust | [Rust guide](docs/getting-started/rust.md) | Not published yet. Until 0.1.0 is on crates.io, use the [SDK source](sdk/rust/). |
 
 To work from this checkout, follow the [local setup guide](docs/development/contributor-path.md). The
 smallest program registers the [quickstart workflow](examples/quickstart/workflow.yaml), runs order 42, and

@@ -176,6 +176,12 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(
             first_release_products,
             {
+                "flektor-sdk",
+                "flektor-plugin-sdk",
+                "flektor-contracts",
+                "flektor-core",
+                "flektor-runtime",
+                "flektor-host",
                 "@flektor-io/sdk",
                 "@flektor-io/runtime-darwin-arm64",
                 "@flektor-io/runtime-linux-arm64-gnu",
@@ -186,7 +192,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
             },
         )
 
-    def test_first_publication_stages_rust_but_defers_crates_io_publication(self) -> None:
+    def test_first_publication_stages_rust_and_leaves_the_crate_upload_to_the_owner(self) -> None:
         # Arrange
         workflow = yaml.safe_load(
             (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
@@ -961,12 +967,11 @@ class ReleaseWorkflowTests(unittest.TestCase):
             if job.get("permissions", {}).get("contents") == "write":
                 self.assertEqual(job.get("environment"), "release-publication", job_name)
 
-    def test_manual_first_release_runbook_publishes_only_the_declared_npm_packages(self) -> None:
+    def test_manual_first_release_runbook_publishes_the_declared_packages(self) -> None:
         runbook = (REPOSITORY_ROOT / "docs/releasing/0.1.0-manual-runbook.md").read_text(
             encoding="utf-8"
         )
-        self.assertNotIn("publish_crate_artifact.py", runbook)
-        self.assertIn("Cargo publication is deferred", runbook)
+        self.assertIn("publish_crate_artifact.py", runbook)
         self.assertIn("@flektor-io/runtime-darwin-arm64", runbook)
         self.assertIn("@flektor-io/runtime-linux-x64-gnu", runbook)
         self.assertIn("@flektor-io/runtime-win32-x64-msvc", runbook)

@@ -8,7 +8,8 @@ their separate signed target catalog.
 
 Use the [0.1.0 manual release runbook](0.1.0-manual-runbook.md) as the single procedure for the
 first release. It builds and publishes the six supported npm runtime targets and the connector
-catalog without GitHub Actions. Cargo publication is deferred. [Release modes and stages](release-stages.md)
+catalog without GitHub Actions. The owner publishes the six Cargo packages from their
+staged archives. [Release modes and stages](release-stages.md)
 explains the stages and how to resume an interrupted publication. The detailed
 [connector signing procedure](manual-plugin-publication.md) is an appendix to that runbook; the
 workflow-based guides below are for a later release when GitHub Actions is available.
@@ -23,11 +24,11 @@ The same six targets apply to CLI, Host and npm runtimes. Intel macOS and Window
 remain outside local support. Each target needs an independent Bun consumer check first
 and a separate Node.js check. A mixed build counts for neither standalone installation.
 
-The 193 public items comprise seven npm packages, six CLI and six Host archives, 87
+The 199 public items comprise six Cargo packages, seven npm packages, six CLI and six Host archives, 87
 connector packages and 87 connector SBOMs. Inventory signatures, registry metadata
-and internal Rust packaging evidence are separate. Cargo source checks, size limits
-and internal SBOMs still apply while public crate downloads are deferred. Reopening
-Cargo requires a reviewed complete set of owners and public read-back evidence.
+are separate. Cargo source checks, size limits and
+internal SBOMs apply to the six crates. Cargo needs the complete reviewed set of owners and public
+read-back evidence.
 
 <!-- BEGIN FIRST RELEASE SCOPE -->
 ```json
@@ -39,7 +40,13 @@ Cargo requires a reviewed complete set of owners and public read-back evidence.
     "@flektor-io/runtime-linux-x64-gnu",
     "@flektor-io/runtime-linux-x64-musl",
     "@flektor-io/runtime-win32-x64-msvc",
-    "@flektor-io/sdk"
+    "@flektor-io/sdk",
+    "flektor-contracts",
+    "flektor-core",
+    "flektor-host",
+    "flektor-plugin-sdk",
+    "flektor-runtime",
+    "flektor-sdk"
   ],
   "runtimeTargets": [
     "aarch64-apple-darwin",
@@ -108,7 +115,7 @@ A receipt records what was observed for a release. Add one JSON file per release
 
 The states are `built`, `validated`, `published`, and `withdrawn`; the latest one wins. The check
 rejects a receipt when the artifact is outside the scope, its version differs from the source, its
-digest changes, a deferred Cargo package is reported as published, a publication has no consumer
+digest changes, a deferred product is reported as published, a publication has no consumer
 check, or the TypeScript SDK is published before one of its runtime packages. Publish the runtime
 packages first. Add `--artifacts <directory>` to compare the digests with the candidate archives.
 
@@ -179,8 +186,8 @@ new patch version; retirement does not erase artifacts already present in a regi
 5. Publish in the order in the runbook: make the validated runtime release assets public, publish
    the exact runtime npm packages declared for that release, then publish `@flektor-io/sdk`. The host-free Kernel API ships
    from the SDK's `/kernel` subpath; its separate
-   workspace implementation package remains private and is not a release subject. Cargo publication
-   remains deferred. Verify the npm checksum and the final signed inventory. If any immutable subject
+   workspace implementation package remains private and is not a release subject. Publish the Cargo
+   packages in the order in the runbook. Verify the npm checksum and the final signed inventory. If any immutable subject
    differs, stop and use another patch version.
 
 For a package that was not yet published, do not yank or deprecate it; resume only when the
