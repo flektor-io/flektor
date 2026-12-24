@@ -33,6 +33,24 @@ class ContractWorkflowPathTests(unittest.TestCase):
         missing = [path for path in paths if not any(ROOT.glob(path))]
         self.assertEqual(missing, [])
 
+    def test_conformance_lanes_reuse_the_native_host_from_the_build_step(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (ROOT / ".github/workflows/contracts.yml").read_text(encoding="utf-8")
+        )
+        steps = [step for job in workflow["jobs"].values() for step in job["steps"]]
+
+        # Act
+        names = [step.get("name") for step in steps]
+        lanes = names.index("Run conformance matrix")
+
+        # Assert
+        self.assertLess(names.index("Build the TypeScript packages that the lanes import"), lanes)
+        self.assertEqual(
+            steps[lanes]["env"]["FLEKTOR_SKIP_NATIVE_BUILD"],
+            "${{ matrix.group == 'typescript' && '1' || '0' }}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
