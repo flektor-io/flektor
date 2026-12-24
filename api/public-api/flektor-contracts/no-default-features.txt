@@ -11232,6 +11232,8 @@ pub flektor_contracts::domain::state::StreamRunState::windows_committed: u64
 pub flektor_contracts::domain::state::StreamRunState::windows_failed: u64
 pub flektor_contracts::domain::state::StreamRunState::windows_read: u64
 pub flektor_contracts::domain::state::StreamRunState::windows_retried: u64
+impl flektor_contracts::domain::state::StreamRunState
+pub fn flektor_contracts::domain::state::StreamRunState::accepts_jobs_of(&self, &str) -> bool
 impl core::clone::Clone for flektor_contracts::domain::state::StreamRunState
 pub fn flektor_contracts::domain::state::StreamRunState::clone(&self) -> flektor_contracts::domain::state::StreamRunState
 impl core::cmp::PartialEq for flektor_contracts::domain::state::StreamRunState

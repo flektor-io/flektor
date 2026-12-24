@@ -306,6 +306,7 @@ impl Engine {
         let Some(claimed) = self.claim(context, &job).await? else {
             return Ok(());
         };
+        let context = &claimed_stream_context(context, &job, &claimed);
         let Some(run) = claimed.control.stream_runs.get(&control_id).cloned() else {
             return self.release_job_claim(context, &job).await;
         };
@@ -345,6 +346,7 @@ impl Engine {
         let Some(claimed) = self.claim(context, &job).await? else {
             return Ok(());
         };
+        let context = &claimed_stream_context(context, &job, &claimed);
         let Some(run) = claimed.control.stream_runs.get(&control_id).cloned() else {
             return self.release_job_claim(context, &job).await;
         };
@@ -467,7 +469,10 @@ impl Engine {
 
         let mut coordinator_view = claimed.clone();
         let mut coordinator_run = run.clone();
-        if configuration.destination.provider == ARTIFACT_STREAM_PROVIDER_ID {
+        let committed = contiguous_acknowledgements(run)?;
+        if configuration.destination.provider == ARTIFACT_STREAM_PROVIDER_ID
+            && !manifest_covers_acknowledgements(run, &committed)
+        {
             let latest = self
                 .persist_stream_manifest_entries(
                     context,
@@ -475,7 +480,7 @@ impl Engine {
                     claimed,
                     run,
                     &configuration,
-                    &contiguous_acknowledgements(run)?,
+                    &committed,
                 )
                 .await?;
             let Some(latest) = latest else {
@@ -551,6 +556,11 @@ impl Engine {
             .dispatch_pending_stream_windows(context, job, run, &effective)
             .await?
         {
+            return Ok(());
+        }
+
+        // The remaining windows wake the coordinator when they commit, fail, or retry.
+        if run.source_eof {
             return Ok(());
         }
 
@@ -1408,10 +1418,7 @@ impl Engine {
         let generation = stream_run.poll_generation;
         let node = parent_node(&saved.snapshot, stream_run);
         let schedule_context = stream_context(context, job, &saved.snapshot, now);
-        let invocation_id = format!(
-            "{}:stream-poll:{}:{}",
-            stream_run.parent_invocation_id, stream_run.control_id, generation
-        );
+        let invocation_id = stream_invocation_id(stream_run, &format!("poll:{generation}"));
         scheduler
             .schedule(
                 &schedule_context,
@@ -2104,9 +2111,9 @@ impl Engine {
                 None,
                 ScheduleRequest {
                     execution: job.execution.clone(),
-                    invocation_id: format!(
-                        "{}:stream-retry:{}:{}",
-                        stream_run.parent_invocation_id, delivery_id, attempt
+                    invocation_id: stream_invocation_id(
+                        stream_run,
+                        &format!("retry:{delivery_id}:{attempt}"),
                     ),
                     node_id: stream_run.parent_node.clone(),
                     node: parent_node(&saved.snapshot, stream_run),
@@ -2144,12 +2151,12 @@ impl Engine {
                 None,
                 ScheduleRequest {
                     execution: job.execution.clone(),
-                    invocation_id: format!(
-                        "{}:stream-window-wake:{}:{}:{}",
-                        run.parent_invocation_id,
-                        delivery_id,
-                        attempt,
-                        now.timestamp_millis()
+                    invocation_id: stream_invocation_id(
+                        run,
+                        &format!(
+                            "window-wake:{delivery_id}:{attempt}:{}",
+                            now.timestamp_millis()
+                        ),
                     ),
                     node_id: run.parent_node.clone(),
                     node: parent_node(claimed, run),
@@ -2650,6 +2657,15 @@ fn stream_context(
     context.with_execution(&job.execution, &job.invocation_id, &metadata)
 }
 
+/// Scopes a claimed stream job so that its commits carry the fencing token of the claim.
+///
+/// The time stays open: provider calls can be long, and each commit must read the clock again.
+fn claimed_stream_context(context: &NodeContext, job: &Job, view: &ExecutionView) -> NodeContext {
+    let mut metadata = view.metadata.clone();
+    metadata.now = None;
+    context.with_execution(&job.execution, &job.invocation_id, &metadata)
+}
+
 fn stream_window_metadata(window: &StreamWindow) -> Value {
     json!({
         "deliveryId": window.delivery_id,
@@ -2685,6 +2701,20 @@ fn stable_stream_key(control_id: &str, purpose: &str, identity: &str) -> String 
     hasher.update([0]);
     hasher.update(identity.as_bytes());
     format!("stream-v1:{}", hex::encode(hasher.finalize()))
+}
+
+fn stream_invocation_id(run: &StreamRunState, identity: &str) -> String {
+    stable_invocation_id(&run.control_id, &run.parent_invocation_id, identity)
+}
+
+/// Identifies one stream job. Control, invocation, and delivery ids are caller sized, so only their
+/// digest fits the invocation id limit in every case.
+fn stable_invocation_id(control_id: &str, parent_invocation_id: &str, identity: &str) -> String {
+    stable_stream_key(
+        control_id,
+        "job",
+        &format!("{parent_invocation_id}:{identity}"),
+    )
 }
 
 fn parent_node(view: &ExecutionView, run: &StreamRunState) -> NodeDefinition {
@@ -2991,7 +3021,7 @@ fn stream_job(
     kind: JobKind,
     now: DateTime<Utc>,
 ) -> Result<Job, CoreError> {
-    let invocation_id = format!("{parent_invocation_id}:stream:{control_id}:{suffix}");
+    let invocation_id = stable_invocation_id(control_id, parent_invocation_id, suffix);
     Ok(Job {
         schema_version: NORMALIZED_SCHEMA_VERSION,
         execution: view.execution.clone(),
@@ -3015,3 +3045,7 @@ fn stream_job(
 #[cfg(test)]
 #[path = "stream_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "stream_run_tests.rs"]
+mod run_tests;

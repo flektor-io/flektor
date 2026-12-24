@@ -210,6 +210,13 @@ struct RecordingEventSink(Arc<Mutex<Vec<RuntimeEvent>>>);
 #[cfg(feature = "metrics")]
 struct RecordingLogSink(Arc<Mutex<Vec<LogRecord>>>);
 
+/// Evictions of the process-wide caches depend on what other tests cached before.
+#[cfg(feature = "metrics")]
+const SHARED_CACHE_EVICTIONS: [&str; 2] = [
+    "flektor_validation_cache_evictions_total",
+    "flektor_workflow_compiler_evictions_total",
+];
+
 #[cfg(feature = "metrics")]
 #[derive(Default)]
 struct SnapshotRecorder(Mutex<Vec<Value>>);
@@ -240,6 +247,11 @@ impl SnapshotRecorder {
         let mut metrics = self
             .emissions()
             .iter()
+            .filter(|metric| {
+                !metric["name"]
+                    .as_str()
+                    .is_some_and(|name| SHARED_CACHE_EVICTIONS.contains(&name))
+            })
             .map(|metric| {
                 json!({
                     "kind": metric["kind"],

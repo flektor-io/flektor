@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::context::{DefinitionHash, ExecutionRef};
 use flektor_contracts::domain::error::{CoreError, StorageFailureKind};
-use flektor_contracts::domain::state::{ExecutionView, Incident};
+use flektor_contracts::domain::state::{ExecutionView, Incident, StreamRunState};
 use flektor_contracts::domain::workflow::{
     NodeStatus, RegistryState, WorkflowDocument, WorkflowStatus,
 };
@@ -96,6 +96,7 @@ pub struct PostgresStorage {
 struct ClaimFacts {
     node: Option<ClaimedNodeFacts>,
     pending: Option<BTreeMap<String, String>>,
+    streams: Option<BTreeMap<String, StreamRunState>>,
 }
 
 #[derive(Deserialize)]
@@ -428,9 +429,10 @@ impl PostgresStorage {
             "SELECT (
                  SELECT jsonb_build_object(
                      'node', facts.nodes -> $3,
-                     'pending', facts.pending_invocations)
+                     'pending', facts.pending_invocations,
+                     'streams', facts.control -> 'streamRuns')
                  FROM jsonb_to_record(executions.view_json)
-                     AS facts(nodes JSONB, pending_invocations JSONB)) AS facts
+                     AS facts(nodes JSONB, pending_invocations JSONB, control JSONB)) AS facts
              FROM flektor_executions AS executions
              WHERE executions.execution_id = $1 AND executions.run_id = $2
              FOR UPDATE",
@@ -451,6 +453,11 @@ impl PostgresStorage {
                 pending
                     .values()
                     .any(|invocation_id| invocation_id == &request.invocation_id)
+            })
+            || facts.streams.is_some_and(|streams| {
+                streams
+                    .values()
+                    .any(|run| run.accepts_jobs_of(&request.node))
             }))
     }
 

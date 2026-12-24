@@ -42,7 +42,12 @@ impl ExecutionClaimsAndGatesStore for VolatileExecutionStore {
                             .pending_invocations
                             .values()
                             .any(|invocation_id| invocation_id == &request.invocation_id)
-                            || control_step;
+                            || control_step
+                            || view
+                                .control
+                                .stream_runs
+                                .values()
+                                .any(|run| run.accepts_jobs_of(&request.node));
                         if !eligible {
                             return Ok(None);
                         }

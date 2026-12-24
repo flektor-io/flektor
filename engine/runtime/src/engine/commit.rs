@@ -451,8 +451,8 @@ impl Engine {
         {
             return Err(CoreError::Store {
                 reason: format!(
-                    "commit {} sobre {} sin claim: una escritura que no es de ciclo de \
-                 vida necesita invocation_id y token de fencing",
+                    "commit {} on {} without a claim: a write outside the lifecycle needs an \
+                     invocation id and a fencing token",
                     mutation.write.label(),
                     execution.canonical()
                 ),

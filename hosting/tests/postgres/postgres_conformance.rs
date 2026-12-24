@@ -21,7 +21,7 @@ use flektor_contracts::domain::{
     node::NodeDefinition,
     state::{
         ExecutionView, FeatureDecisionSnapshot, FencingToken, Job, JobKind, JobNodeRef,
-        NORMALIZED_SCHEMA_VERSION,
+        NORMALIZED_SCHEMA_VERSION, StreamRunPhase, StreamRunState,
     },
     utils::{Version, VersionRange},
     workflow::{
@@ -1842,6 +1842,54 @@ async fn stale_node_claim_without_membership_cannot_commit(store: &PostgresStora
     assert!(current_commit.is_ok());
 }
 
+async fn a_waiting_stream_parent_can_be_claimed_only_while_its_run_is_live(
+    store: &PostgresStorage,
+) {
+    // Arrange
+    let scope = ProductScope::new("stream-claim-org", "postgres", "integration").expect("scope");
+    let phases = [
+        ("active", StreamRunPhase::Active),
+        ("completed", StreamRunPhase::Completed),
+    ];
+    let mut claimed = Vec::new();
+
+    // Act
+    for (name, phase) in phases {
+        let execution =
+            ExecutionRef::new(format!("stream-claim-{name}"), "run-0").expect("execution");
+        let context = execution_node_context(&scope, &execution);
+        let mut view = execution_view(&execution, scope.clone());
+        view.control.stream_runs.insert(
+            "stream-control".into(),
+            StreamRunState {
+                control_id: "stream-control".into(),
+                parent_node: "stream".into(),
+                phase,
+                ..StreamRunState::default()
+            },
+        );
+        store
+            .start(&context, StartRequest::new(view, Vec::new()))
+            .await
+            .expect("start stream execution");
+        let request = NodeClaimRequest {
+            node: "stream".into(),
+            invocation_id: "stream-window-job".into(),
+            engine_instance_id: None,
+            engine_epoch: None,
+            ..claim_request(&execution, "stream-host")
+        };
+        let claim = store
+            .claim(&context, request)
+            .await
+            .expect("claim stream job");
+        claimed.push(claim.is_some());
+    }
+
+    // Assert
+    assert_eq!(claimed, [true, false]);
+}
+
 async fn run_postgres_conformance() {
     let docker_available = ProcessCommand::new("docker")
         .arg("info")
@@ -1908,6 +1956,7 @@ async fn run_postgres_conformance() {
     commit_requires_a_current_membership_epoch(&store).await;
     lock_with_a_stale_fence_token_cannot_commit(&store).await;
     stale_node_claim_without_membership_cannot_commit(&store).await;
+    a_waiting_stream_parent_can_be_claimed_only_while_its_run_is_live(&store).await;
     let execution = ExecutionRef::new("postgres-execution", "run-0").expect("execution");
     let mut view = execution_view(&execution, scope.clone());
     let execution_context = execution_node_context(&scope, &execution);
