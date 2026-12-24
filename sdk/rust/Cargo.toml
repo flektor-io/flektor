@@ -96,6 +96,10 @@ uuid = { version = "1", features = ["v4", "js"] }
 [dev-dependencies]
 async-trait.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+sysinfo.workspace = true
+
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 proptest.workspace = true
 reqwest.workspace = true
