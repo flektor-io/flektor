@@ -30,6 +30,8 @@ impl Workspace {
     fn new() -> Self {
         let root = env::temp_dir().join(format!("flektor-sec01-{}", Uuid::new_v4()));
         fs::create_dir(&root).expect("create security test root");
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o755))
+            .expect("make the security test root private for each umask");
         Self { root }
     }
 }
