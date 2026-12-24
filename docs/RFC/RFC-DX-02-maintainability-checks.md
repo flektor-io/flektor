@@ -114,10 +114,10 @@ listed. The review found four defects, now fixed:
   `hosting/code-contracts/**`.
 - The dependency measurement needed `/usr/bin/time`, which is not always installed.
 
-Two modules check things that were removed, and their deletion is proposed to the owner:
+By decision of the repository owner (2026-12-24), tests of removed things were deleted: the modules
 `test_capability_contracts` (no connector has the status `capability-forwarding`) and
-`test_connector_limits_policy` (the policy table left the connector guide). Two tests in
-`test_data_handling_doc` are skipped for the same reason, because `docs/package-names.md` was removed.
+`test_connector_limits_policy` (the policy table left the connector guide), and two tests of
+`docs/package-names.md`. Every script test module now runs in a suite.
 The TypeScript `HostOptions` type has no `audit` section, unlike Rust; the test records that gap.
 
 The complete `./scripts/check.sh scripts` run on Linux executed 972 tests: 13 failed and 3 were skipped.

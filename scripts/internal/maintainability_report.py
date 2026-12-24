@@ -96,9 +96,12 @@ class MaintainabilityReport:
     def _declares_type(self, name: str) -> bool:
         """Whether this repository declares the type and can therefore give it a method."""
         if name not in self._declared:
-            pattern = rf"\b(struct|enum) {name}\b"
+            # `\b` depends on the regular expression library of the platform; --word-regexp does not.
             result = subprocess.run(
-                ["git", "-C", str(self.repository), "grep", "--quiet", "--untracked", "-E", pattern, "--", "*.rs"],
+                [
+                    "git", "-C", str(self.repository), "grep", "--quiet", "--untracked",
+                    "--word-regexp", "-E", f"(struct|enum) {name}", "--", "*.rs",
+                ],
                 check=False,
             )
             self._declared[name] = result.returncode == 0

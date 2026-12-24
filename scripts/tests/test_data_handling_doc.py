@@ -5,7 +5,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 GUIDE_PATH = ROOT / "docs" / "operations" / "data-handling.md"
-PACKAGE_NAMES_PATH = ROOT / "docs" / "package-names.md"
 SYMBOL_REFERENCE = re.compile(
     r"`((?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+\.rs)::([A-Za-z_][A-Za-z0-9_]*)`"
 )
@@ -111,48 +110,6 @@ class TestDataHandlingDocumentation(unittest.TestCase):
 
         # Assert
         self.assertEqual(missing_by_profile, [[], []])
-
-    @unittest.skip("docs/package-names.md was removed; the removal of this test is proposed")
-    def test_package_names_doc_has_an_entry_per_registry_with_date_and_command(self):
-        # Arrange
-        package_names = PACKAGE_NAMES_PATH.read_text(encoding="utf-8")
-        required_entries = [
-            "npm",
-            "PyPI",
-            "crates.io",
-            "Maven Central",
-            "Go module proxy",
-            "2026-10-05 (UTC)",
-            "npm view @flektor-io/sdk --json",
-            "python3 -m pip index versions flektor-sdk",
-            "cargo search flektor-sdk --limit 1",
-            "search.maven.org/solrsearch/select",
-            "proxy.golang.org/github.com/flektor-io/sdk-go/@v/list",
-        ]
-
-        # Act
-        missing_entries = [entry for entry in required_entries if entry not in package_names]
-
-        # Assert
-        self.assertEqual(missing_entries, [])
-
-    @unittest.skip("docs/package-names.md was removed; the removal of this test is proposed")
-    def test_project_repository_access_is_recorded_without_trademark_claims(self):
-        # Arrange
-        package_names = PACKAGE_NAMES_PATH.read_text(encoding="utf-8")
-        required_entries = [
-            "Project repository",
-            "flektor-io/flektor",
-            "git push origin dev",
-            "confirm permission to publish npm or Go packages",
-            "does not assess trademark rights",
-        ]
-
-        # Act
-        missing_entries = [entry for entry in required_entries if entry not in package_names]
-
-        # Assert
-        self.assertEqual(missing_entries, [])
 
     def test_data_handling_guide_is_linked_from_required_documents(self):
         # Arrange
