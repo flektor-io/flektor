@@ -39,12 +39,12 @@
       "reason": "Reviewed 2026-12-16; next review after 2027-06-11; keep stream credits, acknowledgements, and window transitions in one state-machine owner."
     },
     "engine/runtime/src/engine/wiring.rs": {
-      "lines": 3592,
-      "reason": "Reviewed 2026-12-23; next review after 2027-06-11; keep runtime composition, lifecycle setup, pin planning, and payload materialization together while setup invariants cross engine components."
+      "lines": 3620,
+      "reason": "Reviewed 2026-12-24; next review after 2027-06-11; keep runtime composition, lifecycle setup, pin planning, and payload materialization together while setup invariants cross engine components."
     },
     "hosting/src/plugin_host/supervisor.rs": {
-      "lines": 2742,
-      "reason": "Reviewed 2026-12-23; next review after 2027-06-11; keep plugin admission, lifecycle transitions, endpoint setup, restart policy, and shutdown together in the supervisor state machine; filesystem and authorization details already live in submodules."
+      "lines": 2760,
+      "reason": "Reviewed 2026-12-24; next review after 2027-06-11; keep plugin admission, lifecycle transitions, endpoint setup, restart policy, and shutdown together in the supervisor state machine; filesystem and authorization details already live in submodules."
     },
     "hosting/src/transport_impl/engine_service/control.rs": {
       "lines": 3236,
