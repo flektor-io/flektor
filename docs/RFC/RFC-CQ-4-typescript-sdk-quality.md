@@ -348,13 +348,20 @@ At `3e4e73428` with the pinned Bun 1.5.0 and a native Host packaged on the same 
 with `--concurrency=1`: 532 tests passed and 13 were skipped. Twelve of those need PostgreSQL or a service
 fixture, and passed in the separate run that [OSS-04](RFC-OSS-04-bun-node.md) records.
 
-Three limits remain:
+A second pass on 2026-12-24 corrected the defects that this run found:
 
-- With the default concurrency, `turbo run test` can fail in `plugin-host` or `nestjs`. The SDK build
-  cleans and rebuilds `plugin-api/dist` while those tests import it. The cause is not specific to macOS.
-- `lint` and `format:check` report the generated `runtime/manifest.json` of a local native package,
-  which Git ignores.
-- `check:dependency-ranges`, which has its own scheduled workflow, failed. Its temporary workspace does not
-  resolve `@flektor-io/core`. The cause is not known.
+- **Races between parallel tasks.** The `build` scripts of the SDK and the kernel also rebuilt sibling
+  packages, which cleaned their `dist` while other tests imported it. The bundles are byte for byte the
+  same without those builds, so they were removed. Each package now builds before its own tests, because
+  the tests of `authoring` rebuild the SDK. Two runs with the default concurrency, without a cache or any
+  `dist`, passed all 26 tasks.
+- **`check:dependency-ranges`.** Without a lockfile, Bun 1.5 installs each workspace package in
+  isolation, so the SDK could not resolve its siblings. The check now uses the hoisted layout of the
+  committed lockfile, copies the metadata to its real path, builds the packages, and uses the native
+  Host. The minimum and the maximum ranges each pass 180 tests. Its workflow has the same steps but has not
+  run.
+- **Release validation.** `release.yml` tested the SDK before it built the packages that the tests import.
+  It now builds them. That step has not run.
+- **`lint` and `format:check`.** They no longer read the generated manifest of a local native package.
 
 Not covered: other native targets.

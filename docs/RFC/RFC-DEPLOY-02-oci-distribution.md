@@ -122,14 +122,16 @@ a local Debian 12 development image, and PostgreSQL was version 17.
 | `smoke-durable.sh`: migration, verified caller, `SIGTERM`, restart of PostgreSQL and the server | Passed |
 | Kill one of two servers during an 8 s delay | The other server finished the same execution 8 s after the kill |
 
-The volatile Compose file was not run on arm64. The image size is not comparable, because the base has
-the development tools.
+On 2026-12-24 the image was rebuilt from `f72a19ad1` with the plugin error fix. Both smoke scripts passed
+again. The volatile Compose file also passed: a client that shares the network namespace ran one order
+with the token file, and both containers exited with status 0. The token did not appear in the logs.
 
-The release profile needs more memory than the 8 GB of this Docker installation: the compiler used 6.7 GB for
-`flektor-host` alone and was killed. These binaries used `CARGO_PROFILE_RELEASE_LTO=off` and
-`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`, which left at least 2.8 GB free.
+The image size is not comparable, because the base has the development tools.
 
-The arm64 build also reports that `X32_SYSCALL_BIT` in `plugins/api/src/sandbox_linux.rs` is never used.
+The release profile needs more memory than the 8 GB of this Docker installation. The compiler was killed in
+`flektor-host` in three attempts, the last one with one job and nothing else running. These binaries used
+`CARGO_PROFILE_RELEASE_LTO=off` and `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`, which left at least 2.5 GB
+free. Use a builder with 16 GB for a release build.
 
 ### Pending
 

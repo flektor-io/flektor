@@ -73,13 +73,15 @@ with Node.js. These checks ran with Bun:
 - **Service profile.** All 11 tests passed, with a Redis server that uses TLS.
 
 A plugin that `flektorctl plugin init` creates also builds, starts in its own process, passes its two
-fixtures, and packages on macOS. It cannot be installed there: macOS and Windows accept only signed native
-packages. The command reports this refusal as `<redacted>`, without the reason.
+fixtures, and packages on macOS. macOS and Windows accept only signed native packages, and `flektorctl
+plugin install` now gives that reason for an unsigned one. With an index signed by a disposable key, the
+same package was installed after interactive consent, listed, started, and returned its input. A
+wrong key and a session without a terminal were refused.
 
 ### Not covered
 
 - Windows, Linux arm64, and Linux with musl.
-- Native plugin startup from the SDK, which needs signed packages.
+- Native plugin startup from the SDK, which needs packages signed with a first-party key.
 - A remote connection under Bun alone. The remote client
   was checked with Node.js in [SDK-13](RFC-SDK-13-consumer-profiles.md).
 - The changed CI step has not run. Its result is pending.
