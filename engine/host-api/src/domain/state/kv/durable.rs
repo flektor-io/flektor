@@ -510,6 +510,27 @@ pub struct StateMutation {
 }
 
 impl StateMutation {
+    /// Turns a revision conflict of this mutation into a state conflict.
+    ///
+    /// A store that applies the mutation inside a transition commit returns this error, because the
+    /// engine repeats a commit after an execution conflict and the state revision stays the same.
+    #[must_use]
+    pub fn commit_error(&self, error: CoreError) -> CoreError {
+        let CoreError::ExecutionConflict = error else {
+            return error;
+        };
+        let key = self
+            .operations
+            .iter()
+            .find_map(StateOperation::key)
+            .map_or_else(String::new, |key| key.name.clone());
+        CoreError::StateConflict {
+            key,
+            expected: None,
+            actual: None,
+        }
+    }
+
     /// Validates the mutation, writable namespaces, and entity fencing requirements.
     pub fn validate(&self) -> Result<(), CoreError> {
         self.scope.validate()?;

@@ -237,6 +237,7 @@ impl HostBuilder {
         store: Arc<VolatileExecutionStore>,
     ) -> Self {
         let state_store = VolatileStateStore::new();
+        store.attach_state_store(Arc::clone(&state_store));
         let clock = Arc::new(SystemClock);
         let broker = DurableEventBroker::new(
             store.clone(),

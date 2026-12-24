@@ -11126,12 +11126,13 @@ pub flektor_contracts::domain::state::StateMutation::fencing_token: core::option
 pub flektor_contracts::domain::state::StateMutation::operations: alloc::vec::Vec<flektor_contracts::domain::state::StateOperation>
 pub flektor_contracts::domain::state::StateMutation::scope: flektor_contracts::domain::state::StateScope
 impl flektor_contracts::domain::state::StateMutation
+pub fn flektor_contracts::domain::state::StateMutation::commit_error(&self, flektor_contracts::ports::CoreError) -> flektor_contracts::ports::CoreError
+pub fn flektor_contracts::domain::state::StateMutation::validate(&self) -> core::result::Result<(), flektor_contracts::ports::CoreError>
+impl flektor_contracts::domain::state::StateMutation
 pub fn flektor_contracts::domain::state::StateMutation::mutation_keys(&flektor_contracts::domain::state::StateMutation) -> alloc::collections::btree::set::BTreeSet<flektor_contracts::domain::state::StateKey>
 pub fn flektor_contracts::domain::state::StateMutation::operation_expected_revision(&flektor_contracts::domain::state::StateOperation) -> core::option::Option<i64>
 pub fn flektor_contracts::domain::state::StateMutation::validate_mutation_limits(&flektor_contracts::domain::state::StateMutation, &flektor_contracts::domain::workflow::LimitSet) -> core::result::Result<(), flektor_contracts::ports::CoreError>
 pub fn flektor_contracts::domain::state::StateMutation::validate_scoped_mutation_limits(&flektor_contracts::domain::state::StateMutation, &flektor_contracts::domain::workflow::LimitSet) -> core::result::Result<(), flektor_contracts::ports::CoreError>
-impl flektor_contracts::domain::state::StateMutation
-pub fn flektor_contracts::domain::state::StateMutation::validate(&self) -> core::result::Result<(), flektor_contracts::ports::CoreError>
 impl core::clone::Clone for flektor_contracts::domain::state::StateMutation
 pub fn flektor_contracts::domain::state::StateMutation::clone(&self) -> flektor_contracts::domain::state::StateMutation
 impl core::cmp::PartialEq for flektor_contracts::domain::state::StateMutation

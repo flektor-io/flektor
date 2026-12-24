@@ -531,14 +531,16 @@ impl ExecutionJournalStore for VolatileExecutionStore {
             } else {
                 None
             };
-            if let Some(mutation) = delta.state_mutation.clone()
+            if let Some(mutation) = delta.state_mutation.as_ref()
                 && let Some(state_store) = self
                     .state_store
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .as_ref()
             {
-                state_store.apply_mutation(mutation)?;
+                state_store
+                    .apply_mutation(mutation.clone())
+                    .map_err(|error| mutation.commit_error(error))?;
             }
             #[cfg(any(test, feature = "testing"))]
             let before_for_event = before.clone();

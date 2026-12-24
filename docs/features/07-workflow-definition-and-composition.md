@@ -486,7 +486,8 @@ credentials; see [plugins](17-plugins.md#public-contract) for the trust boundary
 | `WAIT_CALLBACK` | Uses the durable awakeable/promise path with a `timeoutMs` within the Host `maxTimerMs` limit. |
 | `PUBLISH_EVENT` | Persists a publication intent in the existing outbox. |
 | `WORKFLOW_CALL` | Resolves a workflow, version, or tag and may run asynchronously. `version` accepts an expression, including `$weightedPick`; `detached: true` requires `async: true` and starts best-effort. The child's terminal payload is flattened into `@node.<call>.output.*` alongside reserved metadata (`workflowId`, `executionId`, `runId`, `version`, `workflowStatus`, `variables`, `receiptOutcome`, `started`, and optional `reason`); this metadata wins on collisions. |
-| `STATE` and `Custom` | Use state through the runtime and an injected handler/catalog. |
+| `STATE` | Reads and writes key-value state. A write is stored with the transition that completes the node. Each key has a revision that counts its writes and starts again after a delete. `expectedRevision` and `createOnly` fail the node with `STATE_CONFLICT` when the key does not match. If another branch changed the key first, the node runs again. |
+| `Custom` | Runs an injected handler from the catalog. |
 
 `ControlNode::ALL` also lists `LOCK`, `SIGNAL`, `PROMISE`, `FOR_EACH`, `TRY`,
 `CONTINUE_AS_NEW`, and `HUMAN_TASK`; see [control flow](#control-de-flujo). Each node accepts
