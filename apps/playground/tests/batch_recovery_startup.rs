@@ -737,7 +737,7 @@ async fn concurrent_revision_change_and_purged_or_leased_runs_are_resolved_per_i
         .migrate()
         .await
         .expect("migrate PostgreSQL");
-    let scope = ProductScope::new("test-org", "batch-startup-recovery", "integration")
+    let scope = ProductScope::new("local", "batch-startup-recovery", "integration")
         .expect("batch recovery scope");
     let indexer = PostgresVisibilityIndexer::new(storage.clone(), VisibilityOptions::default())
         .expect("configure visibility indexer");
@@ -1044,7 +1044,7 @@ async fn postgres_batch_migrates_mixed_items_and_persists_each_migration_receipt
         .migrate()
         .await
         .expect("migrate PostgreSQL");
-    let scope = ProductScope::new("test-org", "batch-startup-migration", "integration")
+    let scope = ProductScope::new("local", "batch-startup-migration", "integration")
         .expect("batch migration scope");
     let indexer = PostgresVisibilityIndexer::new(storage.clone(), VisibilityOptions::default())
         .expect("configure visibility indexer");

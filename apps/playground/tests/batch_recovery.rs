@@ -73,6 +73,9 @@ const FAILED_CONTROL_COUNT: usize = 100;
 const MAX_IN_FLIGHT: usize = 128;
 const FAILED_CONTROL_RELEASE_WAVE: usize = 16;
 const RATE_PER_SECOND: usize = 1_000;
+const RATE_WINDOW_INTERVALS: usize = 100;
+/// Controls are timed when they reach authorization, a scheduling delay after their permit.
+const RATE_WINDOW_JITTER: Duration = Duration::from_millis(10);
 const WORKFLOW_ID: &str = "batch-recovery-recovery-workflow";
 const FAILED_NODE: &str = "charge";
 const OPERATOR_KIND: &str = "ACME.RECOVERY:BATCH";
@@ -625,7 +628,7 @@ async fn thousand_failed_executions_trip_control_submit_failures_resume_and_do_n
         .migrate()
         .await
         .expect("migrate PostgreSQL");
-    let scope = ProductScope::new("test-org", "batch-recovery-batch", "integration")
+    let scope = ProductScope::new("local", "batch-recovery-batch", "integration")
         .expect("batch recovery scope");
     let indexer = PostgresVisibilityIndexer::new(storage.clone(), VisibilityOptions::default())
         .expect("configure visibility indexer");
@@ -1017,11 +1020,13 @@ async fn thousand_failed_executions_trip_control_submit_failures_resume_and_do_n
         MAX_IN_FLIGHT
     );
     assert_eq!(ordered_control_times.len(), EXECUTION_COUNT);
-    for adjacent in ordered_control_times.windows(2) {
-        let interval = adjacent[1].duration_since(adjacent[0]);
+    let minimum_window =
+        Duration::from_secs(1) * RATE_WINDOW_INTERVALS as u32 / RATE_PER_SECOND as u32;
+    for window in ordered_control_times.windows(RATE_WINDOW_INTERVALS + 1) {
+        let elapsed = window[RATE_WINDOW_INTERVALS].duration_since(window[0]);
         assert!(
-            interval >= Duration::from_nanos(1_000_000_000 / RATE_PER_SECOND as u64),
-            "control submissions exceeded the configured rate: {interval:?}"
+            elapsed + RATE_WINDOW_JITTER >= minimum_window,
+            "control submissions exceeded the configured rate: {elapsed:?}"
         );
     }
     assert_eq!(

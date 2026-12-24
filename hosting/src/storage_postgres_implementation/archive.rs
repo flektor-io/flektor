@@ -402,12 +402,15 @@ impl PostgresArchiveStore {
         {
             return Err(PostgresArchiveError::QuotaExceeded);
         }
-        sqlx::query(
+        // A retry rebuilds the manifest from the stored timestamp, so the first attempt has to use
+        // the same database precision to keep the manifest digest stable.
+        let created_at: DateTime<Utc> = sqlx::query_scalar(
             "INSERT INTO flektor_archives
              (organization_id, project_id, environment, execution_id, run_id, archive_id,
               state, revision, policy_revision, fence, lease_owner, lease_expires_at,
               updated_at, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, 'exporting', $7, $8, 1, $9, $10, $11, $11)",
+             VALUES ($1, $2, $3, $4, $5, $6, 'exporting', $7, $8, 1, $9, $10, $11, $11)
+             RETURNING created_at",
         )
         .bind_scope(scope)
         .bind_execution(execution)
@@ -420,7 +423,7 @@ impl PostgresArchiveStore {
         .bind(owner_id)
         .bind(lease_expiry)
         .bind(now)
-        .execute(&mut *transaction)
+        .fetch_one(&mut *transaction)
         .await
         .map_err(|error| match error {
             sqlx::Error::Database(database) if database.code().as_deref() == Some("23505") => {
@@ -442,7 +445,7 @@ impl PostgresArchiveStore {
             policy_revision: current_policy_revision,
             first_sequence,
             last_sequence,
-            created_at: now,
+            created_at,
         }))
     }
 

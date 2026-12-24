@@ -418,9 +418,9 @@ async fn seed_archive_execution(
     sqlx::query(
         "INSERT INTO flektor_execution_index
          (organization_id, project_id, environment, execution_id, run_id, workflow_id,
-          workflow_version, workflow_digest, status, source_revision, started_at, updated_at,
-          finished_at, schema_version, indexed_at)
-         VALUES ($1, $2, $3, $4, $5, $6, '1.0.0', $7, 'succeeded', $8, $9, $10, $11, $12, $10)",
+          workflow_version, pinned_workflow_version, workflow_digest, status, source_revision,
+          started_at, updated_at, finished_at, schema_version, indexed_at)
+         VALUES ($1, $2, $3, $4, $5, $6, '1.0.0', '1.0.0', $7, 'succeeded', $8, $9, $10, $11, $12, $10)",
     )
     .bind(&scope.organization_id)
     .bind(&scope.project_id)

@@ -773,7 +773,7 @@ impl EmbeddedControlHost {
         };
         let request = ExecutionControlRequest {
             scope: ControlScope {
-                organization: "test-org".into(),
+                organization: scope.organization_id.clone(),
                 namespace: scope.project_id.clone(),
                 environment: scope.environment.clone(),
             },
