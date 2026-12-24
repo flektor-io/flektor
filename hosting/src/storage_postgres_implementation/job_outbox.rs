@@ -16,14 +16,42 @@ use flektor_contracts::{
     telemetry::metrics::Metrics,
 };
 use sha2::{Digest, Sha256};
-use sqlx::{PgConnection, Row, types::Json};
+use sqlx::{PgConnection, Postgres, QueryBuilder, Row, types::Json};
 use uuid::Uuid;
 
-use crate::storage_postgres_implementation::PostgresStorage;
 use crate::storage_postgres_implementation::query_keys::BindKeys;
+use crate::storage_postgres_implementation::{PostgresModule, PostgresStorage};
 
 pub const MAX_POSTGRES_JOB_OUTBOX_BATCH: usize = MAX_JOB_DELIVERY_BATCH;
 pub const MAX_POSTGRES_JOB_OUTBOX_LEASE: Duration = Duration::from_secs(60);
+/// The outboxes that need operator recovery: their name, their module, and their open rows.
+const DURABLE_OUTBOXES: [(&str, PostgresModule, &str); 5] = [
+    (
+        "job",
+        PostgresModule::Core,
+        "flektor_internal_job_outbox WHERE acknowledged_at IS NULL",
+    ),
+    (
+        "entity_command",
+        PostgresModule::Entities,
+        "flektor_entity_command_outbox",
+    ),
+    (
+        "blob_upload",
+        PostgresModule::Artifacts,
+        "flektor_blob_upload_outbox",
+    ),
+    (
+        "promise_wake",
+        PostgresModule::Promises,
+        "flektor_promise_wake_outbox WHERE delivered_at IS NULL",
+    ),
+    (
+        "flow_control_release",
+        PostgresModule::Core,
+        "flektor_flow_control_releases WHERE acknowledged_at IS NULL",
+    ),
+];
 const MAX_TRANSITION_JOB_ROWS: usize = 128;
 const MAX_TRANSITION_JOB_BYTES: usize = 1024 * 1024;
 
@@ -651,32 +679,39 @@ impl PostgresJobOutbox {
 
     /// Reads aggregate age and depth for durable outboxes that require operator recovery.
     pub async fn durable_backlog_stats(&self) -> Result<Vec<DurableOutboxObservation>, CoreError> {
-        let rows = sqlx::query(
-            "SELECT 'job' AS kind, COUNT(*)::BIGINT AS pending,
-                    GREATEST(0::BIGINT, EXTRACT(EPOCH FROM (clock_timestamp() - MIN(created_at)))::BIGINT)
-                        AS oldest_age_seconds
-             FROM flektor_internal_job_outbox WHERE acknowledged_at IS NULL
-             UNION ALL
-             SELECT 'entity_command', COUNT(*)::BIGINT,
-                    GREATEST(0::BIGINT, EXTRACT(EPOCH FROM (clock_timestamp() - MIN(created_at)))::BIGINT)
-             FROM flektor_entity_command_outbox
-             UNION ALL
-             SELECT 'blob_upload', COUNT(*)::BIGINT,
-                    GREATEST(0::BIGINT, EXTRACT(EPOCH FROM (clock_timestamp() - MIN(created_at)))::BIGINT)
-             FROM flektor_blob_upload_outbox
-             UNION ALL
-             SELECT 'promise_wake', COUNT(*)::BIGINT,
-                    GREATEST(0::BIGINT, EXTRACT(EPOCH FROM (clock_timestamp() - MIN(created_at)))::BIGINT)
-             FROM flektor_promise_wake_outbox WHERE delivered_at IS NULL
-             UNION ALL
-             SELECT 'flow_control_release', COUNT(*)::BIGINT,
-                    GREATEST(0::BIGINT, EXTRACT(EPOCH FROM (clock_timestamp() - MIN(created_at)))::BIGINT)
-             FROM flektor_flow_control_releases WHERE acknowledged_at IS NULL
-             ORDER BY kind",
-        )
-        .fetch_all(&self.storage.pool)
-        .await
-        .map_err(|_| Self::database_error())?;
+        let mut connection = self
+            .storage
+            .pool
+            .acquire()
+            .await
+            .map_err(|_| Self::database_error())?;
+        let installed = self.storage.installed_modules_on(&mut connection).await?;
+        let mut query = QueryBuilder::<Postgres>::new("");
+        for (index, (kind, _, source)) in DURABLE_OUTBOXES
+            .iter()
+            .filter(|(_, module, _)| installed.contains(*module))
+            .enumerate()
+        {
+            if index > 0 {
+                query.push(" UNION ALL ");
+            }
+            query
+                .push("SELECT ")
+                .push_bind(*kind)
+                .push(
+                    "::text AS kind, COUNT(*)::BIGINT AS pending,
+                     GREATEST(0::BIGINT, EXTRACT(EPOCH FROM
+                         (clock_timestamp() - MIN(created_at)))::BIGINT) AS oldest_age_seconds
+                     FROM ",
+                )
+                .push(*source);
+        }
+        let rows = query
+            .push(" ORDER BY kind")
+            .build()
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(|_| Self::database_error())?;
 
         let observations: Vec<DurableOutboxObservation> = rows
             .into_iter()

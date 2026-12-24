@@ -1,3 +1,4 @@
+use crate::storage_postgres_implementation::PostgresModule;
 use std::time::Duration;
 
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
@@ -240,6 +241,7 @@ impl PostgresStorage {
         &self,
         record: SourceBindingRecord,
     ) -> Result<SourceBindingRecord, CoreError> {
+        self.require_module(PostgresModule::Events)?;
         record
             .validate()
             .map_err(|error| CoreError::InvalidCommand {
@@ -319,6 +321,7 @@ impl PostgresStorage {
         binding_ref: &SourceBindingRef,
         status: SourceBindingStatus,
     ) -> Result<SourceBindingRecord, CoreError> {
+        self.require_module(PostgresModule::Events)?;
         binding_ref.validate()?;
         let scope = &binding_ref.scope;
         let lock_key = source_binding_key(&scope.canonical_key(), &binding_ref.binding_id);
@@ -373,6 +376,9 @@ impl PostgresStorage {
         &self,
         binding: &SourceBindingRef,
     ) -> Result<Option<SourceBindingRecord>, CoreError> {
+        if !self.options().modules().contains(PostgresModule::Events) {
+            return Ok(None);
+        }
         binding.validate()?;
         let row = sqlx::query(
             "SELECT record_json FROM flektor_source_bindings
@@ -399,6 +405,9 @@ impl PostgresStorage {
         &self,
         context: &NodeContext,
     ) -> Result<Vec<SourceBindingRecord>, CoreError> {
+        if !self.options().modules().contains(PostgresModule::Events) {
+            return Ok(Vec::new());
+        }
         let scope = &context.execution.scope;
         scope.validate()?;
         let rows = sqlx::query(

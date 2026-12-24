@@ -84,6 +84,7 @@ impl HostBuilder {
             ));
         if state.ports.event_ingress.is_none()
             && let (Some(store), Some(queue)) = (state.store.clone(), state.jobs.clone())
+            && store.supports_event_ingress()
         {
             let clock = state.clock.clone().unwrap_or_else(|| Arc::new(SystemClock));
             let broker =

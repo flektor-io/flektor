@@ -18,8 +18,7 @@ use flektor_contracts::ports::{EngineMembershipConfig, ExecutionJournalStore, Jo
 use flektor_host::host::HostBuilder;
 use flektor_host::host::{FlektorRuntime, QueueBundle};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions, PostgresStorage,
-    PostgresTls, TlsMode,
+    PostgresJobQueue, PostgresMembership, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -149,8 +148,8 @@ async fn durable_chain_reports_claim_statements_per_activation() {
             .await
             .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
     sqlx::query("CREATE EXTENSION IF NOT EXISTS pg_stat_statements")

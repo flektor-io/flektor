@@ -11,7 +11,8 @@ use flektor_contracts::domain::{
 };
 use flektor_contracts::ports::{LockAcquireRequest, LockAcquireResult, LockPort};
 use flektor_host::storage_postgres_implementation::{
-    PostgresLockPort, PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    PostgresBase, PostgresLockPort, PostgresModule, PostgresOptions, PostgresStorage, PostgresTls,
+    TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -57,6 +58,7 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresBase::Minimal.modules().with(PostgresModule::Locks))
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -67,8 +69,8 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL test storage");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     Some((container, storage))
@@ -104,7 +106,7 @@ async fn postgres_lock_fences_are_monotonic_and_stale_release_is_rejected() {
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let locks = PostgresLockPort::new(storage);
+    let locks = PostgresLockPort::new(storage).expect("selected schema module");
     let execution_a = ExecutionRef::new("lock-owner-a", "run-0").expect("execution A");
     let execution_b = ExecutionRef::new("lock-owner-b", "run-0").expect("execution B");
     let context_a = context(&execution_a);
@@ -185,7 +187,7 @@ async fn postgres_unbounded_wait_returns_waiting_without_blocking() {
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let locks = PostgresLockPort::new(storage);
+    let locks = PostgresLockPort::new(storage).expect("selected schema module");
     let owner_execution = ExecutionRef::new("lock-wait-owner", "run-0").expect("owner execution");
     let waiting_execution =
         ExecutionRef::new("lock-wait-contender", "run-0").expect("waiting execution");
@@ -249,7 +251,7 @@ async fn postgres_release_owner_frees_every_execution_lock() {
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let locks = PostgresLockPort::new(storage);
+    let locks = PostgresLockPort::new(storage).expect("selected schema module");
     let execution = ExecutionRef::new("lock-owner-release", "run-0").expect("execution");
     let context = context(&execution);
     for (invocation, key) in [

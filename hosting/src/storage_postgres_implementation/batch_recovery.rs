@@ -1,3 +1,5 @@
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use chrono::{DateTime, Duration, Utc};
 use flektor_contracts::domain::context::{ExecutionRef, Principal, ProductScope};
 use flektor_contracts::domain::state::ScopeRetentionPolicy;
@@ -23,9 +25,9 @@ pub struct PostgresBatchPreviewStore {
 }
 
 impl PostgresBatchPreviewStore {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self { storage }
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Batch)?;
+        Ok(Self { storage })
     }
 
     fn validate_scope(scope: &ProductScope) -> Result<(), BatchStoreError> {
@@ -541,9 +543,9 @@ pub struct PostgresBatchLedgerStore {
 }
 
 impl PostgresBatchLedgerStore {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self { storage }
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Batch)?;
+        Ok(Self { storage })
     }
 
     fn validate_command(command_id: &str) -> Result<(), BatchStoreError> {

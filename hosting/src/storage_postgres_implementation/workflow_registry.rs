@@ -3,18 +3,23 @@
 //! Every mutation takes the advisory lock of its definition, then the revision row, then the
 //! version and tag rows.
 
-use crate::storage_postgres_implementation::PostgresStorage;
+use std::collections::BTreeMap;
+use std::sync::{MutexGuard, PoisonError};
+
 use crate::storage_postgres_implementation::query_keys::{BindKeys, push_scope};
+use crate::storage_postgres_implementation::{
+    PostgresMigrator, PostgresModule, PostgresModuleSet, PostgresStorage,
+};
 use async_trait::async_trait;
 use flektor_contracts::domain::context::{NodeContext, ProductScope};
 use flektor_contracts::domain::error::CoreError;
-use flektor_contracts::domain::utils::Component;
+use flektor_contracts::domain::utils::{Component, Version};
 use flektor_contracts::domain::workflow::{
     MAX_WORKFLOW_TAG_HISTORY, MAX_WORKFLOW_VERSION_PAGE_SIZE, ReceiptOutcome, RegistrationDecision,
-    SourceBindingRecord, SourceBindingRef, SourceBindingStatus, TagHistoryEntry, TagUpdate,
-    VersionDisableUpdate, VersionSelector, VersionStatus, WorkflowRegistryRecord,
-    WorkflowTagMutation, WorkflowVersionMutation, WorkflowVersionPage, WorkflowVersionSummary,
-    WorkflowVersionsQuery, validate_version_tag,
+    RegistryState, SourceBindingRecord, SourceBindingRef, SourceBindingStatus, TagHistoryEntry,
+    TagUpdate, VersionDisableUpdate, VersionSelector, VersionStatus, WorkflowRegistryError,
+    WorkflowRegistryRecord, WorkflowTagMutation, WorkflowVersionMutation, WorkflowVersionPage,
+    WorkflowVersionSummary, WorkflowVersionsQuery, validate_version_tag,
 };
 use flektor_contracts::ports::{ExecutionWorkflowRegistryStore, OrganizationRegistrationRemoval};
 use serde_json::Value;
@@ -33,6 +38,86 @@ const WORKFLOW_VERSION_DISABLED: &str = "SELECT EXISTS (
  )";
 
 impl PostgresStorage {
+    /// Counts the registrations of an organization in one table of an installed module.
+    async fn count_registrations(
+        connection: &mut PgConnection,
+        installed: PostgresModuleSet,
+        module: PostgresModule,
+        statement: &'static str,
+        organization_id: &str,
+    ) -> Result<usize, CoreError> {
+        if !installed.contains(module) {
+            return Ok(0);
+        }
+        let count = sqlx::query_scalar::<_, i64>(statement)
+            .bind(organization_id)
+            .fetch_one(connection)
+            .await
+            .map_err(Self::core_sqlx)?;
+        usize::try_from(count).map_err(|_| CoreError::ExecutionConflict)
+    }
+
+    /// Removes the registrations of an organization from one table of an installed module.
+    async fn remove_registrations(
+        connection: &mut PgConnection,
+        installed: PostgresModuleSet,
+        module: PostgresModule,
+        statement: &'static str,
+        organization_id: &str,
+    ) -> Result<usize, CoreError> {
+        if !installed.contains(module) {
+            return Ok(0);
+        }
+        let removed = sqlx::query(statement)
+            .bind(organization_id)
+            .execute(connection)
+            .await
+            .map_err(Self::core_sqlx)?;
+        usize::try_from(removed.rows_affected()).map_err(|_| CoreError::ExecutionConflict)
+    }
+
+    /// Reports whether registrations survive a restart. Without the `registry` module they stay in
+    /// this process, and an application registers its workflows again when it starts.
+    fn has_durable_registry(&self) -> bool {
+        self.options().modules().contains(PostgresModule::Registry)
+    }
+
+    fn local_registry(&self) -> MutexGuard<'_, RegistryState> {
+        self.local_registry
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    async fn active_executions_by_version(
+        &self,
+        scope: &ProductScope,
+        workflow_id: &str,
+    ) -> Result<BTreeMap<Version, u64>, CoreError> {
+        let rows = sqlx::query_as::<_, (String, i64)>(
+            "SELECT view_json #>> '{pins,definition,version}', COUNT(*)
+             FROM flektor_executions
+             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+               AND workflow_id = $4
+               AND status NOT IN
+                   ('succeeded', 'compensated', 'failed', 'cancelled', 'short_circuited')
+               AND view_json #>> '{pins,definition,version}' IS NOT NULL
+             GROUP BY 1",
+        )
+        .bind_scope(scope)
+        .bind(workflow_id)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(Self::core_sqlx)?;
+        rows.into_iter()
+            .map(|(version, count)| {
+                let version = version.parse().map_err(|_| CoreError::InvalidCommand {
+                    reason: "stored workflow version is invalid".into(),
+                })?;
+                Ok((version, u64::try_from(count).unwrap_or_default()))
+            })
+            .collect()
+    }
+
     fn version_status(row: &PgRow) -> Result<VersionStatus, CoreError> {
         let reason: Option<String> = row.try_get("disabled_reason").map_err(Self::core_sqlx)?;
         let Some(reason) = reason else {
@@ -131,31 +216,37 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
         organization_id: &str,
     ) -> Result<OrganizationRegistrationRemoval, CoreError> {
         Component::validate(organization_id, "organization_id")?;
-        let workflows: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM flektor_workflow_registry WHERE organization_id = $1",
-        )
-        .bind(organization_id)
-        .fetch_one(&self.pool)
-        .await
-        .map_err(Self::core_sqlx)?;
-        let entities: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM flektor_entities WHERE organization_id = $1")
-                .bind(organization_id)
-                .fetch_one(&self.pool)
-                .await
-                .map_err(Self::core_sqlx)?;
-        let source_bindings: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM flektor_source_bindings WHERE organization_id = $1",
-        )
-        .bind(organization_id)
-        .fetch_one(&self.pool)
-        .await
-        .map_err(Self::core_sqlx)?;
+        let mut connection = self.pool.acquire().await.map_err(Self::core_sqlx)?;
+        let installed = self.installed_modules_on(&mut connection).await?;
+        let local_workflows = self
+            .local_registry()
+            .organization_registration_count(organization_id);
         Ok(OrganizationRegistrationRemoval {
-            workflows: usize::try_from(workflows).map_err(|_| CoreError::ExecutionConflict)?,
-            entities: usize::try_from(entities).map_err(|_| CoreError::ExecutionConflict)?,
-            source_bindings: usize::try_from(source_bindings)
-                .map_err(|_| CoreError::ExecutionConflict)?,
+            workflows: local_workflows
+                + Self::count_registrations(
+                    &mut connection,
+                    installed,
+                    PostgresModule::Registry,
+                    "SELECT COUNT(*) FROM flektor_workflow_registry WHERE organization_id = $1",
+                    organization_id,
+                )
+                .await?,
+            entities: Self::count_registrations(
+                &mut connection,
+                installed,
+                PostgresModule::Entities,
+                "SELECT COUNT(*) FROM flektor_entities WHERE organization_id = $1",
+                organization_id,
+            )
+            .await?,
+            source_bindings: Self::count_registrations(
+                &mut connection,
+                installed,
+                PostgresModule::Events,
+                "SELECT COUNT(*) FROM flektor_source_bindings WHERE organization_id = $1",
+                organization_id,
+            )
+            .await?,
         })
     }
 
@@ -165,37 +256,45 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
     ) -> Result<OrganizationRegistrationRemoval, CoreError> {
         Component::validate(organization_id, "organization_id")?;
         let mut transaction = self.pool.begin().await.map_err(Self::core_sqlx)?;
-        let workflows =
-            sqlx::query("DELETE FROM flektor_workflow_registry WHERE organization_id = $1")
-                .bind(organization_id)
-                .execute(&mut *transaction)
-                .await
-                .map_err(Self::core_sqlx)?
-                .rows_affected();
-        sqlx::query("DELETE FROM flektor_workflow_registry_revisions WHERE organization_id = $1")
-            .bind(organization_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(Self::core_sqlx)?;
-        let entities = sqlx::query("DELETE FROM flektor_entities WHERE organization_id = $1")
-            .bind(organization_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(Self::core_sqlx)?
-            .rows_affected();
-        let source_bindings =
-            sqlx::query("DELETE FROM flektor_source_bindings WHERE organization_id = $1")
-                .bind(organization_id)
-                .execute(&mut *transaction)
-                .await
-                .map_err(Self::core_sqlx)?
-                .rows_affected();
+        let installed = PostgresMigrator::installed_on(&mut transaction).await?;
+        let workflows = Self::remove_registrations(
+            &mut transaction,
+            installed,
+            PostgresModule::Registry,
+            "DELETE FROM flektor_workflow_registry WHERE organization_id = $1",
+            organization_id,
+        )
+        .await?;
+        Self::remove_registrations(
+            &mut transaction,
+            installed,
+            PostgresModule::Registry,
+            "DELETE FROM flektor_workflow_registry_revisions WHERE organization_id = $1",
+            organization_id,
+        )
+        .await?;
+        let entities = Self::remove_registrations(
+            &mut transaction,
+            installed,
+            PostgresModule::Entities,
+            "DELETE FROM flektor_entities WHERE organization_id = $1",
+            organization_id,
+        )
+        .await?;
+        let source_bindings = Self::remove_registrations(
+            &mut transaction,
+            installed,
+            PostgresModule::Events,
+            "DELETE FROM flektor_source_bindings WHERE organization_id = $1",
+            organization_id,
+        )
+        .await?;
         transaction.commit().await.map_err(Self::core_sqlx)?;
+        let local_workflows = self.local_registry().remove_organization(organization_id);
         Ok(OrganizationRegistrationRemoval {
-            workflows: usize::try_from(workflows).map_err(|_| CoreError::ExecutionConflict)?,
-            entities: usize::try_from(entities).map_err(|_| CoreError::ExecutionConflict)?,
-            source_bindings: usize::try_from(source_bindings)
-                .map_err(|_| CoreError::ExecutionConflict)?,
+            workflows: workflows + local_workflows,
+            entities,
+            source_bindings,
         })
     }
 
@@ -206,6 +305,12 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
         record.validate().map_err(|_| CoreError::InvalidCommand {
             reason: "workflow registration is invalid".into(),
         })?;
+        if !self.has_durable_registry() {
+            return self
+                .local_registry()
+                .register(record.registration)
+                .map_err(WorkflowRegistryError::into_core_error);
+        }
         let registration = record.registration;
         let scope = &registration.scope;
         let version = registration.version.to_string();
@@ -333,6 +438,13 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
         definition_id: &str,
         selector: VersionSelector,
     ) -> Result<Option<WorkflowRegistryRecord>, CoreError> {
+        if !self.has_durable_registry() {
+            return self
+                .local_registry()
+                .lookup(scope, definition_id, selector)
+                .map(|registration| registration.map(WorkflowRegistryRecord::new))
+                .map_err(WorkflowRegistryError::into_core_error);
+        }
         let mut query = sqlx::QueryBuilder::<sqlx::Postgres>::new(
             "SELECT record_json FROM flektor_workflow_registry
              WHERE organization_id = ",
@@ -391,13 +503,21 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
             return Ok(None);
         };
         let version = record.registration.version.to_string();
-        let disabled = sqlx::query_scalar::<_, bool>(WORKFLOW_VERSION_DISABLED)
-            .bind_scope(scope)
-            .bind(definition_id)
-            .bind(&version)
-            .fetch_one(&self.pool)
-            .await
-            .map_err(Self::core_sqlx)?;
+        let disabled = if self.has_durable_registry() {
+            sqlx::query_scalar::<_, bool>(WORKFLOW_VERSION_DISABLED)
+                .bind_scope(scope)
+                .bind(definition_id)
+                .bind(&version)
+                .fetch_one(&self.pool)
+                .await
+                .map_err(Self::core_sqlx)?
+        } else {
+            self.local_registry().is_version_disabled(
+                scope,
+                definition_id,
+                record.registration.version,
+            )
+        };
         if disabled {
             return Err(CoreError::WorkflowVersionDisabled {
                 workflow_id: definition_id.to_owned(),
@@ -412,6 +532,12 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
         scope: &ProductScope,
         mutation: WorkflowTagMutation,
     ) -> Result<TagUpdate, CoreError> {
+        if !self.has_durable_registry() {
+            return self
+                .local_registry()
+                .update_tag_with_context(scope, &mutation)
+                .map_err(WorkflowRegistryError::into_core_error);
+        }
         mutation
             .context
             .validate()
@@ -563,6 +689,19 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
         scope: &ProductScope,
         mutation: WorkflowVersionMutation,
     ) -> Result<VersionDisableUpdate, CoreError> {
+        if !self.has_durable_registry() {
+            return self
+                .local_registry()
+                .set_version_disabled(
+                    scope,
+                    &mutation.workflow_id,
+                    mutation.version,
+                    mutation.disabled,
+                    mutation.expected_revision,
+                    mutation.context,
+                )
+                .map_err(WorkflowRegistryError::into_core_error);
+        }
         mutation
             .context
             .validate()
@@ -679,6 +818,12 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
         validate_version_tag(tag).map_err(|_| CoreError::PolicyRejected {
             reason: "workflow registry mutation was rejected".into(),
         })?;
+        if !self.has_durable_registry() {
+            return Ok(self
+                .local_registry()
+                .tag_history(scope, workflow_id, tag)
+                .to_vec());
+        }
         let rows = sqlx::query(
             "SELECT organization_id, project_id, environment, definition_id, tag, revision,
                     previous_version, current_version, actor, reason, changed_at, command_id
@@ -747,6 +892,22 @@ impl ExecutionWorkflowRegistryStore for PostgresStorage {
         scope: &ProductScope,
         query: WorkflowVersionsQuery,
     ) -> Result<WorkflowVersionPage, CoreError> {
+        if !self.has_durable_registry() {
+            let active = self
+                .active_executions_by_version(scope, &query.workflow_id)
+                .await?;
+            return self
+                .local_registry()
+                .version_page(
+                    scope,
+                    &query.workflow_id,
+                    query.after,
+                    query.limit,
+                    &active,
+                    false,
+                )
+                .map_err(WorkflowRegistryError::into_core_error);
+        }
         let exists = sqlx::query_scalar::<_, bool>(
             "SELECT EXISTS (
                  SELECT 1 FROM flektor_workflow_registry

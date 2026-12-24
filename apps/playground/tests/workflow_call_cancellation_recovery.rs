@@ -24,8 +24,7 @@ use flektor_contracts::ports::{
 use flektor_host::host::HostBuilder;
 use flektor_host::host::{FlektorRuntime, QueueBundle};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions, PostgresStorage,
-    PostgresTls, TlsMode,
+    PostgresJobQueue, PostgresMembership, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_runtime::composition::internal::{
     ControlScope, ExecutionControlRequest, RemoteControlAction, StartOptions,
@@ -187,8 +186,8 @@ async fn postgres_runtime_recovers_a_workflow_call_cascade_after_a_mid_cascade_f
         })
         .expect("PostgreSQL options");
     let storage = connect_storage(&options, &resolver).await;
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
 

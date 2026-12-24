@@ -119,6 +119,10 @@ flektorctl storage migrate postgres --connection-ref env:FLEKTOR_DATABASE_URL
 flektorctl storage status postgres --connection-ref env:FLEKTOR_DATABASE_URL
 ```
 
+Both commands accept `--base standard` (the default) or `--base minimal`, and `--module NAME`, which can
+be repeated. Use the same selection in `HostOptions.durability`. See
+[Schema modules](../../hosting/postgres.md#schema-modules).
+
 The environment reference uses the configured secret resolver; `file:NAME` resolves under the
 directory passed with `--secrets-dir`. The URL remains secret data and is redacted from storage
 errors.
@@ -161,7 +165,8 @@ retains its `hostConfig` envelope because the loopback Host consumes it on the w
 `engine/runtime/src/runtime_config_registry.rs` through
 `scripts/internal/generate_host_options_schema.py`.
 
-`HostOptions.durability` has `stateless` (default) and `postgres { connection, schema? }` options.
+`HostOptions.durability` has `stateless` (default) and `postgres { connection, schema?, base?, modules? }` options.
+An unknown base or module name is a configuration error.
 The removed `sqlite` backend is rejected as an unsupported configuration value. PortBridge
 configuration is exclusive with in-process durability. PostgreSQL accepts a `SecretRef`; startup
 does not apply pending migrations. Rust resolves `env:NAME` through the opt-in `secret-env` feature.

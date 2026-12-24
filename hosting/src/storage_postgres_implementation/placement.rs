@@ -1,5 +1,7 @@
 //! PostgreSQL-backed worker placement records and bounded descriptor queries.
 
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use async_trait::async_trait;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::{
@@ -22,9 +24,9 @@ pub struct PostgresPlacement {
 }
 
 impl PostgresPlacement {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self { storage }
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Deployments)?;
+        Ok(Self { storage })
     }
 
     fn state_value(state: WorkerState) -> &'static str {

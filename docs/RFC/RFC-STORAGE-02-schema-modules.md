@@ -1,6 +1,6 @@
 # RFC STORAGE-02 · Install only the PostgreSQL modules that a Host needs
 
-**Proposed · P1 · Host PostgreSQL storage, SDK and CLI owners**
+**Implemented · P1 · Host PostgreSQL storage, SDK and CLI owners**
 
 ## Context and problem
 
@@ -34,8 +34,8 @@ modules in the durability configuration. Migration and startup read the same sel
 
 | Module | Tables | Contents | Requires |
 | --- | ---: | --- | --- |
-| `core` | 14 | Executions, journal, claims, job outbox, flow control releases, receipts, schema and backup control | None |
-| `state` | 3 | Key-value state, also used by flow control and tenant policies | `core` |
+| `core` | 15 | Executions, journal, claims, job outbox, flow control releases, receipts, schema and backup control | None |
+| `state` | 2 | Key-value state, also used by flow control and tenant policies | `core` |
 | `timers` | 2 | Waits and one-time dispatch | `core` |
 | `cluster` | 3 | Engine membership and worker activations | `core` |
 | `events` | 3 | Source bindings, ingress events and wakes | `core` |
@@ -88,7 +88,7 @@ flektorctl storage migrate postgres --connection-ref env:FLEKTOR_DATABASE_URL --
 flektorctl storage migrate postgres --connection-ref env:FLEKTOR_DATABASE_URL --base minimal
 ```
 
-These fields and flags are proposals. They do not exist yet.
+The [configuration guide](../features/21-configuration-and-deployment.md) documents these fields and flags.
 
 ### Migration and startup
 
@@ -191,3 +191,29 @@ positive test count, and the `api`, `contracts`, and `generated` suites. Update
 [PostgreSQL guide](../../hosting/postgres.md). Follow the [repository instructions](../../AGENTS.md).
 Record the revision, commands, results, and open risks here.
 [Series index](RFC-product-roadmap.md) · Source review `4e4b80f`.
+
+## Implementation record
+
+**First task.** The minimal base runs a workflow with state, a retry, a delay, and a process restart. It
+showed that a commit always checked the engine lease in `cluster`. Without that module, the Host is one
+process that keeps its lease in memory, so the commit does not read the table. Signals need `events`.
+
+**Counts.** `core` has 15 tables because this RFC had not counted one of them, so STORAGE-01 left 75.
+`state` has 2: the revisions of the keys are now in the table of the values. The totals of 19, 29, and
+74 stay the same.
+
+**State of a workflow.** The first task also showed that no durable or stateless SDK Host stored the
+state that a `STATE` node wrote. The transition carried it, and the store ignored it. The PostgreSQL
+commit now applies it in the same transaction, and the in-memory Host connects its state store. A
+PostgreSQL key revision now counts the writes of that key, as the in-memory store and the output of the
+node do. A wrong `expectedRevision` fails the node with `STATE_CONFLICT`.
+
+**Modules.** `modules.rs` has one descriptor per module, and the migrator, the privilege check, and the
+status read it. A Host that has a remote worker port but no durable activations fails while it is built.
+
+| Field | Record |
+| --- | --- |
+| Tests | Eight PostgreSQL tests cover table counts, each optional module on `minimal` with its data kept, two Hosts with different selections, a purge after `retention` was installed, startup errors, repeated and concurrent migration, a file that fails, and an old schema. SDK tests cover the minimal workflow, the refusal of remote workers, and the option names |
+| Commit time | 1,000 commits of each kind in alternating rounds, macOS arm64 with PostgreSQL 17 in Docker: median 1,129 µs without `visibility` and 1,280 µs with it; p95 1,275 µs and 1,383 µs |
+| Rollback | Revert the commit and recreate the database |
+| Open risks | CI has not run on this change. One `minimal` database must not serve two Hosts, and nothing detects it |

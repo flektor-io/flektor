@@ -7,8 +7,8 @@ use flektor_contracts::ports::{
     BatchSelector, BatchStoreError, VisibilityConsistency,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresBatchPreviewStore, PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls,
-    TlsMode,
+    PostgresBase, PostgresBatchPreviewStore, PostgresModule, PostgresOptions, PostgresStorage,
+    PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -66,6 +66,7 @@ async fn batch_preview_store_persists_scope_revision_digest_expiry_and_pages() {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresBase::Minimal.modules().with(PostgresModule::Batch))
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -76,12 +77,9 @@ async fn batch_preview_store_persists_scope_revision_digest_expiry_and_pages() {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("migrate PostgreSQL");
+    storage.migrate_schema().await.expect("migrate PostgreSQL");
     let pool = storage.pool().clone();
-    let store = PostgresBatchPreviewStore::new(storage);
+    let store = PostgresBatchPreviewStore::new(storage).expect("selected schema module");
     let scope = ProductScope::new("batch-test", "orders", "prod").expect("scope");
     let expires_at = Utc::now() + Duration::minutes(5);
     // PostgreSQL keeps microseconds.

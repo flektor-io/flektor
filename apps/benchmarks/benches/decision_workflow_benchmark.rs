@@ -40,8 +40,8 @@ use flektor_host::host::ConnectorAdapter;
 use flektor_host::host::{PersistenceBundle, QueueBundle};
 #[cfg(feature = "postgres-state")]
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions, PostgresScheduler,
-    PostgresStateStore, PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
+    PostgresJobQueue, PostgresMembership, PostgresOptions, PostgresScheduler, PostgresStateStore,
+    PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::{
     FaultBehavior, FaultyHttpServer, SeededFaults, SeededLatencyProfile,
@@ -3423,8 +3423,8 @@ impl DurableStore {
         let storage = PostgresStorage::connect(options, &EnvironmentDsn(dsn))
             .await
             .map_err(|_| IoError::other("PostgreSQL connection failed"))?;
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
+        storage
+            .migrate_schema()
             .await
             .map_err(|_| IoError::other("PostgreSQL migration failed"))?;
         let queue = Arc::new(PostgresJobQueue::new(storage.clone()));

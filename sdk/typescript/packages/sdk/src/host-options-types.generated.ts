@@ -11,6 +11,8 @@ export interface HostDurabilityOptions {
   readonly backend: HostSchemaSchemaHostDurabilityBackend;
   readonly connection?: HostSchemaSecretRef;
   readonly schema?: string | null;
+  readonly base?: HostSchemaSchemaHostDurabilityBase;
+  readonly modules?: readonly HostSchemaSchemaHostDurabilityModulesItem[];
 }
 
 export type HostSchemaSchemaHostDurabilityBackend = "stateless" | "postgres";
@@ -21,6 +23,10 @@ export interface HostSchemaSecretRef {
 }
 
 export type HostSchemaSchemaSecretRefType = "secret_ref";
+
+export type HostSchemaSchemaHostDurabilityBase = "standard" | "minimal";
+
+export type HostSchemaSchemaHostDurabilityModulesItem = "core" | "state" | "timers" | "cluster" | "events" | "registry" | "promises" | "artifacts" | "visibility" | "retention" | "batch" | "deployments" | "schedules" | "locks" | "queues" | "entities" | "human-tasks" | "quarantine";
 
 export interface HostRuntimeOptions {
   readonly profile?: HostSchemaSchemaRuntimeConfigProfile;

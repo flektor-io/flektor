@@ -38,9 +38,8 @@ use flektor_host::ingress_http::{
     IngressShutdownError, RunningHttpIngress, SecretWindow,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresDurableActivationStore, PostgresJobQueue, PostgresMembership, PostgresMigrator,
-    PostgresOptions, PostgresScheduler, PostgresStateStore, PostgresStorage, PostgresTimer,
-    PostgresTls, TlsMode,
+    PostgresDurableActivationStore, PostgresJobQueue, PostgresMembership, PostgresOptions,
+    PostgresScheduler, PostgresStateStore, PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -209,8 +208,8 @@ impl PostgresDatabase {
         let storage = PostgresStorage::connect(options, &resolver)
             .await
             .expect("connect PostgreSQL test service");
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
+        storage
+            .migrate_schema()
             .await
             .expect("apply PostgreSQL migrations");
         Arc::new(storage)
@@ -328,8 +327,10 @@ impl RecoveryFixture {
         let scheduler: Arc<dyn SchedulerAdapter> =
             Arc::new(PostgresScheduler::new(storage.as_ref().clone()));
         let timer: Arc<dyn TimerPort> = Arc::new(PostgresTimer::new(storage.as_ref().clone()));
-        let activation: Arc<dyn DurableActivationPort> =
-            Arc::new(PostgresDurableActivationStore::new(storage.pool().clone()));
+        let activation: Arc<dyn DurableActivationPort> = Arc::new(
+            PostgresDurableActivationStore::new(storage.as_ref().clone())
+                .expect("selected schema module"),
+        );
         let adapters = AdapterBundle::new()
             .persistence(PersistenceBundle::new(execution_store).with_state_store(state_store))
             .queue(QueueBundle::new(queue, consumer))

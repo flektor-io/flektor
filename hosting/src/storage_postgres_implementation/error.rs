@@ -1,4 +1,7 @@
+use flektor_contracts::domain::error::{CoreError, StorageFailureKind};
 use thiserror::Error;
+
+use crate::storage_postgres_implementation::PostgresModule;
 
 #[derive(Debug, Error)]
 pub enum PostgresStorageError {
@@ -18,6 +21,21 @@ pub enum PostgresStorageError {
     StaleFence,
     #[error("PostgreSQL schema is incompatible: <redacted>")]
     SchemaIncompatible,
+    /// The configuration or the database lacks a module that an operation needs.
+    #[error(
+        "PostgreSQL module {module} is not selected or not installed; select it in the durability \
+         configuration and run `flektorctl storage migrate postgres` with `--module {module}`"
+    )]
+    MissingModule { module: PostgresModule },
+    /// The database has a module that this binary does not know.
+    #[error("PostgreSQL has an installed module that this version does not know")]
+    UnknownModule,
+    /// The database has the schema of a development version before the first release.
+    #[error(
+        "PostgreSQL schema predates the first release and cannot be migrated; use a new database \
+         or a new schema"
+    )]
+    SchemaPredatesRelease,
     #[error("PostgreSQL role lacks a required storage privilege")]
     InsufficientPrivilege,
     #[error("PostgreSQL restore requires relay reconciliation before readiness")]
@@ -46,6 +64,33 @@ impl PostgresStorageError {
                 _ => Self::Operation,
             },
             _ => Self::Operation,
+        }
+    }
+
+    /// Classifies a failed database operation.
+    pub(crate) fn into_core_failure(self) -> CoreError {
+        match self {
+            Self::RevisionConflict => CoreError::ExecutionConflict,
+            Self::StaleFence => CoreError::InvalidFencing,
+            Self::Timeout | Self::Connection => {
+                CoreError::StorageFailure(StorageFailureKind::Retryable)
+            }
+            _ => CoreError::StorageFailure(StorageFailureKind::Permanent),
+        }
+    }
+}
+
+impl From<PostgresStorageError> for CoreError {
+    fn from(error: PostgresStorageError) -> Self {
+        match error {
+            PostgresStorageError::MissingModule { .. }
+            | PostgresStorageError::UnknownModule
+            | PostgresStorageError::SchemaPredatesRelease
+            | PostgresStorageError::SchemaIncompatible => Self::CapabilityIncompatible {
+                capability: "PostgreSQL schema".into(),
+                reason: error.to_string(),
+            },
+            error => error.into_core_failure(),
         }
     }
 }

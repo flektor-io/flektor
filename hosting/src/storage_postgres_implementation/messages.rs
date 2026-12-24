@@ -20,8 +20,8 @@ use serde_json::Value;
 use sqlx::postgres::PgRow;
 use sqlx::{PgConnection, Row, types::Json};
 
-use crate::storage_postgres_implementation::PostgresStorage;
 use crate::storage_postgres_implementation::query_keys::BindKeys;
+use crate::storage_postgres_implementation::{PostgresModule, PostgresStorage};
 
 /// How long an accepted update without a claim counts as in flight, so that an update whose caller
 /// stopped cannot use up the limits. It equals the longest message deadline.
@@ -223,6 +223,7 @@ impl PostgresStorage {
         now: DateTime<Utc>,
         expires_at: DateTime<Utc>,
     ) -> Result<SignalIngressPlan, CoreError> {
+        self.require_module(PostgresModule::Events)?;
         request.validate()?;
         let SignalIngressRequest { signal, ingress } = request;
         let scope = ingress

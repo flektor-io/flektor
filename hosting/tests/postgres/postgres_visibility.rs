@@ -40,9 +40,10 @@ use testcontainers_modules::{
 
 use flektor_contracts::domain::state::FEATURE_DECISION_CATALOG_DIGEST;
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, PostgresVisibilityIndexer,
-    PostgresVisibilityQuery, TlsMode, VisibilityAttribute, VisibilityAttributeType,
-    VisibilityCursorKeys, VisibilityOptions, VisibilityRebuildCursor, VisibilitySchema,
+    PostgresBase, PostgresModule, PostgresOptions, PostgresStorage, PostgresTls,
+    PostgresVisibilityIndexer, PostgresVisibilityQuery, TlsMode, VisibilityAttribute,
+    VisibilityAttributeType, VisibilityCursorKeys, VisibilityOptions, VisibilityRebuildCursor,
+    VisibilitySchema,
 };
 
 struct TestSecretResolver(String);
@@ -59,7 +60,7 @@ impl SecretHandleResolver for TestSecretResolver {
     }
 }
 
-fn execution_view(execution: &ExecutionRef, scope: ProductScope) -> ExecutionView {
+pub(crate) fn execution_view(execution: &ExecutionRef, scope: ProductScope) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
             "schema_version": 1,
@@ -96,7 +97,7 @@ fn execution_view(execution: &ExecutionRef, scope: ProductScope) -> ExecutionVie
     view
 }
 
-fn test_context(scope: &ProductScope, execution: &ExecutionRef) -> NodeContext {
+pub(crate) fn test_context(scope: &ProductScope, execution: &ExecutionRef) -> NodeContext {
     let mut context = NodeContext::new();
     context.execution.scope.clone_from(scope);
     context.execution.execution = execution.clone();
@@ -135,6 +136,11 @@ async fn start_postgres_store() -> Option<(ContainerAsync<Postgres>, PostgresSto
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Visibility),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -145,10 +151,7 @@ async fn start_postgres_store() -> Option<(ContainerAsync<Postgres>, PostgresSto
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("apply migrations");
+    storage.migrate_schema().await.expect("apply migrations");
     Some((container, storage))
 }
 
@@ -175,7 +178,7 @@ async fn wait_for_indexed_rows(
     .expect("visibility indexer should catch up");
 }
 
-async fn commit_status(
+pub(crate) async fn commit_status(
     storage: &PostgresStorage,
     context: &NodeContext,
     before: &ExecutionView,
@@ -225,6 +228,11 @@ async fn visibility_indexer_resumes_fenced_updates_and_rebuilds_from_the_journal
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Visibility),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -235,10 +243,7 @@ async fn visibility_indexer_resumes_fenced_updates_and_rebuilds_from_the_journal
     let storage = PostgresStorage::connect(options.clone(), &resolver)
         .await
         .expect("connect PostgreSQL");
-    let migrations = PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("apply migrations");
+    let migrations = storage.migrate_schema().await.expect("apply migrations");
     let indexer = PostgresVisibilityIndexer::new(storage.clone(), VisibilityOptions::default())
         .expect("visibility defaults");
     let scope = ProductScope::new("visibility-org", "postgres", "integration").expect("scope");
@@ -432,7 +437,8 @@ async fn visibility_indexer_resumes_fenced_updates_and_rebuilds_from_the_journal
         .await
         .expect("rebuild from authoritative journal");
     let visibility_query =
-        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([9; 32], None));
+        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([9; 32], None))
+            .expect("selected schema module");
     let after_restore = visibility_query
         .query(
             &enabled_scope,
@@ -578,10 +584,7 @@ async fn visibility_indexer_resumes_fenced_updates_and_rebuilds_from_the_journal
     .expect("check post-purge projection row");
 
     // Assert
-    assert_eq!(
-        migrations.applied_versions.last(),
-        Some(&migrations.current_version)
-    );
+    assert_eq!(migrations.applied, migrations.current);
     assert_eq!(disabled_updates, 0);
     assert!(progress_before.enabled);
     assert_eq!(progress_before.pending_updates, 1);
@@ -861,6 +864,11 @@ async fn full_rebuild_after_postgres_restore_matches_the_saved_projection() {
         "postgres://postgres:postgres@{host}:{port}/restored?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Visibility),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,

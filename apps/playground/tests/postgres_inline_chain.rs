@@ -19,8 +19,7 @@ use flektor_contracts::domain::workflow::{
 use flektor_contracts::ports::{EngineMembershipConfig, ExecutionJournalStore};
 use flektor_host::host::{FlektorRuntime, HostBuilder, QueueBundle};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions, PostgresStorage,
-    PostgresTls, TlsMode,
+    PostgresJobQueue, PostgresMembership, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_runtime::composition::internal::{
@@ -336,8 +335,8 @@ async fn an_inline_chain_commits_the_same_final_view_as_separate_activations() {
             .await
             .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
 
@@ -449,8 +448,8 @@ async fn cancelling_while_a_chain_runs_still_reaches_a_terminal_state_without_st
             .await
             .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
     let scope = ProductScope::default();
@@ -653,8 +652,8 @@ async fn chained_siblings_run_once_and_finish_like_separate_activations() {
             .await
             .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
     let shapes: [(&str, SeparateSibling); 3] = [
@@ -745,8 +744,8 @@ async fn measure_chained_siblings() {
             .await
             .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
     for hosts in [1, 3] {
@@ -825,8 +824,8 @@ async fn storage_bytes_of_a_fan_out_with_a_join() {
             .await
             .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
     for width in [8_usize, 32] {

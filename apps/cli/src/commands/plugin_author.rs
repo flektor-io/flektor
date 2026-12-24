@@ -325,7 +325,7 @@ impl PluginProjectArgs {
         if failed.is_empty() {
             Ok(report)
         } else {
-            Err(OperationError::PluginChecks { report })
+            Err(OperationError::PluginChecks { checks: report })
         }
     }
 

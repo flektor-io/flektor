@@ -15,7 +15,7 @@ use flektor_contracts::domain::{
 };
 use flektor_contracts::ports::{JobConsumer, JobQueue, MAX_JOB_DELIVERY_ATTEMPTS};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobOutbox, PostgresJobQueue, PostgresMigrator, PostgresOptions, PostgresStorage,
+    PostgresJobOutbox, PostgresJobQueue, PostgresModuleSet, PostgresOptions, PostgresStorage,
     PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -59,6 +59,7 @@ async fn postgres_outbox_leases_confirms_retries_and_acknowledges_jobs() {
         dsn: format!("postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"),
     };
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresModuleSet::all())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -69,8 +70,8 @@ async fn postgres_outbox_leases_confirms_retries_and_acknowledges_jobs() {
     let storage = PostgresStorage::connect(options.clone(), &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("run PostgreSQL migrations");
     let execution = ExecutionRef::new("job-execution", "run-0").expect("execution identity");
@@ -211,6 +212,7 @@ async fn postgres_outbox_batches_lease_updates_and_skips_locked_rows() {
         dsn: format!("postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"),
     };
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresModuleSet::all())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -221,8 +223,8 @@ async fn postgres_outbox_batches_lease_updates_and_skips_locked_rows() {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("run PostgreSQL migrations");
     let execution = ExecutionRef::new("batch-execution", "run-0").expect("execution identity");
@@ -521,6 +523,7 @@ async fn postgres_job_queue_fences_acknowledgement_and_retries() {
         dsn: format!("postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"),
     };
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresModuleSet::all())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -531,8 +534,8 @@ async fn postgres_job_queue_fences_acknowledgement_and_retries() {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("run PostgreSQL migrations");
     let execution = ExecutionRef::new("queue-execution", "run-0").expect("execution identity");
@@ -637,6 +640,7 @@ async fn postgres_job_queue_quarantines_poison_and_bounds_crash_redelivery() {
         dsn: format!("postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"),
     };
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresModuleSet::all())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -647,8 +651,8 @@ async fn postgres_job_queue_quarantines_poison_and_bounds_crash_redelivery() {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("run PostgreSQL migrations");
     let execution = ExecutionRef::new("quarantine-execution", "run-0").expect("execution");
@@ -831,6 +835,7 @@ async fn postgres_job_queue_receive_dropped_in_flight_can_orphan_leases() {
         dsn: format!("postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"),
     };
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresModuleSet::all())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -841,8 +846,8 @@ async fn postgres_job_queue_receive_dropped_in_flight_can_orphan_leases() {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("run PostgreSQL migrations");
     let execution = ExecutionRef::new("cancel-execution", "run-0").expect("execution identity");

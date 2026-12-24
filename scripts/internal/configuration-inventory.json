@@ -12508,19 +12508,6 @@
       "owner": "hosting/src/storage_postgres_implementation/messages.rs"
     },
     {
-      "id": "hosting/src/storage_postgres_implementation/migrations.rs::constant:LATEST_SCHEMA_VERSION:0",
-      "path": "hosting/src/storage_postgres_implementation/migrations.rs",
-      "name": "LATEST_SCHEMA_VERSION",
-      "value": "54",
-      "class": "C",
-      "perfType": "T7",
-      "level": "L0",
-      "key": null,
-      "reason": "PostgreSQL storage schema version 54 is the newest migration registered by this implementation.",
-      "status": "reviewed",
-      "owner": "hosting/src/storage_postgres_implementation/migrations.rs"
-    },
-    {
       "id": "hosting/src/storage_postgres_implementation/migrations.rs::constant:MIGRATION_LOCK_ID:0",
       "path": "hosting/src/storage_postgres_implementation/migrations.rs",
       "name": "MIGRATION_LOCK_ID",

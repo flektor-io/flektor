@@ -1,5 +1,7 @@
 //! PostgreSQL persistence for human-task records and their idempotent decisions.
 
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use flektor_contracts::domain::{
@@ -26,9 +28,9 @@ pub struct PostgresHumanTaskStore {
 }
 
 impl PostgresHumanTaskStore {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self { storage }
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::HumanTasks)?;
+        Ok(Self { storage })
     }
 
     async fn load_on(

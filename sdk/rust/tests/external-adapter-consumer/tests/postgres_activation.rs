@@ -1,5 +1,5 @@
 use flektor_host::storage_postgres_implementation::{
-    PostgresDurableActivationStore, PostgresMigrator, PostgresOptions, PostgresStorage,
+    PostgresDurableActivationStore, PostgresOptions, PostgresStorage,
     PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -56,11 +56,11 @@ async fn postgres_activation_authority_passes_shared_external_conformance() {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
-    let authority = PostgresDurableActivationStore::new(storage.pool().clone());
+    let authority = PostgresDurableActivationStore::new(storage.clone()).expect("selected schema module");
 
     // Act
     assert_durable_activation_conformance(&authority).await;

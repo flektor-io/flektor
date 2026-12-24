@@ -1,5 +1,7 @@
 //! PostgreSQL registry and recoverable upload obligations for external blob stores.
 
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use std::{collections::BTreeSet, time::Duration};
 
 use chrono::{DateTime, Duration as ChronoDuration};
@@ -26,9 +28,9 @@ pub struct PostgresBlobReferenceRegistry {
 }
 
 impl PostgresBlobReferenceRegistry {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self { storage }
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Artifacts)?;
+        Ok(Self { storage })
     }
 
     fn lease_until(now: DateTime<chrono::Utc>, lease: Duration) -> DateTime<chrono::Utc> {

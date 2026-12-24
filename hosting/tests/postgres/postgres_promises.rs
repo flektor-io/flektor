@@ -19,8 +19,8 @@ use flektor_contracts::domain::{
 };
 use flektor_contracts::ports::{AwakeableTokenDeliveryKey, DurablePromisePort};
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresPromiseStore, PostgresPromiseWakeResource,
-    PostgresStorage, PostgresTls, PromiseEscrowKey, TlsMode,
+    PostgresBase, PostgresModule, PostgresOptions, PostgresPromiseStore,
+    PostgresPromiseWakeResource, PostgresStorage, PostgresTls, PromiseEscrowKey, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -71,6 +71,11 @@ pub async fn start_store() -> Option<(
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Promises),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -81,11 +86,12 @@ pub async fn start_store() -> Option<(
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL test storage");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
-    let promises = PostgresPromiseStore::new(storage.clone(), PromiseEscrowKey::new([9; 32]));
+    let promises = PostgresPromiseStore::new(storage.clone(), PromiseEscrowKey::new([9; 32]))
+        .expect("selected schema module");
     Some((container, storage, promises))
 }
 
@@ -352,6 +358,11 @@ async fn pending_promise_wake_survives_restart_and_enters_the_job_outbox_once() 
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Promises),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -362,7 +373,8 @@ async fn pending_promise_wake_survives_restart_and_enters_the_job_outbox_once() 
     let restarted_storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("reconnect PostgreSQL after process restart");
-    let wake_resource = PostgresPromiseWakeResource::new(restarted_storage.clone());
+    let wake_resource = PostgresPromiseWakeResource::new(restarted_storage.clone())
+        .expect("selected schema module");
     let dispatched = wake_resource
         .dispatch_pending(16)
         .await

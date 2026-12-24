@@ -16,8 +16,8 @@ use flektor_contracts::{
     ports::EntityStorePort,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresEntityCommandOutbox, PostgresEntityInbox, PostgresEntityStore, PostgresMigrator,
-    PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    PostgresBase, PostgresEntityCommandOutbox, PostgresEntityInbox, PostgresEntityStore,
+    PostgresModule, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -63,6 +63,11 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Entities),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -73,8 +78,8 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL test storage");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     Some((container, storage))
@@ -100,9 +105,9 @@ async fn entity_inbox_and_outbox_deliver_at_least_once_with_idempotent_receipts(
     };
     let context = NodeContext::new();
     let entity = entity();
-    let store = PostgresEntityStore::new(storage.clone());
-    let inbox = PostgresEntityInbox::new(storage.clone());
-    let outbox = PostgresEntityCommandOutbox::new(storage);
+    let store = PostgresEntityStore::new(storage.clone()).expect("selected schema module");
+    let inbox = PostgresEntityInbox::new(storage.clone()).expect("selected schema module");
+    let outbox = PostgresEntityCommandOutbox::new(storage).expect("selected schema module");
     let holder = LockHolder::StateMutation {
         mutation_id: "entity-mutation-1".into(),
     };

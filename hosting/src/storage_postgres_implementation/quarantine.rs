@@ -1,3 +1,4 @@
+use crate::storage_postgres_implementation::PostgresModule;
 use sqlx::postgres::PgRow as PostgresPgRow;
 use std::{sync::Arc, time::Duration};
 
@@ -34,6 +35,7 @@ pub struct PostgresQuarantineStore {
 
 impl PostgresQuarantineStore {
     pub fn new(storage: PostgresStorage, retention: Duration) -> Result<Self, CoreError> {
+        storage.require_module(PostgresModule::Quarantine)?;
         let maximum = MAX_INGRESS_QUARANTINE_RETENTION;
         if retention < MIN_INGRESS_QUARANTINE_RETENTION || retention > maximum {
             return Err(CoreError::InvalidCommand {

@@ -5,7 +5,7 @@ use std::future::pending;
 use std::time::{Duration, Instant};
 
 use flektor_host::storage_postgres_implementation::{
-    PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    PostgresBase, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -67,6 +67,7 @@ async fn silent_connections_do_not_block_the_pool() {
     let port = container.get_host_port_ipv4(5432).await.expect("port");
     let (proxy_port, silence) = proxy(format!("{host}:{port}")).await;
     let options = PostgresOptions::new("postgres/proxy")
+        .with_modules(PostgresBase::Minimal.modules())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,

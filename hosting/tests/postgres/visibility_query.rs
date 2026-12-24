@@ -27,9 +27,9 @@ use flektor_contracts::{
     },
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, PostgresVisibilityIndexer,
-    PostgresVisibilityQuery, TlsMode, VisibilityAttribute, VisibilityAttributeType,
-    VisibilityCursorKeys, VisibilityOptions, VisibilitySchema,
+    PostgresBase, PostgresModule, PostgresOptions, PostgresStorage, PostgresTls,
+    PostgresVisibilityIndexer, PostgresVisibilityQuery, TlsMode, VisibilityAttribute,
+    VisibilityAttributeType, VisibilityCursorKeys, VisibilityOptions, VisibilitySchema,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use serde_json::{Value, json};
@@ -204,6 +204,11 @@ async fn visibility_query_scopes_filters_pages_and_invalidates_cursors_on_schema
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Visibility),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -214,10 +219,7 @@ async fn visibility_query_scopes_filters_pages_and_invalidates_cursors_on_schema
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("apply migrations");
+    storage.migrate_schema().await.expect("apply migrations");
     let indexer = PostgresVisibilityIndexer::new(storage.clone(), VisibilityOptions::default())
         .expect("visibility defaults");
     let first_scope = ProductScope::new("visibility-query-org-a", "postgres", "integration")
@@ -309,7 +311,8 @@ async fn visibility_query_scopes_filters_pages_and_invalidates_cursors_on_schema
     .await
     .expect("seed failed-node projection");
     let provider =
-        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([7; 32], None));
+        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([7; 32], None))
+            .expect("selected schema module");
     let filter = VisibilityFilter {
         statuses: vec!["running".into()],
         pinned_workflow_versions: vec!["1.0.0".into()],
@@ -630,6 +633,11 @@ async fn visibility_query_cost_curve_and_count_cap_stay_bounded_by_page_size() {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Visibility),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -640,10 +648,7 @@ async fn visibility_query_cost_curve_and_count_cap_stay_bounded_by_page_size() {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("apply migrations");
+    storage.migrate_schema().await.expect("apply migrations");
     let scope = ProductScope::new("visibility-cost-org", "postgres", "campaign")
         .expect("visibility campaign scope");
     let indexer = PostgresVisibilityIndexer::new(storage.clone(), VisibilityOptions::default())
@@ -653,7 +658,8 @@ async fn visibility_query_cost_curve_and_count_cap_stay_bounded_by_page_size() {
         .await
         .expect("enable query campaign scope");
     let provider =
-        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([11; 32], None));
+        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([11; 32], None))
+            .expect("selected schema module");
     let filter = VisibilityFilter {
         statuses: vec!["running".into()],
         ..VisibilityFilter::default()

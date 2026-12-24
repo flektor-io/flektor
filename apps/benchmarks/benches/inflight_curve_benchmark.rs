@@ -25,8 +25,8 @@ use flektor_contracts::ports::{FlowControlStorePort, SchedulerAdapter, StateStor
 use flektor_host::host::{FlektorRuntime, Host, HostBuilder, WorkflowSource};
 #[cfg(feature = "postgres-state")]
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions, PostgresScheduler,
-    PostgresStateStore, PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
+    PostgresJobQueue, PostgresMembership, PostgresOptions, PostgresScheduler, PostgresStateStore,
+    PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
 };
 #[cfg(feature = "postgres-state")]
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -209,9 +209,7 @@ impl Cell {
             client_key: None,
         })?;
         let storage = PostgresStorage::connect(options, &EnvironmentDsn(dsn)).await?;
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
-            .await?;
+        storage.migrate_schema().await?;
         let queue = Arc::new(PostgresJobQueue::new(storage.clone()));
         let state: Arc<dyn StateStorePort> = Arc::new(PostgresStateStore::new(storage.clone()));
         let flow = Arc::new(StateBackedFlowControlStore::new(state));

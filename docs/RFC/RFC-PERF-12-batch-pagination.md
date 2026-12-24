@@ -8,7 +8,7 @@
 uses ordered LIMIT and OFFSET in `load_preview_page` and `load_batch_page`. The batch path
 validates scope, prunes expired receipts, bounds the page to 1–200, reads a receipt and
 fetches one extra item to derive the next numeric offset. The
-[ledger migration](../../hosting/src/migrations/0037_batch_recovery_ledger.sql) has a scoped
+[ledger migration](../../hosting/src/migrations/batch/0001_baseline.sql) has a scoped
 primary key ending in batch ID and ordinal. It enforces nonnegative ordinal and uniqueness,
 which alone do not prove density.
 

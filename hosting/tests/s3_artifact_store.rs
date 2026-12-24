@@ -45,8 +45,8 @@ use flektor_host::objects_s3::{
     S3BlobStore, S3Client, S3CredentialHandles, S3Options, S3ServerSideEncryption, S3SnapshotStore,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresBlobReferenceRegistry, PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls,
-    PostgresVisibilityIndexer, PostgresVisibilityQuery, TlsMode, VisibilityCursorKeys,
+    PostgresBase, PostgresBlobReferenceRegistry, PostgresModule, PostgresOptions, PostgresStorage,
+    PostgresTls, PostgresVisibilityIndexer, PostgresVisibilityQuery, TlsMode, VisibilityCursorKeys,
     VisibilityOptions,
 };
 use flektor_host::{S3ArchiveExporter, S3SnapshotArtifactStore};
@@ -233,6 +233,13 @@ async fn start_storage() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> 
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Retention)
+                .with(PostgresModule::Artifacts)
+                .with(PostgresModule::Visibility),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -243,8 +250,8 @@ async fn start_storage() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> 
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL test storage");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     Some((container, storage))
@@ -277,7 +284,7 @@ async fn start_store(storage: PostgresStorage) -> (FixtureS3Server, S3Client, S3
     (
         fixture,
         client.clone(),
-        S3ArtifactStore::new(client, storage),
+        S3ArtifactStore::new(client, storage).expect("selected schema module"),
     )
 }
 
@@ -303,7 +310,10 @@ async fn start_archive_store(storage: PostgresStorage) -> (FixtureS3Server, S3Ar
         resolver,
     )
     .expect("S3 archive client");
-    (fixture, S3ArtifactStore::new(client, storage))
+    (
+        fixture,
+        S3ArtifactStore::new(client, storage).expect("selected schema module"),
+    )
 }
 
 fn write_metadata(idempotency_key: &str) -> ArtifactWriteMetadata {
@@ -586,7 +596,7 @@ async fn stale_multipart_sessions_are_reconciled_after_store_recreation() {
     drop(store);
 
     // Act
-    let restarted_store = S3ArtifactStore::new(client, storage);
+    let restarted_store = S3ArtifactStore::new(client, storage).expect("selected schema module");
     let relay = S3ArtifactCleanupRelay::new(restarted_store, Duration::from_secs(3600), 10)
         .expect("cleanup relay options");
     let mut recovery_context = NodeContext::new();
@@ -618,7 +628,7 @@ async fn cancel_write_aborts_a_persisted_session_after_store_recreation() {
         .await
         .expect("begin artifact upload");
     drop(store);
-    let restarted_store = S3ArtifactStore::new(client, storage);
+    let restarted_store = S3ArtifactStore::new(client, storage).expect("selected schema module");
 
     // Act
     restarted_store
@@ -673,9 +683,9 @@ async fn snapshot_repository_validates_s3_archive_and_detects_corruption() {
         return;
     };
     let (fixture, client, _) = start_store(storage.clone()).await;
-    let artifacts = Arc::new(S3SnapshotArtifactStore::new(S3SnapshotStore::new(
-        client, storage,
-    )));
+    let artifacts = Arc::new(S3SnapshotArtifactStore::new(
+        S3SnapshotStore::new(client, storage).expect("selected schema module"),
+    ));
     let context = NodeContext::new();
     let execution = ExecutionRef::new("snapshot-1", "run-0").expect("execution reference");
     let repository = SnapshotRepository::new(
@@ -739,7 +749,10 @@ async fn blob_put_is_idempotent_reads_verify_digest_and_delete_is_idempotent() {
         return;
     };
     let (fixture, client, _) = start_store(storage.clone()).await;
-    let store = S3BlobStore::new(client, PostgresBlobReferenceRegistry::new(storage));
+    let store = S3BlobStore::new(
+        client,
+        PostgresBlobReferenceRegistry::new(storage).expect("selected schema module"),
+    );
     let context = NodeContext::new();
     let bytes = b"content-addressed blob".to_vec();
     let blob = BlobInput {
@@ -779,7 +792,10 @@ async fn blob_reads_reject_corruption_without_removing_the_registered_object() {
         return;
     };
     let (fixture, client, _) = start_store(storage.clone()).await;
-    let store = S3BlobStore::new(client, PostgresBlobReferenceRegistry::new(storage));
+    let store = S3BlobStore::new(
+        client,
+        PostgresBlobReferenceRegistry::new(storage).expect("selected schema module"),
+    );
     let context = NodeContext::new();
     let reference = store
         .put_if_absent(
@@ -819,7 +835,7 @@ async fn lost_blob_put_response_keeps_a_recoverable_obligation() {
         return;
     };
     let (fixture, client, _) = start_store(storage.clone()).await;
-    let references = PostgresBlobReferenceRegistry::new(storage);
+    let references = PostgresBlobReferenceRegistry::new(storage).expect("selected schema module");
     let store = S3BlobStore::new(client, references.clone());
     let mut upload_context = NodeContext::new();
     let started_at = DateTime::from_timestamp(1_800_000_000, 0).expect("start time");
@@ -896,7 +912,8 @@ fn failed_blob_put_keeps_a_recoverable_obligation() {
                 return;
             };
             let (fixture, client, _) = start_store(storage.clone()).await;
-            let references = PostgresBlobReferenceRegistry::new(storage);
+            let references =
+                PostgresBlobReferenceRegistry::new(storage).expect("selected schema module");
             let store = S3BlobStore::new(client, references.clone());
             let mut upload_context = NodeContext::new();
             let started_at = DateTime::from_timestamp(1_800_000_000, 0).expect("start time");
@@ -973,7 +990,8 @@ async fn failed_blob_reference_completion_keeps_a_recoverable_obligation() {
         return;
     };
     let (fixture, client, _) = start_store(storage.clone()).await;
-    let references = PostgresBlobReferenceRegistry::new(storage.clone());
+    let references =
+        PostgresBlobReferenceRegistry::new(storage.clone()).expect("selected schema module");
     let store = S3BlobStore::new(client, references.clone());
     query(
         "CREATE FUNCTION flektor_test_fail_blob_completion() RETURNS trigger
@@ -1070,7 +1088,8 @@ async fn postgres_s3_catalogs_resolve_profiles_config_schemas_and_assets() {
         return;
     };
     let (fixture, client, _) = start_store(storage.clone()).await;
-    let catalog = PostgresCatalogStore::new(storage.clone(), client.clone());
+    let catalog =
+        PostgresCatalogStore::new(storage.clone(), client.clone()).expect("selected schema module");
     let asset_registry = PostgresAssetRegistry::new(catalog.clone());
     let mut context = NodeContext::new();
     context.execution.scope =
@@ -1202,7 +1221,10 @@ async fn blob_sweep_keeps_live_objects_and_removes_unreferenced_objects() {
         return;
     };
     let (fixture, client, _) = start_store(storage.clone()).await;
-    let store = S3BlobStore::new(client, PostgresBlobReferenceRegistry::new(storage));
+    let store = S3BlobStore::new(
+        client,
+        PostgresBlobReferenceRegistry::new(storage).expect("selected schema module"),
+    );
     let context = NodeContext::new();
     let live = store
         .put_if_absent(
@@ -1429,6 +1451,7 @@ async fn archive_export_verifies_s3_objects_before_committing_archived_visibilit
     .expect("read archived visibility marker");
     let live_visibility =
         PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([7; 32], None))
+            .expect("selected schema module")
             .query(
                 &scope,
                 VisibilityQuery {

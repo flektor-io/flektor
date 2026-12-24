@@ -21,7 +21,7 @@ use flektor_control_redis::{
     RedisCircuitBreakerStore, RedisControlPlane, RedisFlowControlStore, RedisOptions,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_sdk::plugins::api::{OperatorError, SecretHandleResolver};
@@ -140,8 +140,8 @@ async fn start_services() -> Option<(
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL test service");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
 

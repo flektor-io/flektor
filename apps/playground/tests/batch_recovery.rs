@@ -44,8 +44,8 @@ use flektor_host::protocol_impl::{
     flektor_control_v1 as pb,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresBatchLedgerStore, PostgresBatchPreviewStore, PostgresJobOutbox, PostgresMigrator,
-    PostgresOptions, PostgresStorage, PostgresTls, PostgresVisibilityIndexer,
+    PostgresBase, PostgresBatchLedgerStore, PostgresBatchPreviewStore, PostgresJobOutbox,
+    PostgresModule, PostgresOptions, PostgresStorage, PostgresTls, PostgresVisibilityIndexer,
     PostgresVisibilityQuery, TlsMode, VisibilityCursorKeys, VisibilityOptions,
 };
 use flektor_hosting_testkit::FixturePort;
@@ -612,6 +612,7 @@ async fn thousand_failed_executions_trip_control_submit_failures_resume_and_do_n
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let postgres_options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresBase::Standard.modules().with(PostgresModule::Batch))
         .with_max_connections(192)
         .expect("configure PostgreSQL pool for the 128-control soak wave")
         .with_tls(PostgresTls {
@@ -624,10 +625,7 @@ async fn thousand_failed_executions_trip_control_submit_failures_resume_and_do_n
     let storage = PostgresStorage::connect(postgres_options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("migrate PostgreSQL");
+    storage.migrate_schema().await.expect("migrate PostgreSQL");
     let scope = ProductScope::new("local", "batch-recovery-batch", "integration")
         .expect("batch recovery scope");
     let indexer = PostgresVisibilityIndexer::new(storage.clone(), VisibilityOptions::default())
@@ -638,8 +636,10 @@ async fn thousand_failed_executions_trip_control_submit_failures_resume_and_do_n
         .expect("enable execution visibility");
     let provider = Arc::new(RecoveryProvider::new());
     let authorization = Arc::new(ControlledAuthorization::new());
-    let preview_store = Arc::new(PostgresBatchPreviewStore::new(storage.clone()));
-    let ledger_store = Arc::new(PostgresBatchLedgerStore::new(storage.clone()));
+    let preview_store =
+        Arc::new(PostgresBatchPreviewStore::new(storage.clone()).expect("selected schema module"));
+    let ledger_store =
+        Arc::new(PostgresBatchLedgerStore::new(storage.clone()).expect("selected schema module"));
     let ledger_port: Arc<dyn BatchLedgerPort> = ledger_store.clone();
     let outbox = PostgresJobOutbox::new(storage.clone());
     let test_queue = VolatileJobQueue::new(4_096, outbox.clone());
@@ -647,10 +647,10 @@ async fn thousand_failed_executions_trip_control_submit_failures_resume_and_do_n
         outbox.clone(),
         Arc::clone(&test_queue),
     ));
-    let visibility_query = Arc::new(PostgresVisibilityQuery::new(
-        storage.clone(),
-        VisibilityCursorKeys::new([16; 32], None),
-    ));
+    let visibility_query = Arc::new(
+        PostgresVisibilityQuery::new(storage.clone(), VisibilityCursorKeys::new([16; 32], None))
+            .expect("selected schema module"),
+    );
     let execution_store: Arc<dyn ExecutionStore> = Arc::new(storage.clone());
     let job_queue: Arc<dyn JobQueue> = Arc::new(PostgresOutboxJobQueue {
         outbox: outbox.clone(),

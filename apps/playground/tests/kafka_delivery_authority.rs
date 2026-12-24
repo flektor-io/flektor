@@ -31,7 +31,7 @@ use flektor_contracts::ports::{
 use flektor_host::host::HostBuilder;
 use flektor_host::host::{FlektorRuntime, QueueBundle, WorkflowSource};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobOutbox, PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    PostgresJobOutbox, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_queue_kafka::{KafkaOptions, KafkaQueueBundle};
 use flektor_runtime::composition::internal::StartOptions;
@@ -185,8 +185,8 @@ async fn duplicate_kafka_delivery_keeps_one_durable_transition_history() {
         .await
         .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     let options = KafkaOptions::new(
@@ -379,8 +379,8 @@ async fn semantic_commit_survives_lost_offset_ack_and_consumer_restart() {
         .await
         .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     let options = KafkaOptions::new(

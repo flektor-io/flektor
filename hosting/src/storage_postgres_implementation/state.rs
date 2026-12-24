@@ -197,13 +197,46 @@ impl PostgresStateStore {
         scope: &StateScope,
         operations: Vec<StateOperation>,
     ) -> Result<AppliedState, CoreError> {
-        let scope_key = Self::scope_key(scope)?;
         let mut transaction = self
             .storage
             .pool()
             .begin()
             .await
             .map_err(PostgresStorage::core_sqlx)?;
+        let (revision, written) =
+            Self::apply_operations_on(&mut transaction, scope, operations, context.now()).await?;
+        Ok(AppliedState {
+            transaction,
+            revision,
+            written,
+        })
+    }
+
+    /// Applies the mutation of a node inside the transaction that commits its transition.
+    pub(super) async fn apply_mutation_on(
+        connection: &mut PgConnection,
+        mutation: &StateMutation,
+        now: DateTime<Utc>,
+    ) -> Result<(), CoreError> {
+        mutation.validate()?;
+        Self::apply_operations_on(
+            connection,
+            &mutation.scope,
+            mutation.operations.clone(),
+            now,
+        )
+        .await
+        .map(|_| ())
+        .map_err(|error| mutation.commit_error(error))
+    }
+
+    async fn apply_operations_on(
+        connection: &mut PgConnection,
+        scope: &StateScope,
+        operations: Vec<StateOperation>,
+        now: DateTime<Utc>,
+    ) -> Result<(i64, BTreeMap<StateKey, StateEntry>), CoreError> {
+        let scope_key = Self::scope_key(scope)?;
         let mut scope_revision = sqlx::query_scalar::<_, i64>(
             "INSERT INTO flektor_state_scopes (scope_key, revision)
              VALUES ($1, 0)
@@ -211,7 +244,7 @@ impl PostgresStateStore {
              RETURNING revision",
         )
         .bind(&scope_key)
-        .fetch_one(&mut *transaction)
+        .fetch_one(&mut *connection)
         .await
         .map_err(PostgresStorage::core_sqlx)?;
         let mut written = BTreeMap::new();
@@ -224,7 +257,7 @@ impl PostgresStateStore {
                     expected_revision,
                 } => {
                     let entry = StateWrite::new(&scope_key, &key, expected_revision, revision)?
-                        .store_on(&mut transaction, value, context.now())
+                        .store_on(&mut *connection, value, now)
                         .await?;
                     written.insert(key, entry);
                 }
@@ -234,10 +267,8 @@ impl PostgresStateStore {
                     expected_revision,
                 } => {
                     let write = StateWrite::new(&scope_key, &key, expected_revision, revision)?;
-                    let value = write.patched_value_on(&mut transaction, &patch).await?;
-                    let entry = write
-                        .store_on(&mut transaction, value, context.now())
-                        .await?;
+                    let value = write.patched_value_on(&mut *connection, &patch).await?;
+                    let entry = write.store_on(&mut *connection, value, now).await?;
                     written.insert(key, entry);
                 }
                 StateOperation::Clear {
@@ -245,23 +276,19 @@ impl PostgresStateStore {
                     expected_revision,
                 } => {
                     StateWrite::new(&scope_key, &key, expected_revision, revision)?
-                        .clear_on(&mut transaction)
+                        .clear_on(&mut *connection)
                         .await?;
                     written.remove(&key);
                 }
                 StateOperation::ClearAll { namespace } => {
-                    Self::clear_namespace_on(&mut transaction, &scope_key, &namespace, revision)
+                    Self::clear_namespace_on(&mut *connection, &scope_key, &namespace, revision)
                         .await?;
                     written.retain(|key: &StateKey, _| key.namespace != namespace);
                 }
             }
             scope_revision = revision;
         }
-        Ok(AppliedState {
-            transaction,
-            revision: scope_revision,
-            written,
-        })
+        Ok((scope_revision, written))
     }
 
     async fn clear_namespace_on(
@@ -274,10 +301,6 @@ impl PostgresStateStore {
         sqlx::query(
             "WITH scope AS (
                 UPDATE flektor_state_scopes SET revision = $4 WHERE scope_key = $1
-             ), revisions AS (
-                UPDATE flektor_state_key_revisions
-                SET revision = $4
-                WHERE scope_key = $1 AND namespace_order = $2 AND namespace_id = $3
              )
              DELETE FROM flektor_state_entries
              WHERE scope_key = $1 AND namespace_order = $2 AND namespace_id = $3",
@@ -307,6 +330,7 @@ struct StateWrite<'a> {
     key: &'a StateKey,
     key_json: String,
     expected_revision: Option<i64>,
+    /// The revision that the scope gets with this change.
     revision: i64,
 }
 
@@ -333,10 +357,8 @@ impl<'a> StateWrite<'a> {
         patch: &JsonMap,
     ) -> Result<Value, CoreError> {
         let (revision, current) = sqlx::query_as::<_, (i64, Option<Json<Value>>)>(
-            "SELECT COALESCE((SELECT revision FROM flektor_state_key_revisions
-                              WHERE scope_key = $1 AND key_json = $2), 0),
-                    (SELECT value_json FROM flektor_state_entries
-                     WHERE scope_key = $1 AND key_json = $2)",
+            "SELECT COALESCE(MAX(revision), 0), (ARRAY_AGG(value_json))[1]
+             FROM flektor_state_entries WHERE scope_key = $1 AND key_json = $2",
         )
         .bind(self.scope_key)
         .bind(&self.key_json)
@@ -352,7 +374,8 @@ impl<'a> StateWrite<'a> {
         StateEntry::apply_patch(current.as_ref().map(|value| &value.0), patch)
     }
 
-    /// Stores the value and advances the revisions of the scope and the key in one statement.
+    /// Stores the value and advances the revisions of the scope and the key in one statement. The
+    /// revision of a key counts its writes and starts again after the key is removed.
     async fn store_on(
         &self,
         connection: &mut PgConnection,
@@ -366,22 +389,17 @@ impl<'a> StateWrite<'a> {
                 UPDATE flektor_state_scopes SET revision = $3
                 WHERE scope_key = $1
                   AND ($4::bigint IS NULL OR $4 = COALESCE(
-                       (SELECT revision FROM flektor_state_key_revisions
+                       (SELECT revision FROM flektor_state_entries
                         WHERE scope_key = $1 AND key_json = $2), 0))
                 RETURNING scope_key
-             ), key AS (
-                INSERT INTO flektor_state_key_revisions
-                    (scope_key, key_json, namespace_order, namespace_id, key_name, revision)
-                SELECT scope_key, $2, $5, $6, $7, $3 FROM scope
-                ON CONFLICT (scope_key, key_json) DO UPDATE SET revision = EXCLUDED.revision
              )
-             INSERT INTO flektor_state_entries
+             INSERT INTO flektor_state_entries AS entry
                 (scope_key, key_json, namespace_order, namespace_id, key_name,
                  value_json, revision, updated_at)
-             SELECT scope_key, $2, $5, $6, $7, $8, $3, $9 FROM scope
+             SELECT scope_key, $2, $5, $6, $7, $8, 1, $9 FROM scope
              ON CONFLICT (scope_key, key_json) DO UPDATE SET
                 value_json = EXCLUDED.value_json,
-                revision = EXCLUDED.revision,
+                revision = entry.revision + 1,
                 updated_at = EXCLUDED.updated_at
              RETURNING value_json, revision, updated_at",
         )
@@ -401,34 +419,24 @@ impl<'a> StateWrite<'a> {
         PostgresStateStore::decode_entry(&row)
     }
 
-    /// Removes the value and advances the revisions of the scope and the key in one statement.
+    /// Removes the value and advances the revision of the scope in one statement.
     async fn clear_on(&self, connection: &mut PgConnection) -> Result<(), CoreError> {
-        let (namespace_order, namespace_id) =
-            PostgresStateStore::namespace_order(&self.key.namespace);
         let advanced = sqlx::query(
-            "WITH scope AS (
-                UPDATE flektor_state_scopes SET revision = $3
-                WHERE scope_key = $1
-                  AND ($4::bigint IS NULL OR $4 = COALESCE(
-                       (SELECT revision FROM flektor_state_key_revisions
-                        WHERE scope_key = $1 AND key_json = $2), 0))
-                RETURNING scope_key
-             ), entry AS (
+            "WITH entry AS (
                 DELETE FROM flektor_state_entries
-                WHERE scope_key = (SELECT scope_key FROM scope) AND key_json = $2
+                WHERE scope_key = $1 AND key_json = $2
+                  AND ($4::bigint IS NULL OR $4 = revision)
              )
-             INSERT INTO flektor_state_key_revisions
-                (scope_key, key_json, namespace_order, namespace_id, key_name, revision)
-             SELECT scope_key, $2, $5, $6, $7, $3 FROM scope
-             ON CONFLICT (scope_key, key_json) DO UPDATE SET revision = EXCLUDED.revision",
+             UPDATE flektor_state_scopes SET revision = $3
+             WHERE scope_key = $1
+               AND ($4::bigint IS NULL OR $4 = COALESCE(
+                    (SELECT revision FROM flektor_state_entries
+                     WHERE scope_key = $1 AND key_json = $2), 0))",
         )
         .bind(self.scope_key)
         .bind(&self.key_json)
         .bind(self.revision)
         .bind(self.expected_revision)
-        .bind(namespace_order)
-        .bind(namespace_id)
-        .bind(&self.key.name)
         .execute(connection)
         .await
         .map_err(PostgresStorage::core_sqlx)?

@@ -78,7 +78,8 @@ because they change the installed schema and public types.
 | 3 | P1 | [STORAGE-03 · Start the first release from a clean PostgreSQL baseline](RFC-STORAGE-03-clean-baseline.md) | STORAGE-01, STORAGE-02 | Compare the catalogs of two databases built from the current chain |
 | 4 | P2 | [STORAGE-04 · Enable optional durable capabilities from the SDKs](RFC-STORAGE-04-optional-capabilities.md) | STORAGE-02 | Trace one durable promise from an SDK option to its PostgreSQL row |
 
-STORAGE-02 and STORAGE-03 ship together. STORAGE-04 can follow the first release.
+The first three are implemented; STORAGE-02 and STORAGE-03 shipped together. STORAGE-04 can follow the
+first release.
 
 ## Final measurement
 

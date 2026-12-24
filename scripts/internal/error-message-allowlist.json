@@ -19,6 +19,7 @@
     "bytes",
     "capability",
     "category",
+    "checks",
     "client",
     "column",
     "column_name",
@@ -89,6 +90,7 @@
     "message_type",
     "min_inflight",
     "minor",
+    "module",
     "module_id",
     "namespace",
     "name",
@@ -345,9 +347,10 @@
     {
       "path": "apps/loopback/src/lib.rs",
       "functions": [
-        "bind"
+        "bind",
+        "install"
       ],
-      "reason": "Listener binding errors are returned to the loopback service startup boundary."
+      "reason": "Listener binding and remote bridge setup errors are returned to the loopback service startup boundary."
     },
     {
       "path": "apps/playground/src/harness/connector_testkit.rs",
@@ -385,6 +388,15 @@
         "validate_catalog_examples"
       ],
       "reason": "Tutorial compilation helpers return readable document diagnostics to the tutorial verification harness."
+    },
+    {
+      "path": "apps/process-launcher/src/loader.rs",
+      "functions": [
+        "run",
+        "sibling_library_path",
+        "verify_bridge_identity"
+      ],
+      "reason": "The launcher prints library loading failures and exits, so its process boundary receives text."
     },
     {
       "path": "connectors/cache/src/fingerprint.rs",

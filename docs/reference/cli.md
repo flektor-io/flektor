@@ -2037,11 +2037,30 @@ Usage: flektorctl storage migrate postgres [OPTIONS] --connection-ref <CONNECTIO
 
 Options:
       --connection-ref <CONNECTION_REF>
+
       --schema <SCHEMA>
+
+      --base <BASE>
+          Group of schema modules to start from: `standard` (the default) or `minimal`
+      --module <MODULES>
+          Schema module to add to the base, such as `promises`. Repeat it for more modules
       --secrets-dir <SECRETS_DIR>
-      --organization <ORGANIZATION>      Organization scope
-      --output <OUTPUT>                  [default: name]
-  -h, --help                             Print help
+
+
+
+
+
+
+
+      --organization <ORGANIZATION>
+          Organization scope
+
+
+      --output <OUTPUT>
+          [default: name]
+
+  -h, --help
+          Print help
 ```
 
 ## `flektorctl storage status`
@@ -2066,11 +2085,30 @@ Usage: flektorctl storage status postgres [OPTIONS] --connection-ref <CONNECTION
 
 Options:
       --connection-ref <CONNECTION_REF>
+
       --schema <SCHEMA>
+
+      --base <BASE>
+          Group of schema modules to start from: `standard` (the default) or `minimal`
+      --module <MODULES>
+          Schema module to add to the base, such as `promises`. Repeat it for more modules
       --secrets-dir <SECRETS_DIR>
-      --organization <ORGANIZATION>      Organization scope
-      --output <OUTPUT>                  [default: name]
-  -h, --help                             Print help
+
+
+
+
+
+
+
+      --organization <ORGANIZATION>
+          Organization scope
+
+
+      --output <OUTPUT>
+          [default: name]
+
+  -h, --help
+          Print help
 ```
 
 ## `flektorctl schedule`

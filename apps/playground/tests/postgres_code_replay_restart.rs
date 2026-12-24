@@ -19,9 +19,8 @@ use flektor_contracts::ports::{
 use flektor_host::host::HostBuilder;
 use flektor_host::host::{FlektorRuntime, QueueBundle};
 use flektor_host::storage_postgres_implementation::{
-    PostgresDurableActivationStore, PostgresJobQueue, PostgresMembership, PostgresMigrator,
-    PostgresOptions, PostgresScheduleDispatcher, PostgresScheduler, PostgresStorage, PostgresTls,
-    TlsMode,
+    PostgresDurableActivationStore, PostgresJobQueue, PostgresMembership, PostgresOptions,
+    PostgresScheduleDispatcher, PostgresScheduler, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_runtime::composition::internal::StartOptions;
 use flektor_sdk::{
@@ -104,8 +103,10 @@ fn runtime(storage: Arc<PostgresStorage>) -> FlektorRuntime {
         .port("scheduler", scheduler_port)
         .expect("install PostgreSQL scheduler");
     host_builder = host_builder.resource(Arc::new(PostgresScheduleDispatcher::new(scheduler)));
-    let activation: Arc<dyn DurableActivationPort> =
-        Arc::new(PostgresDurableActivationStore::new(storage.pool().clone()));
+    let activation: Arc<dyn DurableActivationPort> = Arc::new(
+        PostgresDurableActivationStore::new(storage.as_ref().clone())
+            .expect("selected schema module"),
+    );
     host_builder = host_builder
         .port(DURABLE_ACTIVATION_PORT_NAME, activation)
         .expect("install PostgreSQL durable activation port");
@@ -238,8 +239,8 @@ async fn postgres_code_replay_over_300_entries_recovers_after_runtime_restart() 
             .await
             .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
 

@@ -31,7 +31,10 @@
       "durability.connection",
       "durability.connection.type",
       "durability.connection.ref",
-      "durability.schema"
+      "durability.schema",
+      "durability.base",
+      "durability.modules",
+      "durability.modules[]"
     ],
     "runtime": [
       "runtime",
@@ -520,7 +523,10 @@
         "durability.connection",
         "durability.connection.type",
         "durability.connection.ref",
-        "durability.schema"
+        "durability.schema",
+        "durability.base",
+        "durability.modules",
+        "durability.modules[]"
       ],
       "runtime": [
         "runtime",

@@ -38,9 +38,11 @@ Tenant activation records use NUL-free compound keys so their JSONB values remai
 PostgreSQL. Existing legacy activation keys remain recognized during recovery and are removed when
 the activation is released.
 
-PostgreSQL schema changes are forward-only, checksummed migrations. Opening a pool does not modify
+PostgreSQL schema changes are forward-only, checksummed migrations. The schema is split into modules:
+the `standard` base has 29 tables, `minimal` has 19, and [optional modules](../../hosting/postgres.md#schema-modules)
+add the rest. Opening a pool does not modify
 the schema. Operators run `PostgresMigrator::migrate` as an explicit deployment step before starting
-a Host. The Host readiness resource checks schema version and checksums, required role privileges,
+a Host. The Host readiness resource checks the version and checksum of each module, required role privileges,
 server capabilities, and the restore-reconciliation barrier before marking the database ready.
 The connection string is resolved from a secret handle; `PostgresOptions` does not accept a literal
 DSN as configuration.

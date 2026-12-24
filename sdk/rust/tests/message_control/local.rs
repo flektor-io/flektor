@@ -27,7 +27,7 @@ use flektor_host::host::{FlektorRuntime, HostBuilder};
 use flektor_host::protocol_impl::control::{ControlHost, ControlRequestContext};
 use flektor_host::protocol_impl::flektor_control_v1 as pb;
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_runtime::local::volatile::VolatileJobQueue;
 use flektor_sdk::code::host::{
@@ -118,8 +118,8 @@ impl PostgresDatabase {
         let storage = PostgresStorage::connect(options, &resolver)
             .await
             .expect("connect PostgreSQL storage");
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
+        storage
+            .migrate_schema()
             .await
             .expect("apply PostgreSQL migrations");
         Arc::new(storage)

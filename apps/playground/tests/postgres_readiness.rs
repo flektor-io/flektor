@@ -38,9 +38,9 @@ use flektor_contracts::ports::{
 use flektor_host::host::HostBuilder;
 use flektor_host::host::{FlektorRuntime, QueueBundle, WorkflowSource};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobOutbox, PostgresMigrator, PostgresOptions, PostgresPromiseStore,
-    PostgresScheduleDispatcher, PostgresScheduler, PostgresStorage, PostgresStorageError,
-    PostgresTimer, PostgresTls, PromiseEscrowKey, TlsMode,
+    PostgresBase, PostgresJobOutbox, PostgresMigrator, PostgresModule, PostgresOptions,
+    PostgresPromiseStore, PostgresScheduleDispatcher, PostgresScheduler, PostgresStorage,
+    PostgresStorageError, PostgresTimer, PostgresTls, PromiseEscrowKey, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_queue_kafka::{KafkaOptions, KafkaQueueBundle};
@@ -102,6 +102,11 @@ async fn postgres_resource_keeps_host_unready_until_schema_and_restore_checks_pa
         "postgres://postgres:postgres@{host_address}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Standard
+                .modules()
+                .with(PostgresModule::Promises),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -122,8 +127,8 @@ async fn postgres_resource_keeps_host_unready_until_schema_and_restore_checks_pa
 
     // Act
     let before_migration = host.readiness().await;
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     let after_migration = host.readiness().await;
@@ -179,6 +184,11 @@ async fn runtime_workflow_start_recovers_after_postgres_backup_restore_and_kafka
         "postgres://postgres:postgres@{host_address}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Standard
+                .modules()
+                .with(PostgresModule::Promises),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -191,8 +201,8 @@ async fn runtime_workflow_start_recovers_after_postgres_backup_restore_and_kafka
             .await
             .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     let kafka_options = KafkaOptions::new(
@@ -579,10 +589,10 @@ async fn connect_postgres_runtime(
     host_builder = host_builder
         .port("timer", timer)
         .expect("install PostgreSQL timer");
-    let promises: Arc<dyn DurablePromisePort> = Arc::new(PostgresPromiseStore::new(
-        storage.as_ref().clone(),
-        PromiseEscrowKey::new([0x13; 32]),
-    ));
+    let promises: Arc<dyn DurablePromisePort> = Arc::new(
+        PostgresPromiseStore::new(storage.as_ref().clone(), PromiseEscrowKey::new([0x13; 32]))
+            .expect("selected schema module"),
+    );
     host_builder = host_builder
         .port("promises", promises)
         .expect("install PostgreSQL promises");
@@ -768,6 +778,11 @@ async fn postgres_runtime_recovers_one_workflow_across_timer_signal_child_promis
         "postgres://postgres:postgres@{host_address}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Standard
+                .modules()
+                .with(PostgresModule::Promises),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -839,8 +854,8 @@ async fn postgres_runtime_recovers_one_workflow_across_timer_signal_child_promis
             .await
             .expect("connect PostgreSQL for promise setup"),
     );
-    PostgresMigrator::new(migration_storage.pool().clone())
-        .migrate()
+    migration_storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
     migration_storage.pool().close().await;
@@ -875,7 +890,8 @@ async fn postgres_runtime_recovers_one_workflow_across_timer_signal_child_promis
         .expect("start combined PostgreSQL recovery workflow");
     assert_eq!(start.execution.as_ref(), Some(&execution));
     let promise_store =
-        PostgresPromiseStore::new(storage.as_ref().clone(), PromiseEscrowKey::new([0x13; 32]));
+        PostgresPromiseStore::new(storage.as_ref().clone(), PromiseEscrowKey::new([0x13; 32]))
+            .expect("selected schema module");
     let promise_ref = PromiseRef::new(execution.clone(), "approval").expect("approval promise");
     let (_promise, token) = promise_store
         .create(

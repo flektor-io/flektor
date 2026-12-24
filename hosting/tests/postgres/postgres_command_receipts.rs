@@ -20,7 +20,7 @@ use flektor_contracts::ports::{
     ScheduleWriteRequest,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresArchiveStore, PostgresDeploymentRegistry, PostgresMembership,
+    PostgresArchiveStore, PostgresDeploymentRegistry, PostgresMembership, PostgresModuleSet,
     PostgresScheduleControlStore, PostgresStorage,
 };
 use serde::Serialize;
@@ -29,7 +29,7 @@ use sqlx::types::Json;
 use testcontainers_modules::postgres::Postgres;
 use testcontainers_modules::testcontainers::ContainerAsync;
 
-use crate::postgres_terminal_wakeups::{connect, start_database};
+use crate::postgres_terminal_wakeups::{connect_with, start_database};
 
 const ROLLOUT_BUILD: &str = "rollout-build";
 const STATE_BUILD: &str = "state-build";
@@ -106,7 +106,8 @@ struct Fixture {
 impl Fixture {
     async fn start(scopes: &[&ProductScope]) -> Option<Self> {
         let (container, dsn) = start_database().await?;
-        let storage = connect(&dsn).await;
+        let storage = connect_with(&dsn, PostgresModuleSet::all()).await;
+        storage.migrate_schema().await.expect("install modules");
         let fixture = Self {
             identity: Self::activate_engine(&storage).await,
             _container: container,
@@ -256,8 +257,10 @@ impl Fixture {
                 .map_err(|error| format!("{error:?}"))
         }
 
-        let deployments = PostgresDeploymentRegistry::new(self.storage.clone());
-        let archives = PostgresArchiveStore::new(self.storage.clone());
+        let deployments =
+            PostgresDeploymentRegistry::new(self.storage.clone()).expect("selected schema module");
+        let archives =
+            PostgresArchiveStore::new(self.storage.clone()).expect("selected schema module");
         let context = NodeContext::new();
         let scope = attempt.scope.clone();
         let command_id = attempt.command_id.to_owned();
@@ -270,6 +273,7 @@ impl Fixture {
         match command {
             Command::WorkflowSchedule => outcome::<_, CoreError>(
                 PostgresScheduleControlStore::new(self.storage.clone())
+                    .expect("selected schema module")
                     .apply_schedule_write(
                         ScheduleWriteRequest {
                             scope,
@@ -542,6 +546,7 @@ async fn organization_removal_deletes_only_schedule_receipts() {
 
     // Act
     let schedules = PostgresScheduleControlStore::new(fixture.storage.clone())
+        .expect("selected schema module")
         .remove_organization_schedules(&removed.organization_id)
         .await
         .expect("remove organization schedules");

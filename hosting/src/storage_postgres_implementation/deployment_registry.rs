@@ -1,5 +1,7 @@
 //! PostgreSQL authority for worker builds and rollout policies.
 
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use flektor_contracts::domain::context::{NodeContext, ProductScope, WorkerDescriptor};
@@ -33,18 +35,19 @@ pub struct PostgresDeploymentRegistry {
 }
 
 impl PostgresDeploymentRegistry {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self {
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Deployments)?;
+        Ok(Self {
             storage,
             limits: DeploymentRegistryLimits::default(),
-        }
+        })
     }
 
     pub fn with_limits(
         storage: PostgresStorage,
         limits: DeploymentRegistryLimits,
     ) -> Result<Self, CoreError> {
+        storage.require_module(PostgresModule::Deployments)?;
         limits.validate()?;
         Ok(Self { storage, limits })
     }

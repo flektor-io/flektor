@@ -90,5 +90,5 @@ Three conditions apply to all rows:
 - No workflow has run in the public repository. Evidence that a record defers to CI is pending until a pull
   request to `main` starts the workflows.
 - The checks ran on Windows x64 and Linux x64. A later run on macOS arm64 covers only the rows that name it.
-- `STORAGE-01` to `STORAGE-04` and `PERF-28` were added during this audit. `STORAGE-01` is implemented;
-  the others stay proposed.
+- `STORAGE-01` to `STORAGE-04` and `PERF-28` were added during this audit. `STORAGE-01` to
+  `STORAGE-03` are implemented; the others stay proposed.

@@ -1,5 +1,6 @@
 //! PostgreSQL-backed engine membership with monotonic epochs and expiring leases.
 
+use crate::storage_postgres_implementation::PostgresModule;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use flektor_contracts::domain::context::NodeContext;
@@ -42,6 +43,9 @@ impl PostgresMembership {
         storage: PostgresStorage,
         config: EngineMembershipConfig,
     ) -> Result<Self, EngineMembershipError> {
+        storage
+            .require_module(PostgresModule::Cluster)
+            .map_err(|error| EngineMembershipError::Validation(error.to_string()))?;
         config.validate()?;
         Ok(Self { storage, config })
     }

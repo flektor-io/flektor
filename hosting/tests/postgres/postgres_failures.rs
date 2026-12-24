@@ -19,7 +19,8 @@ use sqlx::postgres::PgPoolOptions;
 use testcontainers_modules::postgres::Postgres;
 
 use flektor_host::storage_postgres_implementation::{
-    PostgresLockPort, PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    PostgresBase, PostgresLockPort, PostgresModule, PostgresOptions, PostgresStorage, PostgresTls,
+    TlsMode,
 };
 
 struct TestSecretResolver(String);
@@ -63,6 +64,7 @@ async fn postgres_timeout_and_connection_termination_are_bounded_and_recoverable
     let dsn = format!("postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable");
     let resolver = TestSecretResolver(dsn.clone());
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresBase::Minimal.modules().with(PostgresModule::Locks))
         .with_max_connections(4)
         .expect("connection pool bounds")
         .with_lock_timeout_ms(20)
@@ -77,14 +79,14 @@ async fn postgres_timeout_and_connection_termination_are_bounded_and_recoverable
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     let scope = ProductScope::new("failure-org", "postgres", "integration").expect("scope");
     let mut context = NodeContext::new();
     context.execution.scope = scope.clone();
-    let lock = PostgresLockPort::new(storage.clone());
+    let lock = PostgresLockPort::new(storage.clone()).expect("selected schema module");
     let first_execution = ExecutionRef::new("failure-owner-a", "run-0").expect("execution");
     context.execution.execution = first_execution.clone();
     let request = |execution: ExecutionRef, invocation: &str, owner: &str| LockAcquireRequest {

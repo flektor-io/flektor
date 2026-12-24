@@ -3,8 +3,8 @@ use std::time::Duration as TimeDuration;
 use std::{
     str::FromStr,
     sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicU32, Ordering},
     },
 };
 
@@ -13,7 +13,9 @@ use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::context::{DefinitionHash, ExecutionRef};
 use flektor_contracts::domain::error::{CoreError, StorageFailureKind};
 use flektor_contracts::domain::state::{ExecutionView, Incident};
-use flektor_contracts::domain::workflow::{NodeStatus, WorkflowDocument, WorkflowStatus};
+use flektor_contracts::domain::workflow::{
+    NodeStatus, RegistryState, WorkflowDocument, WorkflowStatus,
+};
 use flektor_contracts::ports::{ExecutionDeliveryView, NodeClaimRequest, ResourceLifecycle};
 use flektor_plugin_sdk::SecretHandleResolver;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -34,7 +36,9 @@ use crate::storage_postgres_implementation::definition_cache::{
     KnownDefinitions, PARSED_DEFINITION_CACHE_CAPACITY, ParsedDefinitionCache,
 };
 use crate::storage_postgres_implementation::query_keys::BindKeys;
-use crate::storage_postgres_implementation::{PostgresOptions, PostgresStorageError, TlsMode};
+use crate::storage_postgres_implementation::{
+    PostgresModule, PostgresModuleSet, PostgresOptions, PostgresStorageError, TlsMode,
+};
 
 /// How long an idle connection can take to answer before the pool replaces it.
 const CONNECTION_CHECK_TIMEOUT: TimeDuration = TimeDuration::from_secs(1);
@@ -81,6 +85,10 @@ pub struct PostgresStorage {
     options: PostgresOptions,
     readiness_verified: Arc<AtomicBool>,
     definitions: Arc<ParsedDefinitionCache>,
+    /// The modules that the database had at the last check, or zero before the first one.
+    installed: Arc<AtomicU32>,
+    /// Holds the workflow registrations of this process when the `registry` module is not selected.
+    pub(crate) local_registry: Arc<Mutex<RegistryState>>,
 }
 
 /// The part of a stored view that decides whether a node can be claimed.
@@ -186,6 +194,8 @@ impl PostgresStorage {
             options,
             readiness_verified: Arc::new(AtomicBool::new(false)),
             definitions: Arc::new(ParsedDefinitionCache::new(PARSED_DEFINITION_CACHE_CAPACITY)),
+            installed: Arc::default(),
+            local_registry: Arc::default(),
         })
     }
 
@@ -217,13 +227,16 @@ impl PostgresStorage {
 
     pub async fn verify_ready(&self) -> Result<SchemaStatus, PostgresStorageError> {
         self.readiness_verified.store(false, Ordering::Release);
-        let status = PostgresMigrator::new(self.pool.clone()).verify().await?;
+        let status = self.migrator().verify().await?;
+        self.remember_installed(
+            PostgresModuleSet::default().with_all(status.installed.iter().map(|item| item.module)),
+        );
         self.readiness_verified.store(true, Ordering::Release);
         Ok(status)
     }
 
     pub async fn schema_status(&self) -> Result<MigrationStatus, PostgresStorageError> {
-        PostgresMigrator::new(self.pool.clone()).status().await
+        self.migrator().status().await
     }
 
     pub async fn migrate_schema(&self) -> Result<MigrationReport, PostgresStorageError> {
@@ -234,7 +247,48 @@ impl PostgresStorage {
                 .await
                 .map_err(PostgresStorageError::from_sqlx)?;
         }
-        PostgresMigrator::new(self.pool.clone()).migrate().await
+        let report = self.migrator().migrate().await?;
+        self.remember_installed(
+            PostgresModuleSet::default().with_all(report.current.iter().map(|item| item.module)),
+        );
+        Ok(report)
+    }
+
+    fn migrator(&self) -> PostgresMigrator {
+        PostgresMigrator::new(self.pool.clone()).with_modules(self.options.modules)
+    }
+
+    fn remember_installed(&self, modules: PostgresModuleSet) {
+        self.installed.store(modules.bits(), Ordering::Release);
+    }
+
+    /// Requires that the configuration selects `module`.
+    pub(crate) fn require_module(
+        &self,
+        module: PostgresModule,
+    ) -> Result<(), PostgresStorageError> {
+        if self.options.modules.contains(module) {
+            Ok(())
+        } else {
+            Err(PostgresStorageError::MissingModule { module })
+        }
+    }
+
+    /// Returns the modules that the database had when this Host checked it.
+    ///
+    /// Use it for frequent operations. An operation that deletes shared data must read the current
+    /// modules in its own transaction with [`PostgresMigrator::installed_on`].
+    pub(crate) async fn installed_modules_on(
+        &self,
+        connection: &mut PgConnection,
+    ) -> Result<PostgresModuleSet, PostgresStorageError> {
+        if let Some(modules) = PostgresModuleSet::from_bits(self.installed.load(Ordering::Acquire))
+        {
+            return Ok(modules);
+        }
+        let modules = PostgresMigrator::installed_on(connection).await?;
+        self.remember_installed(modules);
+        Ok(modules)
     }
 
     pub(crate) async fn load_view_on(
@@ -491,17 +545,7 @@ impl PostgresStorage {
         if matches!(error, sqlx::Error::Encode(_)) {
             return Self::serialization_error();
         }
-        match PostgresStorageError::from_sqlx(error) {
-            PostgresStorageError::RevisionConflict => CoreError::ExecutionConflict,
-            PostgresStorageError::StaleFence => CoreError::InvalidFencing,
-            PostgresStorageError::Timeout | PostgresStorageError::Connection => {
-                CoreError::StorageFailure(StorageFailureKind::Retryable)
-            }
-            PostgresStorageError::Serialization => {
-                CoreError::StorageFailure(StorageFailureKind::Permanent)
-            }
-            _ => CoreError::StorageFailure(StorageFailureKind::Permanent),
-        }
+        PostgresStorageError::from_sqlx(error).into_core_failure()
     }
 
     pub(crate) fn checked_epoch(value: Option<u64>) -> Result<Option<i64>, CoreError> {

@@ -34,8 +34,8 @@ use flektor_contracts::ports::{
 };
 use flektor_host::storage_postgres_implementation::{
     ArchiveBlockReason, ArchiveClaim, ArchiveClaimRequest, ArchiveLease, ArchivePolicyWrite,
-    ArchivePurgeRequest, PostgresArchiveError, PostgresArchiveStore, PostgresJobOutbox,
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    ArchivePurgeRequest, PostgresArchiveError, PostgresArchiveStore, PostgresBase,
+    PostgresJobOutbox, PostgresModule, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -82,6 +82,13 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Cluster)
+                .with(PostgresModule::Visibility)
+                .with(PostgresModule::Retention),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -92,10 +99,7 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("apply migrations");
+    storage.migrate_schema().await.expect("apply migrations");
     Some((container, storage))
 }
 
@@ -372,7 +376,7 @@ async fn scope_policy_uses_cas_and_idempotent_receipts() {
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage);
+    let store = PostgresArchiveStore::new(storage).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let policy = ScopeRetentionPolicy {
         scope: scope.clone(),
@@ -438,7 +442,7 @@ async fn archive_export_records_the_manifest_before_visibility_and_is_idempotent
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage.clone());
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let execution = ExecutionRef::new("archive-lifecycle", "run-1").expect("execution");
     seed_execution(&storage, &scope, &execution, "succeeded", &[0, 1]).await;
@@ -591,7 +595,7 @@ async fn job_outbox_obligations_block_archive_until_acknowledged() {
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage.clone());
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let execution = ExecutionRef::new("archive-job-outbox-obligation", "run-1").expect("execution");
     seed_execution(&storage, &scope, &execution, "succeeded", &[0]).await;
@@ -964,7 +968,7 @@ async fn archive_claim_accepts_every_terminal_status_and_no_open_one() {
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage.clone());
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let now = Utc::now();
     store
@@ -1022,7 +1026,7 @@ async fn archive_claim_rejects_invalid_incomplete_stale_and_over_quota_requests(
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage.clone());
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let running = ExecutionRef::new("archive-running", "run-1").expect("running execution");
     let missing_journal = ExecutionRef::new("archive-no-journal", "run-1").expect("execution");
@@ -1177,7 +1181,7 @@ async fn archived_purge_is_blocked_without_mutation_then_removes_only_active_his
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage.clone());
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let execution = ExecutionRef::new("archive-purge-lifecycle", "run-1").expect("execution");
     seed_execution(&storage, &scope, &execution, "succeeded", &[0, 1]).await;
@@ -1446,7 +1450,7 @@ async fn archive_claim_blocks_pending_obligations_but_ignores_other_execution_ac
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage.clone());
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let cases = [
         ("outbox", ArchiveBlockReason::PendingOutbox),
@@ -1641,7 +1645,7 @@ async fn archive_registration_rejects_manifest_mismatches_and_stale_fences() {
     let Some((_container, storage)) = start_store().await else {
         return;
     };
-    let store = PostgresArchiveStore::new(storage.clone());
+    let store = PostgresArchiveStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("acme", "orders", "prod").expect("scope");
     let execution = ExecutionRef::new("archive-invalid-registration", "run-1").expect("execution");
     seed_execution(&storage, &scope, &execution, "succeeded", &[0, 1]).await;

@@ -2321,6 +2321,40 @@
           "minLength": 1,
           "maxLength": 63,
           "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "base": {
+          "description": "Group of schema modules that the Host starts from. The default is standard.",
+          "enum": [
+            "standard",
+            "minimal"
+          ]
+        },
+        "modules": {
+          "description": "Schema modules to add to the base. The modules that they require are added too.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "core",
+              "state",
+              "timers",
+              "cluster",
+              "events",
+              "registry",
+              "promises",
+              "artifacts",
+              "visibility",
+              "retention",
+              "batch",
+              "deployments",
+              "schedules",
+              "locks",
+              "queues",
+              "entities",
+              "human-tasks",
+              "quarantine"
+            ]
+          }
         }
       },
       "allOf": [

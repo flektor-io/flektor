@@ -1,3 +1,5 @@
+use crate::storage_postgres_implementation::PostgresMigrator;
+use crate::storage_postgres_implementation::PostgresModule;
 use sqlx::postgres::PgRow as PostgresPgRow;
 use std::time::Duration;
 
@@ -35,9 +37,9 @@ pub struct PostgresArchiveStore {
 }
 
 impl PostgresArchiveStore {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self { storage }
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Retention)?;
+        Ok(Self { storage })
     }
 
     #[expect(
@@ -548,17 +550,20 @@ impl PostgresArchiveStore {
         if updated.rows_affected() != 1 {
             return Err(PostgresArchiveError::StaleLease);
         }
-        sqlx::query(
-            "UPDATE flektor_execution_index SET archived_at = $6
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND execution_id = $4 AND run_id = $5",
-        )
-        .bind_scope(&lease.scope)
-        .bind_execution(&lease.execution)
-        .bind(now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
+        let installed = PostgresMigrator::installed_on(&mut transaction).await?;
+        if installed.contains(PostgresModule::Visibility) {
+            sqlx::query(
+                "UPDATE flektor_execution_index SET archived_at = $6
+                 WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+                   AND execution_id = $4 AND run_id = $5",
+            )
+            .bind_scope(&lease.scope)
+            .bind_execution(&lease.execution)
+            .bind(now)
+            .execute(&mut *transaction)
+            .await
+            .map_err(|_| PostgresArchiveError::Storage)?;
+        }
         transaction
             .commit()
             .await
@@ -634,6 +639,10 @@ impl PostgresArchiveStore {
         connection: &mut sqlx::PgConnection,
         execution: &ExecutionRef,
     ) -> Result<bool, PostgresArchiveError> {
+        let installed = PostgresMigrator::installed_on(connection).await?;
+        if !installed.contains(PostgresModule::Cluster) {
+            return Ok(false);
+        }
         sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM flektor_durable_activations
              WHERE state NOT IN ('completed', 'failed', 'cancelled', 'semantic_committed')
@@ -720,16 +729,18 @@ impl PostgresArchiveStore {
         if pending_receipt {
             blockers.push(PurgeBlocker::ReceiptRequired);
         }
-        let live_reference: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM flektor_execution_index
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND parent_execution_id = $4 AND parent_run_id = $5)",
-        )
-        .bind_scope(scope)
-        .bind_execution(execution)
-        .fetch_one(&mut *connection)
-        .await
-        .map_err(|_| PostgresArchiveError::Storage)?;
+        let installed = PostgresMigrator::installed_on(connection).await?;
+        let live_reference = installed.contains(PostgresModule::Visibility)
+            && sqlx::query_scalar::<_, bool>(
+                "SELECT EXISTS (SELECT 1 FROM flektor_execution_index
+                 WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+                   AND parent_execution_id = $4 AND parent_run_id = $5)",
+            )
+            .bind_scope(scope)
+            .bind_execution(execution)
+            .fetch_one(&mut *connection)
+            .await
+            .map_err(|_| PostgresArchiveError::Storage)?;
         if live_reference {
             blockers.push(PurgeBlocker::LiveReference);
         }

@@ -1,3 +1,5 @@
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -28,9 +30,9 @@ pub struct PostgresVQueue {
 
 impl PostgresVQueue {
     /// Creates a virtual queue adapter that shares the execution authority's PostgreSQL pool.
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self { storage }
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Queues)?;
+        Ok(Self { storage })
     }
 
     fn scope(context: &NodeContext) -> Result<&ProductScope, CoreError> {

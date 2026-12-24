@@ -9441,7 +9441,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::objects_s3::Post
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::objects_s3::PostgresAssetRegistry
 pub struct flektor_host::objects_s3::PostgresCatalogStore
 impl flektor_host::objects_s3::PostgresCatalogStore
-pub fn flektor_host::objects_s3::PostgresCatalogStore::new(flektor_host::storage_postgres_implementation::PostgresStorage, flektor_host::objects_s3::S3Client) -> Self
+pub fn flektor_host::objects_s3::PostgresCatalogStore::new(flektor_host::storage_postgres_implementation::PostgresStorage, flektor_host::objects_s3::S3Client) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub async fn flektor_host::objects_s3::PostgresCatalogStore::publish_asset(&self, &flektor_contracts::domain::context::node::NodeContext, &flektor_contracts::domain::state::pins::AssetRef, serde_json::value::Value) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
 pub async fn flektor_host::objects_s3::PostgresCatalogStore::publish_config(&self, &flektor_contracts::domain::context::node::NodeContext, &str, flektor_contracts::domain::utils::json_map::JsonMap) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
 pub async fn flektor_host::objects_s3::PostgresCatalogStore::publish_profile(&self, &flektor_contracts::domain::context::node::NodeContext, &flektor_contracts::ports::profile::ProfileResolution, flektor_contracts::domain::context::profile::RuntimeProfileBinding, flektor_contracts::domain::utils::json_map::JsonMap) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
@@ -9513,7 +9513,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::objects_s3::S3Ar
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::objects_s3::S3ArtifactCleanupRelay
 pub struct flektor_host::objects_s3::S3ArtifactStore
 impl flektor_host::objects_s3::S3ArtifactStore
-pub fn flektor_host::objects_s3::S3ArtifactStore::new(flektor_host::objects_s3::S3Client, flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::objects_s3::S3ArtifactStore::new(flektor_host::objects_s3::S3Client, flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::objects_s3::S3ArtifactStore
 pub fn flektor_host::objects_s3::S3ArtifactStore::clone(&self) -> flektor_host::objects_s3::S3ArtifactStore
 impl flektor_contracts::ports::artifact::store::ArtifactStorePort for flektor_host::objects_s3::S3ArtifactStore
@@ -9639,7 +9639,7 @@ pub async fn flektor_host::objects_s3::S3SnapshotStore::contains(&self, &flektor
 pub async fn flektor_host::objects_s3::S3SnapshotStore::import_snapshot(&self, &flektor_contracts::domain::context::node::NodeContext, &flektor_contracts::ports::snapshot::SnapshotReference, flektor_contracts::ports::snapshot::ImportPolicy) -> core::result::Result<flektor_contracts::ports::snapshot::ImportReport, flektor_contracts::domain::error::core::CoreError>
 pub async fn flektor_host::objects_s3::S3SnapshotStore::list(&self, &flektor_contracts::domain::context::node::NodeContext, &flektor_contracts::ports::snapshot::SnapshotFilter) -> core::result::Result<alloc::vec::Vec<flektor_contracts::ports::snapshot::SnapshotReference>, flektor_contracts::domain::error::core::CoreError>
 pub async fn flektor_host::objects_s3::S3SnapshotStore::load(&self, &flektor_contracts::domain::context::node::NodeContext, &str) -> core::result::Result<core::option::Option<flektor_contracts::ports::snapshot::SnapshotReference>, flektor_contracts::domain::error::core::CoreError>
-pub fn flektor_host::objects_s3::S3SnapshotStore::new(flektor_host::objects_s3::S3Client, flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::objects_s3::S3SnapshotStore::new(flektor_host::objects_s3::S3Client, flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub async fn flektor_host::objects_s3::S3SnapshotStore::save(&self, &flektor_contracts::domain::context::node::NodeContext, &flektor_contracts::ports::snapshot::SnapshotReference) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
 impl core::clone::Clone for flektor_host::objects_s3::S3SnapshotStore
 pub fn flektor_host::objects_s3::S3SnapshotStore::clone(&self) -> flektor_host::objects_s3::S3SnapshotStore
@@ -14084,6 +14084,85 @@ pub use flektor_host::storage_postgres_implementation::DEFAULT_VISIBILITY_REBUIL
 pub use flektor_host::storage_postgres_implementation::PurgeBlocker
 pub use flektor_host::storage_postgres_implementation::ScopeRetentionPolicyReceipt
 pub use flektor_host::storage_postgres_implementation::ScopeRetentionPolicyState
+#[non_exhaustive] pub enum flektor_host::storage_postgres_implementation::PostgresBase
+pub flektor_host::storage_postgres_implementation::PostgresBase::Minimal
+pub flektor_host::storage_postgres_implementation::PostgresBase::Standard
+impl flektor_host::storage_postgres_implementation::PostgresBase
+pub fn flektor_host::storage_postgres_implementation::PostgresBase::modules(self) -> flektor_host::storage_postgres_implementation::PostgresModuleSet
+impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresBase
+pub fn flektor_host::storage_postgres_implementation::PostgresBase::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresBase
+impl core::cmp::Eq for flektor_host::storage_postgres_implementation::PostgresBase
+impl core::cmp::PartialEq for flektor_host::storage_postgres_implementation::PostgresBase
+pub fn flektor_host::storage_postgres_implementation::PostgresBase::eq(&self, &flektor_host::storage_postgres_implementation::PostgresBase) -> bool
+impl core::default::Default for flektor_host::storage_postgres_implementation::PostgresBase
+pub fn flektor_host::storage_postgres_implementation::PostgresBase::default() -> flektor_host::storage_postgres_implementation::PostgresBase
+impl core::fmt::Debug for flektor_host::storage_postgres_implementation::PostgresBase
+pub fn flektor_host::storage_postgres_implementation::PostgresBase::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_host::storage_postgres_implementation::PostgresBase
+impl core::marker::StructuralPartialEq for flektor_host::storage_postgres_implementation::PostgresBase
+impl core::str::traits::FromStr for flektor_host::storage_postgres_implementation::PostgresBase
+pub type flektor_host::storage_postgres_implementation::PostgresBase::Err = flektor_host::storage_postgres_implementation::PostgresStorageError
+pub fn flektor_host::storage_postgres_implementation::PostgresBase::from_str(&str) -> core::result::Result<Self, Self::Err>
+impl core::marker::Freeze for flektor_host::storage_postgres_implementation::PostgresBase
+impl core::marker::Send for flektor_host::storage_postgres_implementation::PostgresBase
+impl core::marker::Sync for flektor_host::storage_postgres_implementation::PostgresBase
+impl core::marker::Unpin for flektor_host::storage_postgres_implementation::PostgresBase
+impl core::marker::UnsafeUnpin for flektor_host::storage_postgres_implementation::PostgresBase
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_implementation::PostgresBase
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresBase
+#[non_exhaustive] pub enum flektor_host::storage_postgres_implementation::PostgresModule
+pub flektor_host::storage_postgres_implementation::PostgresModule::Artifacts
+pub flektor_host::storage_postgres_implementation::PostgresModule::Batch
+pub flektor_host::storage_postgres_implementation::PostgresModule::Cluster
+pub flektor_host::storage_postgres_implementation::PostgresModule::Core
+pub flektor_host::storage_postgres_implementation::PostgresModule::Deployments
+pub flektor_host::storage_postgres_implementation::PostgresModule::Entities
+pub flektor_host::storage_postgres_implementation::PostgresModule::Events
+pub flektor_host::storage_postgres_implementation::PostgresModule::HumanTasks
+pub flektor_host::storage_postgres_implementation::PostgresModule::Locks
+pub flektor_host::storage_postgres_implementation::PostgresModule::Promises
+pub flektor_host::storage_postgres_implementation::PostgresModule::Quarantine
+pub flektor_host::storage_postgres_implementation::PostgresModule::Queues
+pub flektor_host::storage_postgres_implementation::PostgresModule::Registry
+pub flektor_host::storage_postgres_implementation::PostgresModule::Retention
+pub flektor_host::storage_postgres_implementation::PostgresModule::Schedules
+pub flektor_host::storage_postgres_implementation::PostgresModule::State
+pub flektor_host::storage_postgres_implementation::PostgresModule::Timers
+pub flektor_host::storage_postgres_implementation::PostgresModule::Visibility
+impl flektor_host::storage_postgres_implementation::PostgresModule
+pub const flektor_host::storage_postgres_implementation::PostgresModule::ALL: &'static [Self]
+pub const fn flektor_host::storage_postgres_implementation::PostgresModule::name(self) -> &'static str
+pub const fn flektor_host::storage_postgres_implementation::PostgresModule::requires(self) -> &'static [Self]
+pub const fn flektor_host::storage_postgres_implementation::PostgresModule::tables(self) -> &'static [&'static str]
+impl flektor_host::storage_postgres_implementation::PostgresModule
+pub fn flektor_host::storage_postgres_implementation::PostgresModule::latest_version(self) -> i64
+impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresModule
+pub fn flektor_host::storage_postgres_implementation::PostgresModule::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresModule
+impl core::cmp::Eq for flektor_host::storage_postgres_implementation::PostgresModule
+impl core::cmp::Ord for flektor_host::storage_postgres_implementation::PostgresModule
+pub fn flektor_host::storage_postgres_implementation::PostgresModule::cmp(&self, &flektor_host::storage_postgres_implementation::PostgresModule) -> core::cmp::Ordering
+impl core::cmp::PartialEq for flektor_host::storage_postgres_implementation::PostgresModule
+pub fn flektor_host::storage_postgres_implementation::PostgresModule::eq(&self, &flektor_host::storage_postgres_implementation::PostgresModule) -> bool
+impl core::cmp::PartialOrd for flektor_host::storage_postgres_implementation::PostgresModule
+pub fn flektor_host::storage_postgres_implementation::PostgresModule::partial_cmp(&self, &flektor_host::storage_postgres_implementation::PostgresModule) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for flektor_host::storage_postgres_implementation::PostgresModule
+pub fn flektor_host::storage_postgres_implementation::PostgresModule::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for flektor_host::storage_postgres_implementation::PostgresModule
+pub fn flektor_host::storage_postgres_implementation::PostgresModule::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for flektor_host::storage_postgres_implementation::PostgresModule
+pub fn flektor_host::storage_postgres_implementation::PostgresModule::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for flektor_host::storage_postgres_implementation::PostgresModule
+impl core::marker::StructuralPartialEq for flektor_host::storage_postgres_implementation::PostgresModule
+impl core::str::traits::FromStr for flektor_host::storage_postgres_implementation::PostgresModule
+pub type flektor_host::storage_postgres_implementation::PostgresModule::Err = flektor_host::storage_postgres_implementation::PostgresStorageError
+pub fn flektor_host::storage_postgres_implementation::PostgresModule::from_str(&str) -> core::result::Result<Self, Self::Err>
+impl core::marker::Freeze for flektor_host::storage_postgres_implementation::PostgresModule
+impl core::marker::Send for flektor_host::storage_postgres_implementation::PostgresModule
+impl core::marker::Sync for flektor_host::storage_postgres_implementation::PostgresModule
+impl core::marker::Unpin for flektor_host::storage_postgres_implementation::PostgresModule
+impl core::marker::UnsafeUnpin for flektor_host::storage_postgres_implementation::PostgresModule
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_implementation::PostgresModule
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresModule
 pub enum flektor_host::storage_postgres_implementation::PostgresStorageError
 pub flektor_host::storage_postgres_implementation::PostgresStorageError::Connection
 pub flektor_host::storage_postgres_implementation::PostgresStorageError::InsufficientPrivilege
@@ -14091,14 +14170,20 @@ pub flektor_host::storage_postgres_implementation::PostgresStorageError::Invalid
 pub flektor_host::storage_postgres_implementation::PostgresStorageError::InvalidOption
 pub flektor_host::storage_postgres_implementation::PostgresStorageError::InvalidOption::name: &'static str
 pub flektor_host::storage_postgres_implementation::PostgresStorageError::Migration
+pub flektor_host::storage_postgres_implementation::PostgresStorageError::MissingModule
+pub flektor_host::storage_postgres_implementation::PostgresStorageError::MissingModule::module: flektor_host::storage_postgres_implementation::PostgresModule
 pub flektor_host::storage_postgres_implementation::PostgresStorageError::Operation
 pub flektor_host::storage_postgres_implementation::PostgresStorageError::RestoreReconciliationRequired
 pub flektor_host::storage_postgres_implementation::PostgresStorageError::RevisionConflict
 pub flektor_host::storage_postgres_implementation::PostgresStorageError::SchemaIncompatible
+pub flektor_host::storage_postgres_implementation::PostgresStorageError::SchemaPredatesRelease
 pub flektor_host::storage_postgres_implementation::PostgresStorageError::SecretUnavailable
 pub flektor_host::storage_postgres_implementation::PostgresStorageError::Serialization
 pub flektor_host::storage_postgres_implementation::PostgresStorageError::StaleFence
 pub flektor_host::storage_postgres_implementation::PostgresStorageError::Timeout
+pub flektor_host::storage_postgres_implementation::PostgresStorageError::UnknownModule
+impl core::convert::From<flektor_host::storage_postgres_implementation::PostgresStorageError> for flektor_contracts::domain::error::core::CoreError
+pub fn flektor_contracts::domain::error::core::CoreError::from(flektor_host::storage_postgres_implementation::PostgresStorageError) -> Self
 impl core::convert::From<flektor_host::storage_postgres_implementation::PostgresStorageError> for flektor_host::storage_postgres_implementation::PostgresArchiveError
 pub fn flektor_host::storage_postgres_implementation::PostgresArchiveError::from(flektor_host::storage_postgres_implementation::PostgresStorageError) -> Self
 impl core::error::Error for flektor_host::storage_postgres_implementation::PostgresStorageError
@@ -14181,6 +14266,25 @@ impl core::marker::Unpin for flektor_host::storage_postgres_implementation::Visi
 impl core::marker::UnsafeUnpin for flektor_host::storage_postgres_implementation::VisibilityAttributeType
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_implementation::VisibilityAttributeType
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::VisibilityAttributeType
+pub struct flektor_host::storage_postgres_implementation::BackupConsistencyPoint
+pub flektor_host::storage_postgres_implementation::BackupConsistencyPoint::backup_id: alloc::string::String
+pub flektor_host::storage_postgres_implementation::BackupConsistencyPoint::installed: alloc::vec::Vec<flektor_host::storage_postgres_implementation::ModuleVersion>
+pub flektor_host::storage_postgres_implementation::BackupConsistencyPoint::wal_lsn: alloc::string::String
+impl core::clone::Clone for flektor_host::storage_postgres_implementation::BackupConsistencyPoint
+pub fn flektor_host::storage_postgres_implementation::BackupConsistencyPoint::clone(&self) -> flektor_host::storage_postgres_implementation::BackupConsistencyPoint
+impl core::cmp::Eq for flektor_host::storage_postgres_implementation::BackupConsistencyPoint
+impl core::cmp::PartialEq for flektor_host::storage_postgres_implementation::BackupConsistencyPoint
+pub fn flektor_host::storage_postgres_implementation::BackupConsistencyPoint::eq(&self, &flektor_host::storage_postgres_implementation::BackupConsistencyPoint) -> bool
+impl core::fmt::Debug for flektor_host::storage_postgres_implementation::BackupConsistencyPoint
+pub fn flektor_host::storage_postgres_implementation::BackupConsistencyPoint::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for flektor_host::storage_postgres_implementation::BackupConsistencyPoint
+impl core::marker::Freeze for flektor_host::storage_postgres_implementation::BackupConsistencyPoint
+impl core::marker::Send for flektor_host::storage_postgres_implementation::BackupConsistencyPoint
+impl core::marker::Sync for flektor_host::storage_postgres_implementation::BackupConsistencyPoint
+impl core::marker::Unpin for flektor_host::storage_postgres_implementation::BackupConsistencyPoint
+impl core::marker::UnsafeUnpin for flektor_host::storage_postgres_implementation::BackupConsistencyPoint
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_implementation::BackupConsistencyPoint
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::BackupConsistencyPoint
 pub struct flektor_host::storage_postgres_implementation::BlobUploadLease
 pub flektor_host::storage_postgres_implementation::BlobUploadLease::attempt: u64
 pub flektor_host::storage_postgres_implementation::BlobUploadLease::delivery_token: flektor_contracts::domain::state::snapshot::durable::FencingToken
@@ -14220,9 +14324,9 @@ impl core::marker::UnsafeUnpin for flektor_host::storage_postgres_implementation
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_implementation::LeasedPostgresJob
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::LeasedPostgresJob
 pub struct flektor_host::storage_postgres_implementation::MigrationReport
-pub flektor_host::storage_postgres_implementation::MigrationReport::applied_versions: alloc::vec::Vec<i64>
-pub flektor_host::storage_postgres_implementation::MigrationReport::current_version: i64
-pub flektor_host::storage_postgres_implementation::MigrationReport::previous_version: i64
+pub flektor_host::storage_postgres_implementation::MigrationReport::applied: alloc::vec::Vec<flektor_host::storage_postgres_implementation::ModuleVersion>
+pub flektor_host::storage_postgres_implementation::MigrationReport::current: alloc::vec::Vec<flektor_host::storage_postgres_implementation::ModuleVersion>
+pub flektor_host::storage_postgres_implementation::MigrationReport::previous: alloc::vec::Vec<flektor_host::storage_postgres_implementation::ModuleVersion>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::MigrationReport
 pub fn flektor_host::storage_postgres_implementation::MigrationReport::clone(&self) -> flektor_host::storage_postgres_implementation::MigrationReport
 impl core::cmp::Eq for flektor_host::storage_postgres_implementation::MigrationReport
@@ -14240,8 +14344,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::MigrationReport
 pub struct flektor_host::storage_postgres_implementation::MigrationStatus
 pub flektor_host::storage_postgres_implementation::MigrationStatus::checksums_valid: bool
-pub flektor_host::storage_postgres_implementation::MigrationStatus::pending_versions: alloc::vec::Vec<i64>
-pub flektor_host::storage_postgres_implementation::MigrationStatus::version: i64
+pub flektor_host::storage_postgres_implementation::MigrationStatus::installed: alloc::vec::Vec<flektor_host::storage_postgres_implementation::ModuleVersion>
+pub flektor_host::storage_postgres_implementation::MigrationStatus::pending: alloc::vec::Vec<flektor_host::storage_postgres_implementation::ModuleVersion>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::MigrationStatus
 pub fn flektor_host::storage_postgres_implementation::MigrationStatus::clone(&self) -> flektor_host::storage_postgres_implementation::MigrationStatus
 impl core::cmp::Eq for flektor_host::storage_postgres_implementation::MigrationStatus
@@ -14257,10 +14361,29 @@ impl core::marker::Unpin for flektor_host::storage_postgres_implementation::Migr
 impl core::marker::UnsafeUnpin for flektor_host::storage_postgres_implementation::MigrationStatus
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_implementation::MigrationStatus
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::MigrationStatus
+pub struct flektor_host::storage_postgres_implementation::ModuleVersion
+pub flektor_host::storage_postgres_implementation::ModuleVersion::module: flektor_host::storage_postgres_implementation::PostgresModule
+pub flektor_host::storage_postgres_implementation::ModuleVersion::version: i64
+impl core::clone::Clone for flektor_host::storage_postgres_implementation::ModuleVersion
+pub fn flektor_host::storage_postgres_implementation::ModuleVersion::clone(&self) -> flektor_host::storage_postgres_implementation::ModuleVersion
+impl core::cmp::Eq for flektor_host::storage_postgres_implementation::ModuleVersion
+impl core::cmp::PartialEq for flektor_host::storage_postgres_implementation::ModuleVersion
+pub fn flektor_host::storage_postgres_implementation::ModuleVersion::eq(&self, &flektor_host::storage_postgres_implementation::ModuleVersion) -> bool
+impl core::fmt::Debug for flektor_host::storage_postgres_implementation::ModuleVersion
+pub fn flektor_host::storage_postgres_implementation::ModuleVersion::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_host::storage_postgres_implementation::ModuleVersion
+impl core::marker::StructuralPartialEq for flektor_host::storage_postgres_implementation::ModuleVersion
+impl core::marker::Freeze for flektor_host::storage_postgres_implementation::ModuleVersion
+impl core::marker::Send for flektor_host::storage_postgres_implementation::ModuleVersion
+impl core::marker::Sync for flektor_host::storage_postgres_implementation::ModuleVersion
+impl core::marker::Unpin for flektor_host::storage_postgres_implementation::ModuleVersion
+impl core::marker::UnsafeUnpin for flektor_host::storage_postgres_implementation::ModuleVersion
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_implementation::ModuleVersion
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::ModuleVersion
 pub struct flektor_host::storage_postgres_implementation::PostgresArchiveStore
 impl flektor_host::storage_postgres_implementation::PostgresArchiveStore
 pub async fn flektor_host::storage_postgres_implementation::PostgresArchiveStore::claim_archive(&self, flektor_contracts::ports::archive::ArchiveClaimRequest<'_>) -> core::result::Result<flektor_contracts::ports::archive::ArchiveClaim, flektor_host::storage_postgres_implementation::PostgresArchiveError>
-pub fn flektor_host::storage_postgres_implementation::PostgresArchiveStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresArchiveStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub async fn flektor_host::storage_postgres_implementation::PostgresArchiveStore::record_archive(&self, &flektor_contracts::ports::archive::ArchiveLease, flektor_contracts::ports::snapshot::ArchiveManifest, flektor_contracts::ports::artifact::ArtifactRef, core::option::Option<core::time::Duration>, chrono::datetime::DateTime<chrono::offset::utc::Utc>) -> core::result::Result<flektor_contracts::ports::archive::ArchivedExecution, flektor_host::storage_postgres_implementation::PostgresArchiveError>
 pub async fn flektor_host::storage_postgres_implementation::PostgresArchiveStore::release_archive_lease(&self, &flektor_contracts::ports::archive::ArchiveLease, chrono::datetime::DateTime<chrono::offset::utc::Utc>) -> core::result::Result<(), flektor_host::storage_postgres_implementation::PostgresArchiveError>
 pub async fn flektor_host::storage_postgres_implementation::PostgresArchiveStore::scope_policy(&self, &flektor_contracts::domain::context::scope::ProductScope) -> core::result::Result<core::option::Option<flektor_contracts::ports::archive::ScopeRetentionPolicyState>, flektor_host::storage_postgres_implementation::PostgresArchiveError>
@@ -14290,7 +14413,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresArchiveStore
 pub struct flektor_host::storage_postgres_implementation::PostgresBatchLedgerStore
 impl flektor_host::storage_postgres_implementation::PostgresBatchLedgerStore
-pub fn flektor_host::storage_postgres_implementation::PostgresBatchLedgerStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresBatchLedgerStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresBatchLedgerStore
 pub fn flektor_host::storage_postgres_implementation::PostgresBatchLedgerStore::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresBatchLedgerStore
 impl flektor_contracts::ports::batch_recovery::BatchLedgerPort for flektor_host::storage_postgres_implementation::PostgresBatchLedgerStore
@@ -14316,7 +14439,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresBatchLedgerStore
 pub struct flektor_host::storage_postgres_implementation::PostgresBatchPreviewStore
 impl flektor_host::storage_postgres_implementation::PostgresBatchPreviewStore
-pub fn flektor_host::storage_postgres_implementation::PostgresBatchPreviewStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresBatchPreviewStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresBatchPreviewStore
 pub fn flektor_host::storage_postgres_implementation::PostgresBatchPreviewStore::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresBatchPreviewStore
 impl flektor_contracts::ports::batch_recovery::BatchPreviewPort for flektor_host::storage_postgres_implementation::PostgresBatchPreviewStore
@@ -14340,7 +14463,7 @@ pub async fn flektor_host::storage_postgres_implementation::PostgresBlobReferenc
 pub async fn flektor_host::storage_postgres_implementation::PostgresBlobReferenceRegistry::lease_upload_by_digest(&self, &flektor_contracts::domain::context::node::NodeContext, &str, core::time::Duration, &str) -> core::result::Result<alloc::vec::Vec<flektor_host::storage_postgres_implementation::BlobUploadLease>, flektor_contracts::domain::error::core::CoreError>
 pub async fn flektor_host::storage_postgres_implementation::PostgresBlobReferenceRegistry::lease_uploads(&self, &flektor_contracts::domain::context::node::NodeContext, &str, core::time::Duration, usize) -> core::result::Result<alloc::vec::Vec<flektor_host::storage_postgres_implementation::BlobUploadLease>, flektor_contracts::domain::error::core::CoreError>
 pub async fn flektor_host::storage_postgres_implementation::PostgresBlobReferenceRegistry::lookup_available(&self, &flektor_contracts::domain::context::node::NodeContext, &str) -> core::result::Result<core::option::Option<flektor_contracts::ports::blob::BlobRef>, flektor_contracts::domain::error::core::CoreError>
-pub fn flektor_host::storage_postgres_implementation::PostgresBlobReferenceRegistry::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresBlobReferenceRegistry::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub async fn flektor_host::storage_postgres_implementation::PostgresBlobReferenceRegistry::pending_upload_count(&self) -> core::result::Result<u64, flektor_contracts::domain::error::core::CoreError>
 pub async fn flektor_host::storage_postgres_implementation::PostgresBlobReferenceRegistry::register_pending(&self, &flektor_contracts::domain::context::node::NodeContext, &flektor_contracts::ports::blob::BlobRef) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
 pub async fn flektor_host::storage_postgres_implementation::PostgresBlobReferenceRegistry::register_pending_with_payload(&self, &flektor_contracts::domain::context::node::NodeContext, &flektor_contracts::ports::blob::BlobRef, core::option::Option<&[u8]>) -> core::result::Result<(), flektor_contracts::domain::error::core::CoreError>
@@ -14356,7 +14479,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresBlobReferenceRegistry
 pub struct flektor_host::storage_postgres_implementation::PostgresDeploymentRegistry
 impl flektor_host::storage_postgres_implementation::PostgresDeploymentRegistry
-pub fn flektor_host::storage_postgres_implementation::PostgresDeploymentRegistry::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresDeploymentRegistry::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub fn flektor_host::storage_postgres_implementation::PostgresDeploymentRegistry::with_limits(flektor_host::storage_postgres_implementation::PostgresStorage, flektor_contracts::domain::deployment::DeploymentRegistryLimits) -> core::result::Result<Self, flektor_contracts::domain::error::core::CoreError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresDeploymentRegistry
 pub fn flektor_host::storage_postgres_implementation::PostgresDeploymentRegistry::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresDeploymentRegistry
@@ -14379,7 +14502,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresDeploymentRegistry
 pub struct flektor_host::storage_postgres_implementation::PostgresDurableActivationStore
 impl flektor_host::storage_postgres_implementation::PostgresDurableActivationStore
-pub fn flektor_host::storage_postgres_implementation::PostgresDurableActivationStore::new(sqlx_postgres::PgPool) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresDurableActivationStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresDurableActivationStore
 pub fn flektor_host::storage_postgres_implementation::PostgresDurableActivationStore::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresDurableActivationStore
 impl flektor_contracts::ports::worker_activation::DurableActivationPort for flektor_host::storage_postgres_implementation::PostgresDurableActivationStore
@@ -14405,7 +14528,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresDurableActivationStore
 pub struct flektor_host::storage_postgres_implementation::PostgresEntityCommandOutbox
 impl flektor_host::storage_postgres_implementation::PostgresEntityCommandOutbox
-pub fn flektor_host::storage_postgres_implementation::PostgresEntityCommandOutbox::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresEntityCommandOutbox::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresEntityCommandOutbox
 pub fn flektor_host::storage_postgres_implementation::PostgresEntityCommandOutbox::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresEntityCommandOutbox
 impl flektor_contracts::entity::command::EntityCommandOutboxPort for flektor_host::storage_postgres_implementation::PostgresEntityCommandOutbox
@@ -14420,7 +14543,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresEntityCommandOutbox
 pub struct flektor_host::storage_postgres_implementation::PostgresEntityInbox
 impl flektor_host::storage_postgres_implementation::PostgresEntityInbox
-pub fn flektor_host::storage_postgres_implementation::PostgresEntityInbox::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresEntityInbox::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresEntityInbox
 pub fn flektor_host::storage_postgres_implementation::PostgresEntityInbox::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresEntityInbox
 impl flektor_contracts::entity::command::EntityInboxPort for flektor_host::storage_postgres_implementation::PostgresEntityInbox
@@ -14441,7 +14564,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresEntityInbox
 pub struct flektor_host::storage_postgres_implementation::PostgresEntityStore
 impl flektor_host::storage_postgres_implementation::PostgresEntityStore
-pub fn flektor_host::storage_postgres_implementation::PostgresEntityStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresEntityStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresEntityStore
 pub fn flektor_host::storage_postgres_implementation::PostgresEntityStore::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresEntityStore
 impl flektor_contracts::ports::entity::EntityStorePort for flektor_host::storage_postgres_implementation::PostgresEntityStore
@@ -14460,7 +14583,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresEntityStore
 pub struct flektor_host::storage_postgres_implementation::PostgresHumanTaskStore
 impl flektor_host::storage_postgres_implementation::PostgresHumanTaskStore
-pub fn flektor_host::storage_postgres_implementation::PostgresHumanTaskStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresHumanTaskStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresHumanTaskStore
 pub fn flektor_host::storage_postgres_implementation::PostgresHumanTaskStore::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresHumanTaskStore
 impl flektor_contracts::ports::runtime::HumanTaskPort for flektor_host::storage_postgres_implementation::PostgresHumanTaskStore
@@ -14547,7 +14670,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresJobQueue
 pub struct flektor_host::storage_postgres_implementation::PostgresLockPort
 impl flektor_host::storage_postgres_implementation::PostgresLockPort
-pub fn flektor_host::storage_postgres_implementation::PostgresLockPort::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresLockPort::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresLockPort
 pub fn flektor_host::storage_postgres_implementation::PostgresLockPort::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresLockPort
 impl flektor_contracts::ports::runtime::LockPort for flektor_host::storage_postgres_implementation::PostgresLockPort
@@ -14588,9 +14711,10 @@ pub async fn flektor_host::storage_postgres_implementation::PostgresMigrator::ma
 pub async fn flektor_host::storage_postgres_implementation::PostgresMigrator::mark_restore_reconciled(&self, &str) -> core::result::Result<(), flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub async fn flektor_host::storage_postgres_implementation::PostgresMigrator::migrate(&self) -> core::result::Result<flektor_host::storage_postgres_implementation::MigrationReport, flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub fn flektor_host::storage_postgres_implementation::PostgresMigrator::new(sqlx_postgres::PgPool) -> Self
-pub async fn flektor_host::storage_postgres_implementation::PostgresMigrator::record_backup_point(&self, &str) -> core::result::Result<flektor_host::storage_postgres_implementation::migrations::BackupConsistencyPoint, flektor_host::storage_postgres_implementation::PostgresStorageError>
+pub async fn flektor_host::storage_postgres_implementation::PostgresMigrator::record_backup_point(&self, &str) -> core::result::Result<flektor_host::storage_postgres_implementation::BackupConsistencyPoint, flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub async fn flektor_host::storage_postgres_implementation::PostgresMigrator::status(&self) -> core::result::Result<flektor_host::storage_postgres_implementation::MigrationStatus, flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub async fn flektor_host::storage_postgres_implementation::PostgresMigrator::verify(&self) -> core::result::Result<flektor_host::storage_postgres_implementation::SchemaStatus, flektor_host::storage_postgres_implementation::PostgresStorageError>
+pub fn flektor_host::storage_postgres_implementation::PostgresMigrator::with_modules(self, flektor_host::storage_postgres_implementation::PostgresModuleSet) -> Self
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresMigrator
 pub fn flektor_host::storage_postgres_implementation::PostgresMigrator::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresMigrator
 impl core::marker::Freeze for flektor_host::storage_postgres_implementation::PostgresMigrator
@@ -14600,11 +14724,38 @@ impl core::marker::Unpin for flektor_host::storage_postgres_implementation::Post
 impl core::marker::UnsafeUnpin for flektor_host::storage_postgres_implementation::PostgresMigrator
 impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_implementation::PostgresMigrator
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresMigrator
+pub struct flektor_host::storage_postgres_implementation::PostgresModuleSet(_)
+impl flektor_host::storage_postgres_implementation::PostgresModuleSet
+pub fn flektor_host::storage_postgres_implementation::PostgresModuleSet::all() -> Self
+pub const fn flektor_host::storage_postgres_implementation::PostgresModuleSet::contains(self, flektor_host::storage_postgres_implementation::PostgresModule) -> bool
+pub fn flektor_host::storage_postgres_implementation::PostgresModuleSet::iter(self) -> impl core::iter::traits::iterator::Iterator<Item = flektor_host::storage_postgres_implementation::PostgresModule>
+pub fn flektor_host::storage_postgres_implementation::PostgresModuleSet::with(self, flektor_host::storage_postgres_implementation::PostgresModule) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresModuleSet::with_all(self, impl core::iter::traits::collect::IntoIterator<Item = flektor_host::storage_postgres_implementation::PostgresModule>) -> Self
+impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresModuleSet
+pub fn flektor_host::storage_postgres_implementation::PostgresModuleSet::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresModuleSet
+impl core::cmp::Eq for flektor_host::storage_postgres_implementation::PostgresModuleSet
+impl core::cmp::PartialEq for flektor_host::storage_postgres_implementation::PostgresModuleSet
+pub fn flektor_host::storage_postgres_implementation::PostgresModuleSet::eq(&self, &flektor_host::storage_postgres_implementation::PostgresModuleSet) -> bool
+impl core::default::Default for flektor_host::storage_postgres_implementation::PostgresModuleSet
+pub fn flektor_host::storage_postgres_implementation::PostgresModuleSet::default() -> Self
+impl core::fmt::Debug for flektor_host::storage_postgres_implementation::PostgresModuleSet
+pub fn flektor_host::storage_postgres_implementation::PostgresModuleSet::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for flektor_host::storage_postgres_implementation::PostgresModuleSet
+impl core::marker::StructuralPartialEq for flektor_host::storage_postgres_implementation::PostgresModuleSet
+impl core::marker::Freeze for flektor_host::storage_postgres_implementation::PostgresModuleSet
+impl core::marker::Send for flektor_host::storage_postgres_implementation::PostgresModuleSet
+impl core::marker::Sync for flektor_host::storage_postgres_implementation::PostgresModuleSet
+impl core::marker::Unpin for flektor_host::storage_postgres_implementation::PostgresModuleSet
+impl core::marker::UnsafeUnpin for flektor_host::storage_postgres_implementation::PostgresModuleSet
+impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_implementation::PostgresModuleSet
+impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresModuleSet
 pub struct flektor_host::storage_postgres_implementation::PostgresOptions
 impl flektor_host::storage_postgres_implementation::PostgresOptions
+pub const fn flektor_host::storage_postgres_implementation::PostgresOptions::modules(&self) -> flektor_host::storage_postgres_implementation::PostgresModuleSet
 pub fn flektor_host::storage_postgres_implementation::PostgresOptions::new(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn flektor_host::storage_postgres_implementation::PostgresOptions::with_lock_timeout_ms(self, u64) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub fn flektor_host::storage_postgres_implementation::PostgresOptions::with_max_connections(self, u32) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
+pub fn flektor_host::storage_postgres_implementation::PostgresOptions::with_modules(self, flektor_host::storage_postgres_implementation::PostgresModuleSet) -> Self
 pub fn flektor_host::storage_postgres_implementation::PostgresOptions::with_schema(self, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub fn flektor_host::storage_postgres_implementation::PostgresOptions::with_statement_timeout_ms(self, u64) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub fn flektor_host::storage_postgres_implementation::PostgresOptions::with_synchronous_commit(self, flektor_host::storage_postgres_implementation::PostgresSynchronousCommit) -> Self
@@ -14626,7 +14777,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresOptions
 pub struct flektor_host::storage_postgres_implementation::PostgresPlacement
 impl flektor_host::storage_postgres_implementation::PostgresPlacement
-pub fn flektor_host::storage_postgres_implementation::PostgresPlacement::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresPlacement::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresPlacement
 pub fn flektor_host::storage_postgres_implementation::PostgresPlacement::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresPlacement
 impl flektor_contracts::ports::placement::PlacementPort for flektor_host::storage_postgres_implementation::PostgresPlacement
@@ -14702,7 +14853,7 @@ impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_im
 pub struct flektor_host::storage_postgres_implementation::PostgresPromiseStore
 impl flektor_host::storage_postgres_implementation::PostgresPromiseStore
 pub async fn flektor_host::storage_postgres_implementation::PostgresPromiseStore::expire_due(&self) -> core::result::Result<usize, flektor_contracts::domain::error::core::CoreError>
-pub fn flektor_host::storage_postgres_implementation::PostgresPromiseStore::new(flektor_host::storage_postgres_implementation::PostgresStorage, flektor_host::storage_postgres_implementation::PromiseEscrowKey) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresPromiseStore::new(flektor_host::storage_postgres_implementation::PostgresStorage, flektor_host::storage_postgres_implementation::PromiseEscrowKey) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 pub fn flektor_host::storage_postgres_implementation::PostgresPromiseStore::with_limits(flektor_host::storage_postgres_implementation::PostgresStorage, flektor_host::storage_postgres_implementation::PromiseEscrowKey, flektor_host::storage_postgres_implementation::PromiseLimits) -> core::result::Result<Self, flektor_contracts::domain::error::core::CoreError>
 impl flektor_contracts::ports::runtime::DurablePromisePort for flektor_host::storage_postgres_implementation::PostgresPromiseStore
 pub fn flektor_host::storage_postgres_implementation::PostgresPromiseStore::acknowledge_awakeable_delivery<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 flektor_contracts::domain::context::node::NodeContext, &'life2 flektor_contracts::ports::runtime::AwakeableTokenDeliveryKey) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
@@ -14732,7 +14883,7 @@ impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_im
 pub struct flektor_host::storage_postgres_implementation::PostgresPromiseWakeResource
 impl flektor_host::storage_postgres_implementation::PostgresPromiseWakeResource
 pub async fn flektor_host::storage_postgres_implementation::PostgresPromiseWakeResource::dispatch_pending(&self, usize) -> core::result::Result<usize, flektor_contracts::domain::error::core::CoreError>
-pub fn flektor_host::storage_postgres_implementation::PostgresPromiseWakeResource::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresPromiseWakeResource::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl flektor_contracts::ports::runtime::ResourceLifecycle for flektor_host::storage_postgres_implementation::PostgresPromiseWakeResource
 pub fn flektor_host::storage_postgres_implementation::PostgresPromiseWakeResource::health<'life0, 'async_trait>(&'life0 self) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), flektor_contracts::domain::error::core::CoreError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
 pub fn flektor_host::storage_postgres_implementation::PostgresPromiseWakeResource::name(&self) -> &str
@@ -14767,7 +14918,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresQuarantineStore
 pub struct flektor_host::storage_postgres_implementation::PostgresScheduleControlStore
 impl flektor_host::storage_postgres_implementation::PostgresScheduleControlStore
-pub fn flektor_host::storage_postgres_implementation::PostgresScheduleControlStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresScheduleControlStore::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresScheduleControlStore
 pub fn flektor_host::storage_postgres_implementation::PostgresScheduleControlStore::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresScheduleControlStore
 impl flektor_contracts::ports::schedule::DurableScheduleDispatchPort for flektor_host::storage_postgres_implementation::PostgresScheduleControlStore
@@ -15011,7 +15162,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresTls
 pub struct flektor_host::storage_postgres_implementation::PostgresVQueue
 impl flektor_host::storage_postgres_implementation::PostgresVQueue
-pub fn flektor_host::storage_postgres_implementation::PostgresVQueue::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresVQueue::new(flektor_host::storage_postgres_implementation::PostgresStorage) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresVQueue
 pub fn flektor_host::storage_postgres_implementation::PostgresVQueue::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresVQueue
 impl flektor_contracts::ports::vqueue::VQueuePort for flektor_host::storage_postgres_implementation::PostgresVQueue
@@ -15051,7 +15202,7 @@ impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres
 impl !core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PostgresVisibilityIndexer
 pub struct flektor_host::storage_postgres_implementation::PostgresVisibilityQuery
 impl flektor_host::storage_postgres_implementation::PostgresVisibilityQuery
-pub fn flektor_host::storage_postgres_implementation::PostgresVisibilityQuery::new(flektor_host::storage_postgres_implementation::PostgresStorage, flektor_host::storage_postgres_implementation::VisibilityCursorKeys) -> Self
+pub fn flektor_host::storage_postgres_implementation::PostgresVisibilityQuery::new(flektor_host::storage_postgres_implementation::PostgresStorage, flektor_host::storage_postgres_implementation::VisibilityCursorKeys) -> core::result::Result<Self, flektor_host::storage_postgres_implementation::PostgresStorageError>
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::PostgresVisibilityQuery
 pub fn flektor_host::storage_postgres_implementation::PostgresVisibilityQuery::clone(&self) -> flektor_host::storage_postgres_implementation::PostgresVisibilityQuery
 impl flektor_contracts::ports::visibility::ExecutionVisibilityQueryPort for flektor_host::storage_postgres_implementation::PostgresVisibilityQuery
@@ -15159,8 +15310,8 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_host::storage_postgres_
 impl core::panic::unwind_safe::UnwindSafe for flektor_host::storage_postgres_implementation::PromiseLimits
 pub struct flektor_host::storage_postgres_implementation::SchemaStatus
 pub flektor_host::storage_postgres_implementation::SchemaStatus::checksums_valid: bool
+pub flektor_host::storage_postgres_implementation::SchemaStatus::installed: alloc::vec::Vec<flektor_host::storage_postgres_implementation::ModuleVersion>
 pub flektor_host::storage_postgres_implementation::SchemaStatus::privileges_valid: bool
-pub flektor_host::storage_postgres_implementation::SchemaStatus::version: i64
 impl core::clone::Clone for flektor_host::storage_postgres_implementation::SchemaStatus
 pub fn flektor_host::storage_postgres_implementation::SchemaStatus::clone(&self) -> flektor_host::storage_postgres_implementation::SchemaStatus
 impl core::cmp::Eq for flektor_host::storage_postgres_implementation::SchemaStatus

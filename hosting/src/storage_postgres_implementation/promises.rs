@@ -1,3 +1,5 @@
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use std::{collections::BTreeMap, fmt, str::from_utf8, sync::Mutex, time::Duration};
 use tokio::runtime::Handle as RuntimeHandle;
 
@@ -191,12 +193,12 @@ pub struct PostgresPromiseWakeResource {
 }
 
 impl PostgresPromiseWakeResource {
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self {
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Promises)?;
+        Ok(Self {
             storage,
             task: Mutex::new(None),
-        }
+        })
     }
 
     /// Dispatches one bounded page, which is also useful for deterministic service checks.
@@ -446,13 +448,16 @@ impl ResourceLifecycle for PostgresPromiseWakeResource {
 
 impl PostgresPromiseStore {
     /// Creates a provider with the RFC defaults for TTL and pending promises.
-    #[must_use]
-    pub fn new(storage: PostgresStorage, escrow_key: PromiseEscrowKey) -> Self {
-        Self {
+    pub fn new(
+        storage: PostgresStorage,
+        escrow_key: PromiseEscrowKey,
+    ) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Promises)?;
+        Ok(Self {
             storage,
             limits: PromiseLimits::default(),
             escrow_key,
-        }
+        })
     }
 
     /// Creates a provider with validated operational limits.
@@ -461,6 +466,7 @@ impl PostgresPromiseStore {
         escrow_key: PromiseEscrowKey,
         limits: PromiseLimits,
     ) -> Result<Self, CoreError> {
+        storage.require_module(PostgresModule::Promises)?;
         let limits = PromiseLimits::new(
             limits.max_ttl,
             limits.max_pending_per_execution,

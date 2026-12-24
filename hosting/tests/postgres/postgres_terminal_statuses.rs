@@ -13,12 +13,12 @@ use flektor_contracts::ports::{
     ScheduleWriteRequest,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresScheduleControlStore, PostgresStorage,
+    PostgresBase, PostgresModule, PostgresScheduleControlStore, PostgresStorage,
 };
 use serde_json::json;
 use sqlx::types::Json;
 
-use crate::postgres_terminal_wakeups::{SharedHost, connect, start_database};
+use crate::postgres_terminal_wakeups::{SharedHost, connect, connect_with, start_database};
 
 const STATUSES: [WorkflowStatus; 9] = [
     WorkflowStatus::Running,
@@ -146,8 +146,15 @@ async fn a_schedule_waits_only_for_its_open_executions() {
     let Some((_container, dsn)) = start_database().await else {
         return;
     };
-    let storage = connect(&dsn).await;
-    let store = PostgresScheduleControlStore::new(storage.clone());
+    let storage = connect_with(
+        &dsn,
+        PostgresBase::Standard
+            .modules()
+            .with(PostgresModule::Schedules),
+    )
+    .await;
+    storage.migrate_schema().await.expect("add schedules");
+    let store = PostgresScheduleControlStore::new(storage.clone()).expect("selected schema module");
     let dispatch = store.dispatch_port().expect("durable dispatch");
     let scope = ProductScope::new("tenant-a", "orders", "prod").expect("scope");
     let now = Utc::now().trunc_subsecs(6);

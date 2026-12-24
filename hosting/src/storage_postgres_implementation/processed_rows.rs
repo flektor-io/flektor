@@ -7,6 +7,8 @@
 //! - acknowledged `flektor_flow_control_releases` rows;
 //! - indexed `flektor_visibility_index_updates` rows at or below their scope's `indexed_through`;
 //! - terminal `flektor_durable_activations` rows, through `purge_terminal`.
+//!
+//! It skips the tables of a module that the database does not have.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -24,6 +26,8 @@ use tokio::time::{MissedTickBehavior, interval, timeout};
 
 use super::activation::PostgresDurableActivationStore;
 use super::error::PostgresStorageError;
+use super::migrations::PostgresMigrator;
+use super::modules::PostgresModule;
 use super::storage::PostgresStorage;
 
 /// Smallest accepted row age.
@@ -122,7 +126,40 @@ impl PostgresProcessedRowSweeper {
         .await
         .map_err(PostgresStorageError::from_sqlx)?
         .rows_affected();
-        let visibility_updates = sqlx::query(
+        let mut connection = self
+            .storage
+            .pool()
+            .acquire()
+            .await
+            .map_err(PostgresStorageError::from_sqlx)?;
+        let installed = PostgresMigrator::installed_on(&mut connection).await?;
+        drop(connection);
+        let visibility_updates = if installed.contains(PostgresModule::Visibility) {
+            self.sweep_visibility_updates(cutoff, limit).await?
+        } else {
+            0
+        };
+        let durable_activations = if installed.contains(PostgresModule::Cluster) {
+            PostgresDurableActivationStore::for_installed(self.storage.clone())
+                .purge_terminal(age, self.batch_size)
+                .await
+                .map_err(|_| PostgresStorageError::Operation)?
+        } else {
+            0
+        };
+        Ok(ProcessedRowSweepReport {
+            flow_control_releases,
+            visibility_updates,
+            durable_activations,
+        })
+    }
+
+    async fn sweep_visibility_updates(
+        &self,
+        cutoff: DateTime<Utc>,
+        limit: i64,
+    ) -> Result<u64, PostgresStorageError> {
+        Ok(sqlx::query(
             "DELETE FROM flektor_visibility_index_updates AS updates
              USING (
                 SELECT pending.organization_id, pending.project_id, pending.environment,
@@ -149,16 +186,7 @@ impl PostgresProcessedRowSweeper {
         .execute(self.storage.pool())
         .await
         .map_err(PostgresStorageError::from_sqlx)?
-        .rows_affected();
-        let durable_activations = PostgresDurableActivationStore::new(self.storage.pool().clone())
-            .purge_terminal(age, self.batch_size)
-            .await
-            .map_err(|_| PostgresStorageError::Operation)?;
-        Ok(ProcessedRowSweepReport {
-            flow_control_releases,
-            visibility_updates,
-            durable_activations,
-        })
+        .rows_affected())
     }
 }
 

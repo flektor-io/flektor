@@ -11,8 +11,8 @@ use tokio::time::timeout as TimeTimeout;
 use async_trait::async_trait;
 use flektor_contracts::domain::error::CoreError;
 use flektor_host::storage_postgres_implementation::{
-    PostgresDurableActivationStore, PostgresJobQueue, PostgresMembership, PostgresMigrator,
-    PostgresOptions, PostgresStateStore, PostgresStorage, PostgresTls, TlsMode,
+    PostgresDurableActivationStore, PostgresJobQueue, PostgresMembership, PostgresOptions,
+    PostgresStateStore, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_runtime::local::settle::Settle;
 use flektor_sdk::ExecutionRef;
@@ -365,12 +365,14 @@ async fn external_consumer_composes_and_conforms_a_durable_activation_adapter() 
             .await
             .expect("connect PostgreSQL storage"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
-    let authority: Arc<dyn DurableActivationPort> =
-        Arc::new(PostgresDurableActivationStore::new(storage.pool().clone()));
+    let authority: Arc<dyn DurableActivationPort> = Arc::new(
+        PostgresDurableActivationStore::new(storage.as_ref().clone())
+            .expect("selected schema module"),
+    );
 
     // Act
     assert_durable_activation_conformance(authority.as_ref()).await;

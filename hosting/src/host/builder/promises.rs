@@ -29,7 +29,7 @@ impl HostBuilder {
             escrow_key,
             limits,
         )?);
-        let wake_resource = Arc::new(PostgresPromiseWakeResource::new(storage));
+        let wake_resource = Arc::new(PostgresPromiseWakeResource::new(storage)?);
         self.port("promises", promises)
             .map(|builder| builder.resource(wake_resource))
     }

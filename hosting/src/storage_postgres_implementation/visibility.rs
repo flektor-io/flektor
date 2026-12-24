@@ -1,3 +1,4 @@
+use crate::storage_postgres_implementation::PostgresModule;
 use std::collections::BTreeSet as CollectionsBTreeSet;
 use std::{
     sync::{Arc, Mutex},
@@ -687,6 +688,7 @@ impl PostgresVisibilityIndexer {
         storage: PostgresStorage,
         options: VisibilityOptions,
     ) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Visibility)?;
         options.validate()?;
         Ok(Self { storage, options })
     }

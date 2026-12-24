@@ -1,6 +1,8 @@
 use std::{collections::BTreeSet, sync::Arc};
 
-use crate::storage_postgres_implementation::PostgresStorage;
+use crate::storage_postgres_implementation::{
+    PostgresModule, PostgresStorage, PostgresStorageError,
+};
 use async_trait::async_trait;
 use bytes::Bytes;
 use flektor_contracts::configuration::ResolvedSecret;
@@ -71,13 +73,14 @@ pub struct PostgresCatalogStore {
 }
 
 impl PostgresCatalogStore {
-    #[must_use]
-    pub fn new(storage: PostgresStorage, objects: S3Client) -> Self {
-        Self {
+    /// Creates a catalog store. It requires the `artifacts` module.
+    pub fn new(storage: PostgresStorage, objects: S3Client) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Artifacts)?;
+        Ok(Self {
             storage,
             objects,
             options: CatalogOptions::default(),
-        }
+        })
     }
 
     pub fn with_options(
@@ -85,6 +88,7 @@ impl PostgresCatalogStore {
         objects: S3Client,
         options: CatalogOptions,
     ) -> Result<Self, CoreError> {
+        storage.require_module(PostgresModule::Artifacts)?;
         options.validate()?;
         Ok(Self {
             storage,

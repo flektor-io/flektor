@@ -28,7 +28,7 @@ use flektor_contracts::ports::{
     NodeClaimRequest, PurgeScope, StartRequest, TransitionDelta,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobOutbox, PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls,
+    PostgresBase, PostgresJobOutbox, PostgresModule, PostgresOptions, PostgresStorage, PostgresTls,
     PostgresVisibilityIndexer, TlsMode, VisibilityAttribute, VisibilityAttributeType,
     VisibilityOptions, VisibilitySchema,
 };
@@ -75,6 +75,11 @@ async fn start_storage() -> (ContainerAsync<Postgres>, PostgresStorage) {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/perf00-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Visibility),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -85,8 +90,8 @@ async fn start_storage() -> (ContainerAsync<Postgres>, PostgresStorage) {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect benchmark PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
     sqlx::query("CREATE EXTENSION IF NOT EXISTS pg_stat_statements")

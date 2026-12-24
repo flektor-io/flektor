@@ -16,8 +16,8 @@ use sqlx::Row;
 use testcontainers_modules::postgres::Postgres;
 
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresScheduler, PostgresStorage, PostgresTimer,
-    PostgresTls, TlsMode,
+    PostgresBase, PostgresOptions, PostgresScheduler, PostgresStorage, PostgresTimer, PostgresTls,
+    TlsMode,
 };
 
 struct TestSecretResolver(String);
@@ -62,6 +62,7 @@ async fn timer_survives_a_restart_after_commit() {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresBase::Minimal.modules())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -72,8 +73,8 @@ async fn timer_survives_a_restart_after_commit() {
     let storage = PostgresStorage::connect(options.clone(), &resolver)
         .await
         .expect("connect first host");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     let execution = ExecutionRef::new("postgres-timer-restart", "run-0").expect("execution");

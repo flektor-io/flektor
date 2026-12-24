@@ -26,8 +26,7 @@ use flektor_host::protocol_impl::{
     flektor_control_v1 as pb,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMigrator, PostgresOptions, PostgresStateStore, PostgresStorage,
-    PostgresTls, TlsMode,
+    PostgresJobQueue, PostgresOptions, PostgresStateStore, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -136,8 +135,8 @@ impl PostgresDatabase {
         let storage = PostgresStorage::connect(options, &resolver)
             .await
             .expect("connect PostgreSQL test service");
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
+        storage
+            .migrate_schema()
             .await
             .expect("apply PostgreSQL migrations");
         Arc::new(storage)

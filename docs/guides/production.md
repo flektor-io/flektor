@@ -48,6 +48,8 @@ To run the Host as a separate process instead of inside an application, see the 
   flektorctl storage status postgres --connection-ref env:FLEKTOR_DATABASE_URL
   ```
 
+- [ ] Select the same [schema base and modules](../../hosting/postgres.md#schema-modules) for the
+  migration and for every Host. Use the `minimal` base only for a single process.
 - [ ] Configure a secret resolver for the connection reference. Keep the DSN out of command-line
   arguments, logs, and checked-in configuration.
 - [ ] Keep PostgreSQL TLS certificate and hostname verification enabled. `synchronous_commit` is

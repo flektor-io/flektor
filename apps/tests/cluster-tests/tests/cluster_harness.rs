@@ -36,7 +36,7 @@ use flektor_contracts::ports::{
 };
 use flektor_control_redis::{RedisControlPlane, RedisFlowControlStore, RedisOptions};
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use serde_json::{Value, json};
@@ -762,8 +762,8 @@ impl ClusterHarness {
         let storage = PostgresStorage::connect(options, &secrets)
             .await
             .map_err(|_| "PostgreSQL fixture connection failed".to_owned())?;
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
+        storage
+            .migrate_schema()
             .await
             .map_err(|_| "PostgreSQL fixture migrations failed".to_owned())?;
         Ok(storage.pool().clone())

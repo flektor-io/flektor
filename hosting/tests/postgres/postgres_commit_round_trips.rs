@@ -1,27 +1,29 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use flektor_contracts::domain::context::{ExecutionRef, NodeContext, ProductScope};
 use flektor_contracts::domain::error::CoreError;
 use flektor_contracts::domain::state::{
     ExecutionView, FEATURE_DECISION_CATALOG_DIGEST, FeatureDecisionSnapshot,
-    NORMALIZED_SCHEMA_VERSION, SafePoint,
+    NORMALIZED_SCHEMA_VERSION, SafePoint, StateKey, StateMutation, StateOperation, StateScope,
 };
 use flektor_contracts::domain::workflow::WorkflowDocument;
 use flektor_contracts::ports::{
-    Effects, ExecutionJournalStore, ExecutionRetentionStore, StartRequest, TransitionCommit,
-    TransitionDelta,
+    Effects, ExecutionJournalStore, ExecutionRetentionStore, StartRequest, StateStorePort,
+    TransitionCommit, TransitionDelta,
 };
-use flektor_host::storage_postgres_implementation::PostgresStorage;
+use flektor_host::storage_postgres_implementation::{
+    PostgresBase, PostgresModule, PostgresModuleSet, PostgresStateStore, PostgresStorage,
+};
 use serde_json::{Value, json};
 use testcontainers_modules::{postgres::Postgres, testcontainers::ContainerAsync};
 use tokio::task::{JoinHandle, yield_now};
 use tokio::time::timeout as TimeTimeout;
 
-use crate::postgres_terminal_wakeups::{connect, start_database};
+use crate::postgres_terminal_wakeups::{connect_with, start_database};
 
 /// A started execution and the store that holds it.
 struct Run {
@@ -33,8 +35,13 @@ struct Run {
 
 impl Run {
     async fn start() -> Option<Self> {
+        Self::start_with(PostgresBase::Standard.modules()).await
+    }
+
+    async fn start_with(modules: PostgresModuleSet) -> Option<Self> {
         let (container, dsn) = start_database().await?;
-        let storage = connect(&dsn).await;
+        let storage = connect_with(&dsn, modules).await;
+        storage.migrate_schema().await.expect("install the modules");
         let execution = ExecutionRef::new("commit", "run-0").expect("execution");
         let snapshot = FeatureDecisionSnapshot::empty();
         let mut view: ExecutionView = serde_json::from_value(json!({
@@ -331,4 +338,91 @@ async fn a_commit_to_a_missing_execution_is_not_found() {
 
     // Assert
     assert!(matches!(result, Err(CoreError::ExecutionNotFound)));
+}
+
+#[tokio::test]
+async fn a_transition_and_its_state_are_stored_together_or_not_at_all() {
+    // Arrange
+    let Some(run) = Run::start().await else {
+        return;
+    };
+    let scope = StateScope::Execution(run.before.execution.clone());
+    let key = StateKey::user("total").expect("state key");
+    let write = |value: i64, expected_revision| StateMutation {
+        scope: scope.clone(),
+        operations: vec![StateOperation::Set {
+            key: key.clone(),
+            value: json!(value),
+            expected_revision: Some(expected_revision),
+        }],
+        fencing_token: None,
+    };
+    let mut first = Run::delta(&run.before, "first");
+    first.state_mutation = Some(write(1, 0));
+
+    // Act
+    let committed = run.commit(first.clone()).await.expect("commit with state");
+    let repeated = run.commit(first).await.expect("repeat the same transition");
+    let mut stale = Run::delta(&committed.view, "stale");
+    stale.state_mutation = Some(write(2, 9));
+    let rejected = run.commit(stale).await;
+    let stored = PostgresStateStore::new(run.storage.clone())
+        .get(&run.context, &scope, &key)
+        .await
+        .expect("read state")
+        .expect("stored state");
+    let after = run
+        .storage
+        .load(&run.context, &run.before.execution)
+        .await
+        .expect("load execution")
+        .expect("stored execution");
+
+    // Assert
+    assert!(!repeated.committed);
+    assert!(matches!(rejected, Err(CoreError::StateConflict { .. })));
+    assert_eq!((stored.value, stored.revision), (json!(1), 1));
+    assert_eq!(after.revision, committed.view.revision);
+}
+
+#[tokio::test]
+#[ignore = "measurement: set FLEKTOR_TEST_SERVICES=1 and run with --ignored --nocapture"]
+async fn measure_commits_with_and_without_the_visibility_module() {
+    // Arrange
+    let standard = PostgresBase::Standard.modules();
+    let (Some(without), Some(with)) = (
+        Run::start_with(standard).await,
+        Run::start_with(standard.with(PostgresModule::Visibility)).await,
+    ) else {
+        return;
+    };
+    let runs = [&without, &with];
+    let mut views = runs.map(|run| run.before.clone());
+    let mut samples = [Vec::new(), Vec::new()];
+
+    // Act
+    for round in 0..40_usize {
+        for position in 0..2 {
+            let index = (round + position) % 2;
+            for step in 0..25 {
+                let delta = Run::delta(&views[index], &format!("step-{round}-{step}"));
+                let started = Instant::now();
+                let commit = runs[index].commit(delta).await.expect("commit");
+                samples[index].push(started.elapsed().as_micros());
+                views[index] = commit.view;
+            }
+        }
+    }
+
+    // Assert
+    for (name, values) in ["without", "with"].iter().zip(&mut samples) {
+        values.sort_unstable();
+        println!(
+            "visibility={name} commits={} p50_us={} p95_us={}",
+            values.len(),
+            values[values.len() / 2],
+            values[values.len() * 95 / 100]
+        );
+    }
+    assert!(samples.iter().all(|values| values.len() == 1_000));
 }

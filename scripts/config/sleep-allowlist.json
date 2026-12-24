@@ -95,6 +95,11 @@
       "path": "infrastructure/telemetry/tests/otlp_collector.rs",
       "count": 1,
       "reason": "The ignored collector integration test polls the output of a Dockerized OpenTelemetry Collector; virtual Tokio time cannot advance the container, and the 200 ms poll is bounded by a 30 second deadline."
+    },
+    {
+      "path": "sdk/rust/tests/host_composition.rs",
+      "count": 1,
+      "reason": "PostgreSQL runs in a separate container and schedules the delay with its own clock. The test polls the execution of the reopened Host under a bounded timeout; Tokio virtual time cannot advance that container."
     }
   ]
 }

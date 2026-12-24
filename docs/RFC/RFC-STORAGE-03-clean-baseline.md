@@ -1,6 +1,6 @@
 # RFC STORAGE-03 · Start the first release from a clean PostgreSQL baseline
 
-**Proposed · P1 · Host PostgreSQL storage owners**
+**Implemented · P1 · Host PostgreSQL storage owners**
 
 ## Context and problem
 
@@ -86,3 +86,33 @@ Run `bash ./scripts/check.sh fast flektor-host`, the PostgreSQL and S3 service t
 count, the full `bash ./scripts/check.sh`, and the `docs` suite. Follow the
 [repository instructions](../../AGENTS.md). Record the revision, the comparison, commands, results, and
 open risks here. [Series index](RFC-product-roadmap.md) · Source review `4e4b80f`.
+
+## Implementation record
+
+**Comparison.** One database had the old chain of 54 files, and another had the 18 new files. A
+temporary script compared their catalogs. The new files do not create `flektor_schema_migrations`,
+because the migrator does. The script found only that and the allowed differences:
+
+| Object | Old chain | New files | Difference |
+| --- | ---: | ---: | --- |
+| Tables | 75 | 74 | The migration table |
+| Columns | 808 | 805 | Three of the migration table, and one of the backup table changed |
+| Constraints | 312 | 311 | The key of the migration table |
+| Indexes | 180 | 178 | The duplicate job index, and the key of the migration table |
+| Sequences | 4 | 4 | None |
+
+After the comparison, [STORAGE-02](RFC-STORAGE-02-schema-modules.md) merged the revisions of the state
+keys into the table of the values. A complete installation has 74 tables, with the migration table.
+
+**Seed row.** The comparison did not cover rows, and the old chain had one: the first engine epoch.
+Without it, no Host could register. `cluster/0001_baseline.sql` inserts it, and the test that enforces
+the create-only rule allows only that statement.
+
+**Removed index.** Only the lease query filters unpublished jobs in its `WHERE` clause. Its plan on
+50,000 jobs uses `flektor_internal_job_outbox_delivery_ready_idx`.
+
+| Field | Record |
+| --- | --- |
+| Tests | 145 PostgreSQL tests passed on databases created from the new files, and 10 measurements are ignored by default |
+| Rollback | Revert the commit and recreate the database |
+| Open risks | CI has not run on this change. The release check that compares published files with the release tag must be added with the first release |

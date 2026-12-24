@@ -1,3 +1,5 @@
+use crate::storage_postgres_implementation::PostgresMigrator;
+use crate::storage_postgres_implementation::PostgresModule;
 use std::time::Duration as TimeDuration;
 use std::{collections::BTreeSet, sync::Arc};
 
@@ -34,6 +36,7 @@ use flektor_contracts::telemetry::Metrics;
 use futures::stream::BoxStream;
 use sqlx::{PgConnection, Postgres, QueryBuilder, Row, postgres::PgRow, types::Json};
 
+use crate::storage_postgres_implementation::state::PostgresStateStore;
 use crate::storage_postgres_implementation::storage::{
     ExecutionRow, MAX_CONTROL_RECEIPTS_PER_SCOPE, MAX_OUTBOX_BATCH,
 };
@@ -41,6 +44,15 @@ use crate::storage_postgres_implementation::visibility::PostgresVisibilityIndexe
 use crate::storage_postgres_implementation::{PostgresJobOutbox, PostgresStorage};
 
 impl PostgresStorage {
+    /// Reports whether the database keeps a search index. The index belongs to every Host that shares
+    /// the database, so a Host updates it even when its own configuration does not select it.
+    async fn has_visibility_on(&self, connection: &mut PgConnection) -> Result<bool, CoreError> {
+        Ok(self
+            .installed_modules_on(connection)
+            .await?
+            .contains(PostgresModule::Visibility))
+    }
+
     fn execution_scan_cursor(row: &PgRow) -> Result<ExecutionScanCursor, CoreError> {
         Ok(ExecutionScanCursor {
             execution_id: row.try_get("execution_id").map_err(Self::core_sqlx)?,
@@ -149,7 +161,10 @@ impl PostgresStorage {
             return Err(CoreError::ExecutionConflict);
         }
         match (delta.engine_instance_id.as_deref(), delta.engine_epoch) {
-            (Some(engine_instance_id), Some(engine_epoch)) => {
+            // Without `cluster`, the Host is one process that keeps its own membership lease.
+            (Some(engine_instance_id), Some(engine_epoch))
+                if self.options().modules().contains(PostgresModule::Cluster) =>
+            {
                 let current = sqlx::query(
                     "SELECT epoch FROM flektor_engine_membership
                      WHERE instance_id = $1 AND epoch = $2
@@ -165,10 +180,11 @@ impl PostgresStorage {
                     return Err(CoreError::InvalidFencing);
                 }
             }
-            (None, None) => {}
+            (Some(_), Some(_)) | (None, None) => {}
             _ => return Err(CoreError::InvalidFencing),
         }
         if !delta.lock_fences.is_empty() {
+            self.require_module(PostgresModule::Locks)?;
             let invocation_id = delta
                 .invocation_id
                 .as_deref()
@@ -358,6 +374,9 @@ impl PostgresStorage {
                 return Err(CoreError::MigrationCommandConflict);
             }
         }
+        if let Some(mutation) = &delta.state_mutation {
+            PostgresStateStore::apply_mutation_on(&mut *tx, mutation, delta.projection.now).await?;
+        }
         Self::append_outbox(
             &mut *tx,
             &delta.execution,
@@ -366,7 +385,10 @@ impl PostgresStorage {
             &effects,
         )
         .await?;
-        PostgresVisibilityIndexer::append_update_on(&mut *tx, &view, delta.projection.now).await?;
+        if self.has_visibility_on(tx).await? {
+            PostgresVisibilityIndexer::append_update_on(&mut *tx, &view, delta.projection.now)
+                .await?;
+        }
         Ok(TransitionCommit {
             view,
             committed: true,
@@ -1018,7 +1040,9 @@ impl ExecutionJournalStore for PostgresStorage {
             migration: None,
         };
         Self::append_event(&mut tx, &event).await?;
-        PostgresVisibilityIndexer::append_update_on(&mut tx, &request.view, now).await?;
+        if self.has_visibility_on(&mut tx).await? {
+            PostgresVisibilityIndexer::append_update_on(&mut tx, &request.view, now).await?;
+        }
         if let Some(key) = idempotency_key {
             sqlx::query(
                 "INSERT INTO flektor_execution_idempotency
@@ -1844,7 +1868,7 @@ impl ExecutionFlowControlStore for PostgresStorage {
 #[async_trait]
 impl ExecutionEventIngressStore for PostgresStorage {
     fn supports_event_ingress(&self) -> bool {
-        true
+        self.options().modules().contains(PostgresModule::Events)
     }
 
     async fn validate_event_ingress(
@@ -1974,16 +1998,19 @@ impl ExecutionRetentionStore for PostgresStorage {
         if view.metadata.scope != context.execution.scope {
             return Err(CoreError::ScopeNotFound);
         }
-        let archived: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM flektor_archives
-             WHERE organization_id = $1 AND project_id = $2 AND environment = $3
-               AND execution_id = $4 AND run_id = $5 AND state IN ('archived', 'purged'))",
-        )
-        .bind_scope(&context.execution.scope)
-        .bind_execution(execution)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(Self::core_sqlx)?;
+        // Another Host can install `retention` while this one runs, so the stored set is not enough.
+        let installed = PostgresMigrator::installed_on(&mut tx).await?;
+        let archived = installed.contains(PostgresModule::Retention)
+            && sqlx::query_scalar::<_, bool>(
+                "SELECT EXISTS (SELECT 1 FROM flektor_archives
+                 WHERE organization_id = $1 AND project_id = $2 AND environment = $3
+                   AND execution_id = $4 AND run_id = $5 AND state IN ('archived', 'purged'))",
+            )
+            .bind_scope(&context.execution.scope)
+            .bind_execution(execution)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(Self::core_sqlx)?;
         if archived {
             return Err(CoreError::RetentionViolation {
                 execution_id: execution.execution_id.to_string(),

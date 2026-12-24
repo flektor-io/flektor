@@ -26,8 +26,8 @@ use flektor_host::objects_s3::{
     BlobUploadRelay, S3BlobStore, S3Client, S3CredentialHandles, S3Options,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresBlobReferenceRegistry, PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls,
-    TlsMode,
+    PostgresBase, PostgresBlobReferenceRegistry, PostgresModule, PostgresOptions, PostgresStorage,
+    PostgresTls, TlsMode,
 };
 use flektor_sdk::plugins::api::{OperatorError, SecretHandleResolver};
 use testcontainers_modules::{
@@ -402,6 +402,11 @@ async fn postgres_s3_blob_recovery_reconciles_lost_put_and_failed_completion() {
     let resolver = Arc::new(TestSecretResolver(dsn.clone()));
     let storage = PostgresStorage::connect(
         PostgresOptions::new("postgres/test-dsn")
+            .with_modules(
+                PostgresBase::Standard
+                    .modules()
+                    .with(PostgresModule::Artifacts),
+            )
             .with_tls(PostgresTls {
                 mode: TlsMode::Disable,
                 root_certificate: None,
@@ -413,8 +418,8 @@ async fn postgres_s3_blob_recovery_reconciles_lost_put_and_failed_completion() {
     )
     .await
     .expect("connect PostgreSQL blob registry");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("migrate PostgreSQL blob registry");
 
@@ -498,7 +503,8 @@ async fn postgres_s3_blob_recovery_reconciles_lost_put_and_failed_completion() {
     )
     .expect("create S3 client against the local service");
     let context = NodeContext::new();
-    let registry = PostgresBlobReferenceRegistry::new(storage.clone());
+    let registry =
+        PostgresBlobReferenceRegistry::new(storage.clone()).expect("selected schema module");
     let blob_store = S3BlobStore::new(client.clone(), registry.clone());
 
     // Service gate: FLEKTOR_TEST_SERVICES=1 and Docker. LocalStack commits PUT before

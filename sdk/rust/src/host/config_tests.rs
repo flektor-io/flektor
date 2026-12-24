@@ -1,4 +1,5 @@
 use std::collections::BTreeMap as CollectionsBTreeMap;
+use std::fs::read_to_string;
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -16,14 +17,16 @@ use flektor_runtime::internal::{
 use super::{
     AdapterDeclaration, AdminRole, CredentialIdentity, DEFAULT_MANAGED_RETAINED_PAYLOAD_BYTES,
     HostAdminOptions, HostAdminPolicy, HostConfigEnvelope, HostConfigError, HostConfigInputs,
-    HostConfigNormalizer, HostDurabilityOptions, ObservabilityOptions, OperatorBinding,
-    OperatorVersion, OtlpExportProfile, PortBridgeEndpoint, PortBridgeProtocol,
-    RemoteAdapterConfig, ScopeCredentialOptions, SecurityOptions,
+    HostConfigNormalizer, HostDurabilityOptions, HostStorageBase, HostStorageModule,
+    ObservabilityOptions, OperatorBinding, OperatorVersion, OtlpExportProfile, PortBridgeEndpoint,
+    PortBridgeProtocol, RemoteAdapterConfig, ScopeCredentialOptions, SecurityOptions,
     effective_host_memory_limit_bytes, managed_retained_payload_default,
     parse_cgroup_v2_memory_limit,
 };
 use crate::runtime::{RegistryEviction, RuntimeProfile, WorkflowRegistryLimits};
 use flektor_host::protocol_impl::ServerTransportLimits;
+#[cfg(feature = "postgres")]
+use flektor_host::storage_postgres_implementation::PostgresModule;
 
 #[test]
 fn redis_tls_origin_requires_the_redis_profile() {
@@ -379,6 +382,92 @@ fn durability_rejects_sqlite_invalid_schemas_and_port_bridge_combinations() {
         bridge_error,
         Err(HostConfigError::PolicyRejected { .. })
     ));
+}
+
+#[test]
+fn durability_selects_a_base_and_modules_and_rejects_unknown_names() {
+    // Arrange
+    let durability = |base: &str, module: &str| {
+        HostConfigEnvelope::parse(&json!({
+            "durability": {
+                "backend": "postgres",
+                "connection": { "type": "secret_ref", "ref": "env:FLEKTOR_DATABASE_URL" },
+                "base": base,
+                "modules": [module]
+            }
+        }))
+    };
+
+    // Act
+    let selected = HostConfigNormalizer::normalize(
+        durability("minimal", "human-tasks").expect("module selection"),
+        HostConfigInputs::default(),
+    )
+    .expect("normalize module selection");
+    let unknown_base = durability("tiny", "promises");
+    let unknown_module = durability("standard", "promise");
+
+    // Assert
+    assert!(matches!(
+        selected.durability,
+        HostDurabilityOptions::Postgres {
+            base: Some(HostStorageBase::Minimal),
+            ref modules,
+            ..
+        } if *modules == [HostStorageModule::HumanTasks]
+    ));
+    assert!(unknown_base.is_err());
+    assert!(unknown_module.is_err());
+}
+
+#[test]
+fn the_options_schema_lists_every_storage_module() {
+    // Arrange
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../scripts/schemas/host-options.schema.json"
+    );
+    let schema: Value = serde_json::from_str(&read_to_string(path).expect("read options schema"))
+        .expect("options schema");
+
+    // Act
+    let declared = schema["$defs"]["hostDurability"]["properties"]["modules"]["items"]["enum"]
+        .as_array()
+        .expect("module names")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect::<Vec<_>>();
+
+    // Assert
+    let expected = HostStorageModule::ALL
+        .iter()
+        .map(|module| module.name())
+        .collect::<Vec<_>>();
+    assert_eq!(declared, expected);
+}
+
+#[cfg(feature = "postgres")]
+#[test]
+fn storage_modules_match_the_modules_of_the_postgres_adapter() {
+    // Arrange
+    let adapter = PostgresModule::ALL
+        .iter()
+        .map(|module| module.name())
+        .collect::<Vec<_>>();
+
+    // Act
+    let options = HostStorageModule::ALL
+        .iter()
+        .map(|module| module.name())
+        .collect::<Vec<_>>();
+    let selected = HostStorageBase::Minimal
+        .schema_modules(&[HostStorageModule::Batch])
+        .expect("known module");
+
+    // Assert
+    assert_eq!(options, adapter);
+    assert!(selected.contains(PostgresModule::Visibility));
+    assert!(selected.contains(PostgresModule::Retention));
 }
 
 #[test]

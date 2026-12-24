@@ -5,15 +5,15 @@ use std::ffi::OsString;
 
 use thiserror::Error;
 
-use crate::host::HostDurabilityOptions;
 #[cfg(feature = "postgres")]
 use crate::host::secret_resolution::{DefaultHostSecretResolver, HostSecretResolutionError};
+use crate::host::{HostDurabilityOptions, HostStorageModule};
 use crate::plugins::api::SecretHandleResolver;
 #[cfg(feature = "postgres")]
 use flektor_contracts::ports::SecretRef;
 #[cfg(feature = "postgres")]
 use flektor_host::storage_postgres_implementation::{
-    PostgresOptions, PostgresStorage, PostgresStorageError,
+    ModuleVersion, PostgresModuleSet, PostgresOptions, PostgresStorage, PostgresStorageError,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -25,17 +25,28 @@ pub enum HostStorageBackend {
     Postgres,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+/// One schema version of one module.
+pub struct HostStorageModuleVersion {
+    /// Module that owns the version.
+    pub module: HostStorageModule,
+    /// Version of the module.
+    pub version: i64,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-/// Current installed schema version and pending migration state.
+/// Installed schema modules and pending migration state.
 pub struct HostStorageMigrationStatus {
     /// Backend that was inspected.
     pub backend: HostStorageBackend,
-    /// Highest schema version currently installed.
-    pub version: i64,
-    /// Migration versions that have not yet been applied.
-    pub pending_versions: Vec<i64>,
+    /// Modules that the database has, with their versions, in dependency order.
+    pub installed: Vec<HostStorageModuleVersion>,
+    /// Schema versions that a migration with the same options would apply.
+    pub pending: Vec<HostStorageModuleVersion>,
     /// Whether installed migration checksums match their source definitions.
     pub checksums_valid: bool,
 }
@@ -47,12 +58,34 @@ pub struct HostStorageMigrationStatus {
 pub struct HostStorageMigrationReport {
     /// Backend whose schema was migrated.
     pub backend: HostStorageBackend,
-    /// Schema version before migration began.
-    pub previous_version: i64,
-    /// Schema version after migration completed.
-    pub current_version: i64,
-    /// Migration versions applied by this operation, in order.
-    pub applied_versions: Vec<i64>,
+    /// Module versions before the migration.
+    pub previous: Vec<HostStorageModuleVersion>,
+    /// Module versions after the migration.
+    pub current: Vec<HostStorageModuleVersion>,
+    /// Schema versions applied by this operation, in order.
+    pub applied: Vec<HostStorageModuleVersion>,
+}
+
+#[cfg(feature = "postgres")]
+impl HostStorageModuleVersion {
+    fn from_postgres(versions: &[ModuleVersion]) -> Result<Vec<Self>, HostStorageError> {
+        versions
+            .iter()
+            .map(|installed| {
+                HostStorageModule::ALL
+                    .iter()
+                    .copied()
+                    .find(|module| module.name() == installed.module.name())
+                    .map(|module| Self {
+                        module,
+                        version: installed.version,
+                    })
+                    .ok_or(HostStorageError::Postgres(
+                        PostgresStorageError::UnknownModule,
+                    ))
+            })
+            .collect()
+    }
 }
 
 #[derive(Debug, Error)]
@@ -82,31 +115,38 @@ pub enum HostStorageError {
 pub struct HostStorage;
 
 impl HostStorage {
-    /// Reads the installed schema version, pending migrations, and checksum validity.
+    /// Reads the installed schema modules, pending migrations, and checksum validity.
     pub async fn status(
         durability: &HostDurabilityOptions,
         secrets: Option<&dyn SecretHandleResolver>,
     ) -> Result<HostStorageMigrationStatus, HostStorageError> {
         match durability {
             HostDurabilityOptions::Stateless => Err(HostStorageError::Stateless),
-            HostDurabilityOptions::Postgres { connection, schema } => {
+            HostDurabilityOptions::Postgres {
+                connection,
+                schema,
+                base,
+                modules,
+            } => {
                 #[cfg(feature = "postgres")]
                 {
-                    let storage = Self::connect_postgres(connection, schema, secrets).await?;
+                    let modules = base.unwrap_or_default().schema_modules(modules)?;
+                    let storage =
+                        Self::connect_postgres(connection, schema, modules, secrets).await?;
                     let status = storage
                         .schema_status()
                         .await
                         .map_err(HostStorageError::from)?;
                     Ok(HostStorageMigrationStatus {
                         backend: HostStorageBackend::Postgres,
-                        version: status.version,
-                        pending_versions: status.pending_versions,
+                        installed: HostStorageModuleVersion::from_postgres(&status.installed)?,
+                        pending: HostStorageModuleVersion::from_postgres(&status.pending)?,
                         checksums_valid: status.checksums_valid,
                     })
                 }
                 #[cfg(not(feature = "postgres"))]
                 {
-                    let _ = (connection, schema, secrets);
+                    let _ = (connection, schema, base, modules, secrets);
                     Err(HostStorageError::CapabilityUnavailable {
                         capability: "PostgreSQL durability",
                     })
@@ -115,31 +155,38 @@ impl HostStorage {
         }
     }
 
-    /// Applies all pending schema migrations while holding the backend migration lock.
+    /// Installs the selected schema modules and updates the installed ones while holding the backend migration lock.
     pub async fn migrate(
         durability: &HostDurabilityOptions,
         secrets: Option<&dyn SecretHandleResolver>,
     ) -> Result<HostStorageMigrationReport, HostStorageError> {
         match durability {
             HostDurabilityOptions::Stateless => Err(HostStorageError::Stateless),
-            HostDurabilityOptions::Postgres { connection, schema } => {
+            HostDurabilityOptions::Postgres {
+                connection,
+                schema,
+                base,
+                modules,
+            } => {
                 #[cfg(feature = "postgres")]
                 {
-                    let storage = Self::connect_postgres(connection, schema, secrets).await?;
+                    let modules = base.unwrap_or_default().schema_modules(modules)?;
+                    let storage =
+                        Self::connect_postgres(connection, schema, modules, secrets).await?;
                     let report = storage
                         .migrate_schema()
                         .await
                         .map_err(HostStorageError::from)?;
                     Ok(HostStorageMigrationReport {
                         backend: HostStorageBackend::Postgres,
-                        previous_version: report.previous_version,
-                        current_version: report.current_version,
-                        applied_versions: report.applied_versions,
+                        previous: HostStorageModuleVersion::from_postgres(&report.previous)?,
+                        current: HostStorageModuleVersion::from_postgres(&report.current)?,
+                        applied: HostStorageModuleVersion::from_postgres(&report.applied)?,
                     })
                 }
                 #[cfg(not(feature = "postgres"))]
                 {
-                    let _ = (connection, schema, secrets);
+                    let _ = (connection, schema, base, modules, secrets);
                     Err(HostStorageError::CapabilityUnavailable {
                         capability: "PostgreSQL durability",
                     })
@@ -152,6 +199,7 @@ impl HostStorage {
     async fn connect_postgres(
         connection: &SecretRef,
         schema: &Option<String>,
+        modules: PostgresModuleSet,
         secrets: Option<&dyn SecretHandleResolver>,
     ) -> Result<PostgresStorage, HostStorageError> {
         let secrets_directory = if secrets.is_none() {
@@ -174,7 +222,7 @@ impl HostStorage {
         let handle = default_secrets
             .as_ref()
             .map_or(connection.reference.as_str(), |resolver| resolver.handle());
-        let mut options = PostgresOptions::new(handle.to_owned());
+        let mut options = PostgresOptions::new(handle.to_owned()).with_modules(modules);
         if let Some(schema) = schema {
             options = options.with_schema(schema.clone())?;
         }

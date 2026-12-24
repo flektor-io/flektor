@@ -15,7 +15,7 @@ use flektor_contracts::domain::{
 };
 use flektor_contracts::ports::{JobConsumer, JobQueue, QueueObservationPort, QueueState};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobOutbox, PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    PostgresJobOutbox, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use flektor_queue_kafka::{KafkaOptions, KafkaQueueBundle};
@@ -75,10 +75,7 @@ async fn relay_consumes_and_commits_a_real_kafka_job() {
     let storage = PostgresStorage::connect(postgres_options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("migrate PostgreSQL");
+    storage.migrate_schema().await.expect("migrate PostgreSQL");
     let execution = ExecutionRef::new("kafka-job-execution", "run-0").expect("execution ref");
     let scope = ProductScope::new("org-a", "project-a", "production").expect("scope");
     sqlx::query(

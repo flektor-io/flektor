@@ -15,7 +15,8 @@ use flektor_contracts::domain::error::{ErrorPhase, FlektorError};
 use flektor_contracts::port_bridge::PortBridgeTransport;
 #[cfg(feature = "graph-code")]
 use flektor_contracts::ports::{
-    ActivationIntent, DurableActivationConnectorKey, WorkerActivationPort, WorkerActivationResult,
+    ActivationIntent, DURABLE_ACTIVATION_PORT_NAME, DurableActivationConnectorKey,
+    WorkerActivationPort, WorkerActivationResult,
 };
 use flektor_contracts::ports::{AdminRole, EgressAuthorizer, EgressPolicyControlPort, ScopeGrant};
 use flektor_host::plugin_manager::ComponentBootstrapOptions;
@@ -584,21 +585,28 @@ async fn build_control(
             worker_concurrency_environment,
         )
         .with_remote_engine_membership(engine_membership_adapter_configured);
-    #[cfg(feature = "graph-code")]
-    {
-        builder = builder.worker_activation_port(activation_port.clone());
-    }
     #[cfg(feature = "service")]
     if let Some(options) = normalized.otlp {
         builder = otlp::install(builder, options, metric_views, &EnvSecretHandles::default())
             .map_err(profile_startup_error)?;
     }
+    #[cfg(feature = "graph-code")]
+    let mut accepts_remote_workers = true;
     if !durability.is_stateless() {
         let adapters = configured_durability_adapters(&durability, None)
             .await
             .map_err(profile_startup_error)?
             .ok_or_else(|| "durability adapter configuration is missing".to_owned())?;
+        #[cfg(feature = "graph-code")]
+        {
+            accepts_remote_workers = adapters.profile_has_port(DURABLE_ACTIVATION_PORT_NAME);
+        }
         builder = builder.with_in_process_adapters(adapters);
+    }
+    // A schema without the `cluster` module cannot store the activations of remote workers.
+    #[cfg(feature = "graph-code")]
+    if accepts_remote_workers {
+        builder = builder.worker_activation_port(activation_port.clone());
     }
     #[cfg(feature = "service")]
     let (authorizer, egress_control) = {

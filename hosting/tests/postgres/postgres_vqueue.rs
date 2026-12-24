@@ -14,7 +14,8 @@ use flektor_contracts::{
     queue::{ItemTransition, QueueItem, VQueueId},
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, PostgresVQueue, TlsMode,
+    PostgresBase, PostgresModule, PostgresOptions, PostgresStorage, PostgresTls, PostgresVQueue,
+    TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -61,6 +62,7 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresBase::Minimal.modules().with(PostgresModule::Queues))
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -71,8 +73,8 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL test storage");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     Some((container, storage))
@@ -113,7 +115,7 @@ async fn postgres_vqueue_pause_keeps_items_and_resume_delivers_them() {
     let execution = ExecutionRef::new("vqueue-execution", "run-0").expect("execution");
     let context = context(&scope, &execution);
     let queue = VQueueId::named("orders");
-    let vqueue = PostgresVQueue::new(storage);
+    let vqueue = PostgresVQueue::new(storage).expect("selected schema module");
 
     // Act
     vqueue
@@ -188,7 +190,7 @@ async fn postgres_vqueue_enqueue_is_idempotent_and_rejects_changed_requests() {
     let execution = ExecutionRef::new("vqueue-execution-dedup", "run-0").expect("execution");
     let context = context(&scope, &execution);
     let queue = VQueueId::named("orders");
-    let vqueue = PostgresVQueue::new(storage);
+    let vqueue = PostgresVQueue::new(storage).expect("selected schema module");
     let request_item = item(&queue, &execution, "invocation-vqueue-dedup");
 
     // Act

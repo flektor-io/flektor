@@ -28,7 +28,8 @@ use flektor_contracts::ports::{
     SchemaResolverPort, TenantQuotaLimits, WorkflowCircuitBreakerStore,
 };
 use flektor_contracts::ports::{
-    AuthorizationPort, WorkerActivationConnectorKey, WorkerActivationPort,
+    AuthorizationPort, DURABLE_ACTIVATION_PORT_NAME, WorkerActivationConnectorKey,
+    WorkerActivationPort,
 };
 use flektor_host::CapabilityBinding;
 #[cfg(all(
@@ -748,6 +749,18 @@ impl RuntimeBuilder {
             .map_err(connector_profile::startup_error)?;
             self.capabilities = profile_bindings.capabilities;
             self.unavailable_optional_capabilities = profile_bindings.unavailable_optional;
+        }
+        if self.worker_activation_port.is_some()
+            && self
+                .in_process_adapters
+                .as_ref()
+                .is_some_and(|adapters| !adapters.profile_has_port(DURABLE_ACTIVATION_PORT_NAME))
+        {
+            return Err(CoreError::CapabilityUnavailable {
+                capability: "durable activations for remote workers: the PostgreSQL schema needs \
+                             the `cluster` module"
+                    .into(),
+            });
         }
         if self.remote_port_bridge.is_some() && self.in_process_adapters.is_some() {
             return Err(CoreError::InvalidCommand {

@@ -21,8 +21,8 @@ use flektor_contracts::ports::{
     QuarantineReprocessPort, QuarantineReprocessRequest, QuarantinedIngress, RuntimeEventSource,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresQuarantineStore, PostgresStorage, PostgresTls,
-    TlsMode,
+    PostgresBase, PostgresModule, PostgresOptions, PostgresQuarantineStore, PostgresStorage,
+    PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use sha2::Digest;
@@ -99,6 +99,11 @@ async fn quarantine_receipts_are_idempotent_and_payload_retention_is_bounded() {
         dsn: format!("postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"),
     };
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Quarantine),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -109,10 +114,7 @@ async fn quarantine_receipts_are_idempotent_and_payload_retention_is_bounded() {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("migrate PostgreSQL");
+    storage.migrate_schema().await.expect("migrate PostgreSQL");
     let store = PostgresQuarantineStore::new(storage.clone(), Duration::from_secs(60))
         .expect("configure quarantine retention");
     let request = QuarantinedIngress {
@@ -215,6 +217,11 @@ async fn quarantine_reprocessing_keeps_original_identity_and_does_not_repeat_com
         dsn: format!("postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"),
     };
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Quarantine),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -225,10 +232,7 @@ async fn quarantine_reprocessing_keeps_original_identity_and_does_not_repeat_com
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("migrate PostgreSQL");
+    storage.migrate_schema().await.expect("migrate PostgreSQL");
     let event_source = Arc::new(ReprocessingEventSource::default());
     let store = PostgresQuarantineStore::new(storage.clone(), Duration::from_secs(60))
         .expect("configure quarantine retention")

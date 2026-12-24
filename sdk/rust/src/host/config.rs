@@ -45,6 +45,10 @@ use flektor_host::host::config::{
     AdapterRef, ConnectorBindingConfig, OperationBindingConfig, WorkerBindingConfig,
 };
 use flektor_host::protocol_impl::ServerTransportLimits;
+#[cfg(feature = "postgres")]
+use flektor_host::storage_postgres_implementation::{
+    PostgresBase, PostgresModuleSet, PostgresStorageError,
+};
 use flektor_runtime::internal::DEFAULT_MANAGED_RETAINED_PAYLOAD_BYTES;
 use flektor_runtime::internal::{EngineRuntimeConfig, RuntimeConfigRegistry};
 use flektor_runtime::operational_limits::{ServerLimitsConfig, SessionLimitsConfig};
@@ -454,14 +458,120 @@ pub enum HostDurabilityOptions {
         connection: SecretRef,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         schema: Option<String>,
+        /// The group of schema modules that the Host starts from. The default is `standard`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        base: Option<HostStorageBase>,
+        /// Schema modules to add to the base. The modules that they require are added too.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        modules: Vec<HostStorageModule>,
     },
+}
+
+/// A group of schema modules that a Host starts from.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+#[non_exhaustive]
+pub enum HostStorageBase {
+    /// Executions, state, timers, remote workers, durable events, and the workflow registry.
+    #[default]
+    Standard,
+    /// Executions, state, and timers, for one process without remote workers or durable events.
+    Minimal,
+}
+
+impl HostStorageBase {
+    /// Returns the schema modules of this base with `modules` and everything they require.
+    #[cfg(feature = "postgres")]
+    pub(crate) fn schema_modules(
+        self,
+        modules: &[HostStorageModule],
+    ) -> Result<PostgresModuleSet, PostgresStorageError> {
+        let base = match self {
+            Self::Standard => PostgresBase::Standard,
+            Self::Minimal => PostgresBase::Minimal,
+        };
+        modules.iter().try_fold(base.modules(), |selected, module| {
+            Ok(selected.with(module.name().parse()?))
+        })
+    }
+}
+
+macro_rules! host_storage_modules {
+    ($($(#[$documentation:meta])* $variant:ident => $name:literal,)*) => {
+        /// A group of PostgreSQL tables that is installed, versioned, and checked together.
+        #[derive(
+            Clone, Copy, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize,
+        )]
+        #[non_exhaustive]
+        pub enum HostStorageModule {
+            $($(#[$documentation])* #[serde(rename = $name)] $variant,)*
+        }
+
+        impl HostStorageModule {
+            /// Every module that this SDK can select.
+            pub const ALL: &'static [Self] = &[$(Self::$variant),*];
+
+            /// Returns the name that configuration, the CLI, and the database use.
+            #[must_use]
+            pub const fn name(self) -> &'static str {
+                match self { $(Self::$variant => $name,)* }
+            }
+        }
+    };
+}
+
+host_storage_modules! {
+    /// Executions, journal, claims, job outbox, receipts, and schema control. Always installed.
+    Core => "core",
+    /// Key-value state, also used by flow control and tenant policies.
+    State => "state",
+    /// Waits and one-time dispatch.
+    Timers => "timers",
+    /// Engine membership and remote worker activations.
+    Cluster => "cluster",
+    /// Source bindings, ingress events, and wakes.
+    Events => "events",
+    /// Workflow versions, tags, and their history.
+    Registry => "registry",
+    /// Promises, compositions, callbacks, and awakeable tokens.
+    Promises => "promises",
+    /// Blob references, the object catalog, and S3 records.
+    Artifacts => "artifacts",
+    /// The search index of executions.
+    Visibility => "visibility",
+    /// Retention policies, archives, and holds.
+    Retention => "retention",
+    /// Batch recovery previews and their ledger.
+    Batch => "batch",
+    /// Worker builds, placement, and rollouts.
+    Deployments => "deployments",
+    /// Recurring workflows.
+    Schedules => "schedules",
+    /// Resource locks and their waiters.
+    Locks => "locks",
+    /// Virtual queues.
+    Queues => "queues",
+    /// Entities and their command outbox.
+    Entities => "entities",
+    /// Human tasks.
+    HumanTasks => "human-tasks",
+    /// Quarantined ingress payloads.
+    Quarantine => "quarantine",
+}
+
+impl FmtDisplay for HostStorageModule {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        formatter.write_str(self.name())
+    }
 }
 
 impl HostDurabilityOptions {
     fn validate(&self) -> Result<(), HostConfigError> {
         match self {
             Self::Stateless => Ok(()),
-            Self::Postgres { connection, schema } => {
+            Self::Postgres {
+                connection, schema, ..
+            } => {
                 if connection.r#type != "secret_ref"
                     || connection.reference.trim().is_empty()
                     || schema.as_deref().is_some_and(|value| {

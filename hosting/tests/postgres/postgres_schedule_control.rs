@@ -10,8 +10,8 @@ use flektor_contracts::ports::{
     ScheduleTarget, ScheduleWriteRequest,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresScheduleControlStore, PostgresStorage, PostgresTls,
-    TlsMode,
+    PostgresBase, PostgresModule, PostgresOptions, PostgresScheduleControlStore, PostgresStorage,
+    PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -63,6 +63,11 @@ async fn schedule_control_is_scoped_idempotent_and_revisioned() {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Schedules),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -73,11 +78,11 @@ async fn schedule_control_is_scoped_idempotent_and_revisioned() {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
-    let store = PostgresScheduleControlStore::new(storage.clone());
+    let store = PostgresScheduleControlStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("tenant-a", "orders", "prod").expect("scope");
     let catch_up_scope =
         ProductScope::new("tenant-a", "catch-up-orders", "prod").expect("catch-up scope");
@@ -529,6 +534,11 @@ async fn occurrence_commands_are_idempotent_bounded_and_resumable() {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(
+            PostgresBase::Minimal
+                .modules()
+                .with(PostgresModule::Schedules),
+        )
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -539,11 +549,11 @@ async fn occurrence_commands_are_idempotent_bounded_and_resumable() {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
-    let store = PostgresScheduleControlStore::new(storage.clone());
+    let store = PostgresScheduleControlStore::new(storage.clone()).expect("selected schema module");
     let dispatch = store
         .dispatch_port()
         .expect("PostgreSQL schedule store exposes durable dispatch");

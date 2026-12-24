@@ -1,3 +1,5 @@
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::context::{ExecutionRef, ProductScope};
 use flektor_contracts::domain::error::CoreError;
@@ -36,9 +38,9 @@ pub struct PostgresScheduleControlStore {
 
 impl PostgresScheduleControlStore {
     /// Creates a schedule control store backed by the Host PostgreSQL pool.
-    #[must_use]
-    pub fn new(storage: PostgresStorage) -> Self {
-        Self { storage }
+    pub fn new(storage: PostgresStorage) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Schedules)?;
+        Ok(Self { storage })
     }
 
     async fn begin_transaction(&self) -> Result<Transaction<'_, Postgres>, CoreError> {

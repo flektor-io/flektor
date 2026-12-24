@@ -11,8 +11,8 @@ use flektor_contracts::ports::{
     VisibilityConsistency,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresBatchLedgerStore, PostgresBatchPreviewStore, PostgresMigrator, PostgresOptions,
-    PostgresStorage, PostgresTls, TlsMode,
+    PostgresBase, PostgresBatchLedgerStore, PostgresBatchPreviewStore, PostgresModule,
+    PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -154,6 +154,7 @@ async fn batch_recovery_ledger_persists_idempotent_receipts_controls_and_expired
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresBase::Minimal.modules().with(PostgresModule::Batch))
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -164,12 +165,10 @@ async fn batch_recovery_ledger_persists_idempotent_receipts_controls_and_expired
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("migrate PostgreSQL");
-    let preview_store = PostgresBatchPreviewStore::new(storage.clone());
-    let ledger = PostgresBatchLedgerStore::new(storage.clone());
+    storage.migrate_schema().await.expect("migrate PostgreSQL");
+    let preview_store =
+        PostgresBatchPreviewStore::new(storage.clone()).expect("selected schema module");
+    let ledger = PostgresBatchLedgerStore::new(storage.clone()).expect("selected schema module");
     let scope = ProductScope::new("batch-ledger-test", "orders", "prod").expect("scope");
     let now = Utc::now();
     let invalid_digest_preview = create_preview(

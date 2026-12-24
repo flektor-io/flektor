@@ -32,8 +32,8 @@ use flektor_contracts::ports::{
 use flektor_host::host::HostBuilder;
 use flektor_host::host::{FlektorRuntime, QueueBundle};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobOutbox, PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions,
-    PostgresStorage, PostgresTls, TlsMode,
+    PostgresJobOutbox, PostgresJobQueue, PostgresMembership, PostgresOptions, PostgresStorage,
+    PostgresTls, TlsMode,
 };
 use flektor_runtime::composition::internal::{EngineRuntimeConfig, StartOptions};
 use flektor_sdk::plugins::api::{
@@ -397,8 +397,8 @@ async fn postgres_killed_engine_retries_busy_redelivery_then_recovers() {
             .await
             .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
     sqlx::query(
@@ -664,8 +664,8 @@ async fn postgres_busy_redelivery_survives_owner_crash_and_recovers_after_claim_
             .await
             .expect("connect PostgreSQL"),
     );
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL migrations");
 

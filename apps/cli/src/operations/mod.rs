@@ -1,5 +1,6 @@
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::env::var as EnvVar;
@@ -29,7 +30,9 @@ use flektor_host::protocol_impl::flektor_control_v1 as control_pb;
 use flektor_host::protocol_impl::flektor_control_v1::{ScheduleStatus, Scope};
 use flektor_host::secrets::file::FileSecretProvider;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
-use flektor_sdk::host::{HostDurabilityOptions, HostStorage, HostStorageError};
+use flektor_sdk::host::{
+    HostDurabilityOptions, HostStorage, HostStorageBase, HostStorageError, HostStorageModule,
+};
 
 use crate::admin_client::{
     HostAdminClient, HostAdminClientError, OffboardOrganizationOptions, SetAcceptedTokensOptions,
@@ -279,6 +282,12 @@ pub struct StoragePostgresArgs {
     pub connection_ref: String,
     #[arg(long)]
     pub schema: Option<String>,
+    /// Group of schema modules to start from: `standard` (the default) or `minimal`.
+    #[arg(long, value_parser = StoragePostgresArgs::parse_name::<HostStorageBase>)]
+    pub base: Option<HostStorageBase>,
+    /// Schema module to add to the base, such as `promises`. Repeat it for more modules.
+    #[arg(long = "module", value_parser = StoragePostgresArgs::parse_name::<HostStorageModule>)]
+    pub modules: Vec<HostStorageModule>,
     #[arg(long)]
     pub secrets_dir: Option<PathBuf>,
 }
@@ -311,12 +320,19 @@ impl StorageBackendCommand {
             Self::Postgres(args) => HostDurabilityOptions::Postgres {
                 connection: SecretRef::new(args.connection_ref),
                 schema: args.schema,
+                base: args.base,
+                modules: args.modules,
             },
         }
     }
 }
 
 impl StoragePostgresArgs {
+    /// Parses a name as the Host configuration does, so both report the same accepted names.
+    fn parse_name<T: DeserializeOwned>(value: &str) -> Result<T, String> {
+        serde_json::from_value(Value::String(value.to_owned())).map_err(|error| error.to_string())
+    }
+
     async fn resolve_file_secret(&self) -> Result<Option<ResolvedStorageSecret>, OperationError> {
         let Some(name) = self.connection_ref.strip_prefix("file:") else {
             return Ok(None);
@@ -1379,8 +1395,8 @@ pub enum OperationError {
     #[error("JSONPath did not match a value")]
     JsonPathNotFound,
     /// The author's own package failed its checks. The report is JSON without input values.
-    #[error("{report}")]
-    PluginChecks { report: Value },
+    #[error("{checks}")]
+    PluginChecks { checks: Value },
 }
 
 impl OperationError {
@@ -1393,7 +1409,7 @@ impl OperationError {
 
     pub(crate) fn checks_failed(code: &str, message: &str) -> Self {
         Self::PluginChecks {
-            report: json!({"valid": false, "code": code, "message": message}),
+            checks: json!({"valid": false, "code": code, "message": message}),
         }
     }
 

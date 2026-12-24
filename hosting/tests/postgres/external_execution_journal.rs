@@ -12,7 +12,7 @@ use flektor_contracts::ports::{
     ExternalExecutionJournalRequest,
 };
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
+    PostgresBase, PostgresOptions, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
 use testcontainers_modules::postgres::Postgres;
@@ -59,6 +59,7 @@ async fn external_execution_journal_claims_once_and_survives_pool_reopen() {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/external-execution-journal")
+        .with_modules(PostgresBase::Minimal.modules())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -69,8 +70,8 @@ async fn external_execution_journal_claims_once_and_survives_pool_reopen() {
     let store = PostgresStorage::connect(options.clone(), &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(store.pool().clone())
-        .migrate()
+    store
+        .migrate_schema()
         .await
         .expect("migrate PostgreSQL schema");
     let scope = ProductScope::new("tenant", "external-journal", "test").expect("scope");

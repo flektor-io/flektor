@@ -24,7 +24,7 @@ use flektor_host::host::{
 use flektor_host::protocol_impl::control::{ControlError, ControlErrorCode, ControlRequestContext};
 use flektor_host::protocol_impl::{ControlHost, EmbeddedControlHost, flektor_control_v1 as pb};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions,
+    PostgresBase, PostgresJobQueue, PostgresMembership, PostgresModuleSet, PostgresOptions,
     PostgresScheduleDispatcher, PostgresScheduler, PostgresStateStore, PostgresStorage,
     PostgresTimer, PostgresTls, TlsMode,
 };
@@ -79,8 +79,8 @@ pub(crate) async fn start_database() -> Option<(ContainerAsync<Postgres>, String
         .expect("mapped PostgreSQL port");
     let dsn = format!("postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable");
     let storage = connect(&dsn).await;
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     Some((container, dsn))
@@ -88,7 +88,13 @@ pub(crate) async fn start_database() -> Option<(ContainerAsync<Postgres>, String
 
 /// Opens a storage with its own pool, as another process would.
 pub(crate) async fn connect(dsn: &str) -> PostgresStorage {
+    connect_with(dsn, PostgresBase::Standard.modules()).await
+}
+
+/// Opens a storage that selects `modules`.
+pub(crate) async fn connect_with(dsn: &str, modules: PostgresModuleSet) -> PostgresStorage {
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(modules)
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,

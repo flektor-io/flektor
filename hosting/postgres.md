@@ -24,13 +24,49 @@ terminal promise updates. Delivery acknowledgment retains encrypted escrow for d
 settlement or expiry deletes it. Promise rows, digests, and terminal receipts have no independent
 retention period in v1 and remain until their owning execution is deleted.
 
-Database schema changes use checksummed, forward-only migrations in `src/migrations/`. Operators run
+Database schema changes use checksummed, forward-only migrations in `src/migrations/<module>/`. A
+*module* is a group of tables that is installed, versioned, and checked together. Operators run
 `PostgresMigrator::migrate` explicitly. Opening a pool does not change the schema. Register a
 `storage.readiness_resource()` with `HostBuilder::resource` alongside its persistence adapters; the
 resource's first health check for each Host start verifies schema version and checksums, minimum
 role privileges, server capabilities, and the restore-reconciliation barrier before readiness.
 Subsequent health checks ping PostgreSQL. The DSN is resolved from a secret handle; it is never
 accepted as a literal in `PostgresOptions`.
+
+### Schema modules
+
+`PostgresOptions` selects a base and optional modules. Required modules are added automatically.
+
+| Base | Modules | Tables |
+| --- | --- | ---: |
+| `standard` (default) | `core`, `state`, `timers`, `cluster`, `events`, `registry` | 29 |
+| `minimal` | `core`, `state`, `timers` | 19 |
+
+| Optional module | Contents | Also installs |
+| --- | --- | --- |
+| `promises` | Promises, compositions, callbacks, and awakeable tokens | None |
+| `artifacts` | Blob references, object catalog, and S3 records | None |
+| `visibility` | Search index | None |
+| `retention` | Policies, archives, and holds | None |
+| `batch` | Batch recovery previews and ledger | `visibility`, `retention` |
+| `deployments` | Worker builds, placement, and rollouts | `cluster` |
+| `schedules` | Recurring workflows | None |
+| `locks` | Resource locks and waiters | None |
+| `queues` | Virtual queues | None |
+| `entities` | Entities and their command outbox | None |
+| `human-tasks` | Human tasks | None |
+| `quarantine` | Quarantined ingress payloads | None |
+
+- The configuration says which modules a Host *requires*. Behavior that protects shared data, such as
+  the search index and the archive check of a purge, depends on which modules the database has
+  *installed*.
+- Migration covers the selected modules and the installed ones. It never removes a module.
+- After you add a module, restart every Host that uses the database. For `visibility`, do this before
+  you enable a product scope.
+- A store whose module is missing returns a typed error that names the module.
+- The `minimal` base is for one process. It has no remote workers, signals, or durable event ingress,
+  and the Host keeps its membership lease in memory. Do not run two Hosts on one `minimal` database.
+- A schema that an earlier development build created is reported and left unchanged. Recreate it.
 
 The Host observes pending counts and oldest ages for the execution, internal job, entity-command,
 blob-upload, promise-wake, and flow-control-release outboxes. These measurements do not impose a
@@ -39,7 +75,7 @@ global PostgreSQL row or disk cap. The Host warns after five minutes and pauses 
 durable. See the [Growing outbox runbook](../docs/operations/runbooks.md#outbox-acumulado)
 for recovery and storage guidance.
 
-Migrations 0037–0041 store the batch recovery ledger, per-item outcomes, command receipts, audit
+The `batch` module stores the batch recovery ledger, per-item outcomes, command receipts, audit
 events, and the principal context required for Host-start recovery. The principal context contains
 only the verified subject, kind, and optional `onBehalfOf`; bearer tokens and credentials are never
 persisted. The startup dispatcher scans bounded pages of `running` batches without a live lease,
@@ -50,7 +86,7 @@ explicit authorized resume. Batch receipts and principal context follow
 terminal `completed` or `cancelled` batches when `updated_at` is older than the TTL cutoff. The
 foreign-key cascade removes those batches' items, command receipts, and audit events together.
 
-Migration 0045 stores immediate execution-parent links on the durable authority row and indexes
+The `core` module stores immediate execution-parent links on the durable authority row and indexes
 active `WORKFLOW_CALL` children. A child start locks and checks its parent in the same transaction
 that inserts the child, so a start racing with a committed parent cancellation either commits first
 and is included in the cascade query, or observes the cancellation and is rejected. The engine
@@ -70,20 +106,20 @@ their local outputs stay under `target/profiling/`.
 `AuthorizationPort` that grants `WorkflowRead` for the requested scope. No production profile
 composes both providers by default.
 
-Migration 0025 stores workflow registrations and scoped tag bindings. Registration is idempotent for
+The `registry` module stores workflow registrations and scoped tag bindings. Registration is idempotent for
 the same version and artifact; conflicting artifacts or tag assignments fail with a typed execution
 conflict. `lookup_workflow` and `lookup_workflow_for_start` support exact version, latest, deployment,
 and named tag selectors. Child workflow starts resolve through the same durable registry. Workflow-
 version lifecycle operations remain unsupported by this adapter.
 
-Migration 0031 stores idempotent `SetBuildState` receipts for the deployment registry. The operation
+The `deployments` module stores idempotent `SetBuildState` receipts. The operation
 checks the expected build revision and requires the current engine membership. A build in `draining`
 is omitted from new placement candidates while assigned leases remain valid. Moving a build to
 `retired` is rejected while scoped, unexpired leases or nonterminal execution pins still reference
 it; the typed `BUILD_IN_USE` response reports counts only. The build state, audit receipt, and
 deployment revision commit in PostgreSQL, so the lifecycle is shared by Hosts and survives restart.
 
-Migration 0032 stores Graph migration receipts indexed by scope, execution, and command. The
+The `core` module stores Graph migration receipts indexed by scope, execution, and command. The
 `commit_state_migration` transaction updates the snapshot and definition, appends the journal event,
 and persists the scoped command receipt and migration receipt together. If the backend connection is
 terminated during the receipt write, PostgreSQL rolls the whole transition back; reopening after a
@@ -114,14 +150,16 @@ discards a successful commit response before retrying, injects lock timeout and 
 availability failures, and checks cancellation and pool recovery. This provider emits no logs or
 traces; SQLx failures are classified into generic redacted errors.
 
-State mutations use scope-level serialization, compare-and-set revisions, and tombstone revisions
-so clearing a key does not make an earlier revision valid again. Schedule identities are stable
+State mutations use scope-level serialization and compare-and-set revisions. The revision of a key
+counts its writes, and it starts again at 1 when a removed key is written again. The transaction that
+commits a transition also applies the state that its node wrote; a revision conflict rejects both.
+Schedule identities are stable
 across retries. The one-shot scheduler leases due occurrences with `FOR UPDATE SKIP LOCKED`
 and a fencing token; the recurring-schedule dispatcher is described below.
 
 `PostgresScheduleControlStore` adds the separate `ScheduleStorePort` implementation for recurring schedules.
 It stores recurring definitions, status/revision, scoped command fingerprints and receipts, and
-keyset-paged reads. Migration 0028 snapshots the schedule revision, workflow reference, and spec for
+keyset-paged reads. The `schedules` module snapshots the schedule revision, workflow reference, and spec for
 each claimed occurrence. The dispatch port claims due rows with `FOR UPDATE SKIP LOCKED`, expiring
 leases, and monotonically increasing fencing tokens; it persists buffered and skipped outcomes and
 allows recovery of expired reservations. The opt-in `EmbeddedControlHost` dispatcher applies the
@@ -176,13 +214,13 @@ blob reference is available to callers. Registration and its upload obligation c
 Upload claims are leased in batches of at most 256; an expired claim can be retried with a new
 fencing token. A caller exposes the reference only after `complete_upload` accepts the current
 lease. This registry does not upload object bytes; the S3 provider and relay handle that work.
-Migration 0018 also stores an optional recovery payload capped at 16 MiB and adds
+The `artifacts` module also stores an optional recovery payload capped at 16 MiB and has
 `flektor_object_catalog_entries` for S3-backed config, profile, schema, and asset metadata. The S3
 adapter and relay live in `infrastructure/objects/s3/`. PostgreSQL and object storage do not share
 an atomic transaction; providers remain outside durable-production Host composition until
 artifact/snapshot storage and conformance are complete.
 
-Migration 0019 adds the PostgreSQL artifact reference index and owner pins used by the S3 artifact
+It also has the PostgreSQL artifact reference index and owner pins used by the S3 artifact
 provider, plus the snapshot-to-artifact index and a cleanup registry for active multipart uploads.
 Object payloads remain in S3; PostgreSQL stores the opaque object key, immutable reference and
 manifest metadata, idempotency digest, owner pins, upload cleanup identity, and explicit retention
@@ -225,7 +263,7 @@ index adds write and storage work to the table it supports:
 
 ### Live visibility projection
 
-Migration 0014 adds a derived `flektor_execution_index`, durable `index_update` obligations, and
+The `visibility` module has a derived `flektor_execution_index`, durable `index_update` obligations, and
 versioned search-attribute schemas. Starts and transition commits insert obligations in the same
 transaction as their journal events. `PostgresVisibilityIndexer` claims the next pending sequence
 with a bounded lease and fence, applies it only when the source revision advances, reports scoped
@@ -282,7 +320,7 @@ The adapter
 does not claim atomicity with Kafka, Redis, or object storage, exactly-once external effects, or
 high availability from a shared database alone.
 
-`PostgresQuarantineStore` persists Kafka poison-event metadata and payload bytes in migration 0021.
+`PostgresQuarantineStore` persists Kafka poison-event metadata and payload bytes in the `quarantine` module.
 Payloads default to a seven-day retention, are configurable from one second through 365 days, and
 can be expired in pages of at most 4,096 rows; quarantine receipt metadata remains after payload
 expiry. Reusing an identity with the same digest returns its original receipt, while a changed

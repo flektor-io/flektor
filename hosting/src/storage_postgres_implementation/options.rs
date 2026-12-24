@@ -3,7 +3,9 @@ use std::fmt::Formatter as FmtFormatter;
 use std::fmt::Result as FmtResult;
 use std::path::PathBuf;
 
-use crate::storage_postgres_implementation::PostgresStorageError;
+use crate::storage_postgres_implementation::{
+    PostgresBase, PostgresModuleSet, PostgresStorageError,
+};
 
 pub const DEFAULT_MAX_CONNECTIONS: u32 = 32;
 pub const MAX_POSTGRES_CONNECTIONS: u32 = 256;
@@ -79,6 +81,7 @@ pub struct PostgresOptions {
     pub(crate) lock_timeout_ms: u64,
     pub(crate) synchronous_commit: PostgresSynchronousCommit,
     pub(crate) tls: PostgresTls,
+    pub(crate) modules: PostgresModuleSet,
 }
 
 impl FmtDebug for PostgresOptions {
@@ -92,6 +95,7 @@ impl FmtDebug for PostgresOptions {
             .field("lock_timeout_ms", &self.lock_timeout_ms)
             .field("synchronous_commit", &self.synchronous_commit)
             .field("tls", &self.tls)
+            .field("modules", &self.modules)
             .finish()
     }
 }
@@ -107,6 +111,7 @@ impl PostgresOptions {
             lock_timeout_ms: DEFAULT_LOCK_TIMEOUT_MS,
             synchronous_commit: PostgresSynchronousCommit::On,
             tls: PostgresTls::default(),
+            modules: PostgresBase::default().modules(),
         }
     }
 
@@ -123,6 +128,19 @@ impl PostgresOptions {
         }
         self.schema = Some(schema);
         Ok(self)
+    }
+
+    /// Selects the schema modules that this Host requires. The default is the standard base.
+    #[must_use]
+    pub fn with_modules(mut self, modules: PostgresModuleSet) -> Self {
+        self.modules = modules;
+        self
+    }
+
+    /// Returns the schema modules that this Host requires.
+    #[must_use]
+    pub const fn modules(&self) -> PostgresModuleSet {
+        self.modules
     }
 
     pub fn with_max_connections(mut self, value: u32) -> Result<Self, PostgresStorageError> {

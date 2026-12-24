@@ -42,6 +42,8 @@ async fn main() -> Result<(), Box<dyn ErrorError>> {
     let durability = HostDurabilityOptions::Postgres {
         connection: SecretRef::new(DATABASE_HANDLE),
         schema: Some(schema),
+        base: None,
+        modules: Vec::new(),
     };
 
     HostStorage::migrate(&durability, Some(&resolver)).await?;

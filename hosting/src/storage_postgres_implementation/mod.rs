@@ -20,6 +20,7 @@ mod locks;
 mod membership;
 mod messages;
 mod migrations;
+mod modules;
 mod options;
 mod placement;
 mod processed_rows;
@@ -65,7 +66,11 @@ pub use job_outbox::{
 };
 pub use locks::PostgresLockPort;
 pub use membership::PostgresMembership;
-pub use migrations::{MigrationReport, MigrationStatus, PostgresMigrator, SchemaStatus};
+pub use migrations::{
+    BackupConsistencyPoint, MigrationReport, MigrationStatus, ModuleVersion, PostgresMigrator,
+    SchemaStatus,
+};
+pub use modules::{PostgresBase, PostgresModule, PostgresModuleSet};
 pub use options::{
     DEFAULT_LOCK_TIMEOUT_MS, DEFAULT_MAX_CONNECTIONS, DEFAULT_STATEMENT_TIMEOUT_MS,
     MAX_LOCK_TIMEOUT_MS, MAX_POSTGRES_CONNECTIONS, MAX_STATEMENT_TIMEOUT_MS, MIN_TIMEOUT_MS,

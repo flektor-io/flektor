@@ -15,7 +15,7 @@ use flektor_contracts::domain::state::{
 use flektor_contracts::domain::utils::JsonMap;
 use flektor_contracts::ports::{FlowControlStorePort, StateStorePort};
 use flektor_host::storage_postgres_implementation::{
-    PostgresMigrator, PostgresOptions, PostgresStateStore, PostgresStorage, PostgresTls, TlsMode,
+    PostgresBase, PostgresOptions, PostgresStateStore, PostgresStorage, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_plugin_sdk::{OperatorError, SecretHandleResolver};
@@ -65,6 +65,7 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresBase::Minimal.modules())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -75,8 +76,8 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL test storage");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
+    storage
+        .migrate_schema()
         .await
         .expect("apply PostgreSQL schema");
     Some((container, storage))
@@ -94,7 +95,6 @@ async fn postgres_state_store_passes_shared_state_conformance() {
     assert_state_store_conformance(&state).await;
 }
 
-/// The store keeps the revision of a removed key, so a repeated write cannot expect revision 0.
 #[tokio::test]
 async fn tenant_quotas_can_repeat_an_execution_and_change_their_limits() {
     // Arrange
@@ -219,17 +219,12 @@ async fn concurrent_writers_get_consecutive_revisions_and_one_guarded_write_wins
         .map(|write| {
             let write = write.expect("unguarded write");
             assert_eq!(write.written.len(), 1);
-            assert!(
-                write
-                    .written
-                    .values()
-                    .all(|entry| entry.revision == write.revision)
-            );
             write.revision
         })
         .collect::<Vec<_>>();
     revisions.sort_unstable();
     assert_eq!(revisions, (1..=12).collect::<Vec<_>>());
+    assert_eq!(current, 4);
     assert_eq!(guarded.iter().filter(|write| write.is_ok()).count(), 1);
     assert!(
         guarded
@@ -257,7 +252,7 @@ async fn one_mutation_applies_its_operations_in_order_and_returns_what_it_stored
                 set("kept", json!({"a": 1.0, "text": "ñ \"quoted\""}), Some(0)),
                 patch("kept", "b", json!([null, true]), Some(1)),
                 set("removed", json!(1), None),
-                clear("removed", Some(3)),
+                clear("removed", Some(1)),
                 clear("absent", Some(0)),
             ]),
         )
@@ -267,13 +262,13 @@ async fn one_mutation_applies_its_operations_in_order_and_returns_what_it_stored
         .load_state(&context, &scope, StateHydration::Eager)
         .await
         .expect("load state");
-    let recreated_at_zero = state
-        .apply_touched(&context, mutation(vec![set("removed", json!(2), Some(0))]))
+    let stale = state
+        .apply_touched(&context, mutation(vec![set("removed", json!(2), Some(1))]))
         .await;
     let recreated = state
-        .apply_touched(&context, mutation(vec![set("removed", json!(2), Some(4))]))
+        .apply_touched(&context, mutation(vec![set("removed", json!(2), Some(0))]))
         .await
-        .expect("a cleared key keeps its revision");
+        .expect("a cleared key starts again at revision 0");
 
     // Assert
     assert_eq!(touched.revision, 5);
@@ -288,11 +283,9 @@ async fn one_mutation_applies_its_operations_in_order_and_returns_what_it_stored
     );
     assert_eq!(&touched.written, stored.values());
     assert!(touched.removed.contains(&key("removed")));
-    assert!(matches!(
-        recreated_at_zero,
-        Err(CoreError::ExecutionConflict)
-    ));
+    assert!(matches!(stale, Err(CoreError::ExecutionConflict)));
     assert_eq!(recreated.revision, 6);
+    assert_eq!(recreated.written[&key("removed")].revision, 1);
 }
 
 #[tokio::test]

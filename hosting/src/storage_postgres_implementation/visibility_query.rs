@@ -1,3 +1,5 @@
+use crate::storage_postgres_implementation::PostgresModule;
+use crate::storage_postgres_implementation::PostgresStorageError;
 use std::iter::once as IterOnce;
 use std::sync::Arc;
 
@@ -99,12 +101,15 @@ impl CursorClaims {
 }
 
 impl PostgresVisibilityQuery {
-    #[must_use]
-    pub fn new(storage: PostgresStorage, keys: VisibilityCursorKeys) -> Self {
-        Self {
+    pub fn new(
+        storage: PostgresStorage,
+        keys: VisibilityCursorKeys,
+    ) -> Result<Self, PostgresStorageError> {
+        storage.require_module(PostgresModule::Visibility)?;
+        Ok(Self {
             storage,
             keys: Arc::new(keys),
-        }
+        })
     }
 
     async fn snapshot(

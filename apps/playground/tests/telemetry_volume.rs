@@ -26,9 +26,8 @@ use flektor_contracts::ports::{
 };
 use flektor_host::host::{FlektorRuntime, HostBuilder, ObservabilityBundle, QueueBundle};
 use flektor_host::storage_postgres_implementation::{
-    PostgresJobQueue, PostgresMembership, PostgresMigrator, PostgresOptions,
-    PostgresScheduleDispatcher, PostgresScheduler, PostgresStorage, PostgresTimer, PostgresTls,
-    TlsMode,
+    PostgresJobQueue, PostgresMembership, PostgresOptions, PostgresScheduleDispatcher,
+    PostgresScheduler, PostgresStorage, PostgresTimer, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
 use flektor_infrastructure_telemetry::{ExportProfile, OtlpOptions, TelemetryProfile};
@@ -683,8 +682,8 @@ impl PostgresFixture {
                 .await
                 .expect("connect PostgreSQL service"),
         );
-        PostgresMigrator::new(storage.pool().clone())
-            .migrate()
+        storage
+            .migrate_schema()
             .await
             .expect("apply PostgreSQL migrations");
         Some(Self {

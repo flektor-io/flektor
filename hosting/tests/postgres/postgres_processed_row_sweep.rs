@@ -8,7 +8,7 @@ use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use flektor_contracts::ports::ResourceLifecycle;
 use flektor_host::storage_postgres_implementation::{
     MAX_PROCESSED_ROW_SWEEP_BATCH, MIN_PROCESSED_ROW_AGE, MIN_PROCESSED_ROW_SWEEP_PERIOD,
-    PostgresMigrator, PostgresOptions, PostgresProcessedRowSweeper, PostgresStorage,
+    PostgresModuleSet, PostgresOptions, PostgresProcessedRowSweeper, PostgresStorage,
     PostgresStorageError, PostgresTls, TlsMode,
 };
 use flektor_hosting_testkit::FixturePort;
@@ -56,6 +56,7 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
         "postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"
     ));
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresModuleSet::all())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -66,10 +67,7 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
     let storage = PostgresStorage::connect(options, &resolver)
         .await
         .expect("connect PostgreSQL");
-    PostgresMigrator::new(storage.pool().clone())
-        .migrate()
-        .await
-        .expect("apply migrations");
+    storage.migrate_schema().await.expect("apply migrations");
     Some((container, storage))
 }
 

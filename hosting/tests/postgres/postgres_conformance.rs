@@ -56,8 +56,9 @@ use testcontainers_modules::postgres::Postgres;
 use flektor_contracts::domain::state::FEATURE_DECISION_CATALOG_DIGEST;
 use flektor_host::storage_postgres_implementation::{
     PostgresDeploymentRegistry, PostgresDurableActivationStore, PostgresLockPort,
-    PostgresMembership, PostgresMigrator, PostgresOptions, PostgresPlacement, PostgresScheduler,
-    PostgresStorage, PostgresStorageError, PostgresTls, TlsMode,
+    PostgresMembership, PostgresMigrator, PostgresModule, PostgresModuleSet, PostgresOptions,
+    PostgresPlacement, PostgresScheduler, PostgresStorage, PostgresStorageError, PostgresTls,
+    TlsMode,
 };
 
 const RESTORE_FIXTURE: &str = include_str!("../fixtures/restore_point.sql");
@@ -392,7 +393,7 @@ async fn commit_requires_a_current_membership_epoch(store: &PostgresStorage) {
     assert!(current_commit.is_ok());
 
     // Arrange
-    let placement = PostgresPlacement::new(store.clone());
+    let placement = PostgresPlacement::new(store.clone()).expect("selected schema module");
     let worker_observed_at = Utc::now() - chrono::Duration::minutes(2);
     let worker: WorkerDescriptor = serde_json::from_value(json!({
         "workerId": "placement-worker",
@@ -783,13 +784,15 @@ async fn deployment_registry_is_shared_and_fenced(
     .expect("worker descriptor");
     descriptor.capabilities = build.capabilities.clone();
     descriptor.protocol_range = build.protocol_range;
-    let placement = PostgresPlacement::new(first_host.clone());
+    let placement = PostgresPlacement::new(first_host.clone()).expect("selected schema module");
     placement
         .register(&context, descriptor.clone())
         .await
         .expect("register worker placement");
-    let first_registry = PostgresDeploymentRegistry::new(first_host.clone());
-    let second_registry = PostgresDeploymentRegistry::new(second_host.clone());
+    let first_registry =
+        PostgresDeploymentRegistry::new(first_host.clone()).expect("selected schema module");
+    let second_registry =
+        PostgresDeploymentRegistry::new(second_host.clone()).expect("selected schema module");
 
     // Act
     let registered = first_registry
@@ -1174,8 +1177,10 @@ async fn deployment_registry_is_shared_and_fenced(
             &identity,
         )
         .await;
-    let activation_store = PostgresDurableActivationStore::new(first_host.pool().clone());
-    let second_activation_store = PostgresDurableActivationStore::new(second_host.pool().clone());
+    let activation_store =
+        PostgresDurableActivationStore::new(first_host.clone()).expect("selected schema module");
+    let second_activation_store =
+        PostgresDurableActivationStore::new(second_host.clone()).expect("selected schema module");
     let assigned_activation_id = "orders-pinned-activation-assigned";
     let assigned_intent = ActivationIntent {
         worker_id: None,
@@ -1659,7 +1664,7 @@ async fn lock_with_a_stale_fence_token_cannot_commit(store: &PostgresStorage) {
         )
         .await
         .expect("start lock-fence execution");
-    let locks = PostgresLockPort::new(store.clone());
+    let locks = PostgresLockPort::new(store.clone()).expect("selected schema module");
     let lock_request = || LockAcquireRequest {
         execution: execution.clone(),
         invocation_id: "invocation-a".into(),
@@ -1858,6 +1863,7 @@ async fn run_postgres_conformance() {
         dsn: format!("postgres://postgres:postgres@{host}:{port}/postgres?sslmode=disable"),
     };
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresModuleSet::all())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -1870,13 +1876,15 @@ async fn run_postgres_conformance() {
     let store = PostgresStorage::connect(options.clone(), &resolver)
         .await
         .expect("connect first host");
-    let migrator = PostgresMigrator::new(store.pool().clone());
+    let migrator =
+        PostgresMigrator::new(store.pool().clone()).with_modules(PostgresModuleSet::all());
     let readiness_resource = store.readiness_resource();
     assert!(readiness_resource.health().await.is_err());
     let migration = migrator.migrate().await.expect("apply schema migrations");
     let ready = store.verify_ready().await.expect("verify host readiness");
-    assert_eq!(migration.applied_versions, (1_i64..=54).collect::<Vec<_>>());
-    assert_eq!(ready.version, 54);
+    assert_eq!(migration.applied, migration.current);
+    assert_eq!(ready.installed, migration.current);
+    assert_eq!(ready.installed.len(), PostgresModule::ALL.len());
     assert!(ready.checksums_valid && ready.privileges_valid);
     readiness_resource
         .health()
@@ -1997,7 +2005,8 @@ async fn run_postgres_conformance() {
     deployment_registry_is_shared_and_fenced(&store, &reopened).await;
 
     // Arrange
-    let activation_store = PostgresDurableActivationStore::new(store.pool().clone());
+    let activation_store =
+        PostgresDurableActivationStore::new(store.clone()).expect("selected schema module");
     let renewal_intent = activation_intent("wrong-worker-renewal");
     let queued_renewal = activation_store
         .enqueue(renewal_intent)
@@ -2486,7 +2495,8 @@ async fn run_postgres_conformance() {
         .await
         .expect("skip one corrupt snapshot during listing");
 
-    let other_activation_store = PostgresDurableActivationStore::new(reopened.pool().clone());
+    let other_activation_store =
+        PostgresDurableActivationStore::new(reopened.clone()).expect("selected schema module");
     let activation_id = "postgres-activation";
     let intent = activation_intent(activation_id);
     let enqueued = activation_store
@@ -2533,7 +2543,8 @@ async fn run_postgres_conformance() {
         .await
         .expect("reconnect PostgreSQL activation dispatcher after restart");
     let restarted_activation_store =
-        PostgresDurableActivationStore::new(restarted_activation_storage.pool().clone());
+        PostgresDurableActivationStore::new(restarted_activation_storage.clone())
+            .expect("selected schema module");
     let recovered = restarted_activation_store
         .recover_expired(32)
         .await
@@ -3011,12 +3022,12 @@ async fn run_postgres_conformance() {
     assert_eq!(pending_job_outbox_after_restore, 1);
 
     let original_checksum: String =
-        sqlx::query_scalar("SELECT checksum FROM flektor_schema_migrations WHERE version = 1")
+        sqlx::query_scalar("SELECT checksum FROM flektor_schema_migrations WHERE module = 'core'")
             .fetch_one(store.pool())
             .await
             .expect("read original migration checksum");
     sqlx::query(
-        "UPDATE flektor_schema_migrations SET checksum = 'sha256:tampered' WHERE version = 1",
+        "UPDATE flektor_schema_migrations SET checksum = 'sha256:tampered' WHERE module = 'core'",
     )
     .execute(store.pool())
     .await
@@ -3025,14 +3036,14 @@ async fn run_postgres_conformance() {
         migrator.verify().await,
         Err(PostgresStorageError::SchemaIncompatible)
     ));
-    sqlx::query("UPDATE flektor_schema_migrations SET checksum = $1 WHERE version = 1")
+    sqlx::query("UPDATE flektor_schema_migrations SET checksum = $1 WHERE module = 'core'")
         .bind(original_checksum)
         .execute(store.pool())
         .await
         .expect("restore migration checksum");
     sqlx::query(
-        "INSERT INTO flektor_schema_migrations (version, checksum)
-         VALUES (90001, 'sha256:newer')",
+        "INSERT INTO flektor_schema_migrations (module, version, checksum)
+         VALUES ('core', 90001, 'sha256:newer')",
     )
     .execute(store.pool())
     .await
@@ -3102,6 +3113,7 @@ async fn invalid_connection_errors_do_not_expose_credentials() {
         dsn: "postgres://user:private-password@127.0.0.1:invalid/database".into(),
     };
     let options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresModuleSet::all())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: None,
@@ -3130,6 +3142,7 @@ async fn tls_certificate_options_are_applied_before_connection_errors_are_redact
         dsn: "postgres://user:private-password@127.0.0.1:1/database".into(),
     };
     let tls_options = PostgresOptions::new("postgres/test-dsn")
+        .with_modules(PostgresModuleSet::all())
         .with_tls(PostgresTls {
             mode: TlsMode::Disable,
             root_certificate: Some(PathBuf::from("/tmp/postgres-root.crt")),
@@ -3148,7 +3161,8 @@ async fn tls_certificate_options_are_applied_before_connection_errors_are_redact
 #[test]
 fn postgres_options_redact_the_secret_handle_and_enforce_ranges() {
     // Arrange
-    let options = PostgresOptions::new("postgres/production-dsn");
+    let options =
+        PostgresOptions::new("postgres/production-dsn").with_modules(PostgresModuleSet::all());
 
     // Act
     let debug = format!("{options:?}");
