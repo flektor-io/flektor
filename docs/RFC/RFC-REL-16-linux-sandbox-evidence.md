@@ -1,6 +1,6 @@
 # RFC REL-16 · Prove the Linux sandbox on a recent kernel
 
-**Implemented · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**In progress · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -15,11 +15,14 @@ of this project could run them:
 | Docker Desktop on macOS, kernel 7.0.14 | 8 | Not sufficient |
 | Fedora 45, kernel 7.2.11 | 10 | Sufficient |
 
-The job is not a required check. A red result there does not show a product defect, and it also gives no evidence.
+The table shows the state before this work. The job is not a required check. On a kernel older than ABI 10 it now
+skips the enforcement tests with a warning and runs the other tests. A green result with that warning is not
+evidence for the sandbox.
 
 ## Starting point
 
-- **First task** — Run the x64 procedure below in a Linux virtual machine on the Windows x64 PC.
+- **First task** — Start a virtual machine with Landlock ABI 10 in the `Linux sandbox enforcement` job. Both manual runs
+  are done.
 - **Required inputs** — A clone of `main` that contains this file. No earlier session is necessary.
 - **Budget** — Zero additional charges. Use a free virtual machine program and a free Linux distribution.
 
@@ -27,7 +30,10 @@ The job is not a required check. A red result there does not show a product defe
 
 1. Run the commands of the CI job in a Fedora 45 virtual machine on Linux arm64. Done, see the record below.
 2. Repeat them on Linux x64 with a native x64 processor. Done, see the record below.
-3. Keep the job as it is. When hosted runners have Landlock ABI 10, it gives this evidence without a virtual machine.
+3. Skip the enforcement tests with a warning when the hosted kernel is too old, and run the other tests of the job.
+   Done. The tests start again without a change when hosted runners have Landlock ABI 10.
+4. Start a virtual machine with a recent kernel in the same job, so that each change gets x64 evidence. Pending, in a
+   separate pull request.
 
 The two architectures need separate evidence. Landlock and cgroups have the same behavior on both. The seccomp filter
 does not: system call numbers are different, and x86_64 also has the x32 numbers, which the filter must refuse.

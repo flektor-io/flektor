@@ -99,13 +99,30 @@ jobs:
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.100.1 --profile minimal
       - name: Probe Linux kernel capabilities
+        id: kernel
+        env:
+          REQUIRED_LANDLOCK_ABI: "10"
         run: |
           set -euo pipefail
           cargo test -p flektor-plugin-sdk --locked --features security-test-support --test sandbox_linux_kernel_capabilities -- --nocapture | tee "$RUNNER_TEMP/security-kernel-capabilities.txt"
           cat "$RUNNER_TEMP/security-kernel-capabilities.txt" >> "$GITHUB_STEP_SUMMARY"
+          abi="$(sed -nE 's/.*Landlock ABI: ([0-9]+)$/\1/p' "$RUNNER_TEMP/security-kernel-capabilities.txt")"
+          if [[ -z "$abi" ]]; then
+            echo "::error title=Linux sandbox::The kernel probe did not report a Landlock ABI."
+            exit 1
+          fi
+          if (( abi >= REQUIRED_LANDLOCK_ABI )); then
+            echo "enforcement=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enforcement=false" >> "$GITHUB_OUTPUT"
+            message="Sandbox enforcement tests skipped: Landlock ABI $REQUIRED_LANDLOCK_ABI is required and this kernel has $abi. See RFC REL-16 for the evidence."
+            echo "::warning title=Linux sandbox::$message"
+            echo "**$message**" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: List ignored sandbox enforcement tests
         run: cargo test -p flektor-plugin-sdk --locked --features sandbox-linux --lib -- --ignored --list | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run ignored sandbox enforcement tests
+        if: steps.kernel.outputs.enforcement == 'true'
         run: cargo test -p flektor-plugin-sdk --locked --features sandbox-linux --lib -- --ignored
       - name: List multiuser security tests
         run: cargo test -p flektor-sdk --features plugin-host --locked --test multiuser_fixture -- --list | tee -a "$GITHUB_STEP_SUMMARY"

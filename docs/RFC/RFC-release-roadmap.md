@@ -93,7 +93,7 @@ REL-07 supplies a simulated promotion for REL-08 before OSS-20 authorizes a laun
 | 3 | P0 | [REL-05 · Isolate release signing from builds](RFC-REL-05-signing.md) | [REL-02](RFC-REL-02-release-state.md), [OSS-13](RFC-OSS-13-protection.md), [OSS-14](RFC-OSS-14-actions.md) | Verify trust roots and rehearse with disposable keys |
 | 3 | P0 | [REL-15 · Verify npm trusted publishing before launch](RFC-REL-15-npm-identity.md) | [REL-02](RFC-REL-02-release-state.md), [OSS-13](RFC-OSS-13-protection.md), [OSS-14](RFC-OSS-14-actions.md) | Compare publisher identity with builder evidence |
 | 3 | P1 | [REL-03 · Recover six target builds on two computers](RFC-REL-03-builders.md) | [REL-02](RFC-REL-02-release-state.md) | Rehearse a Windows handoff with fixture bytes |
-| 3 | P1 | [REL-16 · Prove the Linux sandbox on a recent kernel](RFC-REL-16-linux-sandbox-evidence.md) | [REL-12](RFC-REL-12-ci.md) | Run the x64 procedure in a Linux virtual machine |
+| 3 | P1 | [REL-16 · Prove the Linux sandbox on a recent kernel](RFC-REL-16-linux-sandbox-evidence.md) | [REL-12](RFC-REL-12-ci.md) | Start a virtual machine with a recent kernel in the sandbox job |
 | 3 | P1 | [REL-13 · Offer an optional full kit for each target](RFC-REL-13-full-kit.md) | [REL-09](RFC-REL-09-offline.md) | Assemble one platform from verified assets |
 | 3 | P1 | [REL-14 · Prepare offline application images for Kubernetes](RFC-REL-14-oci.md) | [REL-09](RFC-REL-09-offline.md) | Run a prepared image with external downloads denied |
 | 3 | P1 | [OSS-05 · Deploy public guides without replacing the registry](RFC-OSS-05-pages.md) | [OSS-04](RFC-OSS-04-bun-node.md), [REL-04](RFC-REL-04-public-distribution.md) | Map both producers of GitHub Pages content |

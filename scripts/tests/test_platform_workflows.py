@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+
+import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "internal"))
 
@@ -135,6 +140,76 @@ class PlatformPathsTests(unittest.TestCase):
 
         # Assert
         self.assertTrue(relevant)
+
+
+
+class SandboxKernelGateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        workflow = yaml.safe_load((WORKFLOWS / "rust-quality.yml").read_text(encoding="utf-8"))
+        steps = workflow["jobs"]["sandbox-enforcement"]["steps"]
+        self.steps = {step["name"]: step for step in steps if "name" in step}
+        self.probe = self.steps["Probe Linux kernel capabilities"]
+
+    def run_probe(self, report: str) -> tuple[int, str, str]:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cargo = root / "cargo"
+            cargo.write_text(f"#!/bin/sh\necho '{report}'\n", encoding="utf-8")
+            cargo.chmod(0o755)
+            output = root / "output"
+            output.touch()
+            result = subprocess.run(
+                ["bash", "-c", self.probe["run"]],
+                env={
+                    **os.environ,
+                    **self.probe["env"],
+                    "PATH": f"{root}{os.pathsep}{os.environ['PATH']}",
+                    "RUNNER_TEMP": directory,
+                    "GITHUB_OUTPUT": str(output),
+                    "GITHUB_STEP_SUMMARY": str(root / "summary"),
+                },
+                capture_output=True,
+                text=True,
+            )
+            return result.returncode, output.read_text(encoding="utf-8"), result.stdout
+
+    def test_recent_kernel_runs_the_enforcement_tests(self) -> None:
+        # Act
+        status, output, log = self.run_probe("Landlock ABI: 10")
+
+        # Assert
+        self.assertEqual((status, output), (0, "enforcement=true\n"))
+        self.assertNotIn("::warning", log)
+        self.assertEqual(
+            self.steps["Run ignored sandbox enforcement tests"]["if"],
+            "steps.kernel.outputs.enforcement == 'true'",
+        )
+
+    def test_old_kernel_skips_the_enforcement_tests_with_a_warning(self) -> None:
+        # Act
+        status, output, log = self.run_probe("Landlock ABI: 8")
+
+        # Assert
+        self.assertEqual((status, output), (0, "enforcement=false\n"))
+        self.assertIn("::warning title=Linux sandbox::", log)
+        self.assertIn("this kernel has 8", log)
+
+    def test_unknown_kernel_support_fails_the_job(self) -> None:
+        # Act
+        status, output, _ = self.run_probe("Landlock ABI: unavailable (unsupported)")
+
+        # Assert
+        self.assertEqual((status, output), (1, ""))
+
+    def test_gate_uses_the_abi_that_the_product_requires(self) -> None:
+        # Arrange
+        source = (ROOT / "plugins/api/src/sandbox_linux.rs").read_text(encoding="utf-8")
+
+        # Act
+        required = re.search(r"^const REQUIRED_LANDLOCK_ABI: i32 = (\d+);", source, re.MULTILINE)
+
+        # Assert
+        self.assertEqual(self.probe["env"]["REQUIRED_LANDLOCK_ABI"], required.group(1))
 
 
 if __name__ == "__main__":
