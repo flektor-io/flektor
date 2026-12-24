@@ -32,11 +32,14 @@ use rustls::crypto::ring::default_provider as CryptoRingDefaultProvider;
 use serde_json::json;
 use testcontainers_modules::{
     kafka::apache::{KAFKA_PORT, Kafka},
-    localstack::LocalStack,
     testcontainers::{ImageExt, runners::AsyncRunner},
 };
 use tokio::time::timeout;
 use url::Url;
+
+#[path = "support/localstack.rs"]
+mod localstack;
+use localstack::start_localstack;
 
 const EFFECT_KEY: &str = "fx:v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const EFFECT_HEADER: &str = "flektor-effect-key";
@@ -516,16 +519,7 @@ async fn real_kafka_claim_check_round_trips_through_localstack_s3() {
         );
         return;
     }
-    let localstack = LocalStack::default()
-        .with_tag("3.8.1")
-        .with_env_var("SERVICES", "s3")
-        .start()
-        .await
-        .expect("start LocalStack S3");
-    let object_port = localstack
-        .get_host_port_ipv4(4566)
-        .await
-        .expect("mapped LocalStack port");
+    let (_localstack, object_port) = start_localstack("s3").await.expect("start LocalStack S3");
     let object_endpoint = format!("http://127.0.0.1:{object_port}");
     create_localstack_bucket(&object_endpoint, "flektor-kafka-claims").await;
 
