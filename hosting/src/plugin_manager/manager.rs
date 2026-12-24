@@ -39,9 +39,13 @@ pub enum PluginError {
     RootRevoked,
     #[error("the signing root has expired")]
     RootExpired,
-    #[error("index is expired")]
+    #[error(
+        "index is expired; run `flektorctl components prepare --update` to use the current one, or start the prepared project in offline mode"
+    )]
     Expired,
-    #[error("index sequence {received} is older than accepted sequence {accepted}")]
+    #[error(
+        "index sequence {received} is older than accepted sequence {accepted}; run `flektorctl components prepare --update` to use the current one, or start the prepared project in offline mode"
+    )]
     Rollback { received: u64, accepted: u64 },
     #[error("index sequence {sequence} was already accepted with different signed bytes")]
     SequenceConflict { sequence: u64 },
