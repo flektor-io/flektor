@@ -225,6 +225,9 @@ impl Drop for FixtureEffectDestination {
     }
 }
 
+/// Kafka reassigns the partition of an unreachable consumer only after its 45-second session timeout.
+const KAFKA_FAILOVER_TIMEOUT: Duration = Duration::from_secs(70);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ProxyMode {
     Pass,
@@ -1103,7 +1106,7 @@ impl ClusterHarness {
 
     async fn wait_for_execution_id(&self, reader: usize, execution_id: &str) -> Value {
         let mut last_status = Value::Null;
-        let completed = timeout(Duration::from_secs(30), async {
+        let completed = timeout(KAFKA_FAILOVER_TIMEOUT, async {
             loop {
                 let status = self
                     .execution_status_by_id(reader, execution_id)
@@ -1637,7 +1640,7 @@ async fn kafka_partition_recovers_confirmed_outbox_work_on_the_other_host() {
         .start_work(0)
         .await
         .expect("commit work to the PostgreSQL outbox");
-    let completed_result = timeout(Duration::from_secs(20), async {
+    let completed_result = timeout(KAFKA_FAILOVER_TIMEOUT, async {
         loop {
             let status = harness
                 .execution_status_for(1, 0)
@@ -1859,7 +1862,7 @@ async fn draining_host_a_transfers_its_durable_timer_to_host_b() {
     .await
     .expect("advance the durable timer after Host A has stopped");
     assert_eq!(due_timer.rows_affected(), 1);
-    let completed = timeout(Duration::from_secs(70), async {
+    let completed = timeout(KAFKA_FAILOVER_TIMEOUT, async {
         loop {
             let status = harness
                 .execution_status_by_id(1, &execution_id)
