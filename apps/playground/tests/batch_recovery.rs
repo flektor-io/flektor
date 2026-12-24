@@ -65,7 +65,7 @@ use testcontainers_modules::{postgres::Postgres, testcontainers::ImageExt};
 use tokio::{
     sync::{Barrier, Mutex, Semaphore, mpsc},
     task::yield_now,
-    time::timeout,
+    time::{sleep, timeout},
 };
 
 const EXECUTION_COUNT: usize = 1_000;
@@ -76,6 +76,8 @@ const RATE_PER_SECOND: usize = 1_000;
 const RATE_WINDOW_INTERVALS: usize = 100;
 /// Controls are timed when they reach authorization, a scheduling delay after their permit.
 const RATE_WINDOW_JITTER: Duration = Duration::from_millis(10);
+/// Status reads share one thread with the runtime under test, so they must leave it idle time.
+const STATUS_POLL_INTERVAL: Duration = Duration::from_millis(100);
 const WORKFLOW_ID: &str = "batch-recovery-recovery-workflow";
 const FAILED_NODE: &str = "charge";
 const OPERATOR_KIND: &str = "ACME.RECOVERY:BATCH";
@@ -557,7 +559,7 @@ async fn wait_for_execution_status(
             {
                 return view;
             }
-            yield_now().await;
+            sleep(STATUS_POLL_INTERVAL).await;
         }
     })
     .await
