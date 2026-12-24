@@ -7,6 +7,8 @@ use std::fs::read as FsRead;
 use std::future::pending as FuturePending;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+#[cfg(windows)]
+use std::process::Command as StdCommand;
 #[cfg(unix)]
 use std::process::Stdio as ProcessStdio;
 use std::process::id as ProcessId;
@@ -484,12 +486,36 @@ impl HostCapabilityProvider for TestCapabilityProvider {
     }
 }
 
+#[cfg(unix)]
 fn test_executable() -> PathBuf {
     ["/usr/bin/yes", "/bin/yes"]
         .into_iter()
         .map(PathBuf::from)
         .find(|path| path.exists())
         .expect("yes executable")
+}
+
+/// Builds a program that stays alive without arguments; Windows ships no console equivalent.
+#[cfg(windows)]
+fn test_executable() -> PathBuf {
+    static EXECUTABLE: SyncOnceLock<PathBuf> = SyncOnceLock::new();
+    EXECUTABLE
+        .get_or_init(|| {
+            let root = test_tempdir("idle-sidecar");
+            let source = root.join("idle.rs");
+            let executable = root.join("idle.exe");
+            fs::write(&source, "fn main() { loop { std::thread::park(); } }")
+                .expect("write idle program");
+            let status = StdCommand::new("rustc")
+                .arg(&source)
+                .arg("-o")
+                .arg(&executable)
+                .status()
+                .expect("run rustc");
+            assert!(status.success(), "rustc must build the idle program");
+            executable
+        })
+        .clone()
 }
 
 #[cfg(unix)]

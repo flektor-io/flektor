@@ -1,7 +1,9 @@
+use std::collections::BTreeSet;
 use std::hash::{BuildHasher, RandomState};
 use std::io::{Error, ErrorKind};
 use std::net::{Ipv4Addr, TcpListener};
 use std::ops::Range;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use testcontainers_modules::testcontainers::{
@@ -16,6 +18,10 @@ const HOST_PORTS: Range<u16> = 20_000..32_000;
 const PORT_ATTEMPTS: u16 = 64;
 const PUBLISH_TIMEOUT: Duration = Duration::from_secs(10);
 const PUBLISH_POLL: Duration = Duration::from_millis(50);
+
+/// Ports handed out by this process. A port stays free until Docker publishes it, so parallel tests
+/// could otherwise draw the same one.
+static HANDED_OUT: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
 
 /// A host port for a fixture container that no local process already serves.
 ///
@@ -32,7 +38,7 @@ impl FixturePort {
                 let offset = random.hash_one(attempt) % HOST_PORTS.len() as u64;
                 Self(HOST_PORTS.start + offset as u16)
             })
-            .find(|port| port.is_free())
+            .find(|port| port.is_free() && port.reserve())
             .ok_or_else(|| Error::from(ErrorKind::AddrInUse))
     }
 
@@ -41,6 +47,14 @@ impl FixturePort {
         [Ipv4Addr::LOCALHOST, Ipv4Addr::UNSPECIFIED]
             .into_iter()
             .all(|address| TcpListener::bind((address, self.0)).is_ok())
+    }
+
+    /// Returns `false` when this process already handed out the port.
+    fn reserve(self) -> bool {
+        HANDED_OUT
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(self.0)
     }
 
     #[must_use]
@@ -72,6 +86,7 @@ impl FixturePort {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
     use std::io::Error;
     use std::net::{Ipv4Addr, TcpListener};
 
@@ -93,6 +108,21 @@ mod tests {
             assert!(!while_served);
             assert!(port.is_free());
         }
+        Ok(())
+    }
+
+    #[test]
+    fn a_port_is_handed_out_once() -> Result<(), Error> {
+        // Arrange
+        let requested = 500;
+
+        // Act
+        let ports = (0..requested)
+            .map(|_| FixturePort::free().map(FixturePort::number))
+            .collect::<Result<BTreeSet<_>, _>>()?;
+
+        // Assert
+        assert_eq!(ports.len(), requested);
         Ok(())
     }
 }

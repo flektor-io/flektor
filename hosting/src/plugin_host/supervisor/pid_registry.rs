@@ -569,7 +569,7 @@ mod tests {
                 plugin_id: "matching".into(),
                 pid,
                 start_time,
-                executable,
+                executable: ProcessRecord::canonical_executable(&executable),
                 working_directory: working_directory.clone(),
                 owner_pid: u32::MAX,
                 owner_start_time: 0,
@@ -578,12 +578,13 @@ mod tests {
 
         // Act
         let report = registry.sweep_stale();
-        let child_status = child
-            .wait()
-            .expect("wait for the terminated sidecar process");
+        let swept_status = child.try_wait().expect("inspect the sidecar process");
+        // A sidecar that survived the sweep would otherwise outlive this test.
+        let _ = child.kill();
+        let _ = child.wait();
 
         // Assert
-        assert!(!child_status.success());
+        assert!(swept_status.is_some_and(|status| !status.success()));
         assert_eq!(report.terminated_processes, 1);
         assert_eq!(report.removed_directories, 1);
         assert!(!working_directory.exists());

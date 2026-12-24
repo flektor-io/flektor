@@ -1,9 +1,10 @@
+use chrono::{DateTime, Utc};
 use futures::future::join_all as FutureJoinAll;
 use std::collections::BTreeSet as CollectionsBTreeSet;
 use std::sync::atomic::AtomicUsize as SyncAtomicAtomicUsize;
 use std::sync::atomic::Ordering as SyncAtomicOrdering;
-#[cfg(feature = "code")]
-use tokio::time::Instant as TimeInstant;
+use tokio::time::Instant as TokioInstant;
+use tokio::time::advance as TokioAdvance;
 use tokio::time::timeout as TimeTimeout;
 #[path = "tests/reload_concurrency.rs"]
 mod reload_concurrency;
@@ -39,7 +40,7 @@ use crate::core_runtime::internal::{
 use crate::core_runtime::local::settle::Settle;
 use crate::core_runtime::restart::PreviewToken;
 use crate::domain::context::{
-    EntityAccess, EntityKey, EntityRef, ExecutionContext, ExecutionRef, InvocationTarget,
+    Clock, EntityAccess, EntityKey, EntityRef, ExecutionContext, ExecutionRef, InvocationTarget,
     NodeContext, Principal, PrincipalKind, ProductScope,
 };
 use crate::domain::entity::{EntityDefinition, EntityHandlerDefinition, EntityRegistration};
@@ -2265,10 +2266,28 @@ async fn host_registration_rejects_unknown_weighted_workflow_versions() {
         .expect("shutdown");
 }
 
-#[tokio::test]
+/// Reads the time that Tokio reports, so that a paused runtime also pauses the Host.
+struct TokioClock {
+    started_at: DateTime<Utc>,
+    started: TokioInstant,
+}
+
+impl Clock for TokioClock {
+    fn now(&self) -> DateTime<Utc> {
+        self.started_at + self.started.elapsed()
+    }
+}
+
+// Paused time advances only while every task is idle: the measured latency holds the waits of the
+// runtime, such as a poll interval, and none of the load of the machine.
+#[tokio::test(start_paused = true)]
 async fn synchronous_local_workflow_call_wakes_within_five_milliseconds() {
     let host = HostBuilder::in_memory()
         .builtins_all()
+        .clock(Arc::new(TokioClock {
+            started_at: Utc::now(),
+            started: TokioInstant::now(),
+        }))
         .build()
         .expect("compose Host");
     let mut runtime = FlektorRuntime::from_host(host).expect("runtime");
@@ -2314,7 +2333,22 @@ async fn synchronous_local_workflow_call_wakes_within_five_milliseconds() {
         .await
         .expect("start parent");
     let parent_ref = started.execution.expect("parent execution");
-    let completed = wait_for_terminal(&runtime, &parent_ref).await;
+    // A loop that only yields keeps the runtime busy, so the paused time is advanced by hand.
+    let completed = TimeTimeout(Duration::from_secs(3), async {
+        loop {
+            let view = runtime
+                .load_execution(&parent_ref)
+                .await
+                .expect("load execution")
+                .expect("parent execution exists");
+            if view.status.is_terminal() {
+                break view;
+            }
+            TokioAdvance(Duration::from_millis(1)).await;
+        }
+    })
+    .await
+    .expect("parent completes");
     assert_eq!(completed.status, WorkflowStatus::Succeeded);
     let child_ref = ExecutionRef::new(
         completed.nodes["call"].output["executionId"]
@@ -2799,7 +2833,7 @@ async fn graph_workflow_call_timeout_fails_while_code_child_is_still_running() {
         .await
         .expect("start Graph parent");
     let parent_ref = started.execution.expect("parent ref");
-    let started_at = TimeInstant::now();
+    let started_at = TokioInstant::now();
     let parent = TimeTimeout(Duration::from_secs(2), async {
         loop {
             if let Some(view) = runtime
