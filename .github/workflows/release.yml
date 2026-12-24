@@ -539,7 +539,7 @@ jobs:
           bun run generate:wasm
           bun run generate:wasm-kernel
           bun run generate
-          bun run --cwd packages/kernel build
+          bunx --no-install turbo run build --filter=@flektor-io/kernel --filter=@flektor-io/nestjs --filter=@flektor-io/plugin-host
           bun run --cwd packages/sdk build
           bun run --cwd packages/kernel typecheck
           bun run --cwd packages/kernel test

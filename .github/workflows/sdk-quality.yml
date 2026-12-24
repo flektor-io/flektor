@@ -280,6 +280,7 @@ jobs:
           bun run generate:wasm-kernel
           bun run generate
           bun --cwd packages/sdk run build
+          bunx --no-install turbo run build --filter='@flektor-io/kernel^...'
           bun --cwd packages/kernel run build
           bun --cwd packages/kernel run typecheck
           bun --cwd packages/kernel run test
