@@ -21,13 +21,13 @@ use flektor_contracts::ports::{
     EventIngressPlan, EventIngressRequest, EventIngressWake, EventWaitRequest,
     ExecutionClaimsAndGatesStore, ExecutionControlReceiptStore, ExecutionDeliveryView,
     ExecutionEvent, ExecutionEventIngressStore, ExecutionEventPage, ExecutionFlowControlStore,
-    ExecutionJournalStore, ExecutionMessageUpdateStore, ExecutionRetentionStore,
-    ExecutionScanCursor, ExecutionScanPage, ExternalExecutionJournalClaim,
-    ExternalExecutionJournalClaimOutcome, ExternalExecutionJournalRequest, FlowControlReleaseStats,
-    InvocationOutcome, InvocationReceipt, MAX_EXECUTION_SCAN_PAGE_SIZE,
-    MAX_EXTERNAL_EXECUTION_RECEIPT_BYTES, MigrationReceiptRecord, NodeClaimRelease,
-    NodeClaimRenewal, NodeClaimRequest, NormalizedTransition, PersistenceCapabilities, PurgeReport,
-    PurgeScope, ReleaseFlowControl, RetainedObligation, StartRequest, SuccessfulExecutionRef,
+    ExecutionJournalStore, ExecutionRetentionStore, ExecutionScanCursor, ExecutionScanPage,
+    ExternalExecutionJournalClaim, ExternalExecutionJournalClaimOutcome,
+    ExternalExecutionJournalRequest, FlowControlReleaseStats, InvocationOutcome, InvocationReceipt,
+    MAX_EXECUTION_SCAN_PAGE_SIZE, MAX_EXTERNAL_EXECUTION_RECEIPT_BYTES, MigrationReceiptRecord,
+    NodeClaimRelease, NodeClaimRenewal, NodeClaimRequest, NormalizedTransition,
+    PersistenceCapabilities, PurgeReport, PurgeScope, ReleaseFlowControl, RetainedObligation,
+    SignalIngressPlan, SignalIngressRequest, StartRequest, SuccessfulExecutionRef,
     TransitionCommit, TransitionDelta,
 };
 use flektor_contracts::telemetry::Metrics;
@@ -126,9 +126,6 @@ impl PostgresStorage {
         delta: TransitionDelta,
         effects: Effects,
     ) -> Result<TransitionCommit, CoreError> {
-        if delta.message_update.is_some() {
-            return Err(CoreError::DurableAuthorityRequired);
-        }
         if let Some(control_receipt) = &delta.control_receipt {
             control_receipt.validate(&delta.execution)?;
         }
@@ -313,6 +310,15 @@ impl PostgresStorage {
                 return Err(CoreError::InvalidFencing);
             }
             Self::prune_control_receipts(&mut *tx).await?;
+        }
+        if let Some(update) = &delta.message_update {
+            Self::complete_message_update_on(
+                &mut *tx,
+                &delta.execution,
+                update,
+                delta.projection.now,
+            )
+            .await?;
         }
         if let Some(state_migration) = &delta.state_migration {
             let receipt = &state_migration.receipt;
@@ -1849,6 +1855,17 @@ impl ExecutionEventIngressStore for PostgresStorage {
         self.validate_event_ingress_pg(request).await
     }
 
+    async fn persist_signal_ingress(
+        &self,
+        _context: &NodeContext,
+        request: SignalIngressRequest,
+        now: DateTime<Utc>,
+        expires_at: DateTime<Utc>,
+    ) -> Result<SignalIngressPlan, CoreError> {
+        self.persist_signal_ingress_pg(request, now, expires_at)
+            .await
+    }
+
     async fn persist_event_ingress(
         &self,
         _context: &NodeContext,
@@ -2042,6 +2059,20 @@ impl ExecutionRetentionStore for PostgresStorage {
         .await
         .map_err(Self::core_sqlx)?
         .rows_affected() as usize;
+        let message_receipts_removed =
+            if matches!(scope, PurgeScope::ResultAndJournal | PurgeScope::Everything) {
+                sqlx::query(
+                    "DELETE FROM flektor_execution_messages
+                     WHERE execution_id = $1 AND run_id = $2",
+                )
+                .bind_execution(execution)
+                .execute(&mut *tx)
+                .await
+                .map_err(Self::core_sqlx)?
+                .rows_affected() as usize
+            } else {
+                0
+            };
         let external_execution_receipts_removed =
             if matches!(scope, PurgeScope::ResultAndJournal | PurgeScope::Everything) {
                 sqlx::query(
@@ -2059,7 +2090,8 @@ impl ExecutionRetentionStore for PostgresStorage {
         let mut result_removed = false;
         let mut metadata_removed = false;
         let mut snapshots_removed = 0;
-        let mut receipts_removed = external_execution_receipts_removed;
+        let mut receipts_removed =
+            external_execution_receipts_removed.saturating_add(message_receipts_removed);
         if matches!(scope, PurgeScope::ResultAndJournal) {
             view.nodes_mut().clear();
             view.variables.clear();
@@ -2101,6 +2133,7 @@ impl ExecutionRetentionStore for PostgresStorage {
             receipts_removed = control_receipts_removed
                 .checked_add(migration_receipts_removed)
                 .and_then(|count| count.checked_add(external_execution_receipts_removed))
+                .and_then(|count| count.checked_add(message_receipts_removed))
                 .ok_or_else(|| CoreError::Store {
                     reason: "receipt count overflow".into(),
                 })?;
@@ -2127,6 +2160,3 @@ impl ExecutionRetentionStore for PostgresStorage {
         })
     }
 }
-
-#[async_trait]
-impl ExecutionMessageUpdateStore for PostgresStorage {}

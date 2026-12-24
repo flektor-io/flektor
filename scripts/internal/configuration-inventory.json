@@ -12508,15 +12508,28 @@
       "owner": "hosting/src/storage_postgres_implementation/membership.rs"
     },
     {
-      "id": "hosting/src/storage_postgres_implementation/migrations.rs::constant:LATEST_SCHEMA_VERSION:0",
-      "path": "hosting/src/storage_postgres_implementation/migrations.rs",
-      "name": "LATEST_SCHEMA_VERSION",
-      "value": "53",
+      "id": "hosting/src/storage_postgres_implementation/messages.rs::constant:UNCLAIMED_UPDATE_HOLD_SECONDS:0",
+      "path": "hosting/src/storage_postgres_implementation/messages.rs",
+      "name": "UNCLAIMED_UPDATE_HOLD_SECONDS",
+      "value": "300",
       "class": "C",
       "perfType": "T7",
       "level": "L0",
       "key": null,
-      "reason": "PostgreSQL storage schema version 53 is the newest migration registered by this implementation.",
+      "reason": "An accepted update without a claim counts toward the in-flight limits for 300 seconds, the longest message deadline.",
+      "status": "reviewed",
+      "owner": "hosting/src/storage_postgres_implementation/messages.rs"
+    },
+    {
+      "id": "hosting/src/storage_postgres_implementation/migrations.rs::constant:LATEST_SCHEMA_VERSION:0",
+      "path": "hosting/src/storage_postgres_implementation/migrations.rs",
+      "name": "LATEST_SCHEMA_VERSION",
+      "value": "54",
+      "class": "C",
+      "perfType": "T7",
+      "level": "L0",
+      "key": null,
+      "reason": "PostgreSQL storage schema version 54 is the newest migration registered by this implementation.",
       "status": "reviewed",
       "owner": "hosting/src/storage_postgres_implementation/migrations.rs"
     },

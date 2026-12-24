@@ -6,15 +6,19 @@ use flektor_contracts::domain::{
     context::{DefinitionHash, ExecutionRef, InvocationId, NodeContext, TransitionId},
     error::CoreError,
     node::{EventSubscription, NodeDefinition, SubscriptionKind},
-    state::{Job, JobKind, JobNodeRef, NORMALIZED_SCHEMA_VERSION, StateMapExt, WakePayload},
-    utils::Component,
+    state::{
+        ExecutionView, ExtensionWakePayload, Job, JobKind, JobNodeRef, NORMALIZED_SCHEMA_VERSION,
+        StateMapExt, WakePayload,
+    },
+    utils::{Component, JsonMap, Version},
     workflow::{EventCatalogSnapshot, SourceBindingRecord, SourceBindingRef, SourceBindingStatus},
 };
+use flektor_contracts::durable_signals::SignalRequest;
 use flektor_contracts::ports::{
     EventIngressPlan, EventIngressRequest, EventIngressWake, EventWaitRequest,
 };
-use serde_json::Value;
-use sqlx::{Row, types::Json};
+use serde_json::{Value, json};
+use sqlx::{PgConnection, Row, types::Json};
 
 use crate::storage_postgres_implementation::PostgresStorage;
 use crate::storage_postgres_implementation::query_keys::BindKeys;
@@ -135,6 +139,81 @@ fn event_ingress_wake(
                     reason: WakeReason::Event,
                     payload,
                 }
+            },
+        },
+    })
+}
+
+/// Builds the wake that hands a signal to the open activation of a workflow extension.
+fn extension_signal_wake(
+    view: &ExecutionView,
+    signal: &SignalRequest,
+    request: &EventIngressRequest,
+    now: DateTime<Utc>,
+) -> Result<EventIngressWake, CoreError> {
+    let program = view
+        .program
+        .as_ref()
+        .ok_or(CoreError::MessageHandlerUnavailable)?;
+    let node = signal
+        .handler_node
+        .as_deref()
+        .and_then(|node| {
+            view.definition
+                .nodes
+                .iter()
+                .find(|candidate| candidate.id == node)
+        })
+        .ok_or(CoreError::MessageHandlerUnavailable)?;
+    let invocation_id = view
+        .pending_invocations
+        .get(&node.id)
+        .ok_or(CoreError::ExecutionConflict)?;
+    let extension_version =
+        view.metadata
+            .version
+            .parse::<Version>()
+            .map_err(|_| CoreError::InvalidCommand {
+                reason: "workflow version is invalid".into(),
+            })?;
+    let delivery_id = format!(
+        "event-wake-{}",
+        Component::fingerprint(&(
+            &request.scope.namespace,
+            &request.scope.environment,
+            &request.event.event_id,
+            &view.execution,
+        ))?
+    );
+    let message = json!({
+        "kind": "signal",
+        "name": signal.name,
+        "payload": request.event.payload,
+    });
+    Ok(EventIngressWake {
+        delivery_id: delivery_id.clone(),
+        job: Job {
+            schema_version: NORMALIZED_SCHEMA_VERSION,
+            execution: view.execution.clone(),
+            invocation_id: InvocationId::new(invocation_id.as_str())?,
+            namespace: request.scope.namespace.clone(),
+            environment: request.scope.environment.clone(),
+            enqueued_at: Some(now),
+            generation: view.generation,
+            definition_hash: view.definition_hash.clone(),
+            transition_id: TransitionId::new(delivery_id)?,
+            node: JobNodeRef::try_from(node)?,
+            kind: JobKind::ExtensionWake {
+                extension_id: program.owner_key.clone(),
+                extension_version,
+                reason: WakeReason::Event,
+                payload: ExtensionWakePayload {
+                    signal_topic: signal.name.clone(),
+                    correlation_digest: SubscriptionKind::correlation_digest(
+                        &request.event.correlation_key,
+                    ),
+                    payload: JsonMap::from_iter([("__flektorMessage".into(), message)]),
+                },
             },
         },
     })
@@ -402,93 +481,40 @@ impl PostgresStorage {
         expires_at: DateTime<Utc>,
     ) -> Result<EventIngressPlan, CoreError> {
         self.validate_event_ingress_pg(&request).await?;
-        if expires_at < now {
-            return Err(CoreError::InvalidCommand {
-                reason: "event ingress expiry precedes its admission time".into(),
-            });
-        }
-        let source_key = source_key(&request)?;
-        let request_digest = event_request_digest(&request)?;
-        let request_json = Self::encode(&request)?;
         let mut transaction = self.pool.begin().await.map_err(Self::core_sqlx)?;
-        sqlx::query(
-            "DELETE FROM flektor_event_ingress_wakes
-             WHERE namespace = $1 AND environment = $2 AND state = 'delivered'
-               AND event_id IN (
-                 SELECT event_id FROM flektor_event_ingress_events
-                 WHERE namespace = $1 AND environment = $2 AND expires_at <= $3
-               )",
-        )
-        .bind(&request.scope.namespace)
-        .bind(&request.scope.environment)
-        .bind(now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(Self::core_sqlx)?;
-        sqlx::query(
-            "DELETE FROM flektor_event_ingress_events
-             WHERE namespace = $1 AND environment = $2 AND expires_at <= $3",
-        )
-        .bind(&request.scope.namespace)
-        .bind(&request.scope.environment)
-        .bind(now)
-        .execute(&mut *transaction)
-        .await
-        .map_err(Self::core_sqlx)?;
-        let inserted = sqlx::query(
-            "INSERT INTO flektor_event_ingress_events
-                (namespace, environment, event_id, source_key, request_digest,
-                 request_json, expires_at, buffered)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE)
-             ON CONFLICT DO NOTHING",
-        )
-        .bind(&request.scope.namespace)
-        .bind(&request.scope.environment)
-        .bind(&request.event.event_id)
-        .bind(&source_key)
-        .bind(&request_digest)
-        .bind(Json(request_json))
-        .bind(expires_at)
-        .execute(&mut *transaction)
-        .await
-        .map_err(Self::core_sqlx)?
-        .rows_affected();
-        if inserted == 0 {
-            let existing = sqlx::query_scalar::<_, String>(
-                "SELECT request_digest FROM flektor_event_ingress_events
-                 WHERE (namespace = $1 AND environment = $2 AND event_id = $3)
-                    OR ($4::TEXT IS NOT NULL AND namespace = $1 AND environment = $2
-                        AND source_key = $4)
-                 LIMIT 1 FOR UPDATE",
-            )
-            .bind(&request.scope.namespace)
-            .bind(&request.scope.environment)
-            .bind(&request.event.event_id)
-            .bind(source_key.as_deref())
-            .fetch_optional(&mut *transaction)
-            .await
-            .map_err(Self::core_sqlx)?;
-            let Some(existing) = existing else {
-                return Err(CoreError::ExecutionConflict);
-            };
-            if existing != request_digest {
-                return Err(CoreError::ExecutionConflict);
-            }
-            transaction.commit().await.map_err(Self::core_sqlx)?;
+        let plan = self
+            .persist_event_on(&mut transaction, &request, now, expires_at)
+            .await?;
+        transaction.commit().await.map_err(Self::core_sqlx)?;
+        Ok(plan)
+    }
+
+    /// Stores a validated event and the wakes of the waits that it matches.
+    pub(crate) async fn persist_event_on(
+        &self,
+        connection: &mut PgConnection,
+        request: &EventIngressRequest,
+        now: DateTime<Utc>,
+        expires_at: DateTime<Utc>,
+    ) -> Result<EventIngressPlan, CoreError> {
+        if !Self::insert_event_on(&mut *connection, request, now, expires_at).await? {
             return Ok(EventIngressPlan {
                 duplicate: true,
                 wakes: Vec::new(),
             });
         }
-
+        let target = request.target_execution.as_ref();
         let rows = sqlx::query(
             "SELECT view_json, definition_json FROM flektor_executions
              WHERE project_id = $1 AND environment = $2
+               AND ($3::TEXT IS NULL OR (execution_id = $3 AND run_id = $4))
                AND status NOT IN ('completed', 'failed', 'cancelled', 'terminated', 'continued')",
         )
         .bind(&request.scope.namespace)
         .bind(&request.scope.environment)
-        .fetch_all(&mut *transaction)
+        .bind(target.map(|target| target.execution_id.as_str()))
+        .bind(target.map(|target| target.run_id.as_str()))
+        .fetch_all(&mut *connection)
         .await
         .map_err(Self::core_sqlx)?;
         let mut wakes = Vec::new();
@@ -559,7 +585,7 @@ impl PostgresStorage {
                     }
                 }
                 let wake = event_ingress_wake(
-                    &request,
+                    request,
                     &request.event.event_id,
                     &EventIngressWakeContext {
                         execution: &view.execution,
@@ -573,42 +599,161 @@ impl PostgresStorage {
                         cancel_on,
                     },
                 )?;
-                let inserted_wake = sqlx::query(
-                    "INSERT INTO flektor_event_ingress_wakes
-                        (delivery_id, namespace, environment, event_id, wake_json, state)
-                     VALUES ($1, $2, $3, $4, $5, 'pending')
-                     ON CONFLICT (delivery_id) DO NOTHING",
-                )
-                .bind(&wake.delivery_id)
-                .bind(&request.scope.namespace)
-                .bind(&request.scope.environment)
-                .bind(&request.event.event_id)
-                .bind(Json(Self::encode(&wake)?))
-                .execute(&mut *transaction)
-                .await
-                .map_err(Self::core_sqlx)?
-                .rows_affected();
-                if inserted_wake == 1 {
+                if Self::insert_wake_on(&mut *connection, request, &wake).await? {
                     wakes.push(wake);
                 }
             }
         }
-        sqlx::query(
-            "UPDATE flektor_event_ingress_events SET buffered = $1
-             WHERE namespace = $2 AND environment = $3 AND event_id = $4",
-        )
-        .bind(wakes.is_empty())
-        .bind(&request.scope.namespace)
-        .bind(&request.scope.environment)
-        .bind(&request.event.event_id)
-        .execute(&mut *transaction)
-        .await
-        .map_err(Self::core_sqlx)?;
-        transaction.commit().await.map_err(Self::core_sqlx)?;
+        if !wakes.is_empty() {
+            Self::mark_event_delivered_on(connection, request).await?;
+        }
         Ok(EventIngressPlan {
             duplicate: false,
             wakes,
         })
+    }
+
+    /// Stores an event as buffered. Returns `false` when the same event is already stored.
+    async fn insert_event_on(
+        connection: &mut PgConnection,
+        request: &EventIngressRequest,
+        now: DateTime<Utc>,
+        expires_at: DateTime<Utc>,
+    ) -> Result<bool, CoreError> {
+        if expires_at < now {
+            return Err(CoreError::InvalidCommand {
+                reason: "event ingress expiry precedes its admission time".into(),
+            });
+        }
+        let source_key = source_key(request)?;
+        let request_digest = event_request_digest(request)?;
+        let request_json = Self::encode(request)?;
+        sqlx::query(
+            "DELETE FROM flektor_event_ingress_wakes
+             WHERE namespace = $1 AND environment = $2 AND state = 'delivered'
+               AND event_id IN (
+                 SELECT event_id FROM flektor_event_ingress_events
+                 WHERE namespace = $1 AND environment = $2 AND expires_at <= $3
+               )",
+        )
+        .bind(&request.scope.namespace)
+        .bind(&request.scope.environment)
+        .bind(now)
+        .execute(&mut *connection)
+        .await
+        .map_err(Self::core_sqlx)?;
+        sqlx::query(
+            "DELETE FROM flektor_event_ingress_events
+             WHERE namespace = $1 AND environment = $2 AND expires_at <= $3",
+        )
+        .bind(&request.scope.namespace)
+        .bind(&request.scope.environment)
+        .bind(now)
+        .execute(&mut *connection)
+        .await
+        .map_err(Self::core_sqlx)?;
+        let inserted = sqlx::query(
+            "INSERT INTO flektor_event_ingress_events
+                (namespace, environment, event_id, source_key, request_digest,
+                 request_json, expires_at, buffered)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE)
+             ON CONFLICT DO NOTHING",
+        )
+        .bind(&request.scope.namespace)
+        .bind(&request.scope.environment)
+        .bind(&request.event.event_id)
+        .bind(&source_key)
+        .bind(&request_digest)
+        .bind(Json(request_json))
+        .bind(expires_at)
+        .execute(&mut *connection)
+        .await
+        .map_err(Self::core_sqlx)?
+        .rows_affected();
+        if inserted == 0 {
+            let existing = sqlx::query_scalar::<_, String>(
+                "SELECT request_digest FROM flektor_event_ingress_events
+                 WHERE (namespace = $1 AND environment = $2 AND event_id = $3)
+                    OR ($4::TEXT IS NOT NULL AND namespace = $1 AND environment = $2
+                        AND source_key = $4)
+                 LIMIT 1 FOR UPDATE",
+            )
+            .bind(&request.scope.namespace)
+            .bind(&request.scope.environment)
+            .bind(&request.event.event_id)
+            .bind(source_key.as_deref())
+            .fetch_optional(&mut *connection)
+            .await
+            .map_err(Self::core_sqlx)?;
+            let Some(existing) = existing else {
+                return Err(CoreError::ExecutionConflict);
+            };
+            if existing != request_digest {
+                return Err(CoreError::ExecutionConflict);
+            }
+            return Ok(false);
+        }
+        Ok(true)
+    }
+
+    /// Stores a pending wake. Returns `false` when the same delivery is already stored.
+    async fn insert_wake_on(
+        connection: &mut PgConnection,
+        request: &EventIngressRequest,
+        wake: &EventIngressWake,
+    ) -> Result<bool, CoreError> {
+        let inserted = sqlx::query(
+            "INSERT INTO flektor_event_ingress_wakes
+                (delivery_id, namespace, environment, event_id, wake_json, state)
+             VALUES ($1, $2, $3, $4, $5, 'pending')
+             ON CONFLICT (delivery_id) DO NOTHING",
+        )
+        .bind(&wake.delivery_id)
+        .bind(&request.scope.namespace)
+        .bind(&request.scope.environment)
+        .bind(&request.event.event_id)
+        .bind(Json(Self::encode(wake)?))
+        .execute(connection)
+        .await
+        .map_err(Self::core_sqlx)?
+        .rows_affected();
+        Ok(inserted == 1)
+    }
+
+    async fn mark_event_delivered_on(
+        connection: &mut PgConnection,
+        request: &EventIngressRequest,
+    ) -> Result<(), CoreError> {
+        sqlx::query(
+            "UPDATE flektor_event_ingress_events SET buffered = FALSE
+             WHERE namespace = $1 AND environment = $2 AND event_id = $3",
+        )
+        .bind(&request.scope.namespace)
+        .bind(&request.scope.environment)
+        .bind(&request.event.event_id)
+        .execute(connection)
+        .await
+        .map_err(Self::core_sqlx)?;
+        Ok(())
+    }
+
+    /// Stores the event of a signal to a workflow extension and the wake of its open activation.
+    pub(crate) async fn persist_extension_signal_on(
+        connection: &mut PgConnection,
+        view: &ExecutionView,
+        signal: &SignalRequest,
+        request: &EventIngressRequest,
+        now: DateTime<Utc>,
+        expires_at: DateTime<Utc>,
+    ) -> Result<EventIngressWake, CoreError> {
+        let wake = extension_signal_wake(view, signal, request, now)?;
+        if !Self::insert_event_on(&mut *connection, request, now, expires_at).await?
+            || !Self::insert_wake_on(&mut *connection, request, &wake).await?
+        {
+            return Err(CoreError::ExecutionConflict);
+        }
+        Self::mark_event_delivered_on(connection, request).await?;
+        Ok(wake)
     }
 
     pub(crate) async fn register_event_ingress_wait_pg(

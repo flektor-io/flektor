@@ -728,7 +728,7 @@ pub trait ExecutionMessageUpdateStore: Send + Sync {
         Err(CoreError::DurableAuthorityRequired)
     }
 
-    /// Returns an existing receipt and its original admitted snapshot, if present.
+    /// Returns an existing receipt and the current snapshot of its execution, if present.
     async fn lookup_message_update(
         &self,
         _scope: &ProductScope,

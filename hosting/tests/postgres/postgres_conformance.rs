@@ -1861,8 +1861,8 @@ async fn run_postgres_conformance() {
     assert!(readiness_resource.health().await.is_err());
     let migration = migrator.migrate().await.expect("apply schema migrations");
     let ready = store.verify_ready().await.expect("verify host readiness");
-    assert_eq!(migration.applied_versions, (1_i64..=53).collect::<Vec<_>>());
-    assert_eq!(ready.version, 53);
+    assert_eq!(migration.applied_versions, (1_i64..=54).collect::<Vec<_>>());
+    assert_eq!(ready.version, 54);
     assert!(ready.checksums_valid && ready.privileges_valid);
     readiness_resource
         .health()
@@ -2233,8 +2233,8 @@ async fn run_postgres_conformance() {
     .execute(store.pool())
     .await
     .expect("seed completed receipts for independent product scopes");
-    let mut unsupported_update_delta = delta.clone();
-    unsupported_update_delta.message_update = Some(MessageUpdateCompletionCommit {
+    let mut unadmitted_update_delta = delta.clone();
+    unadmitted_update_delta.message_update = Some(MessageUpdateCompletionCommit {
         update_id: "update-v1".into(),
         completion: UpdateCompletion {
             result: Ok(serde_json::Value::Null),
@@ -2244,16 +2244,16 @@ async fn run_postgres_conformance() {
             metadata: None,
         },
     });
-    let unsupported_update = reopened
+    let unadmitted_update = reopened
         .commit_delta(
             &execution_context,
-            unsupported_update_delta,
+            unadmitted_update_delta,
             Effects::default(),
         )
         .await;
     assert!(matches!(
-        unsupported_update,
-        Err(CoreError::DurableAuthorityRequired)
+        unadmitted_update,
+        Err(CoreError::MessageUpdateNotFound)
     ));
     let effects = Effects {
         jobs: vec![Job {

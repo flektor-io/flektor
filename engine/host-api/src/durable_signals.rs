@@ -119,11 +119,11 @@ pub struct UpdateReceipt {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-/// Durable update receipt and the exact snapshot against which its handler runs.
+/// Durable update receipt and the snapshot against which its handler runs.
 pub struct MessageUpdateAdmission {
     /// Receipt returned to the control caller.
     pub receipt: UpdateReceipt,
-    /// Snapshot captured when the update was first admitted.
+    /// Committed snapshot at this admission or lookup, so that a retry can commit.
     pub snapshot: ExecutionView,
 }
 

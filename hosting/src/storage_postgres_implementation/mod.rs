@@ -18,6 +18,7 @@ mod job_outbox;
 mod journal;
 mod locks;
 mod membership;
+mod messages;
 mod migrations;
 mod options;
 mod placement;

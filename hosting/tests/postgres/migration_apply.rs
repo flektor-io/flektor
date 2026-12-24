@@ -1448,8 +1448,8 @@ async fn table_consolidation_refuses_to_drop_a_table_with_data() {
         refusals,
         DROPPED_TABLE_ROWS.map(|(table, _)| (table, true, 52, 1))
     );
-    assert_eq!(report.applied_versions, vec![53]);
+    assert_eq!(report.applied_versions, vec![53, 54]);
     assert_eq!(tables_before, 83);
-    assert_eq!(tables_after, 74);
-    assert_eq!(new_database_tables, 74);
+    assert_eq!(tables_after, 75);
+    assert_eq!(new_database_tables, 75);
 }

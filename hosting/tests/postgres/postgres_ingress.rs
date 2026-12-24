@@ -87,7 +87,7 @@ async fn start_store() -> Option<(ContainerAsync<Postgres>, PostgresStorage)> {
     Some((container, storage))
 }
 
-fn context(scope: &ProductScope, execution: &ExecutionRef) -> NodeContext {
+pub(crate) fn context(scope: &ProductScope, execution: &ExecutionRef) -> NodeContext {
     let mut context = NodeContext::new();
     let metadata = ExecutionContext {
         scope: scope.clone(),
@@ -122,7 +122,7 @@ fn event_request(event_id: &str, payload: Value) -> EventIngressRequest {
     }
 }
 
-fn execution_view(execution: &ExecutionRef, scope: ProductScope) -> ExecutionView {
+pub(crate) fn execution_view(execution: &ExecutionRef, scope: ProductScope) -> ExecutionView {
     let snapshot = FeatureDecisionSnapshot::empty();
     let mut view: ExecutionView = serde_json::from_value(json!({
             "schema_version": 1,

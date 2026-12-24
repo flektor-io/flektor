@@ -414,13 +414,22 @@ result lookup. Before routing, the Host applies bearer authentication, injected 
 bounded admission; a configured policy receives the `embedded-control` service principal. Graph
 Query evaluates its declarative handler against the confirmed `ExecutionView` and returns the
 revision and redacted result. Signals require durable authority and are rejected without it. For
-Graph, the Host uses the durable `ExecutionStore` broker: PostgreSQL migration 0007 stores the receipt
-and targeted event atomically, and the broker queues the wake or recovers it if it remains pending.
+Graph, the Host uses the durable `ExecutionStore` broker: PostgreSQL stores the receipt and the targeted
+event in one transaction, and the broker queues the wake or recovers it if it remains pending. A
+repeated idempotency key returns the stored receipt, and the same key with other content is rejected.
 The event wakes the declared `WAIT_EVENT` or remains buffered until the wait is registered. A wake that
 arrives while its step is still being suspended stays queued until the suspension commits. Code
 declares the same Signal names in its versioned manifest; with the extension mounted, PostgreSQL commits
 the receipt and stores a recoverable `ExtensionWake`. The next activation receives the
-`__flektorMessage` envelope with the name and payload.
+`__flektorMessage` envelope with the name and payload. A Code signal is rejected with a conflict when
+the execution has no open activation.
+
+PostgreSQL also stores update receipts and results in `flektor_execution_messages`. An accepted update
+is claimed by one caller at a time, and its result commits in the same transaction as the change to the
+execution. When another transition commits first, the call fails with a conflict and a retry with the
+same key runs the handler against the current snapshot. An accepted update without a claim stops
+counting toward the in-flight limits five minutes after its admission. Purging the result or the whole
+execution also removes its signal and update receipts.
 
 Rust native sidecars use the explicit `trusted-native` or `isolated` posture and the observable
 `prepared` through `stopped`/`failed` lifecycle. The Host owns only local child processes; remote

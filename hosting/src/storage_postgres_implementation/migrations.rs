@@ -3,7 +3,7 @@ use sqlx::{Connection, PgConnection, PgPool, Postgres, Row, Transaction};
 
 use crate::storage_postgres_implementation::PostgresStorageError;
 
-pub const LATEST_SCHEMA_VERSION: i64 = 53;
+pub const LATEST_SCHEMA_VERSION: i64 = 54;
 const MIGRATION_LOCK_ID: i64 = 0x464c_454b_544f_5250;
 const MIGRATIONS: &[(i64, &str)] = &[
     (
@@ -175,6 +175,10 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (
         53,
         include_str!("../migrations/0053_consolidate_tables.sql"),
+    ),
+    (
+        54,
+        include_str!("../migrations/0054_execution_messages.sql"),
     ),
 ];
 
