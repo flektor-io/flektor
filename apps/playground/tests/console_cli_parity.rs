@@ -45,6 +45,7 @@ use tokio::{
 };
 use tonic::{Request, transport::Channel};
 
+const SCOPE_ORGANIZATION: &str = "test-org";
 const SCOPE_NAMESPACE: &str = "tenant";
 const SCOPE_ENVIRONMENT: &str = "test";
 const EXECUTION_ID: &str = "console-cli-parity-execution";
@@ -168,7 +169,7 @@ impl DurableHostFixture {
         let grants = AdminRole::ALL
             .into_iter()
             .map(|role| ScopeGrant {
-                organization: "test-org".into(),
+                organization: SCOPE_ORGANIZATION.into(),
                 project: None,
                 environment: None,
                 role,
@@ -376,7 +377,7 @@ impl DurableHostFixture {
             "--token",
             token,
             "--organization",
-            "embedded",
+            SCOPE_ORGANIZATION,
             "--project",
             SCOPE_NAMESPACE,
             "--environment",
@@ -407,7 +408,7 @@ impl DurableHostFixture {
             "--token",
             token,
             "--organization",
-            "embedded",
+            SCOPE_ORGANIZATION,
             "--project",
             SCOPE_NAMESPACE,
             "--environment",
@@ -493,7 +494,7 @@ async fn forward_connect_json(
 
 fn scope() -> pb::Scope {
     pb::Scope {
-        organization: "test-org".into(),
+        organization: SCOPE_ORGANIZATION.into(),
         project: SCOPE_NAMESPACE.into(),
         environment: SCOPE_ENVIRONMENT.into(),
     }
@@ -516,7 +517,8 @@ fn console_control_body(
 ) -> Value {
     json!({
         "scope": {
-            "namespace": SCOPE_NAMESPACE,
+            "organization": SCOPE_ORGANIZATION,
+            "project": SCOPE_NAMESPACE,
             "environment": SCOPE_ENVIRONMENT
         },
         "execution": {
@@ -586,7 +588,8 @@ async fn console_and_cli_share_durable_receipts_conflicts_and_authorization() {
             Some(&fixture.token),
             json!({
                 "scope": {
-                    "namespace": SCOPE_NAMESPACE,
+                    "organization": SCOPE_ORGANIZATION,
+                    "project": SCOPE_NAMESPACE,
                     "environment": SCOPE_ENVIRONMENT
                 },
                 "execution": {
@@ -642,7 +645,8 @@ async fn console_and_cli_share_durable_receipts_conflicts_and_authorization() {
             Some(&invalid_token),
             json!({
                 "scope": {
-                    "namespace": SCOPE_NAMESPACE,
+                    "organization": SCOPE_ORGANIZATION,
+                    "project": SCOPE_NAMESPACE,
                     "environment": SCOPE_ENVIRONMENT
                 },
                 "execution": {
@@ -681,7 +685,8 @@ async fn console_and_cli_share_durable_receipts_conflicts_and_authorization() {
             Some(&fixture.token),
             json!({
                 "scope": {
-                    "namespace": SCOPE_NAMESPACE,
+                    "organization": SCOPE_ORGANIZATION,
+                    "project": SCOPE_NAMESPACE,
                     "environment": SCOPE_ENVIRONMENT
                 },
                 "execution": {

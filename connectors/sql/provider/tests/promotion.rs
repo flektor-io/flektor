@@ -20,6 +20,7 @@ use flektor_connector_sql_provider::{
 use flektor_contracts::ports::{
     EgressAuthorizer, EgressError, EgressPolicy, EgressResolver, OriginRule, PolicyEgressAuthorizer,
 };
+use flektor_contracts::tls::initialize_tls_provider;
 use flektor_hosting_testkit::{MassCancellationHarness, RedactionProbe};
 use flektor_plugin_sdk::{
     ArtifactReadStream, CapabilityInvocationContext, CapabilityInvocationRequest,
@@ -283,6 +284,7 @@ impl PostgresTestFixture {
                 &format!("sslmode={observer_sslmode}"),
             )
             .replace(TEST_APPLICATION_NAME, "flektor-sql-sql_provider-observer");
+        initialize_tls_provider().expect("install the TLS provider");
         let observer = PgPoolOptions::new()
             .max_connections(3)
             .connect(&observer_dsn)

@@ -6,6 +6,7 @@ use testcontainers_modules::testcontainers::runners::AsyncRunner;
 
 use chrono::Utc;
 use flektor_contracts::domain::context::{DefinitionHash, ExecutionRef, NodeContext, ProductScope};
+use flektor_contracts::domain::error::FlektorError;
 use flektor_contracts::domain::node::{
     EventSubscription, NodeDefinition, Operation, SubscriptionKind, SubscriptionState,
 };
@@ -14,11 +15,12 @@ use flektor_contracts::domain::state::{
 };
 use flektor_contracts::domain::utils::Version;
 use flektor_contracts::domain::workflow::{
-    ExecutionProgramRef, MessageHandlerDefinition, MessageHandlerKind, NodeStatus, ValueExpression,
-    Workflow, WorkflowDocument,
+    DocumentHash, ExecutionProgramRef, MessageHandlerDefinition, MessageHandlerKind, NodeStatus,
+    ValueExpression, Workflow, WorkflowDocument,
 };
 use flektor_contracts::ports::{
-    ExecutionJournalStore, ExecutionStore, JobConsumer, JobQueue, StartRequest,
+    AuthorizationDecision, AuthorizationPort, AuthorizationRequest, ExecutionJournalStore,
+    ExecutionStore, JobConsumer, JobQueue, StartRequest,
 };
 use flektor_host::embedded_host::EmbeddedControlHost;
 use flektor_host::host::{FlektorRuntime, HostBuilder};
@@ -36,6 +38,22 @@ use flektor_sdk::code::runtime::{CodeContext, CodeError, ResolveError};
 use flektor_sdk::plugins::api::{OperatorError, SecretHandleResolver};
 use serde_json::json;
 use testcontainers_modules::postgres::Postgres;
+
+struct AllowAuthorization;
+
+#[async_trait::async_trait]
+impl AuthorizationPort for AllowAuthorization {
+    async fn authorize(
+        &self,
+        request: AuthorizationRequest,
+    ) -> Result<AuthorizationDecision, FlektorError> {
+        Ok(AuthorizationDecision::Allow {
+            decision_id: "local-allow".into(),
+            policy_revision: "test-v1".into(),
+            granting_permission: request.permission,
+        })
+    }
+}
 
 trait ContainerGuard: Send + Sync {}
 impl<T: Send + Sync> ContainerGuard for T {}
@@ -170,6 +188,10 @@ pub(super) fn graph_view(execution: &ExecutionRef, now: chrono::DateTime<Utc>) -
         payload: ValueExpression::Path("$.payload.event".into()),
     });
     view.definition = Arc::new(document);
+    view.definition_hash = DefinitionHash::new(
+        DocumentHash::definition_hash(&view.definition).expect("definition hash"),
+    )
+    .expect("definition hash identifier");
     view.program = Some(ExecutionProgramRef {
         owner_key: "graph".into(),
         workflow_revision: "revision".into(),
@@ -243,6 +265,7 @@ async fn graph_signal_through_host_commits_receipt_and_wakes_wait_once() {
         HostBuilder::new()
             .store(store_port)
             .queue(job_queue, job_consumer)
+            .authorization(Arc::new(AllowAuthorization))
             .build()
             .expect("compose Host with durable event ingress"),
     )
@@ -456,6 +479,7 @@ pub(super) fn durable_runtime(storage: Arc<PostgresStorage>) -> FlektorRuntime {
         HostBuilder::new()
             .store(store_port)
             .queue(job_queue, job_consumer)
+            .authorization(Arc::new(AllowAuthorization))
             .build()
             .expect("compose durable Host"),
     )
@@ -496,6 +520,7 @@ async fn code_signal_through_host_targets_the_declared_extension_activation() {
         HostBuilder::new()
             .store(store_port)
             .queue(job_queue, job_consumer)
+            .authorization(Arc::new(AllowAuthorization))
             .build()
             .expect("compose Host with durable event ingress"),
     )

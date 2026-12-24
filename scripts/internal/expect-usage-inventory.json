@@ -593,7 +593,7 @@
       "unwrap": 0
     },
     "connectors/sql/provider/tests/promotion.rs::start_with_tls": {
-      "expect": 4,
+      "expect": 5,
       "unwrap": 0
     },
     "connectors/sql/provider/tests/promotion.rs::write_part": {

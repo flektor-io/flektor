@@ -1185,15 +1185,23 @@ async fn isolated_sidecar_fails_closed_before_spawn_when_kernel_enforcement_is_u
     let stop = supervisor.stop(Duration::from_secs(1)).await;
     let process_count_after_stop = supervisor.processes.lock().await.len();
     let lifecycle = supervisor.status("isolated.plugin").await.state;
-    let remaining_working_directories = fs::read_dir(&working_directory)
-        .expect("working directory root")
-        .count();
+    // A rejected start hands its directory to the blocking pool, so the removal ends later.
+    let directories_removed = TimeTimeout(Duration::from_secs(5), async {
+        while fs::read_dir(&working_directory)
+            .expect("working directory root")
+            .count()
+            > 0
+        {
+            TaskYieldNow().await;
+        }
+    })
+    .await;
     fs::remove_dir_all(&working_directory).expect("remove test root");
 
     // Assert
     assert!(stop.is_ok());
     assert_eq!(process_count_after_stop, 0);
-    assert_eq!(remaining_working_directories, 0);
+    assert!(directories_removed.is_ok());
     match start {
         Err(SupervisorError::CapabilityUnavailable(_)) => {
             assert_eq!(process_count_before_stop, 0);
