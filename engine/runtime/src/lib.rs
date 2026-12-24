@@ -47,7 +47,6 @@ pub(crate) mod domain {
 // implementations.
 
 pub(crate) mod archive;
-pub(crate) mod batch;
 pub(crate) mod budget;
 pub(crate) mod circuit_breaker;
 pub(crate) mod clock;
@@ -88,7 +87,6 @@ pub(crate) mod runtime_config;
 pub(crate) mod runtime_config_registry;
 pub(crate) mod scheduling;
 pub(crate) mod simulation;
-pub(crate) mod sinks;
 pub mod source_ingress;
 mod sync;
 pub(crate) mod telemetry;
@@ -210,11 +208,6 @@ mod wire {
 pub mod internal {
 
     pub use crate::archive::RuntimeArchiveEventRedactor;
-    pub use crate::batch::{
-        BulkRunLimits, BulkRunSource, BulkRunStatus, DEFAULT_BULK_RUN_MODE, Progress, RowStatus,
-        TransitionError,
-    };
-    pub use crate::budget::DecisionBudget;
     pub use crate::circuit_breaker::InMemoryCircuitBreakerStore;
     pub use crate::clock::{SystemClock, TestIdGen};
     pub use crate::config::{
@@ -274,7 +267,6 @@ pub mod internal {
         DEFAULT_WATCH_POLL_INTERVAL_MS, PromiseLimitsConfig, ServerLimitsConfig,
         SessionLimitsConfig,
     };
-    pub use crate::placement::{LimitSource, NamedQueue, QueueLimitDecision, combine_concurrency};
     pub use crate::policy::redaction::{
         Policy, definition_map, redact_for_api, redact_for_log, redact_for_persistence,
         redact_json, sensitive_paths,
@@ -293,10 +285,7 @@ pub mod internal {
         ReuseEntry, ReusePlan, ReuseReason, boundary, issue_token, link, output_fingerprint,
         preview, preview_digest, preview_migration_state, reuse,
     };
-    pub use crate::results::{
-        AggregateStatus, Destination, DestinationOutcome, aggregate_status,
-        compute_aggregate_status, project, validate_policy,
-    };
+    pub use crate::results::{Destination, project, validate_policy};
     pub use crate::runtime_config::{
         ConfigOrigin, ConfigValueSources, EffectiveConfigEntry, EffectiveConfigView,
         RuntimeConfigApplier, RuntimeConfigManager, RuntimeConfigReloadOptions,
@@ -306,21 +295,7 @@ pub mod internal {
         AdaptiveSpec, DefaultSource, KeyKind, MAX_RUNTIME_CACHE_CAPACITY,
         MAX_RUNTIME_WORKER_CONCURRENCY, RuntimeConfigKey, RuntimeConfigRegistry,
     };
-    pub use crate::scheduling::{
-        CronExpression, ScheduleState, ScheduleStatus, next_after, validate_expression,
-    };
-    pub use crate::simulation::{
-        AssetPin, CaseResult, SIMULATION_SUITE_API_VERSION, SUITE_API_VERSION,
-        SimulationCaseResultV2, SimulationCaseV2, SimulationErrorV2, SimulationSuiteResultV2,
-        SimulationSuiteV2, SuiteResult, WorkflowPin, failed_case, matches_expected, run_suite,
-        suite_json,
-    };
-    pub use crate::sinks::{
-        SINK_EVENT_EXECUTION_SUMMARY, SINK_EVENT_NODE_COMPLETED, SINK_EVENT_NODE_FAILED,
-        SinkConnector, all_sink_connectors, is_retryable_delivery_status, is_sink_connector_kind,
-        is_supported_sink_event_type, matches, normalize_string_slice, payload,
-        supported_sink_event_types,
-    };
+    pub use crate::scheduling::{CronExpression, ScheduleStatus, next_after, validate_expression};
     pub use crate::telemetry::{
         Metrics, QueueTiming, TraceContext, TraceError, TraceParent, decision, facts, metrics,
         trace,

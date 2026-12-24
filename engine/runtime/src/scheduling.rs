@@ -429,85 +429,11 @@ pub enum ScheduleStatus {
     Paused,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ScheduleState {
-    pub status: ScheduleStatus,
-    pub next_run_at: DateTime<Utc>,
-    #[serde(default)]
-    pub last_run_at: Option<DateTime<Utc>>,
-    #[serde(default)]
-    pub last_execution_id: String,
-    #[serde(default)]
-    pub claimed_by: String,
-    #[serde(default)]
-    pub claim_expires_at: Option<DateTime<Utc>>,
-}
-
-impl ScheduleState {
-    pub fn new(next_run_at: DateTime<Utc>) -> Self {
-        Self {
-            status: ScheduleStatus::Active,
-            next_run_at,
-            last_run_at: None,
-            last_execution_id: String::new(),
-            claimed_by: String::new(),
-            claim_expires_at: None,
-        }
-    }
-
-    pub fn pause(&mut self) {
-        self.status = ScheduleStatus::Paused;
-        self.release_claim();
-    }
-
-    pub fn resume(&mut self, next_run_at: DateTime<Utc>) {
-        self.status = ScheduleStatus::Active;
-        self.next_run_at = next_run_at;
-        self.release_claim();
-    }
-
-    pub fn mark_triggered(
-        &mut self,
-        execution_id: impl Into<String>,
-        at: DateTime<Utc>,
-        next_run_at: DateTime<Utc>,
-    ) {
-        self.last_execution_id = execution_id.into();
-        self.last_run_at = Some(at);
-        self.next_run_at = next_run_at;
-        self.release_claim();
-    }
-
-    pub fn claim(&mut self, claimed_by: impl Into<String>, expires_at: DateTime<Utc>) {
-        self.claimed_by = claimed_by.into();
-        self.claim_expires_at = Some(expires_at);
-    }
-
-    pub fn release_claim(&mut self) {
-        self.claimed_by = String::new();
-        self.claim_expires_at = None;
-    }
-
-    pub fn is_claim_expired(&self, now: DateTime<Utc>) -> bool {
-        match self.claim_expires_at {
-            Some(expires_at) => now >= expires_at,
-            None => self.claimed_by.is_empty(),
-        }
-    }
-
-    pub fn is_due(&self, now: DateTime<Utc>) -> bool {
-        self.status == ScheduleStatus::Active
-            && self.next_run_at <= now
-            && (self.claimed_by.is_empty() || self.is_claim_expired(now))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use crate::scheduling::{
-        CronExpression, DateTime, Duration, FixedOffset, ScheduleState, ScheduleStatus, Timelike,
-        Utc, next_after, next_after_with_offset, validate_expression,
+        CronExpression, DateTime, Duration, FixedOffset, Timelike, Utc, next_after,
+        next_after_with_offset, validate_expression,
     };
     use chrono::TimeZone;
     #[cfg(feature = "schedules-tz")]
@@ -718,37 +644,5 @@ mod tests {
             fast_elapsed * 10 < slow_elapsed || fast_elapsed.as_micros() < 5_000,
             "field advance {fast_elapsed:?} should beat minute scan {slow_elapsed:?}"
         );
-    }
-
-    #[test]
-    fn schedule_lifecycle() {
-        let start = at(2026, 7, 30, 9, 0);
-        let mut schedule = ScheduleState::new(start);
-        assert!(schedule.is_due(start));
-        assert!(!schedule.is_due(at(2026, 7, 30, 8, 59)));
-
-        schedule.claim("dispatcher-1", at(2026, 7, 30, 9, 5));
-        assert!(
-            !schedule.is_due(at(2026, 7, 30, 9, 1)),
-            "claim vivo bloquea"
-        );
-        assert!(
-            schedule.is_due(at(2026, 7, 30, 9, 6)),
-            "claim vencido libera"
-        );
-
-        schedule.mark_triggered("exec-1", at(2026, 7, 30, 9, 0), at(2026, 7, 31, 9, 0));
-        assert_eq!(schedule.last_execution_id, "exec-1");
-        assert!(schedule.claimed_by.is_empty());
-        assert!(!schedule.is_due(at(2026, 7, 30, 10, 0)));
-
-        schedule.pause();
-        assert!(
-            !schedule.is_due(at(2026, 8, 1, 0, 0)),
-            "pausado nunca dispara"
-        );
-        schedule.resume(at(2026, 8, 1, 9, 0));
-        assert_eq!(schedule.status, ScheduleStatus::Active);
-        assert!(schedule.is_due(at(2026, 8, 1, 9, 0)));
     }
 }

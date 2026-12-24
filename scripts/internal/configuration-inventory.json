@@ -9089,19 +9089,6 @@
       "owner": "engine/runtime/src/operational_limits_impl.rs"
     },
     {
-      "id": "engine/runtime/src/placement/selector.rs::constant:MAX_NAMED_QUEUE_ID_BYTES:0",
-      "path": "engine/runtime/src/placement/selector.rs",
-      "name": "MAX_NAMED_QUEUE_ID_BYTES",
-      "value": "128",
-      "class": "S",
-      "perfType": "T2",
-      "level": "L0",
-      "key": null,
-      "reason": "A40 heuristic structural limit classification; review before changing.",
-      "status": "heuristic",
-      "owner": "engine/runtime/src/placement/selector.rs"
-    },
-    {
       "id": "engine/runtime/src/policy/admission_gate.rs::constant:MAX_ADMISSION_SELECTORS:0",
       "path": "engine/runtime/src/policy/admission_gate.rs",
       "name": "MAX_ADMISSION_SELECTORS",

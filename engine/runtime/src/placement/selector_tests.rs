@@ -1,13 +1,11 @@
 use crate::domain::context::MAX_CAPABILITY_BYTES;
-use crate::domain::context::{Capability, WorkerDescriptor, WorkerState};
+use crate::domain::context::{Capability, Scope, WorkerDescriptor, WorkerSelector, WorkerState};
 use crate::domain::utils::{Version, VersionRange};
-use crate::placement::selector::{
-    Duration, LimitSource, MAX_NAMED_QUEUE_ID_BYTES, NamedQueue, PlacementConfig,
-    QueueLimitDecision, Scope, WorkerSelector, combine_concurrency,
-};
+use crate::placement::PlacementConfig;
 
 use chrono::Utc;
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 
 fn descriptor(worker_id: &str, labels: &[(&str, &str)], capabilities: &[&str]) -> WorkerDescriptor {
     let mut label_map = BTreeMap::new();
@@ -242,45 +240,6 @@ fn a_permissive_selector_is_flagged() {
 }
 
 #[test]
-fn named_queue_combines_with_the_rule_book_taking_the_most_restrictive() {
-    let arrange = [(10, Some(4)), (10, Some(20)), (10, None), (10, Some(10))];
-    let act = arrange
-        .iter()
-        .map(|(queue, rule_book)| combine_concurrency(*queue, *rule_book))
-        .collect::<Vec<_>>();
-    let assert = act;
-
-    assert_eq!(
-        assert[0],
-        QueueLimitDecision {
-            concurrency_limit: 4,
-            source: LimitSource::RuleBook,
-        }
-    );
-    assert_eq!(
-        assert[1],
-        QueueLimitDecision {
-            concurrency_limit: 10,
-            source: LimitSource::Queue,
-        }
-    );
-    assert_eq!(
-        assert[2],
-        QueueLimitDecision {
-            concurrency_limit: 10,
-            source: LimitSource::Queue,
-        }
-    );
-    assert_eq!(
-        assert[3],
-        QueueLimitDecision {
-            concurrency_limit: 10,
-            source: LimitSource::Equal,
-        }
-    );
-}
-
-#[test]
 fn validation_rejects_bounded_component_overflows() {
     let arrange = "x".repeat(MAX_CAPABILITY_BYTES + 1);
     let act = Capability::new(arrange);
@@ -304,64 +263,19 @@ fn protocol_incompatibility_is_flagged_separately() {
 }
 
 #[test]
-fn named_queue_validation_and_acceptance_cover_optional_selector_fields() {
-    let arrange = {
-        let queue = NamedQueue {
-            queue_id: "payments".into(),
-            concurrency_limit: 4,
-            selector: Some(selector(&[("region", "ar")], &["gpu"])),
-            default_priority: Some(3),
-            scope: Some(Scope::new("prod").unwrap()),
-            version: 1,
-        };
-        let invalid_concurrency = NamedQueue {
-            concurrency_limit: 0,
-            ..queue.clone()
-        };
-        let invalid_id = NamedQueue {
-            queue_id: "x".repeat(MAX_NAMED_QUEUE_ID_BYTES + 1),
-            ..queue.clone()
-        };
-        let config = PlacementConfig::default();
-        (queue, invalid_concurrency, invalid_id, config)
+fn the_stale_worker_limit_defaults_to_one_minute_and_must_be_positive() {
+    // Arrange
+    let default = PlacementConfig::default();
+    let zero = PlacementConfig {
+        stale_after_ms: 0,
+        ..PlacementConfig::default()
     };
-    let act = (
-        arrange.0.accepts_workflow_queue(Some("payments")),
-        arrange.0.accepts_workflow_queue(Some("other")),
-        arrange.0.accepts_workflow_queue(None),
-        arrange.0.validate(),
-        arrange.1.validate(),
-        arrange.2.validate(),
-        arrange.0.vqueue_id().to_string(),
-        arrange.3.validate(),
-        arrange.3.stale_after(),
-        PlacementConfig {
-            stale_after_ms: 0,
-            ..arrange.3
-        }
-        .validate(),
-    );
-    let assert = (
-        act.0,
-        act.1,
-        act.2,
-        act.3.is_ok(),
-        act.4.is_err(),
-        act.5.is_err(),
-        act.6,
-        act.7.is_ok(),
-        act.8,
-        act.9.is_err(),
-    );
 
-    assert!(assert.0);
-    assert!(!assert.1);
-    assert!(!assert.2);
-    assert!(assert.3);
-    assert!(assert.4);
-    assert!(assert.5);
-    assert_eq!(assert.6, "vq:named:payments");
-    assert!(assert.7);
-    assert_eq!(assert.8, Duration::from_millis(60_000));
-    assert!(assert.9);
+    // Act
+    let results = (default.validate(), zero.validate());
+
+    // Assert
+    assert!(results.0.is_ok());
+    assert!(results.1.is_err());
+    assert_eq!(default.stale_after(), Duration::from_mins(1));
 }

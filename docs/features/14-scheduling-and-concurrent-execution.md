@@ -15,8 +15,8 @@ mechanisms. This is internal behavior and requires Host-injected ports for actua
 
 `FairScheduler` plans a `VQueueSnapshot` using deficits and `SchedulerPolicy`; it returns a
 `SchedulingDecision` and a selection reason. `CronExpression` parses and finds the next/previous
-instant, while `ScheduleState` pauses, resumes, marks triggers, and claims schedules. `FlowControl`
-validates/evaluates concurrency keys, throttle, rate limit, debounce, and singleton controls.
+instant. `FlowControl` validates/evaluates concurrency keys, throttle, rate limit, debounce, and
+singleton controls.
 
 The state-backed flow-control adapter scans ordered 128-key pages with `get_many` in
 `release_execution` and `flush_debounce`, retaining compare-and-set writes per changed key. Redis
