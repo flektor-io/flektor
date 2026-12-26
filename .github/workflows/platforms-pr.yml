@@ -55,10 +55,16 @@ jobs:
         id: timer
         run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install Python tooling test dependencies
+        run: python -m pip install --disable-pip-version-check PyYAML==6.0.3
       - name: Test repository path handling in Python tooling
         run: |
           cd scripts/tests
-          PYTHONPATH=../internal python3 -B -m unittest -v \
+          PYTHONPATH=../internal python -B -m unittest -v \
             test_check_configuration_inventory \
             test_check_coverage_threshold \
             test_check_source_concentration \
