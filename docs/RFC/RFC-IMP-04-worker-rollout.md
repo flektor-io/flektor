@@ -56,6 +56,22 @@ digests, and the stream rejection of a listed digest. With the list removed from
 two tests that need it failed. Both guides were read against an empty list and the current nonempty
 list.
 
+### Verification
+
+First commit of this change, before `main` moved to `f61b5da`. Linux x64 cloud container, Rust 1.100.1, Docker 29.
+
+| Command | Result |
+| --- | --- |
+| `./scripts/check.sh`, steps before the workspace tests | All passed |
+| `cargo test --workspace` with the `check.sh` selection and `--no-fail-fast` | 5,414 passed, 21 failed, 44 ignored |
+| `cargo test -p flektor-contracts --all-targets --all-features` | 1,656 passed, 0 failed |
+
+The 21 failures are all in `flektor-connector-shell-provider`, which this change does not touch. Its
+process sandbox needs a delegated cgroups v2 tree, and the container only offers cgroups v1. CI
+delegates one, so CI must confirm those tests.
+
+Rollback is a revert of the two guides, this record, and the added tests. Nothing was rolled back.
+
 ### Pending
 
 No released 0.1.0 build exists, so there is no synthetic 0.1.0 database or build manifest to hand to
