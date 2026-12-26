@@ -80,5 +80,7 @@ mod postgres_visibility;
 mod postgres_vqueue;
 #[path = "postgres/postgres_workflow_versions.rs"]
 mod postgres_workflow_versions;
+#[path = "postgres/service_lane.rs"]
+mod service_lane;
 #[path = "postgres/visibility_query.rs"]
 mod visibility_query;

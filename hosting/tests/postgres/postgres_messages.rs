@@ -24,6 +24,7 @@ use testcontainers_modules::testcontainers::ContainerAsync;
 
 use crate::postgres_ingress::{context, execution_view};
 use crate::postgres_terminal_wakeups::{connect, start_database};
+use crate::service_lane::record_completion;
 
 const LEASE: StdDuration = StdDuration::from_secs(30);
 
@@ -262,6 +263,7 @@ async fn signal_receipts_are_idempotent_ordered_and_scoped() {
     assert!(matches!(absent, Err(CoreError::MessageTargetNotFound)));
     assert!(matches!(wrong_scope, Err(CoreError::MessageTargetNotFound)));
     assert_eq!(fixture.stored_messages().await, 3);
+    record_completion("scoped-receipt", &fixture.storage).await;
 }
 
 #[tokio::test]

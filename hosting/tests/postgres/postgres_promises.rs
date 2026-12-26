@@ -1,8 +1,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 use sqlx::types::Json as TypesJson;
-use std::env::var as EnvVar;
-use std::{process::Command, time::Duration};
+use std::time::Duration;
 
 use chrono::{Duration as ChronoDuration, Utc};
 use flektor_contracts::domain::node::WakeReason;
@@ -28,6 +27,8 @@ use serde_json::{Value, json};
 use sqlx::Row;
 use testcontainers_modules::{postgres::Postgres, testcontainers::ContainerAsync};
 
+use crate::service_lane::{record_completion, services_requested};
+
 struct TestSecretResolver(String);
 
 impl SecretHandleResolver for TestSecretResolver {
@@ -47,16 +48,7 @@ pub async fn start_store() -> Option<(
     PostgresStorage,
     PostgresPromiseStore,
 )> {
-    if EnvVar("FLEKTOR_TEST_SERVICES").as_deref() != Ok("1") {
-        eprintln!("SKIP PostgreSQL promise tests: set FLEKTOR_TEST_SERVICES=1 to run services");
-        return None;
-    }
-    let docker_available = Command::new("docker")
-        .arg("info")
-        .output()
-        .is_ok_and(|output| output.status.success());
-    if !docker_available {
-        eprintln!("SKIP PostgreSQL promise tests: Docker is unavailable");
+    if !services_requested("PostgreSQL promise tests") {
         return None;
     }
     let container = FixturePort::start(Postgres::default(), 5432)
@@ -886,6 +878,7 @@ async fn owned_settlement_rejects_a_stale_claim_fence() {
     // Assert
     assert_eq!(result, Err(CoreError::ExecutionConflict));
     assert!(matches!(view.state, PromiseState::Pending { .. }));
+    record_completion("stale-fence", &storage).await;
 }
 
 #[tokio::test]
