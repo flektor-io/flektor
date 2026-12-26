@@ -505,29 +505,7 @@ impl Engine {
     fn collect_compensations(&self, ctx: &ControlStepCtx<'_>, state: &mut TryRunState) {
         state.original_error.clone_from(ctx.error);
         state.original_error_index = Some(ctx.index);
-        let mut compensation = Vec::new();
-        for completed in state.completion_order.iter().rev() {
-            let Some(body_raw) = state.body_descriptors.get(*completed) else {
-                continue;
-            };
-            let name = body_raw.get("id").and_then(Value::as_str);
-            let Some(raw) = state
-                .compensation_descriptors
-                .iter()
-                .find(|candidate| candidate.get("for").and_then(Value::as_str) == name)
-            else {
-                continue;
-            };
-            let Some(with) = raw.get("with") else {
-                continue;
-            };
-            compensation.push(TryCompensationState {
-                for_index: *completed,
-                node: serde_json::to_string(with).unwrap_or_default(),
-                ..TryCompensationState::default()
-            });
-        }
-        state.compensations = compensation;
+        state.compensations = select_compensations(state);
     }
 
     fn apply_control_compensation_step(
@@ -1218,6 +1196,33 @@ pub(crate) fn control_wake_for(job: &Job, payload: &WakePayload) -> Option<Contr
     })
 }
 
+/// Selects the undo steps of the completed body steps, last completed first. Completion indices
+/// outside the body and steps without a usable handler are skipped.
+fn select_compensations(state: &TryRunState) -> Vec<TryCompensationState> {
+    state
+        .completion_order
+        .iter()
+        .rev()
+        .filter_map(|completed| {
+            let name = state
+                .body_descriptors
+                .get(*completed)?
+                .get("id")
+                .and_then(Value::as_str);
+            let with = state
+                .compensation_descriptors
+                .iter()
+                .find(|candidate| candidate.get("for").and_then(Value::as_str) == name)?
+                .get("with")?;
+            Some(TryCompensationState {
+                for_index: *completed,
+                node: serde_json::to_string(with).unwrap_or_default(),
+                ..TryCompensationState::default()
+            })
+        })
+        .collect()
+}
+
 pub(crate) fn prepare_cancelled_try_job(
     current: &ExecutionView,
     state: &mut TryRunState,
@@ -1236,29 +1241,7 @@ pub(crate) fn prepare_cancelled_try_job(
             step.error = Some(reason.to_owned());
         }
     }
-    let mut compensations = Vec::new();
-    for completed in state.completion_order.iter().rev() {
-        let Some(body_raw) = state.body_descriptors.get(*completed) else {
-            continue;
-        };
-        let name = body_raw.get("id").and_then(Value::as_str);
-        let Some(raw) = state
-            .compensation_descriptors
-            .iter()
-            .find(|candidate| candidate.get("for").and_then(Value::as_str) == name)
-        else {
-            continue;
-        };
-        let Some(with) = raw.get("with") else {
-            continue;
-        };
-        compensations.push(TryCompensationState {
-            for_index: *completed,
-            node: serde_json::to_string(with).unwrap_or_default(),
-            ..TryCompensationState::default()
-        });
-    }
-    state.compensations = compensations;
+    state.compensations = select_compensations(state);
     state.compensation_error = None;
     state.compensation_error_index = None;
     state.finally_error = None;

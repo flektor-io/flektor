@@ -25,6 +25,7 @@ use crate::domain::state::root_cause_chain;
 use crate::domain::state::{ControlStepPhase, ControlWake, JobNodeRef};
 use crate::domain::utils::Version;
 use crate::domain::workflow::{Workflow, WorkflowDocument};
+use crate::engine::core::RuntimeJobExt;
 use crate::engine::{Engine, Options, StartOptions};
 use crate::local::volatile::{
     VolatileExecutionStore, VolatileJobQueue, VolatileRegistry, VolatileScheduler,
@@ -1758,4 +1759,210 @@ async fn control_handlers_cover_unsupported_steps_and_missing_control_wakes() {
         )
         .await;
     assert!(finished_result.is_ok());
+}
+
+/// Two completed effects with distinct undo handlers and a third, not yet finished, step. The
+/// handlers are declared in execution order, so declaration order differs from undo order.
+fn state_with_two_completed_effects() -> TryRunState {
+    let completed = TryStepState {
+        status: TryStepStatus::Completed,
+        ..TryStepState::default()
+    };
+    TryRunState {
+        control_id: "try-0".into(),
+        parent_node: "parent".into(),
+        parent_invocation_id: "invocation-0".into(),
+        body_descriptors: vec![
+            json!({"id": "reserve", "operation": "MAPPING"}),
+            json!({"id": "charge", "operation": "MAPPING"}),
+            json!({"id": "ship", "operation": "MAPPING"}),
+        ],
+        compensation_descriptors: vec![
+            json!({"for": "reserve", "with": {"id": "release", "operation": "MAPPING"}}),
+            json!({"for": "charge", "with": {"id": "refund", "operation": "MAPPING"}}),
+        ],
+        body: vec![completed.clone(), completed, TryStepState::default()],
+        completion_order: vec![0, 1],
+        finally_descriptors: vec![json!({"id": "cleanup", "operation": "MAPPING"})],
+        finally: vec![TryStepState::default()],
+        ..TryRunState::default()
+    }
+}
+
+fn selected_undo(for_index: usize, id: &str, status: &str, attempts: u32) -> Value {
+    let node = serde_json::to_string(&json!({"id": id, "operation": "MAPPING"})).expect("node");
+    json!({
+        "forIndex": for_index,
+        "node": node,
+        "status": status,
+        "attempts": attempts,
+        "error": null
+    })
+}
+
+fn serialized_compensations(state: &TryRunState) -> Value {
+    serde_json::to_value(&state.compensations).expect("compensations")
+}
+
+fn restored(state: &TryRunState) -> TryRunState {
+    serde_json::from_value(serde_json::to_value(state).expect("serialize")).expect("restore")
+}
+
+fn fail_third_step(engine: &Engine, current: &ExecutionView) -> (Vec<Job>, TryRunState) {
+    engine
+        .apply_control_body_step(
+            &ctx(current, &job(), 2, &None, &Some("ship failed".into())),
+            state_with_two_completed_effects(),
+        )
+        .expect("failed third step")
+}
+
+fn cancel(current: &ExecutionView, state: &mut TryRunState) -> Job {
+    prepare_cancelled_try_job(
+        current,
+        state,
+        "cancelled by operator",
+        current.metadata.now.expect("timestamp"),
+    )
+    .expect("cancel cleanup")
+    .expect("cleanup job")
+}
+
+fn complete_undo(
+    engine: &Engine,
+    current: &ExecutionView,
+    index: usize,
+    state: TryRunState,
+) -> (Vec<Job>, TryRunState) {
+    engine
+        .apply_control_compensation_step(&ctx(current, &job(), index, &None, &None), state)
+        .expect("undo completion")
+}
+
+#[test]
+fn body_failure_undoes_completed_effects_in_reverse_completion_order() {
+    // Arrange
+    let engine = engine();
+    let current = view();
+
+    // Act
+    let (first_jobs, selected) = fail_third_step(&engine, &current);
+    let selection = serialized_compensations(&selected);
+    let (second_jobs, remaining) = complete_undo(&engine, &current, 0, selected);
+
+    // Assert
+    assert_eq!(first_jobs[0].node.id, "refund");
+    assert_eq!(
+        selection,
+        json!([
+            selected_undo(1, "refund", "pending", 0),
+            selected_undo(0, "release", "pending", 0),
+        ])
+    );
+    assert_eq!(second_jobs[0].node.id, "release");
+    assert_eq!(
+        serialized_compensations(&remaining),
+        json!([
+            selected_undo(1, "refund", "completed", 2),
+            selected_undo(0, "release", "pending", 0),
+        ])
+    );
+}
+
+#[test]
+fn cancellation_undoes_completed_effects_in_reverse_completion_order() {
+    // Arrange
+    let engine = engine();
+    let current = view();
+    let mut state = state_with_two_completed_effects();
+
+    // Act
+    let first = cancel(&current, &mut state);
+    let selection = serialized_compensations(&state);
+    let (second_jobs, remaining) = complete_undo(&engine, &current, 0, state);
+
+    // Assert
+    assert_eq!(first.node.id, "refund");
+    assert_eq!(
+        selection,
+        json!([
+            selected_undo(1, "refund", "pending", 0),
+            selected_undo(0, "release", "pending", 0),
+        ])
+    );
+    assert_eq!(second_jobs[0].node.id, "release");
+    assert_eq!(
+        serialized_compensations(&remaining),
+        json!([
+            selected_undo(1, "refund", "completed", 2),
+            selected_undo(0, "release", "pending", 0),
+        ])
+    );
+}
+
+/// Completed steps without a matching handler, a handler without `with`, and completion indices
+/// outside the body are skipped by both paths.
+#[test]
+fn both_paths_skip_missing_handlers_and_invalid_completion_indices() {
+    // Arrange
+    let engine = engine();
+    let current = view();
+    let mut fixture = state_with_two_completed_effects();
+    fixture.completion_order = vec![0, 9, 1];
+    let mut no_matching_handler = fixture.clone();
+    no_matching_handler.compensation_descriptors = vec![
+        json!({"for": "reserve", "with": {"id": "release", "operation": "MAPPING"}}),
+        json!({"for": "unknown", "with": {"id": "refund", "operation": "MAPPING"}}),
+    ];
+    let mut handler_without_with = fixture;
+    handler_without_with.compensation_descriptors[1] = json!({"for": "charge"});
+
+    for state in [no_matching_handler, handler_without_with] {
+        let mut cancelled = state.clone();
+
+        // Act
+        let (_, failed) = engine
+            .apply_control_body_step(
+                &ctx(&current, &job(), 2, &None, &Some("ship failed".into())),
+                state,
+            )
+            .expect("failed third step");
+        cancel(&current, &mut cancelled);
+
+        // Assert
+        let expected = json!([selected_undo(0, "release", "pending", 0)]);
+        assert_eq!(serialized_compensations(&failed), expected);
+        assert_eq!(serialized_compensations(&cancelled), expected);
+    }
+}
+
+#[test]
+fn restored_partial_compensation_continues_without_repeating_an_undo() {
+    // Arrange
+    let engine = engine();
+    let mut current = view();
+    let (first_jobs, selected) = fail_third_step(&engine, &current);
+    let (second_jobs, partial) = complete_undo(&engine, &current, 0, selected);
+
+    // Act
+    let restored = restored(&partial);
+    current
+        .control
+        .try_runs
+        .insert("try-0".into(), restored.clone());
+    let repeats_first = first_jobs[0].is_current_in(&current);
+    let runs_second = second_jobs[0].is_current_in(&current);
+    let (finally_jobs, finished) = complete_undo(&engine, &current, 1, restored);
+
+    // Assert
+    assert!(!repeats_first);
+    assert!(runs_second);
+    assert_eq!(finally_jobs[0].node.id, "cleanup");
+    assert_eq!(
+        serialized_compensations(&finished),
+        json!([
+            selected_undo(1, "refund", "completed", 2),
+            selected_undo(0, "release", "completed", 2),
+        ])
+    );
 }
