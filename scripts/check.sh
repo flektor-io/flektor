@@ -293,6 +293,7 @@ run_script_tests() {
       test_console_supply_chain \
       test_fuzz_module_visibility \
       test_audit_ecosystems \
+      test_dependency_exceptions \
       test_lockfile_registry \
       test_security_static \
       test_check_connector_growth \
