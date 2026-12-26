@@ -15,7 +15,7 @@ The workspace manifests, generated-file sources, and the locally installed tools
 Application behavior, crate architecture, or project feature requirements; those belong to the
 workspace and its architecture and feature documentation.
 
-The supported developer entry points are `check.sh` and `sync_generated.sh`.
+The supported developer entry points are `check.sh`, `sync_generated.sh` and `contribute.sh`.
 Implementation helpers live in `internal/`; automated coverage lives in `tests/`. Run commands
 from the repository root.
 
@@ -34,6 +34,41 @@ Python is the preferred language for repository automation and shared logic. She
 orchestrate command-line tools and preserve their existing invocation interfaces. The Rust SDK and
 its five owner packages are ordinary Cargo packages; release and quickstart tooling packages them
 directly from the workspace.
+
+### Autonomous contributions
+
+Use Bash, Git and Python 3 in the same environment, with a configured Git identity and an
+authenticated origin. GitHub CLI is needed only for PRs and monitoring. Use the repository root
+and a separate clean worktree per task. Review [the sign-off policy](../CONTRIBUTING.md) first.
+The owner delegates sign-off for authorized work in [AGENTS.md](../AGENTS.md#autonomous-contributions).
+`-s` records a DCO declaration. Cryptographic signing follows your normal Git configuration.
+
+```sh
+./scripts/contribute.sh start IMP-02
+./scripts/contribute.sh status
+# Implement the assigned change, inspect the diff and run focused tests.
+./scripts/contribute.sh validate affected flektor-host
+./scripts/contribute.sh submit "fix(testing): require requested PostgreSQL services" affected flektor-host -- hosting/tests/postgres/postgres_terminal_wakeups.rs
+# Fill in the PR template outside the worktree, then open the PR once.
+./scripts/contribute.sh pr ../pr-body.md
+./scripts/contribute.sh monitor
+```
+
+- `start` fetches origin and creates a new local `codex/<lowercase-task>` from origin/main
+  without tracking main. For example, IMP-02 becomes `codex/imp-02`. Resume in the same checkout
+  with `git switch codex/imp-02`. Local branch metadata records the starting revision.
+- `validate [suite ...]` delegates to check.sh without publishing. `submit "subject" [suite ...] -- file ...`
+  repeats the selected suite before committing. Both default to the complete stable suite.
+  Submission accepts stable, all, affected, docs and scripts. Selection does not remove any
+  other required checks. Use exact paths, including deletions and both sides of renames.
+  Start with an empty index. Unlisted changes, a changed tree during validation and failed
+  checks stop submission. Inspect the index after a failing Git hook.
+- `submit` creates one signed-off commit and checks the branch history against the existing
+  DCO and commit-message rules before pushing. Review all branch commits. Use
+  `./scripts/contribute.sh push` after a network failure to retry the validated tip.
+  If origin has diverged, stop and review both histories. Never force a retry.
+- `pr` uses the [PR template](../.github/PULL_REQUEST_TEMPLATE.md) you completed and targets main.
+  `monitor` watches the current PR checks. A successful run leaves the merge to the owner.
 
 ### Measure the development loop
 

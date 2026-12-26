@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Prepare, validate and publish one reviewed Flektor contribution."""
+
+import argparse
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+from check_commit_messages import CommitLinter
+from check_dco import DcoChecker
+from commit_history import GitCommit
+
+
+MAIN = "refs/remotes/origin/main"
+BRANCH = re.compile(r"codex/[a-z0-9][a-z0-9-]*")
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValueError(message)
+
+
+def run(*args: str) -> None:
+    subprocess.run(args, check=True)
+
+
+def git(*args: str) -> str:
+    return subprocess.check_output(["git", *args], text=True).rstrip("\n")
+
+
+def clean() -> None:
+    require(not git("status", "--porcelain", "--untracked-files=all"),
+            "Use a clean worktree. Leave unrelated changes in their original worktree.")
+
+
+def remote_tip(branch: str) -> str:
+    result = git("ls-remote", "--heads", "origin", f"refs/heads/{branch}")
+    return result.partition("\t")[0]
+
+
+def start(task: str) -> None:
+    branch = "codex/" + task.lower()
+    require(bool(BRANCH.fullmatch(branch)), "Use an RFC ID or a short hyphenated task name.")
+    clean()
+    run("git", "fetch", "--prune", "origin")
+    require(not remote_tip(branch), "This task branch already exists on origin.")
+    base = git("rev-parse", "--verify", MAIN)
+    run("git", "switch", "--no-track", "-c", branch, base)
+    run("git", "config", "--local", f"branch.{branch}.flektorBase", base)
+    print(f"Started {branch} at {base}")
+
+
+def current() -> tuple[str, str, str]:
+    branch = git("branch", "--show-current")
+    require(bool(BRANCH.fullmatch(branch)), "Run start first. Only codex task branches are eligible.")
+    base = git("config", "--local", "--default", "", "--get", f"branch.{branch}.flektorBase")
+    require(bool(base), "Only a local branch created by start can be published.")
+    head = git("rev-parse", "HEAD")
+    run("git", "merge-base", "--is-ancestor", base, head)
+    run("git", "merge-base", "--is-ancestor", base, MAIN)
+    require(not git("rev-list", "--merges", f"{base}..{head}"), "Unexpected merge on task branch.")
+    return branch, base, head
+
+
+def verify_history(base: str, head: str) -> None:
+    dco = DcoChecker(Path.cwd())
+    valid = dco.check(base, head)
+    require(valid, dco.report())
+    linter = CommitLinter(Path.cwd())
+    errors = linter.violations(base, head)
+    require(not errors, linter.report(errors))
+    run("git", "diff", "--check", base, head)
+
+
+def validate(suite: list[str]) -> None:
+    run("git", "diff", "--check", "HEAD")
+    run(os.environ.get("FLEKTOR_CONTRIBUTE_BASH", "bash"), "./scripts/check.sh", *suite)
+
+
+def checked_tip(branch: str, head: str) -> None:
+    tip = git("config", "--local", "--default", "", "--get", f"branch.{branch}.flektorValidated")
+    require(tip == head, "Unexpected local commit. Only a validated submit can be published.")
+
+
+def candidate_tree(head: str, paths: list[str]) -> str:
+    require(not git("diff", "--cached", "--name-only"), "The index already contains changes.")
+    modified = git("diff", "--no-renames", "--name-only", "-z", "HEAD")
+    new = git("ls-files", "--others", "--exclude-standard", "-z")
+    changed = set((modified + new).split("\0")) - {""}
+    require(bool(paths) and changed == set(paths),
+            "Pass every changed file by exact repository-relative name after --. Check git status.")
+    # Snapshot Git's normalized contents without disturbing the contributor's index on test failure.
+    with tempfile.TemporaryDirectory() as directory:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(directory) / "index"))
+        subprocess.run(["git", "read-tree", head], env=env, check=True)
+        subprocess.run(["git", "--literal-pathspecs", "add", "--", *paths], env=env, check=True)
+        return subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
+
+
+def submit(message: str, suite: list[str], paths: list[str]) -> None:
+    branch, base, head = current()
+    require(not suite or suite[0] in {"stable", "all", "affected", "docs", "scripts"},
+            "Choose stable, all, affected, docs or scripts for submission.")
+    require(len(message.splitlines()) == 1 and message == message.strip(), "Use one subject line.")
+    linter = CommitLinter(Path.cwd())
+    errors = linter._commit_violations(GitCommit(head, 0, (), message))
+    require(not errors, linter.report(errors))
+    for key in ("user.name", "user.email"):
+        require(bool(git("config", "--get", key).strip()), "Configure your own Git identity first.")
+    require(not any(f"GIT_{role}_{field}" in os.environ
+                    for role in ("AUTHOR", "COMMITTER") for field in ("NAME", "EMAIL")),
+            "Remove Git identity overrides before signing off.")
+    verify_history(base, head)
+    if head != base:
+        checked_tip(branch, head)
+    tree = candidate_tree(head, paths)
+    validate(suite)
+    require(current() == (branch, base, head), "Branch changed during validation.")
+    require(candidate_tree(head, paths) == tree, "Changes during validation. Review and retry.")
+    run("git", "--literal-pathspecs", "add", "--", *paths)
+    run("git", "diff", "--cached", "--check")
+    run("git", "diff", "--cached", "--stat")
+    require(git("write-tree") == tree, "Staged contents differ from the validated tree.")
+    run("git", "commit", "-s", "-m", message)
+    require(git("rev-parse", "HEAD^{tree}") == tree and git("rev-parse", "HEAD^") == head,
+            "Commit contents changed. Inspect before push.")
+    run("git", "config", "--local", f"branch.{branch}.flektorValidated", git("rev-parse", "HEAD"))
+    push()
+
+
+def push() -> None:
+    clean()
+    run("git", "fetch", "--prune", "origin")
+    branch, base, head = current()
+    require(base != head, "No contribution to publish.")
+    checked_tip(branch, head)
+    verify_history(base, head)
+    require(len(git("remote", "get-url", "--push", "--all", "origin").splitlines()) == 1,
+            "Expected one push destination for origin.")
+    require(git("remote", "get-url", "--push", "origin") == git("remote", "get-url", "origin"),
+            "Fetch and push destinations differ. Verify origin.")
+    require(current() == (branch, base, head), "Branch changed before push.")
+    run("git", "push", "--no-follow-tags", "--recurse-submodules=no", "-u", "origin",
+        f"refs/heads/{branch}:refs/heads/{branch}")
+    require(remote_tip(branch) == head, "Remote branch does not match the checked commit.")
+    print(f"Published {branch} at {head}")
+
+
+def main() -> None:
+    os.chdir(Path(__file__).resolve().parents[2])
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("start", help="create codex/<task> from origin/main").add_argument("task")
+    commands.add_parser("status", help="show current branch and changes")
+    commands.add_parser("validate", help="run a check.sh suite").add_argument("suite", nargs=argparse.REMAINDER)
+    publish = commands.add_parser("submit", help="validate, sign off, commit and push")
+    publish.add_argument("message")
+    publish.add_argument("suite", nargs=argparse.REMAINDER, metavar="[suite ...] -- file ...")
+    commands.add_parser("push", help="retry publication of a checked local commit")
+    commands.add_parser("pr", help="open a PR with a completed template").add_argument("body", type=Path)
+    commands.add_parser("monitor", help="watch the PR checks")
+    args = sys.argv[1:]
+    paths = []
+    if args[:1] == ["submit"] and "--" in args:
+        split = args.index("--")
+        args, paths = args[:split], args[split + 1:]
+    options = parser.parse_args(args)
+    if options.action == "start":
+        start(options.task)
+    elif options.action == "status":
+        run("git", "status", "--short", "--branch")
+    elif options.action == "validate":
+        validate(options.suite)
+    elif options.action == "submit":
+        require(bool(paths), "Separate the check suite and explicit file names with --.")
+        submit(options.message, options.suite, paths)
+    elif options.action == "push":
+        push()
+    else:
+        branch, base, head = current()
+        checked_tip(branch, head)
+        require(base != head and remote_tip(branch) == head, "Publish the current commit first.")
+        if options.action == "pr":
+            require(options.body.is_file() and bool(options.body.read_text(encoding="utf-8").strip()),
+                    "Supply a completed PR template.")
+            verify_history(base, head)
+            run("gh", "pr", "create", "--base", "main", "--head", branch,
+                "--title", git("log", "-1", "--format=%s"), "--body-file", str(options.body))
+        else:
+            run("gh", "pr", "checks", branch, "--watch", "--fail-fast")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(f"Contribution stopped. {error}")
