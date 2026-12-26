@@ -179,20 +179,24 @@ class SandboxKernelGateTests(unittest.TestCase):
 
         # Assert
         self.assertEqual((status, output), (0, "enforcement=true\n"))
-        self.assertNotIn("::warning", log)
+        self.assertNotIn("virtual machine", log)
         self.assertEqual(
             self.steps["Run ignored sandbox enforcement tests"]["if"],
             "steps.kernel.outputs.enforcement == 'true'",
         )
 
-    def test_old_kernel_skips_the_enforcement_tests_with_a_warning(self) -> None:
+    def test_old_kernel_runs_the_enforcement_tests_in_a_virtual_machine(self) -> None:
+        # Arrange
+        guest = self.steps["Run ignored sandbox enforcement tests in a virtual machine"]
+
         # Act
         status, output, log = self.run_probe("Landlock ABI: 8")
 
         # Assert
         self.assertEqual((status, output), (0, "enforcement=false\n"))
-        self.assertIn("::warning title=Linux sandbox::", log)
         self.assertIn("this kernel has 8", log)
+        self.assertEqual(guest["if"], "steps.kernel.outputs.enforcement == 'false'")
+        self.assertEqual(guest["uses"], "./.github/actions/landlock-vm")
 
     def test_unknown_kernel_support_fails_the_job(self) -> None:
         # Act
@@ -209,7 +213,9 @@ class SandboxKernelGateTests(unittest.TestCase):
         required = re.search(r"^const REQUIRED_LANDLOCK_ABI: i32 = (\d+);", source, re.MULTILINE)
 
         # Assert
+        guest = self.steps["Run ignored sandbox enforcement tests in a virtual machine"]
         self.assertEqual(self.probe["env"]["REQUIRED_LANDLOCK_ABI"], required.group(1))
+        self.assertEqual(guest["with"]["required-landlock-abi"], required.group(1))
 
 
 if __name__ == "__main__":
