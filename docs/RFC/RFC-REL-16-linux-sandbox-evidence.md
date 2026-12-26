@@ -20,7 +20,7 @@ runs the enforcement tests in a virtual machine, and the other tests on the runn
 
 ## Starting point
 
-- **First task** — Record the first hosted run of the virtual machine in the `Linux sandbox enforcement` job.
+- **First task** — None. Both architectures and the hosted virtual machine have a record below.
 - **Required inputs** — A clone of `main` that contains this file. No earlier session is necessary.
 - **Budget** — Zero additional charges. Use a free virtual machine program and a free Linux distribution.
 
@@ -31,7 +31,7 @@ runs the enforcement tests in a virtual machine, and the other tests on the runn
 3. Run the enforcement tests directly on the runner when its kernel has Landlock ABI 10. Done. No change is necessary
    when hosted runners get that kernel.
 4. Start a virtual machine with a recent kernel in the same job when the runner is older, so that each change gets x64
-   evidence. Done in [landlock-vm](../../.github/actions/landlock-vm/action.yml). The first hosted run is pending.
+   evidence. Done in [landlock-vm](../../.github/actions/landlock-vm/action.yml). The first hosted run passed, see the record below.
 
 The virtual machine uses the Fedora Cloud image that
 [image.env](../../.github/actions/landlock-vm/image.env) pins by digest, and it has no network access. Fedora moves old
@@ -207,4 +207,13 @@ The guest was Fedora Cloud 45, kernel `7.2.11-300.fc45.x86_64`, Landlock ABI 10,
 | Required ABI set to 11 | The script fails, as expected |
 | Image with a different digest | The script fails and removes the image, as expected |
 
-KVM on a hosted runner is not verified yet.
+### Hosted runner with KVM, 2026-12-26
+
+Commit `e70a1ece145cf127f998b358b176e6a2ef254a36`, `Linux sandbox enforcement` job on `ubuntu-24.04`, 4 minutes and
+59 seconds in total. The runner reported Landlock ABI 8, so the job started the virtual machine: Fedora Cloud 45, kernel
+`7.2.11-300.fc45.x86_64`, Landlock ABI 10.
+
+| Check | Result |
+| --- | --- |
+| Ignored sandbox enforcement tests | 11 passed, 0 failed |
+| Image cache | Saved for the next run |

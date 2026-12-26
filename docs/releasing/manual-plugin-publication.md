@@ -77,13 +77,13 @@ handoff files.
 df -h .
 python3.14 scripts/release/build_plugin_sidecars.py aarch64-apple-darwin
 
-# Linux x86_64 GNU, built in Docker from the M5 MacBook
+# Linux x86_64 GNU, built in Docker on a computer with an x64 processor
 scripts/release/build_plugin_sidecars_docker.sh x86_64-unknown-linux-gnu
 
 # Linux arm64 GNU, built natively in Docker from the M5 MacBook
 scripts/release/build_plugin_sidecars_docker.sh aarch64-unknown-linux-gnu
 
-# Linux x64 musl, built in Alpine Docker from the M5 MacBook
+# Linux x64 musl, built in Alpine Docker on a computer with an x64 processor
 scripts/release/build_plugin_sidecars_alpine.sh x86_64-unknown-linux-musl
 
 # Linux arm64 musl, built natively in Alpine Docker from the M5 MacBook
@@ -95,8 +95,8 @@ py -3.14 scripts/release/build_plugin_sidecars.py x86_64-pc-windows-msvc
 
 The Shell provider declares the four Linux targets. The build helper reads the matrix from
 `plugins/manager/publication-catalog.json`; it rejects an undeclared target. Its Linux invocation
-also runs provider tests. Stop if a test fails; the prior measurement report records a Docker
-process-limit failure in Shell tests, so verify this on the tagged source before continuing. Copy the
+also runs provider tests. Stop if a test fails. The x64 emulation of Docker Desktop on Apple Silicon has no
+Landlock, so the Shell tests always fail there. Copy the
 resulting staged files into one clean release checkout only after checking the transferred SHA-256
 values and confirming the source SHA matches the release tag.
 
