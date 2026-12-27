@@ -553,7 +553,7 @@ pub enum TelemetryContractError {
 #[cfg(test)]
 mod tests {
     use crate::domain::context::ExecutionRef;
-    use proptest::prelude::{prop_assert, proptest};
+    use proptest::prelude::{prop_assert, prop_assume, proptest};
 
     use crate::telemetry::contract::{
         DateTime, ExecutionContext, MetricLabels, QueueTiming, RuntimeTelemetryMetadata, SpanKind,
