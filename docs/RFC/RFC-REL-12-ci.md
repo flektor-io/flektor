@@ -35,16 +35,32 @@ it with the files.
 
 ### Current state
 
-- The public repository reports **zero workflow runs**. The validation workflows start on a pull request to
-  `main` or manually. A push to `dev` starts nothing.
-- For that reason, every check that a record in this repository defers to CI is pending. A pull request from
-  `dev` to `main` would start them.
+- Pull requests to `main` now run on standard hosted runners in the public repository. An earlier version of
+  this record reported no workflow run.
 - Standard hosted runners are free for a public repository. No workflow needs a larger runner. No billing
   setting was read or changed.
 - `./scripts/check.sh` runs the same suites locally and prints the duration of each step. The local release
   path in the manual runbook does not need Actions.
 
+### Owner decision, 2026-12-27
+
+The owner removed these items from the scope of this proposal. They were not implemented or demonstrated.
+
+| Removed item | State when removed |
+| --- | --- |
+| A complete local rehearsal of the release without Actions | Not run. It depends on [REL-03](RFC-REL-03-builders.md), which is blocked |
+| Blocking promotion when a mandatory check is missing on the local route | `release_state.py record validate` accepts any non-empty evidence text |
+| A simulation of an exhausted Actions quota | No test found for it |
+
+The owner's decision replaces the matching sentences of the acceptance section above.
+
+### Pending
+
+- A `VALIDATE` run of the [release workflow](../../.github/workflows/release.yml) on hosted runners. It has no
+  run, and there is no release tag.
+- Parity on `main`. The branch rules block deletion and non-fast-forward pushes, and require no status check.
+  The rules of the release environments were not read.
+
 ### Not covered
 
-- Job minutes, storage, and retries. There is no run to measure.
-- A complete local rehearsal of the release. It depends on [REL-03](RFC-REL-03-builders.md).
+- Job minutes, storage, and retries were not measured.
