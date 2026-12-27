@@ -16,6 +16,7 @@ from commit_history import GitCommit
 from contribution_policy import (
     ASSISTANT_LOGIN,
     branch_errors,
+    commit_errors,
     identity_errors,
     text_errors,
 )
@@ -92,14 +93,7 @@ def verify_history(base: str, head: str) -> None:
 
 
 def verify_attribution(base: str, head: str) -> None:
-    errors = []
-    for commit in DcoChecker(Path.cwd()).commits(base, head):
-        label = f"commit {commit.sha[:12]}"
-        errors += identity_errors(f"author of {label}", commit.author_name, commit.author_email)
-        errors += identity_errors(
-            f"committer of {label}", commit.committer_name, commit.committer_email)
-        errors += text_errors(f"message of {label}", commit.message)
-    require_none(errors)
+    require_none(commit_errors(DcoChecker(Path.cwd()).commits(base, head)))
 
 
 def verify_identity() -> None:
@@ -138,8 +132,9 @@ def candidate_tree(head: str, paths: list[str]) -> str:
 
 def submit(message: str, suite: list[str], paths: list[str]) -> None:
     branch, base, head = current()
-    require(not suite or suite[0] in {"stable", "all", "affected", "docs", "scripts"},
-            "Choose stable, all, affected, docs or scripts for submission.")
+    require(not suite or suite[0] in {"auto", "stable", "all", "affected", "docs", "scripts"},
+            "Choose auto, stable, all, affected, docs or scripts for submission.")
+    suite = suite or ["auto"]
     require(len(message.splitlines()) == 1 and message == message.strip(), "Use one subject line.")
     linter = CommitLinter(Path.cwd())
     errors = linter._commit_violations(GitCommit(head, 0, (), message))
@@ -205,6 +200,53 @@ def verify_account() -> None:
             "The active gh account differs from flektor.githubAccount. Run gh auth switch.")
 
 
+def draft_pull_request() -> None:
+    """Write an editable description from the whole branch and its evidence. Publish nothing."""
+    _, base, head = current()
+    require(base != head, "No contribution to describe.")
+    verify_history(base, head)
+    target = Path(git("rev-parse", "--git-path", "flektor-pr-draft.md")).resolve()
+    require(not target.exists(),
+            f"A draft exists at {target}. Publish it with pr <file>, or delete it to prepare another.")
+    target.write_text(draft_body(base, head), encoding="utf-8")
+    print(f"Draft written to {target}. Edit it, then run ./scripts/contribute.sh pr {target}")
+
+
+def draft_body(base: str, head: str) -> str:
+    changes = git("log", "--reverse", "--format=- %s", f"{base}..{head}")
+    paths = git("diff", "--name-only", "--no-renames", base, head).splitlines()
+    evidence = ["No receipt. List the commands you ran, their results and test counts."]
+    receipt_path = Path("target/evidence/auto.json")
+    if receipt_path.is_file():
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        parent = git("rev-list", "--parents", "-n", "1", head).split()[1:]
+        current_evidence = (
+            not receipt.get("stale")
+            and receipt["content_tree"] == git("rev-parse", f"{head}^{{tree}}")
+            and (receipt["head"] == head or parent == [receipt["head"]])
+        )
+        if current_evidence:
+            evidence = [
+                f"- `{item['command']}`: {item['outcome']}"
+                + (f", {item['tests']} tests" if item["runs_tests"] else "")
+                for item in receipt["commands"]
+            ]
+            evidence.append(f"- Checked tree: `{receipt['content_tree']}`")
+        else:
+            evidence = ["The last receipt is stale. Run ./scripts/contribute.sh check again."]
+    template = Path(".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
+    sections = {
+        "## Summary": [changes, "", "Changed paths:", ""] + [f"- `{path}`" for path in paths],
+        "## Validation": [f"Head: `{head}`", "", *evidence, "- CI for this SHA: pending"],
+    }
+    lines = []
+    for line in template.splitlines():
+        lines.append(line)
+        if line in sections:
+            lines += ["", *sections[line]]
+    return "\n".join(lines) + "\n"
+
+
 def open_pull_request(branch: str, base: str, head: str, body: Path) -> None:
     require(body.is_file() and bool(body.read_text(encoding="utf-8").strip()),
             "Supply a completed PR template.")
@@ -224,11 +266,14 @@ def main() -> None:
     commands.add_parser("start", help="create type/slug from origin/main").add_argument("branch")
     commands.add_parser("status", help="show current branch and changes")
     commands.add_parser("validate", help="run a check.sh suite").add_argument("suite", nargs=argparse.REMAINDER)
+    commands.add_parser("check", help="select and run the checks of this branch")
     publish = commands.add_parser("submit", help="validate, sign off, commit and push")
     publish.add_argument("message")
     publish.add_argument("suite", nargs=argparse.REMAINDER, metavar="[suite ...] -- file ...")
     commands.add_parser("push", help="retry publication of a checked local commit")
-    commands.add_parser("pr", help="open a PR with a completed template").add_argument("body", type=Path)
+    commands.add_parser(
+        "pr", help="prepare a draft, or open a PR with a completed one").add_argument(
+            "body", type=Path, nargs="?")
     commands.add_parser("monitor", help="watch the PR checks")
     args = sys.argv[1:]
     paths = []
@@ -242,6 +287,10 @@ def main() -> None:
         run("git", "status", "--short", "--branch")
     elif options.action == "validate":
         validate(options.suite)
+    elif options.action == "check":
+        validate(["auto"])
+    elif options.action == "pr" and options.body is None:
+        draft_pull_request()
     elif options.action == "submit":
         require(bool(paths), "Separate the check suite and explicit file names with --.")
         submit(options.message, options.suite, paths)

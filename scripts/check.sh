@@ -20,6 +20,7 @@ Suites:
   guards          Repository guards that need no compilation
   stable          Architecture, fmt, check, clippy, tests, docs, SDK, Wasm
   affected        Fast repository guards and check/clippy/test for selected packages
+  auto [options]  Select, run and record the checks of the current branch
   disk [options]   Read-only target inventory and disk budget status
   evidence        Print the current source-tree evidence identity as JSON
   plan [options]  Explain the advisory validation plan for changed paths
@@ -343,6 +344,8 @@ run_script_tests() {
       test_check_codeowners \
       test_check_dco \
       test_contribute \
+      test_contribution_policy \
+      test_auto_check \
       test_governance_docs \
       test_admin_catalog_generation \
       test_certify_plugin_release_key \
@@ -563,6 +566,12 @@ case $suite in
     ;;
   stable|"")
     run_stable
+    ;;
+  auto)
+    shift
+    # Each selected suite records its own timings, so this wrapper records none.
+    trap - EXIT
+    exec python3 "$internal/auto_check.py" "$@"
     ;;
   fast)
     shift

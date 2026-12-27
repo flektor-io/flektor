@@ -1,6 +1,6 @@
 # RFC DX-04 · Simplify contributions and protect human authorship
 
-**Stages 1A and 1B implemented, stages 2 to 4 proposed · P1 · Developer experience and repository policy**
+**Implemented · P1 · Developer experience and repository policy**
 
 [RFC index](README.md) · Baseline `f61b5da6` · [First contribution](RFC-OSS-08-contributing.md) ·
 [Validation loops](RFC-DX-01-validation-loops.md) · [Concurrent worktrees](RFC-DX-03-concurrent-worktrees.md)
@@ -10,8 +10,8 @@
 Adopt one contribution process for manual and assisted development. Let a contributor open a
 routine PR using Git and a short guide. Keep the person responsible for the work in control of
 attribution and publication. Approve stages 1A and 1B first. Each later stage has its own exit
-criteria. Stages 1A and 1B are approved and implemented. The commands and policies of stages 2 to 4
-remain proposals until their implementation lands.
+criteria. All stages are approved and implemented. Two repository settings remain owner decisions: a
+required policy check and squash merges by default.
 
 ## Problem and evidence
 
@@ -192,3 +192,29 @@ The owner approved both stages on 2026-12-27. They were built on `ccad6f1`.
 Remaining gaps: manual submissions are not checked until stage 2. The account check covers `pr`, not
 `git push`. Detection matches known assistant identities and footers, so review still owns consent
 and origin. To roll back, revert the change and follow the manual path with human review.
+
+### Stages 2 to 4
+
+The owner approved them on 2026-12-27.
+
+- Stage 2: [contribution-policy.yml](../../.github/workflows/contribution-policy.yml) runs the 1B
+  rules from the base branch on opening, updates, edits and reopening. It is advisory. The cutover
+  for branch names is 2026-12-28. `test_contribution_policy` replays a fork, edits, a legacy pull
+  request, the maintenance bot and spoofs of it.
+- Stage 3: [auto_check.py](../../scripts/internal/auto_check.py) backs `check.sh auto`. Fixtures
+  compare its selection with explicit suites for documentation, Rust, mixed, contract, dependency,
+  global and unknown changes, a missing base and stale receipts. The `Cargo change selection` job
+  prints the selection for the reviewed revision.
+- Stage 4: `contribute.sh check`, automatic selection in `submit` and a PR draft from `pr`. Squash
+  messages with one and two authors passed the DCO, commit and attribution rules in temporary
+  repositories. Failed checks, changed trees, diverged remotes and push retry stay covered by
+  `test_contribute`.
+
+Compared with the 1A path, a contributor who uses the helper no longer chooses suites or retypes
+commands and test counts into the description. The manual path and template are unchanged.
+
+No local requirement was relaxed: that waits for the coverage audit of IMP-01. Remaining gaps: CI
+prints the selection but does not gather test counts across jobs, so the check runs of the revision
+remain that evidence; the advisory check has no false-positive history yet; a fork can edit the
+workflow of its own pull request, which runs without secrets or write access. To roll back, remove
+the workflow or `auto` and name the suites explicitly.
