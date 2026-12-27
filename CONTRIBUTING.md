@@ -41,6 +41,12 @@ architecture decision or a change to execution, persistence or replay semantics.
 | TypeScript | `bun install` and `bun run test` in `sdk/typescript` | `bun run check` in `sdk/typescript` | SDK quality checks |
 | Scripts or repository policy | `./scripts/check.sh scripts` | The same | Full suite |
 
+`./scripts/check.sh auto` picks the checks for you. It compares your branch with `origin/main`
+(`--base` changes that), including staged, unstaged and untracked files, runs the union of what every
+changed path needs and writes the evidence: revision, tree digest, commands, outcomes and test
+counts. Global or unknown paths select the full suite. `--plan` only shows the selection, and
+`--show` tells whether the last receipt is stale.
+
 The full suite is `./scripts/check.sh`. A change also needs `./scripts/check.sh security-static` and
 the `api`, `contracts`, `dependencies`, `generated` or `msrv` suite that matches what it touches.
 These are obligations of the merge: run them locally, or let the CI run of the pull request supply

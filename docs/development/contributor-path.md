@@ -82,6 +82,8 @@ Run these from the repository root:
 ./scripts/check.sh docs
 ```
 
+`./scripts/check.sh auto` selects and runs the checks of the current branch and records them.
+
 `env` reports missing local tools. `fast` gives first feedback for one package library; it does not
 compile tests. Run that package's focused tests after `fast`. `affected` checks selected packages
 and reverse dependents. `plan` explains owners and validation tiers without executing checks. `docs`

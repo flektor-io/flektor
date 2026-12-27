@@ -81,6 +81,18 @@ The owner delegates sign-off for authorized work in [AGENTS.md](../AGENTS.md#aut
   known patterns in [contribution_policy.py](internal/contribution_policy.py); review still owns
   consent and origin. `monitor` watches the current PR checks. A successful run leaves the merge to the owner.
 
+### Automatic local checks
+
+`./scripts/check.sh auto [--base <ref>] [--plan | --show]` runs
+[auto_check.py](internal/auto_check.py). The selection is the union of the package closure of
+[ci_affected.py](internal/ci_affected.py) and the class commands of
+[change-classes.json](config/change-classes.json). Documentation alone runs the documentation
+checks. Contracts, public API, generated files, dependencies, toolchain and TypeScript add their
+suites. A missing base reports blocked. The receipt is `target/evidence/auto.json`; it goes stale
+when the files, the merge base or the revision change, except for the commit of exactly the checked
+files. A test command that ran no tests is reported as such. CI prints the same selection with every
+command pending in the `Cargo change selection` summary.
+
 ### Measure the development loop
 
 `python3 scripts/internal/measure_dev_loop.py --scenario D01 --scenario D02 --scratch <dedicated-dir> --output <session.md>` runs the selected DEV-00 scenarios in a disposable worktree with dedicated Cargo targets, captures logs under the scratch directory, and writes a Markdown session. Use a new scratch directory for the cold D01 run. The tool refuses a dirty measurement worktree or an active `cargo`/`rustc` process; `--allow-busy` records an explicit override. It never deletes an existing target, Cargo registry cache, worktree, or scratch directory. D16 is CI-only and is recorded as pending locally.
