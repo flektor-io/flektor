@@ -62,3 +62,27 @@ that repeated workflow starts do not perform new configuration work.
 No public field, schema, feature flag, default or generated SDK change. Check
 [feature 24](../features/24-versioning-compatibility-and-contracts.md) before crossing a crate
 boundary. Revert the construction change independently of the public examples and tests.
+
+## Implementation record
+
+The trace found one path that executed with the wrong values, and one duplicate conversion.
+
+| Path | Requested value | Installed value |
+| --- | --- | --- |
+| Embedded Host with Rust or TypeScript `HostOptions` | Copied into both the Host and the engine configuration | Normalized engine limits |
+| `FlektorRuntime::from_host` and `create` | `HostBuilder::limits` or `RuntimeConfig.host.limits` | Before: the default engine limits. After: the normalized declared limits |
+| Explicit engine configuration | `EngineRuntimeConfig.limits` | Normalized engine limits, which replace Host limits |
+| Engine server | `EngineServerOptions::with_limits` | Normalized once when serving starts |
+
+The second row was fixed first, in its own commit, as step 4 requires. A test that declares a trace
+capture budget of 1,234 bytes on the Host observed the default of 262,144 bytes before the fix. The
+embedded control Host now reads terminal retention from the engine configuration too.
+
+The refactor adds a crate-private `EngineRuntimeConfig::validated_limits`, which the public
+`validate` also uses. The three installers previously validated a discarded normalized clone and
+then normalized `limits` a second time. Each now installs the value that validation produced, so one
+installation makes one normalized clone instead of two. No wrapper type was needed. Workflow starts
+read the installed set and do no configuration work.
+
+A live reload through `Orchestrator::apply_runtime_config` validates `limits` but does not replace
+the installed set. This record does not change that behavior.
