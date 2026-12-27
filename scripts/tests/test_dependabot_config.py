@@ -67,7 +67,7 @@ class DependabotConfigTests(unittest.TestCase):
         ci_workflow = (ROOT / ".github/workflows/sdk-quality.yml").read_text(encoding="utf-8")
 
         # Act
-        safe_actor_gate = "github.actor == 'dependabot[bot]'" in workflow
+        safe_actor_gate = "github.event.pull_request.user.login == 'dependabot[bot]'" in workflow
         label_write_permission = "issues: write" in workflow and "pull-requests: write" in workflow
         existing_pr_checks_run = "pull_request:" in ci_workflow
 
