@@ -895,6 +895,7 @@ fn in_memory_hosts_skip_placement_admission() {
         mode: HostMode::InMemory,
         engine_identity: EngineIdentityOptions::default(),
         ports: RuntimePorts::default(),
+        limits_declared: false,
         metrics: None,
         registry: Arc::new(BuiltinRegistry::new()),
         jobs: None,

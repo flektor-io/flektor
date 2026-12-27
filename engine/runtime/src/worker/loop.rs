@@ -159,7 +159,7 @@ impl Options {
         &mut self,
         config: &EngineRuntimeConfig,
     ) -> Result<(), RuntimeConfigError> {
-        config.validate()?;
+        let limits = config.validated_limits()?;
         self.queue.set_capacity(config.queue.capacity);
         self.concurrency = config.worker.concurrency;
         self.max_in_flight_activations = config.worker.max_in_flight_activations;
@@ -183,11 +183,7 @@ impl Options {
             .clone()
             .normalize()
             .map_err(|error| RuntimeConfigError::Retention(error.to_string()))?;
-        self.ports.limits = config
-            .limits
-            .clone()
-            .normalize()
-            .map_err(|error| RuntimeConfigError::Limits(error.to_string()))?;
+        self.ports.limits = limits;
         self.ports.decision_trace_level = config.decision_trace.level;
         self.ports.decision_trace_limits = config.decision_trace.limits.clone();
         self.ports
