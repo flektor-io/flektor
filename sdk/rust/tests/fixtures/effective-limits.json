@@ -1,0 +1,56 @@
+{
+  "defaults": {
+    "transportBytes": 16777216,
+    "documentBytes": 4194304,
+    "viewBytes": 12582912,
+    "stateBytes": 4194304,
+    "stateValueBytes": 262144,
+    "variablesBytes": 1048576,
+    "eventBytes": 16777216,
+    "backlogWarnAfterMs": 300000,
+    "backlogPauseAdmissionAfterMs": 1800000
+  },
+  "clamped": {
+    "requested": {
+      "transportBytes": 1000,
+      "viewBytes": 5000,
+      "stateBytes": 5000,
+      "stateValueBytes": 5000
+    },
+    "effective": {
+      "transportBytes": 1000,
+      "viewBytes": 1000,
+      "stateBytes": 1000,
+      "stateValueBytes": 1000
+    }
+  },
+  "raised": {
+    "requested": {
+      "transportBytes": 5000,
+      "viewBytes": 5000,
+      "stateBytes": 5000,
+      "stateValueBytes": 5000
+    },
+    "effective": {
+      "transportBytes": 5000,
+      "viewBytes": 5000,
+      "stateBytes": 5000,
+      "stateValueBytes": 5000
+    }
+  },
+  "eventBelowView": {
+    "requested": {
+      "transportBytes": 1000,
+      "viewBytes": 900,
+      "eventBytes": 100
+    },
+    "error": "event_bytes must be at least view_bytes after clamping"
+  },
+  "equalThresholds": {
+    "requested": {
+      "backlogWarnAfterMs": 300000,
+      "backlogPauseAdmissionAfterMs": 300000
+    },
+    "error": "backlog admission thresholds are out of range"
+  }
+}
