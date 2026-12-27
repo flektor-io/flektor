@@ -1,6 +1,6 @@
 # RFC OSS-09 · Define community conduct and maintainer responsibilities
 
-**Partially implemented · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Implemented · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -59,3 +59,8 @@ The owner adopted [Contributor Covenant 2.1](../../CODE_OF_CONDUCT.md) and decla
 alternate contact. [CONTRIBUTING.md](../../CONTRIBUTING.md#conduct-and-maintainer-responsibilities) states the
 responsibilities and that Discussions stay off. A report about the maintainer still has no independent route
 inside the project, and the policy says so. **Pending:** a label for blocked items.
+
+### Closed, 2026-12-27
+
+The owner approved the label for blocked items, and `blocked` now exists. A report about the maintainer
+still has no independent route, as the adopted policy states.

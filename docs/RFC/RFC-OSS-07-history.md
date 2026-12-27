@@ -1,6 +1,6 @@
 # RFC OSS-07 · Reconcile historical DCO and commit message checks
 
-**Blocked · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -72,3 +72,15 @@ adds changes is finished, because `dev` still receives commits. The owner has no
 The local branch `integration/0.1.0` is unsigned and already out of date. When the work resumes: build it again
 from `dev`, correct new commit subjects, run the DCO and commit message checks, and let the owner sign off. New
 commits should use `type(scope): summary` with at most 72 characters.
+
+### Closed, 2026-12-27
+
+The history of `main` was consolidated in `9986c0e`, and `dev` no longer exists, so the integration branch
+is not needed. At `1fd489f`, for `9986c0e..1fd489f` (136 commits):
+
+| Check | Result |
+| --- | --- |
+| `check_dco.py` | Every commit has a matching sign-off |
+| `check_commit_messages.py` | Four subjects are longer than 72 characters: `dd6ca04`, `38c6284`, `ae6e0cc`, `904c87e` |
+
+The owner accepted these four subjects. History is not rewritten.

@@ -73,3 +73,12 @@ The owner authorized rules 1 to 3. Three active repository rulesets now apply:
 
 The API reports the deletion and force push rules on both branches. No push or tag was attempted against them.
 **Pending:** required checks after [OSS-07](RFC-OSS-07-history.md), and the environment rules of item 4.
+
+### Required checks, 2026-12-27
+
+The owner added `DCO sign-off` and `Conventional Commit messages` as required status checks to the ruleset
+"Protect integration branches", which now targets `main`. The public API reports the ruleset as active.
+The branch does not need to be up to date with `main`.
+
+**Pending:** the environment rules of item 4, which were not read, and the decision on whether `main` also
+requires a pull request.
