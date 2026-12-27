@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +25,17 @@ VERSION = re.compile(
     r"(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)"
     r"(?:[-.](?P<prerelease>[0-9A-Za-z.-]+))?$"
 )
+
+
+def _records(output: str, field_count: int) -> Iterator[list[str]]:
+    """Split `git log` output whose format joins fields with %x00 and ends in %x1e.
+
+    Truncated records are skipped. Callers own field validation and message trimming.
+    """
+    for record in output.split("\x1e"):
+        fields = record.lstrip("\r\n").split("\x00", maxsplit=field_count - 1)
+        if len(fields) == field_count and fields[0]:
+            yield fields
 
 
 @dataclass(frozen=True)
@@ -67,11 +79,7 @@ class CommitHistory:
             text=True,
         )
         commits = []
-        for record in result.stdout.split("\x1e"):
-            fields = record.strip("\r\n").split("\x00", maxsplit=3)
-            if len(fields) != 4 or not fields[0]:
-                continue
-            sha, timestamp, parents, message = fields
+        for sha, timestamp, parents, message in _records(result.stdout, 4):
             commits.append(
                 GitCommit(
                     sha=sha,
