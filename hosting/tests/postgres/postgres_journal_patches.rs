@@ -15,6 +15,7 @@ use testcontainers_modules::testcontainers::ContainerAsync;
 
 use crate::postgres_json_documents::{context, execution, start, tree, view};
 use crate::postgres_terminal_wakeups::{connect, start_database};
+use crate::service_lane::record_completion;
 
 /// An execution with one stored event for each of `views`.
 struct Journal {
@@ -272,6 +273,7 @@ async fn commits_during_a_compaction_keep_the_journal_readable() {
     let Some(mut journal) = Journal::new("concurrent", 10).await else {
         return;
     };
+    let mut verified = 0;
 
     for step in 10..40 {
         // Act
@@ -281,7 +283,10 @@ async fn commits_during_a_compaction_keep_the_journal_readable() {
 
         // Assert
         journal.assert_holds_views_from(step).await;
+        verified += 1;
     }
+    assert_eq!(verified, 30, "interleavings that reached the retained view");
+    record_completion("compaction-race", &journal.storage).await;
 }
 
 #[tokio::test]

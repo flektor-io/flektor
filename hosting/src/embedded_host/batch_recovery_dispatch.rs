@@ -89,6 +89,10 @@ impl BatchDispatcher {
                         continue;
                     }
                 };
+                // Shutdown can start while authority is slow; admit nothing after it.
+                if cancellation.is_cancelled() {
+                    return;
+                }
                 let config = match host.runtime_config.try_config() {
                     Ok(config) => config,
                     Err(_) => {

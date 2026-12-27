@@ -109,6 +109,14 @@ class CheckSuiteTests(unittest.TestCase):
 
         self.assertFalse([command for command in commands if "--all-features" in command])
 
+    def test_affected_suite_runs_tests_serially_like_the_stable_suite(self) -> None:
+        commands = self.affected_cargo_commands("flektor-host")
+
+        tests = [command for command in commands if command.startswith("test ")]
+        self.assertEqual(len(tests), 2)
+        for command in tests:
+            self.assertTrue(command.endswith("-- --test-threads=1"), command)
+
     def test_worker_suite_runs_rust_and_typescript_protocol_tests(self) -> None:
         source = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
 

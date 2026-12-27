@@ -275,6 +275,7 @@ run_script_tests() {
       test_artifact_sizes \
       test_wasm_size_report \
       test_check_coverage_threshold \
+      test_check_postgres_service_evidence \
       test_check_configuration_inventory \
       test_check_control_authorization \
       test_check_source_concentration \
@@ -472,11 +473,13 @@ run_affected_package_checks() {
   if [ "$check_benchmarks" -eq 1 ]; then
     run_benchmark_checks
   fi
+  # Like the stable suite, run tests serially: parallel service containers miss their deadlines.
+  test_threads=${FLEKTOR_TEST_THREADS:-1}
   run_step "affected Cargo tests (product features)" \
-    cargo test $package_args --all-targets --locked
+    cargo test $package_args --all-targets --locked -- --test-threads="$test_threads"
   if [ -n "$all_features_args" ]; then
     run_step "affected Cargo tests (all features)" \
-      cargo test $all_features_args --all-targets --all-features --locked
+      cargo test $all_features_args --all-targets --all-features --locked -- --test-threads="$test_threads"
   fi
 
   if [ "$check_embedded_sdk" -eq 1 ]; then

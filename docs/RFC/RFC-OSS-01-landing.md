@@ -1,6 +1,6 @@
 # RFC OSS-01 · Show the product README on GitHub
 
-**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -41,5 +41,15 @@ the pre-release state, and one table that leads with Bun, then Node.js and Rust.
 target inventory, and the preparation for restricted networks. `./scripts/check.sh docs` checks its
 relative links; they resolve on this branch.
 
-**Pending.** The default branch changes only when `dev` is integrated into `main`
-([OSS-06](RFC-OSS-06-branches.md)). Repeat the first request after that.
+`dev` is now integrated into `main`. On 2026-12-27, at `main` commit `34b0720`, both requests were repeated
+without a token:
+
+| Request without a token | Result |
+| --- | --- |
+| README endpoint, default branch `main` | `README.md`, blob `becaf1f`, the product page |
+| Repository front page, signed out | Renders `README.md` |
+
+`.github/README.md` no longer exists. From the README, one link reaches installation
+([Get started](../../README.md#get-started)), the
+[supported targets](../../sdk/metadata/inventory/native-host-support.json) and
+[security reporting](../../SECURITY.md).

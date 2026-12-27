@@ -1,5 +1,11 @@
 # Flektor RFC index
 
+## Contributor workflow
+
+[DX-04 · Simplify contributions and protect human authorship](RFC-DX-04-contribution-workflow.md)
+proposes a shorter path for contributors and common attribution rules for human and assisted work.
+Both can start independently of the improvement roadmap.
+
 ## Workflow performance roadmap
 
 Eight proposed experiments target large latency or resource improvements. Rank indicates

@@ -6,14 +6,17 @@ semantic change pauses delivery until an operator re-pins or migrates the execut
 
 ## Before deploying an engine
 
-1. Check the Host and worker contract digests with `flektorctl worker list` and the Host status
-   command. A worker may connect when its digest equals the Host digest or appears in the Host
-   contract bundle's `compatibleWith` list. Flektor 0.1.0 is the first release and has an empty list.
+1. [Identify eligible peers](worker-rollout.md#identify-eligible-peers) from the contract digest of
+   the target Host and of each worker. The `compatibleWith` list of the Host contract bundle can be
+   empty, and it does not apply to the worker activation stream. See the draft exception in
+   [feature 24](../features/24-versioning-compatibility-and-contracts.md).
 2. Review the engine change for operator schema, package, required port, and required asset changes.
    Presentation-only descriptor changes do not change execution identity.
-3. Deploy the new Host while the previous Host and worker cohort remain available. Attach workers
-   only when their digest is the Host's own or a listed compatible digest. Drain and retire the old
-   cohort after the new cohort is serving work.
+3. Deploy the new Host while the previous Host and worker cohort remain available. Attach to the
+   new Host only workers that are eligible for it. Drain and retire the old cohort after the new
+   cohort is serving work.
+4. Before the new Host writes to the shared database, know [which build can reopen those
+   writes](worker-rollout.md#roll-back).
 
 Contract digest compatibility covers worker negotiation only. It does not migrate persisted
 execution records. The record version rules are listed in
