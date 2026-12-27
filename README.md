@@ -51,7 +51,9 @@ run the TypeScript application, and try recovery with PostgreSQL.
 
 The application registers a workflow and supplies its operations. Flektor's Core decides which
 nodes are ready, the Runtime runs them and records progress, and the Host supplies storage and
-access to operations. The [architecture walkthrough](docs/guides/architecture-in-ten-minutes.md)
+access to operations. The workflow logic is deterministic: Core never touches the network or a disk, so
+the same history always leads to the same decision. Plugins add operations that several Hosts can
+install as signed packages. The [architecture walkthrough](docs/guides/architecture-in-ten-minutes.md)
 follows one order through these layers.
 
 | Mode | Use it for | After a restart |
@@ -62,6 +64,9 @@ follows one order through these layers.
 External calls can run again if a process stops before saving their result. Use Flektor's
 [effect key](docs/features/09-deterministic-replay-and-durable-execution.md#idempotency-and-side-effects)
 as the provider's idempotency key when the provider supports it.
+
+For networks without internet access,
+[prepare the required components](docs/reference/cli.md#flektorctl-components-prepare) in advance.
 
 ## Learn and contribute
 
