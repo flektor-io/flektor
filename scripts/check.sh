@@ -406,6 +406,8 @@ run_affected_package_checks() {
   }
 
   run_step "disk guard" python3 "$internal/disk_inventory.py" --guard
+  # The fuzz visibility and documentation snippet checks run Cargo offline.
+  run_step "locked Cargo dependencies" cargo fetch --locked
   run_step "architecture boundaries" python3 "$internal/check_architecture.py"
   run_step "embedded Control authorization inventory" python3 "$internal/check_control_authorization.py"
   run_step "observability emission contract" python3 "$internal/check_observability.py"
