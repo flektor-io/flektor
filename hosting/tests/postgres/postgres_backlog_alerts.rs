@@ -303,9 +303,12 @@ impl RunningHost {
 
     async fn start_is_admitted(&self) -> bool {
         let id = format!("backlog-{}", self.starts.fetch_add(1, Ordering::Relaxed));
-        let scope =
-            ProductScope::new(SharedHost::SCOPE[0], SharedHost::SCOPE[1], SharedHost::SCOPE[2])
-                .expect("scope");
+        let scope = ProductScope::new(
+            SharedHost::SCOPE[0],
+            SharedHost::SCOPE[1],
+            SharedHost::SCOPE[2],
+        )
+        .expect("scope");
         let result = self
             .control
             .start_execution(
@@ -405,8 +408,18 @@ fn a_postgres_only_host_exports_no_backlog_signal_and_keeps_admitting() {
         TimeSleep(TWO_SWEEPS).await;
 
         // Assert: the signals are absent, which is different from a healthy zero.
-        for name in [OUTBOX_AGE, OUTBOX_PENDING, DELAYED_AGE, PRESSURE, WARN_THRESHOLD] {
-            assert_eq!(series.get(name), None, "{name} has no source without an observer");
+        for name in [
+            OUTBOX_AGE,
+            OUTBOX_PENDING,
+            DELAYED_AGE,
+            PRESSURE,
+            WARN_THRESHOLD,
+        ] {
+            assert_eq!(
+                series.get(name),
+                None,
+                "{name} has no source without an observer"
+            );
         }
         assert!(host.reasons().await.is_empty());
         assert!(host.start_is_admitted().await);
@@ -478,7 +491,9 @@ fn an_injected_observer_warns_pauses_and_recovers_on_a_held_release_obligation()
         assert!(host.reasons().await.is_empty());
         assert!(host.start_is_admitted().await);
         assert_eq!(
-            series.get("flektor_runtime_event_outbox_pending").unwrap_or_default(),
+            series
+                .get("flektor_runtime_event_outbox_pending")
+                .unwrap_or_default(),
             0.0
         );
 
