@@ -1,3 +1,4 @@
+use std::future::pending;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -5,9 +6,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use tokio::sync::Notify;
-use tokio::task::JoinHandle;
-use tokio::time::Instant;
+use tokio::task::{AbortHandle, JoinHandle, yield_now};
 use tokio::time::timeout as TimeTimeout;
+use tokio::time::{Instant, advance};
 use tokio_util::sync::CancellationToken;
 
 use super::batch_recovery::BatchExecutionAuthority;
@@ -47,6 +48,17 @@ impl Gate {
     }
 }
 
+/// How a fake store answers the poll of its dispatcher.
+#[derive(Clone, Copy, Default)]
+enum Dependency {
+    /// Offers work.
+    #[default]
+    Ready,
+    Empty,
+    Unavailable,
+    Panics,
+}
+
 struct GatedAuthorization(Arc<Gate>);
 
 #[async_trait]
@@ -72,6 +84,8 @@ struct RecordingLedger {
     claims: AtomicUsize,
     marks: AtomicUsize,
     releases: AtomicUsize,
+    lists: AtomicUsize,
+    listing: Dependency,
 }
 
 fn scope() -> ProductScope {
@@ -132,6 +146,13 @@ impl BatchLedgerPort for RecordingLedger {
         _after: Option<BatchCursor>,
         _limit: usize,
     ) -> Result<Vec<BatchCandidate>, BatchStoreError> {
+        self.lists.fetch_add(1, Ordering::SeqCst);
+        match self.listing {
+            Dependency::Unavailable => return Err(BatchStoreError::Unavailable),
+            Dependency::Panics => panic!("ledger panic"),
+            Dependency::Empty => return Ok(Vec::new()),
+            Dependency::Ready => {}
+        }
         Ok(vec![BatchCandidate {
             scope: scope(),
             batch_id: "batch".into(),
@@ -473,6 +494,8 @@ struct GatedSchedule {
     claimed: AtomicUsize,
     started: AtomicUsize,
     released: AtomicUsize,
+    claiming: Dependency,
+    claim_gate: Option<Gate>,
 }
 
 #[async_trait]
@@ -496,8 +519,22 @@ impl DurableScheduleDispatchPort for GatedSchedule {
         _lease_for: Duration,
         _limit: usize,
     ) -> Result<Vec<ScheduleDispatchLease>, CoreError> {
-        if self.claimed.fetch_add(1, Ordering::SeqCst) > 0 {
+        let earlier = self.claimed.fetch_add(1, Ordering::SeqCst);
+        match self.claiming {
+            Dependency::Unavailable => {
+                return Err(CoreError::Store {
+                    reason: "schedule store is unavailable".into(),
+                });
+            }
+            Dependency::Panics => panic!("schedule store panic"),
+            Dependency::Empty => return Ok(Vec::new()),
+            Dependency::Ready => {}
+        }
+        if earlier > 0 {
             return Ok(Vec::new());
+        }
+        if let Some(gate) = &self.claim_gate {
+            gate.pass().await;
         }
         Ok(vec![ScheduleDispatchLease {
             schedule: ScheduleRecord {
@@ -591,6 +628,12 @@ impl DurableScheduleDispatchPort for GatedSchedule {
     }
 }
 
+impl GatedSchedule {
+    fn claim_gate(&self) -> &Gate {
+        self.claim_gate.as_ref().expect("the claim is gated")
+    }
+}
+
 async fn register_scheduled_workflow(host: &EmbeddedControlHost) {
     let document = WorkflowSource::Json(
         serde_json::json!({
@@ -644,4 +687,308 @@ async fn delayed_schedule_read_starts_no_execution_after_cancellation() {
 
     assert_eq!(port.started.load(Ordering::SeqCst), 0);
     assert_eq!(port.released.load(Ordering::SeqCst), 1);
+}
+
+/// Longer than both dispatcher poll intervals, so a surviving task would poll again.
+const SEVERAL_POLLS: Duration = Duration::from_secs(30);
+
+#[derive(Clone, Copy, Debug)]
+enum Dispatcher {
+    Schedule,
+    Recovery,
+}
+
+const DISPATCHERS: [Dispatcher; 2] = [Dispatcher::Schedule, Dispatcher::Recovery];
+
+/// A host running one real dispatcher over a fake store, with the other one not configured.
+struct Running {
+    host: Arc<EmbeddedControlHost>,
+    task: AbortHandle,
+    ledger: Arc<RecordingLedger>,
+    schedule: Arc<GatedSchedule>,
+}
+
+impl Running {
+    async fn start(dispatcher: Dispatcher, dependency: Dependency) -> Self {
+        let ledger = Arc::new(RecordingLedger {
+            listing: dependency,
+            ..RecordingLedger::default()
+        });
+        let schedule = Arc::new(GatedSchedule {
+            claiming: dependency,
+            ..GatedSchedule::default()
+        });
+        let host = match dispatcher {
+            Dispatcher::Schedule => {
+                let host = idle_host();
+                start_schedule_dispatcher(&host, &schedule).await;
+                host
+            }
+            Dispatcher::Recovery => host_with(None, Arc::clone(&ledger)),
+        };
+        let slot = match dispatcher {
+            Dispatcher::Schedule => &host.schedule_dispatch_task,
+            Dispatcher::Recovery => &host.batch_recovery_dispatch_task,
+        };
+        let task = match &*slot.lock().await {
+            DispatcherSlot::Running(task) => task.abort_handle(),
+            state => panic!("{dispatcher:?} is not running: {state:?}"),
+        };
+        Self {
+            host,
+            task,
+            ledger,
+            schedule,
+        }
+    }
+
+    fn polls(&self) -> usize {
+        self.ledger.lists.load(Ordering::SeqCst) + self.schedule.claimed.load(Ordering::SeqCst)
+    }
+
+    async fn first_poll(&self) {
+        while self.polls() == 0 {
+            yield_now().await;
+        }
+    }
+
+    async fn assert_quiet(&self) {
+        let polls = self.polls();
+        advance(SEVERAL_POLLS).await;
+        yield_now().await;
+        assert_eq!(self.polls(), polls, "no new work after quiesce");
+    }
+}
+
+async fn start_schedule_dispatcher(host: &Arc<EmbeddedControlHost>, port: &Arc<GatedSchedule>) {
+    let task = ScheduleDispatcher::spawn(
+        Arc::clone(port) as Arc<dyn DurableScheduleDispatchPort>,
+        Arc::downgrade(host),
+        host.background_cancel.clone(),
+    )
+    .expect("spawn dispatcher");
+    *host.schedule_dispatch_task.lock().await = DispatcherSlot::Running(task);
+}
+
+#[tokio::test]
+async fn a_slot_reports_each_task_outcome_on_every_join() {
+    let mut absent = DispatcherSlot::Idle;
+    assert!(!absent.join().await);
+    assert!(matches!(absent, DispatcherSlot::Idle));
+
+    let mut finished = DispatcherSlot::Running(tokio::spawn(async {}));
+    assert!(!finished.join().await);
+    assert!(!finished.join().await);
+    assert!(matches!(finished, DispatcherSlot::Idle));
+
+    let aborted_task = tokio::spawn(pending::<()>());
+    aborted_task.abort();
+    for task in [tokio::spawn(async { panic!("task panic") }), aborted_task] {
+        let mut failed = DispatcherSlot::Running(task);
+        assert!(failed.join().await);
+        assert!(failed.join().await);
+        assert!(matches!(failed, DispatcherSlot::Failed));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn dropping_a_join_keeps_the_task_in_its_slot() {
+    let gate = Arc::new(Gate::default());
+    let release = Arc::clone(&gate);
+    let mut slot = DispatcherSlot::Running(tokio::spawn(async move { release.pass().await }));
+
+    TimeTimeout(DEADLINE, slot.join())
+        .await
+        .expect_err("the task is still running");
+    assert!(matches!(slot, DispatcherSlot::Running(_)));
+
+    gate.release.notify_one();
+    assert!(!slot.join().await);
+    assert!(matches!(slot, DispatcherSlot::Idle));
+}
+
+#[tokio::test(start_paused = true)]
+async fn each_dispatcher_exits_on_stop_and_stays_stopped() {
+    for dispatcher in DISPATCHERS {
+        for dependency in [Dependency::Empty, Dependency::Unavailable] {
+            let running = Running::start(dispatcher, dependency).await;
+            running.first_poll().await;
+
+            shutdown(&running.host, DEADLINE).await.expect("first stop");
+            assert!(running.task.is_finished(), "{dispatcher:?}");
+            shutdown(&running.host, DEADLINE)
+                .await
+                .expect("second stop");
+            running.assert_quiet().await;
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_panic_in_either_dispatcher_stays_reported() {
+    for dispatcher in DISPATCHERS {
+        let running = Running::start(dispatcher, Dependency::Panics).await;
+        running.first_poll().await;
+
+        for _ in 0..2 {
+            let error = shutdown(&running.host, DEADLINE)
+                .await
+                .expect_err("join failed");
+            assert!(
+                error.contains("failed while joining"),
+                "{dispatcher:?}: {error}"
+            );
+        }
+        running.assert_quiet().await;
+    }
+}
+
+/// Both dispatchers blocked inside their store or authority, on one Host.
+struct BothBlocked {
+    host: Arc<EmbeddedControlHost>,
+    authority: Arc<Gate>,
+    schedule: Arc<GatedSchedule>,
+    ledger: Arc<RecordingLedger>,
+}
+
+impl BothBlocked {
+    async fn start() -> Self {
+        let authority = Arc::new(Gate::default());
+        let ledger = Arc::new(RecordingLedger::default());
+        let schedule = Arc::new(GatedSchedule {
+            claim_gate: Some(Gate::default()),
+            ..GatedSchedule::default()
+        });
+        let host = host_with(Some(Arc::clone(&authority)), Arc::clone(&ledger));
+        authority.entered.notified().await;
+        start_schedule_dispatcher(&host, &schedule).await;
+        schedule.claim_gate().entered.notified().await;
+        Self {
+            host,
+            authority,
+            schedule,
+            ledger,
+        }
+    }
+
+    fn assert_no_new_work(&self) {
+        assert_eq!(self.schedule.started.load(Ordering::SeqCst), 0);
+        assert_eq!(self.schedule.released.load(Ordering::SeqCst), 1);
+        assert_eq!(self.ledger.loads.load(Ordering::SeqCst), 0);
+        assert_eq!(self.ledger.claims.load(Ordering::SeqCst), 0);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn both_dispatchers_share_one_deadline_and_are_joined_independently() {
+    let blocked = BothBlocked::start().await;
+
+    let started_at = Instant::now();
+    let error = shutdown(&blocked.host, DEADLINE)
+        .await
+        .expect_err("both are slow");
+    assert!(error.contains("timed out"), "{error}");
+    // A serialized join, or a fresh timeout per task, would take twice the deadline or more.
+    assert!(started_at.elapsed() < DEADLINE * 2);
+
+    blocked.authority.release.notify_one();
+    let error = shutdown(&blocked.host, DEADLINE)
+        .await
+        .expect_err("the schedule dispatcher is still running");
+    assert!(error.contains("timed out"), "{error}");
+    assert!(matches!(
+        *blocked.host.batch_recovery_dispatch_task.lock().await,
+        DispatcherSlot::Idle
+    ));
+
+    blocked.schedule.claim_gate().release.notify_one();
+    shutdown(&blocked.host, DEADLINE)
+        .await
+        .expect("both exited");
+    blocked.assert_no_new_work();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_caller_that_abandons_the_stop_leaves_both_dispatchers_owned() {
+    let blocked = BothBlocked::start().await;
+
+    TimeTimeout(DEADLINE, blocked.host.shutdown(GUARD))
+        .await
+        .expect_err("the caller gives up before the Host deadline");
+    for slot in [
+        &blocked.host.schedule_dispatch_task,
+        &blocked.host.batch_recovery_dispatch_task,
+    ] {
+        assert!(matches!(*slot.lock().await, DispatcherSlot::Running(_)));
+    }
+
+    blocked.authority.release.notify_one();
+    blocked.schedule.claim_gate().release.notify_one();
+    shutdown(&blocked.host, DEADLINE)
+        .await
+        .expect("both exited");
+    blocked.assert_no_new_work();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_second_stop_is_bounded_by_its_own_deadline_while_the_first_joins() {
+    let blocked = BothBlocked::start().await;
+    let host = Arc::clone(&blocked.host);
+    let first = tokio::spawn(async move { host.shutdown(GUARD).await });
+    yield_now().await;
+
+    let error = shutdown(&blocked.host, DEADLINE)
+        .await
+        .expect_err("the first caller is still joining");
+    assert!(error.contains("timed out"), "{error}");
+    assert!(!first.is_finished());
+
+    blocked.authority.release.notify_one();
+    blocked.schedule.claim_gate().release.notify_one();
+    first.await.expect("first caller").expect("both exited");
+    blocked.assert_no_new_work();
+}
+
+#[tokio::test(start_paused = true)]
+async fn concurrent_drain_and_shutdown_leave_the_dispatchers_owned() {
+    let blocked = BothBlocked::start().await;
+
+    let (stopped, drained) = tokio::join!(
+        shutdown(&blocked.host, DEADLINE),
+        TimeTimeout(GUARD, blocked.host.drain(DEADLINE, "test")),
+    );
+    let stopped = stopped.expect_err("both are slow");
+    assert!(stopped.contains("timed out"), "{stopped}");
+    // This runtime was never started, so it rejects the drain after the background join expired.
+    let drained = drained
+        .expect("drain returns within its deadline")
+        .expect_err("an unstarted runtime cannot drain");
+    assert!(drained.contains("drain failed"), "{drained}");
+    for slot in [
+        &blocked.host.schedule_dispatch_task,
+        &blocked.host.batch_recovery_dispatch_task,
+    ] {
+        assert!(matches!(*slot.lock().await, DispatcherSlot::Running(_)));
+    }
+
+    blocked.authority.release.notify_one();
+    blocked.schedule.claim_gate().release.notify_one();
+    shutdown(&blocked.host, DEADLINE)
+        .await
+        .expect("both exited");
+    blocked.assert_no_new_work();
+}
+
+#[tokio::test(start_paused = true)]
+async fn dropping_the_host_cancels_its_dispatchers() {
+    for dispatcher in DISPATCHERS {
+        let running = Running::start(dispatcher, Dependency::Empty).await;
+        running.first_poll().await;
+        let task = running.task.clone();
+
+        drop(running);
+        while !task.is_finished() {
+            yield_now().await;
+        }
+    }
 }

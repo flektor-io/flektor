@@ -1,6 +1,6 @@
 # RFC REF-02 · Make dispatcher ownership explicit through Host shutdown
 
-**Proposed · P1 · M · Embedded Host**
+**Closed without extraction · P1 · M · Embedded Host**
 
 [Refactoring roadmap](README.md#refactoring-roadmap) · Source review `f61b5da`
 
@@ -61,3 +61,66 @@ Keep shutdown and drain signatures stable. Any change in caller-visible timeout 
 belongs to the behavior decision in IMP-09. Roll back the private extraction while keeping its
 tests and the proven lifecycle fixes. Do not reverse lease recovery from
 [DEPLOY-05](RFC-DEPLOY-05-recovery-upgrades.md).
+
+## Closing record
+
+### Decision
+
+[IMP-09](RFC-IMP-09-shutdown-ownership.md) already gives both dispatchers a single clear owner, so
+this proposal closes without the extraction. Each handle lives in its own `DispatcherSlot`, and
+both slots share one `install` and one `join`. The slot lock is asynchronous and cannot be
+poisoned, so a lock failure no longer reads as an unconfigured task. `background_cancel` stays the
+only cancellation authority. The production code is unchanged.
+
+The problem section above describes `f61b5da`. IMP-09 changed that behavior.
+
+### Lifecycle
+
+| Transition | Who signals | Who owns the handles | Who reports a failed join |
+| --- | --- | --- | --- |
+| Startup, schedule dispatcher and then batch recovery | None | Each slot, `Running` | None |
+| `shutdown` or `drain` (quiesce) | The caller, through `shutting_down` and `background_cancel` | The slots | The same call |
+| Deadline expires, or the caller drops the future | Already signaled | The slot, still `Running` | A later call |
+| Task exits | None | Slot becomes `Idle`, or `Failed` after a panic | Every call reports `Failed` |
+| Concurrent or repeated call | Cancels again, with no effect | One caller joins a slot at a time | Each caller that observes the slot |
+| Host drop | `Drop` cancels `background_cancel` | Handles are dropped and tasks exit on their own | None |
+
+A startup failure after only the schedule dispatcher started returns an error from the constructor.
+The Host is then dropped, which cancels that task. A new Host has free slots, and both spawns need
+the same Tokio runtime, so this path has no test.
+
+With a 50 ms deadline and a gated authority, IMP-09 changed this sequence:
+
+| Step | Before IMP-09 | Current |
+| --- | --- | --- |
+| First `shutdown` | Times out | Times out |
+| Second `shutdown` | Succeeds while the task still runs | Times out, and the task stays owned |
+| Authority released | The dispatcher continues | The task exits with no batch load or claim |
+| Next `shutdown` | Not applicable | Succeeds |
+
+### Evidence
+
+- Base commit: `3f259e4`. Environment: Linux x86_64, Rust 1.100.1, in-memory runtime, fake stores,
+  and paused Tokio time.
+- Command: `cargo test -p flektor-host --features protocol --lib shutdown_tests`. 18 tests passed,
+  9 of them added with this record, in six consecutive runs.
+- Each dispatcher runs alone, with the other one not configured, through normal exit, an
+  unavailable store, panic, a repeated stop, and Host drop.
+- Both run together through delayed authority or a delayed store, one shared deadline, a caller
+  that gives up, a second caller while the first joins, and concurrent `drain` and `shutdown`.
+- With both blocked, the caller returns in less than twice the deadline, and no new schedule start
+  or batch claim follows.
+- Terminal monitor failure and lock contention keep the tests that IMP-09 added.
+
+### Remaining gaps
+
+- `drain` waits for the runtime before it reports the background join. After an expired join, the
+  runtime drain has no time left and its error is returned instead of the background timeout. The
+  test observes this on an unstarted runtime only. The classification belongs to IMP-09.
+- A dispatcher blocked in a store or authority call exits only when that call returns. A later stop
+  observes it. Nothing aborts it.
+- No durable store or cluster was exercised.
+
+### Rollback
+
+Nothing to roll back. The added tests characterize the behavior that IMP-09 introduced.
