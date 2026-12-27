@@ -286,6 +286,11 @@ production Rust files at or above the review threshold and fails when one grows 
 crosses that threshold without a reasoned entry. Inline unit-test lines count toward the physical
 file size; standalone test files are excluded.
 
+Growth or an ownership change triggers the review of an entry, never the calendar. Write each reason
+as why the file stays together, and what would justify a split, without review dates. When a file
+grows, review the split, then update its line count and, if it no longer holds, its reason. Update
+the reason in the change that moves the file's ownership; the checker cannot detect that case.
+
 The [tooling entry-point inventory](../docs/development/tooling-inventory.md) is generated from
 `scripts/internal/` source headers and the reviewed dispositions in
 `scripts/config/tooling-inventory.json`. Update it with
