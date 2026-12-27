@@ -1,6 +1,6 @@
 # RFC OSS-02 · Describe Flektor accurately in GitHub search
 
-**Blocked · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -51,3 +51,8 @@ both. The public links in the README, the policies, and both manifests answer wi
 
 **Blocker.** Only the owner can change the repository settings. The default branch also still shows the
 internal notes ([OSS-01](RFC-OSS-01-landing.md)), so apply them after the integration.
+
+### Applied, 2026-12-27
+
+The owner approved and applied the proposed description and the six topics. The public API reports both.
+The homepage stays empty until a documentation site answers without a login.
