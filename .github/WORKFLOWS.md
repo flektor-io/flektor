@@ -32,6 +32,7 @@ for this public repository.
 | `compatibility-gates.yml` | workflow_dispatch | Manual | Maintainer | On demand, for upgrade rehearsals | Up to 45 min | [Runs](https://github.com/flektor-io/flektor/actions/workflows/compatibility-gates.yml) |
 | `connector-promotion.yml` | workflow_dispatch | Manual | Maintainer | On demand, before promoting a connector | Up to 45 min plus preparation | [Runs](https://github.com/flektor-io/flektor/actions/workflows/connector-promotion.yml) |
 | `contracts.yml` | pull_request, workflow_dispatch | Contract, engine, SDK and tooling paths | Maintainer | Each matching change | About 120 min | [Runs](https://github.com/flektor-io/flektor/actions/workflows/contracts.yml) |
+| `contribution-policy.yml` | pull_request | Every pull request; advisory | Maintainer | Each matching change | Up to 10 min | [Runs](https://github.com/flektor-io/flektor/actions/workflows/contribution-policy.yml) |
 | `dco.yml` | pull_request | Every pull request | Maintainer | Each matching change | About 1 min | [Runs](https://github.com/flektor-io/flektor/actions/workflows/dco.yml) |
 | `dependabot-priority-label.yml` | pull_request | Dependabot pull requests | Security maintainer | Each matching change | About 1 min | [Runs](https://github.com/flektor-io/flektor/actions/workflows/dependabot-priority-label.yml) |
 | `dependency-duplicates.yml` | workflow_dispatch | Manual | Maintainer | On demand, once a quarter | Up to 240 min | [Runs](https://github.com/flektor-io/flektor/actions/workflows/dependency-duplicates.yml) |
