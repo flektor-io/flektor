@@ -1,4 +1,5 @@
 import importlib.util
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -143,14 +144,24 @@ class Evaluate(unittest.TestCase):
         self.assertEqual(results[0]["files"], [("crates/api/src/profile.rs", 90, 100)])
 
     def test_files_outside_the_root_keep_their_absolute_path(self):
-        # Arrange
-        filename = "/elsewhere/x.rs"
+        with tempfile.TemporaryDirectory() as directory:
+            # Arrange
+            base = Path(directory).resolve()
+            root = base / "repo"
+            internal = root / "src" / "x.rs"
+            external = base / "elsewhere" / "x.rs"
+            for path in (internal, external):
+                path.parent.mkdir(parents=True)
+                path.touch()
 
-        # Act
-        name = check.relative_filename(filename, ROOT)
+            # Act
+            internal_name = check.relative_filename(str(internal), root)
+            external_name = check.relative_filename(str(external), root)
 
-        # Assert
-        self.assertEqual(name, "/elsewhere/x.rs")
+            # Assert
+            self.assertEqual(internal_name, "src/x.rs")
+            self.assertEqual(external_name, external.as_posix())
+            self.assertTrue(external_name.startswith(external.drive + "/"))
 
 
 class CoverageGateTests(unittest.TestCase):

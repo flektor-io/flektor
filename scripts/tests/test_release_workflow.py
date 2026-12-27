@@ -768,7 +768,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("gh release create", runbook)
         self.assertIn("No GitHub Actions workflow is used", runbook)
         self.assertIn("same source SHA", runbook)
-        self.assertIn("git switch dev", runbook)
+        self.assertIn('git switch --detach "$TAG"', runbook)
         self.assertIn("release/v0.1.0-macbook", runbook)
         self.assertIn("release/v0.1.0-windows", runbook)
         self.assertIn("Compress-Archive", runbook)

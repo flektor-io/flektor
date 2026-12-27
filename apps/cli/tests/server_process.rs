@@ -140,6 +140,28 @@ fn an_invalid_configuration_stops_before_listening() {
     assert!(missing.contains("could not read the token file"));
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn a_system_without_ca_certificates_stops_with_the_reason() {
+    // Act
+    let output = Command::new(env!("CARGO_BIN_EXE_flektor-server"))
+        .env(
+            "FLEKTORCTL_LOCAL_HOST_BIN",
+            env!("CARGO_BIN_EXE_flektorctl"),
+        )
+        .env("FLEKTOR_TOKEN", fixture_token())
+        .env("SSL_CERT_FILE", "/dev/null")
+        .env_remove("SSL_CERT_DIR")
+        .stdin(Stdio::null())
+        .output()
+        .expect("run the server");
+
+    // Assert
+    let printed = String::from_utf8(output.stderr).expect("UTF-8 output");
+    assert!(!output.status.success());
+    assert!(printed.contains("check that the system has CA certificates"));
+}
+
 #[cfg(unix)]
 #[test]
 fn a_termination_signal_drains_the_server() {

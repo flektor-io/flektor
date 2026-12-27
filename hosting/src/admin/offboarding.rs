@@ -393,6 +393,7 @@ impl HostAdminCommands {
             return Ok(());
         }
         let archive_control = self.archive_control.as_ref();
+        let volatile_cleanup = self.runtime.read().await.read_handle().volatile_cleanup();
         let mut cursor: Option<ExecutionScanCursor> = None;
         loop {
             let page = execution_store
@@ -434,9 +435,30 @@ impl HostAdminCommands {
                         )
                         .await?;
                 } else {
-                    let report = execution_store
-                        .purge_execution(&context, &execution.execution, PurgeScope::Everything)
-                        .await?;
+                    // An in-memory Host without an event sink never delivers its pending events, so
+                    // only the coordinated cleanup can release them.
+                    let report = match &volatile_cleanup {
+                        Some(cleanup) => {
+                            let scope = ControlScope {
+                                organization: progress.organization_id.clone(),
+                                namespace: execution.metadata.namespace.clone(),
+                                environment: execution.metadata.environment.clone(),
+                            };
+                            cleanup
+                                .cleanup_execution(&context, &scope, &execution.execution)
+                                .await?
+                                .purge
+                        }
+                        None => {
+                            execution_store
+                                .purge_execution(
+                                    &context,
+                                    &execution.execution,
+                                    PurgeScope::Everything,
+                                )
+                                .await?
+                        }
+                    };
                     if !report.retained.is_empty() {
                         return Err(CoreError::ExecutionConflict);
                     }
