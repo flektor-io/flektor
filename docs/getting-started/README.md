@@ -12,3 +12,6 @@ workflow that branches, waits for a review, retries payment, and compensates aft
 For the mechanics of installing an SDK, registering YAML, and closing a session in a standalone
 project, use the [Rust](rust.md) or [TypeScript](typescript.md) SDK setup reference. Check
 [release availability](../reference/release-availability.md) before using registry commands.
+
+To change the size limits of the local Host, read
+[requested and effective resource limits](resource-limits.md).

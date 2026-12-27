@@ -12,3 +12,16 @@ parallel work, approval by event, payment retries, compensation, and crash recov
 
 SDK examples use public interfaces. Cross-layer engine scenarios live in
 [`apps/playground`](../apps/playground/).
+
+## Owns
+
+Runnable examples for the published Rust and TypeScript SDKs.
+
+## Depends on
+
+The public SDK entry points and the versioned contract examples they consume.
+
+## Does not own
+
+Engine test scenarios or private implementation APIs. Cross-layer engine scenarios belong in
+`apps/playground`.
