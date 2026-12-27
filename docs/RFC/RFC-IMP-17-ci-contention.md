@@ -1,6 +1,6 @@
 # RFC IMP-17 · Reduce CI contention without losing validation evidence
 
-**Proposed · P1 · M · CI and release engineering**
+**In progress · P1 · M · CI and release engineering**
 
 [Improvement roadmap](README.md) · Source `d852ff933ad99475bb94dfddd82568af55441638`
 
@@ -290,3 +290,56 @@ complete stable and release validation invocable locally and through the existin
 During rollback, restore the previous workflow or required-check wiring, run the required
 set on the exact candidate, and mark skipped, pending or stale evidence explicitly.
 Do not merge on a failed or missing mandatory gate.
+
+## Implementation record
+
+2026-12-27. Phase 1 has its collector and a first observation, and phase 2 has its cache and DCO
+changes. Latency targets, selection changes, reuse, cadence and merge queue remain open.
+
+### Delivered
+
+- `scripts/internal/ci_contention.py` reads run attempts and jobs from the Actions API and reports
+  queue, runtime, failures, cache restores and pull request revisions by cohort. A cohort comes from
+  the jobs that ran: `full/SDK` (MSRV or an SDK lane), `scoped Rust` (Stable validation only) and
+  `docs-only`. A saved snapshot keeps the evidence of runs that are deleted later.
+- The Rust Stable, native SDK bridge and Alpine jobs record each Cargo restore as `exact`, `prefix`
+  or `miss` in a step name, which the Jobs API returns. Cache keys and paths are unchanged.
+- DCO cancels the superseded run of the same pull request, as commit lint already does.
+- Selection fixtures cover a change with several owners and a rename between owners.
+
+### First observation
+
+`ci_contention.py --days 14`, merged with a copy taken before the runs of closed pull requests were
+deleted: 638 runs from December 24 to 27, collected at about 14:25 UTC. Minutes, nearest rank.
+
+| Cohort | Revisions | Green | Superseded | Never green | Pending | To green p50/p95 | Runner-minutes per finished | Rust first runner wait p50/p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |
+| docs-only | 29 | 20 | 5 | 1 | 3 | 76.68/144.67 | 49.3 | 12.80/95.58 |
+| scoped Rust | 3 | 0 | 1 | 0 | 2 | — | — | 17.15/17.77 |
+| full/SDK | 74 | 27 | 37 | 1 | 9 | 175.25/278.08 | 343.7 | 7.65/38.27 |
+| other | 3 | 2 | 0 | 0 | 1 | 39.38/58.13 | 43.2 | — |
+
+- This is **not the baseline the objectives ask for**. It covers four days instead of two active
+  weeks, no cohort has 30 green revisions, and many proposals were being implemented in parallel.
+- Half of the full/SDK revisions (37 of 74) were superseded before turning green.
+- The Rust first runner wait p95 was above the 12-minute target in every cohort that ran it.
+- CodeQL used 4,703.8 runner-minutes, 4,348.5 of them in its Rust analysis.
+- Rust quality and SDK quality run on `pull_request` and `workflow_dispatch` only, so merges to
+  `main` do not save a cache that other pull requests can restore. This follows from the workflow
+  triggers and GitHub cache scopes; the cache listing was not read.
+
+### Cold-cache check of #35
+
+`check.sh affected flektor-connector-decision-table` with an empty `CARGO_HOME` and target
+directory fetched the locked dependencies, then passed the guards and the offline check, Clippy and
+test steps. It stopped at the SDK reexport comparison because the machine lacked `cargo-public-api`.
+
+### Open
+
+- Collect two active weeks and 30 green revisions per cohort, then compare against the targets.
+  PR-open-to-first-green is not reported.
+- Read the cache restore counts before changing keys or adding a warming run on `main`.
+- Cancelling superseded CodeQL runs needs the security owner, because CodeQL uses the managed setup.
+- Selection changes, artifact reuse, cadence and merge queue have no evidence yet.
+
+Rollback: revert the commit. No required check, job name, runner or cache key changes.
