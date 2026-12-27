@@ -196,6 +196,12 @@ Use `./scripts/check.sh --help` for the remaining focused suites. CI uses
 `scripts/internal/ci_affected.py` to select a package's reverse-dependency closure. Unknown or
 global changes require the full suite.
 
+`python3 scripts/internal/ci_contention.py --repository <owner/name> --days 14 --save target/ci-runs.jsonl`
+reports queue, runtime, failures, Cargo cache restores and pull request revision latency from the
+Actions API through an authenticated `gh`. It only reads. Pass earlier files with `--snapshot` to
+keep runs that were deleted since, or omit `--repository` to report from files alone. Each run attempt
+costs at least one API request, so a busy window takes several minutes.
+
 The selector also derives source-sharing edges from cross-package Rust `#[path]` inclusions. A change
 to an included tree or file (including its sibling module directory) selects the source owner, the
 package compiling it, and their reverse dependents. The JSON `source_shares` field lists matching
