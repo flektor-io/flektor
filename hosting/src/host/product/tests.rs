@@ -4630,3 +4630,98 @@ async fn terminal_reads_return_the_full_view_only_for_a_terminal_execution() {
     assert_eq!(loaded.status, terminal.status);
     assert!(absent.is_none());
 }
+
+fn declared_limits() -> workflow::LimitSet {
+    workflow::LimitSet {
+        trace_capture_bytes: 1_234,
+        ..workflow::LimitSet::default().with_mode(workflow::LimitMode::Enforce)
+    }
+}
+
+async fn installed_trace_budget(mut runtime: FlektorRuntime) -> Option<usize> {
+    runtime
+        .register(WorkflowSource::Document(document()))
+        .expect("workflow");
+    runtime.serve().expect("serve");
+    let execution = runtime
+        .start_durable("runtime-test", json!({}), json!({}))
+        .await
+        .expect("start")
+        .execution
+        .expect("execution");
+    runtime
+        .load_execution(&execution)
+        .await
+        .expect("load")
+        .expect("exists")
+        .metadata
+        .trace_capture_budget_bytes
+}
+
+#[tokio::test]
+async fn a_runtime_executes_with_the_limits_declared_on_its_host() {
+    // Arrange
+    let host = HostBuilder::in_memory()
+        .builtins_all()
+        .limits(declared_limits())
+        .build()
+        .expect("host");
+
+    // Act
+    let installed = installed_trace_budget(FlektorRuntime::from_host(host).expect("runtime")).await;
+
+    // Assert
+    assert_eq!(installed, Some(1_234));
+}
+
+#[tokio::test]
+async fn explicit_engine_limits_replace_the_limits_declared_on_the_host() {
+    // Arrange
+    let host = HostBuilder::in_memory()
+        .builtins_all()
+        .limits(declared_limits())
+        .build()
+        .expect("host");
+    let mut engine = EngineRuntimeConfig::host_default();
+    engine.limits.trace_capture_bytes = 4_321;
+
+    // Act
+    let runtime = FlektorRuntime::from_host_with_runtime_config(host, engine).expect("runtime");
+    let installed = installed_trace_budget(runtime).await;
+
+    // Assert
+    assert_eq!(installed, Some(4_321));
+}
+
+#[test]
+fn a_runtime_created_from_configuration_adopts_its_host_limits() {
+    // Arrange
+    let mut config = RuntimeConfig::test();
+    config.host.limits = Some(declared_limits());
+
+    // Act
+    let runtime = FlektorRuntime::create(config).expect("runtime");
+
+    // Assert
+    let installed = runtime.runtime_config().try_config().expect("config");
+    assert_eq!(installed.limits, declared_limits());
+}
+
+#[test]
+fn a_runtime_rejects_contradictory_host_limits() {
+    // Arrange
+    let limits = workflow::LimitSet {
+        event_bytes: 1,
+        ..declared_limits()
+    };
+    let host = HostBuilder::in_memory()
+        .limits(limits)
+        .build()
+        .expect("host");
+
+    // Act
+    let result = FlektorRuntime::from_host(host);
+
+    // Assert
+    assert!(result.is_err());
+}
