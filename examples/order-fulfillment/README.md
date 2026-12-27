@@ -1,27 +1,67 @@
-# Order fulfillment example
+# Order fulfillment walkthrough
 
-An online shop takes an order. Every step feeds a later one:
+The shop receives an order and returns a receipt and tracking number. Inventory, payment, and
+shipping are simulated locally. Use [workflow.yaml](workflow.yaml) for the graph,
+[main.ts](main.ts) for the application, and the [Rust scenarios](../../sdk/rust/tests/order_fulfillment_example.rs)
+for assertions against the same graph.
 
-1. **Price** adds up the items.
-2. **Reserve stock** and **score risk** run at the same time.
-3. **Decide** sends an order to a person when it costs 1,000 or more, or when its risk is 70 or more.
-4. **Charge** retries when the payment provider is down.
-5. **Ship** creates the shipment, and the order finishes with its receipt and tracking number.
+## Read the workflow
 
-If the person rejects the order, the payment never succeeds, or no courier can ship it, Flektor refunds the
-payment and releases the stock, as far as each one happened.
-
-| File | Content |
+| Stage | What to look for |
 | --- | --- |
-| [`workflow.yaml`](workflow.yaml) | The steps, the conditions, the retries, and the compensation |
-| [`main.ts`](main.ts) | A TypeScript application that supplies the steps and sends the decision |
-| [`order_fulfillment_example.rs`](../../sdk/rust/tests/order_fulfillment_example.rs) | Six tests with a manual clock |
+| Price the order | `price` uses quantities and unit prices from the event. Later steps read its output through `@node.price.output.total`. |
+| Reserve and assess | `all` starts stock reservation and risk scoring in parallel, then joins both before `decide`. |
+| Wait for a decision | A total of at least 1,000 or a risk score of at least 70 routes to `review`. The `order.reviewed` event resumes the wait by order ID. A rejection fails the approval assertion. |
+| Charge and ship | Payment retries temporary failures with backoff, up to four attempts. Shipping receives the reservation produced by the stock handler. |
+| Compensate | A shipping failure after a successful charge triggers a refund and releases stock. A rejection or exhausted payment retries releases stock. |
+
+The application registers the YAML and provides handlers for the `APP.*` operations. It calls
+`start` to get an execution handle before the approval arrives, publishes the review event, and
+then waits for the terminal result. In a service, the review can come from a separate request.
+
+## Run the scenarios from a checkout
+
+Use the [development toolchain](../../docs/development/README.md), including the pinned Rust
+toolchain and `protoc`. From the repository root:
+
+```sh
+cargo test --locked -p flektor-sdk --features testing --test order_fulfillment_example
+```
+
+Expect six passing tests. Start with the cheap, low-risk order to see the approval branch skipped
+and payment succeed on the third attempt. The tests advance the engine's manual clock to reach
+retry timers and record the effects delivered to each mocked handler. No database is required.
 
 ## Run it in memory
 
-The npm packages are not published yet. Prepare the SDK as described in the
-[local setup guide](../../docs/development/contributor-path.md). In a directory that can resolve
-`@flektor-io/sdk`, with a copy of both files, run:
+Use Bun and a [supported native target](../../sdk/metadata/inventory/native-host-support.json).
+The [Dev Container](../../docs/development/README.md) provides the Rust and Wasm build tools for
+the checkout path.
+
+**From a checkout**, build the SDK and its local Host together. Run this from the repository root
+in a Bash-compatible shell:
+
+```sh
+export FLEKTOR_NATIVE_RUNTIME_ASSET_DIR="$PWD/target/sdk-host-assets"
+cd sdk/typescript
+bun install --frozen-lockfile
+bun run generate:wasm
+bun run generate:wasm-kernel
+bun run build
+
+mkdir -p .generated/order-fulfillment
+cp ../../examples/order-fulfillment/main.ts ../../examples/order-fulfillment/workflow.yaml .generated/order-fulfillment/
+cd .generated/order-fulfillment
+```
+
+Copying into the SDK workspace lets Bun resolve the locally built `@flektor-io/sdk`. Use matching
+SDK and Host builds if startup reports a contract mismatch.
+
+**From npm**, when [release availability](../../docs/reference/release-availability.md) shows that
+the SDK and your target runtime are published, copy `main.ts` and `workflow.yaml` into an empty
+project and run `bun add @flektor-io/sdk` there.
+
+From the directory containing `main.ts`, with `FLEKTOR_DATABASE_URL` unset, run:
 
 ```sh
 bun run main.ts
@@ -29,34 +69,37 @@ bun run main.ts --reject
 bun run main.ts --no-courier
 ```
 
-The order costs 1,130, so it waits for a person. The second command rejects it. The third one approves it,
-but the shipment fails after the payment.
+| Command | Expected behavior |
+| --- | --- |
+| Default | The 1,130 order waits for approval. Payment succeeds on attempt three, then shipping returns a tracking number. The final status is `succeeded`. |
+| `--reject` | Stock is released without a charge. The final status is `compensated`. |
+| `--no-courier` | Shipping fails after the charge. The refund and stock release run, and the final status is `compensated`. |
 
 ## Run it with PostgreSQL
 
-Flektor verifies the TLS certificate of the database. A local database needs a certificate too, and
-`sslrootcert` in the connection string names its authority. Set `FLEKTOR_DATABASE_URL`, create the schema
-once, stop the first run with `--crash`, and run the program again:
+Use a fresh demo database and a shell that supports `SIGKILL`. Follow the
+[PostgreSQL deployment checklist](../../docs/guides/production.md#postgresql-durable-deployment-checklist)
+for TLS and migrations. Set `FLEKTOR_DATABASE_URL` to the TLS connection string and migrate schema
+`flektor` once. From the repository root, you can run the CLI directly from source:
 
 ```sh
-flektorctl storage migrate postgres --connection-ref env:FLEKTOR_DATABASE_URL --schema flektor
+cargo run --locked -p flektor-app-cli --bin flektorctl -- \
+  storage migrate postgres --connection-ref env:FLEKTOR_DATABASE_URL --schema flektor
+```
+
+Return to the directory containing `main.ts` and run these commands in the same shell:
+
+```sh
 bun run main.ts --crash
 bun run main.ts
 ```
 
-The second run continues the same order and finishes it without a new reservation. The order ID is the
-idempotency key, so a run after the order ends reports `EXECUTION_CONFLICT`. Change the ID to start
-another order.
+The first process exits abruptly during the review wait. The second starts with the same request
+and execution idempotency key, publishes the approval, and completes the order. Look for
+`succeeded` without a second `reserve` or `risk` entry. Use a fresh demo database or change the
+order, request, and event IDs together to repeat the experiment after it completes.
 
-## Test it
-
-```sh
-cargo test -p flektor-sdk --all-features --test order_fulfillment_example
-```
-
-The tests replace the steps of the application with scripted replies.
-
-## Good to know
-
-The steps use the `APP.` prefix that the managed TypeScript Host reserves for functions of the application.
-The `local` organization accepts them directly. Another organization needs them in its operator allow-set.
+An execution idempotency key identifies the order. For an external effect such as a real
+payment, pass the handler's `context.effectKey` to the provider. See
+[retries and external effects](../../docs/features/09-deterministic-replay-and-durable-execution.md#idempotency-and-side-effects)
+for the failure window after an external call succeeds and before its result is saved.

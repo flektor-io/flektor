@@ -1,80 +1,51 @@
 # Flektor architecture in ten minutes
 
-This page follows one order from the application to its result. Read it before
-[ARCHITECTURE.md](../../ARCHITECTURE.md), which holds the full rules and source owners.
+This guide follows the [order fulfillment workflow](../../examples/order-fulfillment/README.md)
+through Flektor. See [ARCHITECTURE.md](../../ARCHITECTURE.md) for source ownership and dependency rules.
 
-The order is the quickstart [workflow](../../examples/quickstart/workflow.yaml). Three nodes run in
-sequence: `map_order` reads the order ID, `set_status` stores a status, and `finish` returns both.
-
-## The parts
-
-| Part | What it does for the order | What it does not do |
-| --- | --- | --- |
-| **Application** | Calls the SDK with `{"orderId": 42}` | It does not schedule nodes |
-| **SDK** | Builds a session, sends the start, and returns the result | It does not hold workflow rules |
-| **Host** | Checks who is calling, finds the registered workflow, and supplies storage and providers | It does not decide which node is next |
-| **Runtime** | Moves the execution forward, saves each step, and retries | It does not know which database is used |
-| **Core** | Validates the workflow and decides which nodes are ready | It does no network or disk access |
-| **Provider** | Performs one external call, for example HTTP | It does not change workflow state |
-| **Storage** | Keeps the state in memory or in PostgreSQL | It does not interpret the workflow |
-
-## From order 42 to its result
+## Follow an order
 
 ```text
 Application -> SDK -> Host -> Runtime -> Core
                        |        |
                        |        +-> Storage (memory or PostgreSQL)
-                       +----------> Provider (only when a node needs one)
+                       +----------> Application handlers or providers
 ```
 
-The same path in words:
+1. The application registers the YAML through the **SDK**. The **Host** handles the application
+   scope and makes the application's operations available. **Core** validates the workflow and
+   plans its execution.
+2. The application calls `start` with an order. The **Runtime** evaluates the price node and records
+   its output. Core uses the graph and recorded state to determine that stock reservation and risk
+   scoring can run in parallel.
+3. The Runtime calls the application's handlers for stock and risk, then follows the conditional
+   branch selected from their outputs. For this order, it records a wait for `order.reviewed`.
+   The application publishes the decision using the order ID as the correlation key.
+4. The Runtime resumes the execution. It retries temporary payment failures and, if shipping
+   fails, runs the compensation operations declared by the workflow. The application receives
+   the terminal status through the SDK.
 
-1. The application registers the workflow once. Core validates it and prepares its plan.
-2. The application calls `run`. The SDK sends the start to the Host.
-3. The Host checks the scope and the permission, then asks Runtime to start an execution.
-4. Runtime asks Core which node is ready. The answer is `map_order`.
-5. Runtime runs the node, saves the new state, and asks Core again. The same happens for
-   `set_status` and `finish`. These three nodes are built in, so no provider is called.
-6. The execution ends. The Host hands the result to the SDK, which returns
-   `{"orderId":42,"status":"processed"}`.
+Core makes deterministic decisions from workflow state. The Runtime coordinates work and
+persistence. Application handlers and providers perform external effects.
 
-If a node called an HTTP service, step 5 would go through a provider. The Host would check the
-destination and the credential before the call.
+## If the process stops during approval
 
-## If the process stops in the middle
+With an in-memory Host, this execution is lost. With PostgreSQL, a Host can rebuild its state from the
+journal and continue the saved wait. The persisted reservation and risk results remain available
+when the decision arrives. See [recovery concepts](../reference/glossary.md#recovery-concepts) for
+journal, replay, leases, and fencing.
 
-**In memory**, the order is lost. The application must start it again.
+A crash can also occur after an external effect succeeds and before Flektor saves the result.
+Pass the [effect key](../features/09-deterministic-replay-and-durable-execution.md#idempotency-and-side-effects)
+to a provider that supports idempotency so a retry can reuse the original effect.
 
-**With PostgreSQL**, a Host continues the order from the last saved step. Four words describe how, and
-the [glossary](../reference/glossary.md#recovery-concepts) defines them: the *journal* records what
-happened, *replay* rebuilds the state from it, a *lease* says who may work on a step for now, and a
-*fence* rejects a late result from the previous owner.
-
-One case needs care. A provider may finish its external call just before the process stops, so the
-call can happen twice. Send an idempotency key with every external change. See
-[idempotency and side effects](../features/09-deterministic-replay-and-durable-execution.md#idempotency-and-side-effects).
-
-## Which setup to choose
+## Choose a setup
 
 | I want to | Choose |
 | --- | --- |
-| Transform data inside one request | A Host in memory |
-| Survive a restart | A Host with PostgreSQL |
+| Run locally or test with scripted replies | An in-memory Host |
+| Resume a workflow after a restart | A Host with PostgreSQL |
 | Share one Host between applications | A remote session |
 | Run handlers on other machines | Workers connected to a Host |
 
-The [execution profiles](../operations/execution-profiles.md) list the requirements, the recovery, and
-the tests of each option.
-
-## Where the code is
-
-| Part | Package | Start reading at |
-| --- | --- | --- |
-| SDK | `flektor-sdk` | [`session.rs`](../../sdk/rust/src/client/session.rs) |
-| Host | `flektor-host` | [`control/execution.rs`](../../hosting/src/embedded_host/control/execution.rs) |
-| Runtime | `flektor-runtime` | [`transition.rs`](../../engine/runtime/src/transition.rs) |
-| Core | `flektor-core` | [`application/plan`](../../engine/core/src/application/plan/mod.rs) |
-| Provider | one package per connector | [`connectors/`](../../connectors/) |
-| Storage contract | `flektor-contracts` | [`execution/store.rs`](../../engine/host-api/src/ports/execution/store.rs) |
-
-[Finding an owner](../../ARCHITECTURE.md#finding-an-owner) covers more tasks.
+See [production](production.md) to choose and configure a deployment.

@@ -4,6 +4,9 @@
 
 **16 proposals · 21 findings · 2026-12-26 · Source `e70a1ece145cf127f998b358b176e6a2ef254a36`**
 
+The original review is supplemented by [IMP-17](RFC-IMP-17-ci-contention.md), which measures
+PR validation contention against actual Actions runs.
+
 Start with [IMP-01](RFC-IMP-01-control-cadence.md) to reconcile advertised checks with actual execution.
 [IMP-02](RFC-IMP-02-postgres-service-evidence.md) is the first engineering change to pursue if a PostgreSQL builder is available.
 The [analysis overview](../analysis/improvement-overview.md) records the evidence and the 26 reviewed aspects.
@@ -35,6 +38,7 @@ A combined proposal carries its highest finding priority. Lower-priority steps c
 | 14 | [IMP-14 · Rehearse contention and backpressure before the throughput baseline](RFC-IMP-14-concurrency-rehearsal.md) | P2 | M | PERF-A02 | Contention measurements |
 | 15 | [IMP-15 · Decide whether customer-managed payload protection fits the Host trust model](RFC-IMP-15-payload-protection.md) | P2 | L | SEC-A01 | Trust boundary decision |
 | 16 | [IMP-16 · Choose one review trigger for large source files](RFC-IMP-16-review-policy.md) | P3 | S | PROD-A02 | One review policy |
+| 17 | [IMP-17 · Reduce CI contention without losing validation evidence](RFC-IMP-17-ci-contention.md) | P1 | M | Actions run and job history | Baseline and budget-neutral pilot |
 
 ### Milestones and dependencies
 

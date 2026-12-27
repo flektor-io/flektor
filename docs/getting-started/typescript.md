@@ -1,8 +1,9 @@
 # Get started with TypeScript
 
-**Availability.** Public npm installation is pending release. Until then, build the packages from a
-checkout as described in the [local setup guide](../development/contributor-path.md). Commands marked
-as registry commands work only after publication.
+Use this guide to set up a standalone TypeScript project when the SDK and your platform's runtime
+are listed as published in [release availability](../reference/release-availability.md).
+To build the SDK from a checkout and run a workflow with approval and compensation, follow the
+[order fulfillment walkthrough](../../examples/order-fulfillment/README.md#run-it-in-memory).
 
 The same program runs in Bun or in Node.js. Choose one; neither needs the other.
 
