@@ -337,7 +337,7 @@ PowerShell can invoke the Python checks directly with `python` instead of `pytho
   for the manual layout. Verify file names before signing and use the separate digest and
   signature checks for integrity.
 - `--stage-cargo` emits tab-separated internal owner, manifest and resolved version rows.
-  `--published-cargo v0.1.0` emits no rows while Cargo is deferred.
+  `--published-cargo v0.1.0` emits the rows to read back from crates.io for that tag.
 
 ### Advisory change plan
 
