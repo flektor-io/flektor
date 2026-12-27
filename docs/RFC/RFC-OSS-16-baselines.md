@@ -1,6 +1,6 @@
 # RFC OSS-16 · Restore verifiable compatibility references
 
-**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -48,5 +48,32 @@ surface, a wrong release tag, and the comparison with a tag after publication.
 **Limit.** The baseline is the first commit of the consolidated public history. A comparison finds changes
 made after it, not changes made before it.
 
-**Pending.** `cargo-semver-checks` is not installed here, so the Rust comparison did not run against a
-frozen candidate. CI runs it, and its result for this revision is pending.
+### Candidate evidence, 2026-12-27
+
+Candidate `d63e0809ade3573e69e08a73c19506c07784ffef`, checked in a fresh full clone on Linux.
+
+| Check | Result |
+| --- | --- |
+| `compatibility_baseline.py --for-release-tag v0.1.0` | Passed |
+| `check_proto_breaking.sh` with Buf 1.76.0 | The three protobuf modules match the baseline |
+| `test_compatibility_baseline` and `test_schema_compatibility` | 34 tests passed |
+| `check.sh contracts`, Rust checks with Bun 1.5.0 | Passed |
+| TypeScript SDK tests in `packages/sdk` | 180 passed, 1 exceeded the 5 s default limit, 17 skipped |
+| The same slow test, `hostOptionsCorpus`, with a longer limit | Passed |
+| The TypeScript contract steps that follow the tests | Passed |
+| `check.sh semver` in CI | Prints the explicit pre-publication skip and compares nothing |
+
+The following two runs used `34b072099d9d0ec035cfb758b0c60e91f8264736`. The files under `api/`
+and `sdk/rust/` are the same in both revisions.
+
+| Check | Result |
+| --- | --- |
+| `check.sh api` | The public API snapshots match |
+| `cargo-semver-checks` 0.50.0, `flektor-sdk` against the baseline, default features | 196 checks passed |
+| The same comparison with all features | 192 checks passed and 4 failed |
+
+The four failures with all features are `enum_struct_variant_field_added`,
+`function_parameter_count_changed`, `method_parameter_count_changed`, and `struct_pub_field_missing`.
+They are changes to an API that has not been published, so the policy in
+[feature 24](../features/24-versioning-compatibility-and-contracts.md) does not block them. After
+publication, the comparison starts from the `v0.1.0` tag.
