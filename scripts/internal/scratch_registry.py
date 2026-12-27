@@ -610,33 +610,6 @@ def _candidate_status(
     }, None
 
 
-def _d01_consequence(repository_root: Path) -> str:
-    matches: list[tuple[dt.date, float]] = []
-    measurements = repository_root / "docs" / "analysis" / "measurements"
-    if measurements.is_dir():
-        for path in measurements.glob("*dev*.md"):
-            try:
-                source = path.read_text(encoding="utf-8")
-            except OSError:
-                continue
-            date_prefix = path.name[:10]
-            try:
-                recorded = dt.date.fromisoformat(date_prefix)
-            except ValueError:
-                continue
-            for line in source.splitlines():
-                if "D01" not in line or "cold" not in line.lower():
-                    continue
-                values = re.findall(r"\|\s*(\d+(?:\.\d+)?)\s*s\s*\|", line)
-                if values:
-                    matches.append((recorded, float(values[0])))
-                    break
-    if matches:
-        recorded, seconds = max(matches)
-        return f"cold Cargo rebuild; last recorded D01 was {seconds:.3f} s on {recorded.isoformat()}"
-    return "cold Cargo rebuild; no D01 duration is recorded"
-
-
 def preview_cleanup(
     repository_root: Path = ROOT,
     *,
@@ -677,7 +650,7 @@ def preview_cleanup(
             "createdAt": instant.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
             "repository": str(repository_root),
             "roots": [str(root) for root in roots],
-            "rebuildConsequence": _d01_consequence(repository_root),
+            "rebuildConsequence": "cold Cargo rebuild",
             "candidates": candidates,
             "needsHumanDecision": decisions,
         }

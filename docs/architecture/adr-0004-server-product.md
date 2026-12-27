@@ -1,8 +1,7 @@
 # ADR 0004: The server product starts from `flektor-server`
 
 **Status:** Accepted in December 2026 and revised on 2026-12-23, when the owner asked for a server with durable
-storage, authentication, and a listener outside loopback. RFC
-[DEPLOY-01](../RFC/RFC-DEPLOY-01-server-product.md) asked for this decision.
+storage, authentication, and a listener outside loopback.
 
 ## Decision
 

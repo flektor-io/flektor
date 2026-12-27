@@ -190,7 +190,7 @@ class GuideTests(unittest.TestCase):
             for path in subprocess.check_output(
                 ["git", "ls-files", f"{directory}/*.md"], cwd=ROOT, text=True
             ).splitlines()
-            if not path.startswith(("docs/RFC/", "docs/analysis/", "docs/releasing/"))
+            if not path.startswith(("docs/releasing/",))
         ]
 
         claims = [path for path in guides if claim.search((ROOT / path).read_text(encoding="utf-8"))]

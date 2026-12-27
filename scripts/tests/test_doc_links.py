@@ -32,8 +32,8 @@ class DocLinkCheckerTests(unittest.TestCase):
                 (root / "engine" / name).write_text("", encoding="utf-8")
             (root / "examples").mkdir()
             (root / "target").mkdir()
-            (root / "docs/RFC").mkdir(parents=True)
-            (root / "docs/RFC/old.md").write_text("`engine/src/old.rs`\n", encoding="utf-8")
+            (root / "docs/architecture").mkdir(parents=True)
+            (root / "docs/architecture/hidden-bridges.md").write_text("`engine/src/old.rs`\n", encoding="utf-8")
             (root / "guide.md").write_text(document, encoding="utf-8")
             (root / "engine/README.md").write_text("`examples/demo.rs`\n", encoding="utf-8")
 

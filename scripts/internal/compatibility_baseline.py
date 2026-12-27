@@ -15,7 +15,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST_PATH = Path("api/compatibility-baseline.json")
 REFERENCE_PATH = Path("api/semver-baseline.txt")
-INITIAL_BASELINE = "9986c0e620de6d4097f93bc5b175d41b7fe45f23"
+INITIAL_BASELINE = "32fb6264e5756db41a02bedd0e6191f076c17263"
 INITIAL_PROTOCOL_BASELINE = INITIAL_BASELINE
 SURFACES = {"rust-api": "baseline", "protobuf": "protocolBaseline"}
 STABLE_TAG = re.compile(r"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
@@ -75,7 +75,12 @@ def _require_commit(root: Path, reference: str) -> None:
     if _git(root, "cat-file", "-e", f"{reference}^{{commit}}").returncode != 0:
         raise CompatibilityBaselineError(
             f"compatibility baseline commit is unavailable: {reference}. "
-            "Fetch all branches and tags before retrying."
+            "Fetch the full reviewed branch history before retrying."
+        )
+    if _git(root, "merge-base", "--is-ancestor", reference, "HEAD").returncode != 0:
+        raise CompatibilityBaselineError(
+            f"compatibility baseline commit is not an ancestor of this checkout: {reference}. "
+            "Check for a shallow checkout."
         )
 
 

@@ -130,7 +130,7 @@ class ChangelogBuilderTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertIn("remove legacy session", (self.root / "CHANGELOG.md").read_text(encoding="utf-8"))
 
-    def test_initial_release_candidate_is_verified_and_can_be_refreshed(self) -> None:
+    def test_first_release_section_does_not_depend_on_commit_history(self) -> None:
         # Arrange
         self._commit("feat(runtime): preserve activation ordering", {"runtime.txt": "feature\n"})
         self.assertEqual(self.builder.release("0.1.0"), [])
@@ -138,51 +138,19 @@ class ChangelogBuilderTests(unittest.TestCase):
         self._commit("chore(release): prepare 0.1.0", {"CHANGELOG.md": candidate})
 
         # Act
-        committed_candidate_errors = self.builder.check()
         self._commit("fix(storage): retain committed receipts", {"storage.txt": "fix\n"})
-        unchanged_candidate_errors = self.builder.check()
-        refresh_errors = self.builder.release("0.1.0")
-        refreshed = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
-
-        # Assert
-        self.assertEqual(committed_candidate_errors, [])
-        self.assertEqual(unchanged_candidate_errors, [])
-        self.assertEqual(refresh_errors, [])
-        self.assertIn("retain committed receipts", refreshed)
-        self.assertTrue(refreshed.endswith("\n"))
-        self.assertFalse(refreshed.endswith("\n\n"))
-        self.assertIn("Native Host runtime artifacts target", refreshed)
-        self.assertIn("Durable workflow persistence is supported with PostgreSQL", refreshed)
-        self.assertIn("no latency, throughput, capacity", refreshed)
-
-    def test_squashed_first_release_uses_pinned_history_and_post_snapshot_commits(self) -> None:
-        # Arrange
-        initial = self._git("rev-parse", "HEAD")
-        self._commit("feat(storage): retain imported receipts", {"storage.txt": "storage\n"})
-        self._commit("fix(runtime): preserve replay order", {"runtime.txt": "runtime\n"})
-        self._git("tag", "baseline/changelog-v0.1.0")
-        self._git("checkout", "--detach", initial)
-        self._commit(
-            "chore(release): prepare Flektor v0.1.0 snapshot",
-            {"CHANGELOG.md": f"{CHANGELOG_HEADER}\n", "snapshot.txt": "snapshot\n"},
-        )
-        self._commit("feat(runtime): resume durable workflows", {"resume.txt": "resume\n"})
-
-        # Act
-        release_errors = self.builder.release("0.1.0")
-        candidate = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
         candidate_errors = self.builder.check()
-        self._commit("chore(release): prepare 0.1.0", {"CHANGELOG.md": candidate})
         self._git("tag", "v0.1.0")
         tagged_errors = self.builder.check("v0.1.0")
 
         # Assert
-        self.assertEqual(release_errors, [])
-        self.assertIn("retain imported receipts", candidate)
-        self.assertIn("preserve replay order", candidate)
-        self.assertIn("resume durable workflows", candidate)
         self.assertEqual(candidate_errors, [])
         self.assertEqual(tagged_errors, [])
+        self.assertIn("First public release.", candidate)
+        self.assertNotIn("preserve activation ordering", candidate)
+        self.assertIn("Native Host runtime artifacts target", candidate)
+        self.assertIn("Durable workflow persistence is supported with PostgreSQL", candidate)
+        self.assertIn("no latency, throughput, capacity", candidate)
 
     def test_changelog_check_allows_only_the_initial_candidate_before_the_first_tag(self) -> None:
         # Arrange

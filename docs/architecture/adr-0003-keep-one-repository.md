@@ -1,7 +1,6 @@
 # ADR 0003: Keep one repository
 
-**Status:** Accepted in December 2026. RFC [ARCH-05](../RFC/RFC-ARCH-05-repository-boundaries.md) asked
-for this assessment.
+**Status:** Accepted in December 2026.
 
 ## Decision
 
@@ -36,7 +35,7 @@ Extraction would add an unowned compatibility matrix, which is a reason to rejec
 ## Boundaries that apply inside the repository
 
 - Connector providers: separate packages and separate signed archives. Independent versions depend on
-  RFC [PLUGIN-02](../RFC/RFC-PLUGIN-02-independent-releases.md).
+  independent release support for each connector.
 - Clients for other languages: may live here as private pilots until they have an owner and a release policy.
 - Charts and server images: released from here, from verified artifacts.
 - Optional management services: they must use supported operations, as [ADR 0002](adr-0002-engine-and-platform-boundary.md) says.

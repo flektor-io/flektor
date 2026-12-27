@@ -48,14 +48,9 @@ The first-release catalog declares 87 package/target variants: 14 for macOS arm6
 the four Linux targets, and 13 for Windows x64. Build macOS and all Linux targets on the M5 MacBook;
 the GNU targets use manylinux 2.28 Docker images and the musl targets use Alpine Docker images.
 Build Windows variants on the Windows 11 x64 PC. macOS Intel and Windows ARM64 are not release
-targets. Rebuild from the exact tagged source commit; older measured artifacts in the RFC inventory
-are not release candidates.
+targets. Rebuild from the exact tagged source commit; older artifacts are not release candidates.
 
-The measured and pending per-target asset names, byte counts, hashes, and final URLs are recorded in
-the [connector publication asset inventory](../RFC/SDK-12-plugin-publication-assets.csv). The
-[connector footprint report](../RFC/SDK-12-connector-footprint-measurements.md) records the binary,
-compressed archive, and installation sizes. The current preview has no production signature and is
-not a release candidate.
+The signed index records the asset names, byte counts, hashes and final URLs of each package.
 
 ## Build on native target machines
 

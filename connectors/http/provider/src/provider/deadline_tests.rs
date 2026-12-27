@@ -1,5 +1,5 @@
-//! REF-08 deadline fixtures for the HTTP provider. The scenario IDs D1 to D8 are shared with the
-//! SQL provider and described in `docs/RFC/RFC-REF-08-provider-reuse.md`.
+//! Deadline fixtures for the HTTP provider. The scenario IDs D1 to D8 are shared with the
+//! SQL provider.
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 

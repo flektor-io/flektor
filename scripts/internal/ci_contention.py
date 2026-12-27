@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure GitHub Actions queue, runtime, cache and pull request revision latency (RFC IMP-17)."""
+"""Measure GitHub Actions queue, runtime, cache and pull request revision latency."""
 
 from __future__ import annotations
 

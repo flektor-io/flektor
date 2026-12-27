@@ -28,7 +28,7 @@ need GitHub CLI, any credential of this project or the contribution helper.
 
 A maintainer reviews and merges. Ordinary fixes, documentation and established extension patterns
 can go straight to a pull request. Open an issue first for a new operator or connector, or to
-coordinate work across owners. Propose an RFC before a breaking change, a new protocol, a material
+coordinate work across owners. Open an issue with a proposal before a breaking change, a new protocol, a material
 architecture decision or a change to execution, persistence or replay semantics.
 
 ## Checks

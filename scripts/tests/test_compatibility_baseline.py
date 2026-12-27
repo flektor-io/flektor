@@ -55,16 +55,15 @@ class CompatibilityBaselineTests(unittest.TestCase):
                 baseline._require_commit(Path("."), baseline.INITIAL_BASELINE)
         self.assertEqual(git.call_count, 1)
 
-    def test_initial_checkpoint_does_not_need_to_be_in_history(self) -> None:
+    def test_initial_checkpoint_must_be_in_history_for_both_surfaces(self) -> None:
         root = self.write_repository(self.initial_manifest(), baseline.INITIAL_BASELINE)
         found = subprocess.CompletedProcess([], 0, "", "")
+        missing = subprocess.CompletedProcess([], 1, "", "")
         for surface in baseline.SURFACES:
             with self.subTest(surface=surface), patch.object(
-                baseline, "_git", return_value=found
-            ) as git:
-                actual = baseline.validate_baseline(root, surface=surface)
-            self.assertEqual(actual, baseline.INITIAL_BASELINE)
-            self.assertNotIn("merge-base", [call.args[1] for call in git.call_args_list])
+                baseline, "_git", side_effect=[found, missing]
+            ), self.assertRaisesRegex(baseline.CompatibilityBaselineError, "not an ancestor"):
+                baseline.validate_baseline(root, surface=surface)
 
     def test_protocol_ref_cannot_drift_from_reviewed_initial_commit(self) -> None:
         manifest = self.initial_manifest()

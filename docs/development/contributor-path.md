@@ -114,4 +114,4 @@ and reverse dependents. `plan` explains owners and validation tiers without exec
 checks permanent Markdown, links, and Rust documentation snippets after documentation changes.
 
 The merge needs `./scripts/check.sh`, run locally or by CI. Add `api`, `contracts`, `dependencies`,
-`generated`, `msrv`, or a special suite when the changed contracts or owning RFC require it.
+`generated`, `msrv`, or a special suite when the changed contracts or owning contract require it.
