@@ -1241,9 +1241,18 @@ pub(crate) fn prepare_cancelled_try_job(
             step.error = Some(reason.to_owned());
         }
     }
-    state.compensations = select_compensations(state);
-    state.compensation_error = None;
-    state.compensation_error_index = None;
+    let mut compensations = select_compensations(state);
+    // A failed TRY can be cancelled while it compensates. Undo steps that already ran keep their
+    // result so that cancellation never runs them a second time.
+    for compensation in &mut compensations {
+        if let Some(ran) = state.compensations.iter().find(|ran| {
+            ran.for_index == compensation.for_index
+                && matches!(ran.status, TryStepStatus::Completed | TryStepStatus::Failed)
+        }) {
+            compensation.clone_from(ran);
+        }
+    }
+    state.compensations = compensations;
     state.finally_error = None;
     let parent_invocation = if state.parent_invocation_id.is_empty() {
         current
@@ -1254,9 +1263,19 @@ pub(crate) fn prepare_cancelled_try_job(
     } else {
         state.parent_invocation_id.clone()
     };
-    if let Some(first) = state.compensations.first() {
+    // As in the failure path, a failed undo ends compensation.
+    let next_undo = if state.compensation_error_index.is_some() {
+        None
+    } else {
+        state
+            .compensations
+            .iter()
+            .enumerate()
+            .find(|(_, step)| step.status == TryStepStatus::Pending)
+    };
+    if let Some((index, undo)) = next_undo {
         let node: NodeDefinition =
-            serde_json::from_str(&first.node).map_err(|error| CoreError::Message {
+            serde_json::from_str(&undo.node).map_err(|error| CoreError::Message {
                 message: error.to_string(),
             })?;
         return Ok(Some(control_step_job(ControlStepJobInput {
@@ -1265,7 +1284,7 @@ pub(crate) fn prepare_cancelled_try_job(
             parent_node: &state.parent_node,
             parent_invocation: &parent_invocation,
             phase: ControlStepPhase::Compensation,
-            index: 0,
+            index,
             node,
             now,
         })?));

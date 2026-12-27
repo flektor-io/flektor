@@ -1966,3 +1966,57 @@ fn restored_partial_compensation_continues_without_repeating_an_undo() {
         ])
     );
 }
+
+#[test]
+fn cancelling_a_restored_partial_compensation_does_not_repeat_an_undo() {
+    // Arrange
+    let engine = engine();
+    let mut current = view();
+    let (first_jobs, selected) = fail_third_step(&engine, &current);
+    let (_, partial) = complete_undo(&engine, &current, 0, selected);
+    let mut state = restored(&partial);
+
+    // Act
+    let next = cancel(&current, &mut state);
+    current
+        .control
+        .try_runs
+        .insert("try-0".into(), state.clone());
+
+    // Assert
+    assert_eq!(next.node.id, "release");
+    assert!(next.is_current_in(&current));
+    assert!(!first_jobs[0].is_current_in(&current));
+    assert!(state.cancel_requested);
+    assert_eq!(
+        serialized_compensations(&state),
+        json!([
+            selected_undo(1, "refund", "completed", 2),
+            selected_undo(0, "release", "pending", 0),
+        ])
+    );
+}
+
+#[test]
+fn cancelling_after_a_failed_undo_moves_to_finally_without_retrying_it() {
+    // Arrange
+    let engine = engine();
+    let current = view();
+    let (_, selected) = fail_third_step(&engine, &current);
+    let (_, failed_undo) = engine
+        .apply_control_compensation_step(
+            &ctx(&current, &job(), 0, &None, &Some("refund failed".into())),
+            selected,
+        )
+        .expect("failed undo");
+    let mut state = restored(&failed_undo);
+
+    // Act
+    let next = cancel(&current, &mut state);
+
+    // Assert
+    assert_eq!(next.node.id, "cleanup");
+    assert_eq!(state.compensations, failed_undo.compensations);
+    assert_eq!(state.compensation_error.as_deref(), Some("refund failed"));
+    assert_eq!(state.compensation_error_index, Some(0));
+}
