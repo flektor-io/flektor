@@ -16,13 +16,11 @@ of this project could run them:
 | Fedora 45, kernel 7.2.11 | 10 | Sufficient |
 
 The table shows the state before this work. The job is not a required check. On a kernel older than ABI 10 it now
-skips the enforcement tests with a warning and runs the other tests. A green result with that warning is not
-evidence for the sandbox.
+runs the enforcement tests in a virtual machine, and the other tests on the runner.
 
 ## Starting point
 
-- **First task** — Start a virtual machine with Landlock ABI 10 in the `Linux sandbox enforcement` job. Both manual runs
-  are done.
+- **First task** — None. Both architectures and the hosted virtual machine have a record below.
 - **Required inputs** — A clone of `main` that contains this file. No earlier session is necessary.
 - **Budget** — Zero additional charges. Use a free virtual machine program and a free Linux distribution.
 
@@ -30,10 +28,14 @@ evidence for the sandbox.
 
 1. Run the commands of the CI job in a Fedora 45 virtual machine on Linux arm64. Done, see the record below.
 2. Repeat them on Linux x64 with a native x64 processor. Done, see the record below.
-3. Skip the enforcement tests with a warning when the hosted kernel is too old, and run the other tests of the job.
-   Done. The tests start again without a change when hosted runners have Landlock ABI 10.
-4. Start a virtual machine with a recent kernel in the same job, so that each change gets x64 evidence. Pending, in a
-   separate pull request.
+3. Run the enforcement tests directly on the runner when its kernel has Landlock ABI 10. Done. No change is necessary
+   when hosted runners get that kernel.
+4. Start a virtual machine with a recent kernel in the same job when the runner is older, so that each change gets x64
+   evidence. Done in [landlock-vm](../../.github/actions/landlock-vm/action.yml). The first hosted run passed, see the record below.
+
+The virtual machine uses the Fedora Cloud image that
+[image.env](../../.github/actions/landlock-vm/image.env) pins by digest, and it has no network access. Fedora moves old
+releases to its archive. When the download fails for that reason, change the address and the digest together.
 
 The two architectures need separate evidence. Landlock and cgroups have the same behavior on both. The seccomp filter
 does not: system call numbers are different, and x86_64 also has the x32 numbers, which the filter must refuse.
@@ -192,3 +194,26 @@ instructions, covers it.
 
 The first builds used two target directories at the same time. The tests ran one command at a time. No defect was
 found, and no test or requirement was changed.
+
+### Virtual machine of the CI job, 2026-12-26
+
+The script of the job ran in an `ubuntu:24.04` container on the Apple M5 Pro, with QEMU emulation of x64 instead of KVM.
+The guest was Fedora Cloud 45, kernel `7.2.11-300.fc45.x86_64`, Landlock ABI 10, and the run took 77 seconds.
+
+| Check | Result |
+| --- | --- |
+| Kernel capabilities | 1 passed. cgroups v2 with `cpu`, `memory`, and `pids` delegated |
+| Ignored sandbox enforcement tests | 11 passed, 0 failed, 0 ignored |
+| Required ABI set to 11 | The script fails, as expected |
+| Image with a different digest | The script fails and removes the image, as expected |
+
+### Hosted runner with KVM, 2026-12-26
+
+Commit `e70a1ece145cf127f998b358b176e6a2ef254a36`, `Linux sandbox enforcement` job on `ubuntu-24.04`, 4 minutes and
+59 seconds in total. The runner reported Landlock ABI 8, so the job started the virtual machine: Fedora Cloud 45, kernel
+`7.2.11-300.fc45.x86_64`, Landlock ABI 10.
+
+| Check | Result |
+| --- | --- |
+| Ignored sandbox enforcement tests | 11 passed, 0 failed |
+| Image cache | Saved for the next run |

@@ -79,7 +79,8 @@ tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
 url = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 zeroize = { workspace = true, optional = true }
-[target.'cfg(windows)'.dependencies]
+# Windows has no system SASL, and a static musl executable cannot link the shared one.
+[target.'cfg(any(windows, target_env = "musl"))'.dependencies]
 sasl2-sys = { workspace = true, optional = true }
 [dev-dependencies]
 flektor-hosting-testkit = { workspace = true, features = ["testing"] }

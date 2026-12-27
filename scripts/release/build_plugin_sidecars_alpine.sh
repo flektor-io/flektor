@@ -28,6 +28,7 @@ if [[ -z "$image_reference" ]]; then
 fi
 printf 'Using %s\n' "$image_reference"
 
+# The bundled SASL predates C23, the default standard of the C compiler in this image.
 run_builder() {
   local mode="$1"
   shift
@@ -40,6 +41,8 @@ run_builder() {
     --env TARGET="$target" \
     --env CARGO_TARGET_DIR=/workspace/target \
     --env "CARGO_BUILD_JOBS=$builder_cargo_jobs" \
+    --env CARGO_PROFILE_DEV_DEBUG=0 \
+    --env CFLAGS=-std=gnu17 \
   "$image_reference" sh -euc '
     apk add --no-cache bash build-base cmake cyrus-sasl-dev krb5-dev linux-headers \
       openssl-dev perl pkgconf protobuf-dev python3 zlib-dev
@@ -51,6 +54,8 @@ run_builder() {
     protoc --version
     if [ "$SIDECAR_MODE" = --only-privileged-tests ]; then
       . scripts/release/delegate_container_cgroups.sh
+      # Landlock does not match an executable on the shared directory of Docker Desktop.
+      export CARGO_TARGET_DIR=/var/tmp/flektor-privileged-tests
     fi
     python3 scripts/release/build_plugin_sidecars.py "$TARGET" "$SIDECAR_MODE"
   '

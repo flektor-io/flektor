@@ -66,6 +66,7 @@ use tower::ServiceBuilder;
 use uuid::Uuid;
 
 use crate::operations::OperationError;
+use crate::server_profile::ServerProfileError;
 
 const MAX_BOOTSTRAP_BYTES: usize = 1024 * 1024;
 const READINESS_TIMEOUT: Duration = Duration::from_secs(30);
@@ -653,7 +654,8 @@ async fn compose_local_runtime(
     worker_activation: Arc<dyn WorkerActivationPort>,
 ) -> Result<FlektorRuntime, Box<dyn Error + Send + Sync>> {
     let http: Arc<dyn CapabilityInvoker> = Arc::new(
-        HttpProvider::new([HTTP_REQUEST_CAPABILITY, HTTP_GRAPHQL_CAPABILITY])?
+        HttpProvider::new([HTTP_REQUEST_CAPABILITY, HTTP_GRAPHQL_CAPABILITY])
+            .map_err(|_| ServerProfileError::HttpClient)?
             .with_secrets(Arc::new(EnvSecretHandles::default())),
     );
     let mut builder = RuntimeBuilder::new()
