@@ -77,6 +77,5 @@ secrets with an unknown format were not covered. Push protection stays off until
 ### Closed by the owner, 2026-12-27
 
 The owner confirmed the closure with the limits above. Activity after 2026-12-24 is outside the sweep.
-The owner also chose to enable push protection, which replaces the earlier decision to leave it off. On
-2026-12-27 the setting was still disabled: only the owner can change it, under
-Settings, Advanced Security, Push protection.
+The owner also chose to enable push protection, which replaces the earlier decision to leave it off. The
+owner enabled it the same day, and the public API reports it as enabled.
