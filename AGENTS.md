@@ -41,7 +41,7 @@ change in the correct owner.
   The engine-host binary source lives under `apps/loopback/src/bin` in the `flektor-app-loopback`
   package.
 - `hosting/src/code` and `hosting/code-contracts`: optional Code authoring, contracts, worker adapter,
-  and VM. `extensions/` holds no source.
+  and VM.
 - `sdk/rust` (`flektor-sdk`): published Rust facade over Contracts, Core, Runtime, Host, and Plugin
   SDK. Its public Rust API is the product boundary; private `pub` items can still be cross-crate
   contracts.
