@@ -110,3 +110,9 @@ product decision, because it causes a rebalance for each short interruption.
 
 - **Upgrade and rollback pairs.** 0.1.0 is the first release, so no earlier binary or schema exists. The
   [engine upgrade guide](../operations/engine-upgrades.md) stays without a rehearsal between versions.
+
+### Owner decision, 2026-12-27
+
+A Host that loses only PostgreSQL keeps its Kafka partitions. Leaving the consumer group would cause a
+rebalance for each short interruption. The operator action in the
+[runbook](../operations/runbooks.md) stays. No code changes.
