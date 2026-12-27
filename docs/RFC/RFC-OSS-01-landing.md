@@ -1,6 +1,6 @@
 # RFC OSS-01 · Show the product README on GitHub
 
-**Implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -41,15 +41,16 @@ the pre-release state, and one table that leads with Bun, then Node.js and Rust.
 target inventory, and the preparation for restricted networks. `./scripts/check.sh docs` checks its
 relative links; they resolve on this branch.
 
-`dev` is now integrated into `main`. On 2026-12-27, at `main` commit `34b0720`, both requests were repeated
-without a token:
+`dev` is now integrated into `main`. On 2026-12-27, at `main` commit `c72001f`, the README endpoint without
+a token returns `README.md`, blob `a56a3bd`, and `.github/README.md` no longer exists. The anonymous
+selection is confirmed.
 
-| Request without a token | Result |
-| --- | --- |
-| README endpoint, default branch `main` | `README.md`, blob `becaf1f`, the product page |
-| Repository front page, signed out | Renders `README.md` |
+The same day the README was rewritten, and the description above no longer matches it. It links
+[release availability](../reference/release-availability.md) and
+[security reporting](../../SECURITY.md) directly.
 
-`.github/README.md` no longer exists. From the README, one link reaches installation
-([Get started](../../README.md#get-started)), the
-[supported targets](../../sdk/metadata/inventory/native-host-support.json) and
-[security reporting](../../SECURITY.md).
+**Pending.** The current [README](../../README.md) no longer meets these parts of the proposed work:
+
+- It does not label the project as a pre-release (item 3).
+- It has no Bun, Node.js with npm and Rust routes. It starts with a Rust test run from a checkout (item 3).
+- It does not show the expected JSON of the order example (item 2).
