@@ -1760,15 +1760,16 @@ impl<DB: Database> Drop for PoolConnectionLease<DB> {
     }
 }
 
-#[cfg(all(test, feature = "sql-postgres"))]
+#[cfg(feature = "sql-postgres")]
+#[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
-    use std::time::Duration;
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
     use flektor_plugin_sdk::CapabilityInvocationContext;
     use serde_json::json;
 
-    use super::{SqlBinding, SqlSettings};
+    use super::{DataErrorClass, SqlBinding, SqlSettings};
     use crate::provider_sql::postgres::PostgresSqlProvider;
 
     #[test]
@@ -1837,25 +1838,117 @@ mod tests {
         assert!(oversized.is_err());
     }
 
-    #[test]
-    fn operation_timeout_is_clamped_to_binding_deadline() {
-        // Arrange
+    /// The clock is read inside `invocation_deadline`, so the expected instant is bounded by
+    /// readings taken on both sides of the call.
+    fn assert_configured_deadline(
+        ceiling_ms: u64,
+        requested_ms: Option<u64>,
+        context: &CapabilityInvocationContext,
+        expected_ms: u64,
+    ) {
         let binding = SqlBinding {
             dsn: "@secret.ORDERS_DATABASE_URL".into(),
+            statement_timeout_ms: ceiling_ms,
+            ..SqlBinding::default()
+        };
+        let expected = Duration::from_millis(expected_ms);
+
+        let before = Instant::now();
+        let deadline = PostgresSqlProvider::invocation_deadline(context, &binding, requested_ms)
+            .expect("deadline");
+        let after = Instant::now();
+
+        assert!(deadline >= before + expected);
+        assert!(deadline <= after + expected);
+    }
+
+    fn context_with_deadline(deadline_unix_ms: u64) -> CapabilityInvocationContext {
+        CapabilityInvocationContext {
+            deadline_unix_ms: Some(deadline_unix_ms),
+            ..CapabilityInvocationContext::default()
+        }
+    }
+
+    fn unix_now_ms() -> u64 {
+        u64::try_from(
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("clock after the Unix epoch")
+                .as_millis(),
+        )
+        .expect("current time in milliseconds")
+    }
+
+    #[test]
+    fn operation_timeout_is_clamped_to_binding_deadline() {
+        let context = CapabilityInvocationContext::default();
+
+        // REF-08 D1 and D2: below and above the ceiling, without an invocation deadline.
+        assert_configured_deadline(100, Some(30), &context, 30);
+        assert_configured_deadline(100, Some(500), &context, 100);
+        // D4 and D5: no requested bound, and a requested bound equal to the ceiling.
+        assert_configured_deadline(100, None, &context, 100);
+        assert_configured_deadline(100, Some(100), &context, 100);
+    }
+
+    #[test]
+    fn remaining_invocation_budget_shortens_both_requested_timeouts() {
+        // REF-08 D3: a 100 ms ceiling, requests of 30 and 500 ms, and 10 ms remaining.
+        let binding = SqlBinding {
             statement_timeout_ms: 100,
             ..SqlBinding::default()
         };
+        for requested_ms in [30, 500] {
+            let started = Instant::now();
+            let context = context_with_deadline(unix_now_ms() + 10);
+
+            let outcome =
+                PostgresSqlProvider::invocation_deadline(&context, &binding, Some(requested_ms));
+            let finished = Instant::now();
+
+            match outcome {
+                Ok(deadline) => assert!(deadline <= finished + Duration::from_millis(10)),
+                // Only reachable if the scheduler suspended this test past the whole budget.
+                Err(error) => {
+                    assert!(finished.duration_since(started) >= Duration::from_millis(9));
+                    assert_eq!(error, DataErrorClass::Timeout.into_operator_error());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn expired_invocation_deadline_has_the_data_timeout_class() {
+        // REF-08 D6: expired long ago, and expiring at the current millisecond.
+        let binding = SqlBinding::default();
+        for deadline_unix_ms in [0, 1, unix_now_ms()] {
+            let context = context_with_deadline(deadline_unix_ms);
+
+            let error = PostgresSqlProvider::invocation_deadline(&context, &binding, Some(30))
+                .expect_err("expired deadline");
+
+            assert_eq!(error, DataErrorClass::Timeout.into_operator_error());
+        }
+    }
+
+    #[test]
+    fn zero_requested_timeout_yields_an_immediate_deadline() {
+        // REF-08 D7: `DatabaseConfig::validate` rejects zero before this computation.
+        assert_configured_deadline(100, Some(0), &CapabilityInvocationContext::default(), 0);
+    }
+
+    #[test]
+    fn oversized_requested_timeout_is_clamped_to_the_binding() {
+        // REF-08 D8.
         let context = CapabilityInvocationContext::default();
+        assert_configured_deadline(100, Some(u64::MAX), &context, 100);
+    }
 
-        // Act
-        let lower = PostgresSqlProvider::invocation_deadline(&context, &binding, Some(30))
-            .expect("lower operation timeout");
-        let higher = PostgresSqlProvider::invocation_deadline(&context, &binding, Some(500))
-            .expect("requested timeout is clamped to binding");
-
-        // Assert
-        let separation = higher.duration_since(lower);
-        assert!(separation >= Duration::from_millis(50));
-        assert!(separation < Duration::from_millis(250));
+    // Windows cannot represent this wall-clock instant, so the result differs by platform.
+    #[cfg(unix)]
+    #[test]
+    fn oversized_invocation_deadline_keeps_the_configured_timeout() {
+        // REF-08 D8.
+        assert_configured_deadline(100, Some(30), &context_with_deadline(u64::MAX), 30);
     }
 }
