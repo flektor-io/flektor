@@ -1,5 +1,31 @@
 # Flektor RFC index
 
+## Workflow performance roadmap
+
+Eight proposed experiments target large latency or resource improvements. Rank indicates
+suggested implementation order. P0 identifies the first engineering investigations in
+this series only. P1 identifies a workload-specific or dependent investigation. Neither
+changes release gates. M means a bounded coordinated experiment and L spans multiple
+layers or requires a storage design.
+
+| Rank | Proposal | Priority | Effort | Mode | First outcome |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | [PERF-29 · Build one authoritative delta per graph completion](RFC-PERF-29-incremental-deltas.md) | P0 | L | Both | Remove the intermediate view round trip, then measure sparse updates. |
+| 2 | [PERF-30 · Persist a durable chain with one working view](RFC-PERF-30-chain-persistence.md) | P0 | L | Durable | Reduce full reads and writes inside an atomic chain. |
+| 3 | [PERF-31 · Bound runnable work per execution](RFC-PERF-31-execution-window.md) | P0 | M | Both | Find a fair concurrency window before adapting it. |
+| 4 | [PERF-32 · Run eligible pure segments in the volatile Host](RFC-PERF-32-volatile-segments.md) | P0 | L | Stateless | Eliminate internal dispatch while preserving visible transitions. |
+| 5 | [PERF-33 · Separate coordination reads from historical state](RFC-PERF-33-operational-projection.md) | P1 | L | Durable | Serve claim and delivery predicates from a bounded projection. |
+| 6 | [PERF-34 · Store immutable node outputs once](RFC-PERF-34-output-ownership.md) | P1 | L | Both | Avoid carrying large unreferenced values through each revision. |
+| 7 | [PERF-35 · Account for HTTP destination budgets on the critical path](RFC-PERF-35-destination-budgets.md) | P1 | M | Both | Measure permit waits and reduce calls within the real quota. |
+| 8 | [PERF-36 · Bound recovery with partial checkpoints and compaction](RFC-PERF-36-partial-checkpoints.md) | P1 | L | Durable | Limit replay work without repeatedly rewriting unchanged state. |
+
+Start with the [50 measured cells and reproduction protocol](workflow-performance-measurements.md).
+Run PERF-29 and PERF-30 independently before combining them. Hold PERF-31 settings fixed
+when testing PERF-32. Use PERF-35 early as a diagnostic for HTTP-heavy graphs. Establish
+the remaining storage cost before PERF-33 and PERF-34, then evaluate PERF-36. Each study
+can close with a negative result. Keep [PERF-28](RFC-PERF-28-maximum-throughput-baseline.md)
+last, after candidate changes have been accepted, rejected or explicitly excluded.
+
 ## Improvement roadmap
 
 **16 proposals · 21 findings · 2026-12-26 · Source `e70a1ece145cf127f998b358b176e6a2ef254a36`**
