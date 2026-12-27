@@ -1,24 +1,26 @@
 # Flektor documentation
 
-| Goal | Start here |
+Start with [order fulfillment](../examples/order-fulfillment/README.md). One workflow shows parallel
+steps, conditional approval, retries, compensation, and recovery after a restart.
+
+| I want to | Follow this path |
 | --- | --- |
-| Run a workflow | [Rust](getting-started/rust.md) or [TypeScript](getting-started/typescript.md) |
-| Understand the parts | [Architecture in ten minutes](guides/architecture-in-ten-minutes.md), [glossary](reference/glossary.md) |
-| Do a specific task | [Task guides](guides/index.md): HTTP, retry, idempotency, approval, stuck executions |
-| Build and test | [Workflows](guides/write-and-test-a-workflow.md), [connectors](guides/write-a-connector.md), [feature guides](features/README.md) |
-| Deploy and operate | [Production](guides/production.md), [debugging](guides/debug-a-stuck-workflow.md), [runbooks](operations/runbooks.md), [data handling](operations/data-handling.md) |
-| Look up a capability or command | [SDK API](api/README.md), [CLI](reference/cli.md), [configuration and other references](reference/README.md), [feature status](reference/status.md) |
-| Work on Flektor | [Contributor path](development/contributor-path.md), [architecture](../ARCHITECTURE.md), [versioning](reference/versioning-policy.md), [release checklist](releasing/README.md), [engineering analyses](analysis/README.md) |
-| Review security and release trust | [Plugin trust](security/plugin-trust-model.md), [supply chain](security/supply-chain.md), [reporting policy](../SECURITY.md) |
+| Understand Flektor | [Follow an order through the engine](guides/architecture-in-ten-minutes.md) and look up terms in the [glossary](reference/glossary.md) |
+| Build a workflow | [Choose a run path](getting-started/README.md), then [write and test a workflow](guides/write-and-test-a-workflow.md) |
+| Connect a service | [Choose an extension](guides/choose-an-extension.md), then use the [connector inventory](features/18-connectors.md) or [write a connector](guides/write-a-connector.md) |
+| Deploy and operate | [Choose a production setup](guides/production.md), then use the [debugging guide](guides/debug-a-stuck-workflow.md), [runbooks](operations/runbooks.md), and [data handling guide](operations/data-handling.md) |
+| Contribute | [Make a first contribution](../CONTRIBUTING.md#make-your-first-contribution), then find the source and checks in the [contributor path](development/contributor-path.md) |
 
-## Owns
+## Look up a detail
 
-This directory owns the contributor and user documentation map.
-
-## Depends on
-
-Documentation describes behavior owned by source code and versioned contracts.
-
-## Does not own
-
-This directory does not define runtime behavior or replace the canonical API and contract sources.
+- [Task guides](guides/index.md) cover common workflow and operational tasks.
+- [Feature guides](features/README.md) explain workflow semantics, execution, storage, and extensibility.
+- [Reference inventory](reference/README.md) covers configuration, CLI, operations, errors, and metrics.
+  Use [SDK API references](api/README.md), [SDK differences](reference/sdk-differences.md),
+  [feature status](reference/status.md), and [release availability](reference/release-availability.md)
+  to choose a supported integration.
+- [Security](security/plugin-trust-model.md) covers plugin trust and [supply chain](security/supply-chain.md).
+  Report vulnerabilities through the [security policy](../SECURITY.md).
+- [Engineering architecture](../ARCHITECTURE.md), [engineering analyses](analysis/README.md),
+  [versioning policy](reference/versioning-policy.md), and the [release checklist](releasing/README.md)
+  cover changes to Flektor itself.

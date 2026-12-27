@@ -10,6 +10,8 @@ mod external_execution_journal;
 mod migration_apply;
 #[path = "postgres/postgres_archive.rs"]
 mod postgres_archive;
+#[path = "postgres/postgres_backlog_alerts.rs"]
+mod postgres_backlog_alerts;
 #[path = "postgres/postgres_blob_refs.rs"]
 mod postgres_blob_refs;
 #[path = "postgres/postgres_command_receipts.rs"]
@@ -80,5 +82,7 @@ mod postgres_visibility;
 mod postgres_vqueue;
 #[path = "postgres/postgres_workflow_versions.rs"]
 mod postgres_workflow_versions;
+#[path = "postgres/service_lane.rs"]
+mod service_lane;
 #[path = "postgres/visibility_query.rs"]
 mod visibility_query;

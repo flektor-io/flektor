@@ -389,7 +389,11 @@ idempotency key matches the key that created a purging execution, in any scope; 
 including those that carry a fresh idempotency key, and readiness are unaffected.
 The aggregate counter `flektor_stateless_terminal_cleanup_failure_total` uses only the fixed label
 `phase=load|purge`; it exposes no IDs, payloads, or free-form errors. `shutdown` cancels and waits
-for monitors until its deadline. On exhaustion, the Host also emits a structured log with scope,
+for monitors and the schedule and batch recovery dispatchers against one absolute deadline, which
+also covers acquiring the Host locks. A task that outlives the deadline stays supervised, so a later
+call reports its outcome, and a failed join stays failed. Once cancellation is requested, the
+dispatchers claim no batch, mark no batch item, and start no scheduled execution. The PostgreSQL
+processed-row sweep reports a failed task and a timeout as separate store errors. On exhaustion, the Host also emits a structured log with scope,
 catalog code and category, phase, and execution correlation, without recording the provider's
 free-form cause. The implementation lives in `hosting/src/embedded_host.rs` and
 `embedded_host/control.rs`; read, purge, metric, and shutdown scenarios are tested in

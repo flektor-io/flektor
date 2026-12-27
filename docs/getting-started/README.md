@@ -1,17 +1,17 @@
-# Quickstarts
+# Get started with Flektor
 
-Each guide registers and runs the same local, stateless workflow, then closes the session. The
-stateless managed Host keeps terminal executions in memory for five minutes and at most 256
-executions by default; this short diagnostic window is not durable storage. The matching standalone
-projects are under [`examples/quickstart/`](../../examples/quickstart/).
+Use the [order fulfillment walkthrough](../../examples/order-fulfillment/README.md) to explore a
+workflow that branches, waits for a review, retries payment, and compensates after failures.
 
-| Language | Guide | Standalone project |
-|---|---|---|
-| Rust | [Rust quickstart](rust.md) | [Rust example](../../examples/quickstart/rust/) |
-| TypeScript | [TypeScript quickstart](typescript.md) | [TypeScript example](../../examples/quickstart/typescript/) |
+| I want to | Start here |
+| --- | --- |
+| Explore the workflow from a checkout | [Run the Rust SDK scenarios](../../examples/order-fulfillment/README.md#run-the-scenarios-from-a-checkout) |
+| Run a TypeScript application | [Run the shop in memory](../../examples/order-fulfillment/README.md#run-it-in-memory) with Bun |
+| See an execution survive a restart | [Run the shop with PostgreSQL](../../examples/order-fulfillment/README.md#run-it-with-postgresql) |
 
-Both guides use the same [`workflow.yaml`](../../examples/quickstart/workflow.yaml) and expected
-result.
+For the mechanics of installing an SDK, registering YAML, and closing a session in a standalone
+project, use the [Rust](rust.md) or [TypeScript](typescript.md) SDK setup reference. Check
+[release availability](../reference/release-availability.md) before using registry commands.
 
 To change the size limits of the local Host, read
 [requested and effective resource limits](resource-limits.md).

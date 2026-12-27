@@ -57,7 +57,7 @@ rdkafka-sys = { version = "4.10.0", default-features = false, features = ["cmake
 sasl2-sys = { workspace = true, optional = true }
 
 [dev-dependencies]
-sqlx.workspace = true
+sqlx = { workspace = true, features = ["postgres"] }
 testcontainers-modules = { version = "0.15.0", features = ["kafka", "postgres"] }
 
 [lints]

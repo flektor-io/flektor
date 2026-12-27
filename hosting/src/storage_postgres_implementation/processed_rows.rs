@@ -366,17 +366,77 @@ impl ResourceLifecycle for PostgresProcessedRowSweepResource {
                 reason: "processed-row sweep state is unavailable".into(),
             })?
             .take();
-        let Some(mut task) = task else {
+        let Some(task) = task else {
             return Ok(());
         };
         task.cancellation.send_replace(true);
-        if timeout(deadline, &mut task.handle).await.is_err() {
-            task.handle.abort();
-            let _ = task.handle.await;
-            return Err(CoreError::Store {
-                reason: "processed-row sweep shutdown timed out".into(),
-            });
+        join_sweep(task.handle, deadline).await
+    }
+}
+
+/// Waits for the cancelled sweep task and aborts it when the deadline expires.
+async fn join_sweep(mut handle: JoinHandle<()>, deadline: Duration) -> Result<(), CoreError> {
+    let reason = match timeout(deadline, &mut handle).await {
+        Ok(Ok(())) => return Ok(()),
+        // The join error carries the panic message, so it is not forwarded.
+        Ok(Err(_)) => "processed-row sweep task failed",
+        Err(_) => {
+            handle.abort();
+            let _ = handle.await;
+            "processed-row sweep shutdown timed out"
         }
-        Ok(())
+    };
+    Err(CoreError::Store {
+        reason: reason.into(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::future::pending;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use flektor_contracts::domain::error::CoreError;
+    use tokio::spawn;
+
+    use super::join_sweep;
+
+    const DEADLINE: Duration = Duration::from_millis(50);
+
+    fn store_reason(result: Result<(), CoreError>) -> String {
+        match result {
+            Err(CoreError::Store { reason }) => reason,
+            other => panic!("expected a store error, got {other:?}"),
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn completed_sweep_task_joins_cleanly() {
+        assert!(join_sweep(spawn(async {}), DEADLINE).await.is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn failed_sweep_task_is_reported_without_its_panic_message() {
+        let handle = spawn(async { panic!("secret-value") });
+
+        let reason = store_reason(join_sweep(handle, DEADLINE).await);
+
+        assert_eq!(reason, "processed-row sweep task failed");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn timed_out_sweep_task_is_aborted_and_joined() {
+        let owned = Arc::new(());
+        let held = Arc::clone(&owned);
+        let handle = spawn(async move {
+            let _held = held;
+            pending::<()>().await;
+        });
+
+        let reason = store_reason(join_sweep(handle, DEADLINE).await);
+
+        assert_eq!(reason, "processed-row sweep shutdown timed out");
+        assert_eq!(Arc::strong_count(&owned), 1);
     }
 }

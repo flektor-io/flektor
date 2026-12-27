@@ -1,8 +1,43 @@
 # Flektor RFC index
 
+## Contributor workflow
+
+[DX-04 · Simplify contributions and protect human authorship](RFC-DX-04-contribution-workflow.md)
+proposes a shorter path for contributors and common attribution rules for human and assisted work.
+Both can start independently of the improvement roadmap.
+
+## Workflow performance roadmap
+
+Eight proposed experiments target large latency or resource improvements. Rank indicates
+suggested implementation order. P0 identifies the first engineering investigations in
+this series only. P1 identifies a workload-specific or dependent investigation. Neither
+changes release gates. M means a bounded coordinated experiment and L spans multiple
+layers or requires a storage design.
+
+| Rank | Proposal | Priority | Effort | Mode | First outcome |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | [PERF-29 · Build one authoritative delta per graph completion](RFC-PERF-29-incremental-deltas.md) | P0 | L | Both | Remove the intermediate view round trip, then measure sparse updates. |
+| 2 | [PERF-30 · Persist a durable chain with one working view](RFC-PERF-30-chain-persistence.md) | P0 | L | Durable | Reduce full reads and writes inside an atomic chain. |
+| 3 | [PERF-31 · Bound runnable work per execution](RFC-PERF-31-execution-window.md) | P0 | M | Both | Find a fair concurrency window before adapting it. |
+| 4 | [PERF-32 · Run eligible pure segments in the volatile Host](RFC-PERF-32-volatile-segments.md) | P0 | L | Stateless | Eliminate internal dispatch while preserving visible transitions. |
+| 5 | [PERF-33 · Separate coordination reads from historical state](RFC-PERF-33-operational-projection.md) | P1 | L | Durable | Serve claim and delivery predicates from a bounded projection. |
+| 6 | [PERF-34 · Store immutable node outputs once](RFC-PERF-34-output-ownership.md) | P1 | L | Both | Avoid carrying large unreferenced values through each revision. |
+| 7 | [PERF-35 · Account for HTTP destination budgets on the critical path](RFC-PERF-35-destination-budgets.md) | P1 | M | Both | Measure permit waits and reduce calls within the real quota. |
+| 8 | [PERF-36 · Bound recovery with partial checkpoints and compaction](RFC-PERF-36-partial-checkpoints.md) | P1 | L | Durable | Limit replay work without repeatedly rewriting unchanged state. |
+
+Start with the [50 measured cells and reproduction protocol](workflow-performance-measurements.md).
+Run PERF-29 and PERF-30 independently before combining them. Hold PERF-31 settings fixed
+when testing PERF-32. Use PERF-35 early as a diagnostic for HTTP-heavy graphs. Establish
+the remaining storage cost before PERF-33 and PERF-34, then evaluate PERF-36. Each study
+can close with a negative result. Keep [PERF-28](RFC-PERF-28-maximum-throughput-baseline.md)
+last, after candidate changes have been accepted, rejected or explicitly excluded.
+
 ## Improvement roadmap
 
 **16 proposals · 21 findings · 2026-12-26 · Source `e70a1ece145cf127f998b358b176e6a2ef254a36`**
+
+The original review is supplemented by [IMP-17](RFC-IMP-17-ci-contention.md), which measures
+PR validation contention against actual Actions runs.
 
 Start with [IMP-01](RFC-IMP-01-control-cadence.md) to reconcile advertised checks with actual execution.
 [IMP-02](RFC-IMP-02-postgres-service-evidence.md) is the first engineering change to pursue if a PostgreSQL builder is available.
@@ -35,6 +70,7 @@ A combined proposal carries its highest finding priority. Lower-priority steps c
 | 14 | [IMP-14 · Rehearse contention and backpressure before the throughput baseline](RFC-IMP-14-concurrency-rehearsal.md) | P2 | M | PERF-A02 | Contention measurements |
 | 15 | [IMP-15 · Decide whether customer-managed payload protection fits the Host trust model](RFC-IMP-15-payload-protection.md) | P2 | L | SEC-A01 | Trust boundary decision |
 | 16 | [IMP-16 · Choose one review trigger for large source files](RFC-IMP-16-review-policy.md) | P3 | S | PROD-A02 | One review policy |
+| 17 | [IMP-17 · Reduce CI contention without losing validation evidence](RFC-IMP-17-ci-contention.md) | P1 | M | Actions run and job history | Baseline and budget-neutral pilot |
 
 ### Milestones and dependencies
 

@@ -195,6 +195,12 @@
     },
     {
       "kind": "counter",
+      "labelKeys": [],
+      "name": "flektor_durable_backlog_observation_failures_total",
+      "unit": "failures"
+    },
+    {
+      "kind": "counter",
       "labelKeys": [
         "storage"
       ],
@@ -453,6 +459,12 @@
       "labelKeys": [],
       "name": "flektor_host_backlog_pressure",
       "unit": "boolean"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_host_backlog_warn_threshold_seconds",
+      "unit": "seconds"
     },
     {
       "kind": "histogram",
@@ -894,6 +906,12 @@
       ],
       "name": "flektor_promises_total",
       "unit": "count"
+    },
+    {
+      "kind": "gauge",
+      "labelKeys": [],
+      "name": "flektor_queue_delayed_oldest_age_seconds",
+      "unit": "seconds"
     },
     {
       "kind": "gauge",

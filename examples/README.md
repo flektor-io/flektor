@@ -1,24 +1,14 @@
 # Examples
 
-## Owns
+Start with [order fulfillment](order-fulfillment/README.md). It uses one workflow to demonstrate
+parallel work, approval by event, payment retries, compensation, and crash recovery.
 
-Runnable examples for the published Rust and TypeScript SDKs.
+| Goal | Example |
+| --- | --- |
+| Check a standalone SDK installation | [Rust](quickstart/rust/README.md) or [TypeScript](quickstart/typescript/README.md) consumer project |
+| Compare Rust and TypeScript payloads | [Message examples](messages/README.md) |
+| Write a connector | [Rust connector project](connectors/minimal-rust/README.md) |
+| Deploy a durable Host or application | [Server](deployment/server/README.md) or [TypeScript service](deployment/typescript-service/README.md) |
 
-## Depends on
-
-The public SDK entry points and the versioned contract examples they consume.
-
-## Does not own
-
-Engine test scenarios or private implementation APIs. Cross-layer engine scenarios belong in
-`apps/playground`.
-
-This directory contains runnable examples for the published Rust and TypeScript SDKs. Start with the
-[getting-started guides](../docs/getting-started/README.md), then read the
-[order fulfillment example](order-fulfillment/README.md) and use [message examples](messages/README.md)
-for equivalent Rust and TypeScript payloads, [quickstarts](quickstart/) for release
-verification, and the [TypeScript service container](deployment/typescript-service/README.md) for
-offline runtime staging and Kubernetes deployment.
-
-Cross-layer engine scenarios live in `apps/playground`; SDK examples should use only published SDK
-entry points.
+SDK examples use public interfaces. Cross-layer engine scenarios live in
+[`apps/playground`](../apps/playground/).

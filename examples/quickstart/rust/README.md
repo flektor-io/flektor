@@ -1,5 +1,9 @@
 # Rust quickstart
 
+Check [release availability](../../../docs/reference/release-availability.md) before installing the
+registry dependency. From a checkout, use the
+[order fulfillment scenarios](../../order-fulfillment/README.md#run-the-scenarios-from-a-checkout).
+
 Run `cargo run` from this directory to execute the shared order workflow. To exercise the engine-backed
 test session with manual time, a mocked payment, retries, and compensation, run
 `cargo test --test workflow_testing`.

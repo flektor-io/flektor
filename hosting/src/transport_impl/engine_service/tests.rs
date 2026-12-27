@@ -6,6 +6,7 @@ use tonic::codegen::http::HeaderValue as CodegenHttpHeaderValue;
 use std::{
     collections::BTreeSet,
     fmt::Debug,
+    iter,
     sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -15,8 +16,8 @@ use tonic::Request;
 use tonic::metadata::MetadataMap;
 
 use super::{
-    MAX_CONCURRENT_WORKER_HANDSHAKES, TraceContextInput, empty_to_none, error_envelope,
-    negotiate_contract_digest, nonzero, receive_worker_activation_hello,
+    MAX_CONCURRENT_WORKER_HANDSHAKES, NegotiationErrorInfo, TraceContextInput, empty_to_none,
+    error_envelope, negotiate_contract_digest, nonzero, receive_worker_activation_hello,
     receive_worker_activation_hello_with_timeout,
 };
 use crate::contracts::ports::IdentityError;
@@ -31,6 +32,7 @@ use crate::engine_core::internal::{
     ActivationReceipt, CoreError, ProtocolCapability, ProtocolError,
 };
 use crate::transport_impl::ServeError;
+use crate::transport_impl::contract_bundle::{COMPATIBLE_CONTRACT_DIGESTS, CONTRACT_DIGEST};
 use crate::transport_impl::engine_service::{
     BrokerCommand, EngineAuthenticator, EngineCapabilities, EngineDispatcher,
     EngineDuplexStreamRequest, EngineGrpcService, EngineServerOptions, EngineStream,
@@ -1081,6 +1083,141 @@ fn contract_negotiation_accepts_own_and_listed_digests_only() {
     assert_eq!(own_result, Some(current.as_str()));
     assert_eq!(listed_result, Some(listed.as_str()));
     assert_eq!(unlisted_result, None);
+}
+
+fn unrelated_contract_digest() -> String {
+    format!("sha256:{}", "c".repeat(64))
+}
+
+fn custom_contract_digest() -> String {
+    format!("sha256:{}", "a".repeat(64))
+}
+
+fn negotiate_request(contract_digest: &str) -> flektor_engine_v1::NegotiateRequest {
+    flektor_engine_v1::NegotiateRequest {
+        client_min_version: 1,
+        client_max_version: 1,
+        capabilities: Vec::new(),
+        handshake: true,
+        contract_digest: contract_digest.into(),
+        product_version: "1.0.0".into(),
+        error_contract_version: "1.0.0".into(),
+    }
+}
+
+async fn negotiate_with_host(
+    host_digest: &str,
+    request: flektor_engine_v1::NegotiateRequest,
+) -> Result<String, tonic::Status> {
+    EngineGrpcService::new(Arc::new(TestDispatcher))
+        .with_contract_digest(host_digest)
+        .expect("valid Host digest")
+        .negotiate(Request::new(request))
+        .await
+        .map(|response| response.into_inner().contract_digest)
+}
+
+fn negotiation_reason(status: &tonic::Status) -> String {
+    NegotiationErrorInfo::from_status(status)
+        .expect("typed negotiation error")
+        .reason
+}
+
+#[tokio::test]
+async fn built_in_host_negotiates_own_and_listed_digests_and_rejects_unrelated_peers() {
+    // Arrange
+    let accepted = iter::once(CONTRACT_DIGEST).chain(COMPATIBLE_CONTRACT_DIGESTS.to_vec());
+    let unrelated = unrelated_contract_digest();
+
+    for peer in accepted {
+        // Act
+        let negotiated = negotiate_with_host(CONTRACT_DIGEST, negotiate_request(peer)).await;
+
+        // Assert
+        assert_eq!(negotiated.expect("own or listed digest"), peer);
+    }
+
+    // Act
+    let status = negotiate_with_host(CONTRACT_DIGEST, negotiate_request(&unrelated))
+        .await
+        .expect_err("unrelated digest");
+
+    // Assert
+    assert_eq!(status.code(), tonic::Code::FailedPrecondition);
+    assert_eq!(negotiation_reason(&status), "CONTRACT_DIGEST_MISMATCH");
+}
+
+#[tokio::test]
+async fn custom_digest_host_negotiates_only_its_own_digest() {
+    // Arrange
+    let host = custom_contract_digest();
+    let unrelated = unrelated_contract_digest();
+    let rejected = [unrelated.as_str(), CONTRACT_DIGEST]
+        .into_iter()
+        .chain(COMPATIBLE_CONTRACT_DIGESTS.to_vec());
+
+    // Act
+    let own = negotiate_with_host(&host, negotiate_request(&host)).await;
+
+    // Assert
+    assert_eq!(own.expect("own digest"), host);
+    for peer in rejected {
+        let status = negotiate_with_host(&host, negotiate_request(peer))
+            .await
+            .expect_err("only exact equality applies");
+        assert_eq!(negotiation_reason(&status), "CONTRACT_DIGEST_MISMATCH");
+    }
+}
+
+#[tokio::test]
+async fn accepted_digests_still_require_matching_product_and_error_catalog_versions() {
+    // Arrange
+    let custom = custom_contract_digest();
+    let peers = iter::once((CONTRACT_DIGEST, CONTRACT_DIGEST))
+        .chain(
+            COMPATIBLE_CONTRACT_DIGESTS
+                .iter()
+                .map(|listed| (CONTRACT_DIGEST, *listed)),
+        )
+        .chain(iter::once((custom.as_str(), custom.as_str())));
+
+    for (host, peer) in peers {
+        let mut other_product = negotiate_request(peer);
+        other_product.product_version = "1.1.0".into();
+        let mut other_catalog = negotiate_request(peer);
+        other_catalog.error_contract_version = "2.0.0".into();
+
+        // Act
+        let product = negotiate_with_host(host, other_product)
+            .await
+            .expect_err("product minor mismatch");
+        let catalog = negotiate_with_host(host, other_catalog)
+            .await
+            .expect_err("error catalog mismatch");
+
+        // Assert
+        assert_eq!(negotiation_reason(&product), "MINOR_VERSION_MISMATCH");
+        assert_eq!(
+            negotiation_reason(&catalog),
+            "ERROR_CATALOG_VERSION_MISMATCH"
+        );
+    }
+}
+
+#[test]
+fn durable_activation_stream_rejects_a_listed_digest() {
+    for listed in COMPATIBLE_CONTRACT_DIGESTS {
+        // Arrange
+        let mut hello = broker_hello("worker-listed", 1);
+        hello.contract_digest = (*listed).into();
+
+        // Act
+        let status = validate_worker_contract_digest(&hello, Some(CONTRACT_DIGEST))
+            .expect_err("the activation stream applies exact equality");
+
+        // Assert
+        assert_eq!(negotiation_reason(&status), "CONTRACT_DIGEST_MISMATCH");
+    }
 }
 
 #[test]

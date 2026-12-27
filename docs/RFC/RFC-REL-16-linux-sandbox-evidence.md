@@ -1,6 +1,6 @@
 # RFC REL-16 · Prove the Linux sandbox on a recent kernel
 
-**In progress · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Implemented · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -20,7 +20,7 @@ runs the enforcement tests in a virtual machine, and the other tests on the runn
 
 ## Starting point
 
-- **First task** — None. Both architectures and the hosted virtual machine have a record below.
+- **First task** — None. Both architectures, the hosted virtual machine, and the x32 rule have a record below.
 - **Required inputs** — A clone of `main` that contains this file. No earlier session is necessary.
 - **Budget** — Zero additional charges. Use a free virtual machine program and a free Linux distribution.
 
@@ -127,6 +127,9 @@ done
 `skip: kernel does not accept x32 socket syscalls` when the kernel has no x32 support. Record that text: the x32 rule
 is then not exercised, and the result must say so.
 
+The Fedora 45 kernel does not accept x32 numbers, and the Ubuntu 26.10 kernel is built without `CONFIG_X86_X32_ABI`.
+To exercise the rule, use a kernel that has the option, as in the last record below.
+
 ## Acceptance and evidence
 
 Record in this file, for each architecture: the commit, the processor, `uname -r`, the Landlock ABI, and the number of
@@ -217,3 +220,38 @@ Commit `e70a1ece145cf127f998b358b176e6a2ef254a36`, `Linux sandbox enforcement` j
 | --- | --- |
 | Ignored sandbox enforcement tests | 11 passed, 0 failed |
 | Image cache | Saved for the next run |
+
+### x32 rule on a kernel with x32 support, 2026-12-27
+
+Commit `34b072099d9d0ec035cfb758b0c60e91f8264736`. The guest was the Ubuntu 26.10 cloud image for x64, SHA-256
+`6a412b880c4ba62ce0a4834eebaf62dcc922471f186198871694284799e18680`, with a kernel built from the Ubuntu
+`linux-source-7.3.0_7.3.0-10.10` package, SHA-256
+`becefccd4560e96bcf9e7f0aba9ef830e2734a8db601c0a3f5c921582e1c726a`. Neither Fedora 45 nor Ubuntu 26.10 enables x32, so
+this kernel is not a distribution binary. QEMU 8.2.2 emulated the x64 processor (`-accel tcg -cpu max`, 4 processors,
+4 GB of memory) on a host without KVM. The guest reported `7.3.0 x86_64` and Landlock ABI 11.
+
+The kernel configuration was `x86_64_defconfig` and `kvm_guest.config`, built with GCC 13.3.0, with these changes:
+
+```bash
+./scripts/config -e X86_X32_ABI -e SECURITY -e SECURITYFS -e SECURITY_NETWORK -e SECURITY_PATH \
+  -e SECURITY_LANDLOCK --set-str LSM "landlock,yama" -e SECCOMP -e SECCOMP_FILTER -e CGROUPS -e MEMCG \
+  -e CGROUP_PIDS -e CGROUP_SCHED -e FAIR_GROUP_SCHED -e CFS_BANDWIDTH -e CPUSETS -e USER_NS -e NET_NS -e PID_NS \
+  -e VIRTIO_BLK -e VIRTIO_NET -e VIRTIO_PCI -e EXT4_FS -e VFAT_FS -e NLS_CODEPAGE_437 -e NLS_ISO8859_1 \
+  -e DEVTMPFS -e DEVTMPFS_MOUNT -e TMPFS -e UNIX_DIAG -e PACKET -e ISO9660_FS -e IPV6 -d DEBUG_INFO -d WERROR
+make olddefconfig bzImage
+```
+
+A local copy of [run.sh](../../.github/actions/landlock-vm/run.sh) booted that kernel with `-kernel`, added the x32
+and control commands below. No test was changed.
+
+| Check | Result |
+| --- | --- |
+| Kernel capabilities | 1 passed, 0 failed, 0 ignored. cgroups v2 with `cpu`, `memory`, and `pids` delegated |
+| Ignored sandbox enforcement tests | 11 passed, 0 failed, 0 ignored |
+| x32 test alone, with `--nocapture` | 1 passed in each of three runs, with no skip text |
+| x32 probe without the sandbox | Fails with `x32 socket syscall was allowed`, as expected |
+| `udp` and `non-stream-families` probes without the sandbox | Fail with `was unexpectedly allowed`, as expected |
+
+The x32 rule is therefore exercised: the kernel accepts the x32 `socket` number without the sandbox and the sidecar
+filter denies it. This run covers only the commands in the table. The other commands of the procedure have their
+record on the Fedora 45 kernel.

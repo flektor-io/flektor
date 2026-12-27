@@ -1,8 +1,12 @@
 # Get started with TypeScript
 
-**Availability.** Public npm installation is pending release. Commands marked as registry commands
-work only after publication. Until then,
-[run it with local candidate artifacts](#run-it-with-local-candidate-artifacts).
+Use this guide to set up a standalone TypeScript project when the SDK and your platform's runtime
+are listed as published in [release availability](../reference/release-availability.md).
+To build the SDK from a checkout and run a workflow with approval and compensation, follow the
+[order fulfillment walkthrough](../../examples/order-fulfillment/README.md#run-it-in-memory).
+
+Public npm installation is pending release. Until then,
+[run this guide with local candidate artifacts](#run-it-with-local-candidate-artifacts).
 
 The same program runs in Bun or in Node.js. Choose one; neither needs the other.
 

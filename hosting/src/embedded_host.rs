@@ -43,7 +43,7 @@ use std::sync::{
 };
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::{Mutex, Notify, RwLock, watch};
-use tokio::task::{JoinHandle, JoinSet};
+use tokio::task::{JoinError, JoinHandle, JoinSet};
 use tokio::time::Instant as TimeInstant;
 use tokio::time::sleep as TimeSleep;
 use tokio::time::timeout_at as TimeTimeoutAt;
@@ -340,6 +340,7 @@ pub struct EmbeddedControlHost {
     background_cancel: CancellationToken,
     shutting_down: AtomicBool,
     terminal_monitor_tasks: Mutex<JoinSet<()>>,
+    terminal_monitor_failed: AtomicBool,
     server: ServerLimitsConfig,
     sessions: SessionLimitsConfig,
     capacity_findings: Vec<Value>,
@@ -350,13 +351,13 @@ pub struct EmbeddedControlHost {
     visibility_query: Option<Arc<dyn ExecutionVisibilityQueryPort>>,
     batch_recovery_preview_store: Option<Arc<dyn BatchPreviewPort>>,
     batch_recovery_ledger_store: Option<Arc<dyn BatchLedgerPort>>,
-    batch_recovery_dispatch_task: StdMutex<Option<JoinHandle<()>>>,
+    batch_recovery_dispatch_task: Mutex<DispatcherSlot>,
     control_identity_verifier: StdRwLock<Option<Arc<dyn RequestIdentityVerifier>>>,
     visibility_identity_verifier: Option<Arc<dyn RequestIdentityVerifier>>,
     visibility_rate_limiter: VisibilityQueryRateLimiter,
     schedule_store: Option<Arc<dyn ScheduleStorePort>>,
     schedule_dispatcher: Option<Arc<dyn DurableScheduleDispatchPort>>,
-    schedule_dispatch_task: StdMutex<Option<JoinHandle<()>>>,
+    schedule_dispatch_task: Mutex<DispatcherSlot>,
     schedule_identity_verifier: Option<Arc<dyn RequestIdentityVerifier>>,
     schedule_audit: Option<Arc<dyn AdminAuditPort>>,
     admin_identity_verifier: Option<Arc<dyn RequestIdentityVerifier>>,
@@ -390,6 +391,40 @@ impl RuntimeReadGate {
 
     pub(super) fn resume(&self) {
         self.release.notify_one();
+    }
+}
+
+/// Supervision state of one background dispatcher.
+///
+/// The handle stays here until the task has exited, so a caller whose deadline expired leaves the
+/// task owned and a later stop observes it again. A failed join stays failed.
+#[derive(Debug, Default)]
+enum DispatcherSlot {
+    #[default]
+    Idle,
+    Running(JoinHandle<()>),
+    Failed,
+}
+
+impl DispatcherSlot {
+    fn install(slot: &Mutex<Self>, task: JoinHandle<()>) -> Result<(), String> {
+        let mut slot = slot
+            .try_lock()
+            .map_err(|_| "background dispatcher task slot is in use".to_owned())?;
+        *slot = Self::Running(task);
+        Ok(())
+    }
+
+    /// Waits for the task and reports whether it failed. Dropping the future keeps the handle.
+    async fn join(&mut self) -> bool {
+        if let Self::Running(task) = self {
+            *self = if task.await.is_err() {
+                Self::Failed
+            } else {
+                Self::Idle
+            };
+        }
+        matches!(self, Self::Failed)
     }
 }
 
@@ -740,34 +775,15 @@ impl EmbeddedControlHost {
         self.background_cancel.cancel();
         let monitor_join = async {
             let mut tasks = self.terminal_monitor_tasks.lock().await;
-            let mut join_failed = false;
             while let Some(result) = tasks.join_next().await {
-                join_failed |= result.is_err();
+                self.record_monitor_result(&result);
             }
-            join_failed
+            self.terminal_monitor_failed.load(Ordering::Acquire)
         };
-        let schedule_dispatch_join = async {
-            let task = self
-                .schedule_dispatch_task
-                .lock()
-                .ok()
-                .and_then(|mut task| task.take());
-            match task {
-                Some(task) => task.await.is_err(),
-                None => false,
-            }
-        };
-        let batch_recovery_dispatch_join = async {
-            let task = self
-                .batch_recovery_dispatch_task
-                .lock()
-                .ok()
-                .and_then(|mut task| task.take());
-            match task {
-                Some(task) => task.await.is_err(),
-                None => false,
-            }
-        };
+        let schedule_dispatch_join =
+            async { self.schedule_dispatch_task.lock().await.join().await };
+        let batch_recovery_dispatch_join =
+            async { self.batch_recovery_dispatch_task.lock().await.join().await };
         let background_join = async {
             let (monitor_failed, schedule_failed, recovery_failed) = tokio::join!(
                 monitor_join,
@@ -776,14 +792,21 @@ impl EmbeddedControlHost {
             );
             monitor_failed || schedule_failed || recovery_failed
         };
-        let (join_timed_out, join_failed) = match TimeTimeoutAt(deadline_at, background_join).await
-        {
-            Ok(join_failed) => (false, join_failed),
-            Err(_) => (true, false),
-        };
+        let (mut join_timed_out, join_failed) =
+            match TimeTimeoutAt(deadline_at, background_join).await {
+                Ok(join_failed) => (false, join_failed),
+                Err(_) => (true, false),
+            };
         self.result_reservations.clear();
         self.workflow_results.close();
-        let pending_cleanup = !self.pending_ephemeral_purges.lock().await.is_empty();
+        let pending_cleanup =
+            match TimeTimeoutAt(deadline_at, self.pending_ephemeral_purges.lock()).await {
+                Ok(pending) => !pending.is_empty(),
+                Err(_) => {
+                    join_timed_out = true;
+                    false
+                }
+            };
         ShutdownPreparation {
             deadline_at,
             join_timed_out,
@@ -792,11 +815,26 @@ impl EmbeddedControlHost {
         }
     }
 
+    fn record_monitor_result(&self, result: &Result<(), JoinError>) {
+        if result.is_err() {
+            self.terminal_monitor_failed.store(true, Ordering::Release);
+        }
+    }
+
+    /// Stops the background tasks and the runtime against one absolute deadline.
+    ///
+    /// The deadline covers joining the tasks and acquiring the Host locks. A task that is still
+    /// running when it expires stays supervised, so a later call observes its outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a sanitized description when the deadline expires, a background task failed,
+    /// terminal cleanup is still pending, or the runtime cannot shut down.
     pub async fn shutdown(&self, deadline: Duration) -> Result<(), String> {
         let preparation = self.prepare_shutdown(deadline).await;
-        self.runtime
-            .write()
+        TimeTimeoutAt(preparation.deadline_at, self.runtime.write())
             .await
+            .map_err(|_| "embedded host shutdown timed out waiting for the runtime".to_owned())?
             .shutdown(preparation.remaining())
             .await
             .map_err(|_error| {
@@ -810,10 +848,9 @@ impl EmbeddedControlHost {
 
     pub async fn drain(&self, deadline: Duration, reason: &str) -> Result<ShutdownOutcome, String> {
         let preparation = self.prepare_shutdown(deadline).await;
-        let outcome = self
-            .runtime
-            .write()
+        let outcome = TimeTimeoutAt(preparation.deadline_at, self.runtime.write())
             .await
+            .map_err(|_| "embedded Host drain timed out waiting for the runtime".to_owned())?
             .drain(preparation.remaining(), reason, None)
             .await
             .map_err(|_error| {
@@ -1082,6 +1119,7 @@ impl EmbeddedControlHost {
             background_cancel: CancellationToken::new(),
             shutting_down: AtomicBool::new(false),
             terminal_monitor_tasks: Mutex::new(JoinSet::new()),
+            terminal_monitor_failed: AtomicBool::new(false),
             server: options.server,
             sessions: options.sessions,
             capacity_findings: options.capacity_findings,
@@ -1092,7 +1130,7 @@ impl EmbeddedControlHost {
             visibility_query,
             batch_recovery_preview_store,
             batch_recovery_ledger_store,
-            batch_recovery_dispatch_task: StdMutex::new(None),
+            batch_recovery_dispatch_task: Mutex::new(DispatcherSlot::Idle),
             control_identity_verifier: StdRwLock::new(None),
             visibility_identity_verifier: None,
             visibility_rate_limiter: VisibilityQueryRateLimiter::default(),
@@ -1100,7 +1138,7 @@ impl EmbeddedControlHost {
                 .as_ref()
                 .and_then(|store| store.dispatch_port()),
             schedule_store,
-            schedule_dispatch_task: StdMutex::new(None),
+            schedule_dispatch_task: Mutex::new(DispatcherSlot::Idle),
             schedule_identity_verifier: None,
             schedule_audit: None,
             admin_identity_verifier: None,
@@ -1135,10 +1173,7 @@ impl EmbeddedControlHost {
             Arc::downgrade(host),
             host.background_cancel.clone(),
         )?;
-        *host
-            .schedule_dispatch_task
-            .lock()
-            .map_err(|_| "schedule dispatcher task lock is poisoned".to_owned())? = Some(task);
+        DispatcherSlot::install(&host.schedule_dispatch_task, task)?;
         Ok(())
     }
 
@@ -1151,11 +1186,7 @@ impl EmbeddedControlHost {
             Arc::downgrade(host),
             host.background_cancel.clone(),
         )?;
-        *host
-            .batch_recovery_dispatch_task
-            .lock()
-            .map_err(|_| "batch recovery dispatcher task lock is poisoned".to_owned())? =
-            Some(task);
+        DispatcherSlot::install(&host.batch_recovery_dispatch_task, task)?;
         Ok(())
     }
 
@@ -1990,7 +2021,9 @@ impl EmbeddedControlHost {
                 "embedded host is shutting down",
             ));
         }
-        while tasks.try_join_next().is_some() {}
+        while let Some(result) = tasks.try_join_next() {
+            self.record_monitor_result(&result);
+        }
         if let Some(hints) = hints
             && self.terminal_wakeups.claim_listener()
         {
@@ -2078,3 +2111,7 @@ use control::restart_receipt;
 #[cfg(test)]
 #[path = "embedded_host_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "embedded_host/shutdown_tests.rs"]
+mod shutdown_tests;

@@ -115,7 +115,9 @@ storage sizing because Flektor does not publish a portable database-free-space m
 deployment-capacity guarantee. The integration coverage for export and purge is in
 `hosting/tests/postgres/postgres_archive.rs`.
 
-The Host observes the pending count and oldest age of six durable PostgreSQL outboxes. It warns when
+With an installed `QueueObservationPort`, the Host observes the pending count and oldest age of the
+durable PostgreSQL outboxes. The PostgreSQL-only profile installs no observer, so none of what
+follows applies to it; see [backlog alerts](../operations/runbooks.md#durable-backlog-alerts). It warns when
 the oldest item exceeds five minutes, pauses admission of new starts after 30 minutes, and resumes
 automatically when every oldest pending age falls below five minutes. Running executions keep
 committing and accepted obligations are never dropped. A prolonged outage is recovered by restoring

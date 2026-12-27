@@ -324,7 +324,13 @@ until their PostgreSQL storage is implemented.
 
 Service-backed integration tests and the external SDK state and activation conformance tests use
 ephemeral PostgreSQL containers when `FLEKTOR_TEST_SERVICES=1`. Without that variable the tests
-report an explicit skip.
+report an explicit skip. When services are requested, the shared and promise fixtures fail if the
+Docker daemon is unavailable.
+
+`FLEKTOR_TEST_SERVICES=1 python3 scripts/internal/check_postgres_service_evidence.py` requires the
+journal compaction race, the stale claim fence and the scoped signal receipt. It reports each case
+as completed, failed or missing, with the database version of each completed case, in
+`target/service-evidence/postgres.json`. The CI job that runs it is separate from coverage.
 The adapter
 does not claim atomicity with Kafka, Redis, or object storage, exactly-once external effects, or
 high availability from a shared database alone.
