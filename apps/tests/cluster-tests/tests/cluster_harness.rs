@@ -107,7 +107,7 @@ impl FixtureEffectLedger {
     }
 
     async fn wait_for_attempts(&self, minimum: u64) {
-        timeout(Duration::from_secs(20), async {
+        timeout(KAFKA_FAILOVER_TIMEOUT, async {
             loop {
                 let changed = self.attempts_changed.notified();
                 if self.counts().0 >= minimum {
