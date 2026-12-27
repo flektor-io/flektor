@@ -206,6 +206,17 @@ run_stable() {
   fi
 }
 
+# The benchmark allocator features are mutually exclusive, so --all-features cannot compile this package.
+run_benchmark_checks() {
+  run_step "benchmark targets (compatible features)" \
+    cargo check -p flektor-app-benchmarks --all-targets --locked --features decision-workflow,memory-diagnostics,conformance,runtime,messaging,sql,cache-benchmark,campaign-metrics
+  run_step "benchmark Clippy absolute-path lint" \
+    cargo clippy -p flektor-app-benchmarks --all-targets --locked --no-deps \
+      --no-default-features \
+      --features components,secret-env,secret-file,graph,graph-code,runtime,conformance,sql,postgres-state,cache-benchmark,decimal,decision-workflow,expressions,stage-metrics,campaign-metrics,memory-diagnostics,messaging \
+      -- -D clippy::absolute_paths
+}
+
 run_stable_static() {
   run_step "architecture boundaries" python3 "$internal/check_architecture.py"
   run_step "embedded Control authorization inventory" python3 "$internal/check_control_authorization.py"
@@ -230,13 +241,7 @@ run_stable_static() {
   run_step "workspace Clippy (all targets and features)" \
     cargo clippy --workspace --exclude flektor-app-benchmarks --exclude rdkafka \
       --all-targets --all-features --locked --no-deps -- -D warnings
-  run_step "benchmark targets (compatible features)" \
-    cargo check -p flektor-app-benchmarks --all-targets --locked --features decision-workflow,memory-diagnostics,conformance,runtime,messaging,sql,cache-benchmark,campaign-metrics
-  run_step "benchmark Clippy absolute-path lint" \
-    cargo clippy -p flektor-app-benchmarks --all-targets --locked --no-deps \
-      --no-default-features \
-      --features components,secret-env,secret-file,graph,graph-code,runtime,conformance,sql,postgres-state,cache-benchmark,decimal,decision-workflow,expressions,stage-metrics,campaign-metrics,memory-diagnostics,messaging \
-      -- -D clippy::absolute_paths
+  run_benchmark_checks
   run_step "workspace rustdoc" env 'RUSTDOCFLAGS=-D warnings' cargo doc --workspace \
     --exclude flektor-app-benchmarks --exclude rdkafka --all-features --no-deps --locked
   run_docs
@@ -430,6 +435,8 @@ run_affected_package_checks() {
   run_step "Rust formatting" cargo fmt --all -- --check
 
   package_args=
+  all_features_args=
+  check_benchmarks=0
   check_embedded_sdk=0
   for package in "$@"; do
     case $package in
@@ -442,21 +449,35 @@ run_affected_package_checks() {
       flektor-connector-*|flektor-plugin-sdk) check_embedded_sdk=1 ;;
     esac
     package_args="$package_args -p $package"
+    if [ "$package" = flektor-app-benchmarks ]; then
+      check_benchmarks=1
+    else
+      all_features_args="$all_features_args -p $package"
+    fi
   done
 
   set -f
   run_step "affected Cargo check (product features)" \
     cargo check $package_args --all-targets --locked
-  run_step "affected Cargo check (all features)" \
-    cargo check $package_args --all-targets --all-features --locked
+  if [ -n "$all_features_args" ]; then
+    run_step "affected Cargo check (all features)" \
+      cargo check $all_features_args --all-targets --all-features --locked
+  fi
   run_step "affected Cargo Clippy (product features)" \
     cargo clippy $package_args --all-targets --locked -- -D warnings
-  run_step "affected Cargo Clippy (all features)" \
-    cargo clippy $package_args --all-targets --all-features --locked -- -D warnings
+  if [ -n "$all_features_args" ]; then
+    run_step "affected Cargo Clippy (all features)" \
+      cargo clippy $all_features_args --all-targets --all-features --locked -- -D warnings
+  fi
+  if [ "$check_benchmarks" -eq 1 ]; then
+    run_benchmark_checks
+  fi
   run_step "affected Cargo tests (product features)" \
     cargo test $package_args --all-targets --locked
-  run_step "affected Cargo tests (all features)" \
-    cargo test $package_args --all-targets --all-features --locked
+  if [ -n "$all_features_args" ]; then
+    run_step "affected Cargo tests (all features)" \
+      cargo test $all_features_args --all-targets --all-features --locked
+  fi
 
   if [ "$check_embedded_sdk" -eq 1 ]; then
     run_step "affected SDK reexport API" \
