@@ -38,7 +38,8 @@ class ContributionTests(unittest.TestCase):
         scripts = self.root / "scripts"
         (scripts / "internal").mkdir(parents=True)
         shutil.copyfile(ROOT / "scripts/contribute.sh", scripts / "contribute.sh")
-        for module in ("contribute", "check_dco", "check_commit_messages", "commit_history"):
+        for module in ("contribute", "check_dco", "check_commit_messages", "commit_history",
+                       "contribution_policy"):
             file = Path("scripts/internal") / f"{module}.py"
             shutil.copyfile(ROOT / file, self.root / file)
         (scripts / "check.sh").write_text(
@@ -64,10 +65,10 @@ class ContributionTests(unittest.TestCase):
 
     def test_fresh_base_explicit_paths_and_followup(self):
         self.git("commit", "--allow-empty", "-qm", "unrelated local commit")
-        self.invoke("start", "IMP-02")
+        self.invoke("start", "fix/imp-02")
         self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
-        self.assertEqual(self.git("branch", "--show-current"), "codex/imp-02")
-        self.assertEqual(self.git("for-each-ref", "--format=%(upstream)", "refs/heads/codex"), "")
+        self.assertEqual(self.git("branch", "--show-current"), "fix/imp-02")
+        self.assertEqual(self.git("for-each-ref", "--format=%(upstream)", "refs/heads/fix"), "")
         self.write("two words")
         output = self.invoke("submit", SUBJECT, "affected", "flektor-host", "--", "two words")
         self.assertIn("validated affected flektor-host", output)
@@ -75,21 +76,21 @@ class ContributionTests(unittest.TestCase):
         (self.root / "two words").unlink()
         self.invoke("submit", "test(host): remove fixture", "--", "two words")
         self.assertEqual(self.git("rev-list", "--count", "origin/main..HEAD"), "2")
-        self.assertEqual(self.git("rev-parse", "origin/codex/imp-02"), self.git("rev-parse", "HEAD"))
+        self.assertEqual(self.git("rev-parse", "origin/fix/imp-02"), self.git("rev-parse", "HEAD"))
         self.assertEqual(self.git("ls-remote", "origin", "refs/heads/main").split()[0], self.base)
 
     def test_rejects_unmanaged_branches_and_dirty_start(self):
         self.invoke("submit", SUBJECT, "--", "anything", success=False)
-        self.git("switch", "-q", "-c", "codex/unmanaged")
+        self.git("switch", "-q", "-c", "test/unmanaged")
         self.invoke("push", success=False)
         self.write("work")
-        self.invoke("start", "IMP-03", success=False)
+        self.invoke("start", "fix/imp-03", success=False)
         self.invoke("start", "../main", success=False)
-        self.assertEqual(self.git("branch", "--show-current"), "codex/unmanaged")
+        self.assertEqual(self.git("branch", "--show-current"), "test/unmanaged")
         self.assertEqual(self.git("status", "--short"), "?? work")
 
     def test_preserves_unlisted_and_staged_changes(self):
-        self.invoke("start", "example")
+        self.invoke("start", "test/example")
         self.write("one")
         self.write("other")
         self.invoke("submit", SUBJECT, "--", "one", success=False)
@@ -100,7 +101,7 @@ class ContributionTests(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
 
     def test_invalid_message_failed_check_and_mutation_never_commit(self):
-        self.invoke("start", "example")
+        self.invoke("start", "test/example")
         self.write("fail")
         self.assertIn("imperative", self.invoke("submit", "bad", "--", "fail", success=False))
         self.assertIn("validated docs", self.invoke("submit", SUBJECT, "docs", "--", "fail", success=False))
@@ -110,46 +111,149 @@ class ContributionTests(unittest.TestCase):
         self.assertFalse(self.git("diff", "--cached", "--name-only"))
 
     def test_retry_after_remote_rejection_does_not_duplicate_commit(self):
-        self.invoke("start", "example")
+        self.invoke("start", "test/example")
         self.write("one")
         self.git("-C", str(self.origin), "config", "receive.denyCurrentBranch", "refuse")
         self.git("-C", str(self.origin), "config", "core.bare", "false")
-        self.git("-C", str(self.origin), "symbolic-ref", "HEAD", "refs/heads/codex/example")
+        self.git("-C", str(self.origin), "symbolic-ref", "HEAD", "refs/heads/test/example")
         self.invoke("submit", SUBJECT, "--", "one", success=False)
         tip = self.git("rev-parse", "HEAD")
         self.assertNotEqual(tip, self.base)
         self.git("-C", str(self.origin), "config", "core.bare", "true")
         self.invoke("push")
-        self.assertEqual(self.git("rev-parse", "origin/codex/example"), tip)
+        self.assertEqual(self.git("rev-parse", "origin/test/example"), tip)
         self.git("commit", "--allow-empty", "-qm", "test(host): add unchecked commit")
         self.invoke("push", success=False)
-        self.assertEqual(self.git("rev-parse", "origin/codex/example"), tip)
+        self.assertEqual(self.git("rev-parse", "origin/test/example"), tip)
 
     def test_unsigned_earlier_commit_blocks_submission(self):
-        self.invoke("start", "example")
+        self.invoke("start", "test/example")
         self.git("commit", "--allow-empty", "-qm", "test(host): add fixture")
         self.write("new")
         self.assertIn("Signed-off-by", self.invoke("submit", SUBJECT, "--", "new", success=False))
-        self.assertFalse(self.git("ls-remote", "origin", "refs/heads/codex/example"))
+        self.assertFalse(self.git("ls-remote", "origin", "refs/heads/test/example"))
 
     def test_parallel_publisher_cannot_be_overwritten(self):
-        self.invoke("start", "parallel")
+        self.invoke("start", "test/parallel")
         self.git("switch", "-qc", "other")
         self.git("commit", "--allow-empty", "-qm", "test(host): simulate another checkout")
         other = self.git("rev-parse", "HEAD")
-        self.git("push", "-q", "origin", "HEAD:refs/heads/codex/parallel")
-        self.git("switch", "-q", "codex/parallel")
+        self.git("push", "-q", "origin", "HEAD:refs/heads/test/parallel")
+        self.git("switch", "-q", "test/parallel")
         self.write("one")
         self.invoke("submit", SUBJECT, "--", "one", success=False)
         self.assertNotEqual(self.git("rev-parse", "HEAD"), self.base)
-        self.assertEqual(self.git("-C", str(self.origin), "rev-parse", "codex/parallel"), other)
+        self.assertEqual(self.git("-C", str(self.origin), "rev-parse", "test/parallel"), other)
 
     def test_identity_override_prevents_signoff(self):
-        self.invoke("start", "identity")
+        self.invoke("start", "test/identity")
         self.write("new")
         self.env["GIT_COMMITTER_NAME"] = "Override"
         self.assertIn("identity overrides", self.invoke("submit", SUBJECT, "--", "new", success=False))
         self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
+
+
+    def test_bare_task_id_suggests_a_typed_name_and_branded_names_are_rejected(self):
+        self.assertIn("start fix/imp-02", self.invoke("start", "IMP-02", success=False))
+        for branch in ("codex/imp-02", "claude/imp-02", "fix/claude-imp-02", "docs/made-with-help"):
+            with self.subTest(branch=branch):
+                self.invoke("start", branch, success=False)
+        self.assertEqual(self.git("branch", "--show-current"), "main")
+        self.invoke("start", "fix/anthropic-connector-timeout")
+
+    def test_unpublished_legacy_branch_resumes_under_a_typed_name(self):
+        self.git("switch", "-q", "-c", "codex/old")
+        self.git("config", "branch.codex/old.flektorBase", self.base)
+        self.write("one")
+        self.assertIn("git branch -m", self.invoke("submit", SUBJECT, "--", "one", success=False))
+        self.git("branch", "-m", "codex/old", "fix/old")
+        self.invoke("submit", SUBJECT, "--", "one")
+        self.assertEqual(self.git("rev-parse", "origin/fix/old^"), self.base)
+
+    def test_assistant_identity_never_commits(self):
+        self.invoke("start", "fix/identity")
+        self.write("new")
+        for key, value in (("user.name", "Claude Opus 4.6"), ("user.email", "noreply@anthropic.com")):
+            with self.subTest(key=key):
+                previous = self.git("config", key)
+                self.git("config", key, value)
+                output = self.invoke("submit", SUBJECT, "--", "new", success=False)
+                self.assertIn("assistant", output)
+                self.assertNotIn(value, output)
+                self.git("config", key, previous)
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
+
+    def test_assistant_authors_and_coauthors_already_committed_block_publication(self):
+        self.invoke("start", "fix/history")
+        trailer = "Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>"
+        signoff = "Signed-off-by: Fixture Author <fixture@example.org>"
+        for extra in (["-m", f"{trailer}\n{signoff}"],
+                      ["-m", signoff, "--author", "Codex <codex@openai.com>"]):
+            with self.subTest(extra=extra[-1]):
+                self.git("commit", "--allow-empty", "-qm", "test(host): add fixture", *extra)
+                self.write("new")
+                self.assertIn("assistant", self.invoke("submit", SUBJECT, "--", "new", success=False))
+                self.git("reset", "-q", "--hard", self.base)
+        self.assertFalse(self.git("ls-remote", "origin", "refs/heads/fix/history"))
+
+    def test_hook_injected_credit_is_undone_before_publication(self):
+        self.invoke("start", "fix/hook")
+        hook = self.root / ".git/hooks/commit-msg"
+        hook.write_bytes(b'#!/bin/sh\n'
+                         b'printf "Co-Authored-By: Claude <noreply@anthropic.com>\\n" >> "$1"\n')
+        hook.chmod(0o755)
+        self.write("one")
+        self.assertIn("was undone", self.invoke("submit", SUBJECT, "--", "one", success=False))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.base)
+        self.assertEqual(self.git("status", "--short"), "?? one")
+        self.assertFalse(self.git("ls-remote", "origin", "refs/heads/fix/hook"))
+        hook.unlink()
+        self.invoke("submit", SUBJECT, "--", "one")
+
+    def test_human_coauthor_and_assisted_work_publish_the_same_metadata(self):
+        self.invoke("start", "fix/human")
+        coauthor = "Co-authored-by: Claude Shannon <shannon@example.org>"
+        signoff = "Signed-off-by: Fixture Author <fixture@example.org>"
+        self.git("commit", "--allow-empty", "-qm", "test(host): add fixture",
+                 "-m", "Fix the Claude API timeout reported by Codex users.",
+                 "-m", f"{coauthor}\n{signoff}")
+        tip = self.git("rev-parse", "HEAD")
+        self.git("config", "branch.fix/human.flektorValidated", tip)
+        self.invoke("push")
+        self.assertEqual(self.git("rev-parse", "origin/fix/human"), tip)
+
+    def test_pull_request_checks_fields_and_account_with_a_stub_cli(self):
+        self.invoke("start", "fix/pr")
+        self.write("one")
+        self.invoke("submit", SUBJECT, "--", "one")
+        stub = self.root.parent / "bin"
+        stub.mkdir()
+        log = stub / "created"
+        (stub / "gh").write_bytes((
+            '#!/bin/sh\n'
+            'if [ "$1" = api ]; then printf \'{"login":"%s","type":"%s"}\' "$GH_LOGIN" "$GH_TYPE"\n'
+            f'else echo "$@" >> "{log.as_posix()}"; fi\n').encode())
+        (stub / "gh").chmod(0o755)
+        self.env.update(PATH=f"{stub}{os.pathsep}{self.env['PATH']}", GH_LOGIN="person",
+                        GH_TYPE="User")
+        body = self.root.parent / "body.md"
+
+        def rejected(text, expected):
+            body.write_text(text, encoding="utf-8")
+            self.assertIn(expected, self.invoke("pr", str(body), success=False))
+            self.assertFalse(log.exists())
+
+        rejected("Fix it.\n\n_Generated by [Claude Code](https://claude.ai/code)_\n", "footer")
+        rejected("Fix it.\nhttps://claude.ai/code/session_01abc\n", "session")
+        self.env.update(GH_LOGIN="claude[bot]", GH_TYPE="Bot")
+        rejected("Fix it.\n", "not a person's account")
+        self.env.update(GH_LOGIN="someone-else", GH_TYPE="User")
+        self.git("config", "flektor.githubAccount", "person")
+        rejected("Fix it.\n", "flektor.githubAccount")
+        self.env["GH_LOGIN"] = "person"
+        body.write_text("> Generated by Claude, says the quoted diagnostic.\n", encoding="utf-8")
+        self.invoke("pr", str(body))
+        self.assertIn("pr create --base main --head fix/pr", log.read_text(encoding="utf-8"))
 
 
 class PullRequestTests(unittest.TestCase):
@@ -157,18 +261,19 @@ class PullRequestTests(unittest.TestCase):
         template = ROOT / ".github/PULL_REQUEST_TEMPLATE.md"
         with (
             patch.object(contribute.os, "chdir"),
-            patch.object(contribute, "current", return_value=("codex/task", "base", "tip")),
+            patch.object(contribute, "current", return_value=("fix/task", "base", "tip")),
             patch.object(contribute, "checked_tip"),
             patch.object(contribute, "remote_tip", return_value="tip"),
             patch.object(contribute, "verify_history"),
+            patch.object(contribute, "verify_account"),
             patch.object(contribute, "git", return_value=SUBJECT),
             patch.object(contribute, "run") as command,
         ):
             with patch.object(sys, "argv", ["contribute", "pr", str(template)]):
                 contribute.main()
             command.assert_called_once_with("gh", "pr", "create", "--base", "main", "--head",
-                                            "codex/task", "--title", SUBJECT, "--body-file", str(template))
+                                            "fix/task", "--title", SUBJECT, "--body-file", str(template))
             command.reset_mock()
             with patch.object(sys, "argv", ["contribute", "monitor"]):
                 contribute.main()
-            command.assert_called_once_with("gh", "pr", "checks", "codex/task", "--watch", "--fail-fast")
+            command.assert_called_once_with("gh", "pr", "checks", "fix/task", "--watch", "--fail-fast")

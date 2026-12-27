@@ -2,6 +2,7 @@
 """Prepare, validate and publish one reviewed Flektor contribution."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -12,10 +13,16 @@ import tempfile
 from check_commit_messages import CommitLinter
 from check_dco import DcoChecker
 from commit_history import GitCommit
+from contribution_policy import (
+    ASSISTANT_LOGIN,
+    branch_errors,
+    identity_errors,
+    text_errors,
+)
 
 
 MAIN = "refs/remotes/origin/main"
-BRANCH = re.compile(r"codex/[a-z0-9][a-z0-9-]*")
+IDENTITY = re.compile(r"(.*) <([^<>]*)> [0-9]+ [+-][0-9]{4}")
 
 
 def require(condition: bool, message: str) -> None:
@@ -31,6 +38,10 @@ def git(*args: str) -> str:
     return subprocess.check_output(["git", *args], text=True).rstrip("\n")
 
 
+def require_none(errors: list[str]) -> None:
+    require(not errors, "\n".join(errors))
+
+
 def clean() -> None:
     require(not git("status", "--porcelain", "--untracked-files=all"),
             "Use a clean worktree. Leave unrelated changes in their original worktree.")
@@ -41,9 +52,11 @@ def remote_tip(branch: str) -> str:
     return result.partition("\t")[0]
 
 
-def start(task: str) -> None:
-    branch = "codex/" + task.lower()
-    require(bool(BRANCH.fullmatch(branch)), "Use an RFC ID or a short hyphenated task name.")
+def start(branch: str) -> None:
+    if "/" not in branch:
+        slug = re.sub(r"[^a-z0-9]+", "-", branch.lower()).strip("-") or "short-description"
+        raise ValueError(f"Name the branch type/slug, for example start fix/{slug}")
+    require_none(branch_errors(branch))
     clean()
     run("git", "fetch", "--prune", "origin")
     require(not remote_tip(branch), "This task branch already exists on origin.")
@@ -55,7 +68,9 @@ def start(task: str) -> None:
 
 def current() -> tuple[str, str, str]:
     branch = git("branch", "--show-current")
-    require(bool(BRANCH.fullmatch(branch)), "Run start first. Only codex task branches are eligible.")
+    require(not branch_errors(branch),
+            "Run start first. Only type/slug task branches are eligible. To keep unpublished work "
+            "of an old branch and its recorded base, rename it with git branch -m <old> <type/slug>.")
     base = git("config", "--local", "--default", "", "--get", f"branch.{branch}.flektorBase")
     require(bool(base), "Only a local branch created by start can be published.")
     head = git("rev-parse", "HEAD")
@@ -72,7 +87,28 @@ def verify_history(base: str, head: str) -> None:
     linter = CommitLinter(Path.cwd())
     errors = linter.violations(base, head)
     require(not errors, linter.report(errors))
+    verify_attribution(base, head)
     run("git", "diff", "--check", base, head)
+
+
+def verify_attribution(base: str, head: str) -> None:
+    errors = []
+    for commit in DcoChecker(Path.cwd()).commits(base, head):
+        label = f"commit {commit.sha[:12]}"
+        errors += identity_errors(f"author of {label}", commit.author_name, commit.author_email)
+        errors += identity_errors(
+            f"committer of {label}", commit.committer_name, commit.committer_email)
+        errors += text_errors(f"message of {label}", commit.message)
+    require_none(errors)
+
+
+def verify_identity() -> None:
+    errors = []
+    for role in ("AUTHOR", "COMMITTER"):
+        match = IDENTITY.fullmatch(git("var", f"GIT_{role}_IDENT"))
+        require(match is not None, "Configure your own Git identity first.")
+        errors += identity_errors(role.lower(), match.group(1), match.group(2))
+    require_none(errors)
 
 
 def validate(suite: list[str]) -> None:
@@ -113,6 +149,8 @@ def submit(message: str, suite: list[str], paths: list[str]) -> None:
     require(not any(f"GIT_{role}_{field}" in os.environ
                     for role in ("AUTHOR", "COMMITTER") for field in ("NAME", "EMAIL")),
             "Remove Git identity overrides before signing off.")
+    verify_identity()
+    require_none(text_errors("commit message", message))
     verify_history(base, head)
     if head != base:
         checked_tip(branch, head)
@@ -127,6 +165,13 @@ def submit(message: str, suite: list[str], paths: list[str]) -> None:
     run("git", "commit", "-s", "-m", message)
     require(git("rev-parse", "HEAD^{tree}") == tree and git("rev-parse", "HEAD^") == head,
             "Commit contents changed. Inspect before push.")
+    try:
+        verify_attribution(head, "HEAD")
+    except ValueError as error:
+        # The commit is local and was created above, so undoing it keeps the files and loses nothing.
+        run("git", "reset", "-q", head)
+        raise ValueError(f"{error}\nThe new commit was undone and your files are kept. "
+                         "Check your Git hooks and submit again.") from error
     run("git", "config", "--local", f"branch.{branch}.flektorValidated", git("rev-parse", "HEAD"))
     push()
 
@@ -149,11 +194,34 @@ def push() -> None:
     print(f"Published {branch} at {head}")
 
 
+def verify_account() -> None:
+    account = json.loads(subprocess.check_output(["gh", "api", "user"], text=True))
+    login = str(account.get("login", ""))
+    require(account.get("type") == "User" and not ASSISTANT_LOGIN.fullmatch(login),
+            "The active gh account is not a person's account. Keep the body file as a local draft "
+            "and let the responsible person open the pull request.")
+    expected = git("config", "--default", "", "--get", "flektor.githubAccount")
+    require(not expected or login.lower() == expected.lower(),
+            "The active gh account differs from flektor.githubAccount. Run gh auth switch.")
+
+
+def open_pull_request(branch: str, base: str, head: str, body: Path) -> None:
+    require(body.is_file() and bool(body.read_text(encoding="utf-8").strip()),
+            "Supply a completed PR template.")
+    verify_history(base, head)
+    title = git("log", "-1", "--format=%s")
+    require_none(text_errors("pull request title", title)
+                 + text_errors("pull request body", body.read_text(encoding="utf-8")))
+    verify_account()
+    run("gh", "pr", "create", "--base", "main", "--head", branch,
+        "--title", title, "--body-file", str(body))
+
+
 def main() -> None:
     os.chdir(Path(__file__).resolve().parents[2])
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    commands.add_parser("start", help="create codex/<task> from origin/main").add_argument("task")
+    commands.add_parser("start", help="create type/slug from origin/main").add_argument("branch")
     commands.add_parser("status", help="show current branch and changes")
     commands.add_parser("validate", help="run a check.sh suite").add_argument("suite", nargs=argparse.REMAINDER)
     publish = commands.add_parser("submit", help="validate, sign off, commit and push")
@@ -169,7 +237,7 @@ def main() -> None:
         args, paths = args[:split], args[split + 1:]
     options = parser.parse_args(args)
     if options.action == "start":
-        start(options.task)
+        start(options.branch)
     elif options.action == "status":
         run("git", "status", "--short", "--branch")
     elif options.action == "validate":
@@ -184,11 +252,7 @@ def main() -> None:
         checked_tip(branch, head)
         require(base != head and remote_tip(branch) == head, "Publish the current commit first.")
         if options.action == "pr":
-            require(options.body.is_file() and bool(options.body.read_text(encoding="utf-8").strip()),
-                    "Supply a completed PR template.")
-            verify_history(base, head)
-            run("gh", "pr", "create", "--base", "main", "--head", branch,
-                "--title", git("log", "-1", "--format=%s"), "--body-file", str(options.body))
+            open_pull_request(branch, base, head, options.body)
         else:
             run("gh", "pr", "checks", branch, "--watch", "--fail-fast")
 
