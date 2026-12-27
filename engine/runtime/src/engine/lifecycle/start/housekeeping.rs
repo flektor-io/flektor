@@ -1,7 +1,7 @@
 //! Event delivery, ingress recovery, and outbox maintenance operations.
 
 use crate::contracts::ports::EventDeliveryStatus;
-use crate::contracts::ports::{DurableOutboxKind, QueueState};
+use crate::contracts::ports::{DurableOutboxKind, QueueObservationPort, QueueState};
 use crate::contracts::telemetry::{GuardedSink, SinkKind};
 use crate::engine::{BTreeSet, CoreError, Duration, Engine, NodeContext};
 use crate::telemetry::Metrics;
@@ -24,6 +24,19 @@ impl Engine {
         let Some(observation) = self.ports.queue_observation.as_deref() else {
             return Ok(());
         };
+        Metrics::host_backlog_warn_threshold(
+            self.ports.limits.backlog_warn_after_ms as f64 / 1_000.0,
+        );
+        self.apply_backlog_observation(observation, context)
+            .await
+            .inspect_err(|_| Metrics::durable_backlog_observation_failed())
+    }
+
+    async fn apply_backlog_observation(
+        &self,
+        observation: &dyn QueueObservationPort,
+        context: &NodeContext,
+    ) -> Result<(), CoreError> {
         let snapshot = observation.observe_queue(context, "internal-jobs").await?;
         let queue_depth = snapshot
             .states
@@ -39,6 +52,18 @@ impl Engine {
             .unwrap_or_default();
         Metrics::worker_queue_depth(queue_depth);
         Metrics::worker_queue_oldest_age(queue_oldest_age_seconds as f64);
+        if let Some(delayed) = snapshot
+            .states
+            .iter()
+            .find(|state| state.state == QueueState::Delayed)
+        {
+            // An empty delayed queue is a healthy zero; an unmeasured age exports nothing.
+            if delayed.depth == 0 {
+                Metrics::queue_delayed_oldest_age(0.0);
+            } else if let Some(age) = delayed.oldest_age_seconds.value {
+                Metrics::queue_delayed_oldest_age(age as f64);
+            }
+        }
         let durable_outboxes = observation.observe_durable_outboxes(context).await?;
         let mut oldest = durable_outboxes
             .iter()

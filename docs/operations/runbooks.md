@@ -246,7 +246,7 @@ five observed durable outboxes: internal job, entity command, blob upload, promi
 flow-control release. The legacy `execution` label is retained by the Rust API for compatibility,
 but PostgreSQL no longer emits it because the table behind it is gone. The Host warning threshold is
 five minutes of oldest pending age; new starts pause at 30 minutes and resume when all oldest
-pending items are younger than five minutes. The generic starting alert rule is owned by OPS-01 WP2.
+pending items are younger than five minutes. The reference rules are described in [Durable backlog alerts](#durable-backlog-alerts).
 Tune deployment-specific alerts to the delivery objective and PostgreSQL recovery capacity;
 provider-specific unpublished-job metrics do not replace the Host admission thresholds. Check
 database storage capacity with its operator.
@@ -263,6 +263,56 @@ Do not manually delete outbox rows, truncate history, or rewrite execution state
 thresholds, Host readiness clears the backlog note, and new starts resume automatically. Confirm
 PostgreSQL free capacity with the database operator's storage monitoring; workflow outcomes remain
 unchanged.
+
+## Durable backlog alerts
+
+These rules need an installed `QueueObservationPort`. The PostgreSQL-only profile, including
+`flektor-engine-host`, installs none: it exports no backlog series, `/readyz` reports no backlog,
+and new starts are never paused for backlog age. An embedding Host can inject one with
+`HostBuilder::queue_observation`; the Kafka queue bundle provides one. Disable these rules where no
+observer is installed. Observations run in the worker maintenance sweep
+(`worker.outboxSweepIntervalMs`), so a Host that runs no worker exports none.
+
+| Alert | Signal to check | Host status reason | Meaning |
+| --- | --- | --- | --- |
+| `FlektorDurableBacklogWarning` | `flektor_durable_outbox_oldest_age_seconds{outbox=...}` against `flektor_host_backlog_warn_threshold_seconds` | `backlog_warning`, or `admission_paused` past the pause age | An outbox is older than the warning age. |
+| `FlektorDelayedJobBacklogWarning` | `flektor_queue_delayed_oldest_age_seconds` while every `flektor_durable_outbox_pending` is zero | `backlog_warning` or `admission_paused` | Admission is using the delayed-job fallback. |
+| `FlektorBacklogAdmissionPaused` | `flektor_host_backlog_pressure` is `1` | `admission_paused` or `backlog_warning` | New starts fail with `HOST_BACKLOG_PRESSURE`. |
+
+Admission and readiness differ while a backlog drains. Admission pauses at
+`limits.backlogPauseAdmissionAfterMs` (30 minutes) and resumes only below
+`limits.backlogWarnAfterMs` (5 minutes). Readiness reports the current age only, so between the two
+it is ready with `backlog_warning` while starts are still rejected. Use
+`flektor_host_backlog_pressure` to decide whether admission is paused.
+
+The warning rules read the deployment's warning age from
+`flektor_host_backlog_warn_threshold_seconds`, and the pause rule reads the Host's own decision, so
+custom thresholds need no rule change. The join uses the `instance` and `job` target labels.
+
+Set custom thresholds in two places with the same values. Admission and the exported warning age
+read `limits` from the engine runtime configuration, while readiness reads the Host builder limits
+(`HostBuilder::limits` or `hostConfig.limits`). Setting only the Host limits on a `FlektorRuntime`
+leaves admission at the defaults.
+
+**Action.** Follow [Growing outbox](#outbox-acumulado) for the affected outbox. For the delayed-job
+fallback, restore the worker or queue consumer as in [Stalled queue](#stalled-queue).
+
+**Recovery confirmation.** `flektor_host_backlog_pressure` is `0`, the oldest-age series is below
+the warning threshold, the Host status reasons no longer include `backlog_warning` or
+`admission_paused`, and a new start is admitted.
+
+## Backlog monitoring unavailable
+
+Neither alert here shows that a backlog exists.
+
+- `FlektorBacklogObservationFailing`: `flektor_durable_backlog_observation_failures_total` is
+  rising. The backlog gauges and the admission state keep their last values, so do not read them as
+  current. Restore the observer and its PostgreSQL connectivity.
+- `FlektorBacklogUnobserved`: no target exports `flektor_host_backlog_warn_threshold_seconds`.
+  Either no observer is installed, no worker is running, or metrics are not being collected. The
+  absence is different from a healthy empty queue, which exports zeros.
+
+**Verification.** The failure counter stops rising and the outbox series are exported again.
 
 ## Durable provider failure
 

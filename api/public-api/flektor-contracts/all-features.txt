@@ -33129,7 +33129,7 @@ pub fn flektor_contracts::queue::VQueuePort::transition<'life0, 'life1, 'life2, 
 pub mod flektor_contracts::telemetry
 pub mod flektor_contracts::telemetry::metrics
 pub mod flektor_contracts::telemetry::metrics::names
-pub const flektor_contracts::telemetry::metrics::names::ALL: [&str; 180]
+pub const flektor_contracts::telemetry::metrics::names::ALL: [&str; 183]
 pub const flektor_contracts::telemetry::metrics::names::ARCHIVE_BYTES_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::ARCHIVE_EXPORTS_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::ARCHIVE_FAILURES_TOTAL: &str
@@ -33156,6 +33156,7 @@ pub const flektor_contracts::telemetry::metrics::names::DEPENDENCY_INFLIGHT: &st
 pub const flektor_contracts::telemetry::metrics::names::DEPENDENCY_REQUEST_DURATION_SECONDS: &str
 pub const flektor_contracts::telemetry::metrics::names::DEPENDENCY_SATURATED_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::DISTRIBUTED_CONTROL_OPERATIONS: &str
+pub const flektor_contracts::telemetry::metrics::names::DURABLE_BACKLOG_OBSERVATION_FAILURES_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::DURABLE_CHECKPOINTS: &str
 pub const flektor_contracts::telemetry::metrics::names::DURABLE_CHILD_RUNS: &str
 pub const flektor_contracts::telemetry::metrics::names::DURABLE_CONTINUATIONS: &str
@@ -33193,6 +33194,7 @@ pub const flektor_contracts::telemetry::metrics::names::HOST_ADMISSION_PAUSED_SE
 pub const flektor_contracts::telemetry::metrics::names::HOST_ADMISSION_REJECTIONS_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::HOST_ADMISSION_STATE: &str
 pub const flektor_contracts::telemetry::metrics::names::HOST_BACKLOG_PRESSURE: &str
+pub const flektor_contracts::telemetry::metrics::names::HOST_BACKLOG_WARN_THRESHOLD_SECONDS: &str
 pub const flektor_contracts::telemetry::metrics::names::HOST_DRAIN_DURATION_SECONDS: &str
 pub const flektor_contracts::telemetry::metrics::names::HOST_DRAIN_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::HOST_LIFECYCLE_STATE: &str
@@ -33252,6 +33254,7 @@ pub const flektor_contracts::telemetry::metrics::names::PROCESSED_ROW_SWEEP_FAIL
 pub const flektor_contracts::telemetry::metrics::names::PROCESS_RESIDENT_BYTES: &str
 pub const flektor_contracts::telemetry::metrics::names::PROMISES_TOTAL: &str
 pub const flektor_contracts::telemetry::metrics::names::PROMISE_WAIT_SECONDS: &str
+pub const flektor_contracts::telemetry::metrics::names::QUEUE_DELAYED_OLDEST_AGE_SECONDS: &str
 pub const flektor_contracts::telemetry::metrics::names::RESULT_RESERVATIONS: &str
 pub const flektor_contracts::telemetry::metrics::names::RETRY_DENIED_BY_BUDGET: &str
 pub const flektor_contracts::telemetry::metrics::names::RUNTIME_CONFIG_PENDING_RESTART: &str
@@ -33507,6 +33510,7 @@ pub fn flektor_contracts::telemetry::metrics::Metrics::dependency_request_durati
 pub fn flektor_contracts::telemetry::metrics::Metrics::dependency_saturated(&str)
 pub fn flektor_contracts::telemetry::metrics::Metrics::dirty_entries_observed(usize)
 pub fn flektor_contracts::telemetry::metrics::Metrics::distributed_control_operation(flektor_contracts::telemetry::metrics::DistributedControlOperation, flektor_contracts::telemetry::metrics::DistributedControlOutcome)
+pub fn flektor_contracts::telemetry::metrics::Metrics::durable_backlog_observation_failed()
 pub fn flektor_contracts::telemetry::metrics::Metrics::durable_checkpoint(bool)
 pub fn flektor_contracts::telemetry::metrics::Metrics::durable_child(&str)
 pub fn flektor_contracts::telemetry::metrics::Metrics::durable_continuation()
@@ -33546,6 +33550,7 @@ pub fn flektor_contracts::telemetry::metrics::Metrics::host_admission_paused_sec
 pub fn flektor_contracts::telemetry::metrics::Metrics::host_admission_rejection()
 pub fn flektor_contracts::telemetry::metrics::Metrics::host_admission_state(bool)
 pub fn flektor_contracts::telemetry::metrics::Metrics::host_backlog_pressure(bool)
+pub fn flektor_contracts::telemetry::metrics::Metrics::host_backlog_warn_threshold(f64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::host_drain(&'static str, core::option::Option<f64>)
 pub fn flektor_contracts::telemetry::metrics::Metrics::host_lifecycle_state(u8)
 pub fn flektor_contracts::telemetry::metrics::Metrics::host_registered_definition_bytes(u64)
@@ -33606,6 +33611,7 @@ pub fn flektor_contracts::telemetry::metrics::Metrics::processed_row_sweep_faile
 pub fn flektor_contracts::telemetry::metrics::Metrics::processed_rows_swept(&str, u64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::promise_finished(&str)
 pub fn flektor_contracts::telemetry::metrics::Metrics::promise_wait_seconds(f64)
+pub fn flektor_contracts::telemetry::metrics::Metrics::queue_delayed_oldest_age(f64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::queue_dequeued(usize)
 pub fn flektor_contracts::telemetry::metrics::Metrics::queue_enqueued()
 pub fn flektor_contracts::telemetry::metrics::Metrics::queue_wait_observed(core::time::Duration)
@@ -33673,7 +33679,7 @@ impl core::marker::UnsafeUnpin for flektor_contracts::telemetry::metrics::Metric
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_contracts::telemetry::metrics::Metrics
 impl core::panic::unwind_safe::UnwindSafe for flektor_contracts::telemetry::metrics::Metrics
 pub mod flektor_contracts::telemetry::names
-pub const flektor_contracts::telemetry::names::ALL: [&str; 180]
+pub const flektor_contracts::telemetry::names::ALL: [&str; 183]
 pub const flektor_contracts::telemetry::names::ARCHIVE_BYTES_TOTAL: &str
 pub const flektor_contracts::telemetry::names::ARCHIVE_EXPORTS_TOTAL: &str
 pub const flektor_contracts::telemetry::names::ARCHIVE_FAILURES_TOTAL: &str
@@ -33700,6 +33706,7 @@ pub const flektor_contracts::telemetry::names::DEPENDENCY_INFLIGHT: &str
 pub const flektor_contracts::telemetry::names::DEPENDENCY_REQUEST_DURATION_SECONDS: &str
 pub const flektor_contracts::telemetry::names::DEPENDENCY_SATURATED_TOTAL: &str
 pub const flektor_contracts::telemetry::names::DISTRIBUTED_CONTROL_OPERATIONS: &str
+pub const flektor_contracts::telemetry::names::DURABLE_BACKLOG_OBSERVATION_FAILURES_TOTAL: &str
 pub const flektor_contracts::telemetry::names::DURABLE_CHECKPOINTS: &str
 pub const flektor_contracts::telemetry::names::DURABLE_CHILD_RUNS: &str
 pub const flektor_contracts::telemetry::names::DURABLE_CONTINUATIONS: &str
@@ -33737,6 +33744,7 @@ pub const flektor_contracts::telemetry::names::HOST_ADMISSION_PAUSED_SECONDS: &s
 pub const flektor_contracts::telemetry::names::HOST_ADMISSION_REJECTIONS_TOTAL: &str
 pub const flektor_contracts::telemetry::names::HOST_ADMISSION_STATE: &str
 pub const flektor_contracts::telemetry::names::HOST_BACKLOG_PRESSURE: &str
+pub const flektor_contracts::telemetry::names::HOST_BACKLOG_WARN_THRESHOLD_SECONDS: &str
 pub const flektor_contracts::telemetry::names::HOST_DRAIN_DURATION_SECONDS: &str
 pub const flektor_contracts::telemetry::names::HOST_DRAIN_TOTAL: &str
 pub const flektor_contracts::telemetry::names::HOST_LIFECYCLE_STATE: &str
@@ -33796,6 +33804,7 @@ pub const flektor_contracts::telemetry::names::PROCESSED_ROW_SWEEP_FAILURES: &st
 pub const flektor_contracts::telemetry::names::PROCESS_RESIDENT_BYTES: &str
 pub const flektor_contracts::telemetry::names::PROMISES_TOTAL: &str
 pub const flektor_contracts::telemetry::names::PROMISE_WAIT_SECONDS: &str
+pub const flektor_contracts::telemetry::names::QUEUE_DELAYED_OLDEST_AGE_SECONDS: &str
 pub const flektor_contracts::telemetry::names::RESULT_RESERVATIONS: &str
 pub const flektor_contracts::telemetry::names::RETRY_DENIED_BY_BUDGET: &str
 pub const flektor_contracts::telemetry::names::RUNTIME_CONFIG_PENDING_RESTART: &str
@@ -34733,6 +34742,7 @@ pub fn flektor_contracts::telemetry::metrics::Metrics::dependency_request_durati
 pub fn flektor_contracts::telemetry::metrics::Metrics::dependency_saturated(&str)
 pub fn flektor_contracts::telemetry::metrics::Metrics::dirty_entries_observed(usize)
 pub fn flektor_contracts::telemetry::metrics::Metrics::distributed_control_operation(flektor_contracts::telemetry::metrics::DistributedControlOperation, flektor_contracts::telemetry::metrics::DistributedControlOutcome)
+pub fn flektor_contracts::telemetry::metrics::Metrics::durable_backlog_observation_failed()
 pub fn flektor_contracts::telemetry::metrics::Metrics::durable_checkpoint(bool)
 pub fn flektor_contracts::telemetry::metrics::Metrics::durable_child(&str)
 pub fn flektor_contracts::telemetry::metrics::Metrics::durable_continuation()
@@ -34772,6 +34782,7 @@ pub fn flektor_contracts::telemetry::metrics::Metrics::host_admission_paused_sec
 pub fn flektor_contracts::telemetry::metrics::Metrics::host_admission_rejection()
 pub fn flektor_contracts::telemetry::metrics::Metrics::host_admission_state(bool)
 pub fn flektor_contracts::telemetry::metrics::Metrics::host_backlog_pressure(bool)
+pub fn flektor_contracts::telemetry::metrics::Metrics::host_backlog_warn_threshold(f64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::host_drain(&'static str, core::option::Option<f64>)
 pub fn flektor_contracts::telemetry::metrics::Metrics::host_lifecycle_state(u8)
 pub fn flektor_contracts::telemetry::metrics::Metrics::host_registered_definition_bytes(u64)
@@ -34832,6 +34843,7 @@ pub fn flektor_contracts::telemetry::metrics::Metrics::processed_row_sweep_faile
 pub fn flektor_contracts::telemetry::metrics::Metrics::processed_rows_swept(&str, u64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::promise_finished(&str)
 pub fn flektor_contracts::telemetry::metrics::Metrics::promise_wait_seconds(f64)
+pub fn flektor_contracts::telemetry::metrics::Metrics::queue_delayed_oldest_age(f64)
 pub fn flektor_contracts::telemetry::metrics::Metrics::queue_dequeued(usize)
 pub fn flektor_contracts::telemetry::metrics::Metrics::queue_enqueued()
 pub fn flektor_contracts::telemetry::metrics::Metrics::queue_wait_observed(core::time::Duration)
