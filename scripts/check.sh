@@ -341,6 +341,7 @@ run_script_tests() {
       test_renew_plugin_index \
       test_conformance \
       test_connector_promotion \
+      test_run_connector_promotion \
       test_contract_workflow_paths \
       test_data_handling_doc \
       test_dependabot_config \
