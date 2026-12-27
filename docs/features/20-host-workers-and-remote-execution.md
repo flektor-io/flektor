@@ -319,7 +319,10 @@ the canonical empty value; SDKs that materialize it in advance send the same con
 `ExecutionHandle.events` observes the Host's `WatchExecution` and preserves the execution scope,
 including the scope resolved from a `WorkflowRef`. It accepts a cursor, node IDs, and event classes;
 projects the versioned `snapshot`, `timeline`, `command`, and `terminal` events; discards repeated
-cursors; and requests resumption from the last delivered cursor. TypeScript uses the shared client's
+cursors; and requests resumption from the last delivered cursor. The first event is the Host's
+snapshot at the cursor the stream starts from, and a Host error ends the stream with its own code.
+On a stateless Host that is `HISTORY_NOT_RETAINED`, right after the snapshot (see
+[Runtime](16-runtime.md)). TypeScript uses the shared client's
 Connect stream; Rust consumes the Host's HTTP Server-Sent Events route. Consumer demand applies
 backpressure in each SDK, and cancellation propagates to the transport through `AbortSignal` or by
 dropping the Rust stream. HTTP transports retry up to three consecutive opens after an interruption
