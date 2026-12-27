@@ -251,7 +251,7 @@ fn the_examples_use_the_published_option_names() -> Outcome<()> {
 }
 
 #[test]
-fn a_partial_limit_object_falls_back_to_observe_mode() -> Outcome<()> {
+fn a_partial_limit_object_is_enforced() -> Outcome<()> {
     // Arrange
     let partial = json!({ "documentBytes": 4_096 });
 
@@ -259,6 +259,6 @@ fn a_partial_limit_object_falls_back_to_observe_mode() -> Outcome<()> {
     let set: LimitSet = from_value(partial)?;
 
     // Assert
-    assert_eq!(to_value(set)?["mode"], "observe");
+    assert_eq!(to_value(set)?["mode"], "enforce");
     Ok(())
 }
