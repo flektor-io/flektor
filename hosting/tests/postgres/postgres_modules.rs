@@ -340,8 +340,9 @@ async fn startup_reports_each_schema_that_it_cannot_use() {
     sqlx::raw_sql(
         "UPDATE flektor_schema_migrations SET checksum = rtrim(checksum, 'x')
          WHERE module = 'locks';
-         INSERT INTO flektor_schema_migrations (module, version, checksum)
-         VALUES ('future', 1, 'sha256:future')",
+         INSERT INTO flektor_schema_migrations
+         (module, version, checksum, oldest_reader_version)
+         VALUES ('future', 1, 'sha256:future', 1)",
     )
     .execute(storage.pool())
     .await
@@ -372,6 +373,37 @@ async fn startup_reports_each_schema_that_it_cannot_use() {
         unknown_migration,
         Err(PostgresStorageError::UnknownModule)
     ));
+}
+
+#[tokio::test]
+async fn a_schema_that_a_newer_binary_extended_stays_usable() {
+    // Arrange
+    let Some(server) = Server::start().await else {
+        return;
+    };
+    let storage = server
+        .empty_database("extended", PostgresBase::Minimal.modules())
+        .await;
+    storage.migrate_schema().await.expect("install modules");
+    let latest = PostgresModule::Core.latest_version();
+    sqlx::query(
+        "INSERT INTO flektor_schema_migrations
+         (module, version, checksum, oldest_reader_version)
+         VALUES ('core', $1, 'sha256:newer', $2), ('future', 1, 'sha256:future', 0)",
+    )
+    .bind(latest + 1)
+    .bind(latest)
+    .execute(storage.pool())
+    .await
+    .expect("record newer files that keep this version as a reader");
+
+    // Act
+    let ready = storage.verify_ready().await;
+    let migrated = storage.migrate_schema().await.expect("migrate again");
+
+    // Assert
+    assert!(ready.is_ok());
+    assert_eq!(migrated.applied, []);
 }
 
 #[tokio::test]

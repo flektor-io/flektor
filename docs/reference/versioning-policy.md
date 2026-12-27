@@ -5,15 +5,39 @@ implementation details and unpublished package shapes are not compatibility comm
 release contains only the supported Rust and TypeScript SDKs, Plugin SDK, and declared Host,
 connector, and CLI artifacts.
 
-The first TypeScript registry candidate is `0.1.0`. Rust and Plugin SDK crate publication
-is deferred under the [first-release scope](../releasing/README.md). The
-versioned contract bundle remains `contracts/1.0.0`. During the 0.x series, compatible additions
-increment the minor version, compatible fixes increment the patch version, and incompatible changes
-may increment the minor version. After 1.0, incompatible public API changes require a major version.
+The first release is `0.1.0`. It publishes the TypeScript packages to npm and the six Rust crates of
+the [first-release scope](../releasing/README.md) to crates.io. The versioned contract bundle remains
+`contracts/1.0.0`. During the 0.x series, compatible additions increment the minor version, compatible
+fixes increment the patch version, and incompatible changes may increment the minor version. After
+1.0, incompatible changes require a major version.
 The Plugin SDK may be versioned independently. The contract bundle uses its own `contractVersion`
 because wire and persisted contracts have separate gates.
 
 The implementation-facing contract map is in [feature 24](../features/24-versioning-compatibility-and-contracts.md).
+
+## Compatibility promise
+
+Each release stays compatible with the previous minor release in the way this table states. The
+promise applies to the Core and Extended [support rings](#support-rings).
+
+| Surface | What a user can rely on | What a breaking change needs |
+| --- | --- | --- |
+| Patch release | Nothing breaks | Not allowed, except for a security fix that states the break in its release notes |
+| Data and executions in progress | A deployment upgrades from the previous minor without losing either | A minor release, a migration that reads the data of the previous minor, and a test of it |
+| Public Rust and TypeScript APIs | Code keeps compiling and behaving within a minor series | A minor release, the deprecation below, and a migration note |
+| Protocols | A protobuf package changes only by addition | A new package version next to the old one, which stays for at least one minor release |
+| PostgreSQL schema | An earlier binary restarts after an additive schema file | A schema file that declares the [oldest version that can use it](../../hosting/postgres.md) |
+| Engine semantics | An execution never continues silently under other semantics | A new `ENGINE_SEMANTICS_VERSION`, so that an operator [re-pins or migrates](../operations/engine-upgrades.md) |
+
+Upgrades that skip a minor release are not covered: upgrade one minor release at a time. Workers move
+to a new contract digest as the [worker rollout guide](../operations/worker-rollout.md) describes.
+
+Only the latest minor release receives fixes. A patch for an earlier line starts from a branch at its
+tag, and its npm packages use a distribution tag other than `latest`.
+
+The API and protocol checks compare against a baseline. Tests that run the artifacts of the previous
+release against the new one cannot exist before `0.1.0` is published. Until they are automated, the
+release owner records that evidence by hand before publishing a later minor release.
 
 ## Support rings
 
@@ -83,11 +107,12 @@ sidecar protocol; Wasm plugins cross the component protocol. Host contracts comp
 
 Prefer additive changes. Before removing a public API after publication, mark it deprecated and
 document the planned removal in the generated changelog. Keep it for at least one minor release and
-60 days, whichever is longer. Remove it only in a major release.
+60 days, whichever is longer. During 0.x, remove it in a minor release. After 1.0, remove it only in a
+major release.
 
-Do not add a second reader or legacy alias for persisted formats without an explicit compatibility
-requirement. A breaking format change needs a major release, a focused migration strategy, and a
-test that proves the unsupported format fails clearly. Runtime migration features, where provided,
+The compatibility promise is the explicit requirement to read the persisted data of the previous
+minor release. Do not add readers or legacy aliases beyond it. A breaking format change needs a
+focused migration and a test that proves that an unsupported format fails clearly. Runtime migration features, where provided,
 are separate product behavior and do not imply general compatibility with pre-release APIs.
 
 ## Changelog and commits

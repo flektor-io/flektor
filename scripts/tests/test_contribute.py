@@ -222,6 +222,36 @@ class ContributionTests(unittest.TestCase):
         self.invoke("push")
         self.assertEqual(self.git("rev-parse", "origin/fix/human"), tip)
 
+    def test_check_and_submit_select_automatically_and_keep_explicit_suites(self):
+        self.invoke("start", "fix/auto")
+        self.assertIn("validated auto", self.invoke("check"))
+        self.write("one")
+        self.assertIn("validated auto", self.invoke("submit", SUBJECT, "--", "one"))
+        self.write("two")
+        self.assertIn("validated docs", self.invoke("submit", SUBJECT, "docs", "--", "two"))
+
+    def test_pr_without_a_body_prepares_an_editable_draft_and_publishes_nothing(self):
+        template = self.root / ".github/PULL_REQUEST_TEMPLATE.md"
+        template.parent.mkdir()
+        shutil.copyfile(ROOT / ".github/PULL_REQUEST_TEMPLATE.md", template)
+        self.git("add", ".github")
+        self.git("commit", "-qm", "docs: add template")
+        self.git("push", "-q", "origin", "main")
+        self.invoke("start", "fix/draft")
+        self.write("one")
+        self.invoke("submit", SUBJECT, "--", "one")
+        output = self.invoke("pr")
+        draft = self.root / ".git/flektor-pr-draft.md"
+        self.assertIn("Draft written", output)
+        body = draft.read_text(encoding="utf-8")
+        for expected in (SUBJECT, "- `one`", "No receipt", "CI for this SHA: pending",
+                         "Signed-off-by"):
+            self.assertIn(expected, body)
+        self.assertFalse(self.git("status", "--porcelain"))
+        draft.write_text("edited\n", encoding="utf-8")
+        self.assertIn("A draft exists", self.invoke("pr", success=False))
+        self.assertEqual(draft.read_text(encoding="utf-8"), "edited\n")
+
     def test_pull_request_checks_fields_and_account_with_a_stub_cli(self):
         self.invoke("start", "fix/pr")
         self.write("one")

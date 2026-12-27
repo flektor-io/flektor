@@ -59,68 +59,88 @@ pub struct BackupConsistencyPoint {
     pub installed: Vec<ModuleVersion>,
 }
 
-/// The schema files that a database recorded, by module and version.
+/// One schema file that a database recorded.
+struct RecordedFile {
+    checksum: String,
+    oldest_reader: i64,
+}
+
+/// The schema files that a database recorded, by module name and version.
+///
+/// A newer binary can record files and modules that this binary does not have.
 #[derive(Default)]
 struct InstalledSchema {
-    checksums: BTreeMap<PostgresModule, BTreeMap<i64, String>>,
+    files: BTreeMap<String, BTreeMap<i64, RecordedFile>>,
 }
 
 impl InstalledSchema {
     /// Reads the record, or returns `None` when the database has no Flektor schema.
     async fn read_on(connection: &mut PgConnection) -> Result<Option<Self>, PostgresStorageError> {
-        let has_module_column = sqlx::query_scalar::<_, Option<bool>>(
+        let has_release_columns = sqlx::query_scalar::<_, Option<bool>>(
             "SELECT CASE WHEN to_regclass('flektor_schema_migrations') IS NULL THEN NULL
-                    ELSE EXISTS (
-                        SELECT 1 FROM pg_attribute
+                    ELSE (
+                        SELECT count(*) = 2 FROM pg_attribute
                         WHERE attrelid = to_regclass('flektor_schema_migrations')
-                          AND attname = 'module' AND NOT attisdropped)
+                          AND attname IN ('module', 'oldest_reader_version') AND NOT attisdropped)
                     END",
         )
         .fetch_one(&mut *connection)
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
-        match has_module_column {
+        match has_release_columns {
             None => return Ok(None),
             Some(false) => return Err(PostgresStorageError::SchemaPredatesRelease),
             Some(true) => {}
         }
-        let rows = sqlx::query_as::<_, (String, i64, String)>(
-            "SELECT module, version, checksum FROM flektor_schema_migrations",
+        let rows = sqlx::query_as::<_, (String, i64, String, i64)>(
+            "SELECT module, version, checksum, oldest_reader_version FROM flektor_schema_migrations",
         )
         .fetch_all(&mut *connection)
         .await
         .map_err(PostgresStorageError::from_sqlx)?;
         let mut schema = Self::default();
-        for (module, version, checksum) in rows {
-            let module = module
-                .parse::<PostgresModule>()
-                .map_err(|_| PostgresStorageError::UnknownModule)?;
-            schema
-                .checksums
-                .entry(module)
-                .or_default()
-                .insert(version, checksum);
+        for (module, version, checksum, oldest_reader) in rows {
+            if oldest_reader > 0 && module.parse::<PostgresModule>().is_err() {
+                return Err(PostgresStorageError::UnknownModule);
+            }
+            schema.files.entry(module).or_default().insert(
+                version,
+                RecordedFile {
+                    checksum,
+                    oldest_reader,
+                },
+            );
         }
         Ok(Some(schema))
     }
 
+    fn contains(&self, module: PostgresModule) -> bool {
+        self.files.contains_key(module.name())
+    }
+
+    /// Returns the installed modules that this binary knows.
     fn modules(&self) -> PostgresModuleSet {
-        PostgresModuleSet::default().with_all(self.checksums.keys().copied())
+        PostgresModuleSet::default().with_all(
+            PostgresModule::ALL
+                .iter()
+                .copied()
+                .filter(|module| self.contains(*module)),
+        )
     }
 
     fn version(&self, module: PostgresModule) -> i64 {
-        self.checksums
-            .get(&module)
-            .and_then(|versions| versions.keys().next_back().copied())
+        self.files
+            .get(module.name())
+            .and_then(|files| files.keys().next_back().copied())
             .unwrap_or_default()
     }
 
-    /// Returns the installed version of each module in dependency order.
+    /// Returns the installed version of each known module in dependency order.
     fn versions(&self) -> Vec<ModuleVersion> {
         PostgresModule::ALL
             .iter()
             .copied()
-            .filter(|module| self.checksums.contains_key(module))
+            .filter(|module| self.contains(*module))
             .map(|module| ModuleVersion {
                 module,
                 version: self.version(module),
@@ -143,23 +163,54 @@ impl InstalledSchema {
         })
     }
 
-    /// Requires that every recorded file is one that this binary has, with the same contents.
-    fn verify_checksums(&self) -> Result<(), PostgresStorageError> {
-        for (module, versions) in &self.checksums {
-            let installed = self.version(*module);
-            let mut expected = module
+    /// Requires that this binary can use the recorded schema.
+    ///
+    /// Files up to the newest version that this binary has must be its own files, with the same
+    /// contents. A newer file is accepted only when it declares that this version can still use it.
+    fn verify_compatibility(&self) -> Result<(), PostgresStorageError> {
+        for (name, files) in &self.files {
+            let module = name.parse::<PostgresModule>().ok();
+            let latest = module.map_or(0, PostgresModule::latest_version);
+            if files
+                .range(latest + 1..)
+                .any(|(_, file)| file.oldest_reader > latest)
+            {
+                return Err(PostgresStorageError::SchemaIncompatible);
+            }
+            let Some(module) = module else {
+                continue;
+            };
+            let installed = self.version(module);
+            let expected = module
                 .migrations()
                 .iter()
                 .filter(|migration| migration.version <= installed)
                 .map(|migration| (migration.version, migration.checksum()));
-            let recorded = versions
-                .iter()
-                .map(|(version, checksum)| (*version, checksum.clone()));
-            if !expected.by_ref().eq(recorded) {
+            let recorded = files
+                .range(..=latest)
+                .map(|(version, file)| (*version, file.checksum.clone()));
+            if !expected.eq(recorded) {
                 return Err(PostgresStorageError::SchemaIncompatible);
             }
         }
         Ok(())
+    }
+
+    /// Reports whether this binary can use every module version of a backup point.
+    ///
+    /// Call it only after `verify_compatibility`: a newer version counts when the database records
+    /// the same file.
+    fn supports_record(&self, record: &BTreeMap<String, i64>) -> bool {
+        record.iter().all(|(name, version)| {
+            let latest = name
+                .parse::<PostgresModule>()
+                .map_or(0, PostgresModule::latest_version);
+            *version <= latest
+                || self
+                    .files
+                    .get(name)
+                    .is_some_and(|files| files.contains_key(version))
+        })
     }
 }
 
@@ -179,15 +230,6 @@ impl ModuleVersion {
             .iter()
             .map(|item| (item.module.name().to_owned(), item.version))
             .collect()
-    }
-
-    /// Reports whether this binary has every module version of a backup point.
-    fn supports_record(record: &BTreeMap<String, i64>) -> bool {
-        record.iter().all(|(module, version)| {
-            module
-                .parse::<PostgresModule>()
-                .is_ok_and(|module| *version <= module.latest_version())
-        })
     }
 }
 
@@ -254,6 +296,8 @@ impl PostgresMigrator {
                         module TEXT NOT NULL,
                         version BIGINT NOT NULL,
                         checksum TEXT NOT NULL,
+                        oldest_reader_version BIGINT NOT NULL
+                            CHECK (oldest_reader_version BETWEEN 0 AND version),
                         applied_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                         PRIMARY KEY (module, version)
                     )",
@@ -264,7 +308,7 @@ impl PostgresMigrator {
                 InstalledSchema::default()
             }
         };
-        schema.verify_checksums()?;
+        schema.verify_compatibility()?;
         let modules = self.modules.with_all(schema.modules().iter());
         let mut applied = Vec::new();
         for (module, migration) in schema.pending(modules) {
@@ -302,12 +346,14 @@ impl PostgresMigrator {
             .await
             .map_err(|_| PostgresStorageError::Migration)?;
         sqlx::query(
-            "INSERT INTO flektor_schema_migrations (module, version, checksum)
-             VALUES ($1, $2, $3)",
+            "INSERT INTO flektor_schema_migrations
+             (module, version, checksum, oldest_reader_version)
+             VALUES ($1, $2, $3, $4)",
         )
         .bind(module.name())
         .bind(migration.version)
         .bind(migration.checksum())
+        .bind(migration.oldest_reader)
         .execute(&mut **tx)
         .await
         .map_err(|_| PostgresStorageError::Migration)?;
@@ -339,13 +385,9 @@ impl PostgresMigrator {
                 module: PostgresModule::Core,
             },
         )?;
-        schema.verify_checksums()?;
+        schema.verify_compatibility()?;
         let installed = schema.modules();
-        if let Some(module) = self
-            .modules
-            .iter()
-            .find(|module| !schema.checksums.contains_key(module))
-        {
+        if let Some(module) = self.modules.iter().find(|module| !schema.contains(*module)) {
             return Err(PostgresStorageError::MissingModule { module });
         }
         if schema.pending(installed).next().is_some() {
@@ -409,7 +451,7 @@ impl PostgresMigrator {
         let schema = InstalledSchema::read_on(&mut connection)
             .await?
             .unwrap_or_default();
-        schema.verify_checksums()?;
+        schema.verify_compatibility()?;
         let modules = self.modules.with_all(schema.modules().iter());
         Ok(MigrationStatus {
             installed: schema.versions(),
@@ -483,7 +525,7 @@ impl PostgresMigrator {
         .await
     }
 
-    /// Updates a backup point only when this binary supports every module version that it has.
+    /// Updates a backup point only when this binary can use every module version that it has.
     async fn update_backup_point(
         &self,
         backup_id: &str,
@@ -499,7 +541,13 @@ impl PostgresMigrator {
             .fetch_optional(&mut *tx)
             .await
             .map_err(PostgresStorageError::from_sqlx)?;
-        if !record.is_some_and(|record| ModuleVersion::supports_record(&record.0)) {
+        let schema = InstalledSchema::read_on(&mut tx).await?.ok_or(
+            PostgresStorageError::MissingModule {
+                module: PostgresModule::Core,
+            },
+        )?;
+        schema.verify_compatibility()?;
+        if !record.is_some_and(|record| schema.supports_record(&record.0)) {
             return Err(PostgresStorageError::SchemaIncompatible);
         }
         tx.commit().await.map_err(PostgresStorageError::from_sqlx)
@@ -509,11 +557,12 @@ impl PostgresMigrator {
 #[cfg(all(test, not(flektor_embedded)))]
 mod tests {
     use flektor_hosting_testkit::FixturePort;
+    use std::collections::BTreeMap;
     use std::env;
 
     use testcontainers_modules::postgres::Postgres;
 
-    use super::PostgresMigrator;
+    use super::{InstalledSchema, PostgresMigrator, RecordedFile};
     use crate::storage_postgres_implementation::modules::ModuleMigration;
     use crate::storage_postgres_implementation::{
         PostgresModule, PostgresOptions, PostgresStorage, PostgresStorageError, PostgresTls,
@@ -577,6 +626,7 @@ mod tests {
                 PostgresModule::Core,
                 &ModuleMigration {
                     version: 90_001,
+                    oldest_reader: 90_001,
                     source: "CREATE TABLE flektor_rollback_probe (id integer); SELECT 1 / 0;",
                 },
             )
@@ -593,5 +643,107 @@ mod tests {
                 .expect("check rollback table");
         assert!(rolled_back.is_none());
         store.pool().close().await;
+    }
+
+    /// A record with the files of this binary and then `newer`, as `(module, version, oldest)`.
+    fn schema_with(newer: &[(&str, i64, i64)]) -> InstalledSchema {
+        let mut schema = InstalledSchema::default();
+        for module in PostgresModule::ALL {
+            for migration in module.migrations() {
+                schema
+                    .files
+                    .entry(module.name().to_owned())
+                    .or_default()
+                    .insert(
+                        migration.version,
+                        RecordedFile {
+                            checksum: migration.checksum(),
+                            oldest_reader: migration.oldest_reader,
+                        },
+                    );
+            }
+        }
+        for (module, version, oldest_reader) in newer {
+            schema
+                .files
+                .entry((*module).to_owned())
+                .or_default()
+                .insert(
+                    *version,
+                    RecordedFile {
+                        checksum: "sha256:newer".into(),
+                        oldest_reader: *oldest_reader,
+                    },
+                );
+        }
+        schema
+    }
+
+    #[test]
+    fn newer_files_that_keep_this_binary_as_a_reader_are_accepted() {
+        // Arrange
+        let latest = PostgresModule::Core.latest_version();
+        let schema = schema_with(&[
+            ("core", latest + 1, latest),
+            ("core", latest + 2, latest),
+            ("future", 1, 0),
+        ]);
+
+        // Act
+        let result = schema.verify_compatibility();
+
+        // Assert
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn a_newer_file_that_breaks_this_binary_is_rejected() {
+        // Arrange
+        let latest = PostgresModule::Core.latest_version();
+        let breaking = [
+            vec![("core", latest + 1, latest + 1)],
+            vec![
+                ("core", latest + 1, latest + 1),
+                ("core", latest + 2, latest + 1),
+            ],
+            vec![("future", 1, 1)],
+        ];
+
+        for newer in breaking {
+            // Act
+            let result = schema_with(&newer).verify_compatibility();
+
+            // Assert
+            assert!(
+                matches!(result, Err(PostgresStorageError::SchemaIncompatible)),
+                "{newer:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_backup_point_can_name_a_newer_version_only_when_the_database_records_it() {
+        // Arrange
+        let latest = PostgresModule::Core.latest_version();
+        let schema = schema_with(&[("core", latest + 1, latest), ("future", 1, 0)]);
+        let recorded = BTreeMap::from([("core".to_owned(), latest + 1), ("future".to_owned(), 1)]);
+        let unrecorded = BTreeMap::from([("core".to_owned(), latest + 2)]);
+
+        // Act and assert
+        assert!(schema.supports_record(&recorded));
+        assert!(!schema.supports_record(&unrecorded));
+    }
+
+    #[test]
+    fn every_file_declares_an_oldest_reader_that_is_not_newer_than_itself() {
+        for module in PostgresModule::ALL {
+            for migration in module.migrations() {
+                assert!(
+                    (0..=migration.version).contains(&migration.oldest_reader),
+                    "{module} version {}",
+                    migration.version
+                );
+            }
+        }
     }
 }

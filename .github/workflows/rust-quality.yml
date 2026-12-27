@@ -85,6 +85,13 @@ jobs:
           echo "Full suite: $(jq -r '.full_suite' <<< "$result")" >> "$GITHUB_STEP_SUMMARY"
           echo "Affected Cargo packages: $(jq -r '.packages | join(", ")' <<< "$result")" >> "$GITHUB_STEP_SUMMARY"
 
+      # Recomputed here, so reviewers can compare it with what the author ran locally.
+      - name: Record the local validation scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: ./scripts/check.sh auto --plan --base "$BASE"
+
   repository-policy:
     name: Repository policy
     needs: changes
@@ -603,7 +610,6 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"
           FLEKTOR_TEST_SERVICES: "1"
-          FLEKTOR_COVERAGE_SCOPE: ${{ github.event_name == 'pull_request' && 'core' || 'workspace' }}
         run: ./scripts/check.sh coverage
       - name: Enforce core ring coverage
         if: always()

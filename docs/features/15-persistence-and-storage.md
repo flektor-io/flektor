@@ -38,14 +38,16 @@ Tenant activation records use NUL-free compound keys so their JSONB values remai
 PostgreSQL. Existing legacy activation keys remain recognized during recovery and are removed when
 the activation is released.
 
-PostgreSQL schema changes are forward-only, checksummed migrations. The schema is split into modules:
-the `standard` base has 29 tables, `minimal` has 19, and [optional modules](../../hosting/postgres.md#schema-modules)
-add the rest. Opening a pool does not modify
-the schema. Operators run `PostgresMigrator::migrate` as an explicit deployment step before starting
-a Host. The Host readiness resource checks the version and checksum of each module, required role privileges,
-server capabilities, and the restore-reconciliation barrier before marking the database ready.
-The connection string is resolved from a secret handle; `PostgresOptions` does not accept a literal
-DSN as configuration.
+PostgreSQL schema changes are forward-only, checksummed migrations. The schema is split into
+modules: the `standard` base has 29 tables, `minimal` has 19, and [optional
+modules](../../hosting/postgres.md#schema-modules) add the rest. Opening a pool does not modify the
+schema. An earlier binary can use a newer schema only when each newer file [allows
+it](../../hosting/postgres.md#earlier-binaries-after-a-migration). Operators run
+`PostgresMigrator::migrate` as an explicit deployment step before starting a Host. The Host
+readiness resource checks the version and checksum of each module, required role privileges, server
+capabilities, and the restore-reconciliation barrier before marking the database ready. The
+connection string is resolved from a secret handle; `PostgresOptions` does not accept a literal DSN
+as configuration.
 
 PostgreSQL options bound the pool to 1–256 connections (32 by default), statement timeouts to 1 ms–1 h
 (30 s by default), and lock timeouts to 1 ms–1 min (5 s by default). TLS uses certificate and host

@@ -4,9 +4,13 @@
 from __future__ import annotations
 
 import re
+from typing import Any, Iterable, Mapping
 
 
 BRANCH_TYPES = ("feat", "fix", "docs", "refactor", "perf", "test", "ci", "build", "chore", "rfc")
+MAINTENANCE_BOTS = frozenset({"dependabot[bot]"})
+# Branch names of pull requests opened before this instant are noted, not reported.
+BRANCH_CUTOVER = "2026-12-28T00:00:00Z"
 BRANCH = re.compile(rf"(?:{'|'.join(BRANCH_TYPES)})/[a-z0-9]+(?:-[a-z0-9]+)*")
 
 # Known assistant identities. Vendor words alone are not attribution, and "Claude" alone is a
@@ -67,6 +71,52 @@ def identity_errors(role: str, name: str, email: str) -> list[str]:
     if is_assistant(name, email):
         return [f"the {role} is an assistant; configure the identity of the responsible person"]
     return []
+
+
+def commit_errors(commits: Iterable[Any]) -> list[str]:
+    """Check the author, committer and message of each commit read by the DCO checker."""
+    errors = []
+    for commit in commits:
+        label = f"commit {commit.sha[:12]}"
+        errors += identity_errors(f"author of {label}", commit.author_name, commit.author_email)
+        errors += identity_errors(
+            f"committer of {label}", commit.committer_name, commit.committer_email)
+        errors += text_errors(f"message of {label}", commit.message)
+    return errors
+
+
+def pull_request_errors(event: Mapping[str, Any]) -> tuple[list[str], list[str]]:
+    """Check the branch, actor, title and body of a `pull_request` event.
+
+    Returns findings and notes. Every field comes from the fork or its author, so it is data only.
+    """
+    pull_request = event["pull_request"]
+    branch = str(pull_request["head"]["ref"])
+    login = str(pull_request["user"]["login"])
+    errors, notes = [], []
+    if _is_maintenance_bot(pull_request):
+        notes.append("verified maintenance bot: the branch name rule does not apply")
+    elif str(pull_request.get("created_at", "")) < BRANCH_CUTOVER:
+        notes.extend(f"opened before the cutover, so only noted: {error}"
+                     for error in branch_errors(branch))
+    else:
+        errors += branch_errors(branch)
+    if ASSISTANT_LOGIN.fullmatch(login):
+        errors.append("an assistant account opened the pull request; use the responsible person's account")
+    errors += text_errors("pull request title", str(pull_request.get("title") or ""))
+    errors += text_errors("pull request body", str(pull_request.get("body") or ""))
+    return errors, notes
+
+
+def _is_maintenance_bot(pull_request: Mapping[str, Any]) -> bool:
+    # GitHub sets the account type and login, and only the bot can push to this repository under
+    # them. A display name, commit author or branch prefix alone grants nothing.
+    head, base = pull_request["head"], pull_request["base"]
+    return (
+        pull_request["user"]["type"] == "Bot"
+        and pull_request["user"]["login"] in MAINTENANCE_BOTS
+        and (head.get("repo") or {}).get("full_name") == base["repo"]["full_name"]
+    )
 
 
 def text_errors(surface: str, text: str) -> list[str]:

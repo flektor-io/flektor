@@ -38,8 +38,14 @@ architecture decision or a change to execution, persistence or replay semantics.
 | Documentation | `./scripts/check.sh docs` | The same | Required checks of the PR |
 | One Rust package | `./scripts/check.sh fast <package>`, then a focused test | `./scripts/check.sh affected <package>` | Full suite |
 | Several Rust packages | `./scripts/check.sh plan` | `./scripts/check.sh affected <package>...` | Full suite |
-| TypeScript | `bun install` and `bun run test` in `sdk/typescript` | `bun run check` in `sdk/typescript` | SDK quality checks |
+| TypeScript | [Prepare the checkout](docs/development/contributor-path.md#prepare-a-typescript-change), then `bun run test` in `sdk/typescript` | `bun run check` in `sdk/typescript` | SDK quality checks |
 | Scripts or repository policy | `./scripts/check.sh scripts` | The same | Repository policy check |
+
+`./scripts/check.sh auto` picks the checks for you. It compares your branch with `origin/main`
+(`--base` changes that), including staged, unstaged and untracked files, runs the union of what every
+changed path needs and writes the evidence: revision, tree digest, commands, outcomes and test
+counts. Global or unknown paths select the full suite. `--plan` only shows the selection, and
+`--show` tells whether the last receipt is stale.
 
 The full suite is `./scripts/check.sh`. A change also needs `./scripts/check.sh security-static` and
 the `api`, `contracts`, `dependencies`, `generated` or `msrv` suite that matches what it touches.
@@ -53,12 +59,19 @@ check is not a pass. `fast` only compiles, so it runs zero tests.
 - Open a pull request as a draft while you iterate. A draft runs the guards and the Rust checks and
   tests. Mark it ready for review to run the remaining Rust lanes and the SDK jobs. The
   `full-suite` label runs them from the next push of a draft.
-- A pull request measures coverage of the core ring packages, compiles at the MSRV without running
-  its tests, and runs the Alpine smokes only when native packaging changes. A nightly run on `main`
-  covers the rest, so read its result after a merge.
+- A pull request compiles at the MSRV without running its tests, and runs the Alpine smokes only
+  when native packaging changes. A nightly run on `main` covers the rest, so read its result after a
+  merge.
 - A change to scripts or workflows runs the repository policy check. It selects the full suite only
   when the file defines how packages are built or validated.
 - CodeQL analyzes Rust on `main` and weekly, and the other languages on every pull request.
+
+## Merging
+
+Maintainers prefer a squash merge for a focused pull request, with a reviewed conventional title as
+the subject. Keep a `Signed-off-by` trailer matching the author of the squash commit and every
+`Co-authored-by` trailer in its message. Use a merge commit when squashing would lose attribution,
+for example when several authors signed separate commits.
 
 ## Branches, commits and authorship
 
@@ -83,6 +96,13 @@ Check the history before you push:
 python3 scripts/internal/check_dco.py --base origin/main --head HEAD
 python3 scripts/internal/check_commit_messages.py --base origin/main --head HEAD
 ```
+
+Every pull request also gets the advisory `Contribution policy` check, which warns about these
+rules on the branch, actor, title, description and commits, including edits. It does not block a
+merge and cannot prevent the first publication, so check before you publish. Branch names of pull
+requests opened before 2026-12-28 are only noted, and verified maintenance bots may keep their own.
+To correct a finding, edit the title or description. For a published branch or commit, do not
+rewrite shared history: open a replacement pull request or ask a maintainer.
 
 The optional [contribution helper](scripts/README.md#autonomous-contributions) applies these rules
 before it commits, pushes or opens a pull request. Contributions are distributed under the
