@@ -25,6 +25,8 @@ PUBLIC = {
     "sdk-quality.yml",
     "security.yml",
 }
+# Code scanning: runs on pull requests, main and a schedule, and writes only its alerts.
+CODE_SCANNING = {"codeql.yml"}
 # Metadata: has write permission for Dependabot only, and must not run the code of a pull request.
 # GitHub gives a fork a read-only token on `pull_request`, and blocks `pull_request_target` by default.
 METADATA = {"dependabot-priority-label.yml"}
@@ -87,7 +89,7 @@ class WorkflowTrustTests(unittest.TestCase):
         self.workflows = {path.name: Workflow(path) for path in WORKFLOWS.glob("*.yml")}
 
     def test_every_workflow_has_one_trust_level(self) -> None:
-        classified = [*PUBLIC, *METADATA, *RELEASE, *MAINTENANCE]
+        classified = [*PUBLIC, *CODE_SCANNING, *METADATA, *RELEASE, *MAINTENANCE]
 
         self.assertEqual(sorted(classified), sorted(self.workflows))
         self.assertEqual(list(WORKFLOWS.glob("*.yaml")), [])
@@ -96,7 +98,8 @@ class WorkflowTrustTests(unittest.TestCase):
         for name in PUBLIC:
             workflow = self.workflows[name]
             with self.subTest(name):
-                self.assertLessEqual(workflow.events, {"pull_request", "workflow_dispatch"})
+                # A schedule runs the code of the default branch only.
+                self.assertLessEqual(workflow.events, {"pull_request", "workflow_dispatch", "schedule"})
                 self.assertEqual(workflow.permissions, {"contents": "read"})
                 self.assertEqual(workflow.writers(), set())
                 self.assertEqual(workflow.secrets(), set())
@@ -106,6 +109,14 @@ class WorkflowTrustTests(unittest.TestCase):
                     self.assertNotIn("self-hosted", str(runner), job)
                     if "vars." in str(runner):
                         self.assertIn("github.event_name == 'workflow_dispatch' && vars.", runner, job)
+
+    def test_code_scanning_can_only_write_alerts(self) -> None:
+        for name in CODE_SCANNING:
+            workflow = self.workflows[name]
+            with self.subTest(name):
+                self.assertEqual(workflow.events, {"pull_request", "push", "schedule", "workflow_dispatch"})
+                self.assertEqual(workflow.writers(), {("analyze", "security-events")})
+                self.assertEqual(workflow.secrets(), set())
 
     def test_privileged_labeling_reads_only_metadata_from_the_intended_actor(self) -> None:
         for name in METADATA:
