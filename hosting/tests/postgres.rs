@@ -10,6 +10,8 @@ mod external_execution_journal;
 mod migration_apply;
 #[path = "postgres/postgres_archive.rs"]
 mod postgres_archive;
+#[path = "postgres/postgres_backlog_alerts.rs"]
+mod postgres_backlog_alerts;
 #[path = "postgres/postgres_blob_refs.rs"]
 mod postgres_blob_refs;
 #[path = "postgres/postgres_command_receipts.rs"]

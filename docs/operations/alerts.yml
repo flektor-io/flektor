@@ -57,6 +57,45 @@ groups:
         annotations:
           summary: Runtime events remain pending in the durable outbox.
           runbook: docs/operations/runbooks.md#growing-outbox
+      - alert: FlektorDurableBacklogWarning
+        expr: flektor_durable_outbox_oldest_age_seconds >= on(instance, job) group_left() flektor_host_backlog_warn_threshold_seconds
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: A durable outbox is older than the configured Host backlog warning age.
+          runbook: docs/operations/runbooks.md#durable-backlog-alerts
+      - alert: FlektorDelayedJobBacklogWarning
+        expr: (flektor_queue_delayed_oldest_age_seconds >= on(instance, job) group_left() flektor_host_backlog_warn_threshold_seconds) unless on(instance, job) (flektor_durable_outbox_pending > 0)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: With no durable outbox pending, the oldest delayed job passed the backlog warning age.
+          runbook: docs/operations/runbooks.md#durable-backlog-alerts
+      - alert: FlektorBacklogAdmissionPaused
+        expr: flektor_host_backlog_pressure > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: The Host is rejecting new starts because of backlog age.
+          runbook: docs/operations/runbooks.md#durable-backlog-alerts
+      - alert: FlektorBacklogObservationFailing
+        expr: rate(flektor_durable_backlog_observation_failures_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Backlog observation is failing, so the backlog gauges and admission state are stale.
+          runbook: docs/operations/runbooks.md#backlog-monitoring-unavailable
+      - alert: FlektorBacklogUnobserved
+        expr: absent(flektor_host_backlog_warn_threshold_seconds)
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: No Host exports backlog observations. This is missing monitoring, not a measured incident.
+          runbook: docs/operations/runbooks.md#backlog-monitoring-unavailable
       - alert: FlektorS3UploadObligationsStuck
         expr: flektor_s3_upload_obligations_pending > 0 and delta(flektor_s3_upload_obligations_pending[15m]) >= 0
         for: 15m
