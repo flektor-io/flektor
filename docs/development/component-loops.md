@@ -35,3 +35,7 @@ Package boundaries and allowed dependency direction are defined in
 The two partial documentation lanes do not replace `./scripts/check.sh docs` for permanent
 Markdown. `docs-prose --paths` selects link inputs only; the language check still scans its full
 configured scope. `docs-snippets` checks all configured Rust examples and accepts no path filter.
+
+For a pull request against `main`, open the `Cargo change selection` summary in the
+`Rust quality` workflow to see which packages CI selected. If the change is documentation-only
+and selects no Cargo packages, the `Documentation validation` job runs the full docs check.
