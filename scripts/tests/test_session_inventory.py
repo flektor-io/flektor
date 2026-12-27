@@ -144,6 +144,18 @@ class SessionInventoryTests(unittest.TestCase):
             any("current Rust surface is missing" in error for error in errors)
         )
 
+    def test_generated_location_requires_a_declared_proto_source(self) -> None:
+        inventory = copy.deepcopy(self.inventory)
+        row = next(
+            row for row in inventory["currentSurface"]["rows"]
+            if "/.generated/proto/" in row[4]
+        )
+        row[4] = row[4].replace("_pb.ts", "_missing_pb.ts")
+
+        errors = self.validate(inventory=inventory)
+
+        self.assertTrue(any("source file is missing" in error for error in errors))
+
     def test_current_surface_rejects_duplicate_symbols_and_missing_owner_types(self) -> None:
         inventory = copy.deepcopy(self.inventory)
         method = next(
