@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import os
 import unittest
 from pathlib import Path
 
@@ -58,6 +59,8 @@ class GuideTests(unittest.TestCase):
         self.assertTrue(operations_exist)
         self.assertTrue(action_types_exist)
 
+    # Compiles the connector example in release-sized builds; the CI policy lane leaves it out.
+    @unittest.skipIf(os.environ.get("FLEKTOR_SKIP_BUILD_TESTS") == "1", "build tests are disabled")
     def test_connector_guide_example_builds_outside_the_monorepo(self) -> None:
         # Arrange
         command = [
