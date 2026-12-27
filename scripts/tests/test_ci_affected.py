@@ -18,6 +18,7 @@ from ci_affected import (
     SourceShareDiscoveryError,
     discover_source_shares,
     main,
+    read_changed_paths,
 )
 
 
@@ -89,6 +90,42 @@ class CargoGraphTests(unittest.TestCase):
     def setUp(self) -> None:
         # Arrange
         self.graph = CargoGraph.from_metadata(metadata_fixture(), Path("/repo"))
+
+    def test_multi_owner_change_selects_the_union_of_their_closures(self) -> None:
+        paths = ("connectors/leaf/src/lib.rs", "engine/runtime/src/lib.rs")
+
+        selection = AffectedSelection.from_paths(paths, self.graph)
+
+        self.assertFalse(selection.full_suite)
+        self.assertEqual(
+            set(selection.packages),
+            {"flektor-connector-leaf", "flektor-connector-leaf-provider", "flektor-app", "flektor-runtime"},
+        )
+
+    def test_rename_across_owners_selects_both_owners(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+
+            def git(*arguments: str) -> str:
+                command = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *arguments]
+                result = subprocess.run(command, cwd=directory, check=True, capture_output=True, text=True)
+                return result.stdout.strip()
+
+            source = Path(directory, "connectors/leaf/src/moved.rs")
+            source.parent.mkdir(parents=True)
+            source.write_text("pub fn moved() {}\n", encoding="utf-8")
+            git("init", "--quiet")
+            git("add", ".")
+            git("commit", "--quiet", "--no-gpg-sign", "--no-verify", "-m", "base")
+            base = git("rev-parse", "HEAD")
+            Path(directory, "engine/runtime/src").mkdir(parents=True)
+            git("mv", "connectors/leaf/src/moved.rs", "engine/runtime/src/moved.rs")
+            git("commit", "--quiet", "--no-gpg-sign", "--no-verify", "-m", "move")
+
+            with patch("ci_affected.ROOT", Path(directory)):
+                paths = read_changed_paths(base, git("rev-parse", "HEAD"))
+
+        selection = AffectedSelection.from_paths(paths, self.graph)
+        self.assertEqual(set(selection.changed_packages), {"flektor-connector-leaf", "flektor-runtime"})
 
     def test_reverse_closure_includes_build_and_development_dependencies(self) -> None:
         # Arrange
@@ -223,6 +260,7 @@ class SourceShareSelectionTests(unittest.TestCase):
                 "changed_packages",
                 "docs",
                 "docs_only",
+                "policy",
                 "typescript",
                 "reason",
                 "source_shares",
@@ -420,7 +458,50 @@ class AffectedSelectionTests(unittest.TestCase):
             "\n  msrv:", maxsplit=1
         )[0]
         self.assertIn("needs: changes", plugin_gate)
-        self.assertIn("if: needs.changes.outputs.full_suite == 'true'", plugin_gate)
+        self.assertIn(
+            "if: needs.changes.outputs.ready == 'true' && needs.changes.outputs.full_suite == 'true'",
+            plugin_gate,
+        )
+
+    def test_policy_and_tooling_changes_do_not_select_the_cargo_workspace(self) -> None:
+        for path in (
+            ".github/CODEOWNERS",
+            ".github/workflows/platforms-pr.yml",
+            "scripts/internal/check_dco.py",
+            "scripts/tests/test_contribute.py",
+        ):
+            with self.subTest(path=path):
+                selection = AffectedSelection.from_paths((path,), self.graph)
+
+                self.assertFalse(selection.full_suite)
+                self.assertEqual(selection.packages, ())
+                self.assertTrue(selection.policy_changed)
+
+    def test_files_that_define_the_validation_keep_the_full_suite(self) -> None:
+        for path in (
+            ".github/actions/install-protoc/action.yml",
+            ".github/workflows/rust-quality.yml",
+            ".github/workflows/sdk-quality.yml",
+            "scripts/check.sh",
+            "scripts/config/coverage-core-targets.json",
+            "scripts/internal/check_msrv.sh",
+            "scripts/internal/ci_affected.py",
+            "scripts/toolchain/install_uv.sh",
+        ):
+            with self.subTest(path=path):
+                selection = AffectedSelection.from_paths((path,), self.graph)
+
+                self.assertTrue(selection.full_suite)
+                self.assertTrue(selection.policy_changed or not path.startswith(("scripts/", ".github/")))
+
+    def test_a_policy_change_keeps_the_packages_changed_with_it(self) -> None:
+        selection = AffectedSelection.from_paths(
+            ("scripts/internal/check_dco.py", "connectors/decision-table/src/lib.rs"), self.graph
+        )
+
+        self.assertFalse(selection.full_suite)
+        self.assertTrue(selection.packages)
+        self.assertTrue(selection.policy_changed)
 
     def test_unmapped_path_fails_open_to_the_full_suite(self) -> None:
         # Arrange

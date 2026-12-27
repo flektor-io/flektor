@@ -262,3 +262,23 @@ fn a_partial_limit_object_is_enforced() -> Outcome<()> {
     assert_eq!(to_value(set)?["mode"], "enforce");
     Ok(())
 }
+
+#[test]
+fn a_second_normalization_changes_neither_the_values_nor_the_mode() -> Outcome<()> {
+    for name in ["clamped", "raised"] {
+        for mode in ["observe", "enforce"] {
+            // Arrange
+            let mut requested = fixture()?[name]["requested"].clone();
+            requested["mode"] = json!(mode);
+            let effective = limits(&requested)?.normalize()?;
+
+            // Act
+            let again = effective.clone().normalize()?;
+
+            // Assert
+            assert_eq!(again, effective, "{name} {mode}");
+            assert_eq!(to_value(again)?["mode"], mode, "{name}");
+        }
+    }
+    Ok(())
+}

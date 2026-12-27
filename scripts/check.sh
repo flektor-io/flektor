@@ -17,6 +17,7 @@ Usage:
   ./scripts/check.sh --help
 
 Suites:
+  guards          Repository guards that need no compilation
   stable          Architecture, fmt, check, clippy, tests, docs, SDK, Wasm
   affected        Fast repository guards and check/clippy/test for selected packages
   disk [options]   Read-only target inventory and disk budget status
@@ -260,6 +261,7 @@ run_script_tests() {
       test_check_architecture \
       test_ci_affected \
       test_ci_changed_sdks \
+      test_ci_contention \
       test_plan_change \
       test_component_loops \
       test_change_classes \
@@ -390,7 +392,10 @@ run_script_tests() {
   run_step "release security contact policy" python3 "$internal/check_release_placeholders.py"
   run_step "commit lint baseline" python3 "$internal/check_commit_messages.py" --check-baseline
   run_step "versioning policy links" python3 "$internal/check_policy_links.py"
-  run_step "generated changelog" python3 "$internal/changelog.py" --check
+  # The changelog candidate is a release obligation: it is stale after any merge to main.
+  if [ "${FLEKTOR_SKIP_RELEASE_CHECKS:-0}" != 1 ]; then
+    run_step "generated changelog" python3 "$internal/changelog.py" --check
+  fi
   run_step "first-party license manifests" python3 "$internal/check_license_manifests.py"
   run_step "generated sync script test" "$tests/test_sync_generated.sh"
   run_step "fast check script test" "$tests/test_check_fast.sh"
@@ -412,28 +417,18 @@ run_affected_package_checks() {
     exit 2
   }
 
+  affected_part=${FLEKTOR_STABLE_PART:-all}
+  case $affected_part in
+    all|static|tests) ;;
+    *)
+      printf '%s\n' "FLEKTOR_STABLE_PART must be all, static, or tests for the affected suite." >&2
+      exit 2
+      ;;
+  esac
+
   run_step "disk guard" python3 "$internal/disk_inventory.py" --guard
   # The fuzz visibility and documentation snippet checks run Cargo offline.
   run_step "locked Cargo dependencies" cargo fetch --locked
-  run_step "architecture boundaries" python3 "$internal/check_architecture.py"
-  run_step "embedded Control authorization inventory" python3 "$internal/check_control_authorization.py"
-  run_step "observability emission contract" python3 "$internal/check_observability.py"
-  run_step "classified configuration inventory" python3 "$internal/check_configuration_inventory.py"
-  run_step "Host port profile inventory" python3 "$internal/check_port_profile_inventory.py" --check
-  run_step "configuration inventory unit tests" \
-    env PYTHONPATH="$internal:$tests${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m unittest test_check_configuration_inventory
-  run_step "hidden bridge inventory" python3 "$internal/hidden_bridges.py" --check
-  run_step "declared layer dependencies" python3 "$internal/check_layers.py"
-  run_step "target crate naming map" python3 "$internal/check_crate_names.py"
-  run_step "contract ownership" python3 "$internal/check_contract_ownership.py"
-  run_step "published Rust package owners" python3 "$internal/check_published_packages.py"
-  run_step "first-party license manifests" python3 "$internal/check_license_manifests.py"
-  run_step "fuzz module is unavailable to normal consumers" python3 "$internal/check_fuzz_module_visibility.py"
-  run_step "CI Cargo graph selector tests" \
-    env PYTHONPATH="$internal:$tests${PYTHONPATH:+:$PYTHONPATH}" \
-    python3 -m unittest test_ci_affected test_ci_changed_sdks
-  run_step "Rust formatting" cargo fmt --all -- --check
 
   package_args=
   all_features_args=
@@ -456,8 +451,45 @@ run_affected_package_checks() {
       all_features_args="$all_features_args -p $package"
     fi
   done
-
   set -f
+
+  if [ "$affected_part" != tests ]; then
+    run_affected_static_checks
+  fi
+  if [ "$affected_part" != static ]; then
+    run_affected_tests
+  fi
+
+  if [ "$include_docs" -eq 1 ] && [ "$affected_part" != tests ]; then
+    run_docs
+  fi
+}
+
+run_repository_guards() {
+  run_step "architecture boundaries" python3 "$internal/check_architecture.py"
+  run_step "embedded Control authorization inventory" python3 "$internal/check_control_authorization.py"
+  run_step "observability emission contract" python3 "$internal/check_observability.py"
+  run_step "classified configuration inventory" python3 "$internal/check_configuration_inventory.py"
+  run_step "Host port profile inventory" python3 "$internal/check_port_profile_inventory.py" --check
+  run_step "configuration inventory unit tests" \
+    env PYTHONPATH="$internal:$tests${PYTHONPATH:+:$PYTHONPATH}" \
+    python3 -m unittest test_check_configuration_inventory
+  run_step "hidden bridge inventory" python3 "$internal/hidden_bridges.py" --check
+  run_step "declared layer dependencies" python3 "$internal/check_layers.py"
+  run_step "target crate naming map" python3 "$internal/check_crate_names.py"
+  run_step "contract ownership" python3 "$internal/check_contract_ownership.py"
+  run_step "published Rust package owners" python3 "$internal/check_published_packages.py"
+  run_step "first-party license manifests" python3 "$internal/check_license_manifests.py"
+  run_step "fuzz module is unavailable to normal consumers" python3 "$internal/check_fuzz_module_visibility.py"
+}
+
+run_affected_static_checks() {
+  run_repository_guards
+  run_step "CI Cargo graph selector tests" \
+    env PYTHONPATH="$internal:$tests${PYTHONPATH:+:$PYTHONPATH}" \
+    python3 -m unittest test_ci_affected test_ci_changed_sdks
+  run_step "Rust formatting" cargo fmt --all -- --check
+
   run_step "affected Cargo check (product features)" \
     cargo check $package_args --all-targets --locked
   if [ -n "$all_features_args" ]; then
@@ -473,22 +505,24 @@ run_affected_package_checks() {
   if [ "$check_benchmarks" -eq 1 ]; then
     run_benchmark_checks
   fi
-  # Like the stable suite, run tests serially: parallel service containers miss their deadlines.
-  test_threads=${FLEKTOR_TEST_THREADS:-1}
-  run_step "affected Cargo tests (product features)" \
-    cargo test $package_args --all-targets --locked -- --test-threads="$test_threads"
-  if [ -n "$all_features_args" ]; then
-    run_step "affected Cargo tests (all features)" \
-      cargo test $all_features_args --all-targets --all-features --locked -- --test-threads="$test_threads"
-  fi
-
   if [ "$check_embedded_sdk" -eq 1 ]; then
     run_step "affected SDK reexport API" \
       sh "$internal/check_api.sh" --package flektor-sdk
   fi
+}
 
-  if [ "$include_docs" -eq 1 ]; then
-    run_docs
+# Tests run once, as in the stable suite: with all features, or with the product features for the
+# benchmark package, whose features cannot be combined.
+run_affected_tests() {
+  # Like the stable suite, run tests serially: parallel service containers miss their deadlines.
+  test_threads=${FLEKTOR_TEST_THREADS:-1}
+  if [ "$check_benchmarks" -eq 1 ]; then
+    run_step "affected Cargo tests (benchmarks)" \
+      cargo test -p flektor-app-benchmarks --all-targets --locked -- --test-threads="$test_threads"
+  fi
+  if [ -n "$all_features_args" ]; then
+    run_step "affected Cargo tests (all features)" \
+      cargo test $all_features_args --all-targets --all-features --locked -- --test-threads="$test_threads"
   fi
 }
 
@@ -532,6 +566,9 @@ case $suite in
   fast)
     shift
     run_fast_package_check "$@"
+    ;;
+  guards)
+    run_repository_guards
     ;;
   affected)
     shift

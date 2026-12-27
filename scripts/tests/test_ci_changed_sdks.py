@@ -53,7 +53,7 @@ class SdkCiMatrixTests(unittest.TestCase):
         path = "contracts/1.0.0/proto/flektor_engine_v1.proto"
         changed = ChangedPaths((path,))
         selection = AffectedSelection.from_paths((path,), self.graph)
-        outputs = self.matrix.action_outputs(changed, selection)
+        outputs = self.matrix.action_outputs(changed, selection, force_full=True)
         self.assertTrue(outputs["full_suite"])
         self.assertEqual(
             tuple((smoke["sdk"], smoke.get("node")) for smoke in outputs["consumer_smokes"]["include"]),
@@ -69,6 +69,27 @@ class SdkCiMatrixTests(unittest.TestCase):
             tuple(smoke["target"] for smoke in outputs["musl_smokes"]["include"]),
             ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"),
         )
+
+    def test_a_pull_request_runs_alpine_only_when_packaging_changes(self) -> None:
+        for path, alpine in (
+            ("contracts/1.0.0/proto/flektor_engine_v1.proto", False),
+            ("scripts/release/build_native_host_alpine.sh", True),
+        ):
+            with self.subTest(path=path):
+                outputs = self.matrix.action_outputs(
+                    ChangedPaths((path,)), AffectedSelection.from_paths((path,), self.graph)
+                )
+
+                self.assertTrue(outputs["quickstarts"])
+                self.assertEqual(bool(outputs["musl_smokes"]["include"]), alpine)
+
+    def test_policy_change_skips_sdk_jobs(self) -> None:
+        paths = ("scripts/internal/check_dco.py",)
+        outputs = self.matrix.action_outputs(
+            ChangedPaths(paths), AffectedSelection.from_paths(paths, self.graph)
+        )
+        self.assertEqual(outputs["sdks"], [])
+        self.assertFalse(outputs["quickstarts"])
 
     def test_documentation_change_skips_sdk_and_quickstart_jobs(self) -> None:
         paths = ("docs/features/README.md",)

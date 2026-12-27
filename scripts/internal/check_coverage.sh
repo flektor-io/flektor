@@ -28,10 +28,25 @@ case "$(rustc -vV | sed -n 's/^host: //p')" in
     ;;
 esac
 
+# `core` measures only the packages of the blocking core ring, for a pull request.
+case ${FLEKTOR_COVERAGE_SCOPE:-workspace} in
+  workspace)
+    scope="--workspace --exclude flektor-app-benchmarks --exclude rdkafka"
+    ;;
+  core)
+    scope="-p flektor-contracts -p flektor-core -p flektor-runtime -p flektor-host -p flektor-sdk
+      -p flektor-connector-http -p flektor-connector-http-provider
+      -p flektor-connector-sql -p flektor-connector-sql-provider"
+    ;;
+  *)
+    printf '%s\n' "FLEKTOR_COVERAGE_SCOPE must be workspace or core." >&2
+    exit 2
+    ;;
+esac
+
+# shellcheck disable=SC2086
 cargo llvm-cov \
-  --workspace \
-  --exclude flektor-app-benchmarks \
-  --exclude rdkafka \
+  $scope \
   --all-targets \
   --all-features \
   --locked \
@@ -45,6 +60,9 @@ printf '%s\n' "Coverage report written to:" \
   "  $coverage_dir/coverage.json"
 
 set -- --report "$coverage_dir/coverage.json" --summary-output "$coverage_dir/coverage-summary.json"
+if [ "${FLEKTOR_COVERAGE_SCOPE:-workspace}" = core ]; then
+  set -- "$@" --targets scripts/config/coverage-core-targets.json
+fi
 if [ -n "${FLEKTOR_COVERAGE_PREVIOUS:-}" ]; then
   set -- "$@" --previous "$FLEKTOR_COVERAGE_PREVIOUS"
 fi
