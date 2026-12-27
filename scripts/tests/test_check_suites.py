@@ -56,6 +56,17 @@ class CheckSuiteTests(unittest.TestCase):
         self.assertIn('package_args="$package_args -p $package"', affected_case)
         self.assertIn('sh "$internal/check_api.sh" --package flektor-sdk', affected_case)
 
+    def test_affected_suite_fetches_dependencies_before_offline_checks(self) -> None:
+        source = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+
+        affected_case = source.split("run_affected_package_checks() {", 1)[1].split(
+            "run_all() {", 1
+        )[0]
+
+        fetch = affected_case.index("cargo fetch --locked")
+        self.assertLess(fetch, affected_case.index("fuzz module is unavailable to normal consumers"))
+        self.assertLess(fetch, affected_case.index("run_docs"))
+
     def test_worker_suite_runs_rust_and_typescript_protocol_tests(self) -> None:
         source = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
 

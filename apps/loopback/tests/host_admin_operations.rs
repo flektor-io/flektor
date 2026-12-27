@@ -455,13 +455,6 @@ async fn offboarding_applies_its_preview_and_keeps_a_receipt() {
     // Arrange
     let mut fixture = AdminHost::start().await;
     fixture.run_checkout().await;
-    let offboard = |preview_id: &str, digest: &str| AdminCommandBody::OffboardOrganization {
-        preview_id: preview_id.into(),
-        preview_digest: digest.into(),
-        running_policy: OffboardingRunningPolicy::Cancel,
-        archive_policy: OffboardingArchivePolicy::Purge,
-        wait_timeout_ms: None,
-    };
 
     // Act
     let preview = fixture
@@ -477,24 +470,23 @@ async fn offboarding_applies_its_preview_and_keeps_a_receipt() {
         .admin
         .get_organization_offboarding_receipt(AdminHost::tenant(), preview.preview_id.clone())
         .await;
-    // An execution that still owes lifecycle events makes the first attempt report a retryable
-    // conflict, so the operator repeats the command with the same preview.
-    let mut attempts = Vec::new();
-    for id in ["offboard-1", "offboard-2"] {
-        let body = offboard(&preview.preview_id, &preview.digest);
-        let attempt = fixture
-            .admin
-            .offboard_organization(AdminHost::tenant(), command(id, 0, body))
-            .await;
-        let retry = attempt.as_ref().is_err_and(FlektorError::retryable);
-        attempts.push(attempt);
-        if !retry {
-            break;
-        }
-    }
-    let applied = attempts
-        .pop()
-        .expect("offboarding attempt")
+    let applied = fixture
+        .admin
+        .offboard_organization(
+            AdminHost::tenant(),
+            command(
+                "offboard-1",
+                0,
+                AdminCommandBody::OffboardOrganization {
+                    preview_id: preview.preview_id.clone(),
+                    preview_digest: preview.digest.clone(),
+                    running_policy: OffboardingRunningPolicy::Cancel,
+                    archive_policy: OffboardingArchivePolicy::Purge,
+                    wait_timeout_ms: None,
+                },
+            ),
+        )
+        .await
         .expect("offboard organization");
     let receipt = fixture
         .admin
@@ -509,7 +501,7 @@ async fn offboarding_applies_its_preview_and_keeps_a_receipt() {
     assert!(missing.is_err());
     assert_eq!(applied.state, AdminState::Applied);
     assert_eq!(receipt.preview_id, preview.preview_id);
-    assert!(!receipt.stages.is_empty());
+    assert!(receipt.completed);
 }
 
 #[tokio::test(flavor = "multi_thread")]
