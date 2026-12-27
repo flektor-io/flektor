@@ -24,3 +24,15 @@ steps, conditional approval, retries, compensation, and recovery after a restart
 - [Engineering architecture](../ARCHITECTURE.md), [engineering analyses](analysis/README.md),
   [versioning policy](reference/versioning-policy.md), and the [release checklist](releasing/README.md)
   cover changes to Flektor itself.
+
+## Owns
+
+This directory owns the contributor and user documentation map.
+
+## Depends on
+
+Documentation describes behavior owned by source code and versioned contracts.
+
+## Does not own
+
+This directory does not define runtime behavior or replace the canonical API and contract sources.

@@ -1,6 +1,6 @@
 # RFC IMP-15 · Decide whether customer-managed payload protection fits the Host trust model
 
-**Proposed · P2 · L · Contracts, storage and SDKs**
+**Decision accepted · P2 · L · Contracts, storage and SDKs · No product change**
 
 [Improvement roadmap](README.md) · Baseline `e70a1ece1` · [SEC-A01](../analysis/security-and-data-protection.md)
 
@@ -27,3 +27,28 @@ Deliver a decision table for storage-reader protection, trusted Host access, ind
 ## Compatibility and rollback
 
 Decision only. No key provisioning, new cryptographic construction or stored-format change. A later implementation requires reader-first rollout and proof old data remains readable. Disabling new writes cannot retire keys while retained copies depend on them.
+
+## Decision
+
+Decided by the owner on 2026-12-27: there is no reader who administers the database or storage and
+must be excluded from payloads. That reader is trusted. Flektor keeps deployment-managed storage
+protection and does not add a customer-managed field envelope.
+
+The proposal asks for a comparison of these two options:
+
+| Concern | Deployment-managed storage protection (kept) | Optional field-level envelope (rejected) |
+| --- | --- | --- |
+| Storage readers | Database, backup and object-store administrators can read stored payloads. Access controls and at-rest encryption belong to the deployment. | Protected fields would be unreadable without the customer key, in every stored copy that carries the envelope. |
+| Trusted Host access | The Host reads plaintext to evaluate and replay. | The Host would still read plaintext to evaluate and replay. |
+| Indexing | No new restriction. | Filters over protected fields would be rejected; only approved metadata would stay searchable. |
+| Outage behavior | No key service dependency in the Flektor payload path. | An unavailable key would have to fail before any side effect, and would block evaluation and replay of affected executions. |
+| Recovery cost | The deployment's database, backup and storage-key procedures. | Also key custody, rotation, retention of old key versions through backup expiry, rewrapping and unavailable-key rehearsals. |
+
+No requirement justifies the added operating and compatibility cost, so no prototype, key
+provisioning, contract or stored-format change follows. This closes the open question of
+[SEC-A01](../analysis/security-and-data-protection.md) for this roadmap.
+
+[Redaction](../operations/data-handling.md#redaction) is not encryption at rest, and its limits do
+not change. Reopen this decision if a concrete requirement names a reader who must be excluded. If
+that reader is the Host operator, this design is not enough, because evaluation happens inside the
+Host.
