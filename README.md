@@ -8,6 +8,9 @@ executions after a process restart.
 [Run the order workflow](#get-started) · [How it works](#how-it-works) ·
 [Documentation](docs/README.md) · [Contribute](CONTRIBUTING.md)
 
+> **Pre-release.** Version 0.1.0 is a candidate, and no registry packages or signed downloads are
+> published yet. Use a checkout and check [release availability](docs/reference/release-availability.md).
+
 ## Get started
 
 The order fulfillment workflow prices an order, reserves stock while scoring risk, and waits for
@@ -27,9 +30,22 @@ cargo test --locked -p flektor-sdk --features testing --test order_fulfillment_e
 ```
 
 Expect six passing tests covering approval, rejection, high risk, payment retries, exhausted
-retries, and shipping failure. Follow the [order fulfillment walkthrough](examples/order-fulfillment/README.md)
-to read the graph, run the TypeScript application, and try recovery with PostgreSQL. Check
-[release availability](docs/reference/release-availability.md) for registry packages and native builds.
+retries, and shipping failure. An approved order for 1,130 ends with this output:
+
+```json
+{ "orderId": "order-42", "total": 1130, "receipt": "pay-31", "tracking": "trk-90" }
+```
+
+Choose a path to run Flektor from your own code:
+
+| Path | Start here |
+| --- | --- |
+| Bun | [Run it with Bun](docs/getting-started/typescript.md#run-it-with-bun) |
+| Node.js with npm | [Run it with Node.js](docs/getting-started/typescript.md#run-it-with-nodejs) |
+| Rust | [Rust guide](docs/getting-started/rust.md) |
+
+Follow the [order fulfillment walkthrough](examples/order-fulfillment/README.md) to read the graph,
+run the TypeScript application, and try recovery with PostgreSQL.
 
 ## How it works
 
@@ -56,9 +72,15 @@ as the provider's idempotency key when the provider supports it.
 | Deploy and operate Flektor | [Production guide](docs/guides/production.md) |
 | Check support in Rust or TypeScript | [Feature status](docs/reference/status.md) and [SDK differences](docs/reference/sdk-differences.md) |
 | Make a first contribution | [Contributing guide](CONTRIBUTING.md#make-your-first-contribution) |
+| Look up a term | [Glossary](docs/reference/glossary.md) |
 
-See the [documentation index](docs/README.md) for guides, API references, and operational material.
+See the [documentation index](docs/README.md) for guides, API references, and operational material,
+including the [versioning policy](docs/reference/versioning-policy.md) and the
+[release checklist](docs/releasing/README.md).
 Use [GitHub Issues](https://github.com/flektor-io/flektor/issues/new/choose) for bugs and feature
-requests and the [security policy](SECURITY.md) for private reporting.
+requests and the [security policy](SECURITY.md) for private reporting. Issues follow the
+[bug](.github/ISSUE_TEMPLATE/bug.yml) and [feature](.github/ISSUE_TEMPLATE/feature.yml) forms
+([form settings](.github/ISSUE_TEMPLATE/config.yml)), and pull requests use the
+[pull request template](.github/PULL_REQUEST_TEMPLATE.md).
 
-[Changelog](CHANGELOG.md) · [Release policy](RELEASE.md) · [MIT License](LICENSE)
+[Changelog](CHANGELOG.md) · [Release policy](RELEASE.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)

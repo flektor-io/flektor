@@ -16,7 +16,6 @@
 /docs/ @flektor-io/maintainers
 /engine/ @flektor-io/maintainers
 /examples/ @flektor-io/maintainers
-/extensions/ @flektor-io/maintainers
 /fuzz/ @flektor-io/maintainers
 /hosting/ @flektor-io/maintainers
 /infrastructure/ @flektor-io/maintainers
@@ -24,7 +23,6 @@
 /plugins/ @flektor-io/maintainers
 /scripts/ @flektor-io/maintainers
 /sdk/ @flektor-io/maintainers
-/support/ @flektor-io/maintainers
 /security/ @flektor-io/maintainers
 /transport/ @flektor-io/maintainers
 
