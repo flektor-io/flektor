@@ -15,8 +15,9 @@ from ci_affected import (
     CargoGraph,
     DOCUMENT_PATHS,
     GLOBAL_PATHS,
-    GLOBAL_PREFIXES,
     ROOT,
+    is_global_path,
+    is_policy_path,
     read_changed_paths,
 )
 
@@ -28,6 +29,14 @@ GLOBAL_PATHS = {
     "sdk/metadata/inventory/native-host-support.json",
     "scripts/release/package_native_hosts.py",
 }
+# Alpine smokes are slow, so a pull request runs them only when it changes how they are built.
+MUSL_PACKAGING_PATHS = (
+    ".github/workflows/sdk-quality.yml",
+    "scripts/release/",
+    "scripts/tests/run_musl_sdk_smoke.sh",
+    "sdk/metadata/inventory/native-host-support.json",
+    "sdk/typescript/packages/runtime-",
+)
 RUST_SOURCE_PREFIXES = (
     "apps/",
     "connectors/",
@@ -56,8 +65,10 @@ class ChangedPaths:
         for path in self.paths:
             if path.startswith("docs/") or path in DOCUMENT_PATHS or path.endswith(".md"):
                 continue
-            if path in GLOBAL_PATHS or path.startswith(GLOBAL_PREFIXES):
+            if is_global_path(path, GLOBAL_PATHS):
                 return SDK_NAMES
+            if is_policy_path(path):
+                continue
 
             sdk = self._sdk_for_path(path)
             if sdk is not None:
@@ -69,7 +80,7 @@ class ChangedPaths:
 
         return tuple(sdk for sdk in SDK_NAMES if sdk in affected)
 
-    def _affects(self, prefixes: tuple[str, ...]) -> bool:
+    def affects(self, prefixes: tuple[str, ...]) -> bool:
         return not self.paths or any(path.startswith(prefixes) for path in self.paths)
 
     @staticmethod
@@ -128,6 +139,7 @@ class SdkCiMatrix:
         self,
         changed_paths: ChangedPaths,
         selection: AffectedSelection,
+        force_full: bool = False,
     ) -> dict[str, object]:
         affected = set(changed_paths.affected_sdks())
         if selection.full_suite:
@@ -157,7 +169,9 @@ class SdkCiMatrix:
             {"target": target["triple"], "runner": target["runner"]}
             for target in support["targets"]
             if target["abi"] == "musl"
-        ] if run_quickstarts else []
+        ] if run_quickstarts and (
+            force_full or changed_paths.affects(MUSL_PACKAGING_PATHS)
+        ) else []
         return {
             "sdks": list(affected_sdks),
             "cargo_packages": list(selection.packages),
@@ -200,7 +214,7 @@ def main() -> int:
     print(
         json.dumps(
             matrix.action_outputs(
-                changed_paths, selection
+                changed_paths, selection, args.force_full
             ),
             separators=(",", ":"),
         )

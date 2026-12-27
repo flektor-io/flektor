@@ -473,6 +473,7 @@
         "from_runtime_with_schedule_control",
         "from_runtime_with_visibility_identity_verifier",
         "from_runtime_with_visibility_query",
+        "install",
         "new",
         "shutdown",
         "start_background_dispatchers",
