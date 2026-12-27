@@ -38,7 +38,7 @@ architecture decision or a change to execution, persistence or replay semantics.
 | Documentation | `./scripts/check.sh docs` | The same | Required checks of the PR |
 | One Rust package | `./scripts/check.sh fast <package>`, then a focused test | `./scripts/check.sh affected <package>` | Full suite |
 | Several Rust packages | `./scripts/check.sh plan` | `./scripts/check.sh affected <package>...` | Full suite |
-| TypeScript | `bun install` and `bun run test` in `sdk/typescript` | `bun run check` in `sdk/typescript` | SDK quality checks |
+| TypeScript | [Prepare the checkout](docs/development/contributor-path.md#prepare-a-typescript-change), then `bun run test` in `sdk/typescript` | `bun run check` in `sdk/typescript` | SDK quality checks |
 | Scripts or repository policy | `./scripts/check.sh scripts` | The same | Repository policy check |
 
 The full suite is `./scripts/check.sh`. A change also needs `./scripts/check.sh security-static` and

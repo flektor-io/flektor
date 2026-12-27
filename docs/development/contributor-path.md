@@ -70,6 +70,30 @@ pull request steps, and the table of checks. On Windows, run the scripts in Git 
 line endings from `.gitattributes`. TypeScript development needs Bun, and Node.js when the change
 affects the installed package, because CI tests both.
 
+## Prepare a TypeScript change
+
+The TypeScript SDK builds Rust and protocol sources, so Bun alone is not enough. Install rustup, `protoc`
+with its well-known `.proto` files, Bun 1.4 or newer and Node.js 22.13 or newer. CI also tests the installed
+package with Node.js. From the repository root, on Linux x64:
+
+```sh
+scripts/toolchain/install_wasm_bindgen.sh
+scripts/toolchain/install_binaryen.sh
+export PATH="$PWD/.tools/wasm-bindgen-0.2.130:$PWD/.tools/binaryen-133/bin:$PATH"
+cd sdk/typescript
+bun install
+bun run generate:wasm
+bun run generate:wasm-kernel
+bun run test
+```
+
+`bun run check` also builds Rust with `--offline`, so run `cargo fetch --locked` once before it.
+
+On other systems, install `wasm-bindgen-cli` 0.2.130 with
+`cargo install wasm-bindgen-cli --version 0.2.130 --locked`; the Binaryen script also supports Linux and
+macOS on Arm64. The first run compiles the native bridge and needs several gigabytes of disk space. Without
+`protoc`, `bun run test` stops with no message after the contract generation.
+
 ## Use five commands
 
 Run these from the repository root:
