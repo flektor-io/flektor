@@ -120,4 +120,4 @@ The inventory covers each executable or shebang-bearing entry point directly und
 | `scripts/internal/verify_rust_doc_snippets.py` | Compile Rust examples in the consumer SDK and user guides. | docs-snippets | 251 | `scripts/tests/test_docs_lanes.py`, `scripts/tests/test_rust_doc_snippets.py` | Repository tooling | Keep: the entry point enforces or produces a repository-specific contract. |
 | `scripts/internal/wasm_size_report.py` | Attribute WebAssembly code-section bytes to Rust crates from function names. | Helper / CI / manual | 264 | `scripts/tests/test_artifact_size_workflows.py`, `scripts/tests/test_wasm_size_report.py` | Repository tooling | Keep: the entry point enforces or produces a repository-specific contract. |
 
-Inventory count: **113 entry points**.
+Inventory count: **114 entry points**.
