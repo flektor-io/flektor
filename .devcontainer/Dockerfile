@@ -1,4 +1,4 @@
-FROM python:3.12.16-slim-bookworm AS python312
+FROM python:3.15.3-slim-bookworm AS python312
 
 FROM rust:1.100.1-bookworm
 
