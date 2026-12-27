@@ -93,6 +93,8 @@ impl PostgresProcessedRowSweeper {
 
     /// Runs one bounded sweep at `now`.
     ///
+    /// Each table is deleted by its own statement, so a sweep can remove rows and still fail.
+    ///
     /// # Errors
     ///
     /// Returns a storage error when a delete fails. Rows removed before the failure stay removed.
@@ -100,6 +102,21 @@ impl PostgresProcessedRowSweeper {
         &self,
         now: DateTime<Utc>,
     ) -> Result<ProcessedRowSweepReport, PostgresStorageError> {
+        self.sweep_crediting(now, None).await
+    }
+
+    /// Sweeps and credits `counters` as soon as PostgreSQL acknowledges each table, so a later
+    /// failure does not lose the rows already removed.
+    async fn sweep_crediting(
+        &self,
+        now: DateTime<Utc>,
+        counters: Option<&SweepCounters>,
+    ) -> Result<ProcessedRowSweepReport, PostgresStorageError> {
+        let credit = |table, rows| {
+            if let Some(counters) = counters {
+                counters.credit(table, rows);
+            }
+        };
         let age = ChronoDuration::from_std(self.min_age).map_err(|_| {
             PostgresStorageError::InvalidOption {
                 name: "processed_row_sweep_min_age",
@@ -126,6 +143,7 @@ impl PostgresProcessedRowSweeper {
         .await
         .map_err(PostgresStorageError::from_sqlx)?
         .rows_affected();
+        credit(SweptTable::FlowControlReleases, flow_control_releases);
         let mut connection = self
             .storage
             .pool()
@@ -139,6 +157,7 @@ impl PostgresProcessedRowSweeper {
         } else {
             0
         };
+        credit(SweptTable::VisibilityUpdates, visibility_updates);
         let durable_activations = if installed.contains(PostgresModule::Cluster) {
             PostgresDurableActivationStore::for_installed(self.storage.clone())
                 .purge_terminal(age, self.batch_size)
@@ -147,6 +166,7 @@ impl PostgresProcessedRowSweeper {
         } else {
             0
         };
+        credit(SweptTable::DurableActivations, durable_activations);
         Ok(ProcessedRowSweepReport {
             flow_control_releases,
             visibility_updates,
@@ -234,24 +254,36 @@ impl PostgresProcessedRowSweeper {
                 _ = ticks.tick() => {}
             }
             // A failed sweep removed nothing it must keep; the next tick retries it.
-            match self.sweep(Utc::now()).await {
-                Ok(report) => counters.record(report),
-                Err(_) => {
-                    counters.failed_sweeps.fetch_add(1, Ordering::Relaxed);
-                    Metrics::processed_row_sweep_failed();
-                }
+            if self
+                .sweep_crediting(Utc::now(), Some(&counters))
+                .await
+                .is_err()
+            {
+                counters.failed_sweeps.fetch_add(1, Ordering::Relaxed);
+                Metrics::processed_row_sweep_failed();
             }
         }
     }
 }
 
 /// Cumulative rows removed per table and failed sweeps since the resource was created.
+///
+/// `removed` counts each table delete that PostgreSQL acknowledged, including those of a sweep that
+/// failed afterwards. A delete whose acknowledgment was lost can have removed rows that are not
+/// counted; compare with the tables when a sweep fails.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ProcessedRowSweepTotals {
     /// Rows removed, per table.
     pub removed: ProcessedRowSweepReport,
-    /// Sweeps that returned an error and were retried on the next tick.
+    /// Sweeps that returned an error. The next tick sweeps again.
     pub failed_sweeps: u64,
+}
+
+#[derive(Clone, Copy)]
+enum SweptTable {
+    FlowControlReleases,
+    VisibilityUpdates,
+    DurableActivations,
 }
 
 #[derive(Default)]
@@ -263,16 +295,16 @@ struct SweepCounters {
 }
 
 impl SweepCounters {
-    fn record(&self, report: ProcessedRowSweepReport) {
-        Metrics::processed_rows_swept("flow_control_releases", report.flow_control_releases);
-        Metrics::processed_rows_swept("visibility_updates", report.visibility_updates);
-        Metrics::processed_rows_swept("durable_activations", report.durable_activations);
-        self.flow_control_releases
-            .fetch_add(report.flow_control_releases, Ordering::Relaxed);
-        self.visibility_updates
-            .fetch_add(report.visibility_updates, Ordering::Relaxed);
-        self.durable_activations
-            .fetch_add(report.durable_activations, Ordering::Relaxed);
+    fn credit(&self, table: SweptTable, rows: u64) {
+        let (label, counter) = match table {
+            SweptTable::FlowControlReleases => {
+                ("flow_control_releases", &self.flow_control_releases)
+            }
+            SweptTable::VisibilityUpdates => ("visibility_updates", &self.visibility_updates),
+            SweptTable::DurableActivations => ("durable_activations", &self.durable_activations),
+        };
+        Metrics::processed_rows_swept(label, rows);
+        counter.fetch_add(rows, Ordering::Relaxed);
     }
 
     fn totals(&self) -> ProcessedRowSweepTotals {

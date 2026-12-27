@@ -1,6 +1,6 @@
 # RFC IMP-08 · Account for partial sweeps and size PostgreSQL cleanup
 
-**Proposed · P1 · S · PostgreSQL storage and operations**
+**Implemented · P1 · S · PostgreSQL storage and operations**
 
 [Improvement roadmap](README.md) · Baseline `e70a1ece1` · [DATA-A01](../analysis/persistence-and-data-lifecycle.md), [DATA-A02](../analysis/persistence-and-data-lifecycle.md), [CI-A02](../analysis/ci-and-documentation-accuracy.md)
 
@@ -27,3 +27,14 @@ Test success, first failure, later failure, retry, disabled optional modules and
 ## Compatibility and rollback
 
 Keep retention defaults, batch limits, legal holds and purge guards intact. Document counter semantics at rollout. Revert accounting independently of deletion behavior. Reconcile uncertain outcomes against stored rows.
+
+## Implementation record
+
+| Field | Record |
+| --- | --- |
+| Reproduction | With `flektor_schema_migrations` hidden, a sweep deleted two releases and then failed module discovery; the totals stayed at zero before the change. `failed_module_discovery_keeps_the_credit_for_the_deleted_releases` keeps the case |
+| Decision | The periodic resource credits each table when PostgreSQL acknowledges its delete. No cross-table transaction. `PostgresProcessedRowSweeper::sweep` keeps its result and error. A delete whose acknowledgment is lost is not counted |
+| Correctness | Service tests cover success, a failure at each of the three tables, retry, disabled optional modules, and a locked row |
+| Capacity | With full batches of 1,000 and one sweep per simulated period, 60 periods of 900 arrivals leave no backlog and 60 periods of 1,500 arrivals leave 30,000 rows. The periods are simulated: the test does not wait 60 s between sweeps |
+| Operations | [Data handling](../operations/data-handling.md#processed-row-sweep) records eligibility, capacity, the diagnostic query, the counters, and measured sizes of a patched and a complete event |
+| Limits | The sizes come from one execution on PostgreSQL 11. Backup retention depends on the deployment and was not measured. No alert rule was added |
