@@ -1,0 +1,51 @@
+{
+  "fromDurableSchemaVersion": 1,
+  "toDurableSchemaVersion": 2,
+  "executionId": "incident-upgrade",
+  "invocationId": "invocation-0",
+  "timeline": [
+    {
+      "event_schema_version": 1,
+      "kind": "node_finished",
+      "node_id": "mapping",
+      "at": "2026-01-02T03:04:05Z",
+      "scheduling_batch_index": 0,
+      "terminal_status": "failed",
+      "error_message": "password=hunter2",
+      "matched_trigger_rule_index": 0,
+      "matched_trigger": {},
+      "failure": {
+        "code": "NODE_FAILED",
+        "message": "password=hunter2",
+        "behavior": {"behavior": "FAIL"},
+        "contractVersion": "1.0.0"
+      }
+    }
+  ],
+  "nodes": {
+    "mapping": {
+      "name": "mapping",
+      "status": "failed",
+      "output": {},
+      "error": "password=hunter2",
+      "attempts": 3,
+      "max_attempts": 3,
+      "started_at": "2026-01-02T03:04:00Z",
+      "finished_at": "2026-01-02T03:04:05Z"
+    }
+  },
+  "expectedIncidents": [
+    {
+      "incidentId": 9867647972831840721,
+      "executionId": "incident-upgrade",
+      "type": "RetryExhausted",
+      "nodeId": "mapping",
+      "activity": "mapping",
+      "invocationId": "invocation-0",
+      "state": "open",
+      "message": "password=••••",
+      "firstTransitionId": 1,
+      "lastTransitionId": 1
+    }
+  ]
+}

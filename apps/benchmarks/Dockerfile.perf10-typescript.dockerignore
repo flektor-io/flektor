@@ -1,0 +1,15 @@
+.git
+.aws
+.codex
+.env
+.env.*
+target
+**/target
+**/target/**
+**/node_modules
+**/.turbo
+**/dist
+**/.cache
+fuzz
+.tgrep
+.tools

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 870 260" width="870" height="260" role="img" aria-labelledby="title desc">
+<title id="title">Flektor architecture</title>
+<desc id="desc">The application calls the SDK. The Host checks access, the Runtime runs steps, and Core decides what is next. Storage, application functions, and connectors sit at the edge.</desc>
+<style>
+  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #f0f6fc; }
+  .t { font-size: 15px; font-weight: 600; } .s { font-size: 13px; fill: #9198a1; } .h { font-size: 13px; font-weight: 600; fill: #9198a1; }
+  .m { text-anchor: middle; }
+  .card { fill: #0d1117; stroke: #3d444d; stroke-width: 1.5; } .panel { fill: #151b23; stroke: #3d444d; }
+  .a { fill: #121d2f; stroke: #4493f8; stroke-width: 1.5; } .g { fill: #12261e; stroke: #3fb950; stroke-width: 1.5; }
+  .o { fill: #272115; stroke: #d29922; stroke-width: 1.5; } .r { fill: #25171c; stroke: #f85149; stroke-width: 1.5; }
+  .l { fill: none; stroke: #656c76; stroke-width: 1.75; } .d { stroke-dasharray: 5 5; } .lr { stroke: #f85149; } .ar { fill: #656c76; } .arr { fill: #f85149; }
+  .tr { fill: #f85149; }
+</style>
+<defs><marker id="e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0 0L10 5L0 10z"/></marker><marker id="er" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="arr" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="card" x="16" y="72" width="150" height="64" rx="8"/><text class="t m" x="91.0" y="101.0">Your application</text><text class="s m" x="91.0" y="120.0">TypeScript or Rust</text>
+<rect class="panel" x="222" y="16" width="410" height="228" rx="10"/>
+<text class="h" x="240" y="42">Flektor</text>
+<rect class="a" x="240" y="72" width="110" height="64" rx="8"/><text class="t m" x="295.0" y="101.0">SDK</text><text class="s m" x="295.0" y="120.0">register, run</text>
+<rect class="a" x="374" y="72" width="110" height="64" rx="8"/><text class="t m" x="429.0" y="101.0">Host</text><text class="s m" x="429.0" y="120.0">access, scope</text>
+<rect class="a" x="508" y="72" width="108" height="64" rx="8"/><text class="t m" x="562.0" y="101.0">Runtime</text><text class="s m" x="562.0" y="120.0">steps, retries</text>
+<rect class="a" x="508" y="166" width="108" height="60" rx="8"/><text class="t m" x="562.0" y="193.0">Core</text><text class="s m" x="562.0" y="212.0">what is next</text>
+<path class="l " d="M166 104H234" marker-end="url(#e)"/>
+<path class="l " d="M350 104H368" marker-end="url(#e)"/>
+<path class="l " d="M484 104H502" marker-end="url(#e)"/>
+<path class="l " d="M562 136V160" marker-end="url(#e)"/>
+<rect class="g" x="690" y="16" width="164" height="64" rx="8"/><text class="t m" x="772.0" y="45.0">Storage</text><text class="s m" x="772.0" y="64.0">memory or PostgreSQL</text>
+<rect class="o" x="690" y="98" width="164" height="64" rx="8"/><text class="t m" x="772.0" y="127.0">Your functions</text><text class="s m" x="772.0" y="146.0">steps in your code</text>
+<rect class="o" x="690" y="180" width="164" height="64" rx="8"/><text class="t m" x="772.0" y="209.0">Connectors</text><text class="s m" x="772.0" y="228.0">HTTP, SQL, S3 and more</text>
+<path class="l " d="M616 94C654 90 650 48 684 48" marker-end="url(#e)"/>
+<path class="l " d="M616 104C650 106 654 130 684 130" marker-end="url(#e)"/>
+<path class="l " d="M616 114C656 120 644 212 684 212" marker-end="url(#e)"/>
+</svg>

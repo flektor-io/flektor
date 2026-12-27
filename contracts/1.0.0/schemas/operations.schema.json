@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/operations.schema.json",
+  "type": "object",
+  "required": ["version", "workflowPermissions", "adminRoles", "adminPermissions", "hostAdminOperations", "controlReadOperations", "controlOperations", "operations"],
+  "properties": {
+    "version": {"const": "1.0.0"},
+    "workflowPermissions": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "uniqueItems": true
+    },
+    "adminRoles": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "required": ["name", "permissions"],
+        "properties": {
+          "name": {"enum": ["workflow_user", "tenant_operator", "migration_operator", "host_administrator"]},
+          "permissions": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1},
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "uniqueItems": true
+    },
+    "adminPermissions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "stability"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "stability": {"enum": ["stable", "experimental"]}
+        },
+        "additionalProperties": false
+      },
+      "uniqueItems": true
+    },
+    "hostAdminOperations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "permission", "stability", "changeClass", "rollback", "auditPolicy", "nature"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "permission": {"type": "string", "minLength": 1},
+          "stability": {"enum": ["stable", "experimental"]},
+          "changeClass": {"enum": ["read_only", "reversible_containment", "configuration", "registry", "plugin", "credential", "destructive"]},
+          "rollback": {"type": "string", "minLength": 1},
+          "auditPolicy": {"enum": ["required", "best_effort"]},
+          "nature": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"enum": ["local", "remote", "external"]},
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "uniqueItems": true
+    },
+    "controlReadOperations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "stability", "idempotent", "dataSource"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "stability": {"enum": ["stable", "experimental"]},
+          "idempotent": {"type": "boolean"},
+          "dataSource": {"enum": ["indexed_visibility_projection", "durable_schedule_store", "durable_execution_store", "archive_store"]}
+        },
+        "additionalProperties": false
+      },
+      "uniqueItems": true
+    },
+    "controlOperations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "stability", "idempotent", "receipt", "keyFields"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "stability": {"enum": ["stable", "experimental"]},
+          "idempotent": {"type": "boolean"},
+          "receipt": {"type": "boolean"},
+          "keyFields": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1},
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "uniqueItems": true
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "description",
+          "descriptorVersion",
+          "executionModes",
+          "packageId",
+          "owner",
+          "digest",
+          "capabilities",
+          "effect",
+          "effectVariants",
+          "inputSchema",
+          "outputSchema",
+          "limits"
+        ],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "label": {"type": "string", "minLength": 1},
+          "description": {"type": "string", "minLength": 1},
+          "descriptorVersion": {"const": "1.0.0"},
+          "executionModes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"enum": ["in-process", "sidecar", "wasm"]},
+            "uniqueItems": true
+          },
+          "packageId": {"type": "string", "minLength": 1},
+          "owner": {"type": "string", "minLength": 1},
+          "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "capabilities": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1},
+            "uniqueItems": true
+          },
+          "effect": {
+            "type": "object",
+            "properties": {
+              "class": {"enum": ["pure", "idempotent", "idempotent_by_key", "at_least_once"]},
+              "effectFrom": {"type": "string", "minLength": 1},
+              "keyPlacement": {"type": "string", "minLength": 1, "maxLength": 256},
+              "dedupWindowMs": {"type": "integer", "minimum": 1}
+            },
+            "oneOf": [
+              {"required": ["class"], "not": {"required": ["effectFrom"]}},
+              {"required": ["effectFrom"], "not": {"required": ["class"]}}
+            ],
+            "additionalProperties": false
+          },
+          "effectVariants": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": ["class"],
+              "properties": {
+                "class": {"enum": ["pure", "idempotent", "idempotent_by_key", "at_least_once"]},
+                "keyPlacement": {"type": "string", "minLength": 1, "maxLength": 256},
+                "dedupWindowMs": {"type": "integer", "minimum": 1}
+              },
+              "additionalProperties": false
+            }
+          },
+          "inputSchema": {"type": "object"},
+          "outputSchema": {"type": "object"},
+          "limits": {
+            "type": "object",
+            "required": ["effectBytes", "inputBytes", "outputBytes", "stateBytes"],
+            "properties": {
+              "effectBytes": {"type": "integer", "minimum": 0},
+              "inputBytes": {"type": "integer", "minimum": 0},
+              "outputBytes": {"type": "integer", "minimum": 0},
+              "stateBytes": {"type": "integer", "minimum": 0}
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

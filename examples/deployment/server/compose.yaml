@@ -1,0 +1,25 @@
+# A volatile server and one client that shares its network namespace. Nothing is published to the host.
+services:
+  server:
+    image: flektor-server:local
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      FLEKTOR_ORGANIZATION: acme
+    command: ["--token-file", "/run/secrets/flektor-token"]
+    secrets: [flektor-token]
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+  client:
+    image: ${FLEKTOR_CLIENT_IMAGE:?set the image of your application}
+    network_mode: service:server
+    depends_on: [server]
+    environment:
+      FLEKTOR_ENDPOINT: http://127.0.0.1:3000
+    secrets: [flektor-token]
+secrets:
+  flektor-token:
+    file: ${FLEKTOR_TOKEN_FILE:?set the path of the token file}

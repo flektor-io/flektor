@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/health-report.schema.json",
+  "title": "Flektor Health Report",
+  "$ref": "runtime-health.schema.json"
+}

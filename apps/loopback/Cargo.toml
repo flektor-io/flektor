@@ -1,0 +1,128 @@
+[package]
+name = "flektor-app-loopback"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Private loopback host, development tooling, and C ABI for Flektor SDKs"
+publish = false
+autobins = false
+autobenches = false
+
+[features]
+default = ["runtime"]
+components = ["flektor-sdk/plugins"]
+secret-env = ["flektor-host/secret-env"]
+secret-file = ["flektor-host/secret-file"]
+graph = ["flektor-sdk/authoring", "components"]
+graph-code = ["flektor-sdk/code", "components"]
+runtime = ["flektor-sdk/runtime", "graph-code", "flektor-sdk/plugins", "flektor-sdk/postgres", "secret-env", "secret-file", "flektor-sdk/secret-env", "flektor-sdk/secret-file"]
+service = [
+    "runtime",
+    "alloc-jemalloc",
+    "flektor-sdk/decimal",
+    "dep:flektor-data-validation",
+    "dep:flektor-decision-table",
+    "dep:flektor-provider-cache",
+    "flektor-provider-cache/cache-redis",
+    "dep:flektor-provider-http",
+    "telemetry-otlp",
+]
+telemetry-otlp = ["dep:flektor-infrastructure-telemetry", "flektor-infrastructure-telemetry/telemetry-otlp", "flektor-sdk/metrics"]
+test-session = ["flektor-sdk/testing"]
+testing = ["runtime", "test-session"]
+universal = ["service", "test-session"]
+conformance = [
+    "graph-code",
+    "components",
+    "secret-env",
+    # The conformance Host exports replay from its in-memory test store.
+    "flektor-host/testing",
+    "flektor-host/plugin-wasm",
+    "flektor-host/host-support",
+    "dep:flektor-core",
+    "dep:flektor-provider-cache",
+    "dep:flektor-data-validation",
+    "dep:flektor-provider-dataframe",
+    "flektor-provider-dataframe/dataframe",
+    "dep:flektor-decision-table",
+    "dep:flektor-provider-data-plane",
+    "dep:flektor-provider-http",
+    "dep:flektor-provider-python",
+    "dep:flektor-connector-sql-provider",
+    "dep:sqlx",
+]
+alloc-jemalloc = ["dep:tikv-jemallocator"]
+campaign-metrics = ["graph", "flektor-sdk/campaign-metrics"]
+
+[lib]
+name = "flektor_host_loopback"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "flektor-conformance-runtime-host"
+path = "src/bin/conformance-host.rs"
+required-features = ["conformance"]
+
+[[bin]]
+name = "flektor-migration-conformance-host"
+path = "src/bin/postgres-migration-conformance-host.rs"
+required-features = ["conformance"]
+
+[[bin]]
+name = "flektor-engine-host"
+path = "src/bin/flektor-engine-host.rs"
+
+[[bin]]
+name = "direct_runtime_campaign"
+path = "src/bin/direct_runtime_campaign.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+flektor-plugin-sdk.workspace = true
+
+flektor-runtime = { workspace = true }
+flektor-contracts = { workspace = true }
+flektor-host = { workspace = true, features = ["plugin-host", "plugin-manager"] }
+
+flektor-sdk = { workspace = true, default-features = false }
+flektor-core = { workspace = true, optional = true }
+flektor-infrastructure-telemetry = { workspace = true, optional = true }
+flektor-provider-cache = { workspace = true, optional = true }
+flektor-data-validation = { workspace = true, optional = true }
+flektor-provider-dataframe = { workspace = true, optional = true }
+flektor-decision-table = { workspace = true, optional = true }
+flektor-provider-data-plane = { workspace = true, optional = true }
+flektor-provider-http = { workspace = true, optional = true }
+flektor-provider-python = { workspace = true, optional = true }
+flektor-connector-sql-provider = { workspace = true, optional = true }
+sqlx = { workspace = true, optional = true, features = ["json", "postgres", "tls-rustls-ring-webpki"] }
+# Conformance-only: the Wasm startup benchmark measures the in-process component host.
+async-trait.workspace = true
+axum.workspace = true
+chrono.workspace = true
+futures.workspace = true
+hex.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sysinfo.workspace = true
+tonic.workspace = true
+tokio = { workspace = true, features = [
+    "macros",
+    "rt",
+    "rt-multi-thread",
+    "sync",
+    "time",
+    "signal",
+    "io-util",
+    "io-std",
+    "net",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tikv-jemallocator = { version = "=0.7.0", optional = true, features = ["disable_initial_exec_tls"] }

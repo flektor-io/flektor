@@ -1,0 +1,62 @@
+# PostgreSQL with persistent data, an explicit migration, and servers that share the database.
+# No port is published: add a TLS proxy to this network for clients on other computers.
+services:
+  postgres:
+    image: ${FLEKTOR_POSTGRES_IMAGE:?set a PostgreSQL 16 or newer image pinned by digest}
+    environment:
+      POSTGRES_DB: flektor
+      POSTGRES_PASSWORD_FILE: /run/secrets/database-password
+    # PostgreSQL refuses a private key that other users can read, so the start copies it.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        install -o postgres -m 0600 /run/secrets/database-key /var/lib/postgresql/server.key
+        exec docker-entrypoint.sh postgres -c ssl=on \
+          -c ssl_cert_file=/run/secrets/database-certificate \
+          -c ssl_key_file=/var/lib/postgresql/server.key
+    volumes: ["database:/var/lib/postgresql/data"]
+    secrets: [database-password, database-certificate, database-key]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --host 127.0.0.1 --username postgres --dbname flektor"]
+      interval: 2s
+      retries: 30
+  migrate:
+    image: &image ${FLEKTOR_SERVER_IMAGE:-flektor-server:local}
+    entrypoint: ["/usr/local/bin/flektorctl"]
+    command: ["storage", "migrate", "postgres", "--connection-ref", "env:FLEKTOR_DATABASE_URL"]
+    environment: &environment
+      # The certificate of PostgreSQL is always verified, also without sslrootcert.
+      FLEKTOR_DATABASE_URL: ${FLEKTOR_DATABASE_URL:?set the PostgreSQL URL}
+    secrets: [authority]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  server:
+    image: *image
+    command: ["--config", "/run/secrets/server.json"]
+    environment: *environment
+    secrets: [server.json, authority]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+volumes:
+  database:
+secrets:
+  server.json:
+    file: ${FLEKTOR_SECRETS:?set the directory with the files that the README lists}/server.json
+  authority:
+    file: ${FLEKTOR_SECRETS}/authority.pem
+  database-password:
+    file: ${FLEKTOR_SECRETS}/database-password
+  database-certificate:
+    file: ${FLEKTOR_SECRETS}/database.pem
+  database-key:
+    file: ${FLEKTOR_SECRETS}/database.key

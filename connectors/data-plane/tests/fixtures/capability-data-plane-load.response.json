@@ -1,0 +1,13 @@
+{
+  "capabilityResponse": {
+    "status": "committed",
+    "batchKey": "batch_orders"
+  },
+  "operatorOutput": {
+    "status": "committed",
+    "batchKey": "batch_orders"
+  },
+  "workflowOutput": {
+    "batchKey": "batch_orders"
+  }
+}

@@ -1,0 +1,1037 @@
+{
+  "cases": [
+    {
+      "base": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "input": {
+              "value": "same"
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      },
+      "expected": {
+        "diff": {
+          "affectedNodes": [],
+          "baseFingerprint": "b451f13381cd62ce27c348e430b539011209554f917320aa38bfbd12bc1d85b9",
+          "changed": false,
+          "changes": [],
+          "compatibility": "compatible",
+          "edgesAdded": [],
+          "edgesRemoved": [],
+          "nodesAdded": [],
+          "nodesChanged": [],
+          "nodesRemoved": [],
+          "suggestedBump": "patch",
+          "targetFingerprint": "b451f13381cd62ce27c348e430b539011209554f917320aa38bfbd12bc1d85b9",
+          "topLevelChanged": false
+        },
+        "schemaVersion": "1",
+        "truncated": false
+      },
+      "id": "unchanged",
+      "options": {
+        "includeValues": false
+      },
+      "target": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "input": {
+              "value": "same"
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      }
+    },
+    {
+      "base": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      },
+      "expected": {
+        "diff": {
+          "affectedNodes": [
+            "finish",
+            "start"
+          ],
+          "baseFingerprint": "bff550e562bf683a498702640cb3da585f283614693b87619af0b697660be6cb",
+          "changed": true,
+          "changes": [
+            {
+              "after": "[REDACTED]",
+              "compatibility": "risky",
+              "message": "edges.start.finish changed",
+              "path": "edges.start.finish",
+              "type": "added_edge"
+            },
+            {
+              "after": "[REDACTED]",
+              "compatibility": "compatible",
+              "message": "nodes.finish changed",
+              "path": "nodes.finish",
+              "type": "added_node"
+            }
+          ],
+          "compatibility": "risky",
+          "edgesAdded": [
+            {
+              "event": "succeeded",
+              "expressionPath": "edges[0].from->edges[0].to",
+              "source": "start",
+              "target": "finish"
+            }
+          ],
+          "edgesRemoved": [],
+          "nodesAdded": [
+            "finish"
+          ],
+          "nodesChanged": [],
+          "nodesRemoved": [],
+          "suggestedBump": "minor",
+          "targetFingerprint": "e4b74028ff7609d29fe017011c0d2984504650932503121ced426f1c50e68a1a",
+          "topLevelChanged": false
+        },
+        "schemaVersion": "1",
+        "truncated": false
+      },
+      "id": "added-node-and-edge",
+      "options": {},
+      "target": {
+        "api_version": "1.0.0",
+        "edges": [
+          {
+            "from": "start",
+            "to": "finish"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          },
+          {
+            "id": "finish",
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      }
+    },
+    {
+      "base": {
+        "api_version": "1.0.0",
+        "edges": [
+          {
+            "from": "start",
+            "to": "finish"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          },
+          {
+            "id": "finish",
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      },
+      "expected": {
+        "diff": {
+          "affectedNodes": [
+            "finish",
+            "start"
+          ],
+          "baseFingerprint": "e4b74028ff7609d29fe017011c0d2984504650932503121ced426f1c50e68a1a",
+          "changed": true,
+          "changes": [
+            {
+              "before": "[REDACTED]",
+              "compatibility": "risky",
+              "message": "edges.start.finish changed",
+              "path": "edges.start.finish",
+              "type": "removed_edge"
+            },
+            {
+              "before": "[REDACTED]",
+              "compatibility": "breaking",
+              "message": "nodes.finish changed",
+              "path": "nodes.finish",
+              "type": "removed_node"
+            }
+          ],
+          "compatibility": "breaking",
+          "edgesAdded": [],
+          "edgesRemoved": [
+            {
+              "event": "succeeded",
+              "expressionPath": "edges[0].from->edges[0].to",
+              "source": "start",
+              "target": "finish"
+            }
+          ],
+          "nodesAdded": [],
+          "nodesChanged": [],
+          "nodesRemoved": [
+            "finish"
+          ],
+          "suggestedBump": "major",
+          "targetFingerprint": "bff550e562bf683a498702640cb3da585f283614693b87619af0b697660be6cb",
+          "topLevelChanged": false
+        },
+        "schemaVersion": "1",
+        "truncated": false
+      },
+      "id": "removed-node-and-edge",
+      "options": {},
+      "target": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      }
+    },
+    {
+      "base": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "input": {
+              "threshold": 5
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      },
+      "expected": {
+        "diff": {
+          "affectedNodes": [
+            "start"
+          ],
+          "baseFingerprint": "cf9a0746819954405dd8f81037ff341b6ff1669f5e1383e7782c90a11ef51ed1",
+          "changed": true,
+          "changes": [
+            {
+              "after": "[REDACTED]",
+              "before": "[REDACTED]",
+              "compatibility": "risky",
+              "message": "nodes.start.input.threshold changed",
+              "path": "nodes.start.input.threshold",
+              "type": "input_changed"
+            }
+          ],
+          "compatibility": "risky",
+          "edgesAdded": [],
+          "edgesRemoved": [],
+          "nodesAdded": [],
+          "nodesChanged": [
+            "start"
+          ],
+          "nodesRemoved": [],
+          "suggestedBump": "patch",
+          "targetFingerprint": "5e61aad72a29f9e59f2bb07303b01be3c4b030ab40684997c5c18087313ef65f",
+          "topLevelChanged": false
+        },
+        "schemaVersion": "1",
+        "truncated": false
+      },
+      "id": "changed-node-input",
+      "options": {},
+      "target": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "input": {
+              "threshold": 7
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      }
+    },
+    {
+      "base": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "input": {
+              "credential": "PRIVATE_BASE_SENTINEL"
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      },
+      "expected": {
+        "diff": {
+          "affectedNodes": [
+            "start"
+          ],
+          "baseFingerprint": "dc23da5f2f8dcbfd9a38f6edd5be2c1a34daced9fc99be20b739169e95a34298",
+          "changed": true,
+          "changes": [
+            {
+              "after": "[REDACTED]",
+              "before": "[REDACTED]",
+              "compatibility": "risky",
+              "message": "nodes.start.input.credential changed",
+              "path": "nodes.start.input.credential",
+              "type": "input_changed"
+            }
+          ],
+          "compatibility": "risky",
+          "edgesAdded": [],
+          "edgesRemoved": [],
+          "nodesAdded": [],
+          "nodesChanged": [
+            "start"
+          ],
+          "nodesRemoved": [],
+          "suggestedBump": "patch",
+          "targetFingerprint": "cb52ea0ee1821799cd5aa8bd3f6bd21fdbceb8dd4a4bb99f2ae214451a463e28",
+          "topLevelChanged": false
+        },
+        "schemaVersion": "1",
+        "truncated": false
+      },
+      "id": "default-redaction",
+      "options": {},
+      "target": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "input": {
+              "credential": "PRIVATE_TARGET_SENTINEL"
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      }
+    },
+    {
+      "base": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "middle",
+            "input": {
+              "key": "stable"
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "middle"
+          ],
+          "id": "orders"
+        }
+      },
+      "expected": {
+        "diff": {
+          "affectedNodes": [
+            "middle",
+            "renamed"
+          ],
+          "baseFingerprint": "75947a204ef6c49e745260b20739afe77fb95c5c52522de0f6a3e59513198942",
+          "changed": true,
+          "changes": [
+            {
+              "after": "[REDACTED]",
+              "afterPath": "nodes.renamed",
+              "before": "[REDACTED]",
+              "beforePath": "nodes.middle",
+              "compatibility": "risky",
+              "message": "nodes.middle changed",
+              "path": "nodes.middle",
+              "type": "renamed_node"
+            },
+            {
+              "after": "[REDACTED]",
+              "before": "[REDACTED]",
+              "compatibility": "risky",
+              "message": "workflow.entry changed",
+              "path": "workflow.entry",
+              "type": "workflow_changed"
+            }
+          ],
+          "compatibility": "risky",
+          "edgesAdded": [],
+          "edgesRemoved": [],
+          "nodesAdded": [],
+          "nodesChanged": [
+            "renamed"
+          ],
+          "nodesRemoved": [],
+          "suggestedBump": "patch",
+          "targetFingerprint": "3064051df139d966519c8785f0c5a713f3801698d4837646d2217864f9a5ac53",
+          "topLevelChanged": true
+        },
+        "schemaVersion": "1",
+        "truncated": false
+      },
+      "id": "renamed-node",
+      "options": {
+        "detectRenames": true
+      },
+      "target": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "renamed",
+            "input": {
+              "key": "stable"
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "renamed"
+          ],
+          "id": "orders"
+        }
+      }
+    },
+    {
+      "base": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          },
+          {
+            "id": "finish",
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      },
+      "expected": {
+        "diff": {
+          "affectedNodes": [],
+          "baseFingerprint": "ff0f5f386f6c32a5a68563caef9ca941132aed4732f9e67182f212508fe7c06e",
+          "changed": true,
+          "changes": [
+            {
+              "after": "[REDACTED]",
+              "compatibility": "risky",
+              "message": "edges.start.finish changed",
+              "path": "edges.start.finish",
+              "type": "added_edge"
+            }
+          ],
+          "compatibility": "risky",
+          "edgesAdded": [
+            {
+              "event": "succeeded",
+              "expressionPath": "edges[0].from->edges[0].to",
+              "source": "start",
+              "target": "finish"
+            }
+          ],
+          "edgesRemoved": [],
+          "nodesAdded": [],
+          "nodesChanged": [],
+          "nodesRemoved": [],
+          "suggestedBump": "minor",
+          "targetFingerprint": "e4b74028ff7609d29fe017011c0d2984504650932503121ced426f1c50e68a1a",
+          "topLevelChanged": false
+        },
+        "schemaVersion": "1",
+        "truncated": false
+      },
+      "id": "added-edge",
+      "options": {},
+      "target": {
+        "api_version": "1.0.0",
+        "edges": [
+          {
+            "from": "start",
+            "to": "finish"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          },
+          {
+            "id": "finish",
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      }
+    },
+    {
+      "base": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders",
+          "inputSchema": {
+            "properties": {
+              "account": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        }
+      },
+      "expected": {
+        "diff": {
+          "affectedNodes": [
+            "start"
+          ],
+          "baseFingerprint": "04d75943f775a041e2d5cf5cc9773cb33ce98d266553ce30bd8796542f721c0f",
+          "changed": true,
+          "changes": [
+            {
+              "after": "[REDACTED]",
+              "before": "[REDACTED]",
+              "compatibility": "breaking",
+              "message": "workflow.inputSchema.properties.account.type changed",
+              "path": "workflow.inputSchema.properties.account.type",
+              "type": "schema_constraint_changed"
+            }
+          ],
+          "compatibility": "breaking",
+          "edgesAdded": [],
+          "edgesRemoved": [],
+          "nodesAdded": [],
+          "nodesChanged": [],
+          "nodesRemoved": [],
+          "suggestedBump": "major",
+          "targetFingerprint": "6b36b9338fcbeb2ae1a80a329c4ce34e70b7bd3e6dada1f14a2fd830fdec7307",
+          "topLevelChanged": true
+        },
+        "schemaVersion": "1",
+        "truncated": false
+      },
+      "id": "breaking-input-schema",
+      "options": {},
+      "target": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders",
+          "inputSchema": {
+            "properties": {
+              "account": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
+      "base": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "input": {
+              "mode": "old",
+              "secret": "PRIVATE_BASE"
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      },
+      "expected": {
+        "diff": {
+          "affectedNodes": [
+            "start"
+          ],
+          "baseFingerprint": "cc415cd8119cdde28c1af30d6b1f5202dae6cc308e318e416a8ed43d80839051",
+          "changed": true,
+          "changes": [
+            {
+              "after": "new",
+              "before": "old",
+              "compatibility": "risky",
+              "message": "nodes.start.input.mode changed from \"old\" to \"new\"",
+              "path": "nodes.start.input.mode",
+              "type": "input_changed"
+            },
+            {
+              "after": "[REDACTED]",
+              "before": "[REDACTED]",
+              "compatibility": "risky",
+              "message": "nodes.start.input.secret changed from \"[REDACTED]\" to \"[REDACTED]\"",
+              "path": "nodes.start.input.secret",
+              "type": "input_changed"
+            }
+          ],
+          "compatibility": "risky",
+          "edgesAdded": [],
+          "edgesRemoved": [],
+          "nodesAdded": [],
+          "nodesChanged": [
+            "start"
+          ],
+          "nodesRemoved": [],
+          "suggestedBump": "patch",
+          "targetFingerprint": "40e8299c674cdd069ccc0c8323e5f7344caea13bff3582a919bae228c4abe38f",
+          "topLevelChanged": false
+        },
+        "schemaVersion": "1",
+        "truncated": false
+      },
+      "id": "sensitive-path-with-values-enabled",
+      "options": {
+        "includeValues": true,
+        "sensitivePaths": [
+          "nodes.start.input.secret"
+        ]
+      },
+      "target": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "input": {
+              "mode": "new",
+              "secret": "PRIVATE_TARGET"
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      }
+    },
+    {
+      "base": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "input": {
+              "value": "before"
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders",
+          "name": "before"
+        }
+      },
+      "expected": {
+        "diff": {
+          "affectedNodes": [
+            "start"
+          ],
+          "baseFingerprint": "97812232f04920be7808380144e32e97f8bd5ae8c22323819a2eaa1806865b17",
+          "changed": true,
+          "changes": [
+            {
+              "after": "[REDACTED]",
+              "before": "[REDACTED]",
+              "compatibility": "risky",
+              "message": "nodes.start.input.value changed",
+              "path": "nodes.start.input.value",
+              "type": "input_changed"
+            }
+          ],
+          "compatibility": "risky",
+          "edgesAdded": [],
+          "edgesRemoved": [],
+          "nodesAdded": [],
+          "nodesChanged": [
+            "start"
+          ],
+          "nodesRemoved": [],
+          "suggestedBump": "patch",
+          "targetFingerprint": "b11e80e2266e64829aefd2f00f67c2e030177e4b42abf2277132ba093836a929",
+          "topLevelChanged": true
+        },
+        "schemaVersion": "1",
+        "truncated": true
+      },
+      "id": "truncated-change-list",
+      "options": {
+        "maxChanges": 1
+      },
+      "target": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "input": {
+              "value": "after"
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders",
+          "name": "after",
+          "timeoutMs": 1000
+        }
+      }
+    },
+    {
+      "base": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "before",
+            "input": {
+              "key": "stable"
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "before"
+          ],
+          "id": "orders"
+        }
+      },
+      "expected": {
+        "diff": {
+          "affectedNodes": [
+            "after",
+            "before"
+          ],
+          "baseFingerprint": "2a7776f2fa8ca45609a34311918a4a5c42cbe8d59fb8e94edcd5834b1ad16016",
+          "changed": true,
+          "changes": [
+            {
+              "after": "[REDACTED]",
+              "compatibility": "risky",
+              "message": "nodes.after changed",
+              "path": "nodes.after",
+              "type": "added_node"
+            },
+            {
+              "before": "[REDACTED]",
+              "compatibility": "breaking",
+              "message": "nodes.before changed",
+              "path": "nodes.before",
+              "type": "removed_node"
+            },
+            {
+              "after": "[REDACTED]",
+              "before": "[REDACTED]",
+              "compatibility": "risky",
+              "message": "workflow.entry changed",
+              "path": "workflow.entry",
+              "type": "workflow_changed"
+            }
+          ],
+          "compatibility": "breaking",
+          "edgesAdded": [],
+          "edgesRemoved": [],
+          "nodesAdded": [
+            "after"
+          ],
+          "nodesChanged": [],
+          "nodesRemoved": [
+            "before"
+          ],
+          "suggestedBump": "major",
+          "targetFingerprint": "d032dddcf1f8071570dbed49cbf3d9bc7dc594a1bef6b39d3ca37b9c45e6ca3b",
+          "topLevelChanged": true
+        },
+        "schemaVersion": "1",
+        "truncated": false
+      },
+      "id": "rename-detection-disabled",
+      "options": {
+        "detectRenames": false
+      },
+      "target": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "after",
+            "input": {
+              "key": "stable"
+            },
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "after"
+          ],
+          "id": "orders"
+        }
+      }
+    },
+    {
+      "base": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders",
+          "name": "Orders v1"
+        }
+      },
+      "expected": {
+        "diff": {
+          "affectedNodes": [],
+          "baseFingerprint": "bff550e562bf683a498702640cb3da585f283614693b87619af0b697660be6cb",
+          "changed": true,
+          "changes": [
+            {
+              "after": "[REDACTED]",
+              "before": "[REDACTED]",
+              "compatibility": "compatible",
+              "message": "workflow.name changed",
+              "path": "workflow.name",
+              "type": "workflow_changed"
+            }
+          ],
+          "compatibility": "compatible",
+          "edgesAdded": [],
+          "edgesRemoved": [],
+          "nodesAdded": [],
+          "nodesChanged": [],
+          "nodesRemoved": [],
+          "suggestedBump": "patch",
+          "targetFingerprint": "bff550e562bf683a498702640cb3da585f283614693b87619af0b697660be6cb",
+          "topLevelChanged": true
+        },
+        "schemaVersion": "1",
+        "truncated": false
+      },
+      "id": "workflow-name-change",
+      "options": {},
+      "target": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders",
+          "name": "Orders v2"
+        }
+      }
+    },
+    {
+      "base": {
+        "api_version": "1.0.0",
+        "edges": [
+          {
+            "from": "start",
+            "to": "finish"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          },
+          {
+            "id": "finish",
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      },
+      "expected": {
+        "diff": {
+          "affectedNodes": [],
+          "baseFingerprint": "e4b74028ff7609d29fe017011c0d2984504650932503121ced426f1c50e68a1a",
+          "changed": true,
+          "changes": [
+            {
+              "before": "[REDACTED]",
+              "compatibility": "risky",
+              "message": "edges.start.finish changed",
+              "path": "edges.start.finish",
+              "type": "removed_edge"
+            }
+          ],
+          "compatibility": "risky",
+          "edgesAdded": [],
+          "edgesRemoved": [
+            {
+              "event": "succeeded",
+              "expressionPath": "edges[0].from->edges[0].to",
+              "source": "start",
+              "target": "finish"
+            }
+          ],
+          "nodesAdded": [],
+          "nodesChanged": [],
+          "nodesRemoved": [],
+          "suggestedBump": "patch",
+          "targetFingerprint": "ff0f5f386f6c32a5a68563caef9ca941132aed4732f9e67182f212508fe7c06e",
+          "topLevelChanged": false
+        },
+        "schemaVersion": "1",
+        "truncated": false
+      },
+      "id": "removed-edge",
+      "options": {},
+      "target": {
+        "api_version": "1.0.0",
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "core.mapping"
+          },
+          {
+            "id": "finish",
+            "operation": "core.mapping"
+          }
+        ],
+        "workflow": {
+          "entry": [
+            "start"
+          ],
+          "id": "orders"
+        }
+      }
+    }
+  ]
+}

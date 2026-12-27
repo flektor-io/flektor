@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.messaging.publish-batch.v1-request.schema.json",
+  "title": "flektor.messaging.publish_batch.v1 request",
+  "type": "object",
+  "required": ["resource", "messages"],
+  "properties": {
+    "resource": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "messages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": ["destination", "payload", "effect_key"],
+        "properties": {
+          "destination": { "type": "string", "minLength": 1, "maxLength": 249, "pattern": "^[A-Za-z0-9._-]+$" },
+          "key": { "type": ["string", "null"], "maxLength": 1024 },
+          "headers": {
+            "type": "object",
+            "maxProperties": 16,
+            "propertyNames": {
+              "pattern": "^(?![Ff][Ll][Ee][Kk][Tt][Oo][Rr]-)[!#$%&'*+-.^_`|~0-9A-Za-z]{1,64}$"
+            },
+            "additionalProperties": { "type": "string", "maxLength": 1024 }
+          },
+          "partitioner": { "type": "string", "enum": ["key_hash", "round_robin", "explicit"], "default": "key_hash" },
+          "partition": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+          "payload": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["kind", "value"],
+                "properties": { "kind": { "const": "inline" }, "value": true },
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "required": ["kind", "reference", "digest", "sizeBytes"],
+                "properties": {
+                  "kind": { "const": "artifact" },
+                  "reference": { "type": "string", "minLength": 1 },
+                  "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+                  "sizeBytes": { "type": "integer", "minimum": 0, "maximum": 536870912 },
+                  "mediaType": { "type": ["string", "null"] }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "effect_key": { "type": "string", "pattern": "^fx:v1:[a-z2-7]{52}$" }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "partitioner": { "const": "explicit" } }, "required": ["partitioner"] },
+            "then": { "required": ["partition"] }
+          },
+          {
+            "if": { "required": ["partition"] },
+            "then": { "properties": { "partitioner": { "const": "explicit" } } }
+          }
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

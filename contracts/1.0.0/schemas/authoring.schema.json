@@ -1,0 +1,2585 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.dev/contracts/1.0.0/schemas/authoring.schema.json",
+  "title": "Flektor workflow authoring document",
+  "description": "Complete structural contract for the serialized 1.0.0 authoring document. Semantic validation such as graph traversal, catalog checks, and resource limits remains in the Rust and TypeScript validators.",
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "workflow",
+    "nodes"
+  ],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "pattern": "^1\\.0\\.(0|[1-9][0-9]*)$",
+      "description": "Supported authoring API versions use the 1.0.x patch series."
+    },
+    "workflow": {
+      "$ref": "#/$defs/workflowMetadata"
+    },
+    "eventCatalog": {
+      "$ref": "#/$defs/eventCatalog"
+    },
+    "consts": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/jsonObject"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "lets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "minProperties": 1,
+        "maxProperties": 1,
+        "additionalProperties": {}
+      }
+    },
+    "includes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/documentInclude"
+      }
+    },
+    "fragments": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/fragment"
+      }
+    },
+    "tools": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/toolPin"
+      }
+    },
+    "functions": {
+      "type": "array",
+      "maxItems": 256,
+      "items": { "$ref": "#/$defs/workflowFunction" }
+    },
+    "retryProfiles": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/retryPolicy"
+      }
+    },
+    "defers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/defer"
+      }
+    },
+    "handlers": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "$ref": "#/$defs/messageHandler"
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    },
+    "edgesExhaustive": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "jsonObject": {
+      "type": "object",
+      "additionalProperties": {}
+    },
+    "toolPin": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*@[^\\s@#]+#sha256:[0-9A-Fa-f]{64}$"
+    },
+    "workflowFunction": {
+      "type": "object",
+      "required": ["name", "version", "args"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"
+        },
+        "version": { "type": "string", "minLength": 1 },
+        "args": { "type": "integer", "minimum": 0, "maximum": 16 },
+        "argsSchema": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/jsonSchema" }
+        },
+        "resultSchema": { "$ref": "#/$defs/jsonSchema" }
+      },
+      "additionalProperties": false
+    },
+    "jsonSchema": {
+      "description": "JSON Schema object or boolean using the Flektor JSON Schema profile. Schema nodes may carry the x-flektor-classification annotation with a lowercase label matching ^[a-z][a-z0-9._-]{0,63}$; the annotation is authoring metadata and does not change payload validation.",
+      "anyOf": [
+        { "type": "object" },
+        { "type": "boolean" }
+      ]
+    },
+    "cancelOn": {
+      "type": "object",
+      "required": [
+        "event",
+        "timeoutMs"
+      ],
+      "properties": {
+        "event": {
+          "type": "string",
+          "minLength": 1
+        },
+        "match": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/jsonObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        }
+      },
+      "additionalProperties": false
+    },
+    "cancelPrevious": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "graceMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "additionalProperties": false
+    },
+    "concurrencyControl": {
+      "type": "object",
+      "required": [
+        "key",
+        "limit"
+      ],
+      "properties": {
+        "key": {},
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "workflow",
+            "trigger",
+            "execution"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "throttleControl": {
+      "type": "object",
+      "required": [
+        "limit",
+        "periodMs",
+        "key"
+      ],
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "periodMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "burst": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "key": {}
+      },
+      "additionalProperties": false
+    },
+    "rateLimitControl": {
+      "type": "object",
+      "required": [
+        "limit",
+        "periodMs",
+        "key"
+      ],
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "periodMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "key": {}
+      },
+      "additionalProperties": false
+    },
+    "debounceControl": {
+      "type": "object",
+      "required": [
+        "periodMs",
+        "timeoutMs"
+      ],
+      "properties": {
+        "periodMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        }
+      },
+      "additionalProperties": false
+    },
+    "singletonSkipControl": {
+      "type": "object",
+      "required": [
+        "key",
+        "mode"
+      ],
+      "properties": {
+        "key": {},
+        "mode": {
+          "const": "skip"
+        }
+      },
+      "additionalProperties": false
+    },
+    "singletonCancelControl": {
+      "type": "object",
+      "required": [
+        "key",
+        "mode",
+        "reason"
+      ],
+      "properties": {
+        "key": {},
+        "mode": {
+          "const": "cancel"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      },
+      "additionalProperties": false
+    },
+    "flowControl": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "concurrency"
+          ],
+          "properties": {
+            "concurrency": {
+              "$ref": "#/$defs/concurrencyControl"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "throttle"
+          ],
+          "properties": {
+            "throttle": {
+              "$ref": "#/$defs/throttleControl"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "rateLimit"
+          ],
+          "properties": {
+            "rateLimit": {
+              "$ref": "#/$defs/rateLimitControl"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "debounce"
+          ],
+          "properties": {
+            "debounce": {
+              "$ref": "#/$defs/debounceControl"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "singleton"
+          ],
+          "properties": {
+            "singleton": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/singletonSkipControl"
+                },
+                {
+                  "$ref": "#/$defs/singletonCancelControl"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "batchControl": {
+      "type": "object",
+      "required": [
+        "maxSize",
+        "timeoutMs"
+      ],
+      "properties": {
+        "maxSize": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 10000
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600000
+        },
+        "key": {},
+        "if": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/jsonObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "invocationTrigger": {
+      "type": "object",
+      "required": [
+        "id",
+        "source",
+        "target",
+        "input",
+        "idempotency"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "source",
+                "name"
+              ],
+              "properties": {
+                "source": {
+                  "const": "event"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "predicate": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/jsonObject"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": [
+                "source",
+                "scheduleId"
+              ],
+              "properties": {
+                "source": {
+                  "const": "schedule"
+                },
+                "scheduleId": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "required": [
+                "source",
+                "workflow"
+              ],
+              "properties": {
+                "source": {
+                  "const": "workflow_completed"
+                },
+                "workflow": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "target": {
+          "type": "object"
+        },
+        "key": {},
+        "input": {},
+        "idempotency": {},
+        "cancelOn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/cancelOn"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cancelPrevious": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/cancelPrevious"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "flowControl": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/flowControl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "batch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/batchControl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "messageExpression": {
+      "type": "object",
+      "required": [
+        "expression",
+        "value"
+      ],
+      "properties": {
+        "expression": {
+          "enum": [
+            "literal",
+            "path"
+          ]
+        },
+        "value": {}
+      },
+      "additionalProperties": false
+    },
+    "messageHandler": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "name",
+            "node",
+            "payload"
+          ],
+          "properties": {
+            "kind": {
+              "const": "signal"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "node": {
+              "type": "string",
+              "minLength": 1
+            },
+            "payload": {
+              "$ref": "#/$defs/messageExpression"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "name",
+            "result"
+          ],
+          "properties": {
+            "kind": {
+              "const": "query"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "result": {
+              "$ref": "#/$defs/messageExpression"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "name",
+            "result"
+          ],
+          "properties": {
+            "kind": {
+              "const": "update"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "result": {
+              "$ref": "#/$defs/messageExpression"
+            },
+            "event": {
+              "$ref": "#/$defs/messageExpression"
+            },
+            "context": {
+              "$ref": "#/$defs/messageExpression"
+            },
+            "variables": {
+              "$ref": "#/$defs/messageExpression"
+            },
+            "metadata": {
+              "$ref": "#/$defs/messageExpression"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "defer": {
+      "type": "object",
+      "required": [
+        "id",
+        "target",
+        "runOn",
+        "input",
+        "idempotency",
+        "maxDepth"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target": {
+          "type": "object",
+          "required": [
+            "type",
+            "workflowId",
+            "version"
+          ],
+          "properties": {
+            "type": {
+              "const": "workflowRun"
+            },
+            "workflowId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "scope": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "runOn": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "success",
+              "failure",
+              "cancelled"
+            ]
+          }
+        },
+        "input": {
+          "$ref": "#/$defs/messageExpression"
+        },
+        "idempotency": {
+          "$ref": "#/$defs/messageExpression"
+        },
+        "maxDepth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
+      },
+      "additionalProperties": false
+    },
+    "breakpoint": {
+      "type": "object",
+      "description": "Pause on a matching node failure for durable debugging. failure pauses before retry scheduling; exhausted pauses only when retry attempts are exhausted.",
+      "properties": {
+        "on": {
+          "type": "string",
+          "enum": [
+            "failure",
+            "exhausted"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "retryOn": {
+      "type": "object",
+      "properties": {
+        "httpStatuses": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          }
+        },
+        "errorCodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "transportKinds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "dns",
+              "connection",
+              "tls",
+              "timeout",
+              "cancelled"
+            ]
+          }
+        },
+        "domainCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "retryPolicy": {
+      "type": "object",
+      "required": [
+        "maxAttempts",
+        "backoffMs"
+      ],
+      "properties": {
+        "maxAttempts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "backoffMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "maxBackoffMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "backoffMultiplier": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retryOn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/retryOn"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "onMaxAttempts": {
+          "type": "string",
+          "enum": [
+            "fail",
+            "pause"
+          ]
+        },
+        "maxNextDelayMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expirationMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nonRetryable": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retryIf": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "retryPolicyOverrides": {
+      "type": "object",
+      "properties": {
+        "maxAttempts": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "backoffMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxBackoffMs": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "backoffMultiplier": {
+          "type": "number",
+          "minimum": 1
+        },
+        "onMaxAttempts": {
+          "type": "string",
+          "enum": [
+            "fail",
+            "pause"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "cachePolicy": {
+      "type": "object",
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "description": "A deterministic expression. String references and JSON expression objects are both accepted.",
+          "type": ["array", "boolean", "null", "number", "object", "string"]
+        },
+        "ttlSeconds": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "condition": {
+          "description": "A deterministic boolean expression that gates cache lookup and storage.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["node", "shared"]
+        },
+        "namespace": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,127}$"
+        },
+        "onError": {
+          "type": "string",
+          "enum": ["bypass", "fail"]
+        },
+        "maxValueBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216
+        },
+        "storeWhen": {
+          "description": "A boolean expression evaluated after a successful operation; the current node output is available.",
+          "type": ["array", "boolean", "null", "number", "object", "string"]
+        },
+        "expiresAt": {
+          "description": "A deterministic expression that returns an RFC 3339 timestamp or epoch milliseconds.",
+          "type": ["array", "boolean", "null", "number", "object", "string"]
+        },
+        "maxTtlSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31536000
+        },
+        "lookupWhen": {
+          "description": "A boolean expression that can skip lookup while still allowing a successful result to be stored.",
+          "type": ["array", "boolean", "null", "number", "object", "string"]
+        },
+        "singleFlight": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "circuitBreakerPolicy": {
+      "type": "object",
+      "required": [
+        "group"
+      ],
+      "properties": {
+        "group": {
+          "type": "string"
+        },
+        "threshold": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "openForMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        }
+      },
+      "additionalProperties": false
+    },
+    "repeatPolicy": {
+      "type": "object",
+      "required": [
+        "mode",
+        "condition",
+        "intervalMs",
+        "limit"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "while",
+            "until"
+          ]
+        },
+        "condition": {
+          "$ref": "#/$defs/jsonObject"
+        },
+        "intervalMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
+        "backoffMultiplier": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maxIntervalMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "onLimit": {
+          "type": "string",
+          "enum": [
+            "fail",
+            "complete",
+            "pause"
+          ]
+        },
+        "jitter": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "key": {}
+      },
+      "additionalProperties": false
+    },
+    "workerSelector": {
+      "type": "object",
+      "properties": {
+        "requiredLabels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "requiredCapabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requiredPorts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "forbiddenLabels": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "locality": {
+          "type": "string",
+          "enum": [
+            "local",
+            "remote",
+            "any"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "nodeDispatch": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "local",
+            "remote"
+          ]
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true,
+          "maxItems": 64
+        }
+      },
+      "additionalProperties": false
+    },
+    "profileVersionSelector": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "latestAtAdmission"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "pinned"
+            },
+            "value": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "profileSelector": {
+      "type": "object",
+      "required": [
+        "profileId"
+      ],
+      "properties": {
+        "profileId": {
+          "type": "string"
+        },
+        "version": {
+          "$ref": "#/$defs/profileVersionSelector"
+        },
+        "namespace": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "onBudgetExhausted": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "properties": {
+            "mode": {
+              "const": "FAIL"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "mode",
+            "node"
+          ],
+          "properties": {
+            "mode": {
+              "const": "DEGRADE"
+            },
+            "node": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "properties": {
+            "mode": {
+              "const": "TERMINATE"
+            },
+            "output": {
+              "$ref": "#/$defs/jsonObject"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "simulationConfig": {
+      "type": "object",
+      "required": [
+        "forceFailure"
+      ],
+      "properties": {
+        "forceFailure": {
+          "type": "boolean"
+        },
+        "failureMessage": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "latencyMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "eventSchema": {
+      "type": "object",
+      "additionalProperties": {}
+    },
+    "eventDefinition": {
+      "type": "object",
+      "required": [
+        "name",
+        "schema"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "schema": {
+          "$ref": "#/$defs/eventSchema"
+        }
+      },
+      "additionalProperties": false
+    },
+    "eventCatalog": {
+      "type": "object",
+      "required": [
+        "revision",
+        "events"
+      ],
+      "properties": {
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "events": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/eventDefinition"
+          },
+          "maxProperties": 256
+        }
+      },
+      "additionalProperties": false
+    },
+    "edgeOutcome": {
+      "type": "string",
+      "enum": [
+        "succeeded",
+        "failed",
+        "skipped",
+        "timed_out"
+      ]
+    },
+    "nodeRef": {
+      "type": "object",
+      "required": [
+        "node"
+      ],
+      "properties": {
+        "node": {
+          "type": "string",
+          "minLength": 1
+        },
+        "on": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/edgeOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/jsonObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "weight": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        }
+      },
+      "additionalProperties": false
+    },
+    "endpoint": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "$ref": "#/$defs/nodeRef"
+        },
+        {
+          "type": "object",
+          "required": [
+            "all"
+          ],
+          "properties": {
+            "all": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/endpoint"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "any"
+          ],
+          "properties": {
+            "any": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/endpoint"
+              }
+            },
+            "select": {
+              "type": "string",
+              "enum": [
+                "weighted",
+                "exclusive"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "edge": {
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/endpoint"
+        },
+        "to": {
+          "$ref": "#/$defs/endpoint"
+        },
+        "on": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/edgeOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/jsonObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/retryOn"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "documentInclude": {
+      "type": "object",
+      "required": [
+        "ref",
+        "bring"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bring": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "consts",
+              "sensitiveData",
+              "retryProfiles"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "fragment": {
+      "type": "object",
+      "required": [
+        "nodes"
+      ],
+      "properties": {
+        "paramsSchema": {},
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edge"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "traceCaptureSelection": {
+      "type": "string",
+      "enum": ["none", "declared", "all"]
+    },
+    "workflowTraceCapture": {
+      "type": "object",
+      "properties": {
+        "inputs": { "$ref": "#/$defs/traceCaptureSelection" },
+        "outputs": { "$ref": "#/$defs/traceCaptureSelection" }
+      },
+      "additionalProperties": false
+    },
+    "workflowTracePolicy": {
+      "type": "object",
+      "properties": {
+        "captureFailedAttemptInputs": { "type": "boolean" },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "capture": {
+          "anyOf": [
+            { "$ref": "#/$defs/workflowTraceCapture" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "traceValuePolicy": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "fields": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "mask": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      },
+      "additionalProperties": false
+    },
+    "nodeTracePolicy": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "recordInput": { "type": "boolean" },
+        "record_input": { "type": "boolean" },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "input": {
+          "anyOf": [
+            { "$ref": "#/$defs/traceValuePolicy" },
+            { "type": "null" }
+          ]
+        },
+        "output": {
+          "anyOf": [
+            { "$ref": "#/$defs/traceValuePolicy" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "guardrailSuppression": {
+      "type": "object",
+      "required": ["code", "target", "reason"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[a-z][a-z0-9_]+$" },
+        "target": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "workflowGuardrails": {
+      "type": "object",
+      "required": ["ruleSet"],
+      "properties": {
+        "ruleSet": { "type": "string", "minLength": 1 },
+        "allow": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]+$" }
+        },
+        "suppressions": {
+          "type": "array",
+          "maxItems": 128,
+          "items": { "$ref": "#/$defs/guardrailSuppression" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "decisionContract": {
+      "type": "object",
+      "required": ["outputPath", "favorableValues"],
+      "properties": {
+        "outputPath": { "type": "string", "minLength": 1 },
+        "favorableValues": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {}
+        }
+      },
+      "additionalProperties": false
+    },
+    "metricDimension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from"
+      ],
+      "properties": {
+        "from": {},
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "buckets": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "number"
+          }
+        },
+        "open": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "max"
+          ],
+          "properties": {
+            "max": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "values"
+          ]
+        },
+        {
+          "required": [
+            "buckets"
+          ]
+        },
+        {
+          "required": [
+            "open"
+          ]
+        }
+      ]
+    },
+    "customMetric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "unit"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "counter",
+            "histogram"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "value": {},
+        "buckets": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "number"
+          }
+        },
+        "dimensions": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/metricDimension"
+          }
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "histogram"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "buckets"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "metricsPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "builtIn": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "node.duration": {
+              "type": "boolean"
+            },
+            "node.queueWait": {
+              "type": "boolean"
+            },
+            "node.attemptDuration": {
+              "type": "boolean"
+            },
+            "node.attempts": {
+              "type": "boolean"
+            },
+            "node.retries": {
+              "type": "boolean"
+            }
+          }
+        },
+        "metrics": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/customMetric"
+          }
+        }
+      }
+    },
+    "nodeMetricsPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "builtIn": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "node.duration": {
+              "type": "boolean"
+            },
+            "node.queueWait": {
+              "type": "boolean"
+            },
+            "node.attemptDuration": {
+              "type": "boolean"
+            },
+            "node.attempts": {
+              "type": "boolean"
+            },
+            "node.retries": {
+              "type": "boolean"
+            }
+          }
+        },
+        "use": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          }
+        },
+        "metrics": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/customMetric"
+          }
+        }
+      }
+    },
+    "workflowMetadata": {
+      "type": "object",
+      "required": [
+        "id",
+        "entry"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "entry": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inputSchema": {},
+        "outputSchema": {},
+        "sensitiveData": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "completionPolicy": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "first_terminal",
+                "all_active_terminals",
+                "all_completed",
+                "none"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "responseNode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outputMode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metricsPolicy": { "anyOf": [{ "$ref": "#/$defs/metricsPolicy" }, { "type": "null" }] },
+        "policies": {
+          "$ref": "#/$defs/workflowPolicies"
+        },
+        "runtimeProfile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/profileSelector"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "placement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/workerSelector"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "queue": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decisionBudgetMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timeoutMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31536000000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "onBudgetExhausted": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/onBudgetExhausted"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trace": {
+          "anyOf": [
+            { "$ref": "#/$defs/workflowTracePolicy" },
+            { "type": "null" }
+          ]
+        },
+        "invocationTriggers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/invocationTrigger"
+          }
+        },
+        "maxFanOut": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "guardrails": {
+          "anyOf": [
+            { "$ref": "#/$defs/workflowGuardrails" },
+            { "type": "null" }
+          ]
+        },
+        "nullComparisonMode": {
+          "anyOf": [
+            { "type": "string", "enum": ["strict"] },
+            { "type": "null" }
+          ]
+        },
+        "decisionContract": {
+          "anyOf": [
+            { "$ref": "#/$defs/decisionContract" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "workflowPolicies": {
+      "type": "object",
+      "properties": {
+        "circuitBreaker": {
+          "$ref": "#/$defs/workflowCircuitBreakerPolicy"
+        }
+      },
+      "additionalProperties": false
+    },
+    "workflowCircuitBreakerPolicy": {
+      "type": "object",
+      "properties": {
+        "key": {},
+        "failure": { "$ref": "#/$defs/workflowCircuitBreakerFailurePolicy" },
+        "recovery": { "$ref": "#/$defs/workflowCircuitBreakerRecoveryPolicy" },
+        "failureWhen": {},
+        "onOpen": { "$ref": "#/$defs/workflowCircuitBreakerOpenPolicy" },
+        "onStoreError": { "type": "string", "enum": ["allow", "reject"] }
+      },
+      "additionalProperties": false
+    },
+    "workflowCircuitBreakerFailurePolicy": {
+      "type": "object",
+      "properties": {
+        "threshold": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "counterWindowMs": { "type": "integer", "minimum": 1000, "maximum": 604800000 },
+        "openForMs": { "type": "integer", "minimum": 1000, "maximum": 604800000 }
+      },
+      "additionalProperties": false
+    },
+    "workflowCircuitBreakerRecoveryPolicy": {
+      "type": "object",
+      "properties": {
+        "threshold": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "counterWindowMs": { "type": "integer", "minimum": 1000, "maximum": 604800000 }
+      },
+      "additionalProperties": false
+    },
+    "workflowCircuitBreakerOpenPolicy": {
+      "type": "object",
+      "properties": {
+        "output": { "$ref": "#/$defs/jsonObject" }
+      },
+      "additionalProperties": false
+    },
+    "forEachInput": {
+      "type": "object",
+      "required": [
+        "as",
+        "body",
+        "max_concurrency"
+      ],
+      "properties": {
+        "items": {
+          "type": "array"
+        },
+        "combinations": {
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "cartesian",
+                "list"
+              ]
+            },
+            "dimensions": {
+              "type": "array",
+              "minItems": 2,
+              "items": {}
+            },
+            "input": {
+              "type": "array",
+              "items": {}
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "cartesian"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "dimensions"
+                ],
+                "not": {
+                  "required": [
+                    "input"
+                  ]
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "list"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "input"
+                ],
+                "not": {
+                  "required": [
+                    "dimensions"
+                  ]
+                }
+              }
+            }
+          ],
+          "additionalProperties": false
+        },
+        "as": {
+          "type": "string",
+          "minLength": 1
+        },
+        "max_concurrency": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "on_error": {
+          "type": "string",
+          "enum": [
+            "fail_fast",
+            "collect"
+          ]
+        },
+        "body": {
+          "type": "array"
+        },
+        "aggregate": {
+          "type": "object",
+          "required": [
+            "mode",
+            "source"
+          ],
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "concat",
+                "join",
+                "pick"
+              ]
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "results",
+                "failed"
+              ]
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "mode": {
+                    "const": "pick"
+                  }
+                }
+              },
+              "then": {},
+              "else": {
+                "not": {
+                  "required": [
+                    "index"
+                  ]
+                }
+              }
+            }
+          ],
+          "additionalProperties": false
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "items"
+          ],
+          "not": {
+            "required": [
+              "combinations"
+            ]
+          }
+        },
+        {
+          "required": [
+            "combinations"
+          ],
+          "not": {
+            "required": [
+              "items"
+            ]
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "whileInput": {
+      "type": "object",
+      "required": ["condition", "body", "limit"],
+      "properties": {
+        "condition": {"$ref": "#/$defs/jsonObject"},
+        "body": {"type": "array", "minItems": 1},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "onLimit": {"type": "string", "enum": ["fail", "complete", "pause"]},
+        "intervalMs": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "node": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "operation": {
+          "type": "string",
+          "x-flektor-operation-kinds": [
+            "STATE",
+            "assert",
+            "batch",
+            "continue_as_new",
+            "delay",
+            "end",
+            "for_each",
+            "human_task",
+            "lock",
+            "mapping",
+            "match",
+            "patch",
+            "promise",
+            "publish_event",
+            "set",
+            "signal",
+            "stream",
+            "try",
+            "wait_callback",
+            "wait_event",
+            "while",
+            "workflow_call"
+          ]
+        },
+        "fragment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "with": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "hermetic": {
+          "type": "boolean"
+        },
+        "input": {},
+        "cancelOn": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/cancelOn"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "flowControl": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/flowControl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "breakpoint": {
+          "description": "Optional failure breakpoint. Defaults to failure when on is omitted.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/breakpoint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timeout": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 18446744073709551615
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retries": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/retryPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retry": {
+          "type": "object",
+          "required": [
+            "profile"
+          ],
+          "properties": {
+            "profile": {
+              "type": "string",
+              "minLength": 1
+            },
+            "overrides": {
+              "$ref": "#/$defs/retryPolicyOverrides"
+            }
+          },
+          "additionalProperties": false
+        },
+        "cache": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/cachePolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "circuitBreaker": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/circuitBreakerPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "compensateWith": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "acknowledgeDuplicateEffects": {
+          "type": "boolean",
+          "default": false,
+          "description": "Explicitly accepts possible duplicate external effects when retries are enabled."
+        },
+        "costlySubjectCall": {
+          "type": "boolean",
+          "default": false,
+          "description": "Declares that this external call is costly enough to recommend result caching by subject."
+        },
+        "onFailure": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "fail",
+                "continue",
+                "pause"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "onSkip": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "propagate",
+                "continue",
+                "mark_success"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/repeatPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "precondition": {},
+        "outputSchema": {},
+        "placement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/workerSelector"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dispatch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/nodeDispatch"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metrics": { "anyOf": [{ "$ref": "#/$defs/nodeMetricsPolicy" }, { "type": "null" }] },
+        "trace": {
+          "anyOf": [
+            { "$ref": "#/$defs/nodeTracePolicy" },
+            { "type": "null" }
+          ]
+        },
+        "simulation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/simulationConfig"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": [
+                "operation"
+              ]
+            },
+            {
+              "required": [
+                "fragment"
+              ]
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "enum": [
+                  "for_each",
+                  "core.for_each"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "input"
+            ],
+            "properties": {
+              "input": {
+                "$ref": "#/$defs/forEachInput"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "enum": ["while", "core.while"]
+              }
+            }
+          },
+          "then": {
+            "required": ["input"],
+            "properties": {
+              "input": {"$ref": "#/$defs/whileInput"}
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    }
+  }
+}

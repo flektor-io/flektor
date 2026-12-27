@@ -1,0 +1,61 @@
+{
+  "format": "flektor.archive/v0",
+  "version": 0,
+  "archiveId": "archive-legacy",
+  "scope": {
+    "organizationId": "example-org",
+    "projectId": "example-project",
+    "environment": "test"
+  },
+  "execution": {
+    "executionId": "example-execution",
+    "runId": "example-run"
+  },
+  "terminalStatus": "succeeded",
+  "definitionId": "example-workflow",
+  "definitionVersion": "1.0.0",
+  "definitionDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "journalStart": 1,
+  "journalEnd": 1,
+  "schemaVersion": 1,
+  "engineVersion": "1.0.0",
+  "engineSemantics": "1.0.0",
+  "createdAt": "2026-01-01T00:00:00Z",
+  "objects": [
+    {
+      "ordinal": 0,
+      "artifact": {
+        "schemaVersion": 1,
+        "artifactId": "archive-artifact",
+        "scope": {
+          "tenant": "example-scope",
+          "namespace": "archives-v1"
+        },
+        "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "byteSize": 1,
+        "contentType": "application/vnd.flektor.snapshot+json",
+        "format": "snapshot_json",
+        "schemaFingerprint": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "partitions": {
+          "count": 1,
+          "manifestDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "producer": {
+          "workflowId": "example-workflow",
+          "version": "1.0.0",
+          "executionId": "example-execution",
+          "nodeId": "archive",
+          "attempt": 0
+        },
+        "retention": {
+          "class": "archive"
+        }
+      },
+      "bytes": 1,
+      "sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "firstSequence": 1,
+      "lastSequence": 1
+    }
+  ],
+  "checksum": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

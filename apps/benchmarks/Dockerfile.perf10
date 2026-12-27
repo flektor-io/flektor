@@ -1,0 +1,31 @@
+FROM rust:1.100.1-slim-bookworm AS build
+
+ARG FLEKTOR_SOURCE_COMMIT
+ARG FLEKTOR_SOURCE_DIRTY
+ARG FLEKTOR_BENCH_FEATURES=decision-workflow
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y protobuf-compiler libprotobuf-dev make \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /workspace
+COPY . .
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,target=/workspace/target,sharing=locked \
+    cargo build --release --locked -p flektor-app-benchmarks \
+    --features "$FLEKTOR_BENCH_FEATURES" --bin decision_workflow_benchmark \
+    && cp /workspace/target/release/decision_workflow_benchmark /tmp/decision_workflow_benchmark \
+    && rustc --version > /tmp/rustc-version \
+    && rustc -vV | sed -n 's/^host: //p' > /tmp/target-triple
+
+FROM debian:bookworm-slim
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /tmp/decision_workflow_benchmark /usr/local/bin/
+COPY --from=build /tmp/rustc-version /usr/share/flektor-perf10/rustc-version
+COPY --from=build /tmp/target-triple /usr/share/flektor-perf10/target-triple
+ARG FLEKTOR_SOURCE_COMMIT
+ARG FLEKTOR_SOURCE_DIRTY
+ENV FLEKTOR_BENCH_SOURCE_COMMIT=${FLEKTOR_SOURCE_COMMIT}
+ENV FLEKTOR_BENCH_SOURCE_DIRTY=${FLEKTOR_SOURCE_DIRTY}
+ENTRYPOINT ["/usr/local/bin/decision_workflow_benchmark"]

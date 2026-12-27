@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "option": "resultReservationMs",
+  "defaultMs": 5000,
+  "minimumMs": 1000,
+  "maximumMs": 60000,
+  "valid": [
+    1000,
+    5000,
+    60000
+  ],
+  "invalid": [
+    0,
+    999,
+    60001
+  ]
+}

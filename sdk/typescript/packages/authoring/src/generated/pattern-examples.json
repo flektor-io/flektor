@@ -1,0 +1,465 @@
+[
+  {
+    "pattern": "branch",
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": {
+        "id": "branch-example",
+        "entry": [
+          "start"
+        ]
+      },
+      "nodes": [
+        {
+          "id": "start",
+          "operation": "core.mapping",
+          "input": {
+            "value": "@event"
+          }
+        },
+        {
+          "id": "accepted",
+          "operation": "core.mapping",
+          "input": {
+            "result": "accepted"
+          }
+        },
+        {
+          "id": "rejected",
+          "operation": "core.mapping",
+          "input": {
+            "result": "rejected"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": {
+            "node": "start",
+            "on": "succeeded"
+          },
+          "to": "accepted"
+        },
+        {
+          "from": {
+            "node": "start",
+            "on": "failed"
+          },
+          "to": "rejected"
+        }
+      ]
+    }
+  },
+  {
+    "pattern": "error-routing",
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": {
+        "id": "error-route-example",
+        "entry": [
+          "charge"
+        ]
+      },
+      "nodes": [
+        {
+          "id": "charge",
+          "operation": "core.mapping",
+          "input": {
+            "value": "@event"
+          }
+        },
+        {
+          "id": "review",
+          "operation": "core.end",
+          "input": {
+            "kind": "data",
+            "payload": {
+              "approved": false
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": {
+            "node": "charge",
+            "on": "failed"
+          },
+          "to": "review"
+        }
+      ]
+    }
+  },
+  {
+    "pattern": "fan-out",
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": {
+        "id": "notify-all",
+        "entry": [
+          "fan_out"
+        ]
+      },
+      "nodes": [
+        {
+          "id": "fan_out",
+          "operation": "core.for_each",
+          "input": {
+            "items": [
+              {
+                "address": "recipient@example.test"
+              }
+            ],
+            "as": "item",
+            "max_concurrency": 8,
+            "on_error": "collect",
+            "body": [
+              {
+                "name": "render",
+                "type": "MAPPING",
+                "input": {
+                  "to": "@item.address"
+                }
+              }
+            ],
+            "aggregate": {
+              "mode": "concat",
+              "source": "results"
+            }
+          }
+        },
+        {
+          "id": "done",
+          "operation": "core.end",
+          "input": {
+            "kind": "data",
+            "payload": {
+              "sent": "@node.fan_out.output.aggregate"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "fan_out",
+          "to": "done"
+        }
+      ]
+    }
+  },
+  {
+    "pattern": "fork-join",
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": {
+        "id": "fork-join-example",
+        "entry": [
+          "start"
+        ]
+      },
+      "nodes": [
+        {
+          "id": "start",
+          "operation": "core.mapping",
+          "input": {
+            "value": "@event"
+          }
+        },
+        {
+          "id": "fork",
+          "operation": "core.mapping",
+          "input": {}
+        },
+        {
+          "id": "left",
+          "operation": "core.mapping",
+          "input": {}
+        },
+        {
+          "id": "right",
+          "operation": "core.mapping",
+          "input": {}
+        },
+        {
+          "id": "join",
+          "operation": "core.mapping",
+          "input": {}
+        }
+      ],
+      "edges": [
+        {
+          "from": {
+            "node": "start",
+            "on": "succeeded"
+          },
+          "to": "fork"
+        },
+        {
+          "from": {
+            "node": "fork",
+            "on": "succeeded"
+          },
+          "to": {
+            "all": [
+              "left",
+              "right"
+            ]
+          }
+        },
+        {
+          "from": {
+            "all": [
+              {
+                "node": "left",
+                "on": "succeeded"
+              },
+              {
+                "node": "right",
+                "on": "succeeded"
+              }
+            ]
+          },
+          "to": "join"
+        }
+      ]
+    }
+  },
+  {
+    "pattern": "human-approval",
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": {
+        "id": "approval-example",
+        "entry": [
+          "approval"
+        ]
+      },
+      "nodes": [
+        {
+          "id": "approval",
+          "operation": "core.human_task",
+          "input": {
+            "task_id": "review-order",
+            "title": "Review order",
+            "timeoutMs": 86400000
+          }
+        }
+      ]
+    }
+  },
+  {
+    "pattern": "linear",
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": {
+        "id": "linear-example",
+        "entry": [
+          "start"
+        ]
+      },
+      "nodes": [
+        {
+          "id": "start",
+          "operation": "core.mapping",
+          "input": {
+            "value": "@event"
+          }
+        },
+        {
+          "id": "finish",
+          "operation": "core.end",
+          "input": {
+            "kind": "data",
+            "payload": {
+              "value": "@node.start.output"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": "start",
+          "to": "finish"
+        }
+      ]
+    }
+  },
+  {
+    "pattern": "retry",
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": {
+        "id": "retry-example",
+        "entry": [
+          "start"
+        ]
+      },
+      "nodes": [
+        {
+          "id": "start",
+          "operation": "core.mapping",
+          "input": {
+            "value": "@event"
+          },
+          "retries": {
+            "maxAttempts": 3,
+            "backoffMs": 100
+          }
+        }
+      ]
+    }
+  },
+  {
+    "pattern": "saga-with-defers",
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": {
+        "id": "deferred-example",
+        "entry": [
+          "start"
+        ]
+      },
+      "defers": [
+        {
+          "id": "notify-finished",
+          "target": {
+            "type": "workflowRun",
+            "workflowId": "notifications",
+            "version": "1.0.0"
+          },
+          "runOn": [
+            "success",
+            "failure",
+            "cancelled"
+          ],
+          "input": {
+            "expression": "path",
+            "value": "$.execution"
+          },
+          "idempotency": {
+            "expression": "literal",
+            "value": "notify-finished"
+          },
+          "maxDepth": 3
+        }
+      ],
+      "nodes": [
+        {
+          "id": "start",
+          "operation": "core.mapping",
+          "input": {
+            "value": "@event"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "pattern": "scheduled-child-call",
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": {
+        "id": "child-call-example",
+        "entry": [
+          "call"
+        ]
+      },
+      "nodes": [
+        {
+          "id": "call",
+          "operation": "core.workflow_call",
+          "input": {
+            "workflowId": "invoice",
+            "version": "1.0.0"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "pattern": "timeout",
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": {
+        "id": "timeout-example",
+        "entry": [
+          "request"
+        ]
+      },
+      "nodes": [
+        {
+          "id": "request",
+          "operation": "core.mapping",
+          "timeout": 5000,
+          "input": {
+            "value": "@event"
+          }
+        },
+        {
+          "id": "timed_out",
+          "operation": "core.end",
+          "input": {
+            "kind": "data",
+            "payload": {
+              "status": "timed_out"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "from": {
+            "node": "request",
+            "on": "failed"
+          },
+          "to": "timed_out"
+        }
+      ]
+    }
+  },
+  {
+    "pattern": "wait-for-event",
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": {
+        "id": "wait-event-example",
+        "entry": [
+          "wait"
+        ]
+      },
+      "nodes": [
+        {
+          "id": "wait",
+          "operation": "core.wait_event",
+          "input": {
+            "eventName": "orders.ready",
+            "correlationKey": "@event.orderId",
+            "timeoutMs": 60000
+          }
+        }
+      ]
+    }
+  },
+  {
+    "pattern": "wait-with-callback",
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": {
+        "id": "callback-example",
+        "entry": [
+          "callback"
+        ]
+      },
+      "nodes": [
+        {
+          "id": "callback",
+          "operation": "core.wait_callback",
+          "input": {
+            "timeoutMs": 60000,
+            "result_path": "$.approval"
+          }
+        }
+      ]
+    }
+  }
+]

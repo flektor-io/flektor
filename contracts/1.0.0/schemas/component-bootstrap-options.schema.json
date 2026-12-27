@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/component-bootstrap-options.schema.json",
+  "title": "Flektor SDK component bootstrap options",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "project": { "type": "string", "minLength": 1 },
+    "componentCache": { "type": "string", "minLength": 1 },
+    "offline": { "type": "boolean", "default": false }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "name": "code-workflow-call-interoperability",
+  "version": "1.0.0",
+  "languages": ["rust", "typescript"],
+  "routes": [
+    { "caller": "graph", "destination": "graph" },
+    { "caller": "code", "destination": "code" },
+    { "caller": "graph", "destination": "code" },
+    { "caller": "code", "destination": "graph" },
+    { "caller": "graph-defer", "destination": "code" }
+  ],
+  "call": {
+    "target": {
+      "namespace": "default",
+      "environment": "staging",
+      "workflow": "child",
+      "version": "1.0.0",
+      "key": "",
+      "handler": "run"
+    },
+    "input": { "name": "Ada" },
+    "completionId": 1,
+    "success": {
+      "notification": {
+        "type": "value",
+        "value": { "greeting": "hello Ada" },
+        "contentType": "application/json"
+      },
+      "output": { "result": "hello Ada" }
+    },
+    "failure": {
+      "notification": {
+        "type": "failure",
+        "code": "ARTIFACT_PROVIDER_UNAVAILABLE",
+        "message": "provider unavailable",
+        "retryable": true
+      },
+      "output": {
+        "error": "ARTIFACT_PROVIDER_UNAVAILABLE",
+        "retryable": true
+      }
+    },
+    "suspended": {
+      "state": "suspended",
+      "waitKey": "awaiting-completion",
+      "nextCommandIndex": 1
+    },
+    "replayed": {
+      "state": "completed",
+      "baseCommandIndex": 1,
+      "commands": []
+    }
+  }
+}

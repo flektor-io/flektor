@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "complete-integer-boundaries",
+      "asset": {
+        "format": "flektor.decision-table/v1",
+        "hitPolicy": "unique",
+        "inputs": [{ "name": "amount", "type": "integer" }],
+        "outputs": [{ "name": "decision", "type": "string" }],
+        "rules": [
+          {
+            "id": "negative",
+            "when": { "amount": { "lt": 0 } },
+            "then": { "decision": "deny" }
+          },
+          {
+            "id": "nonnegative",
+            "when": { "amount": { "gte": 0 } },
+            "then": { "decision": "allow" }
+          }
+        ]
+      },
+      "expectedCodes": [],
+      "truncated": false
+    },
+    {
+      "id": "gap-and-overlap",
+      "asset": {
+        "format": "flektor.decision-table/v1",
+        "hitPolicy": "unique",
+        "inputs": [{ "name": "age", "type": "integer" }],
+        "outputs": [{ "name": "decision", "type": "string" }],
+        "rules": [
+          {
+            "id": "underage",
+            "when": { "age": { "lt": 18 } },
+            "then": { "decision": "review" }
+          },
+          {
+            "id": "minor",
+            "when": { "age": { "lte": 16 } },
+            "then": { "decision": "deny" }
+          }
+        ]
+      },
+      "expectedCodes": ["decision_table_gap", "decision_table_overlap"],
+      "overlapRuleIds": ["minor", "underage"],
+      "truncated": false
+    },
+    {
+      "id": "region-budget-truncation",
+      "asset": {
+        "format": "flektor.decision-table/v1",
+        "hitPolicy": "unique",
+        "inputs": [
+          { "name": "flag0", "type": "boolean" },
+          { "name": "flag1", "type": "boolean" },
+          { "name": "flag2", "type": "boolean" },
+          { "name": "flag3", "type": "boolean" },
+          { "name": "flag4", "type": "boolean" },
+          { "name": "flag5", "type": "boolean" },
+          { "name": "flag6", "type": "boolean" },
+          { "name": "flag7", "type": "boolean" },
+          { "name": "flag8", "type": "boolean" },
+          { "name": "flag9", "type": "boolean" },
+          { "name": "flag10", "type": "boolean" },
+          { "name": "flag11", "type": "boolean" },
+          { "name": "flag12", "type": "boolean" },
+          { "name": "flag13", "type": "boolean" }
+        ],
+        "outputs": [{ "name": "decision", "type": "string" }],
+        "rules": [],
+        "default": { "decision": "review" }
+      },
+      "expectedCodes": ["decision_table_coverage_truncated"],
+      "truncated": true
+    }
+  ]
+}

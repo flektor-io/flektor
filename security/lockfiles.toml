@@ -1,0 +1,55 @@
+version = 1
+
+[[lockfiles]]
+path = "Cargo.lock"
+ecosystem = "rust"
+disposition = "blocking"
+reason = "Workspace dependency graph."
+
+[[lockfiles]]
+path = "apps/console/web/bun.lock"
+ecosystem = "typescript"
+disposition = "blocking"
+reason = "Console application dependency graph."
+
+[[lockfiles]]
+path = "connectors/messaging/provider/vendor/rdkafka/Cargo.lock"
+ecosystem = "rust"
+disposition = "excluded"
+reason = "Vendored upstream source is resolved through the workspace root lockfile."
+
+[[lockfiles]]
+path = "fuzz/Cargo.lock"
+ecosystem = "rust"
+disposition = "report-only"
+reason = "Fuzzing-only dependency graph; not shipped."
+
+[[lockfiles]]
+path = "plugins/host/tests/wasm-guest-fixture/Cargo.lock"
+ecosystem = "rust"
+disposition = "report-only"
+reason = "Test fixture dependency graph; not shipped."
+
+[[lockfiles]]
+path = "sdk/rust/tests/external-adapter-consumer/Cargo.lock"
+ecosystem = "rust"
+disposition = "report-only"
+reason = "External consumer fixture; not shipped."
+
+[[lockfiles]]
+path = "sdk/rust/tests/external-doc-examples/Cargo.lock"
+ecosystem = "rust"
+disposition = "report-only"
+reason = "External documentation consumer fixture; not shipped."
+
+[[lockfiles]]
+path = "sdk/rust/tests/external-session-consumer/Cargo.lock"
+ecosystem = "rust"
+disposition = "report-only"
+reason = "External consumer fixture; not shipped."
+
+[[lockfiles]]
+path = "sdk/typescript/bun.lock"
+ecosystem = "typescript"
+disposition = "blocking"
+reason = "Published TypeScript SDK dependency graph."

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.messaging.consume.v1-request.schema.json",
+  "title": "flektor.messaging.consume.v1 request",
+  "type": "object",
+  "required": ["subscription", "max_messages", "max_bytes", "max_wait_ms"],
+  "properties": {
+    "subscription": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "max_messages": { "type": "integer", "minimum": 1, "maximum": 10000 },
+    "max_bytes": { "type": "integer", "minimum": 1, "maximum": 536870912 },
+    "max_wait_ms": { "type": "integer", "minimum": 1, "maximum": 120000 },
+    "lease_ms": { "type": "integer", "minimum": 1, "maximum": 120000, "default": 120000 },
+    "payload_mode": { "type": "string", "enum": ["", "inline_or_artifact"], "default": "" },
+    "ack_mode": { "type": "string", "enum": ["explicit", "on_success"], "default": "explicit" }
+  },
+  "additionalProperties": false
+}

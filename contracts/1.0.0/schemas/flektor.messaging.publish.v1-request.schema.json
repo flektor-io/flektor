@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.messaging.publish.v1-request.schema.json",
+  "title": "flektor.messaging.publish.v1 request",
+  "type": "object",
+  "required": ["resource", "destination", "payload", "effect_key"],
+  "properties": {
+    "resource": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "destination": { "type": "string", "minLength": 1, "maxLength": 249, "pattern": "^[A-Za-z0-9._-]+$" },
+    "key": { "type": ["string", "null"], "maxLength": 1024 },
+    "headers": {
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": { "enum": ["source", "subject", "correlationid", "type"] },
+      "additionalProperties": { "type": "string", "maxLength": 1024 }
+    },
+    "payload": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "value"],
+          "properties": { "kind": { "const": "inline" }, "value": true },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["kind", "reference", "digest", "sizeBytes"],
+          "properties": {
+            "kind": { "const": "artifact" },
+            "reference": { "type": "string", "minLength": 1 },
+            "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+            "sizeBytes": { "type": "integer", "minimum": 0, "maximum": 536870912 },
+            "mediaType": { "type": ["string", "null"] }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "effect_key": { "type": "string", "pattern": "^fx:v1:[a-z2-7]{52}$" }
+  },
+  "additionalProperties": false
+}

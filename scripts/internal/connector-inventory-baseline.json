@@ -1,0 +1,19 @@
+{
+  "connectors": [
+    "flektor-cache",
+    "flektor-data-plane",
+    "flektor-data-validation",
+    "flektor-dataframe",
+    "flektor-decision-table",
+    "flektor-docker",
+    "flektor-http",
+    "flektor-kubernetes",
+    "flektor-messaging",
+    "flektor-python",
+    "flektor-reconcile",
+    "flektor-s3",
+    "flektor-shell",
+    "flektor-sql",
+    "flektor-ssh"
+  ]
+}

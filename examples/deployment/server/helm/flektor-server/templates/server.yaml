@@ -1,0 +1,116 @@
+{{- $name := include "flektor-server.name" . }}
+{{- $durable := eq .Values.mode "durable" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+data:
+  server.json: |
+    {{- include "flektor-server.profile" . | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {app: {{ $name }}}
+spec:
+  {{- if $durable }}
+  replicas: {{ .Values.replicas }}
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  {{- else }}
+  replicas: 1
+  strategy: {type: Recreate}
+  {{- end }}
+  selector:
+    matchLabels: {app: {{ $name }}}
+  template:
+    metadata:
+      labels: {app: {{ $name }}}
+      annotations:
+        checksum/profile: {{ include "flektor-server.profile" . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        {{- include "flektor-server.podSecurity" . | nindent 8 }}
+      containers:
+        - name: server
+          image: {{ .Values.image | quote }}
+          args: ["--config", "/etc/flektor/server/server.json"]
+          {{- if $durable }}
+          env:
+            {{- include "flektor-server.databaseUrl" . | nindent 12 }}
+          {{- end }}
+          ports:
+            - {name: grpc, containerPort: 50051}
+            - {name: http, containerPort: 3000}
+          startupProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 1
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /livez, port: http}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 2
+            failureThreshold: 2
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "flektor-server.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - {name: server, mountPath: /etc/flektor/server, readOnly: true}
+            - {name: authority, mountPath: /etc/flektor/authority, readOnly: true}
+            {{- if $durable }}
+            - {name: admin, mountPath: /etc/flektor/admin, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: server
+          configMap: {name: {{ $name }}}
+        - name: authority
+          configMap: {name: {{ .Values.existing.authorityConfigMap }}}
+        {{- if $durable }}
+        - name: admin
+          secret: {secretName: {{ .Values.existing.adminSecret }}}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector: {app: {{ $name }}}
+  ports:
+    - {name: grpc, port: 50051, targetPort: grpc, appProtocol: kubernetes.io/h2c}
+    - {name: http, port: 3000, targetPort: http}
+{{- if $durable }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: {{ $name }}}
+{{- end }}
+{{- if and $durable .Values.networkPolicy }}
+---
+# Only labelled pods reach the listeners. They do not terminate TLS, so the proxy needs the label.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels: {app: {{ $name }}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {flektor-client: "true"}
+      ports:
+        - {port: grpc}
+        - {port: http}
+{{- end }}

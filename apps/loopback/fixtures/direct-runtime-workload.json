@@ -1,0 +1,47 @@
+{
+  "workloadRevision": "direct-runtime-2026-09-20",
+  "workflow": {
+    "api_version": "1.0.0",
+    "workflow": {
+      "id": "direct-runtime-delay-workflow",
+      "name": "timer-delay benchmark",
+      "version": "1.0.0",
+      "entry": ["delay"],
+      "response_node": "end"
+    },
+    "nodes": [
+      {
+        "id": "delay",
+        "operation": "core.delay",
+        "input": {"durationMs": "@event.durationMs"}
+      },
+      {
+        "id": "end",
+        "operation": "core.end",
+        "input": {
+          "kind": "data",
+          "payload": {
+            "benchmarkRunId": "@event.benchmarkRunId",
+            "benchmarkRequestId": "@event.benchmarkRequestId",
+            "durationMs": "@event.durationMs"
+          }
+        }
+      }
+    ],
+    "edges": [{"from": "delay", "to": "end"}]
+  },
+  "event": {
+    "benchmarkRunId": "campaign-1x-1",
+    "benchmarkRequestId": "campaign-1x-1-000001",
+    "durationMs": 1538,
+    "durationSeed": 305419896
+  },
+  "terminalOutput": {
+    "kind": "data",
+    "payload": {
+      "benchmarkRunId": "campaign-1x-1",
+      "benchmarkRequestId": "campaign-1x-1-000001",
+      "durationMs": 1538
+    }
+  }
+}

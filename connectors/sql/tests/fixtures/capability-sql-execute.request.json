@@ -1,0 +1,51 @@
+{
+  "operatorInput": {
+    "connectionProfile": "database:orders",
+    "driverProfile": "postgres",
+    "operation": "execute",
+    "statement": "update orders set status = :status",
+    "statementTimeoutMs": null,
+    "statements": [],
+    "params": [
+      {
+        "name": "status",
+        "value": {
+          "type": "text",
+          "value": "ready"
+        }
+      }
+    ]
+  },
+  "capabilityRequest": {
+    "connectionProfile": "database:orders",
+    "driverProfile": "postgres",
+    "operation": "execute",
+    "statement": "update orders set status = :status",
+    "statementTimeoutMs": null,
+    "statements": [],
+    "placeholderStyle": "",
+    "params": [
+      {
+        "name": "status",
+        "value": {
+          "type": "text",
+          "value": "ready"
+        }
+      }
+    ],
+    "parameterSets": [],
+    "result": {
+      "mode": "inline",
+      "row_format": "jsonl",
+      "max_rows": 100000,
+      "max_bytes": 67108864
+    },
+    "transaction": {
+      "mode": "none",
+      "isolation": null,
+      "readOnly": false
+    },
+    "idempotencyMode": "unsafe"
+  },
+  "generatedFields": ["invocation_id", "effect_key"]
+}

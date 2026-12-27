@@ -1,0 +1,165 @@
+{
+  "version": "1.0.0",
+  "methods": {
+    "flektor.engine.v1.EngineService.Capabilities": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.engine.v1.EngineService.Health": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.engine.v1.EngineService.Negotiate": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.execution.v1.ExecutionService.Negotiate": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.GetInfo": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.GetEffectiveConfig": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.ListExecutions": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.QueryExecutions": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.CountExecutions": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.PreviewBatch": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.ApplyBatch": {
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    "flektor.control.v1.ControlService.GetBatch": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.PauseBatch": {
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    "flektor.control.v1.ControlService.ResumeBatch": {
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    "flektor.control.v1.ControlService.CancelBatch": {
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    "flektor.control.v1.ControlService.GetExecution": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.GetPendingExecutionStatus": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.HoldPendingGate": {
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "idempotency_key"
+      ]
+    },
+    "flektor.control.v1.ControlService.ReleasePendingGate": {
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "idempotency_key"
+      ]
+    },
+    "flektor.control.v1.ControlService.ListTimeline": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.GetControlReceipt": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.PlanMigration": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.ApplyMigration": {
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    "flektor.control.v1.ControlService.GetMigrationReceipt": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.StartExecution": {
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "idempotency_key"
+      ]
+    },
+    "flektor.control.v1.ControlService.RegisterGraphWorkflow": {
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "idempotency_key"
+      ]
+    },
+    "flektor.control.v1.ControlService.SubmitControl": {
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    "flektor.control.v1.ControlService.PublishEvent": {
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "event_id"
+      ]
+    },
+    "flektor.control.v1.ControlService.GetHostStatus": {
+      "idempotent": true,
+      "receipt": false
+    },
+    "flektor.control.v1.ControlService.SettlePromise": {
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "idempotency_key"
+      ]
+    },
+    "flektor.control.v1.ControlService.GetPromise": {
+      "idempotent": true,
+      "receipt": false
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/operator-context.schema.json",
+  "title": "Flektor Operator Context",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["invocation", "signal", "metadata"],
+  "properties": {
+    "invocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["callId", "attempt"],
+      "properties": {
+        "callId": { "type": "string", "minLength": 1 },
+        "attempt": { "type": "integer", "minimum": 1 },
+        "idempotencyKey": { "type": "string", "minLength": 1 }
+      }
+    },
+    "workflow": { "type": "object" },
+    "execution": { "type": "object" },
+    "deadlineAt": { "type": "integer", "minimum": 1 },
+    "signal": { "type": "object" },
+    "metadata": { "type": "object" },
+    "logger": { "type": "object" },
+    "secrets": { "type": "object" },
+    "state": { "type": "object" },
+    "capabilities": { "type": "object" }
+  },
+  "$defs": {
+    "portContext": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestId", "attempt"],
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1 },
+        "correlationId": { "type": "string", "minLength": 1 },
+        "idempotencyKey": { "type": "string", "minLength": 1 },
+        "attempt": { "type": "integer", "minimum": 1 },
+        "deadlineAt": { "type": "integer", "minimum": 1 },
+        "traceContext": { "type": "object" },
+        "principal": { "type": "object" },
+        "baggage": { "type": "object" },
+        "metadata": { "type": "object" }
+      }
+    }
+  }
+}

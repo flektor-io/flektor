@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/operator-invocation.schema.json",
+  "title": "Flektor Operator Invocation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "callId", "manifest", "input", "context"],
+  "properties": {
+    "version": { "type": "string", "minLength": 1 },
+    "callId": { "type": "string", "minLength": 1 },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "version"],
+      "properties": {
+        "kind": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "manifestDigest": { "type": "string", "minLength": 1 }
+      }
+    },
+    "input": {},
+    "context": { "$ref": "operator-context.schema.json" }
+  }
+}

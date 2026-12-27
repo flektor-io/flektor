@@ -1,0 +1,26 @@
+{
+  "name": "@flektor-io/runtime-linux-arm64-musl",
+  "version": "0.1.0",
+  "private": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "Flektor native runtime for Linux arm64 with musl",
+  "license": "MIT",
+  "repository": "https://github.com/flektor-io/flektor",
+  "main": "runtime/manifest.json",
+  "files": [
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.txt",
+    "runtime"
+  ],
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "libc": [
+    "musl"
+  ]
+}

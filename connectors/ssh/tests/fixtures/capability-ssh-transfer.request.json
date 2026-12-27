@@ -1,0 +1,25 @@
+{
+  "operatorInput": {
+    "host": "server.example",
+    "port": 22,
+    "username": "runner",
+    "knownHosts": "server.example ssh-ed25519 AAAA",
+    "hostKey": "SHA256:fingerprint",
+    "direction": "upload",
+    "source": "local.txt",
+    "destination": "/tmp/remote.txt",
+    "timeoutMs": 1000
+  },
+  "capabilityRequest": {
+    "host": "server.example",
+    "port": 22,
+    "username": "runner",
+    "knownHosts": "server.example ssh-ed25519 AAAA",
+    "hostKey": "SHA256:fingerprint",
+    "direction": "upload",
+    "source": "local.txt",
+    "destination": "/tmp/remote.txt",
+    "timeoutMs": 1000
+  },
+  "generatedFields": []
+}

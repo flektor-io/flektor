@@ -1,0 +1,32 @@
+# The image that runs the server and the migration. Name it by digest.
+image: flektor-server:local
+# durable: servers that share PostgreSQL. volatile: one server in memory.
+mode: durable
+# Ignored in volatile mode, which always runs one replica.
+replicas: 2
+
+identity:
+  issuer: https://issuer
+  jwksUrl: https://issuer:8443/jwks.json
+  caFile: /etc/flektor/authority/authority.pem
+callers:
+  - subject: orders
+    grants:
+      - organization: acme
+        role: workflow_user
+workflowApi: true
+
+# Objects that must exist in the namespace before the install.
+existing:
+  databaseSecret: flektor-database
+  authorityConfigMap: flektor-authority
+  adminSecret: flektor-admin
+
+# Run the migration Job before an install and before an upgrade. Durable mode only.
+migrate: true
+# Let only pods with the label flektor-client: "true" reach the listeners. Durable mode only.
+networkPolicy: true
+
+resources:
+  requests: {cpu: 100m, memory: 128Mi}
+  limits: {memory: 512Mi}

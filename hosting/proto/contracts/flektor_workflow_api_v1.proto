@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package flektor.api.v1;
+
+// Remote workflow calls for clients that are not one of the Flektor SDKs.
+//
+// Every operation needs a bearer token. A failed operation carries the structured error envelope of
+// errors.json: in the "flektor-error-bin" trailer with gRPC, and in the "flektor-error-bin" header
+// with HTTP/JSON. The envelope code identifies the case; the transport status is only a class.
+//
+// Cancelling a call, or losing its connection, never cancels an execution.
+service WorkflowService {
+  // Checks that the client and the Host support the same version of this service.
+  rpc Negotiate(NegotiateRequest) returns (NegotiateResponse);
+
+  // Starts a registered workflow. Sending the same request with the same key again returns the
+  // original execution.
+  rpc StartWorkflow(StartWorkflowRequest) returns (StartWorkflowResponse);
+
+  // Reads the current status. It never changes or consumes the result.
+  rpc GetWorkflowStatus(GetWorkflowStatusRequest) returns (GetWorkflowStatusResponse);
+
+  // Takes the terminal result. The Host delivers a result once, so this operation is not a read
+  // that can be repeated.
+  rpc TakeWorkflowResult(TakeWorkflowResultRequest) returns (TakeWorkflowResultResponse);
+}
+
+// Every field is required.
+message WorkflowScope {
+  string organization = 1;
+  string project = 2;
+  string environment = 3;
+}
+
+message WorkflowExecution {
+  string execution_id = 1;
+  string run_id = 2;
+}
+
+message NegotiateRequest {
+  uint32 client_min_version = 1;
+  uint32 client_max_version = 2;
+  // The call fails with CAPABILITY_UNAVAILABLE when the Host lacks one of them.
+  repeated string required_capabilities = 3;
+}
+
+message NegotiateResponse {
+  uint32 version = 1;
+  repeated string capabilities = 2;
+  string product_version = 3;
+  string contract_digest = 4;
+  string error_contract_version = 5;
+  uint64 max_request_bytes = 6;
+  // The longest accepted TakeWorkflowResultRequest.wait_ms.
+  uint64 max_result_wait_ms = 7;
+  // How long the Host keeps a finished result that nobody has taken.
+  uint64 result_retention_ms = 8;
+}
+
+message StartWorkflowRequest {
+  WorkflowScope scope = 1;
+  string workflow_id = 2;
+  // Required. A selector such as "latest" could name another version when a start is sent again, and
+  // the same key would then start a second execution.
+  string workflow_version = 3;
+  // A JSON object.
+  string input_json = 4;
+  // Required. The same key with another input fails with IDEMPOTENCY_CONFLICT.
+  string idempotency_key = 5;
+  // The time limit of the execution, not of this call.
+  optional uint64 execution_timeout_ms = 6;
+}
+
+message StartWorkflowResponse {
+  WorkflowExecution execution = 1;
+  // False when an earlier start with the same key created the execution.
+  bool created = 2;
+}
+
+message GetWorkflowStatusRequest {
+  WorkflowScope scope = 1;
+  WorkflowExecution execution = 2;
+}
+
+message GetWorkflowStatusResponse {
+  WorkflowExecution execution = 1;
+  string workflow_id = 2;
+  string workflow_version = 3;
+  string status = 4;
+  bool terminal = 5;
+  // RFC 3339 timestamps. finished_at is empty until the execution is terminal.
+  string started_at = 6;
+  string finished_at = 7;
+}
+
+message TakeWorkflowResultRequest {
+  WorkflowScope scope = 1;
+  WorkflowExecution execution = 2;
+  // How long the call may wait for the execution. Zero answers at once.
+  uint64 wait_ms = 3;
+}
+
+message TakeWorkflowResultResponse {
+  // True when the execution did not finish within wait_ms. The result was not consumed.
+  bool pending = 1;
+  string status = 2;
+  // A JSON object, present only when the execution produced an output.
+  string output_json = 3;
+  // The structured error envelope as JSON, present only when the execution failed.
+  string error_json = 4;
+}

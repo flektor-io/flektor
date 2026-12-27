@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "snapshot": {
+    "schemaVersion": 1,
+    "contextFingerprint": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "resolvedAt": "1970-01-01T00:00:00Z",
+    "decisions": [
+      {
+        "key": "checkout.fast-path",
+        "type": "boolean",
+        "value": true,
+        "variant": "on",
+        "reason": "MATCH",
+        "provider": "static",
+        "sourceRevision": "r1"
+      },
+      {
+        "key": "limits.max-items",
+        "type": "integer",
+        "value": 9007199254740991
+      },
+      {
+        "key": "metrics.integral-float",
+        "type": "number",
+        "value": 1.0
+      },
+      {
+        "key": "metrics.negative-zero",
+        "type": "number",
+        "value": -0.0
+      },
+      {
+        "key": "metrics.sample-rate",
+        "type": "number",
+        "value": 1.5
+      },
+      {
+        "key": "metrics.small-decimal",
+        "type": "number",
+        "value": 0.000001
+      },
+      {
+        "key": "metrics.small-exponent",
+        "type": "number",
+        "value": 1e-7
+      },
+      {
+        "key": "payload.settings",
+        "type": "object",
+        "value": {
+          "z": { "enabled": false },
+          "a": [1.5, true]
+        }
+      }
+    ],
+    "fingerprint": "sha256:2493e41aec61b722acc5abe62c8b1261e86c973411f227ab6609205ec25de02d"
+  },
+  "fingerprintInputCanonicalUtf8": "{\"contextFingerprint\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"decisions\":[{\"key\":\"checkout.fast-path\",\"provider\":\"static\",\"reason\":\"MATCH\",\"sourceRevision\":\"r1\",\"type\":\"boolean\",\"value\":true,\"variant\":\"on\"},{\"key\":\"limits.max-items\",\"type\":\"integer\",\"value\":9007199254740991},{\"key\":\"metrics.integral-float\",\"type\":\"number\",\"value\":1},{\"key\":\"metrics.negative-zero\",\"type\":\"number\",\"value\":0},{\"key\":\"metrics.sample-rate\",\"type\":\"number\",\"value\":1.5},{\"key\":\"metrics.small-decimal\",\"type\":\"number\",\"value\":0.000001},{\"key\":\"metrics.small-exponent\",\"type\":\"number\",\"value\":1e-7},{\"key\":\"payload.settings\",\"type\":\"object\",\"value\":{\"a\":[1.5,true],\"z\":{\"enabled\":false}}}],\"resolvedAt\":\"1970-01-01T00:00:00Z\",\"schemaVersion\":1}",
+  "canonicalSnapshotUtf8": "{\"contextFingerprint\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"decisions\":[{\"key\":\"checkout.fast-path\",\"provider\":\"static\",\"reason\":\"MATCH\",\"sourceRevision\":\"r1\",\"type\":\"boolean\",\"value\":true,\"variant\":\"on\"},{\"key\":\"limits.max-items\",\"type\":\"integer\",\"value\":9007199254740991},{\"key\":\"metrics.integral-float\",\"type\":\"number\",\"value\":1},{\"key\":\"metrics.negative-zero\",\"type\":\"number\",\"value\":0},{\"key\":\"metrics.sample-rate\",\"type\":\"number\",\"value\":1.5},{\"key\":\"metrics.small-decimal\",\"type\":\"number\",\"value\":0.000001},{\"key\":\"metrics.small-exponent\",\"type\":\"number\",\"value\":1e-7},{\"key\":\"payload.settings\",\"type\":\"object\",\"value\":{\"a\":[1.5,true],\"z\":{\"enabled\":false}}}],\"fingerprint\":\"sha256:2493e41aec61b722acc5abe62c8b1261e86c973411f227ab6609205ec25de02d\",\"resolvedAt\":\"1970-01-01T00:00:00Z\",\"schemaVersion\":1}"
+}

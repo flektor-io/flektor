@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/execution-status.schema.json",
+  "title": "Execution status",
+  "description": "Known execution lifecycle status values returned by Flektor Hosts.",
+  "type": "string",
+  "enum": [
+    "running",
+    "pausing",
+    "paused",
+    "compensating",
+    "compensated",
+    "succeeded",
+    "failed",
+    "cancelled",
+    "short_circuited",
+    "completed",
+    "terminated"
+  ]
+}

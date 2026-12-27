@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "profile": "ecmascript-safe-integer-v1",
+  "cases": [
+    {
+      "name": "resolve-small-decimal",
+      "kind": "resolve",
+      "outcome": {
+        "value": 0.000001
+      },
+      "canonical": "{\"kind\":\"resolve\",\"value\":0.000001}",
+      "digest": "sha256:830096abc37b57afe5070a6622db0c277f0afc95ed86b9c109aff4a980f577c2"
+    },
+    {
+      "name": "reject-error",
+      "kind": "reject",
+      "outcome": {
+        "error": {
+          "code": "INVALID_INPUT",
+          "message": "declined"
+        }
+      },
+      "canonical": "{\"error\":{\"code\":\"INVALID_INPUT\",\"message\":\"declined\"},\"kind\":\"reject\"}",
+      "digest": "sha256:3e3050c5ad55fe6ea6196543b2e7cca01e3a03618d5ddbc0f3cee5834c454103"
+    },
+    {
+      "name": "resolve-exponent-below-threshold",
+      "kind": "resolve",
+      "outcome": {
+        "value": 1e-7
+      },
+      "canonical": "{\"kind\":\"resolve\",\"value\":1e-7}",
+      "digest": "sha256:367c79096f3d08f0d3b68ab7f37978e14a4d9646bf3215ab8827152e5e1bd4c3"
+    },
+    {
+      "name": "resolve-negative-zero",
+      "kind": "resolve",
+      "outcome": {
+        "value": -0.0
+      },
+      "canonical": "{\"kind\":\"resolve\",\"value\":0}",
+      "digest": "sha256:34f6d97f3ce0f576c23b121512649b2ef16f7ccaa0496b6d1bc524dbce85b040"
+    },
+    {
+      "name": "resolve-integral-float",
+      "kind": "resolve",
+      "outcome": {
+        "value": 1.0
+      },
+      "canonical": "{\"kind\":\"resolve\",\"value\":1}",
+      "digest": "sha256:85220b78a4f89f0e356ea79c47c6b3b6a6b61906cb33944b839fd447e62dd4ab"
+    },
+    {
+      "name": "resolve-maximum-safe-integer",
+      "kind": "resolve",
+      "outcome": {
+        "value": 9007199254740991
+      },
+      "canonical": "{\"kind\":\"resolve\",\"value\":9007199254740991}",
+      "digest": "sha256:12206dbbb33f8a68f7e8589de0ba827ed55dd33ad80e0a5cf00e149664566102"
+    },
+    {
+      "name": "resolve-nested-reordered-unicode",
+      "kind": "resolve",
+      "outcome": {
+        "value": {
+          "z": [
+            2,
+            {
+              "b": true,
+              "a": "line\ncafé"
+            }
+          ],
+          "a": 1
+        }
+      },
+      "canonical": "{\"kind\":\"resolve\",\"value\":{\"a\":1,\"z\":[2,{\"a\":\"line\\ncafé\",\"b\":true}]}}",
+      "digest": "sha256:f0a799372533ede5942b9c7e49412490c1039f804abd5449f0dbde253f8949c9"
+    },
+    {
+      "name": "resolve-first-unsafe-positive-integer",
+      "kind": "resolve",
+      "outcome": {
+        "value": 9007199254740992
+      },
+      "error": "unsafe-integer"
+    },
+    {
+      "name": "resolve-first-unsafe-negative-integer",
+      "kind": "resolve",
+      "outcome": {
+        "value": -9007199254740992
+      },
+      "error": "unsafe-integer"
+    }
+  ]
+}

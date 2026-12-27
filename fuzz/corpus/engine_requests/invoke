@@ -1,0 +1,2 @@
+
+SendÉ{"event":{"correlationKey":"order-42","eventId":"evt-42","eventType":"orders.created","occurredAt":"2026-01-02T03:04:05Z","payload":{"orderId":"order-42"},"schemaVersion":1},"eventCatalogDigest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","scope":{"environment":"production","namespace":"payments"}}°ê"700-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01*vendor=fixture2tenant=fixtureBevt-42

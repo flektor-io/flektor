@@ -1,0 +1,11 @@
+*
+!.dockerignore
+!Dockerfile
+!package.json
+!workflows.yaml
+!src/
+!src/**
+!scripts/
+!scripts/**
+!.build/
+!.build/**

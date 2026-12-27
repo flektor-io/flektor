@@ -1,0 +1,59 @@
+[package]
+name = "flektor-connector-cache-provider"
+version.workspace = true
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/flektor-io/flektor"
+description = "Host-owned cache provider for Flektor"
+publish = false
+[features]
+default = []
+cache-redis = [
+    "dep:base64",
+    "dep:flate2",
+    "dep:flektor-contracts",
+    "flektor-contracts/egress",
+    "dep:metrics",
+    "dep:redis",
+    "dep:sha2",
+    "dep:url",
+    "dep:zeroize",
+    "redis/cluster-async",
+    "redis/script",
+    "redis/tokio-rustls-comp",
+    "redis/tls-rustls-webpki-roots",
+]
+
+[dependencies]
+flektor-plugin-sdk.workspace = true
+async-trait = "0.1"
+flektor-cache.workspace = true
+futures = "0.3.34"
+hex = "0.4.3"
+serde = { workspace = true, features = ["derive", "rc"] }
+serde_json = { workspace = true }
+sha2 = { workspace = true, optional = true }
+tokio = { workspace = true, default-features = false, features = ["macros", "rt", "sync", "time"] }
+base64 = { workspace = true, optional = true }
+flate2 = { workspace = true, optional = true }
+flektor-contracts = { workspace = true, optional = true }
+metrics = { workspace = true, optional = true }
+redis = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
+
+[dev-dependencies]
+flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+testcontainers-modules = { version = "0.15.0", features = ["redis"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flektor-host = { workspace = true, features = ["plugin-host"] }
+
+[[bin]]
+name = "flektor-cache-sidecar"
+path = "src/bin/sidecar.rs"
+
+[lints]
+workspace = true

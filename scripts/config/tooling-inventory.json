@@ -1,0 +1,26 @@
+{
+  "formatVersion": 1,
+  "defaultDisposition": "Keep: the entry point enforces or produces a repository-specific contract.",
+  "purposeOverrides": {
+    "scripts/internal/check_api.sh": "Compare a published Rust package API with its checked-in baseline.",
+    "scripts/internal/check_contracts.sh": "Validate versioned contract sources, generated bindings, and cross-language fixtures.",
+    "scripts/internal/check_coverage.sh": "Generate workspace and per-component Rust coverage reports.",
+    "scripts/internal/check_dependencies.sh": "Enforce Cargo license, source, ban, and security-advisory policy.",
+    "scripts/internal/check_lgpl_rejection.sh": "Verify that a representative LGPL dependency is rejected by policy.",
+    "scripts/internal/check_msrv.sh": "Compile and test the workspace and published owners on the declared Rust MSRV.",
+    "scripts/internal/check_proto_breaking.sh": "Compare versioned protobuf sources with the compatibility baseline.",
+    "scripts/internal/check_published_sdk.sh": "Lint published Rust SDK profiles and build clean minimal-version consumers.",
+    "scripts/internal/check_sdk_features.sh": "Validate SDK owner graphs, feature profiles, and feature compilation.",
+    "scripts/internal/check_semver.sh": "Compare published Rust SDK APIs with the selected release baseline.",
+    "scripts/internal/install_release_tools.sh": "Install checksum-pinned release tooling into a disposable directory.",
+    "scripts/internal/measure_heavy_dependencies.sh": "Measure selected heavy dependencies and artifact sizes.",
+    "scripts/internal/run_flaky_detection.sh": "Repeat workspace tests and report inconsistent outcomes.",
+    "scripts/internal/run_mutants.sh": "Run the accepted domain-state and application-planner mutation pilots.",
+    "scripts/internal/timing.sh": "Append each validation step and its result to the selected JSON-lines timing file."
+  },
+  "overrides": {
+    "scripts/internal/check_architecture.py": "Keep the source-ownership and relative-path checks. Workspace Clippy covers banned method calls and absolute paths; a separate benchmark target command enforces absolute_paths.",
+    "scripts/internal/check_sdk_features.sh": "Narrow the compiler matrix to cargo-hack; keep the Rust owner-graph, profile-parity, and native-runtime checks.",
+    "scripts/internal/check_dependencies.sh": "Keep license, advisory, and dependency-source policy; unused-dependency detection runs in the stable suite through cargo-machete."
+  }
+}

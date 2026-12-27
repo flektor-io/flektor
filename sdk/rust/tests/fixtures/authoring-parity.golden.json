@@ -1,0 +1,331 @@
+[
+  {
+    "case": "authoring-builder-parity.json",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-builder-parity.yaml",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-parity.json",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-parity.yaml",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#minimal",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#try-with-finally",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#flow-control",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#flow-control-debounce-and-batch",
+    "report": {
+      "diagnostics": [
+        {
+          "actual": null,
+          "code": "invalid_document",
+          "expected": "Correct the document field identified by the diagnostic reference.",
+          "path": "$",
+          "reference": null,
+          "subject": null,
+          "suggestions": [
+            "Correct the document field identified by the diagnostic reference."
+          ]
+        }
+      ],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#all-optional-shapes",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#explicit-null-optionals",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#unknown-root-field",
+    "report": {
+      "diagnostics": [
+        {
+          "actual": null,
+          "code": "invalid_document",
+          "expected": "Correct the document field identified by the diagnostic reference.",
+          "path": "$",
+          "reference": null,
+          "subject": null,
+          "suggestions": [
+            "Correct the document field identified by the diagnostic reference."
+          ]
+        }
+      ],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#unknown-workflow-field",
+    "report": {
+      "diagnostics": [
+        {
+          "actual": null,
+          "code": "invalid_document",
+          "expected": "Correct the document field identified by the diagnostic reference.",
+          "path": "$",
+          "reference": null,
+          "subject": null,
+          "suggestions": [
+            "Correct the document field identified by the diagnostic reference."
+          ]
+        }
+      ],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#unknown-node-field",
+    "report": {
+      "diagnostics": [
+        {
+          "actual": null,
+          "code": "invalid_document",
+          "expected": "Correct the document field identified by the diagnostic reference.",
+          "path": "$",
+          "reference": null,
+          "subject": null,
+          "suggestions": [
+            "Correct the document field identified by the diagnostic reference."
+          ]
+        }
+      ],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#unknown-condition-field",
+    "report": {
+      "diagnostics": [
+        {
+          "actual": null,
+          "code": "invalid_document",
+          "expected": "Correct the document field identified by the diagnostic reference.",
+          "path": "$",
+          "reference": null,
+          "subject": null,
+          "suggestions": [
+            "Correct the document field identified by the diagnostic reference."
+          ]
+        }
+      ],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#unknown-policy-field",
+    "report": {
+      "diagnostics": [
+        {
+          "actual": null,
+          "code": "invalid_document",
+          "expected": "Correct the document field identified by the diagnostic reference.",
+          "path": "$",
+          "reference": null,
+          "subject": null,
+          "suggestions": [
+            "Correct the document field identified by the diagnostic reference."
+          ]
+        }
+      ],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#invalid-tag",
+    "report": {
+      "diagnostics": [
+        {
+          "actual": null,
+          "code": "invalid_document",
+          "expected": "Correct the document field identified by the diagnostic reference.",
+          "path": "$",
+          "reference": null,
+          "subject": null,
+          "suggestions": [
+            "Correct the document field identified by the diagnostic reference."
+          ]
+        }
+      ],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#missing-workflow-entry",
+    "report": {
+      "diagnostics": [
+        {
+          "actual": null,
+          "code": "invalid_document",
+          "expected": "Correct the document field identified by the diagnostic reference.",
+          "path": "$",
+          "reference": null,
+          "subject": null,
+          "suggestions": [
+            "Correct the document field identified by the diagnostic reference."
+          ]
+        }
+      ],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#empty-workflow-id",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#empty-entry",
+    "report": {
+      "diagnostics": [
+        {
+          "actual": null,
+          "code": "missing_entry",
+          "expected": null,
+          "path": "workflow.entry",
+          "reference": null,
+          "subject": null
+        }
+      ],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#unknown-entry",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#duplicate-node-id",
+    "report": {
+      "diagnostics": [
+        {
+          "actual": null,
+          "code": "duplicate_node_id",
+          "expected": null,
+          "path": "nodes[1].id",
+          "reference": null,
+          "subject": "start"
+        }
+      ],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#batch-trigger",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#batch-trigger-with-cancel-on",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#for-each-cartesian-matrix",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#for-each-list-combinations",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#for-each-aggregate-modes",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#pinned-tools",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#deferred-child",
+    "report": {
+      "diagnostics": [],
+      "structuralOnly": true
+    }
+  },
+  {
+    "case": "authoring-structural.json#unpinned-tool",
+    "report": {
+      "diagnostics": [
+        {
+          "actual": null,
+          "code": "invalid_document",
+          "expected": "Correct the document field identified by the diagnostic reference.",
+          "path": "$",
+          "reference": null,
+          "subject": null,
+          "suggestions": [
+            "Correct the document field identified by the diagnostic reference."
+          ]
+        }
+      ],
+      "structuralOnly": true
+    }
+  }
+]
