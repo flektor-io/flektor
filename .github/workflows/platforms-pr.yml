@@ -100,7 +100,7 @@ jobs:
           TARGET: ${{ matrix.target }}
       - name: Test the plugin manager and the file secret provider
         run: |
-          cargo test -p flektor-host --features plugin-manager,secret-file --lib --target "$TARGET" --locked -- plugin_manager:: secrets::file::
+          cargo test -p flektor-host --features plugin-manager,secret-file,protocol --lib --target "$TARGET" --locked -- plugin_manager:: secrets::file::
         env:
           TARGET: ${{ matrix.target }}
       - name: Publish job duration
