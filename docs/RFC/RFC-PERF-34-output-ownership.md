@@ -57,3 +57,13 @@ index bytes, cleanup, cold reads and memory to the result. Require the shared th
 on large outputs without harming small or high-reuse cases. Stop if full hydration simply
 moves the cost. Retain the old representation for shadow comparison. Rehydrate and verify
 before removing any reader. A persisted reference requires separate compatibility review.
+
+## Campaign result
+
+**BLOCKED for persisted references.** A private 40-node model stored six large
+outputs once and checked lookup equality. At 100 KiB the current-view and body
+WAL fell 41.0% with repeated padding and 95.2% with seeded random padding.
+Require transactional publication, pinned versions and recovery measurements
+before selecting a representation.
+
+See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-34).

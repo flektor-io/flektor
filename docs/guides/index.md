@@ -5,6 +5,7 @@ Choose a guide for the task, then use the linked feature chapter for behavior an
 - [Run the order fulfillment workflow](../../examples/order-fulfillment/README.md)
 - [Understand the architecture in ten minutes](architecture-in-ten-minutes.md)
 - [Write and test a workflow](write-and-test-a-workflow.md)
+- [Choose the API for a consumer task](consumer-tasks.md)
 - [Choose how to extend Flektor](choose-an-extension.md)
 - [Write a connector](write-a-connector.md)
 - [Package a connector as a separate process](package-a-connector.md)

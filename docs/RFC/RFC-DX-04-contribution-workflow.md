@@ -1,6 +1,6 @@
 # RFC DX-04 · Simplify contributions and protect human authorship
 
-**Proposed · P1 · Developer experience and repository policy**
+**Stages 1A and 1B implemented, stages 2 to 4 proposed · P1 · Developer experience and repository policy**
 
 [RFC index](README.md) · Baseline `f61b5da6` · [First contribution](RFC-OSS-08-contributing.md) ·
 [Validation loops](RFC-DX-01-validation-loops.md) · [Concurrent worktrees](RFC-DX-03-concurrent-worktrees.md)
@@ -10,7 +10,8 @@
 Adopt one contribution process for manual and assisted development. Let a contributor open a
 routine PR using Git and a short guide. Keep the person responsible for the work in control of
 attribution and publication. Approve stages 1A and 1B first. Each later stage has its own exit
-criteria. All new commands and policies below are proposals until their implementation lands.
+criteria. Stages 1A and 1B are approved and implemented. The commands and policies of stages 2 to 4
+remain proposals until their implementation lands.
 
 ## Problem and evidence
 
@@ -171,3 +172,23 @@ misclassifies valid work, return the new CI check to advisory while retaining lo
 If the helper fails, use the documented manual path with human review. Preserve existing branches,
 published history and contributor credit. Record the decision, tested revision, case counts,
 remaining gaps and rollback results here as each stage closes.
+
+## Implementation record
+
+### Stages 1A and 1B
+
+The owner approved both stages on 2026-12-27. They were built on `ccad6f1`.
+
+- [CONTRIBUTING.md](../../CONTRIBUTING.md) owns the common path and the table of checks. The
+  implementation rules moved to the [contributor path](../development/contributor-path.md), and
+  `AGENTS.md` keeps the automation safeguards.
+- [contribution_policy.py](../../scripts/internal/contribution_policy.py) holds the attribution
+  rules that the helper applies and that stage 2 can reuse.
+- `test_contribute` ran 16 cases against temporary repositories, a local bare remote and a stub CLI.
+- A docs fix and a single-package change were rehearsed in a disposable local fork. The docs check
+  passed. `fast`, one focused test and `affected flektor-app-cli` passed. The one confusing step was
+  `check.sh env`, which lists tools that a small change never needs. The guide now says so.
+
+Remaining gaps: manual submissions are not checked until stage 2. The account check covers `pr`, not
+`git push`. Detection matches known assistant identities and footers, so review still owns consent
+and origin. To roll back, revert the change and follow the manual path with human review.
