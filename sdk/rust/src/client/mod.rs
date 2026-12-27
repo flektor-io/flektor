@@ -1286,7 +1286,17 @@ struct ExecutionEventStreamState {
     buffer: Vec<u8>,
     reconnect_attempts: u8,
     last_error: Option<FlektorError>,
+    delivered: bool,
     done: bool,
+}
+
+#[cfg(feature = "protocol")]
+impl ExecutionEventStreamState {
+    /// The opening snapshot carries the cursor the stream starts from; anything else at or before
+    /// the current cursor was already delivered.
+    fn is_new_event(&self, event: &Value, cursor: u64) -> bool {
+        cursor > self.cursor || (!self.delivered && event.get("snapshot").is_some())
+    }
 }
 
 #[cfg(feature = "protocol")]

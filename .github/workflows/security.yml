@@ -26,6 +26,9 @@ on:
       - "scripts/internal/lockfile_registry.py"
       - "scripts/tests/test_lockfile_registry.py"
       - "security/**"
+  schedule:
+    # Weekly audit of the default branch, so advisories published later surface without a change.
+    - cron: "23 6 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -41,6 +44,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.100.1 --profile minimal
       - name: Install cargo-deny
@@ -64,6 +69,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Go for the pinned audit tools
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -84,3 +91,4 @@ jobs:
           name: dependency-security-audit
           path: target/security/audit-report.json
           if-no-files-found: warn
+          retention-days: 90

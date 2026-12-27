@@ -377,7 +377,7 @@ class AuditEcosystemTests(unittest.TestCase):
         # Assert
         self.assertIn("pull_request:", workflow)
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertNotIn("schedule:", workflow)
+        self.assertIn("schedule:", workflow)
         self.assertTrue(tracked_sources)
 
     def test_tool_versions_are_pinned_and_recorded_in_the_inventory(self):

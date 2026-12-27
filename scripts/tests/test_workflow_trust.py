@@ -125,7 +125,7 @@ class WorkflowTrustTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(workflow.events, {"pull_request"})
                 for definition in workflow.jobs.values():
-                    self.assertEqual(definition["if"], "github.actor == 'dependabot[bot]'")
+                    self.assertEqual(definition["if"], "github.event.pull_request.user.login == 'dependabot[bot]'")
                     for step in definition["steps"]:
                         self.assertNotIn("uses", step)
                         self.assertNotIn("${{", step["run"])

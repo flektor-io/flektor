@@ -82,7 +82,8 @@ The ephemeral scheduler keeps timers in memory and enqueues wake jobs when they 
 timers are cancelled when the Host closes. Terminal results are delivered once with the execution
 trace and then purged; if no client is subscribed, the result is discarded. The stateless store does
 not retain transition events, so timeline pages, replay export, reset-to-point, and restart from a
-boundary return `HISTORY_NOT_RETAINED`.
+boundary return `HISTORY_NOT_RETAINED`. `ExecutionHandle.events` is affected too: it yields the initial snapshot
+and then ends with that code, so observing an execution as it progresses requires a durable Host.
 
 The in-memory scheduler indexes timers by schedule ID and execution, so execution cancellation
 visits only that execution's timer bucket. The in-memory entity inbox keeps an active-command index
