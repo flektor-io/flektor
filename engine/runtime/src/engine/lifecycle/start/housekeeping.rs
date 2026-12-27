@@ -1,7 +1,7 @@
 //! Event delivery, ingress recovery, and outbox maintenance operations.
 
 use crate::contracts::ports::EventDeliveryStatus;
-use crate::contracts::ports::{DurableOutboxKind, QueueObservationPort, QueueState};
+use crate::contracts::ports::{QueueObservationPort, QueueState};
 use crate::contracts::telemetry::{GuardedSink, SinkKind};
 use crate::engine::{BTreeSet, CoreError, Duration, Engine, NodeContext};
 use crate::telemetry::Metrics;
@@ -65,26 +65,7 @@ impl Engine {
             }
         }
         let durable_outboxes = observation.observe_durable_outboxes(context).await?;
-        let mut oldest = durable_outboxes
-            .iter()
-            .filter(|outbox| outbox.pending > 0)
-            .filter_map(|outbox| {
-                outbox
-                    .oldest_age_seconds
-                    .map(|age| (outbox.kind.as_str(), age))
-            })
-            .max_by_key(|(_, age)| *age);
-        if oldest.is_none() {
-            oldest = snapshot
-                .states
-                .iter()
-                .find(|state| state.state == QueueState::Delayed && state.depth > 0)
-                .and_then(|state| state.oldest_age_seconds.value)
-                .map(|seconds| (DurableOutboxKind::Job.as_str(), seconds));
-        }
-        let (outbox_kind, oldest_age_seconds) = oldest
-            .map(|(kind, age)| (kind, Some(age.saturating_mul(1_000))))
-            .unwrap_or((DurableOutboxKind::Job.as_str(), None));
+        let (kind, oldest_age_ms) = snapshot.oldest_backlog_age_ms(&durable_outboxes);
         for outbox in durable_outboxes {
             Metrics::durable_outbox_observed(
                 outbox.kind.as_str(),
@@ -93,8 +74,8 @@ impl Engine {
             );
         }
         self.admission_gate().observe_outbox_backlog(
-            outbox_kind,
-            oldest_age_seconds,
+            kind.as_str(),
+            oldest_age_ms,
             self.ports.limits.backlog_warn_after_ms,
             self.ports.limits.backlog_pause_admission_after_ms,
         )?;
@@ -170,3 +151,6 @@ impl Engine {
             .await
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -6,9 +6,7 @@ use tokio::sync::watch;
 use super::{DiagnosticSeverity, HostDiagnosticCode, HostMode, ReadinessDiagnostic};
 use super::{ListenerConnectionBudget, ListenerKind};
 use crate::domain::context::NodeContext;
-use crate::ports::{
-    DurableOutboxKind, QueueState, ResourceHealth, ResourceHealthReport, RuntimePorts,
-};
+use crate::ports::{ResourceHealth, ResourceHealthReport, RuntimePorts};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -247,35 +245,12 @@ impl HostReadinessHandle {
                             "restore Kafka health before serving work that requires the internal queue",
                         ));
                     }
-                    let durable_backlog = observation
+                    let durable_outboxes = observation
                         .observe_durable_outboxes(&NodeContext::new())
                         .await
-                        .ok()
-                        .and_then(|outboxes| {
-                            outboxes
-                                .into_iter()
-                                .filter(|outbox| outbox.pending > 0)
-                                .filter_map(|outbox| {
-                                    outbox.oldest_age_seconds.map(|age| (outbox.kind, age))
-                                })
-                                .max_by_key(|(_, age)| *age)
-                        });
-                    let (outbox_kind, oldest_age_ms) = durable_backlog
-                        .map(|(kind, age)| (kind.as_str(), Some(age.saturating_mul(1_000))))
-                        .or_else(|| {
-                            snapshot
-                                .states
-                                .iter()
-                                .find(|state| state.state == QueueState::Delayed && state.depth > 0)
-                                .and_then(|state| state.oldest_age_seconds.value)
-                                .map(|age| {
-                                    (
-                                        DurableOutboxKind::Job.as_str(),
-                                        Some(age.saturating_mul(1_000)),
-                                    )
-                                })
-                        })
-                        .unwrap_or((DurableOutboxKind::Job.as_str(), None));
+                        .unwrap_or_default();
+                    let (kind, oldest_age_ms) = snapshot.oldest_backlog_age_ms(&durable_outboxes);
+                    let outbox_kind = kind.as_str();
                     if oldest_age_ms.is_some_and(|age| {
                         age >= self.ports.limits.backlog_pause_admission_after_ms
                     }) {
