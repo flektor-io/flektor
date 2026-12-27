@@ -180,6 +180,7 @@ impl SchemaValidation {
                 "FLEKTOR.OPERATOR.TIMEOUT",
                 "validation deadline was exceeded",
             ),
+            _ => OperatorError::invalid("validation failed"),
         }
     }
 }

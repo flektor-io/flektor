@@ -75,6 +75,7 @@ impl WriteIdentity {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 /// Whether a data provider operation may be retried automatically.
+#[non_exhaustive]
 pub enum RetryPolicy {
     /// Retrying is not supported.
     None,
@@ -104,6 +105,7 @@ impl RetryPolicy {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 /// Provider-neutral failure categories for data connector operations.
+#[non_exhaustive]
 pub enum DataErrorClass {
     /// The operation exceeded its deadline.
     Timeout,

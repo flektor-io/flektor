@@ -162,6 +162,9 @@ mod provider_impl {
                             payload.validate()?;
                             self.read_artifact(&reference, size_bytes).await
                         }
+                        _ => Err(OperatorError::invalid(
+                            "RECONCILE payload reference is not supported",
+                        )),
                     }
                 }
             }

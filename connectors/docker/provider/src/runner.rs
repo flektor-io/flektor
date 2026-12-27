@@ -164,6 +164,12 @@ impl DockerRunner {
                 reservation.release().await?;
                 return Err(Self::policy_denied());
             }
+            // An outcome that this connector does not know cannot prove that nothing ran.
+            _ => {
+                let result = Err(ExternalError::outcome_uncertain(&identity).operator_error());
+                DockerHandler::finalize_reservation(reservation, &result).await?;
+                return result;
+            }
         };
         let client = match DockerEngineClient::connect(&access.daemon_socket, deadline).await {
             Ok(client) => client,

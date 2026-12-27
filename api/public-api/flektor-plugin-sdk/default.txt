@@ -61,7 +61,7 @@ impl core::marker::UnsafeUnpin for flektor_plugin_sdk::plugin_protocol::SidecarP
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::plugin_protocol::SidecarPackageManifest
 pub const flektor_plugin_sdk::plugin_protocol::PROTOCOL_NAME: &str
-pub enum flektor_plugin_sdk::BackendDescriptor
+#[non_exhaustive] pub enum flektor_plugin_sdk::BackendDescriptor
 pub flektor_plugin_sdk::BackendDescriptor::External
 pub flektor_plugin_sdk::BackendDescriptor::External::backend_id: alloc::string::String
 pub flektor_plugin_sdk::BackendDescriptor::Grpc
@@ -92,7 +92,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::BackendDescriptor
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::BackendDescriptor
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::BackendDescriptor
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::BackendDescriptor
-pub enum flektor_plugin_sdk::CapabilitySecretMode
+#[non_exhaustive] pub enum flektor_plugin_sdk::CapabilitySecretMode
 pub flektor_plugin_sdk::CapabilitySecretMode::Handles
 pub flektor_plugin_sdk::CapabilitySecretMode::None
 impl core::clone::Clone for flektor_plugin_sdk::CapabilitySecretMode
@@ -118,7 +118,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::CapabilitySecretMode
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::CapabilitySecretMode
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::CapabilitySecretMode
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::CapabilitySecretMode
-pub enum flektor_plugin_sdk::ComponentExecutionPolicy
+#[non_exhaustive] pub enum flektor_plugin_sdk::ComponentExecutionPolicy
 pub flektor_plugin_sdk::ComponentExecutionPolicy::Isolated
 pub flektor_plugin_sdk::ComponentExecutionPolicy::TrustedNative
 impl core::clone::Clone for flektor_plugin_sdk::ComponentExecutionPolicy
@@ -141,7 +141,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::ComponentExecutionPolicy
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::ComponentExecutionPolicy
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::ComponentExecutionPolicy
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::ComponentExecutionPolicy
-pub enum flektor_plugin_sdk::ConnectorError
+#[non_exhaustive] pub enum flektor_plugin_sdk::ConnectorError
 pub flektor_plugin_sdk::ConnectorError::DuplicateOperator(alloc::string::String)
 pub flektor_plugin_sdk::ConnectorError::InvalidManifest(alloc::string::String)
 pub flektor_plugin_sdk::ConnectorError::InvalidOperator(alloc::string::String)
@@ -165,7 +165,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::ConnectorError
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::ConnectorError
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::ConnectorError
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::ConnectorError
-pub enum flektor_plugin_sdk::ConnectorErrorKind
+#[non_exhaustive] pub enum flektor_plugin_sdk::ConnectorErrorKind
 pub flektor_plugin_sdk::ConnectorErrorKind::Authentication
 pub flektor_plugin_sdk::ConnectorErrorKind::Authorization
 pub flektor_plugin_sdk::ConnectorErrorKind::Cancelled
@@ -201,7 +201,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::ConnectorErrorKind
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::ConnectorErrorKind
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::ConnectorErrorKind
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::ConnectorErrorKind
-pub enum flektor_plugin_sdk::DataErrorClass
+#[non_exhaustive] pub enum flektor_plugin_sdk::DataErrorClass
 pub flektor_plugin_sdk::DataErrorClass::Cancelled
 pub flektor_plugin_sdk::DataErrorClass::Conflict
 pub flektor_plugin_sdk::DataErrorClass::Credential
@@ -235,7 +235,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::DataErrorClass
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::DataErrorClass
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::DataErrorClass
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::DataErrorClass
-pub enum flektor_plugin_sdk::EffectClass
+#[non_exhaustive] pub enum flektor_plugin_sdk::EffectClass
 pub flektor_plugin_sdk::EffectClass::AtLeastOnce
 pub flektor_plugin_sdk::EffectClass::Idempotent
 pub flektor_plugin_sdk::EffectClass::IdempotentByKey
@@ -262,7 +262,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::EffectClass
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::EffectClass
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::EffectClass
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::EffectClass
-pub enum flektor_plugin_sdk::EffectDisposition
+#[non_exhaustive] pub enum flektor_plugin_sdk::EffectDisposition
 pub flektor_plugin_sdk::EffectDisposition::Created
 pub flektor_plugin_sdk::EffectDisposition::Replayed
 pub flektor_plugin_sdk::EffectDisposition::Unknown
@@ -285,7 +285,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::EffectDisposition
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::EffectDisposition
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::EffectDisposition
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::EffectDisposition
-pub enum flektor_plugin_sdk::ExecutionMode
+#[non_exhaustive] pub enum flektor_plugin_sdk::ExecutionMode
 pub flektor_plugin_sdk::ExecutionMode::Grpc
 pub flektor_plugin_sdk::ExecutionMode::InProcess
 pub flektor_plugin_sdk::ExecutionMode::Wasm
@@ -315,7 +315,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::ExecutionMode
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::ExecutionMode
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::ExecutionMode
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::ExecutionMode
-pub enum flektor_plugin_sdk::IdempotencySupport
+#[non_exhaustive] pub enum flektor_plugin_sdk::IdempotencySupport
 pub flektor_plugin_sdk::IdempotencySupport::Forwarded
 pub flektor_plugin_sdk::IdempotencySupport::HostLedgered
 pub flektor_plugin_sdk::IdempotencySupport::None
@@ -339,7 +339,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::IdempotencySupport
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::IdempotencySupport
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::IdempotencySupport
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::IdempotencySupport
-pub enum flektor_plugin_sdk::InvocationJournalOutcome
+#[non_exhaustive] pub enum flektor_plugin_sdk::InvocationJournalOutcome
 pub flektor_plugin_sdk::InvocationJournalOutcome::Claimed
 pub flektor_plugin_sdk::InvocationJournalOutcome::Claimed::claim: flektor_plugin_sdk::InvocationJournalClaim
 pub flektor_plugin_sdk::InvocationJournalOutcome::Completed
@@ -362,7 +362,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::InvocationJournalOutcome
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::InvocationJournalOutcome
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::InvocationJournalOutcome
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::InvocationJournalOutcome
-pub enum flektor_plugin_sdk::PayloadRef
+#[non_exhaustive] pub enum flektor_plugin_sdk::PayloadRef
 pub flektor_plugin_sdk::PayloadRef::Artifact
 pub flektor_plugin_sdk::PayloadRef::Artifact::digest: alloc::string::String
 pub flektor_plugin_sdk::PayloadRef::Artifact::media_type: core::option::Option<alloc::string::String>
@@ -391,7 +391,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::PayloadRef
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::PayloadRef
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::PayloadRef
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::PayloadRef
-pub enum flektor_plugin_sdk::ProviderEgressPolicy
+#[non_exhaustive] pub enum flektor_plugin_sdk::ProviderEgressPolicy
 pub flektor_plugin_sdk::ProviderEgressPolicy::Disabled
 pub flektor_plugin_sdk::ProviderEgressPolicy::HostAuthorized
 impl core::clone::Clone for flektor_plugin_sdk::ProviderEgressPolicy
@@ -413,7 +413,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::ProviderEgressPolicy
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::ProviderEgressPolicy
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::ProviderEgressPolicy
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::ProviderEgressPolicy
-pub enum flektor_plugin_sdk::ProviderPersistencePolicy
+#[non_exhaustive] pub enum flektor_plugin_sdk::ProviderPersistencePolicy
 pub flektor_plugin_sdk::ProviderPersistencePolicy::Configured
 pub flektor_plugin_sdk::ProviderPersistencePolicy::None
 impl core::clone::Clone for flektor_plugin_sdk::ProviderPersistencePolicy
@@ -435,7 +435,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::ProviderPersistencePolicy
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::ProviderPersistencePolicy
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::ProviderPersistencePolicy
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::ProviderPersistencePolicy
-pub enum flektor_plugin_sdk::ProviderSecretPolicy
+#[non_exhaustive] pub enum flektor_plugin_sdk::ProviderSecretPolicy
 pub flektor_plugin_sdk::ProviderSecretPolicy::Handles
 pub flektor_plugin_sdk::ProviderSecretPolicy::None
 impl core::clone::Clone for flektor_plugin_sdk::ProviderSecretPolicy
@@ -457,7 +457,7 @@ impl core::marker::Unpin for flektor_plugin_sdk::ProviderSecretPolicy
 impl core::marker::UnsafeUnpin for flektor_plugin_sdk::ProviderSecretPolicy
 impl core::panic::unwind_safe::RefUnwindSafe for flektor_plugin_sdk::ProviderSecretPolicy
 impl core::panic::unwind_safe::UnwindSafe for flektor_plugin_sdk::ProviderSecretPolicy
-pub enum flektor_plugin_sdk::RetryPolicy
+#[non_exhaustive] pub enum flektor_plugin_sdk::RetryPolicy
 pub flektor_plugin_sdk::RetryPolicy::None
 pub flektor_plugin_sdk::RetryPolicy::Safe
 pub flektor_plugin_sdk::RetryPolicy::Unsafe

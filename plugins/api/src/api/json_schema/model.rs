@@ -18,6 +18,7 @@ pub const MAX_SCHEMA_ERRORS: usize = 32;
 
 /// Selects whether instance validation violations are enforced or observed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SchemaMode {
     #[default]
     /// Return validation diagnostics without requiring the instance to pass.
@@ -94,6 +95,7 @@ impl SchemaValidationReport {
 
 /// Identifies why a bounded schema validation could not finish normally.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SchemaValidationError {
     /// The JSON instance exceeded its configured size limit.
     InstanceTooLarge,

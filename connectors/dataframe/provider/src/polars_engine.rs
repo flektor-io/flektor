@@ -132,7 +132,7 @@ impl PolarsEngine {
                 "byteCount": output.byte_count,
             "digest": match &output_reference {
                 PayloadRef::Artifact { digest, .. } => digest,
-                PayloadRef::Inline { .. } => "",
+                _ => "",
             },
             "engineVersion": ENGINE_VERSION,
             "planFingerprint": plan_fingerprint,
@@ -211,6 +211,7 @@ impl PolarsEngine {
                 }
                 (bytes, Some(digest))
             }
+            _ => return Err(DataErrorClass::Unsupported.into_operator_error()),
         };
         if bytes.len() > limits.max_input_bytes {
             return Err(DataErrorClass::LimitExceeded.into_operator_error());

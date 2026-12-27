@@ -130,6 +130,11 @@ impl OperatorHandler for ShellHandler {
                     reservation.release().await?;
                     return Err(Self::journal_conflict());
                 }
+                // An outcome that this connector does not know cannot prove that nothing ran.
+                _ => {
+                    reservation.retain_on_uncertain().await?;
+                    return Err(Self::journal_uncertain());
+                }
             };
             let scoped_secrets = OrganizationScopedSecretResolver::new(
                 organization

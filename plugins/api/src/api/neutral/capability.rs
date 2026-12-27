@@ -32,6 +32,7 @@ pub struct CapabilityRequirement {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, PartialOrd, Ord)]
 #[serde(rename_all = "lowercase")]
 /// Secret access promised by a capability provider.
+#[non_exhaustive]
 pub enum CapabilitySecretMode {
     /// The provider does not resolve secret handles.
     None,
@@ -210,6 +211,7 @@ pub struct ProviderLimits {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// Policy for secret access through a capability provider.
+#[non_exhaustive]
 pub enum ProviderSecretPolicy {
     /// The provider does not receive secret handles.
     None,
@@ -220,6 +222,7 @@ pub enum ProviderSecretPolicy {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// Outbound network policy declared by a capability provider.
+#[non_exhaustive]
 pub enum ProviderEgressPolicy {
     /// The provider cannot request network access.
     Disabled,
@@ -230,6 +233,7 @@ pub enum ProviderEgressPolicy {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// Persistence policy declared by a capability provider.
+#[non_exhaustive]
 pub enum ProviderPersistencePolicy {
     /// The provider retains no state between invocations.
     None,
@@ -732,6 +736,7 @@ impl CapabilityRequirement {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 /// Idempotency guarantee declared for an external capability effect.
+#[non_exhaustive]
 pub enum IdempotencySupport {
     /// The provider does not promise duplicate suppression.
     None,
@@ -805,6 +810,7 @@ impl IdempotencyDeclaration {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 /// Outcome recorded for a retry-stable external effect.
+#[non_exhaustive]
 pub enum EffectDisposition {
     /// The effect was executed for the first time.
     Created,

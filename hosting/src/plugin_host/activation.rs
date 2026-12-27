@@ -453,6 +453,7 @@ impl PluginActivation {
             ExecutionMode::InProcess => "in_process",
             ExecutionMode::Grpc => "grpc",
             ExecutionMode::Wasm => "wasm",
+            _ => "unsupported",
         }
     }
 
@@ -515,7 +516,7 @@ impl PluginActivation {
         manifest.execution_modes = match execution_mode {
             ExecutionMode::Grpc => BTreeSet::from([ExecutionMode::Grpc, ExecutionMode::InProcess]),
             ExecutionMode::Wasm => BTreeSet::from([ExecutionMode::Wasm]),
-            ExecutionMode::InProcess => return Err(PluginActivationError::InvalidConfiguration),
+            _ => return Err(PluginActivationError::InvalidConfiguration),
         };
         manifest.required_services = descriptors
             .iter()
@@ -558,7 +559,7 @@ impl PluginActivation {
                             .display()
                             .to_string(),
                     }],
-                    ExecutionMode::InProcess => {
+                    _ => {
                         return Err(PluginActivationError::InvalidConfiguration);
                     }
                 };

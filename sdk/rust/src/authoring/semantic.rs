@@ -483,6 +483,7 @@ fn validate_input_schemas(
                     SchemaValidationError::StepBudgetExceeded => "validation_step_limit",
                     SchemaValidationError::Cancelled => "cancelled",
                     SchemaValidationError::DeadlineExceeded => "deadline_exceeded",
+                    _ => "validation_failed",
                 };
                 diagnostics.push(
                     Diagnostic::new("operation_input_mismatch", format!("nodes[{index}].input"))

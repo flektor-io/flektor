@@ -46,6 +46,7 @@ pub const CAPABILITY_PROVIDER_CONTRACT_VERSION: &str = "1.0.0";
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 /// JSON value or content-addressed artifact passed between a connector and its Host.
+#[non_exhaustive]
 pub enum PayloadRef {
     /// Payload encoded directly as JSON and subject to the inline size ceiling.
     Inline {
@@ -314,6 +315,7 @@ pub trait StreamingArtifactStore: Send + Sync {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 /// Stable classification used to describe connector failures and retry behavior.
+#[non_exhaustive]
 pub enum ConnectorErrorKind {
     /// Connector or Host configuration is missing or invalid.
     Configuration,

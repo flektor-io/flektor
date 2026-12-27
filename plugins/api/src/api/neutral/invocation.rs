@@ -314,6 +314,7 @@ pub struct InvocationJournalClaim {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 /// State observed when claiming an idempotent connector invocation.
+#[non_exhaustive]
 pub enum InvocationJournalOutcome {
     /// This call acquired a new claim and may execute the effect.
     Claimed {

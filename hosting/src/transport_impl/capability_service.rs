@@ -284,6 +284,7 @@ fn descriptor(value: &CapabilityDescriptor) -> flektor_capability_v1::Capability
         secrets: match value.secrets {
             CapabilitySecretMode::None => "none".into(),
             CapabilitySecretMode::Handles => "handles".into(),
+            _ => "unsupported".into(),
         },
         egress: value.egress,
         awaits_external: value.awaits_external.then_some(true),

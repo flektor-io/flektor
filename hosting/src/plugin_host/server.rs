@@ -141,6 +141,7 @@ impl SidecarConfig {
             ExecutionMode::InProcess => "in_process",
             ExecutionMode::Grpc => "grpc",
             ExecutionMode::Wasm => "wasm",
+            _ => "unsupported",
         }
     }
 }
@@ -221,6 +222,7 @@ impl SidecarLauncher {
                 ExecutionMode::InProcess => "in_process",
                 ExecutionMode::Grpc => "grpc",
                 ExecutionMode::Wasm => "wasm",
+                _ => "unsupported",
             })
             .map(str::to_owned)
             .collect();

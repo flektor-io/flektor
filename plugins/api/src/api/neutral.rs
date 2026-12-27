@@ -187,6 +187,7 @@ impl ConnectorPackage for StaticConnectorPackage {
 /// Safe, stable failure categories for neutral connector package operations.
 ///
 /// Dynamic values are redacted from the formatted messages to avoid leaking request data.
+#[non_exhaustive]
 pub enum ConnectorError {
     #[error("invalid connector package manifest: <redacted>")]
     /// The package manifest failed validation.

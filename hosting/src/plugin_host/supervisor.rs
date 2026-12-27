@@ -188,6 +188,11 @@ impl SidecarAdmission {
                     ));
                 }
             }
+            Some(_) => {
+                return Err(SupervisorError::CapabilityUnavailable(
+                    "this Host does not know the component execution policy".into(),
+                ));
+            }
             None if security_mode == PluginSecurityMode::AllowUnverifiedInDevelopment => {}
             None if tier != PlatformTier::Full => {
                 return Err(SupervisorError::UntrustedSidecarUnsupported {
@@ -507,6 +512,8 @@ impl PluginConfig {
         match self.execution_policy {
             Some(ComponentExecutionPolicy::Isolated) => true,
             Some(ComponentExecutionPolicy::TrustedNative) => false,
+            // A policy that this Host does not know gets the strictest handling.
+            Some(_) => true,
             None => security_mode != PluginSecurityMode::AllowUnverifiedInDevelopment,
         }
     }

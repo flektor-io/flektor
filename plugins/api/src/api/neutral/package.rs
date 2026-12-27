@@ -22,6 +22,7 @@ use std::sync::Arc;
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 /// Execution backend selected for a connector operator.
+#[non_exhaustive]
 pub enum BackendDescriptor {
     /// Execute through the Host's in-process operator handler.
     InProcess,
@@ -45,6 +46,7 @@ pub enum BackendDescriptor {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 /// Execution mode supported by a connector package.
+#[non_exhaustive]
 pub enum ExecutionMode {
     #[default]
     /// Run the connector in the Host process.
@@ -58,6 +60,7 @@ pub enum ExecutionMode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 /// Execution posture selected by the component owner.
+#[non_exhaustive]
 pub enum ComponentExecutionPolicy {
     /// Run trusted native code according to the Host's process policy.
     TrustedNative,
@@ -145,6 +148,7 @@ pub struct OperatorDescriptor {
 /// Declared behavior when an operator invocation is repeated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum EffectClass {
     /// The operator performs no external side effect.
     Pure,

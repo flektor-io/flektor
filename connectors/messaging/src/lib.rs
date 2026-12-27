@@ -314,6 +314,11 @@ impl PublishBatchConfig {
                     .len(),
                 PayloadRef::Artifact { size_bytes, .. } => usize::try_from(*size_bytes)
                     .map_err(|_| OperatorError::invalid("MESSAGING batch payload is too large"))?,
+                _ => {
+                    return Err(OperatorError::invalid(
+                        "MESSAGING batch payload is not supported",
+                    ));
+                }
             };
             total_bytes = total_bytes
                 .checked_add(message_bytes)

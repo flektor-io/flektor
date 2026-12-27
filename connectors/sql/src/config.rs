@@ -478,6 +478,8 @@ impl SqlValue {
                 PayloadRef::Artifact { size_bytes, .. } => {
                     usize::try_from(*size_bytes).unwrap_or(usize::MAX)
                 }
+                // An unknown payload kind counts as over every limit.
+                _ => usize::MAX,
             },
             Self::Json { value } => serde_json::to_vec(value)
                 .map(|bytes| bytes.len())
