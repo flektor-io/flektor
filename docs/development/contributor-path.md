@@ -27,39 +27,48 @@ changes. Do not edit generated output by hand; use the source and generation com
 owner README or [scripts guide](../../scripts/README.md).
 For concurrent work, review the [worktree and output guidance](concurrent-worktrees.md).
 
+## Before changing code
+
+1. Read [ARCHITECTURE.md](../../ARCHITECTURE.md#module-boundaries) before changing module
+   boundaries, workflow semantics, persistence, scheduling, protocols, or SDK composition.
+2. Read [feature 24](../features/24-versioning-compatibility-and-contracts.md) before changing a
+   published API, feature flag, serialized type, digest, protobuf, WIT interface, C ABI, or
+   generated SDK artifact. The [versioning policy](../reference/versioning-policy.md) defines the
+   release compatibility rules.
+3. Use the [workspace map](../../AGENTS.md#workspace-map) to identify the owner and dependency
+   direction. Keep changes in that owner and update its tests and user-facing documentation.
+
+## Implementation rules
+
+- Put each invariant in its owning domain type and reuse its constructors and validators.
+- Keep typed errors internally. Convert them to strings, status codes, or JSON only at an external
+  boundary, preserving stable codes and classifications.
+- Do not add a dependency, allocation, clone, `Arc`, `Box`, lock, or dynamic dispatch without a
+  concrete ownership, concurrency, or performance reason.
+- Preserve cancellation, deadlines, backpressure, idempotency, fencing, and deterministic replay.
+- Keep production `unsafe` code within the reviewed FFI and Linux sandbox owners. Document pointer
+  ownership, lifetime, nullability, panic containment, and the matching free function at FFI
+  boundaries.
+- Put a local `// SAFETY:` comment immediately before every unsafe block in those owners. This is a
+  required exception to the concise-comment policy: name the invariant that makes the specific
+  operation safe, even when its surrounding function already has a `# Safety` section.
+- Use `cargo fmt`. Put unit tests beside their implementation and cross-module or public-contract
+  tests in the owning crate's `tests/` directory. Use `apps/playground` only for cross-layer
+  scenarios.
+- Do not hand-edit generated files. Follow the source and regeneration map in
+  [scripts/README.md](../../scripts/README.md).
+
+Rust CI uses `scripts/internal/ci_affected.py` to select a package's reverse-dependency closure.
+Global or unknown paths run the complete suite. SDK checks are defined in
+`.github/workflows/sdk-quality.yml`; their supported tool versions live in
+[`sdk/metadata/ci/ci-matrix.json`](../../sdk/metadata/ci/ci-matrix.json).
+
 ## Contribute one change
 
-1. Fork the repository and clone your fork. You need no credential of this project.
-2. Create a branch from `main`: `git switch -c fix-timer-typo`.
-3. Make one change and run the checks of its row below.
-4. Commit with a sign-off: `git commit -s -m "docs(timer): correct the retry example"`.
-5. Push the branch to your fork and open a pull request to `main`.
-
-The sign-off accepts the [Developer Certificate of Origin](https://developercertificate.org/). It must have
-the name and address of the author. If you forgot it, run `git commit --amend -s --no-edit` for the last
-commit, or `git rebase --signoff main` for a branch that nobody else uses.
-
-A subject has at most 72 characters and one of these types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`,
-`perf`, `refactor`, or `test`. Check both rules before you push:
-
-```sh
-python3 scripts/internal/check_dco.py --base origin/main --head HEAD
-python3 scripts/internal/check_commit_messages.py --base origin/main --head HEAD
-```
-
-| Change | First check | Before the pull request |
-| --- | --- | --- |
-| Documentation | `./scripts/check.sh docs` | The same |
-| One Rust package | `./scripts/check.sh fast <package>`, then a focused test | `./scripts/check.sh affected <package>` |
-| Several Rust packages | `./scripts/check.sh plan` | `./scripts/check.sh affected <package>...` |
-| TypeScript | `bun install` and `bun run test` in `sdk/typescript` | `bun run check` in `sdk/typescript` |
-
-`fast` only compiles, so it runs zero tests. TypeScript development needs Bun; it also needs Node.js when
-the change affects the installed package, because CI tests both. On Windows, run the scripts in Git Bash and
-keep the line endings from `.gitattributes`.
-
-CI runs the full suite and the security and contract checks on the pull request. If you cannot run a check,
-name it in the pull request.
+Follow the [contribution guide](../../CONTRIBUTING.md). It owns the branch, commit, authorship and
+pull request steps, and the table of checks. On Windows, run the scripts in Git Bash and keep the
+line endings from `.gitattributes`. TypeScript development needs Bun, and Node.js when the change
+affects the installed package, because CI tests both.
 
 ## Use five commands
 
@@ -78,5 +87,5 @@ compile tests. Run that package's focused tests after `fast`. `affected` checks 
 and reverse dependents. `plan` explains owners and validation tiers without executing checks. `docs`
 checks permanent Markdown, links, and Rust documentation snippets after documentation changes.
 
-Finish implementation work with `./scripts/check.sh`. Add `api`, `contracts`, `dependencies`,
+The merge needs `./scripts/check.sh`, run locally or by CI. Add `api`, `contracts`, `dependencies`,
 `generated`, `msrv`, or a special suite when the changed contracts or owning RFC require it.

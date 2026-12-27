@@ -1,36 +1,20 @@
 ## Summary
 
-Describe the change and the user-visible behavior.
-
-For a change across several owners, attach the [review record](../docs/development/integration.md)
-including the pinned base, head, tree, affected owners and outstanding checks.
-
-## Change type
-
-- [ ] Bug fix
-- [ ] Feature
-- [ ] Documentation or tooling
-- [ ] Refactor
-
-## Public API and contract impact
-
-Does this change affect a published API, serialized format, digest, protocol, feature default, or generated SDK?
-
-- [ ] No
-- [ ] Yes; explain the impact and the evidence that validates the new contract.
-
-Impact and validation:
+What changed and why. Link related issues.
 
 ## Validation
 
-List the commands you ran, their results, and the number of tests. A maintainer needs `./scripts/check.sh`
-before merge; CI can supply it.
+How it was tested: commands, results and number of tests. CI can supply the full suite.
 
-- Changed owners (`./scripts/check.sh plan`):
-- Commands and results:
 - Checks not run, and why:
 - Known limits:
-- Steps to reproduce, for a bug fix:
+
+For a change across several owners, attach the [integration record](../docs/development/integration.md).
+
+## Public API and contract impact
+
+Does this change a published API, serialized format, digest, protocol, feature default or generated
+SDK? Say "No", or explain the compatibility impact and the evidence for it.
 
 ## DCO sign-off
 

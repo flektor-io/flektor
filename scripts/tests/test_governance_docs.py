@@ -101,7 +101,6 @@ class GovernanceDocumentationTests(unittest.TestCase):
         )
         template_requirements = (
             "Summary",
-            "Change type",
             "Public API and contract impact",
             "serialized format",
             "Validation",

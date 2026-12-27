@@ -9,35 +9,84 @@ Run the [order fulfillment scenarios](examples/order-fulfillment/README.md#run-t
 If a command or expected result is unclear, improve the walkthrough and check that a new reader can
 repeat the steps from the repository root.
 
-1. Fork and clone Flektor. Follow the [development setup](docs/development/README.md), then run
-   `./scripts/check.sh env` from the repository root.
-2. Create a branch from `main` with `git switch -c docs/order-walkthrough`. Edit the
-   [walkthrough](examples/order-fulfillment/README.md) where you found the issue.
-3. Run `./scripts/check.sh docs` and record the example commands you verified.
-4. Commit with `git commit -s -m "docs(examples): clarify order walkthrough"`. Push to your fork
-   and open a pull request against `main` using the repository template.
-
-In the PR, say where you got stuck, what the edit clarifies, and which checks ran. For changes to
-code or contracts, use the [contributor path](docs/development/contributor-path.md) to find the
-owning package and select its checks.
+This guide is the whole path for a routine change, whether you write it by hand or with a tool.
+You need Git, the [development setup](docs/development/README.md) and a GitHub account. You do not
+need GitHub CLI, any credential of this project or the contribution helper.
 
 ## Contribute from a fork
 
-Use a short-lived branch from `main` for one change, and target `main`. For a change across
+1. Fork the repository, clone your fork and run `./scripts/check.sh env` from the repository root. It
+   reports the tools of every suite, so a missing one matters only if you run a suite that needs it.
+2. Create one short-lived branch from `main` for one reviewable outcome:
+   `git switch -c docs/order-walkthrough`.
+3. Edit the owning component, add focused tests and update the relevant guide.
+4. Run the first check of your change in the table below.
+5. Stage the intended paths and commit with a sign-off:
+   `git commit -s -m "docs(examples): clarify order walkthrough"`.
+6. Run the checks required before a pull request, push the branch to your fork and open a pull
+   request against `main` with the repository template.
+
+A maintainer reviews and merges. Ordinary fixes, documentation and established extension patterns
+can go straight to a pull request. Open an issue first for a new operator or connector, or to
+coordinate work across owners. Propose an RFC before a breaking change, a new protocol, a material
+architecture decision or a change to execution, persistence or replay semantics.
+
+## Checks
+
+| Change | First local check | Before the pull request | Merge gate |
+| --- | --- | --- | --- |
+| Documentation | `./scripts/check.sh docs` | The same | Required checks of the PR |
+| One Rust package | `./scripts/check.sh fast <package>`, then a focused test | `./scripts/check.sh affected <package>` | Full suite |
+| Several Rust packages | `./scripts/check.sh plan` | `./scripts/check.sh affected <package>...` | Full suite |
+| TypeScript | `bun install` and `bun run test` in `sdk/typescript` | `bun run check` in `sdk/typescript` | SDK quality checks |
+| Scripts or repository policy | `./scripts/check.sh scripts` | The same | Full suite |
+
+The full suite is `./scripts/check.sh`. A change also needs `./scripts/check.sh security-static` and
+the `api`, `contracts`, `dependencies`, `generated` or `msrv` suite that matches what it touches.
+These are obligations of the merge: run them locally, or let the CI run of the pull request supply
+the evidence. CI selects its jobs from the changed paths and does not run `security-static`, so run
+that one yourself. Name every check you could not run in the pull request. A skipped or pending
+check is not a pass. `fast` only compiles, so it runs zero tests.
+
+## Branches, commits and authorship
+
+- Name a branch `type/slug`, with an optional issue number in the slug: `fix/120-timer-drift`. The
+  types are `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `ci`, `build`, `chore` and `rfc`.
+- Sign each commit with `git commit -s` and use the format `type(scope): summary`, with a subject of
+  at most 72 characters. The types are those of a branch except `rfc`.
+- Each commit must include a `Signed-off-by` trailer that matches its author or committer. It
+  records acceptance of the [Developer Certificate of Origin](https://developercertificate.org/).
+  Never sign on another person's behalf. If you forgot it, run
+  `git commit --amend -s --no-edit`, or `git rebase --signoff main` for an unshared branch.
+- Keep legitimate authors and human co-authors, provenance and required disclosures.
+- Do not credit an assistant as author, co-author or committer. Do not add assistant signatures,
+  session links or generated-by footers to branches, commits, titles, descriptions or comments.
+  Naming a model or vendor in technical prose is fine. Check what your tools and hooks append.
+- An assistant may sign off only when the responsible person delegated it for work they are
+  entitled to submit. If authority or provenance is unclear, leave the diff for review.
+
+Check the history before you push:
+
+```sh
+python3 scripts/internal/check_dco.py --base origin/main --head HEAD
+python3 scripts/internal/check_commit_messages.py --base origin/main --head HEAD
+```
+
+The optional [contribution helper](scripts/README.md#autonomous-contributions) applies these rules
+before it commits, pushes or opens a pull request. Contributions are distributed under the
+MIT License; the repository does not require a CLA. Report vulnerabilities privately through
+[`SECURITY.md`](SECURITY.md).
+
+## Language and code
+
+Permanent documentation, source comments, non-contract error and log messages, and commit messages
+are written in English. Preserve stable contract strings and fixtures when editing surrounding prose.
+Before changing module boundaries, contracts or implementation behavior, read the
+[ownership and implementation rules](docs/development/contributor-path.md). For a change across
 several owners, follow the [integration checklist](docs/development/integration.md).
 
-1. Fork the repository and create a branch for one focused change.
-2. Make the change in the owning crate or package, with tests and documentation where needed.
-3. Run `./scripts/check.sh`, `./scripts/check.sh security-static`, and the relevant API, contract,
-   dependency, generated-file, or MSRV checks.
-4. Sign each commit with `git commit -s` and use the format `type(scope): summary`.
-5. Open a pull request with the repository template. Describe behavior, affected owners and
-   contracts, compatibility rules, validation, and known limits.
-
-Each commit must include a `Signed-off-by` trailer; `git commit -s` creates it and records acceptance
-of the Developer Certificate of Origin (DCO). Contributions are distributed under the MIT License;
-the repository does not require a CLA. Report vulnerabilities privately through
-[`SECURITY.md`](SECURITY.md).
+The connector growth policy is enforced by `scripts/internal/check_connector_growth.py`.
+Approved exceptions in `scripts/internal/connector-growth-exceptions.json` require maintainer review.
 
 ## Conduct and maintainer responsibilities
 

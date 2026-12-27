@@ -104,25 +104,31 @@ surrounding prose. Run `./scripts/check.sh docs` after changing permanent Markdo
 
 ## Autonomous contributions
 
-For owner-assigned implementation tasks in this checkout, Codex may create a dedicated branch,
+[CONTRIBUTING.md](CONTRIBUTING.md) owns the branch, commit, authorship, pull request and check rules
+for people and agents. The rules here add what automation must do on top of them.
+
+For owner-assigned implementation tasks in this checkout, an agent may create a dedicated branch,
 validate the change, run `git commit -s` with the owner's configured Git identity, push that
 branch to origin, open a pull request and monitor its checks. The owner authorizes the DCO
 sign-off only for contributions they are entitled to submit under [CONTRIBUTING.md](CONTRIBUTING.md).
 Respect narrower instructions in the task. Analysis, review and local-only requests do not
 authorize publication. Never set or override identity, sign for other contributors, or certify
 work of uncertain provenance. Stop and ask the owner if attribution or authority is unclear.
+Never credit yourself in a branch, commit, pull request or comment.
 
 1. Use [contribute.sh](scripts/README.md#autonomous-contributions) from the repository root.
-   Start one assigned RFC or focused task per clean worktree with `./scripts/contribute.sh start IMP-02`
-   (substitute the assigned ID or slug). Resume an existing task on its own branch. Do not
-   implement unrelated proposals or transfer someone else's changes into the task.
+   Start one assigned RFC or focused task per clean worktree with
+   `./scripts/contribute.sh start feat/imp-02-postgres-evidence` (use a `type/slug` name for the
+   assigned task). Resume an existing task on its own branch. Do not implement unrelated proposals
+   or transfer someone else's changes into the task.
 2. Inspect the diff, confirm scope, check for private data and run the required checks below.
    Use `submit` with an English Conventional Commit subject, the appropriate validation suite
    and every intended file named after `--`. The helper signs off and pushes only to the
    same named task branch. Use `push` to retry a transport failure without another commit.
 3. Use `pr` with a completed repository template and `monitor` to follow CI. Record actual
    evidence for the current SHA. Fix in-scope failures with additional signed-off commits
-   on the same branch. Report a blocked or pending check accurately.
+   on the same branch. Report a blocked or pending check accurately. If only an assistant account
+   can publish, leave the body as a local draft for the owner.
 4. Leave merge, auto-merge, branch deletion, tags, releases and publication of packages to
    the owner. Never push to main, force-push, rewrite shared history or disable hooks or gates.
    A request to prepare a PR does not authorize changing repository settings or credentials.

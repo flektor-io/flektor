@@ -39,12 +39,12 @@ directly from the workspace.
 
 Use Bash, Git and Python 3 in the same environment, with a configured Git identity and an
 authenticated origin. GitHub CLI is needed only for PRs and monitoring. Use the repository root
-and a separate clean worktree per task. Review [the sign-off policy](../CONTRIBUTING.md) first.
+and a separate clean worktree per task. Review [the branch, sign-off and authorship rules](../CONTRIBUTING.md) first.
 The owner delegates sign-off for authorized work in [AGENTS.md](../AGENTS.md#autonomous-contributions).
 `-s` records a DCO declaration. Cryptographic signing follows your normal Git configuration.
 
 ```sh
-./scripts/contribute.sh start IMP-02
+./scripts/contribute.sh start fix/imp-02-postgres-evidence
 ./scripts/contribute.sh status
 # Implement the assigned change, inspect the diff and run focused tests.
 ./scripts/contribute.sh validate affected flektor-host
@@ -54,9 +54,14 @@ The owner delegates sign-off for authorized work in [AGENTS.md](../AGENTS.md#aut
 ./scripts/contribute.sh monitor
 ```
 
-- `start` fetches origin and creates a new local `codex/<lowercase-task>` from origin/main
-  without tracking main. For example, IMP-02 becomes `codex/imp-02`. Resume in the same checkout
-  with `git switch codex/imp-02`. Local branch metadata records the starting revision.
+- `start` fetches origin and creates a new local `type/slug` branch from origin/main without
+  tracking main. A bare task ID is refused with a suggested name. Resume in the same checkout with
+  `git switch <branch>`. Local branch metadata records the starting revision. Use a clean worktree
+  for each concurrent task.
+- To resume unpublished work of an older branch name, such as `codex/imp-02`, rename it with
+  `git branch -m codex/imp-02 fix/imp-02-postgres-evidence`. Git moves the recorded base with it.
+  For a published branch, the owner decides whether to finish its pull request or replace it. Never
+  force-push or rewrite merged history.
 - `validate [suite ...]` delegates to check.sh without publishing. `submit "subject" [suite ...] -- file ...`
   repeats the selected suite before committing. Both default to the complete stable suite.
   Submission accepts stable, all, affected, docs and scripts. Selection does not remove any
@@ -67,8 +72,14 @@ The owner delegates sign-off for authorized work in [AGENTS.md](../AGENTS.md#aut
   DCO and commit-message rules before pushing. Review all branch commits. Use
   `./scripts/contribute.sh push` after a network failure to retry the validated tip.
   If origin has diverged, stop and review both histories. Never force a retry.
+- `submit` refuses identity overrides and assistant identities before it commits. A commit that a
+  hook credits to an assistant is undone and its files are kept. `push` checks the author,
+  committer and message of every branch commit.
 - `pr` uses the [PR template](../.github/PULL_REQUEST_TEMPLATE.md) you completed and targets main.
-  `monitor` watches the current PR checks. A successful run leaves the merge to the owner.
+  It checks the title and body for assistant credits and requires the active `gh` account to be a
+  person. Set `git config flektor.githubAccount <login>` to require one account. These checks match
+  known patterns in [contribution_policy.py](internal/contribution_policy.py); review still owns
+  consent and origin. `monitor` watches the current PR checks. A successful run leaves the merge to the owner.
 
 ### Measure the development loop
 
