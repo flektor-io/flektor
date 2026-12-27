@@ -1577,6 +1577,7 @@ impl KafkaMessagingProvider {
             )?,
             PayloadRef::Artifact { size_bytes, .. } => usize::try_from(*size_bytes)
                 .map_err(|_| KafkaMessagingError::payload_too_large())?,
+            _ => return Err(KafkaMessagingError::invalid_request()),
         };
         if byte_hint > payload_limit {
             return Err(KafkaMessagingError::payload_too_large());
@@ -1654,6 +1655,7 @@ impl KafkaMessagingProvider {
                 )?,
                 PayloadRef::Artifact { size_bytes, .. } => usize::try_from(*size_bytes)
                     .map_err(|_| KafkaMessagingError::payload_too_large())?,
+                _ => return Err(KafkaMessagingError::invalid_request()),
             };
             if byte_hint > payload_limit {
                 return Err(KafkaMessagingError::payload_too_large());
@@ -1834,6 +1836,7 @@ impl KafkaMessagingProvider {
                 }
                 Ok(bytes)
             }
+            _ => Err(KafkaMessagingError::invalid_request()),
         }
     }
 }

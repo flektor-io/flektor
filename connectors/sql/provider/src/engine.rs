@@ -1268,6 +1268,7 @@ where
                 }
                 Ok(bytes)
             }
+            _ => Err(DataErrorClass::Unsupported.into_operator_error()),
         }
     }
     async fn open_session<'c>(

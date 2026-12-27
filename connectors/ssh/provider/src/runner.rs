@@ -114,6 +114,11 @@ impl SshRunner {
                 reservation.release().await?;
                 return Err(Self::policy_denied());
             }
+            // An outcome that this connector does not know cannot prove that nothing ran.
+            _ => {
+                reservation.retain_on_uncertain().await?;
+                return Err(Self::outcome_uncertain());
+            }
         };
         let claim = claim.ok_or_else(Self::journal_unavailable)?;
         let scoped_secrets = invocation.organization_scoped_secrets()?;

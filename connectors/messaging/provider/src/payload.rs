@@ -69,6 +69,7 @@ pub(super) async fn read_payload(
             }
             Ok(bytes)
         }
+        _ => Err(PayloadError::Invalid),
     }
 }
 

@@ -458,6 +458,7 @@ impl JsonSchemaDataPlaneQualityPort {
             SchemaValidationError::InstanceTooLarge | SchemaValidationError::StepBudgetExceeded => {
                 Self::limit("QUALITY schema validation exceeded its resource limit")
             }
+            _ => Self::unsupported("QUALITY schema validation failed for an unknown reason"),
         }
     }
 

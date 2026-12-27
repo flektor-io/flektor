@@ -407,6 +407,12 @@ impl KubernetesRunner {
                 reservation.release().await?;
                 return Err(Self::policy_denied());
             }
+            // An outcome that this connector does not know cannot prove that nothing ran.
+            _ => {
+                let result = Err(ExternalError::outcome_uncertain(&identity).operator_error());
+                KubernetesProvider::finalize_reservation(reservation, &result).await?;
+                return result;
+            }
         };
         if let Err(error) =
             Self::preflight(invocation, &access.client, &config.namespace, deadline).await
