@@ -260,6 +260,7 @@ class SourceShareSelectionTests(unittest.TestCase):
                 "changed_packages",
                 "docs",
                 "docs_only",
+                "policy",
                 "typescript",
                 "reason",
                 "source_shares",
@@ -457,7 +458,50 @@ class AffectedSelectionTests(unittest.TestCase):
             "\n  msrv:", maxsplit=1
         )[0]
         self.assertIn("needs: changes", plugin_gate)
-        self.assertIn("if: needs.changes.outputs.full_suite == 'true'", plugin_gate)
+        self.assertIn(
+            "if: needs.changes.outputs.ready == 'true' && needs.changes.outputs.full_suite == 'true'",
+            plugin_gate,
+        )
+
+    def test_policy_and_tooling_changes_do_not_select_the_cargo_workspace(self) -> None:
+        for path in (
+            ".github/CODEOWNERS",
+            ".github/workflows/platforms-pr.yml",
+            "scripts/internal/check_dco.py",
+            "scripts/tests/test_contribute.py",
+        ):
+            with self.subTest(path=path):
+                selection = AffectedSelection.from_paths((path,), self.graph)
+
+                self.assertFalse(selection.full_suite)
+                self.assertEqual(selection.packages, ())
+                self.assertTrue(selection.policy_changed)
+
+    def test_files_that_define_the_validation_keep_the_full_suite(self) -> None:
+        for path in (
+            ".github/actions/install-protoc/action.yml",
+            ".github/workflows/rust-quality.yml",
+            ".github/workflows/sdk-quality.yml",
+            "scripts/check.sh",
+            "scripts/config/coverage-core-targets.json",
+            "scripts/internal/check_msrv.sh",
+            "scripts/internal/ci_affected.py",
+            "scripts/toolchain/install_uv.sh",
+        ):
+            with self.subTest(path=path):
+                selection = AffectedSelection.from_paths((path,), self.graph)
+
+                self.assertTrue(selection.full_suite)
+                self.assertTrue(selection.policy_changed or not path.startswith(("scripts/", ".github/")))
+
+    def test_a_policy_change_keeps_the_packages_changed_with_it(self) -> None:
+        selection = AffectedSelection.from_paths(
+            ("scripts/internal/check_dco.py", "connectors/decision-table/src/lib.rs"), self.graph
+        )
+
+        self.assertFalse(selection.full_suite)
+        self.assertTrue(selection.packages)
+        self.assertTrue(selection.policy_changed)
 
     def test_unmapped_path_fails_open_to_the_full_suite(self) -> None:
         # Arrange
