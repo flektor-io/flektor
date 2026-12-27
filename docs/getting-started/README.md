@@ -12,3 +12,6 @@ projects are under [`examples/quickstart/`](../../examples/quickstart/).
 
 Both guides use the same [`workflow.yaml`](../../examples/quickstart/workflow.yaml) and expected
 result.
+
+To change the size limits of the local Host, read
+[requested and effective resource limits](resource-limits.md).
