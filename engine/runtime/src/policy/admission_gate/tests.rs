@@ -17,7 +17,7 @@ use crate::domain::runtime::{
     AdminCommandId, AdminCommandIdentity, AdminScope, AdmissionPause, AdmissionSelector,
     AdmissionSnapshot, AdmissionState, RequestFingerprint,
 };
-use crate::policy::admission_gate::{AdmissionGate, MAX_ADMISSION_SELECTORS};
+use crate::policy::admission_gate::{AdmissionGate, BacklogSample, MAX_ADMISSION_SELECTORS};
 
 fn instant() -> chrono::DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 10, 17, 12, 0, 0)
@@ -33,6 +33,14 @@ fn workflow(workflow_id: &str) -> AdmissionSelector {
     AdmissionSelector::Workflow {
         scope: scope(),
         workflow_id: workflow_id.into(),
+    }
+}
+
+fn job_sample(oldest_age_ms: Option<u64>) -> BacklogSample {
+    BacklogSample {
+        outbox: "job",
+        oldest_age_ms,
+        ..BacklogSample::default()
     }
 }
 
@@ -77,18 +85,58 @@ async fn a_host_pause_rejects_every_new_start_with_a_retryable_error() {
 }
 
 #[tokio::test]
+async fn unmeasured_work_keeps_a_pause_with_its_last_measurement_and_never_starts_one() {
+    // Arrange
+    let gate = AdmissionGate::default();
+    let unmeasured = BacklogSample {
+        unmeasured_outbox: true,
+        ..job_sample(None)
+    };
+    gate.observe_outbox_backlog(unmeasured, 300_000, 1_800_000)
+        .expect("observe unmeasured work");
+    let never_paused = gate.admit(&scope(), "checkout", instant()).await.is_ok();
+    gate.observe_outbox_backlog(job_sample(Some(1_800_000)), 300_000, 1_800_000)
+        .expect("observe critical backlog");
+
+    // Act
+    let young_beside_unmeasured = BacklogSample {
+        outbox: "blob_upload",
+        oldest_age_ms: Some(10_000),
+        ..unmeasured
+    };
+    gate.observe_outbox_backlog(young_beside_unmeasured, 300_000, 1_800_000)
+        .expect("observe a young item beside unmeasured work");
+    let held = gate.admit(&scope(), "checkout", instant()).await;
+    gate.observe_outbox_backlog(job_sample(None), 300_000, 1_800_000)
+        .expect("observe a drained backlog");
+    let released = gate.admit(&scope(), "checkout", instant()).await;
+
+    // Assert
+    assert!(never_paused);
+    assert!(matches!(
+        held,
+        Err(CoreError::HostBacklogPressure {
+            outbox: "job",
+            oldest_pending_age_ms: 1_800_000,
+            ..
+        })
+    ));
+    assert!(released.is_ok());
+}
+
+#[tokio::test]
 async fn backlog_pressure_pauses_new_starts_and_recovers_below_the_warning_age() {
     // Arrange
     let gate = AdmissionGate::default();
-    gate.observe_outbox_backlog("job", Some(1_800_000), 300_000, 1_800_000)
+    gate.observe_outbox_backlog(job_sample(Some(1_800_000)), 300_000, 1_800_000)
         .expect("observe critical backlog");
 
     // Act
     let rejected = gate.admit(&scope(), "checkout", instant()).await;
-    gate.observe_outbox_backlog("job", Some(900_000), 300_000, 1_800_000)
+    gate.observe_outbox_backlog(job_sample(Some(900_000)), 300_000, 1_800_000)
         .expect("observe draining backlog");
     let still_rejected = gate.admit(&scope(), "checkout", instant()).await;
-    gate.observe_outbox_backlog("job", Some(299_000), 300_000, 1_800_000)
+    gate.observe_outbox_backlog(job_sample(Some(299_000)), 300_000, 1_800_000)
         .expect("observe recovered backlog");
     let admitted = gate.admit(&scope(), "checkout", instant()).await;
 

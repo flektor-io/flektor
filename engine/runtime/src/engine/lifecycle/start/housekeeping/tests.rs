@@ -406,23 +406,74 @@ async fn admission_remembers_a_pause_that_readiness_reports_as_a_warning() {
     .await;
 }
 
-/// Current policy, recorded so that a change to it is deliberate.
 #[tokio::test]
-async fn an_observation_without_a_known_age_releases_a_pause() {
-    let harness = Harness::new(1_000, 2_000);
-    harness.observation.set(Observed {
-        outboxes: vec![outbox(DurableOutboxKind::Job, 1, Some(600))],
-        ..Observed::default()
-    });
-    harness.observe().await.expect("pause the gate");
-    harness.observation.set(Observed {
-        outboxes: vec![outbox(DurableOutboxKind::Job, 1, None)],
-        ..Observed::default()
-    });
+async fn pending_work_without_a_known_age_keeps_a_pause_until_it_drains() {
+    use DurableOutboxKind::{BlobUpload, Job};
 
-    harness.observe().await.expect("observe an unknown age");
+    let unmeasured = [
+        ("outbox without an age", vec![outbox(Job, 1, None)]),
+        (
+            "young item beside an outbox without an age",
+            vec![outbox(Job, 1, None), outbox(BlobUpload, 1, Some(0))],
+        ),
+    ];
 
-    assert_eq!(harness.admission().await, None);
+    for (case, outboxes) in unmeasured {
+        let harness = Harness::new(1_000, 2_000);
+        harness.observation.set(Observed {
+            outboxes: vec![outbox(Job, 1, Some(600))],
+            ..Observed::default()
+        });
+        harness.observe().await.expect("pause the gate");
+        harness.observation.set(Observed {
+            outboxes,
+            ..Observed::default()
+        });
+
+        harness.observe().await.expect(case);
+        let held = harness.admission().await;
+        harness.observation.set(Observed::default());
+        harness.observe().await.expect("observe a drained backlog");
+
+        assert_eq!(held, Some(("job", 600_000)), "{case}");
+        assert_eq!(harness.admission().await, None, "{case}");
+    }
+}
+
+#[tokio::test]
+async fn a_delayed_job_without_an_age_keeps_only_a_pause_that_a_delayed_job_started() {
+    let causes = [
+        (
+            "paused by a delayed job",
+            Observed {
+                states: vec![delayed(1, Some(600))],
+                ..Observed::default()
+            },
+            Some(("job", 600_000)),
+        ),
+        (
+            "paused by an outbox that drained",
+            Observed {
+                outboxes: vec![outbox(DurableOutboxKind::Job, 1, Some(600))],
+                ..Observed::default()
+            },
+            None,
+        ),
+    ];
+
+    for (case, cause, expected) in causes {
+        let harness = Harness::new(1_000, 2_000);
+        harness.observation.set(cause);
+        harness.observe().await.expect("pause the gate");
+        harness.observation.set(Observed {
+            states: vec![delayed(1, None)],
+            ..Observed::default()
+        });
+
+        harness.observe().await.expect(case);
+
+        assert_eq!(harness.admission().await, expected, "{case}");
+    }
 }
 
 #[cfg(feature = "metrics")]

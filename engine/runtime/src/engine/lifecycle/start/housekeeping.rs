@@ -4,6 +4,7 @@ use crate::contracts::ports::EventDeliveryStatus;
 use crate::contracts::ports::{QueueObservationPort, QueueState};
 use crate::contracts::telemetry::{GuardedSink, SinkKind};
 use crate::engine::{BTreeSet, CoreError, Duration, Engine, NodeContext};
+use crate::policy::admission_gate::BacklogSample;
 use crate::telemetry::Metrics;
 
 impl Engine {
@@ -66,6 +67,19 @@ impl Engine {
         }
         let durable_outboxes = observation.observe_durable_outboxes(context).await?;
         let (kind, oldest_age_ms) = snapshot.oldest_backlog_age_ms(&durable_outboxes);
+        let pending = || durable_outboxes.iter().filter(|outbox| outbox.pending > 0);
+        let sample = BacklogSample {
+            outbox: kind.as_str(),
+            oldest_age_ms,
+            from_delayed_job: oldest_age_ms.is_some()
+                && pending().all(|outbox| outbox.oldest_age_seconds.is_none()),
+            unmeasured_outbox: pending().any(|outbox| outbox.oldest_age_seconds.is_none()),
+            unmeasured_delayed_job: oldest_age_ms.is_none()
+                && snapshot
+                    .states
+                    .iter()
+                    .any(|state| state.state == QueueState::Delayed && state.depth > 0),
+        };
         for outbox in durable_outboxes {
             Metrics::durable_outbox_observed(
                 outbox.kind.as_str(),
@@ -74,8 +88,7 @@ impl Engine {
             );
         }
         self.admission_gate().observe_outbox_backlog(
-            kind.as_str(),
-            oldest_age_ms,
+            sample,
             self.ports.limits.backlog_warn_after_ms,
             self.ports.limits.backlog_pause_admission_after_ms,
         )?;
