@@ -5,6 +5,7 @@ import re
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 
@@ -113,9 +114,21 @@ class CheckSuiteTests(unittest.TestCase):
         commands = self.affected_cargo_commands("flektor-host")
 
         tests = [command for command in commands if command.startswith("test ")]
-        self.assertEqual(len(tests), 2)
+        self.assertEqual(len(tests), 1)
+        self.assertIn("--all-features", tests[0])
         for command in tests:
             self.assertTrue(command.endswith("-- --test-threads=1"), command)
+
+    def test_affected_suite_parts_split_compilation_checks_from_tests(self) -> None:
+        with patch.dict(os.environ, {"FLEKTOR_STABLE_PART": "static"}):
+            static = self.affected_cargo_commands("flektor-host")
+        with patch.dict(os.environ, {"FLEKTOR_STABLE_PART": "tests"}):
+            tests = self.affected_cargo_commands("flektor-host")
+
+        self.assertFalse([command for command in static if command.startswith("test ")])
+        self.assertTrue([command for command in static if command.startswith("clippy ")])
+        self.assertFalse([command for command in tests if command.startswith(("check ", "clippy "))])
+        self.assertTrue([command for command in tests if command.startswith("test ")])
 
     def test_worker_suite_runs_rust_and_typescript_protocol_tests(self) -> None:
         source = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")

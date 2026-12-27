@@ -17,13 +17,13 @@ on:
       - "docs/**"
       - "README.md"
       - "SECURITY.md"
-      - "scripts/check.sh"
-      - "scripts/config/**"
-      - "scripts/internal/ci_affected.py"
-      - "scripts/internal/compatibility_baseline.py"
-      - "scripts/tests/test_compatibility_baseline.py"
+      - ".github/**"
+      - "scripts/**"
       - "rust-toolchain.toml"
   workflow_dispatch:
+  # Full evidence on main, including the lanes that a pull request leaves out.
+  schedule:
+    - cron: "17 6 * * *"
 
 permissions:
   contents: read
@@ -42,6 +42,8 @@ jobs:
       cargo_packages: ${{ steps.selection.outputs.cargo_packages }}
       docs: ${{ steps.selection.outputs.docs }}
       docs_only: ${{ steps.selection.outputs.docs_only }}
+      policy: ${{ steps.selection.outputs.policy }}
+      ready: ${{ steps.selection.outputs.ready }}
       published_sdk: ${{ steps.selection.outputs.published_sdk }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,6 +56,7 @@ jobs:
           HEAD: ${{ github.sha }}
           EVENT_NAME: ${{ github.event_name }}
           FULL_SUITE_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-suite') }}
+          DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           set -euo pipefail
           if [[ -z "$BASE" ]]; then
@@ -69,20 +72,65 @@ jobs:
             echo "cargo_packages=$(jq -c '.packages' <<< "$result")"
             echo "docs=$(jq -r '.docs' <<< "$result")"
             echo "docs_only=$(jq -r '.docs_only' <<< "$result")"
+            echo "policy=$(jq -r '.policy' <<< "$result")"
+            # A draft runs the fast lanes. GitHub does not let anyone merge a draft.
+            if [[ "$DRAFT" == "true" && "$FULL_SUITE_LABEL" != "true" ]]; then
+              echo "ready=false"
+            else
+              echo "ready=true"
+            fi
             echo "published_sdk=$(jq -r 'if .full_suite then true else (.packages | index("flektor-sdk") != null) end' <<< "$result")"
           } >> "$GITHUB_OUTPUT"
           echo "Full suite: $(jq -r '.full_suite' <<< "$result")" >> "$GITHUB_STEP_SUMMARY"
           echo "Affected Cargo packages: $(jq -r '.packages | join(", ")' <<< "$result")" >> "$GITHUB_STEP_SUMMARY"
 
+  repository-policy:
+    name: Repository policy
+    needs: changes
+    if: needs.changes.outputs.policy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
+      - name: Install PyYAML for the Python script tests
+        run: python3 -m pip install 'PyYAML==6.0.4'
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+      - name: Fetch Cargo dependencies
+        run: cargo fetch --locked
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - name: Generate TypeScript contract bindings for the session inventory
+        working-directory: sdk/typescript
+        run: |
+          bun install --frozen-lockfile
+          bun run generate
+      - name: Run repository guards
+        run: ./scripts/check.sh guards
+      - name: Run repository script tests
+        env:
+          FLEKTOR_SKIP_BUILD_TESTS: "1"
+          FLEKTOR_SKIP_RELEASE_CHECKS: "1"
+        run: ./scripts/check.sh scripts
+
   sandbox-enforcement:
     name: Linux sandbox enforcement
     needs: changes
     if: >
-      github.event_name == 'workflow_dispatch' ||
+      needs.changes.outputs.ready == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
       needs.changes.outputs.full_suite == 'true' ||
       contains(needs.changes.outputs.cargo_packages, 'flektor-plugin-sdk') ||
       contains(needs.changes.outputs.cargo_packages, 'flektor-sdk') ||
-      contains(needs.changes.outputs.cargo_packages, 'flektor-host')
+      contains(needs.changes.outputs.cargo_packages, 'flektor-host'))
     # A pull request can come from a fork, so only a manual run may use another runner.
     runs-on: ${{ github.event_name == 'workflow_dispatch' && vars.FLEKTOR_SECURITY_RUNNER_LABEL || 'ubuntu-24.04' }}
     timeout-minutes: 45
@@ -161,7 +209,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(needs.changes.outputs.full_suite == 'true' && '["static","tests","package"]' || '["static"]') }}
+        part: ${{ fromJSON(needs.changes.outputs.full_suite == 'true' && '["static","tests","package"]' || '["static","tests"]') }}
     env:
       # Debug information fills the runner disk, and the linker then stops with a bus error.
       CARGO_INCREMENTAL: "0"
@@ -200,7 +248,7 @@ jobs:
       # changes. Keep these tools aligned with the `api` job.
       - name: Install pinned nightly toolchain for rustdoc JSON
         if: >
-          needs.changes.outputs.full_suite != 'true' &&
+          needs.changes.outputs.full_suite != 'true' && matrix.part == 'static' &&
           (contains(needs.changes.outputs.cargo_packages, '"flektor-connector-') ||
           contains(needs.changes.outputs.cargo_packages, '"flektor-plugin-sdk"'))
         run: |
@@ -209,7 +257,7 @@ jobs:
           rustc +nightly --version
       - name: Install cargo-public-api
         if: >
-          needs.changes.outputs.full_suite != 'true' &&
+          needs.changes.outputs.full_suite != 'true' && matrix.part == 'static' &&
           (contains(needs.changes.outputs.cargo_packages, '"flektor-connector-') ||
           contains(needs.changes.outputs.cargo_packages, '"flektor-plugin-sdk"'))
         uses: ./.github/actions/cargo-tool
@@ -249,7 +297,7 @@ jobs:
           args+=("${packages[@]}")
           ./scripts/check.sh "${args[@]}"
       - name: Run hostile Wasm isolation suite
-        if: needs.changes.outputs.full_suite == 'true' && matrix.part == 'static'
+        if: needs.changes.outputs.full_suite == 'true' && needs.changes.outputs.ready == 'true' && matrix.part == 'static'
         run: sh scripts/tests/test_wasm_guest_fixture.sh
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: needs.changes.outputs.full_suite == 'true' && matrix.part == 'static'
@@ -262,7 +310,7 @@ jobs:
           bun install --frozen-lockfile
           bun run generate
       - name: Check SDK feature matrix
-        if: needs.changes.outputs.full_suite == 'true' && matrix.part == 'static'
+        if: needs.changes.outputs.full_suite == 'true' && needs.changes.outputs.ready == 'true' && matrix.part == 'static'
         run: ./scripts/check.sh sdk-features --skip-no-default
       - name: Show memory monitor log
         if: always()
@@ -272,8 +320,9 @@ jobs:
     name: Loopback FFI under Miri
     needs: changes
     if: >
-      needs.changes.outputs.full_suite == 'true' ||
-      contains(needs.changes.outputs.cargo_packages, 'flektor-app-loopback')
+      needs.changes.outputs.ready == 'true' &&
+      (needs.changes.outputs.full_suite == 'true' ||
+      contains(needs.changes.outputs.cargo_packages, 'flektor-app-loopback'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -312,7 +361,7 @@ jobs:
   plugin-isolation-gate:
     name: Plugin isolation gate
     needs: changes
-    if: needs.changes.outputs.full_suite == 'true'
+    if: needs.changes.outputs.ready == 'true' && needs.changes.outputs.full_suite == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -378,7 +427,7 @@ jobs:
   msrv:
     name: MSRV (Rust 1.95.0)
     needs: changes
-    if: needs.changes.outputs.full_suite == 'true'
+    if: needs.changes.outputs.ready == 'true' && needs.changes.outputs.full_suite == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -397,6 +446,7 @@ jobs:
           CARGO_INCREMENTAL: "0"
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"
+          FLEKTOR_MSRV_SCOPE: ${{ github.event_name == 'pull_request' && 'check' || 'all' }}
         run: ./scripts/check.sh msrv
       - name: Show memory monitor log
         if: always()
@@ -405,7 +455,7 @@ jobs:
   api:
     name: Public API snapshots
     needs: changes
-    if: needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.published_sdk == 'true'
+    if: needs.changes.outputs.ready == 'true' && (needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.published_sdk == 'true')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -434,7 +484,7 @@ jobs:
   semver:
     name: SemVer compatibility
     needs: changes
-    if: needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.published_sdk == 'true'
+    if: needs.changes.outputs.ready == 'true' && (needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.published_sdk == 'true')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -459,7 +509,7 @@ jobs:
   published-sdk-manifests:
     name: Published SDK manifests and clean consumers
     needs: changes
-    if: needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.published_sdk == 'true'
+    if: needs.changes.outputs.ready == 'true' && (needs.changes.outputs.full_suite == 'true' || needs.changes.outputs.published_sdk == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -478,8 +528,9 @@ jobs:
     name: Required PostgreSQL service evidence
     needs: changes
     if: >
-      needs.changes.outputs.full_suite == 'true' ||
-      contains(needs.changes.outputs.cargo_packages, 'flektor-host')
+      needs.changes.outputs.ready == 'true' &&
+      (needs.changes.outputs.full_suite == 'true' ||
+      contains(needs.changes.outputs.cargo_packages, 'flektor-host'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -505,7 +556,7 @@ jobs:
   coverage:
     name: Core blocking and workspace informational coverage
     needs: changes
-    if: needs.changes.outputs.full_suite == 'true'
+    if: needs.changes.outputs.ready == 'true' && needs.changes.outputs.full_suite == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -532,6 +583,7 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"
           FLEKTOR_TEST_SERVICES: "1"
+          FLEKTOR_COVERAGE_SCOPE: ${{ github.event_name == 'pull_request' && 'core' || 'workspace' }}
         run: ./scripts/check.sh coverage
       - name: Enforce core ring coverage
         if: always()
