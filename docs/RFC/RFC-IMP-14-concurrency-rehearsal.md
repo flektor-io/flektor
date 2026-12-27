@@ -1,6 +1,6 @@
 # RFC IMP-14 · Rehearse contention and backpressure before the throughput baseline
 
-**Measured · P2 · M · Performance and deployment · No product change**
+**Measured · P2 · M · Performance and deployment · Figures corrected, HTTP pacing fixed**
 
 [Improvement roadmap](README.md) · Baseline `e70a1ece1` · [PERF-A02](../analysis/performance-and-scalability.md)
 
@@ -33,6 +33,38 @@ Measurement only. Remove probes before the official run. Keep local perf-gates a
 Measured on 2026-12-27 at `34b0720`. These are exploratory figures from one shared virtual machine,
 not service guarantees. The probes and the harness changes were discarded. No product code,
 default or performance gate changed.
+
+### Correction
+
+The figures below were measured with the `alloc-count` benchmark feature. Its counting allocator
+updates shared atomics on every allocation and about doubles the CPU time of this graph. The
+rejections at 6 and 10 executions/s, the CPU limit and the capacity figures come from that
+instrumentation, not from the Host. Do not use them as capacity, and keep `alloc-count` out of the
+PERF-28 timing runs. The sections after this one are kept as the record of what was measured.
+
+The volatile cells were repeated at `415c76e` on the same kind of machine, with 10 s of warmup and
+60 s of admission. "Succeeded" counts measured executions, and a range covers three runs.
+
+| Build and load | Succeeded |
+| --- | --- |
+| Without `alloc-count`, 5, 6 and 10/s | All |
+| With `alloc-count`, 5 and 6/s | All |
+| With `alloc-count`, 10/s | 21 of 522 |
+
+The HTTP pacing still had a defect above that load. The limiter measured each 10 ms from the moment
+the previous caller woke, so timer lateness accumulated: the real interval was about 11.2 ms, about
+89 starts/s. Above that rate the queue exceeded the 1 s admission wait and most executions failed.
+The limiter now measures from the previous start slot. The default interval did not change.
+
+| Executions/s (6 HTTP calls each) | Before | After | Without pacing |
+| --- | --- | --- | --- |
+| 10 | 600 of 600 | 600 of 600 | 600 of 600 |
+| 14 | 535 to 640 of 840 | 840 of 840 | 840 of 840 |
+| 16 | 150 to 195 of 960 | 960 of 960 | 960 of 960 |
+| 20 | 170 of 1,200 | 516 of 1,199 | 1,200 of 1,200 |
+
+20/s asks for 120 starts/s, above the configured 100, so rejections there are expected. PostgreSQL
+mode, the slow consumer and the cancellation cells were not repeated.
 
 ### Findings
 
