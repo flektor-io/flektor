@@ -105,6 +105,7 @@
       "features": ["messaging-kafka", "messaging-amqp", "messaging-sqs"],
       "testTarget": "kafka_conformance",
       "testFile": "connectors/messaging/provider/tests/kafka_conformance.rs",
+      "additionalTestTargets": ["promotion"],
       "setup": "testcontainers"
     },
     {
