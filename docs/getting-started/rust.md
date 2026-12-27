@@ -1,8 +1,12 @@
 # Get started with Rust
 
-**Availability.** Nothing is published yet. The 0.1.0 release includes the Cargo packages. The
-`flektor-sdk` dependency below resolves from the registry only after publication. Until then,
-[run it with local candidate artifacts](#run-it-with-local-candidate-artifacts).
+Use this guide to set up a standalone Rust project when `flektor-sdk` is listed as published in
+[release availability](../reference/release-availability.md). To run a workflow from a checkout
+and explore approval, retries, and compensation, use the
+[order fulfillment scenarios](../../examples/order-fulfillment/README.md#run-the-scenarios-from-a-checkout).
+
+Nothing is published yet. Until then,
+[run this guide with local candidate artifacts](#run-it-with-local-candidate-artifacts).
 
 ## Requirements and installation
 

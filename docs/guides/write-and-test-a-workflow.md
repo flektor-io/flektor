@@ -1,13 +1,13 @@
 # Write and test a workflow
 
-Start with the language quickstart to create a project, register a workflow, run it, inspect its
-result, and close the session. The quickstarts share one versioned workflow document and run from
-external consumer projects. Their testing examples use the engine-backed SDK `TestSession`.
+Use the [order fulfillment walkthrough](../../examples/order-fulfillment/README.md) as a reference
+for the graph, application handlers, and tests. For the mechanics of registering a workflow and
+closing a session in an external consumer project, see the [SDK setup guides](../getting-started/README.md).
 
 ## Steps
 
-1. Choose the [quickstart for your SDK](../getting-started/README.md) and copy its project into your
-   application.
+1. Choose the [Rust](../getting-started/rust.md) or [TypeScript](../getting-started/typescript.md)
+   project setup for your application.
 2. Define the workflow graph, entry node, and control-flow edges. Review the
    [workflow reference](../features/07-workflow-definition-and-composition.md) for schema,
    validation, and execution limits.
