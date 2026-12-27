@@ -249,6 +249,12 @@ protocol field, error code, or revision rule changes. An adapter that overrides 
 conformance suite checks that agreement. A peer-visible form (a port-bridge capability and a wire
 response) would be a new contract and needs this review.
 
+`QueueObservationSnapshot::oldest_backlog_age_ms` is a doc-hidden method in `flektor-contracts` that
+Host readiness and runtime admission call to select one backlog from collected observations. It adds
+no type, serialized field, metric, or error code and leaves the public API snapshots unchanged.
+Readiness diagnostics, admission state, and failure handling stay with each caller
+([REF-04](../RFC/RFC-REF-04-backlog-assessment.md)).
+
 ## Shared start values in node snapshots
 
 Before the first publication, `ExecutionSnapshot::event` and `ExecutionSnapshot::context` changed
