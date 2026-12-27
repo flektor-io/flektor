@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,11 @@ SESSION_SOURCES = (
     "sdk/metadata/inventory/session-inventory.json",
     "sdk/metadata/conformance/session-scenarios.json",
 )
+# The TypeScript build writes these modules from the proto sources its generator declares.
+PROTO_GENERATOR = "sdk/typescript/scripts/generate-contracts.ts"
+GENERATED_PROTO_MARKER = "/.generated/proto/"
+GENERATED_PROTO_SUFFIX = "_pb.ts"
+PROTO_SOURCE_ENTRY = re.compile(r"'([^']+\.proto)':\s*'([^']+\.proto)'")
 
 
 class SessionInventory:
@@ -197,6 +203,16 @@ class SessionInventory:
             if not (self.repository_root / source).is_file():
                 errors.append(f"generated manifest lists a missing session source: {source}")
 
+    def has_surface_source(self, location: str) -> bool:
+        """Accept a generated module, absent from a clean checkout, when its proto exists."""
+        _, marker, module = location.partition(GENERATED_PROTO_MARKER)
+        if not marker or not module.endswith(GENERATED_PROTO_SUFFIX):
+            return (self.repository_root / location).is_file()
+        generator = (self.repository_root / PROTO_GENERATOR).read_text(encoding="utf-8")
+        sources = dict(PROTO_SOURCE_ENTRY.findall(generator))
+        source = sources.get(module.removesuffix(GENERATED_PROTO_SUFFIX) + ".proto")
+        return source is not None and (self.repository_root / source).is_file()
+
     def validate_current_surface(self, inventory: dict[str, Any], errors: list[str]) -> None:
         surface = inventory.get("currentSurface")
         columns = [
@@ -263,7 +279,7 @@ class SessionInventory:
                 if owner:
                     errors.append(f"current surface type has a method owner: {key}")
                 types.add((language, symbol))
-            if not (self.repository_root / location).is_file():
+            if not self.has_surface_source(location):
                 errors.append(f"current surface source file is missing: {key}")
             if not target:
                 errors.append(f"current surface destination is missing: {key}")

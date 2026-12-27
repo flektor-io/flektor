@@ -343,3 +343,26 @@ test steps. It stopped at the SDK reexport comparison because the machine lacked
 - Selection changes, artifact reuse, cadence and merge queue have no evidence yet.
 
 Rollback: revert the commit. No required check, job name, runner or cache key changes.
+
+### Latency changes approved by the maintainer
+
+A second pass over 702 runs (24 to 27 December, 19,768 runner-minutes) found that a job waited 16
+minutes at the median and 84 at p90 with all 20 hosted slots busy. The maintainer approved these
+changes on 27 December, including the ones that move evidence after the merge:
+
+- Scripts and workflows no longer select the Cargo workspace unless they define the build or the
+  validation. A repository policy job runs the guards and script tests.
+- The affected suite runs tests once, in a job apart from the compilation checks.
+- Drafts run the fast lanes. Ready pull requests run the rest.
+- A pull request measures core ring coverage and only compiles at the MSRV. Alpine smokes run when
+  packaging changes. Nightly runs on `main` keep the workspace coverage, MSRV tests and Alpine.
+- CodeQL moves to an advanced setup: Rust on `main` and weekly. The default setup has to be
+  disabled when this is merged.
+- Quickstarts build release code with 16 codegen units and without LTO on pull requests. In a
+  four-CPU container that profile built the loopback library in 7 minutes instead of 19.5.
+- x86_64 SDK jobs install the checksummed `wasm-bindgen` binary.
+
+The native bridge keeps the release profile because the size budgets measure it. Splitting
+`flektor-host`, which alone took 10 of the 19.5 minutes, stays open. To roll back, revert the commit
+and enable the CodeQL default setup again.
+
