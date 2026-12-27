@@ -1,6 +1,6 @@
 # RFC OSS-08 · Provide a short first contribution path
 
-**Partially implemented · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Cancelled · P1 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -61,3 +61,30 @@ The full `docs` command takes about 130 s, because it compiles the Rust examples
   prepared, so there is no time for a first installation.
 - No pull request was opened, so the checks in GitHub were not observed.
 - Starter issues need an owner who answers them. [OSS-09](RFC-OSS-09-community.md) has that decision.
+
+### TypeScript rehearsal and pull request checks, 2026-12-27
+
+The clone was anonymous, in a new directory, with no token, on Linux x64 with four processors. Cargo packages
+were partly in the local cache, and `protoc` was not installed at the start.
+
+| Step | Result | Time |
+| --- | --- | --- |
+| Clone | Complete history | 4 s |
+| `bun install`, then `bun run test`, as the guide said | Failed without a message: `protoc` was missing | Under 2 s |
+| `bun run test` with `protoc` | Failed: the Wasm artifacts were not generated | 12 s |
+| Install the pinned Wasm tools | Passed; the Binaryen download needed a second attempt | About 2 min |
+| `generate:wasm` and `generate:wasm-kernel` | Passed | 187 s |
+| `bun run test` | 510 passed, after the first native bridge build | About 25 min |
+| `bun run check` | `check:tarball` failed: the offline Rust build lacked a package | 47 min |
+| `cargo fetch --locked`, then the five remaining checks | Passed | 11 min |
+
+The [contributor path](../development/contributor-path.md) now lists these prerequisites.
+
+The [contributor path](../development/contributor-path.md#prepare-a-typescript-change) now lists these
+prerequisites.
+
+### Cancellation, 2026-12-27
+
+The owner cancelled this RFC. No further work is planned under it. These items were not done and are not
+pending: a pull request from a fork, with its checks and the message for a missing sign-off, and starter issues
+with an owner who answers them. The delivered contributor path and pull request template stay in use.
