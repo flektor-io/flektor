@@ -1449,12 +1449,8 @@ impl FlektorRuntime {
 
     /// Creates a runtime using the Host settings in the supplied configuration.
     pub fn create(config: RuntimeConfig) -> Result<Self, CoreError> {
-        let runtime_config = RuntimeConfigManager::from_config_with_origins(
-            EngineRuntimeConfig::host_default(),
-            ConfigOrigin::Default,
-            &[("worker.concurrency", ConfigOrigin::DefaultDerived)],
-        )?;
         let host = HostBuilder::new().load(config.host).build()?;
+        let runtime_config = Self::default_runtime_manager(&host)?;
         Self::assemble(host, runtime_config, None, true)
     }
 
@@ -1482,13 +1478,23 @@ impl FlektorRuntime {
     }
 
     /// Creates a runtime around an already composed Host using default engine settings.
+    ///
+    /// Limits declared on the Host replace the default engine limits.
     pub fn from_host(host: Host) -> Result<Self, CoreError> {
-        let runtime_config = RuntimeConfigManager::from_config_with_origins(
-            EngineRuntimeConfig::host_default(),
+        let runtime_config = Self::default_runtime_manager(&host)?;
+        Self::from_host_with_runtime_manager(host, runtime_config)
+    }
+
+    fn default_runtime_manager(host: &Host) -> Result<Arc<RuntimeConfigManager>, CoreError> {
+        let mut config = EngineRuntimeConfig::host_default();
+        if let Some(limits) = host.declared_limits() {
+            config.limits.clone_from(limits);
+        }
+        RuntimeConfigManager::from_config_with_origins(
+            config,
             ConfigOrigin::Default,
             &[("worker.concurrency", ConfigOrigin::DefaultDerived)],
-        )?;
-        Self::from_host_with_runtime_manager(host, runtime_config)
+        )
     }
 
     /// Creates a runtime around a Host with explicit engine runtime settings.

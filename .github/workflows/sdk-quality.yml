@@ -135,12 +135,15 @@ jobs:
           ./scripts/toolchain/install_binaryen.sh "$RUNNER_TEMP/binaryen-133"
           echo "$RUNNER_TEMP/binaryen-133/bin" >> "$GITHUB_PATH"
       - name: Cache Cargo sources for the Alpine build
+        id: cargo-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
           key: alpine-sdk-smoke-rust-1.100.1-${{ matrix.target }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml') }}
+      - name: "Cargo cache restore: ${{ steps.cargo-cache.outputs.cache-hit == 'true' && 'exact' || steps.cargo-cache.outputs.cache-hit == 'false' && 'prefix' || 'miss' }}"
+        run: "true"
       - name: Build the musl bridge and smoke the installed SDK in Alpine
         env:
           TARGET: ${{ matrix.target }}
@@ -227,6 +230,7 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal
           rustup default 1.100.1
       - name: Cache Cargo dependencies and bridge build
+        id: cargo-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -236,6 +240,8 @@ jobs:
           key: ${{ runner.os }}-sdk-bridge-rust-1.100.1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'rust-toolchain.toml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-sdk-bridge-rust-1.100.1-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'rust-toolchain.toml') }}-
+      - name: "Cargo cache restore: ${{ steps.cargo-cache.outputs.cache-hit == 'true' && 'exact' || steps.cargo-cache.outputs.cache-hit == 'false' && 'prefix' || 'miss' }}"
+        run: "true"
       - name: Build and stage the Linux bridge
         run: python3 scripts/release/package_native_hosts.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
