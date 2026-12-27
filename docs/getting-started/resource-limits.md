@@ -56,10 +56,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
 }
 ```
 
-**Set `mode` when you set limits.** An omitted `limits` object is enforced. A `limits` object without
-`mode`, or a Rust value built from `LimitSet::default()`, uses `observe`: most execution size and count
-violations are measured and are not rejected. Some checks on the request payload, such as
-`maxArrayItems`, still reject it. Capping and validation apply in both modes.
+**Limits are enforced unless you select `observe`.** This applies to an omitted `limits` object, to
+an object without `mode` and to a Rust value built from `LimitSet::default()`. With
+`mode: 'observe'`, most execution size and count violations are measured and are not rejected. Some
+checks on the request payload, such as `maxArrayItems`, still reject it. Capping and validation apply
+in both modes.
 
 ## A child cannot exceed its parent
 

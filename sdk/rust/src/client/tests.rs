@@ -33,7 +33,7 @@ mod tests {
     #[cfg(feature = "protocol")]
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     #[cfg(feature = "protocol")]
-    use flektor_contracts::domain::error::{ErrorPhase, FlektorError as DomainError};
+    use flektor_contracts::domain::error::{CoreError, ErrorPhase, FlektorError as DomainError};
     #[cfg(feature = "protocol")]
     use flektor_contracts::domain::state::FeatureDecisionSnapshot;
     #[cfg(feature = "runtime")]
@@ -346,6 +346,71 @@ mod tests {
 
         // Assert
         assert!(response.expect_err("nothing listens").is_connect());
+    }
+
+    #[cfg(feature = "protocol")]
+    #[tokio::test]
+    async fn events_deliver_the_initial_snapshot_and_the_host_error_code() {
+        // Arrange
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind local SSE fixture");
+        let endpoint = format!("http://{}", listener.local_addr().expect("fixture address"));
+        let server = thread::spawn(move || {
+            let (mut socket, _) = listener.accept().expect("accept watch request");
+            let mut request = [0_u8; 4096];
+            let _ = socket.read(&mut request).expect("read watch headers");
+            let envelope = serde_json::to_string(&DomainError::from_core(
+                &CoreError::HistoryNotRetained {
+                    operation: "ListTimeline".into(),
+                },
+                ErrorPhase::Dispatch,
+            ))
+            .expect("serialize envelope");
+            write!(
+                socket,
+                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n\
+                 event: execution\nid: 0\ndata: {{\"cursor\":\"0\",\"snapshot\":{{}}}}\n\n\
+                 event: error\ndata: {envelope}\n\n"
+            )
+            .expect("write SSE response");
+        });
+        let state = Arc::new(AppState::new(
+            client::test_http_client(),
+            client::test_http_client(),
+            endpoint,
+            None,
+            ResponseLimits::default(),
+        ));
+        let result_task = TerminalResultTask::new(state.waits.spawn(async { Ok(json!({})) }));
+        let handle = ExecutionHandle {
+            state,
+            execution_id: "exec-1".into(),
+            run_id: "run-1".into(),
+            workflow_id: "workflow-1".into(),
+            workflow_version: "1.0.0".into(),
+            request_id: "request-1".into(),
+            idempotency_key: "key-1".into(),
+            scope: Scope::new("test-org", "commerce", "production"),
+            result_task,
+        };
+
+        // Act
+        let events = handle.events().collect::<Vec<_>>().await;
+        server.join().expect("local SSE fixture completed");
+
+        // Assert
+        assert_eq!(events.len(), 2);
+        assert!(
+            events[0]
+                .as_ref()
+                .is_ok_and(|event| event["snapshot"].is_object())
+        );
+        assert_eq!(
+            events[1]
+                .as_ref()
+                .err()
+                .map(|error| error.to_envelope().code_str().to_owned()),
+            Some("HISTORY_NOT_RETAINED".to_owned())
+        );
     }
 
     #[cfg(feature = "protocol")]
@@ -760,7 +825,8 @@ mod tests {
             in_memory.events.last().map(|(_, kind)| kind.as_str()),
             Some("terminal")
         );
-        assert!(in_memory.events.iter().all(|(cursor, _)| *cursor > 0));
+        assert_eq!(in_memory.events.first(), Some(&(0, "snapshot".to_owned())));
+        assert!(in_memory.events[1..].iter().all(|(cursor, _)| *cursor > 0));
         assert_eq!(in_memory, loopback);
     }
 

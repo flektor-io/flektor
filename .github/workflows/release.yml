@@ -51,6 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - id: matrix
         run: |
@@ -90,6 +91,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
       - name: Confirm that no prior run is needed for VALIDATE
@@ -239,6 +241,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
       - name: Install protoc on native runners
@@ -350,6 +353,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - name: Install Rust toolchain and target
         if: inputs.confirm == 'VALIDATE'
@@ -406,6 +410,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
       - uses: ./.github/actions/install-protoc
@@ -662,6 +667,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -709,6 +715,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -835,6 +842,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.confirm == 'VALIDATE'
@@ -992,6 +1000,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -1033,6 +1042,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1086,6 +1096,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -1159,6 +1170,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -1202,6 +1214,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -1295,6 +1308,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1488,6 +1502,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -1644,6 +1659,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -1684,11 +1700,13 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - name: Publish npm runtime packages and SDK with OIDC
         if: steps.npm-check.outputs.publish_tarballs != ''
+        env:
+          PUBLISH_TARBALLS: ${{ steps.npm-check.outputs.publish_tarballs }}
         run: |
           set -euo pipefail
           while IFS= read -r tarball; do
             [[ -n "$tarball" ]] && npm publish "$GITHUB_WORKSPACE/target/release-artifacts/typescript/$tarball" --access public --tag candidate
-          done <<< '${{ steps.npm-check.outputs.publish_tarballs }}'
+          done <<< "$PUBLISH_TARBALLS"
 
   prepare-plugin-matrix:
     name: Read plugin target matrix
@@ -1700,6 +1718,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - id: matrix
         run: |
@@ -1746,6 +1765,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
       - name: Install pinned Rust toolchain and target
@@ -1791,6 +1811,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1829,6 +1850,8 @@ jobs:
         env:
           RELEASE_TAG: ${{ env.RELEASE_TAG }}
       - name: Generate and validate CycloneDX SBOMs with the catalog license
+        env:
+          EXPECTED_VARIANT_COUNT: ${{ needs['prepare-plugin-matrix'].outputs.variant_count }}
         run: |
           set -euo pipefail
           mkdir -p dist/plugin-sboms
@@ -1870,7 +1893,7 @@ jobs:
               --input-file "/workspace/$sbom" --input-format json \
               --input-version v1_5 --fail-on-errors
           done < <(find dist/plugin-archives -maxdepth 1 -type f -name '*.tar.zst' -print | sort)
-          expected_count="${{ needs['prepare-plugin-matrix'].outputs.variant_count }}"
+          expected_count="$EXPECTED_VARIANT_COUNT"
           actual_count="$(find dist/plugin-archives -maxdepth 1 -type f -name '*.tar.zst' | wc -l | tr -d ' ')"
           if [[ "$actual_count" != "$expected_count" ]]; then
             echo "::error::Expected $expected_count plugin package variants, found $actual_count"
@@ -1903,6 +1926,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
       - name: Download exact validated plugin package subjects
@@ -2211,6 +2235,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
       - name: Verify the complete signed inventory after every publication
         env:

@@ -49,6 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/free-disk-space
       - uses: ./.github/actions/runner-memory
@@ -130,6 +131,8 @@ jobs:
       RUST_MIN_STACK: "16777216"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/free-disk-space
       - uses: ./.github/actions/runner-memory
       - uses: ./.github/actions/allow-user-namespaces

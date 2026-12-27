@@ -158,6 +158,10 @@ impl ExecutionHandle {
     }
 
     /// Observe filtered execution events, resuming after the last delivered cursor.
+    ///
+    /// The first event is the Host's snapshot of the execution, at the cursor the stream starts
+    /// from. A Host error ends the stream with its own code. A stateless Host retains no execution
+    /// history, so there the snapshot is followed by `HISTORY_NOT_RETAINED`.
     #[expect(
         clippy::expect_used,
         reason = "The function's established invariants are: stream response was opened."
@@ -176,6 +180,7 @@ impl ExecutionHandle {
                 buffer: Vec::new(),
                 reconnect_attempts: 0,
                 last_error: None,
+                delivered: false,
                 done: false,
             },
             |mut state| async move {
@@ -194,9 +199,10 @@ impl ExecutionHandle {
                         match parse_execution_event(&frame, &state.handle) {
                             Ok(None) => continue,
                             Ok(Some((event, cursor, terminal))) => {
-                                if cursor <= state.cursor {
+                                if !state.is_new_event(&event, cursor) {
                                     continue;
                                 }
+                                state.delivered = true;
                                 state.cursor = cursor;
                                 state.reconnect_attempts = 0;
                                 state.last_error = None;
@@ -262,8 +268,9 @@ impl ExecutionHandle {
                                 }
                                 match parse_execution_event(&frame, &state.handle) {
                                     Ok(Some((event, cursor, terminal)))
-                                        if cursor > state.cursor =>
+                                        if state.is_new_event(&event, cursor) =>
                                     {
+                                        state.delivered = true;
                                         state.cursor = cursor;
                                         state.reconnect_attempts = 0;
                                         state.last_error = None;
@@ -485,6 +492,19 @@ fn event_stream_error(handle: &ExecutionHandle, message: &str) -> FlektorError {
     }
 }
 
+/// Returns the Host's own error envelope, or `EVENT_STREAM_FAILED` when the frame carries none.
+#[cfg(feature = "protocol")]
+fn host_stream_error(handle: &ExecutionHandle, data: &str) -> FlektorError {
+    let Ok(mut envelope) = serde_json::from_str::<error::FlektorError>(data) else {
+        return event_stream_error(handle, "ControlService WatchExecution returned an error");
+    };
+    envelope.sanitize_for_boundary();
+    FlektorError::Structured {
+        error: Box::new(envelope),
+        transport_status: None,
+    }
+}
+
 #[cfg(feature = "protocol")]
 fn take_sse_frame(buffer: &mut Vec<u8>, at_eof: bool) -> Option<Vec<u8>> {
     let mut delimiter = None;
@@ -539,10 +559,7 @@ fn parse_execution_event(
         return Ok(None);
     }
     if event_name == "error" {
-        return Err(event_stream_error(
-            handle,
-            "ControlService WatchExecution returned an error",
-        ));
+        return Err(host_stream_error(handle, &data.join("\n")));
     }
     let request = event_stream_request(handle, &ExecutionEventOptions::default(), 0);
     let mut event: Value = serde_json::from_str(&data.join("\n"))

@@ -1,6 +1,6 @@
 # RFC IMP-01 · Make validation frequency visible and verifiable
 
-**Proposed · P1 · S · CI and release engineering**
+**Implemented · P1 · S · CI and release engineering**
 
 [Improvement roadmap](README.md) · Baseline `e70a1ece1` · [CI-A01](../analysis/ci-and-documentation-accuracy.md)
 
@@ -27,3 +27,14 @@ Use fixtures for a manifest PR, unrelated PR, manual invocation, missed interval
 ## Compatibility and rollback
 
 Trigger changes affect runner minutes and trust boundaries. Obtain owner agreement on cadence before enabling jobs. Revert a schedule independently and label the control manual with a named fallback.
+
+## Outcome
+
+The owner agreed on 2026-12-27 to a weekly read-only audit. The later CI contention work added
+nightly Rust and SDK runs and a CodeQL workflow with a weekly schedule; every other control stays
+tied to pull requests or manual dispatch. The
+[control table](../../.github/WORKFLOWS.md#control-cadence) records trigger, role, interval, cost and
+latest result for each workflow. `security.yml` gained the schedule, and
+`scripts/tests/test_control_cadence.py` compares the table with the parsed workflow events. No job was
+merged or removed, so no overlap or cache comparison was needed. A hosted receipt for each scheduled
+control is pending until its first run; `python3 scripts/internal/control_cadence.py` reports it.

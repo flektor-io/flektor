@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::Mutex as SyncMutex;
 use tokio::sync::OwnedSemaphorePermit as SyncOwnedSemaphorePermit;
 use tokio::sync::Semaphore as SyncSemaphore;
-use tokio::time::sleep as TimeSleep;
+use tokio::time::{Instant as PacingInstant, sleep_until as TimeSleepUntil};
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -126,22 +126,28 @@ pub struct HttpProvider {
 
 struct DestinationLimit {
     semaphore: Arc<SyncSemaphore>,
-    last_start: SyncMutex<Option<Instant>>,
+    last_slot: SyncMutex<Option<PacingInstant>>,
     minimum_interval: Duration,
 }
 
 impl DestinationLimit {
+    /// Waits for the next start slot, then for a concurrency permit.
+    ///
+    /// Slots advance from the previous slot, not from the wakeup, so late timers do not lower the
+    /// rate. A caller's slot is never earlier than its arrival, so idle time allows no burst.
     async fn acquire(&self) -> Result<SyncOwnedSemaphorePermit, OperatorError> {
-        let mut last_start = self.last_start.lock().await;
-        if let Some(last_start) = *last_start {
-            let elapsed = Instant::now().saturating_duration_since(last_start);
-            let wait = self.minimum_interval.saturating_sub(elapsed);
-            if !wait.is_zero() {
-                TimeSleep(wait).await;
-            }
+        let arrived = PacingInstant::now();
+        // Held across the sleep: waiters stay in order and a cancelled one takes no slot.
+        let mut last_slot = self.last_slot.lock().await;
+        let slot = match *last_slot {
+            Some(previous) => (previous + self.minimum_interval).max(arrived),
+            None => arrived,
+        };
+        if slot > PacingInstant::now() {
+            TimeSleepUntil(slot).await;
         }
-        *last_start = Some(Instant::now());
-        drop(last_start);
+        *last_slot = Some(slot);
+        drop(last_slot);
         Arc::clone(&self.semaphore)
             .acquire_owned()
             .await
@@ -257,7 +263,7 @@ impl HttpProvider {
         self
     }
 
-    /// Sets per-origin concurrency and minimum request spacing for this binding.
+    /// Sets per-origin concurrency and the request start rate for this binding.
     pub fn with_destination_limits(
         mut self,
         max_concurrent: usize,
@@ -271,8 +277,8 @@ impl HttpProvider {
     /// Applies the `flektor-http` settings of a connector profile.
     ///
     /// `destination.maxConcurrent` (1–256) bounds concurrent requests per origin and
-    /// `destination.requestsPerSecond` sets the minimum spacing between request starts to one
-    /// origin; `0` disables spacing. `tokenCacheMaxEntries` (1–65,536) bounds the shared OAuth2 and
+    /// `destination.requestsPerSecond` sets the pace of request starts to one origin; `0` disables
+    /// pacing. `tokenCacheMaxEntries` (1–65,536) bounds the shared OAuth2 and
     /// token-exchange cache. Omitted fields keep the defaults of 16 requests, 100 starts per second,
     /// and 1,024 cached tokens.
     pub fn configured(mut self, settings: &Value) -> Result<Self, OperatorError> {
@@ -311,7 +317,7 @@ impl HttpProvider {
             || {
                 Arc::new(DestinationLimit {
                     semaphore: Arc::new(SyncSemaphore::new(self.destination_concurrency)),
-                    last_start: SyncMutex::new(None),
+                    last_slot: SyncMutex::new(None),
                     minimum_interval: self.destination_interval,
                 })
             },

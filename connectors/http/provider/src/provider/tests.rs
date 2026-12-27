@@ -1,7 +1,7 @@
 use crate::provider_http::connector::config::PaginationConfig;
 use crate::provider_http::provider::auth::resolve_handle;
 use crate::provider_http::provider::{
-    HttpProvider, bounded_artifact_stream,
+    DestinationLimit, HttpProvider, bounded_artifact_stream,
     contract::{HttpInfrastructure, HttpInvocationContext, HttpRequest},
     is_cookie_value_byte, is_http_token_byte, pagination_items, pagination_next_url,
     parse_content_range,
@@ -40,7 +40,8 @@ use std::io::ErrorKind;
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use tokio::task::JoinHandle as TaskJoinHandle;
+use tokio::task::{JoinHandle as TaskJoinHandle, yield_now};
+use tokio::time::advance;
 use tokio::time::timeout as TimeTimeout;
 
 type SequenceResponse = (String, Vec<(String, String)>, Vec<u8>);
@@ -2107,6 +2108,90 @@ fn configured_destination_settings_change_the_effective_origin_limits() {
     assert_eq!(default_limit.semaphore.available_permits(), 16);
     assert_eq!(configured_limit.minimum_interval, Duration::ZERO);
     assert_eq!(configured_limit.semaphore.available_permits(), 64);
+}
+
+async fn run_ready_tasks() {
+    for _ in 0..32 {
+        yield_now().await;
+    }
+}
+
+fn spawn_waiters(limit: &Arc<DestinationLimit>, count: usize) -> Vec<TaskJoinHandle<()>> {
+    (0..count)
+        .map(|_| {
+            let limit = Arc::clone(limit);
+            spawn(async move {
+                drop(limit.acquire().await.expect("destination permit"));
+            })
+        })
+        .collect()
+}
+
+fn started(waiters: &[TaskJoinHandle<()>]) -> usize {
+    waiters.iter().filter(|waiter| waiter.is_finished()).count()
+}
+
+async fn spaced_limit_after_first_start() -> Arc<DestinationLimit> {
+    let limit = HttpProvider::new([HTTP_REQUEST_CAPABILITY])
+        .expect("HTTP provider")
+        .destination_limit("http://127.0.0.1:9")
+        .expect("destination limit");
+    drop(limit.acquire().await.expect("first permit"));
+    limit
+}
+
+#[tokio::test(start_paused = true)]
+async fn late_wakeups_do_not_push_back_queued_starts() {
+    // Arrange
+    let limit = spaced_limit_after_first_start().await;
+    let waiters = spawn_waiters(&limit, 5);
+    run_ready_tasks().await;
+
+    // Act: the timer is serviced long after all five slots are due.
+    advance(Duration::from_millis(100)).await;
+    run_ready_tasks().await;
+
+    // Assert
+    assert_eq!(started(&waiters), 5);
+}
+
+#[tokio::test(start_paused = true)]
+async fn idle_time_does_not_allow_a_burst() {
+    // Arrange
+    let limit = spaced_limit_after_first_start().await;
+    advance(Duration::from_millis(100)).await;
+
+    // Act
+    let waiters = spawn_waiters(&limit, 2);
+    run_ready_tasks().await;
+    let started_at_once = started(&waiters);
+    advance(Duration::from_millis(11)).await;
+    run_ready_tasks().await;
+
+    // Assert
+    assert_eq!(started_at_once, 1);
+    assert_eq!(started(&waiters), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn cancelled_waiter_does_not_consume_a_start_slot() {
+    // Arrange
+    let limit = spaced_limit_after_first_start().await;
+    let cancelled = spawn_waiters(&limit, 3);
+    run_ready_tasks().await;
+    for waiter in &cancelled {
+        waiter.abort();
+    }
+    run_ready_tasks().await;
+
+    // Act
+    let waiters = spawn_waiters(&limit, 1);
+    run_ready_tasks().await;
+    advance(Duration::from_millis(11)).await;
+    run_ready_tasks().await;
+
+    // Assert
+    assert_eq!(started(&waiters), 1);
 }
 
 #[test]

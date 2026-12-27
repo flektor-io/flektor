@@ -1,6 +1,6 @@
 # RFC OSS-12 · Review what became public with the repository
 
-**In progress · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -73,3 +73,9 @@ JWTs, URLs with a password, personal home paths, and addresses of common mail pr
 On 2026-12-24 the owner accepted this result and confirmed that the seven fixture keys were never used
 outside the tests. The review is closed with these limits: five runs without a log, the Actions caches, and
 secrets with an unknown format were not covered. Push protection stays off until the owner asks for it.
+
+### Closed by the owner, 2026-12-27
+
+The owner confirmed the closure with the limits above. Activity after 2026-12-24 is outside the sweep.
+The owner also chose to enable push protection, which replaces the earlier decision to leave it off. The
+owner enabled it the same day, and the public API reports it as enabled.

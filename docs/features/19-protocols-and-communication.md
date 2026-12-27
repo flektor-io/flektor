@@ -167,6 +167,14 @@ The Rust SSE client applies the existing 1 MiB budget to each frame. A stream ma
 total when its individual frames fit. Sources and tests: `sdk/rust/src/client/response_limits.rs`,
 `sdk/rust/src/client/mod.rs`, and `apps/loopback/src/config.rs`.
 
+## Rust PortBridge JSON client
+
+`JsonPortBridgeClient` bounds `Invoke`, blob transfer and `OpenStream` requests by the context
+deadline and fails without a call when it has already passed; stream polls and commands are not
+bounded by it. A download fails when the remote reports bytes already sent for a new session or
+rejects the completion. Remote session and completion messages are not copied into errors. Evidence:
+`hosting/src/transport_impl/engine_service/port_bridge/equivalence_tests.rs`.
+
 ## TypeScript PortBridge server
 
 The Connect PortBridge registrar is owned by `sdk/typescript/packages/client/src/port-bridge-server.ts`

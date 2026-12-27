@@ -19,6 +19,8 @@ jobs:
       FLEKTOR_NATIVE_RUNTIME_ASSET_DIR: ${{ github.workspace }}/target/sdk-host-assets
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install protoc
         uses: ./.github/actions/install-protoc
       - name: Install pinned Rust toolchain and Wasm target

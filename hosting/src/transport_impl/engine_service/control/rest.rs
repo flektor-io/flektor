@@ -303,11 +303,18 @@ async fn rest_watch(
                     })
                     .unwrap_or_else(|| Event::default().event("error").data("cannot encode event"))
             }
-            Err(error) => Event::default().event("error").data(error.message),
+            Err(error) => Event::default().event("error").data(sse_error_data(error)),
         };
         Ok::<_, Infallible>(event)
     });
     Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
+}
+
+/// Sends the whole error envelope, so a client keeps the stable code of a failed stream.
+fn sse_error_data(error: ControlError) -> String {
+    let mut envelope = error.envelope;
+    envelope.sanitize_for_boundary();
+    serde_json::to_string(&envelope).unwrap_or(error.message)
 }
 
 pub(super) fn sse_after_cursor(headers: &HeaderMap) -> Result<Option<u64>, RestError> {
@@ -413,12 +420,35 @@ impl IntoResponse for RestError {
 
 #[cfg(test)]
 mod tests {
-    use super::{ControlError, ControlErrorCode, RestError, normalize_visibility_query_request};
+    use super::{
+        ControlError, ControlErrorCode, RestError, normalize_visibility_query_request,
+        sse_error_data,
+    };
+    use crate::engine_core::internal::{CoreError, ErrorPhase, FlektorError};
     use crate::transport_impl::flektor_control_v1 as pb;
     use axum::body::to_bytes;
     use axum::http::StatusCode as HttpStatusCode;
     use axum::response::IntoResponse;
     use flektor_contracts::ports::DEFAULT_VISIBILITY_QUERY_PAGE_SIZE;
+
+    #[test]
+    fn a_failed_event_stream_keeps_the_stable_error_code() {
+        // Arrange
+        let error = ControlError::from_core(
+            &CoreError::HistoryNotRetained {
+                operation: "ListTimeline".into(),
+            },
+            ErrorPhase::Dispatch,
+        );
+
+        // Act
+        let data = sse_error_data(error);
+
+        // Assert
+        let envelope: FlektorError = serde_json::from_str(&data).expect("error envelope");
+        assert_eq!(envelope.code_str(), "HISTORY_NOT_RETAINED");
+        assert!(!data.contains('\n'));
+    }
 
     #[test]
     fn visibility_query_defaults_zero_page_size() {

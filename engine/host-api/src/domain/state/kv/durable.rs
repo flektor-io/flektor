@@ -1509,6 +1509,7 @@ mod tests {
             &execution,
             &LimitSet {
                 state_keys: 1,
+                mode: LimitMode::Observe,
                 ..LimitSet::default()
             },
         );

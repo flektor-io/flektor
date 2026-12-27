@@ -67,14 +67,14 @@ Both clients run `BeginBlobTransfer`, then `DownloadBlobChunk` until they hold t
 | --- | --- | --- |
 | Before any call | Configuration, transfer limit, resume prefix length | Configuration, transfer limit |
 | Begin request | Protobuf call context and transfer fields, `after_sequence` set by the caller | The same fields, `afterSequence` always 0 |
-| Session checks | `accepted`, then `received_bytes` and `next_sequence` against the resume point | `accepted` and `transferId`; the resume point is not compared |
-| Chunk request | Transfer ID, sequence, `max_bytes`; call context as headers and deadline | Transfer ID, sequence, `maxBytes`; no call context |
+| Session checks | `accepted`, then `received_bytes` and `next_sequence` against the resume point | `accepted` and `transferId`, then `receivedBytes` must be 0 |
+| Chunk request | Transfer ID, sequence, `max_bytes`; call context as headers and deadline | Transfer ID, sequence, `maxBytes`; deadline as the request timeout |
 | Chunk reply | Transfer ID, sequence, offset, payload, digest | Binary payload and digest header; the other three fields do not exist |
 | Chunk checks, in order | Transfer ID, sequence, offset, non-empty, remaining capacity, digest | Size at most the configured chunk, non-empty, digest |
 | Final check | Length, then digest | Length, then digest |
-| Completion reply | `accepted` and transfer ID are checked | Decoded and then ignored |
-| Deadline | Request timeout from the context deadline | No client timeout |
-| Failure through `PortBridgeTransport` | `StoreFailed`, message redacted | `StoreFailed`; a rejected session carries the remote message |
+| Completion reply | `accepted` and transfer ID are checked | `accepted` is checked |
+| Deadline | Request timeout from the context deadline | The same |
+| Failure through `PortBridgeTransport` | `StoreFailed`, message redacted | `StoreFailed`; remote session and completion messages are dropped |
 
 ### Predicate trial
 
@@ -86,18 +86,20 @@ messages and completion calls differ and stay with each client. The predicate bo
 and computed one digest, the same as the inline check, so no copy or digest measurement could tell
 them apart.
 
-### Differences to resolve separately
+### Differences found and resolved
 
-The tests pin the current behavior, so a fix for any of these must update its case. Each changes
-which replies are accepted or what a caller sees, and therefore needs
-[contract review](../features/24-versioning-compatibility-and-contracts.md).
+The first version of these tests found four places where the JSON client was weaker than Connect.
+The table above shows the behavior after they were fixed:
 
-1. The JSON client returns the object when the remote rejects the download completion.
-2. The JSON client applies no timeout from the context deadline, so a stalled remote can hold a
-   transfer indefinitely.
-3. The JSON client places the remote session message in the store error reason, and it reaches the
+1. It returned the object when the remote rejected the download completion.
+2. It applied no timeout from the context deadline, so a stalled remote could hold a transfer
+   indefinitely. The fix also covers `Invoke`, uploads and `OpenStream`. Stream polls and commands
+   stay unbounded by the opening deadline.
+3. It placed remote session and completion messages in the store error reason, which reached the
    error envelope.
-4. The JSON client does not compare the session resume point with the one it requested.
+4. It did not check that a new download session started at byte 0.
+
+The wire format does not change. A remote that relied on any of these now gets an error.
 
 ### Evidence
 
@@ -105,4 +107,4 @@ which replies are accepted or what a caller sees, and therefore needs
 empty and multi-chunk objects, short and oversized objects, a wrong final digest, a wrong chunk
 digest, a rejected session, a rejected completion, an unrequested resume point, a deadline, and the
 Connect-only transfer ID, sequence and offset mismatches. Removing the digest comparison from the
-trial predicate made the wrong-final-digest case fail. No production code changed.
+trial predicate made the wrong-final-digest case fail.

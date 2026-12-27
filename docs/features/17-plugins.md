@@ -146,8 +146,8 @@ and supervisor identity; Linux additionally arms `PR_SET_PDEATHSIG` in the autho
 owner. Sources are `hosting/src/plugin_host/wasm.rs`,
 `hosting/src/plugin_host/supervisor/pid_registry.rs`, and
 `plugins/api/src/sandbox_linux.rs`. The hostile guest suite is
-`sh scripts/tests/test_wasm_guest_fixture.sh`; native crash recovery runs in the platform nightly
-workflow. The startup campaign and its current recommendations are in.
+`sh scripts/tests/test_wasm_guest_fixture.sh`; native crash recovery runs in the manually
+started platform nightly workflow. The startup campaign and its current recommendations are in.
 
 The Host stores sidecar files in a verified private root. Unix defaults to
 `$TMPDIR/flektor-sidecars-<euid>` with mode `0700`; on Unix, a configured `working_directory` is the
