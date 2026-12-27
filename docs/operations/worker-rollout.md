@@ -3,12 +3,39 @@
 ## Before a rollout
 
 Use `flektorctl worker list` or `HostAdminClient.list_workers` to record each worker's build,
-capabilities, protocol range, effective slots, active leases, and drain state. Negotiation accepts the
-Host's own contract digest and the earlier digests listed in its contract bundle's `compatibleWith`
-field. Any other digest is rejected with `FAILED_PRECONDITION` and
-`CONTRACT_DIGEST_MISMATCH`, even when protocol ranges overlap. Flektor 0.1.0 is the first release, so
-its list is empty and workers must use the same digest. Later Hosts can list earlier released digests
-when their wire shapes remain supported.
+capabilities, protocol range, effective slots, active leases, and drain state.
+
+## Identify eligible peers
+
+Do this before you drain a cohort. The Host compares contract digests in two places, with different
+rules:
+
+| Check | Host that advertises its built-in digest | Host that advertises another digest |
+| --- | --- | --- |
+| `Negotiate` handshake | Its own digest, or a digest in `compatibleWith` | Its own digest only |
+| Worker activation stream, `durable-worker-activation-v1` | Its own digest only | Its own digest only |
+
+A Host advertises another digest only when the application passes one to
+`EngineGrpcService::with_contract_digest`. A rejected digest returns `FAILED_PRECONDITION` with
+`CONTRACT_DIGEST_MISMATCH`, even when protocol ranges overlap. The product minor version and the
+error catalog version must also match; they fail with `MINOR_VERSION_MISMATCH` and
+`ERROR_CATALOG_VERSION_MISMATCH`.
+
+The `compatibleWith` list can be empty. When it has entries, a listed peer can complete `Negotiate`
+and still be rejected when it opens the activation stream. The TypeScript graph, code activation,
+and NestJS workers declare `durable-worker-activation-v1`, so give them the Host's own digest. The
+reason for a listed draft digest is recorded in
+[feature 24](../features/24-versioning-compatibility-and-contracts.md).
+
+1. Read the digest of the target Host. A successful `Negotiate` response reports the accepted digest,
+   and a digest rejection reports the `expected` and `received` digests. Over Connect, a `{}` request
+   offers the digest compiled into the Host, so a Host that advertises that digest answers with it.
+2. Read the digest of each worker from the artifact it was built from, such as
+   `CLIENT_CONTRACT_DIGEST` in the TypeScript client. `flektorctl worker list` shows `contractDigest`
+   only for deployment builds, which is the value declared when the build was registered. Its worker
+   entries and `flektorctl host status` do not report a digest.
+3. Compare the two with the table. Keep a worker that is not eligible for the target Host attached to
+   the previous Host until its replacement is ready.
 
 ## Roll out a deployment build
 
@@ -18,10 +45,28 @@ placement to the old build while preserving its in-flight leases, set that build
 `flektorctl host deployment set-state`. This lifecycle is distinct from `worker.drain`, which is
 initiated by the worker and closes its stream after its handlers finish.
 
-If the replacement has a problem, move the rollout policy back to the previous ready build. This
-rollback affects only new starts. Existing executions keep their deployment/build pin for replay;
-they are not migrated. Retire the old build only after its leases and pinned active executions have
-finished. The Host rejects early retirement and reports counts without exposing execution IDs.
+Retire the old build only after its leases and pinned active executions have finished. The Host
+rejects early retirement and reports counts without exposing execution IDs.
+
+## Roll back
+
+Moving the rollout policy back to the previous ready build changes the placement of new starts, and
+nothing else:
+
+| State | What the placement rollback does | What returns it |
+| --- | --- | --- |
+| New starts | They go to the previous build | The rollout policy |
+| Executions pinned to the replacement build | They keep that pin for replay. Keep its workers | They finish on that build |
+| [Migrated or re-pinned executions](engine-upgrades.md) | Nothing | A new reviewed migration or re-pin |
+| Persisted records and database schema | Nothing | A compatible reader, or a restore |
+
+Before a new build writes, record which build can read those writes. A contract digest says nothing
+about it. The record version rules are in
+[feature 24](../features/24-versioning-compatibility-and-contracts.md). A PostgreSQL migrator refuses
+a schema that has a module or a schema file that its build does not have, so an older Host cannot use
+a database that a newer schema file changed. If no test shows that the previous build reads a new
+write, do not plan on it: keep a backup taken before the upgrade, or recover forward with the newer
+build.
 
 ## Replace a worker
 
@@ -71,9 +116,9 @@ listener; configure the gRPC worker listener explicitly for this client.
 
 Deploy the target Host before attaching its target-version workers. Keep the previous compatible
 Host and workers available until the new Host is ready and a target-version worker has registered.
-Route workers with the Host's digest or a digest in `compatibleWith` to that Host; the Host rejects
-all other workers before admission and reports expected and received digest identifiers in the typed
-error. After the replacement is serving work, move traffic, allow the old worker to drain, and then
+Route to that Host only the workers that are [eligible for it](#identify-eligible-peers); the Host
+rejects all other workers before admission and reports expected and received digest identifiers in the
+typed error. After the replacement is serving work, move traffic, allow the old worker to drain, and then
 retire the old Host according to its lifecycle procedure.
 
 The protocol range does not weaken digest negotiation. Run the Rust compatibility matrix and
