@@ -33,7 +33,8 @@ expires = "2026-12-01"
 owner = "Security maintainer"
 ```
 
-Security audit output is produced by `scripts/internal/audit_ecosystems.py`. The weekly workflow and dependency-manifest changes run
+Security audit output is produced by `scripts/internal/audit_ecosystems.py`. The
+[weekly audit](../../.github/WORKFLOWS.md#weekly-dependency-audit) and dependency-manifest changes run
 the same policy used before a release. See [the script guide](../../scripts/README.md#validation) for local reproduction.
 
 ## Security regression tests

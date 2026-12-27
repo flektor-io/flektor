@@ -245,14 +245,14 @@ their protected state remains coherent; this is not a blanket guarantee for ever
 
 The decoders that read bytes from untrusted peers are fuzzed with `cargo-fuzz`: workflow JSON and YAML documents, engine
 worker frames and requests, Connect JSON request bodies, the JSON port bridge replies, and `tar.zst` plugin packages. A
-nightly and a weekly workflow run every target, and each minimized finding becomes a regression file replayed by the
+manually started workflow runs every target, and each minimized finding becomes a regression file replayed by the
 normal test suite after the decoder is fixed to return a typed error instead of panicking. Fuzz targets never open
 sockets, reject oversized inputs before decoding them, and are compiled only under `cfg(fuzzing)` or in unit tests, so the
 control adds nothing to production builds. See [25](25-testing-and-validation.md#fuzzing-external-decoders) for
 commands and evidence; the source is `sdk/rust/src/fuzzing.rs` and `fuzz/`.
 The plugin archive unpacker caps compressed input at 64 MiB, total tar entries at 512 (including directories), regular files at 256, and unpacked file contents at 256 MiB. Its initial per-file buffer reservation is capped at 64 KiB and grows only as bounded input is read. Fuzzing uses tighter limits of 1 MiB compressed input, 64 archive entries, 32 regular files, and 8 MiB unpacked data. The implementation and directory-entry regression test are in `hosting/src/plugin_manager/manager/installer.rs`.
 
-Dependency security is checked weekly and when Cargo or npm manifests and lockfiles change.
+Dependency security is checked weekly and on pull requests that change Cargo or npm manifests and lockfiles.
 OSV-Scanner audits the Rust workspace and TypeScript packages, including native implementation crates such as `openssl-src` and `rdkafka-sys`. Findings at CVSS 7.0 or above block
 the release unless a current exception covers the package. Tool versions, the release report, and
 patch windows are described in the [security patching policy](../security/patching.md).

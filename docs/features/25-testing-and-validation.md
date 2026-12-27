@@ -73,8 +73,9 @@ run `./scripts/check.sh contracts`.
 
 ## Fuzzing external decoders
 
-Fuzz targets live in `fuzz/fuzz_targets/`. The nightly and weekly workflows run each target against
-its seed corpus and time limit. To run one target locally, use `cargo +nightly fuzz run <target>`
+Fuzz targets live in `fuzz/fuzz_targets/`. The manually started `Fuzzing` workflow runs each target
+against its seed corpus and time limit; see the
+[control cadence](../../.github/WORKFLOWS.md#control-cadence) for what runs periodically. To run one target locally, use `cargo +nightly fuzz run <target>`
 from `fuzz/`. Minimize a failure with `cargo +nightly fuzz tmin <target> <artifact>` and add the
 regression case under `fuzz/regressions/<target>/`. Targets reject oversized input before decode
 and compile behind fuzz-only configuration or test modules.
