@@ -375,3 +375,119 @@ async fn a_patch_without_its_base_fails_the_replay() {
         Err(CoreError::StorageFailure(StorageFailureKind::Permanent))
     ));
 }
+
+/// Text that PostgreSQL cannot compress much, so that stored sizes follow the written sizes.
+fn noise(seed: u64, bytes: usize) -> String {
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
+    (0..bytes)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            char::from(ALPHABET[(state >> 58) as usize])
+        })
+        .collect()
+}
+
+impl Journal {
+    /// Sets one variable and returns the WAL bytes of the commit.
+    async fn set(&mut self, name: &str, value: String) -> i64 {
+        let mut after = self.last().clone();
+        after.revision += 1;
+        after.variables.insert(name.into(), json!(value));
+        let delta = TransitionDelta::from_transition(
+            self.last(),
+            &after,
+            format!("set-{}", after.revision),
+            self.execution.clone(),
+            None,
+            None,
+            None,
+        )
+        .expect("delta");
+        let position: String = sqlx::query_scalar("SELECT pg_current_wal_lsn()::text")
+            .fetch_one(self.storage.pool())
+            .await
+            .expect("WAL position");
+        let view = self.try_commit(delta).await.expect("commit").view;
+        self.views.push(view);
+        sqlx::query_scalar("SELECT pg_wal_lsn_diff(pg_current_wal_lsn(), $1::pg_lsn)::bigint")
+            .bind(position)
+            .fetch_one(self.storage.pool())
+            .await
+            .expect("WAL bytes")
+    }
+
+    /// Stored bytes of the last event and of the current view.
+    async fn stored_bytes(&self) -> (i64, i64) {
+        sqlx::query_as(
+            "SELECT pg_column_size(events.event_json)::bigint,
+                    pg_column_size(executions.view_json)::bigint
+             FROM flektor_execution_events AS events
+             JOIN flektor_executions AS executions USING (execution_id, run_id)
+             WHERE events.execution_id = $1
+             ORDER BY events.sequence DESC LIMIT 1",
+        )
+        .bind(self.execution.execution_id.as_str())
+        .fetch_one(self.storage.pool())
+        .await
+        .expect("stored bytes")
+    }
+
+    /// Heap (with TOAST) and index bytes of a table.
+    async fn relation_bytes(&self, table: &str) -> (i64, i64) {
+        sqlx::query_as(
+            "SELECT pg_table_size($1::regclass)::bigint, pg_indexes_size($1::regclass)::bigint",
+        )
+        .bind(table)
+        .fetch_one(self.storage.pool())
+        .await
+        .expect("relation bytes")
+    }
+}
+
+/// The sizing examples of `docs/operations/data-handling.md`, one for each encoding.
+#[tokio::test]
+async fn a_small_update_is_stored_as_a_patch_and_a_rewrite_as_a_complete_event() {
+    // Arrange
+    let Some(mut journal) = Journal::new("sizing", 0).await else {
+        return;
+    };
+    journal.set("payload", noise(1, 64 * 1024)).await;
+
+    // Act
+    let small_wal = journal.set("note", noise(2, 100)).await;
+    let (patch, view_after_small) = journal.stored_bytes().await;
+    let small_rows = journal.rows().await;
+    let rewrite_wal = journal.set("payload", noise(3, 64 * 1024)).await;
+    let (complete, view_after_rewrite) = journal.stored_bytes().await;
+    let rewrite_rows = journal.rows().await;
+    eprintln!(
+        "small update: event {patch}, view {view_after_small}, WAL {small_wal} bytes\n\
+         rewrite: event {complete}, view {view_after_rewrite}, WAL {rewrite_wal} bytes"
+    );
+    for step in 0..100 {
+        journal.set(&format!("note-{step}"), noise(step, 100)).await;
+    }
+    for table in ["flektor_execution_events", "flektor_executions"] {
+        let (heap, indexes) = journal.relation_bytes(table).await;
+        eprintln!("{table} after 100 more small updates: table {heap}, indexes {indexes} bytes");
+    }
+
+    // Assert
+    assert!(small_rows.last().is_some_and(|(_, patched)| *patched > 0));
+    assert!(
+        rewrite_rows
+            .last()
+            .is_some_and(|(_, patched)| *patched == 0)
+    );
+    assert!(
+        patch * 20 < view_after_small,
+        "{patch} of {view_after_small}"
+    );
+    assert!(complete >= view_after_rewrite * 9 / 10, "{complete}");
+    // The current row is rewritten even when the event is a small patch.
+    assert!(small_wal > view_after_small, "{small_wal}");
+    journal.assert_holds_views_from(0).await;
+}
