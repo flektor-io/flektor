@@ -70,6 +70,35 @@ remaining gaps and rollback outcome in that RFC. A negative experiment can close
 A skipped job or zero selected cases cannot establish coverage. Retain the actual upgrade pair under
 [DEPLOY-05](RFC-DEPLOY-05-recovery-upgrades.md) until two real versions exist.
 
+## Refactoring roadmap
+
+Eight proposals reviewed against `f61b5da`. Rank orders work within this series. P1 covers
+lifecycle and scaling risks, P2 covers targeted maintenance work and P3 is exploratory.
+M means a bounded investigation with focused fixtures. L also needs a benchmark campaign.
+Priority does not imply release approval or a commitment to ship an extraction.
+
+| Rank | Proposal | Priority | Effort | First decision |
+| --- | --- | --- | --- | --- |
+| 1 | [REF-02 · Make dispatcher ownership explicit through Host shutdown](RFC-REF-02-host-task-ownership.md) | P1 | M | Follow IMP-09 shutdown evidence. Preserve its deadline behavior. |
+| 2 | [REF-01 · Reduce snapshot copying on graph completion](RFC-REF-01-incremental-snapshots.md) | P1 | L | Collect IMP-10 profiles before prototyping. Stop if copying is not dominant. |
+| 3 | [REF-03 · Keep normalized limits explicit at runtime construction](RFC-REF-03-effective-configuration.md) | P2 | M | Reuse IMP-13 examples to trace each effective value. |
+| 4 | [REF-04 · Share backlog selection while preserving admission policy](RFC-REF-04-backlog-assessment.md) | P2 | M | Compare readiness and admission on identical inputs. IMP-07 owns alerts. |
+| 5 | [REF-05 · Test PortBridge equivalence before sharing conversions](RFC-REF-05-port-bridge-conversions.md) | P2 | M | Revisit the CQ-3 exception only for equivalent decoded values. |
+| 6 | [REF-06 · Unify commit parsing across contribution checks](RFC-REF-06-contribution-tooling.md) | P2 | M | Compare DCO and lint histories before extracting a parser. |
+| 7 | [REF-07 · Measure SDK complexity through consumer tasks](RFC-REF-07-sdk-consumer-complexity.md) | P2 | M | Use SDK-13 through SDK-15 and IMP-05 as the consumer baseline. |
+| 8 | [REF-08 · Identify reusable provider behavior with deadline fixtures](RFC-REF-08-provider-reuse.md) | P3 | M | Test HTTP and SQL separately. Keep divergent behavior local. |
+
+Start the Host lifecycle trace while collecting snapshot profiles. If those inputs are
+unavailable, REF-06 can proceed independently. REF-03 and REF-04 can share configuration
+fixtures, but keep the admission decision separate from normalization. Leave cleanup and
+compensation changes with IMP-08 and IMP-11. Complete snapshot experiments before PERF-28.
+
+For each proposal, recheck the linked owners on current main and record the base SHA,
+reproduction commands, before/after observations, remaining risks and adoption decision
+in its own review. Link existing evidence instead of repeating an earlier RFC's work.
+A documented decision to keep the current design can close an investigation. Split behavioral
+changes and public contract decisions into separate reviews.
+
 ## Earlier roadmaps
 
 - [Architecture, product and contributor roadmap](RFC-product-roadmap.md)
