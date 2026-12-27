@@ -275,6 +275,7 @@ run_script_tests() {
       test_artifact_sizes \
       test_wasm_size_report \
       test_check_coverage_threshold \
+      test_check_postgres_service_evidence \
       test_check_configuration_inventory \
       test_check_control_authorization \
       test_check_source_concentration \
