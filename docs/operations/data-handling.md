@@ -18,12 +18,41 @@ sweeper.
 On PostgreSQL, processed rows of three tables outlive their use: acknowledged flow-control releases, indexed
 visibility updates, and terminal durable activations. `PostgresProcessedRowSweeper` removes them in bounded
 batches once they are older than a configured age (at least five minutes). Register `PostgresProcessedRowSweeper::resource(period)`
-with `HostBuilder::resource` to run it periodically; nothing runs it by default.
+with `HostBuilder::resource` to run it periodically; nothing runs it by default. See
+[Processed-row sweep](#processed-row-sweep) for eligibility, capacity, and counters.
 
 ## PostgreSQL storage and purge scopes
 
-The journal stores a full view per transition. Its footprint depends on the node count,
-payload size, and payload compressibility. Measure representative executions to set retention.
+Replay returns a full view for every transition, but the journal does not store one for each. An event
+row holds either the complete event or the event without its view plus a patch against the view of the
+previous event. A new event is complete when the patches since the last complete one would add up to more
+text than its view, or when the previous revision is not the last stored one. The owning rules are in
+`hosting/src/storage_postgres_implementation/journal.rs`. The current view is a separate copy in
+`flektor_executions`, and every commit rewrites it.
+
+The footprint depends on the node count, payload size, compressibility, and how much of the view each
+transition changes. One execution with a 64 KiB variable that does not compress, on PostgreSQL 11:
+
+| Commit | Event stored | Current view stored | WAL of the commit |
+| --- | --- | --- | --- |
+| Adds 100 bytes (patched event) | 0.5 KB | 70 KB | 78 KB |
+| Rewrites the 64 KiB variable (complete event) | 70 KB | 70 KB | 152 KB |
+
+After 100 more commits of 100 bytes, `flektor_execution_events` took 287 KB of table and 33 KB of
+indexes, and `flektor_executions` took 8.1 MB of table and 107 KB of indexes for that single execution,
+before vacuum reclaimed the old row versions. Do not apply a fixed compression or patch factor to these
+numbers. Measure representative executions, and budget each of these separately:
+
+- journal rows: `pg_column_size(event_json)`, and `patched_bytes`, which is zero for a complete event;
+- current rows: `pg_column_size(view_json)`, plus the dead versions that wait for vacuum;
+- tables and indexes: `pg_table_size` and `pg_indexes_size`. Deleting rows lets PostgreSQL reuse their
+  space and does not by itself return it to the file system;
+- WAL: the difference of `pg_current_wal_lsn()` over a representative period;
+- backups: the retained base backups plus the WAL kept for the recovery window. Purge and the sweep do
+  not remove rows from a backup.
+
+`a_small_update_is_stored_as_a_patch_and_a_rewrite_as_a_complete_event` in
+`hosting/tests/postgres/postgres_journal_patches.rs` produces the table above; run it with `--nocapture`.
 
 Purge scopes of `PostgresStorage` (`hosting/src/storage_postgres_implementation/execution.rs`):
 
@@ -38,6 +67,59 @@ unacknowledged flow-control releases, so purge after the outbox and release reco
 journal is the largest part of a long execution, a `JournalOnly` window recovers most of its bytes. Run purge on a
 window by setting the `RetentionPolicy` windows above and the terminal retention window of the Host, then call
 `PostgresProcessedRowSweeper` for the processed rows that purge does not touch.
+
+## Processed-row sweep
+
+Purge scopes remove the data of an execution that you select. The sweep removes, for all executions, rows
+that were already consumed and that purge does not touch. A row is eligible when its processing time is at
+least the configured age in the past:
+
+| Table | Eligible rows | Processing time |
+| --- | --- | --- |
+| `flektor_flow_control_releases` | Acknowledged releases. | `acknowledged_at` |
+| `flektor_visibility_index_updates` | Indexed, without a lease, at or below `indexed_through` of their scope. | `indexed_at` |
+| `flektor_durable_activations` | State `semantic_committed`. | `semantic_committed_at` |
+
+The last two tables belong to the optional visibility and cluster modules; the sweep skips a table whose
+module is not installed. A row that another transaction has locked is skipped until a later sweep.
+
+### Capacity
+
+One sweep removes at most one batch of `b` rows per table (up to 1,000), and one resource runs one sweep
+at a time. A sweep that overruns its period `t` skips the missed ticks. So one resource removes at most
+`b / t` rows per second from each table. When rows become eligible at `r` rows per second and nothing else
+deletes them, a table grows by at least `r - b / t` rows per second once `r` is above that limit. At
+`r = 25`, `b = 1000`, and `t = 60 s` that is at least 30,000 rows per hour. Skipped locks and failed sweeps
+lower the real rate. To compare `r` with `b / t`, watch `flektor_processed_rows_swept_total` and the oldest
+eligible age. With a five-minute age, run this query, and drop the branch of a module that is not installed:
+
+```sql
+SELECT 'flow_control_releases' AS table_name, count(*) AS eligible_rows,
+       now() - min(acknowledged_at) AS oldest_eligible_age
+FROM flektor_flow_control_releases
+WHERE acknowledged_at <= now() - interval '5 minutes'
+UNION ALL
+SELECT 'visibility_updates', count(*), now() - min(pending.indexed_at)
+FROM flektor_visibility_index_updates AS pending
+JOIN flektor_visibility_scopes AS scopes USING (organization_id, project_id, environment)
+WHERE pending.indexed_at <= now() - interval '5 minutes'
+  AND pending.sequence <= scopes.indexed_through AND pending.lease_expires_at IS NULL
+UNION ALL
+SELECT 'durable_activations', count(*), now() - min(semantic_committed_at)
+FROM flektor_durable_activations
+WHERE state = 'semantic_committed' AND semantic_committed_at <= now() - interval '5 minutes';
+```
+
+An oldest age that keeps rising above the configured age plus one period means that the sweep is behind.
+
+### Counters
+
+`PostgresProcessedRowSweepResource::totals` and `flektor_processed_rows_swept_total` count each table
+delete that PostgreSQL acknowledged, once, including the deletes of a sweep that failed on a later table.
+`failed_sweeps` and `flektor_processed_row_sweep_failures_total` count the failed sweeps. A retry sees only
+the rows that remain, so it does not count a row again. If the acknowledgment of a delete is lost, its rows
+can be gone and not counted: compare the tables with the counters after a failed sweep. The counters start
+at zero with each resource, and a caller of `PostgresProcessedRowSweeper::sweep` does not change them.
 
 ## Redaction
 
@@ -98,6 +180,14 @@ A full purge is limited to terminal executions and can be rejected when an archi
 obligation requires the record. It does not erase shared state, separately stored audit events,
 external provider effects, backups, or archived object bytes. Database and backup access controls,
 cryptographic key handling, and external deletion workflows belong to the deployment.
+
+### Database recovery and archive restore
+
+Recovering the database from a backup brings back executions as of the recovery point, including in-flight
+ones, and needs the [restore barrier reconciliation](runbooks.md#durable-dependency-restore-and-failover)
+before Hosts resume. Restoring an archive records a terminal
+marker and does not recreate an active execution; see [archive retention](archive-retention.md). Neither
+replaces the other.
 
 ## Sources and evidence
 
