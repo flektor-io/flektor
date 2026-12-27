@@ -30,10 +30,11 @@ Trigger changes affect runner minutes and trust boundaries. Obtain owner agreeme
 
 ## Outcome
 
-The owner agreed on 2026-12-27 to one periodic control, a weekly read-only audit, and to keep every
-other control tied to pull requests or manual dispatch. The
+The owner agreed on 2026-12-27 to a weekly read-only audit. The later CI contention work added
+nightly Rust and SDK runs and a CodeQL workflow with a weekly schedule; every other control stays
+tied to pull requests or manual dispatch. The
 [control table](../../.github/WORKFLOWS.md#control-cadence) records trigger, role, interval, cost and
 latest result for each workflow. `security.yml` gained the schedule, and
 `scripts/tests/test_control_cadence.py` compares the table with the parsed workflow events. No job was
-merged or removed, so no overlap or cache comparison was needed. A hosted receipt for the scheduled
-event is pending until its first run; `python3 scripts/internal/control_cadence.py` reports it.
+merged or removed, so no overlap or cache comparison was needed. A hosted receipt for each scheduled
+control is pending until its first run; `python3 scripts/internal/control_cadence.py` reports it.

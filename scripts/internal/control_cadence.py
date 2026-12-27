@@ -23,7 +23,7 @@ TABLE_PATH = ROOT / ".github/WORKFLOWS.md"
 TABLE_START = "<!-- control-table:start -->"
 TABLE_END = "<!-- control-table:end -->"
 # Pull request runs audit a proposed change, so they say nothing about the default branch.
-RECEIPT_EVENTS = frozenset({"schedule", "workflow_dispatch"})
+RECEIPT_EVENTS = frozenset({"push", "schedule", "workflow_dispatch"})
 # GitHub can start a scheduled run late.
 SCHEDULER_GRACE = timedelta(days=1)
 
@@ -36,7 +36,7 @@ class Control:
 
     @property
     def max_age(self) -> timedelta:
-        match = re.fullmatch(r"(\d+) days", self.interval)
+        match = re.fullmatch(r"(\d+) days?", self.interval)
         if match is None:
             raise ValueError(f"{self.workflow}: a scheduled control needs an interval in days")
         return timedelta(days=int(match.group(1)))
