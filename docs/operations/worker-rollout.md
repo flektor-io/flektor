@@ -62,9 +62,10 @@ nothing else:
 
 Before a new build writes, record which build can read those writes. A contract digest says nothing
 about it. The record version rules are in
-[feature 24](../features/24-versioning-compatibility-and-contracts.md). A PostgreSQL migrator refuses
-a schema that has a module or a schema file that its build does not have, so an older Host cannot use
-a database that a newer schema file changed. If no test shows that the previous build reads a new
+[feature 24](../features/24-versioning-compatibility-and-contracts.md). A PostgreSQL migrator accepts
+a module or a schema file that its build does not have only when that file [declares that the build can
+still use it](../../hosting/postgres.md#earlier-binaries-after-a-migration). After any other schema
+file, an older Host cannot use the database. If no test shows that the previous build reads a new
 write, do not plan on it: keep a backup taken before the upgrade, or recover forward with the newer
 build.
 
