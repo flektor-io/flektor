@@ -56,3 +56,12 @@ buffer reads, p95, CPU, WAL, index growth and vacuum at fixed throughput. Requir
 coordination read and the shared threshold after charging additional writes. Disable the
 new reader first and retain the current document until rollback and version compatibility
 are proven. No public schema or storage migration is authorized by this proposal.
+
+## Campaign result
+
+**BLOCKED for a new schema.** Exporting revision and status for seven executions
+took 90 bytes from either the existing columns or a separate shadow table. Neither
+projection contains sufficient facts for a claim. Isolate lock waits and test
+transactional invalidation before adding more writes.
+
+See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-33).
