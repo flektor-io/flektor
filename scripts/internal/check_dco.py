@@ -10,6 +10,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from commit_history import _records
+
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 SIGNOFF = re.compile(r"^Signed-off-by:\s*(.*?)\s*<([^<>]+)>\s*$", re.IGNORECASE)
@@ -53,11 +55,10 @@ class DcoChecker:
             text=True,
         )
         commits = []
-        for record in result.stdout.split("\x1e"):
-            fields = record.lstrip("\r\n").split("\x00", maxsplit=6)
-            if len(fields) != 7 or not fields[0].strip():
-                continue
+        for fields in _records(result.stdout, 7):
             sha, author_name, author_email, committer_name, committer_email, parents, message = fields
+            if not sha.strip():
+                continue
             commits.append(
                 Commit(
                     sha=sha.strip(),

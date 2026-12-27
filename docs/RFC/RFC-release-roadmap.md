@@ -28,7 +28,7 @@ Keep evidence tied to immutable inputs and distinguish checked-in behavior from 
 
 | RFC | Repository result | Evidence still needed outside this checkout |
 |---|---|---|
-| OSS-01 | [Product entry page](../../README.md) and internal workflow notes separated | None. [Anonymous selection](RFC-OSS-01-landing.md#implementation-record) confirmed on main |
+| OSS-01 | [Product entry page](../../README.md) and internal workflow notes separated | [Pre-release label, language routes and expected JSON](RFC-OSS-01-landing.md#implementation-record) in the README |
 | OSS-06 | [Pinned review procedure](../development/integration.md) and stale range detection | Actual owner reviews, DCO reconciliation and merge decision |
 | OSS-11 | [Private reporting policy](../../SECURITY.md) with email fallback | Confirm notification delivery and backup coverage privately |
 | OSS-16 | [Consolidated checkpoint](../../api/compatibility-baseline.json) selected for both surfaces | Candidate API and protocol evidence on CI |
