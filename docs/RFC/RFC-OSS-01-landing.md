@@ -1,6 +1,6 @@
 # RFC OSS-01 · Show the product README on GitHub
 
-**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -45,12 +45,9 @@ relative links; they resolve on this branch.
 a token returns `README.md`, blob `a56a3bd`, and `.github/README.md` no longer exists. The anonymous
 selection is confirmed.
 
-The same day the README was rewritten, and the description above no longer matches it. It links
-[release availability](../reference/release-availability.md) and
-[security reporting](../../SECURITY.md) directly.
-
-**Pending.** The current [README](../../README.md) no longer meets these parts of the proposed work:
-
-- It does not label the project as a pre-release (item 3).
-- It has no Bun, Node.js with npm and Rust routes. It starts with a Rust test run from a checkout (item 3).
-- It does not show the expected JSON of the order example (item 2).
+The same day the README was rewritten and later completed. It states what Flektor is and that 0.1.0 is a
+pre-release, shows the order example with its expected JSON, lists the Bun, Node.js and Rust routes, explains
+deterministic workflow logic, PostgreSQL and plugins, and links contribution, security, the license and the
+preparation for networks without internet access. Installation, supported targets
+([release availability](../reference/release-availability.md)) and
+[security reporting](../../SECURITY.md) are each one link away.
