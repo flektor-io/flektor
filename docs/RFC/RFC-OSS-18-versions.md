@@ -1,6 +1,6 @@
 # RFC OSS-18 · Resolve Cargo versions and support Windows line endings
 
-**Partially implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
+**Implemented · P0 · [Open source and release roadmap](RFC-release-roadmap.md)**
 
 ## Problem and source evidence
 
@@ -48,4 +48,13 @@ and changes no code.
 `--stage-cargo` prints the same six packages at 0.1.0. `test_release_version` (19 tests) and
 `test_first_release_scope` (18 tests) passed.
 
-**Pending.** The same checks in CI on macOS.
+**CI on macOS and Windows.** On 2026-12-27 the `Verify release version resolution` step of
+`platforms-pr.yml` passed on both runners at commit `ae03ad5`
+([run 52081217061](https://github.com/flektor-io/flektor/actions/runs/52081217061)). Each runner ran 37
+tests from `test_release_version` and `test_first_release_scope`, accepted `v0.1.0`, rejected `v9.9.9`
+and printed the same six packages. The macOS checkout used LF, the Windows checkout used CRLF, and both
+produced the digest `3f52314304fc2a8393d24b12fa7731621896f9389eeb2b5876c21f2abaf725aa`, which Linux
+also produces.
+
+That run failed in the next step on a README link test that was broken on `main`. The version step
+runs before it and passed.
