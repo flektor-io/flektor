@@ -727,6 +727,8 @@ mod tests {
         fn arbitrary_high_cardinality_names_never_become_span_attributes(suffix in "[a-z_]{0,32}") {
             // Arrange
             let name = format!("execution_{suffix}");
+            // The catalog allows this correlation identifier on spans.
+            prop_assume!(name != "execution_id");
             let span = TelemetrySpan::new(SpanKind::NodeOperator, &ExecutionContext::default());
 
             // Act
