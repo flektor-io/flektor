@@ -20,6 +20,7 @@ REVISION = "a" * 40
 PUBLIC = {
     "commit-lint.yml",
     "contracts.yml",
+    "contribution-policy.yml",
     "dco.yml",
     "rust-quality.yml",
     "sdk-quality.yml",

@@ -16,6 +16,7 @@ from commit_history import GitCommit
 from contribution_policy import (
     ASSISTANT_LOGIN,
     branch_errors,
+    commit_errors,
     identity_errors,
     text_errors,
 )
@@ -92,14 +93,7 @@ def verify_history(base: str, head: str) -> None:
 
 
 def verify_attribution(base: str, head: str) -> None:
-    errors = []
-    for commit in DcoChecker(Path.cwd()).commits(base, head):
-        label = f"commit {commit.sha[:12]}"
-        errors += identity_errors(f"author of {label}", commit.author_name, commit.author_email)
-        errors += identity_errors(
-            f"committer of {label}", commit.committer_name, commit.committer_email)
-        errors += text_errors(f"message of {label}", commit.message)
-    require_none(errors)
+    require_none(commit_errors(DcoChecker(Path.cwd()).commits(base, head)))
 
 
 def verify_identity() -> None:

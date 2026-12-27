@@ -72,6 +72,13 @@ python3 scripts/internal/check_dco.py --base origin/main --head HEAD
 python3 scripts/internal/check_commit_messages.py --base origin/main --head HEAD
 ```
 
+Every pull request also gets the advisory `Contribution policy` check, which warns about these
+rules on the branch, actor, title, description and commits, including edits. It does not block a
+merge and cannot prevent the first publication, so check before you publish. Branch names of pull
+requests opened before 2026-12-28 are only noted, and verified maintenance bots may keep their own.
+To correct a finding, edit the title or description. For a published branch or commit, do not
+rewrite shared history: open a replacement pull request or ask a maintainer.
+
 The optional [contribution helper](scripts/README.md#autonomous-contributions) applies these rules
 before it commits, pushes or opens a pull request. Contributions are distributed under the
 MIT License; the repository does not require a CLA. Report vulnerabilities privately through

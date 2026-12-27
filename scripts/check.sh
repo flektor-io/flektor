@@ -340,6 +340,7 @@ run_script_tests() {
       test_check_codeowners \
       test_check_dco \
       test_contribute \
+      test_contribution_policy \
       test_governance_docs \
       test_admin_catalog_generation \
       test_certify_plugin_release_key \
