@@ -2,7 +2,7 @@
 //! baseline of each one: call order, completion calls and error classification.
 
 use crate::contracts::port_bridge::PortBridgeTransport;
-use crate::contracts::ports::{BLOB_SCHEMA_VERSION, BlobRef, BlobTransferConfig};
+use crate::contracts::ports::{BLOB_SCHEMA_VERSION, BlobInput, BlobRef, BlobTransferConfig};
 use crate::domain::context::NodeContext;
 use crate::domain::error::{CoreError, ErrorCode, ErrorPhase, FlektorError};
 use crate::transport_impl::engine_service::port_bridge::{
@@ -57,6 +57,20 @@ struct Remote {
 }
 
 impl Remote {
+    fn new(codec: Codec, chunks: &[Vec<u8>], fault: Fault) -> Arc<Self> {
+        Arc::new(Self {
+            codec,
+            chunks: chunks.to_vec(),
+            fault,
+            transfer_id: Mutex::default(),
+            calls: Mutex::default(),
+        })
+    }
+
+    fn calls(&self) -> Vec<String> {
+        self.calls.lock().expect("calls lock").clone()
+    }
+
     async fn answer(&self, method: &str, body: &[u8]) -> Response {
         self.calls
             .lock()
@@ -155,10 +169,12 @@ impl Remote {
     fn completion(&self) -> Response {
         let accepted = self.fault != Fault::RejectedCompletion;
         let transfer_id = self.transfer_id.lock().expect("id lock").clone();
+        let message = if accepted { "" } else { REMOTE_DETAIL };
         match self.codec {
             Codec::Connect => protobuf(&pb::BlobTransferResult {
                 transfer_id,
                 accepted,
+                message: message.into(),
                 ..Default::default()
             }),
             Codec::Json => axum::Json(json!({
@@ -168,6 +184,7 @@ impl Remote {
                 "location": "",
                 "contentType": "",
                 "schemaVersion": 1,
+                "message": message,
             }))
             .into_response(),
         }
@@ -235,19 +252,13 @@ struct Replay {
 }
 
 async fn replay(codec: Codec, chunks: &[Vec<u8>], expected: &BlobRef, fault: Fault) -> Replay {
-    let remote = Arc::new(Remote {
-        codec,
-        chunks: chunks.to_vec(),
-        fault,
-        transfer_id: Mutex::default(),
-        calls: Mutex::default(),
-    });
+    let remote = Remote::new(codec, chunks, fault);
     let (endpoint, server) = serve(Arc::clone(&remote)).await;
     let result = client(codec, &endpoint)
         .get_blob(&NodeContext::new(), expected)
         .await;
     server.abort();
-    let calls = remote.calls.lock().expect("calls lock").clone();
+    let calls = remote.calls();
     Replay { result, calls }
 }
 
@@ -360,62 +371,53 @@ async fn wrong_chunk_hash_never_completes() {
     }
 }
 
-/// Baseline difference: the JSON client uses the remote session message as the error reason, which
-/// reaches the error envelope. Connect discards it.
+fn assert_hides_remote_text(error: &CoreError) {
+    let envelope = FlektorError::from_core(error, ErrorPhase::NodeRun);
+    assert_eq!(envelope.code, ErrorCode::StoreFailed);
+    assert!(!envelope.message.contains(REMOTE_DETAIL), "{envelope:?}");
+}
+
 #[tokio::test]
-async fn rejected_session_stops_after_begin() {
+async fn rejected_session_stops_after_begin_without_remote_text() {
     for codec in CODECS {
         let outcome = replay(codec, &[], &reference(b"abc"), Fault::RejectedSession).await;
 
         assert_stable_failure(&outcome);
-        let error = outcome.result.as_ref().expect_err("rejected");
-        let envelope = FlektorError::from_core(error, ErrorPhase::NodeRun);
-        assert_eq!(
-            envelope.message.contains(REMOTE_DETAIL),
-            codec == Codec::Json,
-            "{codec:?}"
-        );
+        assert_hides_remote_text(outcome.result.as_ref().expect_err("rejected"));
         assert_eq!(outcome.calls, [BEGIN], "{codec:?}");
     }
 }
 
-/// Baseline difference: Connect refuses a resume point it did not ask for before moving any data.
-/// JSON never compares it, so it accepts the object when the bytes still arrive whole and otherwise
-/// stops early and fails at the final check.
 #[tokio::test]
-async fn unrequested_resume_point_is_only_rejected_up_front_by_connect() {
-    let whole = [b"abc".to_vec()];
-    let split = [vec![1; CHUNK], vec![2; 1]];
+async fn rejected_upload_never_exposes_remote_text() {
+    for (fault, expected_calls) in [
+        (Fault::RejectedSession, vec![BEGIN]),
+        (Fault::RejectedCompletion, vec![BEGIN, COMPLETE]),
+    ] {
+        for codec in CODECS {
+            let remote = Remote::new(codec, &[], fault);
+            let (endpoint, server) = serve(Arc::clone(&remote)).await;
 
-    let connect = replay(
-        Codec::Connect,
-        &whole,
-        &reference(b"abc"),
-        Fault::ResumedSession,
-    )
-    .await;
-    let json_whole = replay(
-        Codec::Json,
-        &whole,
-        &reference(b"abc"),
-        Fault::ResumedSession,
-    )
-    .await;
-    let json_split = replay(
-        Codec::Json,
-        &split,
-        &reference(&split.concat()),
-        Fault::ResumedSession,
-    )
-    .await;
+            let result = client(codec, &endpoint)
+                .put_blob(&NodeContext::new(), BlobInput::json(Vec::new()))
+                .await;
 
-    assert_stable_failure(&connect);
-    assert_eq!(connect.calls, [BEGIN]);
-    assert_eq!(json_whole.result.expect("JSON returns the bytes"), b"abc");
-    assert_eq!(json_whole.calls, [BEGIN, DOWNLOAD, COMPLETE]);
-    assert_stable_failure(&json_split);
-    assert_eq!(reason(&json_split), final_check(Codec::Json));
-    assert_eq!(json_split.calls, [BEGIN, DOWNLOAD]);
+            server.abort();
+            assert_hides_remote_text(&result.expect_err("rejected upload"));
+            assert_eq!(remote.calls(), expected_calls, "{codec:?}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn unrequested_resume_point_stops_after_begin() {
+    let chunks = [b"abc".to_vec()];
+    for codec in CODECS {
+        let outcome = replay(codec, &chunks, &reference(b"abc"), Fault::ResumedSession).await;
+
+        assert_stable_failure(&outcome);
+        assert_eq!(outcome.calls, [BEGIN], "{codec:?}");
+    }
 }
 
 /// These fields exist only on the protobuf chunk, so there is no JSON equivalent to replay.
@@ -430,58 +432,61 @@ async fn connect_only_chunk_fields_are_checked_on_arrival() {
     }
 }
 
-/// Baseline difference: the JSON client ignores `accepted` in the download completion reply.
 #[tokio::test]
-async fn rejected_completion_fails_only_on_connect() {
+async fn rejected_completion_fails_the_download() {
     let chunks = [b"abc".to_vec()];
-    let expected = reference(b"abc");
+    for codec in CODECS {
+        let outcome = replay(
+            codec,
+            &chunks,
+            &reference(b"abc"),
+            Fault::RejectedCompletion,
+        )
+        .await;
 
-    let connect = replay(
-        Codec::Connect,
-        &chunks,
-        &expected,
-        Fault::RejectedCompletion,
-    )
-    .await;
-    let json = replay(Codec::Json, &chunks, &expected, Fault::RejectedCompletion).await;
-
-    assert_stable_failure(&connect);
-    assert_eq!(connect.calls, [BEGIN, DOWNLOAD, COMPLETE]);
-    assert_eq!(json.result.expect("JSON returns the bytes"), b"abc");
-    assert_eq!(json.calls, [BEGIN, DOWNLOAD, COMPLETE]);
+        assert_stable_failure(&outcome);
+        assert_hides_remote_text(outcome.result.as_ref().expect_err("rejected"));
+        assert_eq!(outcome.calls, [BEGIN, DOWNLOAD, COMPLETE], "{codec:?}");
+    }
 }
 
-/// Baseline difference: only Connect turns the context deadline into a request timeout. The JSON
-/// client is still waiting long after the deadline passed.
 #[tokio::test]
-async fn deadline_bounds_a_stalled_chunk_only_on_connect() {
+async fn deadline_bounds_a_stalled_chunk() {
     for codec in CODECS {
-        let remote = Arc::new(Remote {
-            codec,
-            chunks: vec![b"abc".to_vec()],
-            fault: Fault::Stall,
-            transfer_id: Mutex::default(),
-            calls: Mutex::default(),
-        });
+        let remote = Remote::new(codec, &[b"abc".to_vec()], Fault::Stall);
         let (endpoint, server) = serve(Arc::clone(&remote)).await;
         let mut context = NodeContext::new();
         context.execution.deadline_at = Some(context.clock.now() + Duration::from_millis(500));
 
-        let waited = timeout(
-            Duration::from_secs(3),
+        let result = timeout(
+            Duration::from_secs(10),
             client(codec, &endpoint).get_blob(&context, &reference(b"abc")),
         )
-        .await;
+        .await
+        .expect("the client returns at the deadline");
 
         server.abort();
-        let calls = remote.calls.lock().expect("calls lock").clone();
+        let calls = remote.calls();
         assert_eq!(calls, [BEGIN, DOWNLOAD], "{codec:?}");
-        match codec {
-            Codec::Connect => {
-                let result = waited.expect("Connect returns at the deadline");
-                assert_stable_failure(&Replay { result, calls });
-            }
-            Codec::Json => assert!(waited.is_err(), "JSON has no client-side deadline"),
-        }
+        assert_stable_failure(&Replay { result, calls });
+    }
+}
+
+#[tokio::test]
+async fn expired_deadline_makes_no_call() {
+    for codec in CODECS {
+        let remote = Remote::new(codec, &[], Fault::None);
+        let (endpoint, server) = serve(Arc::clone(&remote)).await;
+        let mut context = NodeContext::new();
+        context.execution.deadline_at = Some(context.clock.now() - Duration::from_secs(1));
+
+        let result = client(codec, &endpoint)
+            .get_blob(&context, &reference(b""))
+            .await;
+
+        server.abort();
+        let calls = remote.calls();
+        assert!(calls.is_empty(), "{codec:?}: {calls:?}");
+        assert_stable_failure(&Replay { result, calls });
     }
 }
