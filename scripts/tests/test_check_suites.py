@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
 import re
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -66,6 +68,46 @@ class CheckSuiteTests(unittest.TestCase):
         fetch = affected_case.index("cargo fetch --locked")
         self.assertLess(fetch, affected_case.index("fuzz module is unavailable to normal consumers"))
         self.assertLess(fetch, affected_case.index("run_docs"))
+
+    def affected_cargo_commands(self, *packages: str) -> list[str]:
+        with tempfile.TemporaryDirectory(prefix="flektor-affected-suite-") as temporary:
+            root = Path(temporary)
+            (root / "scripts/internal").mkdir(parents=True)
+            for name in ("scripts/check.sh", "scripts/internal/timing.sh"):
+                (root / name).write_text((ROOT / name).read_text(encoding="utf-8"), encoding="utf-8")
+            log = root / "cargo.log"
+            for name, body in (("python3", ""), ("cargo", 'printf "%s\\n" "$*" >> "$CARGO_LOG"\n')):
+                tool = root / "bin" / name
+                tool.parent.mkdir(exist_ok=True)
+                tool.write_text(f"#!/bin/sh\n{body}", encoding="utf-8")
+                tool.chmod(0o755)
+            subprocess.run(
+                ["sh", str(root / "scripts/check.sh"), "affected", *packages],
+                cwd=root,
+                env=os.environ | {
+                    "PATH": str(root / "bin") + os.pathsep + os.environ["PATH"],
+                    "CARGO_LOG": str(log),
+                    "FLEKTOR_TIMINGS_FILE": "",
+                },
+                capture_output=True,
+                check=True,
+            )
+            return log.read_text(encoding="utf-8").splitlines()
+
+    def test_affected_suite_never_enables_all_benchmark_features(self) -> None:
+        commands = self.affected_cargo_commands("flektor-host", "flektor-app-benchmarks")
+
+        all_features = [command for command in commands if "--all-features" in command]
+        self.assertEqual([command.split()[0] for command in all_features], ["check", "clippy", "test"])
+        for command in all_features:
+            self.assertIn("-p flektor-host", command)
+            self.assertNotIn("flektor-app-benchmarks", command)
+        self.assertTrue(any("-p flektor-app-benchmarks" in c and "--features" in c for c in commands))
+
+    def test_affected_suite_with_only_benchmarks_skips_the_all_feature_passes(self) -> None:
+        commands = self.affected_cargo_commands("flektor-app-benchmarks")
+
+        self.assertFalse([command for command in commands if "--all-features" in command])
 
     def test_worker_suite_runs_rust_and_typescript_protocol_tests(self) -> None:
         source = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
