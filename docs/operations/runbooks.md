@@ -285,6 +285,11 @@ Admission and readiness differ while a backlog drains. Admission pauses at
 it is ready with `backlog_warning` while starts are still rejected. Use
 `flektor_host_backlog_pressure` to decide whether admission is paused.
 
+A pause also holds while the observer reports pending work whose oldest age is unknown: an outbox
+with pending items and no age, or, for a pause that the delayed-job fallback started, a delayed job
+without an age. Readiness may report no backlog reason during that time. Restore the age signal or drain the pending work to
+resume new starts. Unknown ages never start a pause.
+
 The warning rules read the deployment's warning age from
 `flektor_host_backlog_warn_threshold_seconds`, and the pause rule reads the Host's own decision, so
 custom thresholds need no rule change. The join uses the `instance` and `job` target labels.

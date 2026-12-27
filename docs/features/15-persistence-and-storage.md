@@ -119,7 +119,8 @@ With an installed `QueueObservationPort`, the Host observes the pending count an
 durable PostgreSQL outboxes. The PostgreSQL-only profile installs no observer, so none of what
 follows applies to it; see [backlog alerts](../operations/runbooks.md#durable-backlog-alerts). It warns when
 the oldest item exceeds five minutes, pauses admission of new starts after 30 minutes, and resumes
-automatically when every oldest pending age falls below five minutes. Running executions keep
+automatically when every oldest pending age falls below five minutes. Pending work of unknown age
+keeps an earlier pause. Running executions keep
 committing and accepted obligations are never dropped. A prolonged outage is recovered by restoring
 the relevant consumer and allowing the durable backlog to drain; database storage remains the
 operator's responsibility. See the [Growing outbox runbook](../operations/runbooks.md#outbox-acumulado).

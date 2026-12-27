@@ -32,7 +32,21 @@ struct AdmissionGateInner {
     starts_changed: Notify,
 }
 
+/// One backlog observation as the admission gate reads it.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct BacklogSample {
+    pub(crate) outbox: &'static str,
+    pub(crate) oldest_age_ms: Option<u64>,
+    /// The age comes from the delayed-job fallback.
+    pub(crate) from_delayed_job: bool,
+    /// An outbox holds pending items of unknown age.
+    pub(crate) unmeasured_outbox: bool,
+    /// The delayed-job fallback holds work of unknown age.
+    pub(crate) unmeasured_delayed_job: bool,
+}
+
 struct BacklogAdmissionState {
+    from_delayed_job: bool,
     outbox: &'static str,
     oldest_age_ms: Option<u64>,
     pressure_active: bool,
@@ -42,6 +56,7 @@ struct BacklogAdmissionState {
 impl Default for BacklogAdmissionState {
     fn default() -> Self {
         Self {
+            from_delayed_job: false,
             outbox: "job",
             oldest_age_ms: None,
             pressure_active: false,
@@ -160,23 +175,36 @@ impl AdmissionGate {
         })
     }
 
+    /// Applies one backlog observation and returns whether its age calls for a warning.
+    ///
+    /// Work of unknown age is no evidence of a drained backlog, so it keeps an earlier pause and
+    /// its last measurement. It never starts one. A delayed job without an age keeps only a pause
+    /// that a delayed job started: it says nothing about an outbox that has drained.
     pub(crate) fn observe_outbox_backlog(
         &self,
-        outbox: &'static str,
-        oldest_age_ms: Option<u64>,
+        sample: BacklogSample,
         warn_after_ms: u64,
         pause_after_ms: u64,
     ) -> Result<bool, CoreError> {
         let mut backlog = self.inner.backlog.lock().map_err(|_| CoreError::Message {
             message: "admission backlog state is unavailable".into(),
         })?;
+        let oldest_age_ms = sample.oldest_age_ms;
         let warning = oldest_age_ms.is_some_and(|age| age >= warn_after_ms);
+        let unmeasured =
+            sample.unmeasured_outbox || (sample.unmeasured_delayed_job && backlog.from_delayed_job);
+        if unmeasured && !warning && backlog.pressure_active {
+            backlog.pause_admission_after_ms = pause_after_ms;
+            Metrics::host_backlog_pressure(true);
+            return Ok(false);
+        }
         let pressure_active = oldest_age_ms.is_some_and(|age| {
             age >= pause_after_ms || (backlog.pressure_active && age >= warn_after_ms)
         });
         if oldest_age_ms.is_some() {
-            backlog.outbox = outbox;
+            backlog.outbox = sample.outbox;
         }
+        backlog.from_delayed_job = sample.from_delayed_job;
         backlog.oldest_age_ms = oldest_age_ms;
         backlog.pressure_active = pressure_active;
         backlog.pause_admission_after_ms = pause_after_ms;

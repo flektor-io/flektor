@@ -86,8 +86,12 @@ The fixtures record the current behavior. Changing any of these needs a separate
 | 600 s after an 1,800 s pause (default thresholds) | Warning, Host ready | Stays paused until the age falls below 300 s |
 | Pending items with no known age | No backlog reason | Releases an earlier pause |
 
-The last row conflicts with the rule that an unknown age is not evidence of freshness. The selection
-keeps the age unknown, and the admission gate still treats it as no pressure.
+The last row conflicted with the rule that an unknown age is not evidence of freshness. The owner
+approved a separate policy change: admission now keeps an earlier pause, and its last measurement,
+while pending outbox items have no known age. A delayed job without an age keeps only a pause that
+the delayed-job fallback started, so it cannot hold a drained outbox pause. Unknown ages still never
+start a pause, and readiness is unchanged. The PostgreSQL outbox query and the Kafka observer report an age for all pending work, so
+the case applies to injected observers.
 
 ### Evidence
 
