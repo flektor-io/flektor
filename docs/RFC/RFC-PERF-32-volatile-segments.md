@@ -57,3 +57,12 @@ effects, receipts and retained bytes after drain. Require fewer activations and 
 threshold on eligible graphs. Protect unrelated short executions and mixed-I/O throughput.
 Fall back before consuming a job. Revert the private path and keep the port default false
 unless every atomic guarantee is satisfied.
+
+## Campaign result
+
+**REJECTED for dispatch-only B39.** At 320 nodes, 280 completions emitted no
+successor jobs and only five emitted a single eligible job. Summed dispatch time
+was 27.6 ms against 776 ms caller p50. Keep volatile commits individually visible.
+Measure a dedicated pure chain before generalizing this result.
+
+See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-32).

@@ -294,7 +294,6 @@ class RepositoryMapTests(unittest.TestCase):
             "architecture",
             "connectors",
             "engine",
-            "extensions",
             "hosting",
             "infrastructure",
             "plugins",

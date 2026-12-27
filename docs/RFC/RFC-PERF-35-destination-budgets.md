@@ -58,3 +58,12 @@ in caller latency or work per successful execution, no quota violations, no dupl
 effects and no regression in neighboring tenants. Report requests per success and retry
 counts. Keep current settings by default. Remove the optional batching path independently
 of measurement and restore one request per operation.
+
+## Campaign result
+
+**REJECTED for bypass or coalescing.** The unpaced synthetic 80-node control
+took 68.8 ms vs 202.6 ms with ordinary spacing. In short load runs increasing
+workers at a fixed rate could worsen the queue. Routes are distinct. Preserve
+provider quotas and require explicit equivalence before batching reads.
+
+See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-35).

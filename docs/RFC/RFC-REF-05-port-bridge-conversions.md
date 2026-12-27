@@ -1,6 +1,6 @@
 # RFC REF-05 · Test PortBridge equivalence before sharing conversions
 
-**Proposed · P2 · M · Host transport**
+**Implemented · P2 · M · Host transport**
 
 [Refactoring roadmap](README.md#refactoring-roadmap) · Source review `f61b5da`
 
@@ -52,3 +52,57 @@ diagnostics. Compare bytes copied and digest calls for a large transfer before a
 
 No wire, public SDK, storage or negotiation changes. Revert the predicate independently
 of the fixtures. A change to accepted messages requires [contract review](../features/24-versioning-compatibility-and-contracts.md).
+
+## Implementation record
+
+**Outcome:** the equivalence tests stay and the predicate is not adopted. The
+[CQ-3](RFC-CQ-3-duplication-and-dead-code.md) exception still applies.
+
+### Download baseline
+
+Both clients run `BeginBlobTransfer`, then `DownloadBlobChunk` until they hold the object, then
+`CompleteBlobTransfer`.
+
+| Step | Connect | JSON |
+| --- | --- | --- |
+| Before any call | Configuration, transfer limit, resume prefix length | Configuration, transfer limit |
+| Begin request | Protobuf call context and transfer fields, `after_sequence` set by the caller | The same fields, `afterSequence` always 0 |
+| Session checks | `accepted`, then `received_bytes` and `next_sequence` against the resume point | `accepted` and `transferId`; the resume point is not compared |
+| Chunk request | Transfer ID, sequence, `max_bytes`; call context as headers and deadline | Transfer ID, sequence, `maxBytes`; no call context |
+| Chunk reply | Transfer ID, sequence, offset, payload, digest | Binary payload and digest header; the other three fields do not exist |
+| Chunk checks, in order | Transfer ID, sequence, offset, non-empty, remaining capacity, digest | Size at most the configured chunk, non-empty, digest |
+| Final check | Length, then digest | Length, then digest |
+| Completion reply | `accepted` and transfer ID are checked | Decoded and then ignored |
+| Deadline | Request timeout from the context deadline | No client timeout |
+| Failure through `PortBridgeTransport` | `StoreFailed`, message redacted | `StoreFailed`; a rejected session carries the remote message |
+
+### Predicate trial
+
+A private `matches_reference(&[u8], &BlobRef)` in the conversion module replaced the final check at
+both call sites, and the PortBridge tests passed with it. It was reverted: it names one comparison
+of a length and a digest without removing any decision from the callers. The digest itself already
+has one owner, `BlobRef::content_hash`, so a change to it does not need the predicate. Error types,
+messages and completion calls differ and stay with each client. The predicate borrowed the bytes
+and computed one digest, the same as the inline check, so no copy or digest measurement could tell
+them apart.
+
+### Differences to resolve separately
+
+The tests pin the current behavior, so a fix for any of these must update its case. Each changes
+which replies are accepted or what a caller sees, and therefore needs
+[contract review](../features/24-versioning-compatibility-and-contracts.md).
+
+1. The JSON client returns the object when the remote rejects the download completion.
+2. The JSON client applies no timeout from the context deadline, so a stalled remote can hold a
+   transfer indefinitely.
+3. The JSON client places the remote session message in the store error reason, and it reaches the
+   error envelope.
+4. The JSON client does not compare the session resume point with the one it requested.
+
+### Evidence
+
+`equivalence_tests.rs` beside the clients replays each case over a local HTTP listener. It covers
+empty and multi-chunk objects, short and oversized objects, a wrong final digest, a wrong chunk
+digest, a rejected session, a rejected completion, an unrequested resume point, a deadline, and the
+Connect-only transfer ID, sequence and offset mismatches. Removing the digest comparison from the
+trial predicate made the wrong-final-digest case fail. No production code changed.

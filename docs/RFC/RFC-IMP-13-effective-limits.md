@@ -1,6 +1,6 @@
 # RFC IMP-13 · Explain requested and effective resource limits
 
-**Proposed · P2 · S · Contracts and SDK documentation**
+**Implemented · P2 · S · Contracts and SDK documentation**
 
 [Improvement roadmap](README.md) · Baseline `e70a1ece1` · [PROD-A01](../analysis/product-scope-and-complexity.md)
 
@@ -27,3 +27,31 @@ Verify ancestor clamping, a valid increase of the entire chain, invalid event si
 ## Compatibility and rollback
 
 Documentation and fixtures only. No new flag, diagnostic wire field or default. Remove examples that cannot be tied to a supported public profile.
+
+## Implementation record
+
+Recorded on 2026-12-27. Commit `cfd4f2dd12d74e4002b61b4f4ff2f37f5d45f284`, `tree_digest`
+`sha256:acf7d1c9fb9f37f3bae3c5f597468c872d2046cae0ee49ea15999eb89d3f8509`, Rust 1.100.1, Linux x86-64.
+Documentation, one test and its fixture changed. No product code changed.
+
+- [Requested and effective resource limits](../getting-started/resource-limits.md) holds the examples,
+  next to the quickstarts of each consumer profile.
+- `sdk/rust/tests/effective_limits.rs` compares the guide and its fixture with `LimitSet::normalize`,
+  `HostOptions`, the current defaults and the `limitSet` schema of `HostOptions`.
+
+| Command | Result |
+| --- | --- |
+| `cargo test -p flektor-sdk --features runtime --test effective_limits` | 10 passed, also after the rebase |
+| The same test with `DEFAULT_BACKLOG_WARN_AFTER_MS` set to 300001 | 1 failed, as required |
+| `./scripts/check.sh affected --docs flektor-sdk` | Passed before the rebase, without debug symbols |
+| TypeScript `Flektor.create` with a locally built bridge | Valid limits ran, `eventBytes` below `viewBytes` returned `INVALID_INPUT` |
+
+The full `./scripts/check.sh` suite is left to CI for the pull request head.
+
+Observed and not changed, because this RFC adds no behaviour:
+
+- Host startup reports `hostConfig.runtime` for both rejected combinations, without the reason.
+- A `limits` object without `mode` uses `observe`, although an omitted object is enforced.
+- The Rust SDK exports `LimitSet` and does not export the type of its `mode` field.
+- With `timelineAppendEntries: 1` and `mode: "enforce"`, a TypeScript run of the quickstart workflow
+  did not finish within 25 s.

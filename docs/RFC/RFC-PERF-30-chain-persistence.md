@@ -55,3 +55,12 @@ group size. Reject a faster result that exceeds the agreed memory or control-lat
 Test two Hosts, lost response, duplicate prefix, final-step fence expiry, forced rollback,
 restart at each boundary and equal replay. Require the shared threshold over the best safe
 existing configuration. Restore the per-step loop without changing persisted data.
+
+## Campaign result
+
+**BLOCKED for production.** At 80 nodes, the existing chain reduced claims to
+40 but still rewrote the current document 80 times. A logged replay model saved
+37.4% WAL at observed group boundaries. It did not exercise duplicate prefixes,
+late expiry or the real transactional effects. Require native replay parity first.
+
+See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-30).

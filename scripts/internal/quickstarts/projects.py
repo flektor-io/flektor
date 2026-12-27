@@ -127,10 +127,9 @@ class ProjectInstaller:
     @staticmethod
     def _rust_commands(project: Path) -> tuple[tuple[str, ...], ...]:
         commands: list[tuple[str, ...]] = []
-        if (project / "tests/workflow_testing.rs").is_file():
-            commands.append(
-                ("cargo", "test", "--offline", "--locked", "--test", "workflow_testing")
-            )
+        for test in ("workflow_testing", "consumer_tasks"):
+            if (project / f"tests/{test}.rs").is_file():
+                commands.append(("cargo", "test", "--offline", "--locked", "--test", test))
         commands.append(("cargo", "run", "--offline", "--locked"))
         return tuple(commands)
 
