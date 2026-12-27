@@ -115,6 +115,13 @@ def matrix() -> list[dict]:
         test_file = ROOT / entry["testFile"]
         if not test_file.is_file() or test_file.stem != entry["testTarget"]:
             raise ValueError(f"{entry['packageId']}: promotion target does not match an existing test")
+        additional = entry.get("additionalTestTargets", [])
+        if not isinstance(additional, list) or any(
+            not isinstance(target, str)
+            or not test_file.with_name(f"{target}.rs").is_file()
+            for target in additional
+        ):
+            raise ValueError(f"{entry['packageId']}: additional targets must be existing tests")
         status_entry = status_by_id.get(entry["packageId"])
         if status_entry is None or entry["testFile"] not in status_entry.get("serviceTests", []):
             raise ValueError(f"{entry['packageId']}: promotion test is missing from connector status")

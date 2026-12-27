@@ -31,11 +31,8 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.prepare.outputs.connectors) }}
     env:
-      CARGO_PACKAGE: ${{ matrix.cargoPackage }}
-      FEATURES: ${{ join(matrix.features, ',') }}
+      PACKAGE_ID: ${{ matrix.packageId }}
       TEST_TARGET: ${{ matrix.testTarget }}
-      TEST_FILTER: ${{ matrix.testFilter }}
-      INCLUDE_IGNORED: ${{ matrix.includeIgnored }}
       SETUP: ${{ matrix.setup }}
       FLEKTOR_TEST_SERVICES: "1"
     steps:
@@ -44,7 +41,6 @@ jobs:
         run: |
           {
             echo "KUBECONFIG=$RUNNER_TEMP/flektor-kind-kubeconfig"
-            echo "PROMOTION_LOG=$RUNNER_TEMP/connector-promotion.log"
             echo "PROMOTION_EVIDENCE=$RUNNER_TEMP/connector-promotion-evidence"
           } >> "$GITHUB_ENV"
       - name: Install protoc
@@ -72,8 +68,10 @@ jobs:
             echo "testTarget=$TEST_TARGET"
             echo "setup=$SETUP"
           } > "$PROMOTION_EVIDENCE/summary.txt"
-        env:
-          PACKAGE_ID: ${{ matrix.packageId }}
+      - name: Check the test selection
+        run: >-
+          python3 scripts/internal/run_connector_promotion.py discover
+          --package-id "$PACKAGE_ID" --evidence "$PROMOTION_EVIDENCE"
       - name: Install kind and kubectl
         if: matrix.setup == 'kind'
         run: |
@@ -112,30 +110,12 @@ jobs:
       - name: Run promotion suite
         env:
           FLEKTOR_KUBERNETES_IMAGE: ${{ steps.kubernetes-image.outputs.image }}
-        run: |
-          set -o pipefail
-          cargo_args=(test --package "$CARGO_PACKAGE")
-          if [[ -n "$FEATURES" ]]; then
-            cargo_args+=(--features "$FEATURES")
-          fi
-          cargo_args+=(--test "$TEST_TARGET" --locked --)
-          test_args=(--nocapture)
-          if [[ "$INCLUDE_IGNORED" == "true" ]]; then
-            test_args+=(--ignored)
-          fi
-          if [[ -n "$TEST_FILTER" ]]; then
-            test_args+=("$TEST_FILTER")
-          fi
-          cargo "${cargo_args[@]}" "${test_args[@]}" 2>&1 | tee "$PROMOTION_LOG"
-          if [[ "$CARGO_PACKAGE" == "flektor-connector-messaging-provider" ]]; then
-            cargo test --package "$CARGO_PACKAGE" --features "$FEATURES" --test promotion --locked -- --nocapture 2>&1 | tee -a "$PROMOTION_LOG"
-          fi
+        run: >-
+          python3 scripts/internal/run_connector_promotion.py run
+          --package-id "$PACKAGE_ID" --evidence "$PROMOTION_EVIDENCE"
       - name: Record result
         if: always()
         run: |
-          if [[ -f "$PROMOTION_LOG" ]]; then
-            cp "$PROMOTION_LOG" "$PROMOTION_EVIDENCE/promotion.log"
-          fi
           printf 'result=%s\n' "$JOB_RESULT" >> "$PROMOTION_EVIDENCE/summary.txt"
           cat "$PROMOTION_EVIDENCE/summary.txt" >> "$GITHUB_STEP_SUMMARY"
         env:

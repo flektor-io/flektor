@@ -56,6 +56,34 @@ class ConnectorPromotionTests(unittest.TestCase):
         )
         self.assertEqual(upload["with"]["retention-days"], 90)
 
+    def test_selection_is_checked_before_a_cluster_is_provisioned(self):
+        # Arrange
+        root = Path(check_connector_promotion.__file__).resolve().parents[2]
+        workflow = yaml.safe_load((root / ".github/workflows/connector-promotion.yml").read_text())
+        steps = workflow["jobs"]["promotion"]["steps"]
+
+        # Act
+        commands = [step.get("run", "") for step in steps]
+        discovery = next(i for i, run in enumerate(commands) if "connector_promotion.py discover" in run)
+        cluster = next(i for i, run in enumerate(commands) if "kind create cluster" in run)
+        campaign = next(i for i, run in enumerate(commands) if "connector_promotion.py run" in run)
+
+        # Assert
+        self.assertLess(discovery, cluster)
+        self.assertLess(cluster, campaign)
+
+    def test_both_messaging_targets_are_declared(self):
+        # Arrange / Act
+        messaging = next(
+            entry
+            for entry in check_connector_promotion.matrix()
+            if entry["packageId"] == "flektor-messaging"
+        )
+
+        # Assert
+        self.assertEqual(messaging["testTarget"], "kafka_conformance")
+        self.assertEqual(messaging["additionalTestTargets"], ["promotion"])
+
 
 if __name__ == "__main__":
     unittest.main()

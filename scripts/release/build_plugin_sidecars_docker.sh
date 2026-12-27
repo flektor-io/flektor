@@ -51,6 +51,7 @@ run_builder() {
   --env RUSTUP_HOME=/rust-home/.rustup \
   --env CARGO_TARGET_DIR=/workspace/target \
   --env "CARGO_BUILD_JOBS=$builder_cargo_jobs" \
+  --env CARGO_PROFILE_DEV_DEBUG=0 \
   --env "RUSTFLAGS=$rustflags" \
   "$image_reference" bash -euo pipefail -s <<'CONTAINER_SCRIPT'
 dnf install -y curl shadow-utils unzip python3 cyrus-sasl-devel \
@@ -93,6 +94,9 @@ if [[ "$SIDECAR_MODE" == --only-privileged-tests ]]; then
   . scripts/release/delegate_container_cgroups.sh
   chown -R "$HOST_UID:$HOST_GID" "$FLEKTOR_PLUGIN_CGROUP_ROOT" /sys/fs/cgroup/init
   chown "$HOST_UID:$HOST_GID" /sys/fs/cgroup/cgroup.procs
+  # Landlock does not match an executable on the shared directory of Docker Desktop.
+  export CARGO_TARGET_DIR=/var/tmp/flektor-privileged-tests
+  install -d -o "$HOST_UID" -g "$HOST_GID" "$CARGO_TARGET_DIR"
 fi
 
 runuser --user flektor-builder --preserve-environment -- bash -euo pipefail -s <<'BUILDER_SCRIPT'
