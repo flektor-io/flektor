@@ -1,6 +1,6 @@
 # RFC REF-01 · Reduce snapshot copying on graph completion
 
-**Proposed · P1 · L · Runtime and Contracts**
+**Closed, negative result · P1 · L · Runtime and Contracts · No product change**
 
 [Refactoring roadmap](README.md#refactoring-roadmap) · Source review `f61b5da`
 
@@ -68,3 +68,61 @@ outside run spread without material regression in the controls. A negative resul
 Keep serialized snapshots, canonical hashes and SDK baselines identical. A different public
 representation requires separate [contract review](../features/24-versioning-compatibility-and-contracts.md).
 Revert only the private optimization and retain the oracle cases. No migration or gate reset.
+
+## Implementation record
+
+Recorded on 2026-12-27 at `ee477fa`.
+
+### Decision
+
+No private optimization is prototyped or adopted. [IMP-10](RFC-IMP-10-snapshot-attribution.md) owns
+the go/no-go decision and closed with no layout change. At 320 nodes the node map and the timeline
+together account for 19.7 % of allocated bytes (7.8 % and 11.9 %), and at 40 nodes for 4.5 %. An
+IMP-10 prototype allocated 21.8 % fewer bytes at 320 nodes while CPU and p50 stayed within
+run-to-run variation. Copying is not dominant, and no candidate that only removes these copies has
+a larger share to remove.
+
+### Where a completion copies
+
+A temporary probe printed the caller of each first write to shared timeline entries while a test
+committed one successful completion. It was removed afterwards.
+
+1. `collect_in_chain` or the CAS loop in
+   [commit.rs](../../engine/runtime/src/engine/commit.rs) keeps revision k as `transition_base`.
+2. [reduce_completion](../../engine/runtime/src/transition.rs) borrows revision k and builds the
+   after-view in `into_snapshot`. This is the first copy. The view is dropped once the delta exists.
+3. [persist_complete_plain](../../engine/runtime/src/engine/completion/policy.rs) applies the delta
+   to its own handle of revision k with `materialize_owned`. That handle still shares its
+   containers with `transition_base`, so this is the second copy.
+4. The commit builds the durable delta from `transition_base` and the final view, then drops
+   `transition_base`.
+
+The volatile store copies once more only when another handle still holds revision k. In test builds
+its event capture is such a holder.
+
+The first consumer of a complete after-view is the completion policy, which settles the status and
+the terminal state before the commit. The local runner materializes the delta for its workflow
+metrics. A compensation job is not a `JobKind::Run`, so it takes `persist_complete_plain` and the
+same steps. This part of the trace comes from the source, not from the probe.
+
+### Why one application is not a local change
+
+The reducer's after-view is not interchangeable with the materialized view. A delta carries appended
+timeline entries only, and `apply_timeline_tail` can edit an entry through `update_last`. Reusing the
+reducer's view would have to prove that both agree on every path, or change what stores persist.
+The measured share does not justify that work.
+
+### Oracle cases
+
+[snapshot_sync_tests.rs](../../engine/runtime/src/transition/snapshot_sync_tests.rs) keeps the current
+reducer as the oracle. A reader holds revision k while k+1 is committed. The borrowed, owned and
+moving materializations give the same bytes, two reductions give the same delta, a rejected commit
+leaves revision k stored, and the reader keeps its value. The cases cover a join, a retried
+completion, a skip, compensation with and without a cancelled lifecycle status, and replay of
+serialized deltas from a serialized view at every cut of a graph with a join. The patched PostgreSQL
+journal keeps its own [PERF-17](RFC-PERF-17-durable-journal.md) tests and is not changed.
+
+### Not measured
+
+No paired campaign, full-view reader latency or post-drain memory was run, because there is no
+candidate to compare. The cells above are the IMP-10 measurements at `4459660`.

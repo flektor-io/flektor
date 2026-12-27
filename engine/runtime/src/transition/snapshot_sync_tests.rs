@@ -11,14 +11,20 @@ use serde_json::{Value, json};
 use crate::application::operators::BuiltinOperators;
 use crate::application::plan::{Options, Planner, WorkflowCompiler};
 use crate::application::validate::WorkflowDocumentIntoValidatedExt;
-use crate::contracts::ports::Effects;
-use crate::domain::context::{DefinitionHash, ExecutionRef, InvocationId, TransitionId};
+use crate::contracts::ports::{Effects, ExecutionJournalStore, TransitionDelta};
+use crate::domain::context::{
+    DefinitionHash, ExecutionRef, InvocationId, NodeContext, TransitionId,
+};
 use crate::domain::node::VariablePatch;
 use crate::domain::state::{
-    ExecutionView, Job, JobKind, JobNodeRef, NORMALIZED_SCHEMA_VERSION, NodeState, STATE_STATUSES,
+    AttemptRecord, ExecutionView, Job, JobKind, JobNodeRef, NORMALIZED_SCHEMA_VERSION, NodeState,
+    STATE_LIFECYCLE_TERMINAL_STATUS, STATE_STATUSES,
 };
 use crate::domain::utils::JsonMap;
-use crate::domain::workflow::{NodeStatus, SkipReason, WorkflowDocument};
+use crate::domain::workflow::{
+    AttemptStatus, EventKind, NodeStatus, SkipReason, WorkflowDocument, WorkflowStatus,
+};
+use crate::local::volatile::VolatileExecutionStore;
 use crate::transition::tests::base_view;
 use crate::transition::{Command, CompletionCommand, ExecutionState, reduce_with_pure};
 
@@ -283,6 +289,192 @@ proptest! {
             };
             let finish = finishes.get(&node).copied().unwrap_or(Finish::Success);
             step(&mut state, &node, finish);
+        }
+    }
+}
+
+/// Canonical bytes of a view, including every field that the stores persist.
+fn view_bytes(view: &ExecutionView) -> Vec<u8> {
+    serde_json::to_vec(view).expect("view serializes")
+}
+
+fn delta_bytes(delta: &TransitionDelta) -> Vec<u8> {
+    serde_json::to_vec(delta).expect("delta serializes")
+}
+
+/// Commits `command` on revision k while a reader holds that revision.
+///
+/// The current reducer is the oracle. Every way to materialize its delta must agree, a rejected
+/// commit must leave the stored revision unchanged, and the reader must keep the old value.
+async fn commit_with_reader(state: &mut ExecutionState, command: Command) -> TransitionDelta {
+    let reader = state.view.clone();
+    let held = view_bytes(&reader);
+
+    let delta = reduce_with_pure(state, command.clone())
+        .expect("transition")
+        .delta;
+    let again = reduce_with_pure(state, command).expect("transition").delta;
+    assert_eq!(delta_bytes(&delta), delta_bytes(&again));
+
+    let borrowed = delta.materialize(&state.view).expect("borrowed");
+    let owned = delta.materialize_owned(reader.clone()).expect("owned");
+    let moved = delta
+        .clone()
+        .materialize_owned_recoverable_move(reader.clone())
+        .map_err(|(_, error)| error)
+        .expect("moved");
+    assert_eq!(view_bytes(&borrowed), view_bytes(&owned));
+    assert_eq!(view_bytes(&borrowed), view_bytes(&moved));
+
+    let store = VolatileExecutionStore::new(None);
+    store.restore_view(reader.clone()).expect("restore");
+    let context = NodeContext::new();
+    let mut stale = delta.clone();
+    stale.expected_revision += 1;
+    stale.revision += 1;
+    assert!(
+        store
+            .commit_delta(&context, stale, Effects::default())
+            .await
+            .is_err()
+    );
+    let stored = store
+        .load(&context, &reader.execution)
+        .await
+        .expect("load")
+        .expect("stored view");
+    assert_eq!(view_bytes(&stored), held);
+
+    let committed = store
+        .commit_delta(&context, delta.clone(), Effects::default())
+        .await
+        .expect("commit");
+    assert_eq!(view_bytes(&committed.view), view_bytes(&borrowed));
+
+    assert_eq!(view_bytes(&reader), held);
+    assert_eq!(view_bytes(&stored), held);
+    state.view = borrowed;
+    delta
+}
+
+async fn finish_with_reader(
+    state: &mut ExecutionState,
+    node: &str,
+    finish: Finish,
+) -> TransitionDelta {
+    let command = completion(&state.view, node, finish);
+    commit_with_reader(state, command).await
+}
+
+fn event_kinds(delta: &TransitionDelta) -> Vec<EventKind> {
+    delta
+        .timeline_append
+        .iter()
+        .map(|entry| entry.kind)
+        .collect()
+}
+
+#[tokio::test]
+async fn a_reader_keeps_its_revision_across_a_join_and_a_skip() {
+    let mut join = Graph {
+        nodes: 3,
+        edges: BTreeSet::from([(0, 2), (1, 2)]),
+        ..Graph::default()
+    }
+    .started();
+    finish_with_reader(&mut join, "step0", Finish::Success).await;
+    finish_with_reader(&mut join, "step1", Finish::Success).await;
+    finish_with_reader(&mut join, "step2", Finish::Success).await;
+    assert_eq!(join.view.status, WorkflowStatus::Succeeded);
+
+    let mut skip = Graph::chain(3).started();
+    let delta = finish_with_reader(&mut skip, "step0", Finish::Skip).await;
+    assert_eq!(skip.view.nodes["step0"].status, NodeStatus::Skipped);
+    assert!(event_kinds(&delta).contains(&EventKind::NodeSkipped));
+}
+
+#[tokio::test]
+async fn a_reader_keeps_its_revision_across_a_retried_completion() {
+    let mut state = Graph::chain(2).started();
+    let mut command = completion(&state.view, "step0", Finish::Success);
+    let Command::Complete(inner) = &mut command;
+    inner.attempts = 2;
+    inner.max_attempts = 2;
+    inner.attempt_history = [AttemptStatus::Retrying, AttemptStatus::Succeeded]
+        .into_iter()
+        .zip(1..)
+        .map(|(status, attempt)| AttemptRecord {
+            attempt,
+            status,
+            started_at: None,
+            execution_duration_ms: None,
+            error: String::new(),
+            failure: None,
+            input: None,
+            input_capture_status: None,
+            source: None,
+            cache: None,
+            at: DateTime::<Utc>::default(),
+        })
+        .collect();
+
+    let delta = commit_with_reader(&mut state, command).await;
+
+    assert!(event_kinds(&delta).contains(&EventKind::NodeRetrying));
+}
+
+#[tokio::test]
+async fn a_reader_keeps_its_revision_across_compensation_and_cancellation() {
+    for cancelled in [false, true] {
+        let mut state = Graph {
+            compensated: BTreeSet::from([0, 1]),
+            ..Graph::chain(3)
+        }
+        .started();
+        finish_with_reader(&mut state, "step0", Finish::Success).await;
+        finish_with_reader(&mut state, "step1", Finish::Success).await;
+        let delta = finish_with_reader(&mut state, "step2", Finish::Failure).await;
+        assert!(event_kinds(&delta).contains(&EventKind::NodeCompensating));
+        if cancelled {
+            state.view.state.insert(
+                STATE_LIFECYCLE_TERMINAL_STATUS.into(),
+                json!(WorkflowStatus::Cancelled.as_str()),
+            );
+        }
+        let delta = finish_with_reader(&mut state, "undo1", Finish::Success).await;
+        assert!(event_kinds(&delta).contains(&EventKind::NodeCompensated));
+        finish_with_reader(&mut state, "undo0", Finish::Success).await;
+        assert!(state.view.status.is_terminal());
+    }
+}
+
+#[tokio::test]
+async fn replay_from_a_journal_cut_matches_the_live_view() {
+    let graph = Graph {
+        nodes: 5,
+        edges: BTreeSet::from([(0, 1), (0, 2), (1, 3), (2, 3), (3, 4)]),
+        ..Graph::default()
+    };
+    for cut in 0..graph.nodes {
+        let mut state = graph.started();
+        let mut restored: Option<ExecutionView> = None;
+        for index in 0..graph.nodes {
+            if index == cut {
+                // A journal stores the view without its definition.
+                let mut view: ExecutionView =
+                    serde_json::from_slice(&view_bytes(&state.view)).expect("view");
+                view.definition = Arc::clone(&state.view.definition);
+                restored = Some(view);
+            }
+            let delta =
+                finish_with_reader(&mut state, &format!("step{index}"), Finish::Success).await;
+            if let Some(view) = restored.take() {
+                let patch: TransitionDelta =
+                    serde_json::from_slice(&delta_bytes(&delta)).expect("delta");
+                let next = patch.materialize_owned(view).expect("replay");
+                assert_eq!(view_bytes(&next), view_bytes(&state.view), "cut {cut}");
+                restored = Some(next);
+            }
         }
     }
 }
