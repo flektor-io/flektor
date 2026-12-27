@@ -27,7 +27,7 @@ language. `remote_client.py` runs it with the Python standard library only. It i
 Start a server on the loopback address, set its token, and run the scenarios:
 
 ```sh
-export FLEKTOR_TOKEN='<the token of the test server>'
+export FLEKTOR_TOKEN='<the token of the test server>' # gitleaks:allow (placeholder)
 FLEKTOR_ORGANIZATION=acme flektor-server &
 python3 scripts/conformance/clients/remote_client.py --organization acme
 ```

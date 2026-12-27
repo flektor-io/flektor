@@ -51,6 +51,7 @@ jobs:
         run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: Resolve affected SDKs and version matrices
         id: selection
@@ -110,6 +111,7 @@ jobs:
         run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -148,11 +150,12 @@ jobs:
         env:
           STARTED_AT: ${{ steps.timer.outputs.started_at }}
           RESULT: ${{ job.status }}
+          TARGET: ${{ matrix.target }}
         run: |
           now="$(date +%s)"
           started="${STARTED_AT:-$now}"
           elapsed=$((now - started))
-          printf '| %s (%s) | %s | %s seconds |\n' "$GITHUB_JOB" "${{ matrix.target }}" "$RESULT" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
+          printf '| %s (%s) | %s | %s seconds |\n' "$GITHUB_JOB" "$TARGET" "$RESULT" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
 
   quickstarts:
     name: Quickstarts
@@ -162,6 +165,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Start job timer
         id: timer
         run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
@@ -213,6 +218,7 @@ jobs:
         run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: Install protoc
         uses: ./.github/actions/install-protoc
@@ -257,6 +263,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -371,6 +378,7 @@ jobs:
         run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: Install protoc
         uses: ./.github/actions/install-protoc
@@ -448,6 +456,7 @@ jobs:
         run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: Install protoc
         uses: ./.github/actions/install-protoc
