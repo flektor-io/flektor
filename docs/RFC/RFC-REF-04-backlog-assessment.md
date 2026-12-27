@@ -1,6 +1,6 @@
 # RFC REF-04 · Share backlog selection while preserving admission policy
 
-**Proposed · P2 · M · Contracts, Runtime and observability**
+**Implemented · P2 · M · Contracts, Runtime and observability**
 
 [Refactoring roadmap](README.md#refactoring-roadmap) · Source review `f61b5da`
 
@@ -58,3 +58,55 @@ used an installed provider. Report a missing series as unavailable evidence.
 
 No new persistence, transport or metrics contract. Revert the selector at both call sites
 together if the result differs. Keep the common fixtures and the independent IMP-07 alerts.
+
+## Implementation record
+
+**Outcome:** readiness and admission share one selection,
+`QueueObservationSnapshot::oldest_backlog_age_ms`. No behavior changed. Base `ccad6f1`.
+
+### Boundary decision
+
+The selection belongs to `flektor-contracts`, which both callers already depend on. The method is
+doc-hidden, as recorded in the
+[compatibility review](../features/24-versioning-compatibility-and-contracts.md#doc-hidden-port-methods),
+so the public API snapshots and the SDK facade do not change. It reads borrowed observations and
+returns the outbox kind with an optional age in milliseconds. It does not allocate.
+
+Each caller keeps its error handling, metric emission, readiness reasons and resume rule. Runtime
+still exports an unknown outbox age as zero.
+
+### Differences found
+
+The fixtures record the current behavior. Changing any of these needs a separate policy decision.
+
+| Input | Readiness | Runtime admission |
+| --- | --- | --- |
+| Durable outbox lookup fails | Uses the delayed job | Returns the error, counts it and keeps the gate state |
+| Queue observation fails | Adds no backlog reason, so a paused gate does not appear | Returns the error and stays paused |
+| 600 s after an 1,800 s pause (default thresholds) | Warning, Host ready | Stays paused until the age falls below 300 s |
+| Pending items with no known age | No backlog reason | Releases an earlier pause |
+
+The last row conflicts with the rule that an unknown age is not evidence of freshness. The selection
+keeps the age unknown, and the admission gate still treats it as no pressure.
+
+### Evidence
+
+`engine/runtime/src/engine/lifecycle/start/housekeeping/tests.rs` drives both paths from one injected
+observer. It covers both orderings of release and delayed job ages, tied ages, zero pending with an
+old age, a missing age, empty data, an unsupported age, millisecond saturation, an absent observer,
+both provider failures, the 299, 300, 1,800, 600 and 299 second replay with default and custom
+thresholds, and the exported gauges. These eight cases passed before the selection was extracted and
+after it.
+
+The PostgreSQL cases in `hosting/tests/postgres/postgres_backlog_alerts.rs` ran against
+`postgres:11-alpine`: one uses the installed profile without an observer, and two use an observer
+injected over the installed outbox.
+
+| Command | Result |
+| --- | --- |
+| `cargo test -p flektor-contracts --all-targets --all-features` | 1,656 passed, including `durable_backlog_readiness_warns_pauses_and_recovers` |
+| `cargo test -p flektor-runtime --all-targets --all-features` | 1,276 passed, 4 ignored |
+| `FLEKTOR_TEST_SERVICES=1 cargo test -p flektor-host --all-features --test postgres -- backlog` | 3 passed |
+
+No persisted, transport or metric contract changed. To roll back, restore the selection at both call
+sites and keep the fixtures.
