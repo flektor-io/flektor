@@ -67,3 +67,11 @@ Require transactional publication, pinned versions and recovery measurements
 before selecting a representation.
 
 See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-34).
+
+### Host experiment
+
+**Reject eager hydration.** Separate versioned output storage saved 87.5% WAL on 100 KiB
+seeded responses but regressed p50 by 5.3%. Repeated 10 KiB responses regressed by
+23.3%. Require selective reads and safe retention.
+
+See the [measurements and limits](../analysis/workflow-performance-integrated.md#perf-34).

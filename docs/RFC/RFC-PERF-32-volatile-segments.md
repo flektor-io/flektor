@@ -66,3 +66,11 @@ was 27.6 ms against 776 ms caller p50. Keep volatile commits individually visibl
 Measure a dedicated pure chain before generalizing this result.
 
 See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-32).
+
+### Host experiment
+
+**Reject dispatch alone.** On an 80-node pure line dispatch took 0.37 ms against 43.68
+ms caller p50. The volatile store still made 80 claims at limit 33. This experiment
+preserves per-step visibility.
+
+See the [measurements and limits](../analysis/workflow-performance-integrated.md#perf-32).

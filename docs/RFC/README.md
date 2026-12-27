@@ -10,6 +10,8 @@ Both can start independently of the improvement roadmap.
 
 See the [campaign results](../analysis/workflow-performance-campaign.md) for measured
 limits, rejected experiments and outstanding validation for each proposal.
+The [Host experiments](../analysis/workflow-performance-integrated.md) add paired
+measurements and recovery checks for the same eight proposals.
 
 Eight proposed experiments target large latency or resource improvements. Rank indicates
 suggested implementation order. P0 identifies the first engineering investigations in
