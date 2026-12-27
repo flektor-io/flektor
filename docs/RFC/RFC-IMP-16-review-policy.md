@@ -1,6 +1,6 @@
 # RFC IMP-16 · Choose one review trigger for large source files
 
-**Proposed · P3 · S · Architecture and tooling**
+**Implemented · P3 · S · Architecture and tooling**
 
 [Improvement roadmap](README.md) · Baseline `e70a1ece1` · [PROD-A02](../analysis/product-scope-and-complexity.md)
 
@@ -25,3 +25,19 @@ For either option, verify an unrecorded crossing, unexplained growth and an empt
 ## Compatibility and rollback
 
 No production effect. Keep the existing checker until an option is chosen. Revert any reporting extension together with its schema and fixtures. Leave substantive ownership reasons intact.
+
+## Implementation record
+
+Recorded on 2026-12-27. The owner chose review on growth only, without a calendar.
+
+- The inventory reasons no longer carry review dates, past or future. Git history records when an
+  entry changed. The threshold, line counts and ownership reasons are unchanged.
+- The checker is unchanged. Its tests cover an unrecorded crossing, unexplained growth and an empty
+  or blank justification.
+- The [scripts guide](../../scripts/README.md) states the policy. No calendar report, second
+  inventory or scheduled job was added.
+- The checker compares line counts only. It cannot detect an ownership change, or whether a reason
+  was revisited when a line count was raised. Code review covers both.
+- The growth of `catalog.rs` and `metrics.rs` from [IMP-07](RFC-IMP-07-backlog-alerts.md) had not
+  been recorded, so the checker failed on `main`. Both additions are backlog metrics in the same
+  registry and catalog, so their ownership reasons still hold. Their line counts are now recorded.
