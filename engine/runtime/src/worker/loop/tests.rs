@@ -2246,3 +2246,24 @@ fn runtime_config_reload_changes_workflow_metric_budgets() {
         .expect("apply budgets");
     assert_eq!(control.snapshot(), config.observability.metrics.workflow);
 }
+
+#[test]
+fn worker_options_store_the_normalized_limits_and_keep_them_after_a_rejection() {
+    // Arrange
+    let _guard = RUNTIME_CONFIG_APPLY_TEST_LOCK.blocking_lock();
+    let mut requested = EngineRuntimeConfig::default();
+    requested.limits.transport_bytes = 1_000;
+    requested.limits.view_bytes = 5_000;
+    let mut contradictory = requested.clone();
+    contradictory.limits.event_bytes = 100;
+    let effective = requested.limits.clone().normalize().expect("limits");
+    let mut options = options();
+
+    // Act
+    options.apply_runtime_config(&requested).expect("apply");
+    let rejection = options.apply_runtime_config(&contradictory);
+
+    // Assert
+    assert!(rejection.is_err());
+    assert_eq!(options.ports.limits, effective);
+}
