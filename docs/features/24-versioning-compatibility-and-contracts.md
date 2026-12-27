@@ -252,8 +252,7 @@ response) would be a new contract and needs this review.
 `QueueObservationSnapshot::oldest_backlog_age_ms` is a doc-hidden method in `flektor-contracts` that
 Host readiness and runtime admission call to select one backlog from collected observations. It adds
 no type, serialized field, metric, or error code and leaves the public API snapshots unchanged.
-Readiness diagnostics, admission state, and failure handling stay with each caller
-([REF-04](../RFC/RFC-REF-04-backlog-assessment.md)).
+Readiness diagnostics, admission state, and failure handling stay with each caller.
 
 ## Shared start values in node snapshots
 
@@ -278,17 +277,13 @@ released API. API checks compare snapshots without updating them; use the docume
 when an intentional API change is reviewed. Run the full workspace checks before completing a
 contract change.
 
-The owner selected the consolidated main commit `9986c0e620de6d4097f93bc5b175d41b7fe45f23`
+The owner selected the `main` commit `32fb6264e5756db41a02bedd0e6191f076c17263`
 as the common pre-publication checkpoint for Rust and Protobuf. Each surface still
-has its own selector and check. This explicitly replaces historical Rust checkpoint
-`1c435cbad62ee2afcb9c312cd5705bae3d877520` and protocol checkpoint
-`6be0817a9d3f933423812c21e854c5c5801128e7`. The old objects predate the consolidation.
-The current gates cannot establish compatibility across changes between those snapshots
-and the consolidated tree. Preserve that distinction in release evidence.
+has its own selector and check. The gates do not establish compatibility with anything
+older than that commit.
 
-The checkpoint is not part of the history of `main`. The tag `baseline/changelog-v0.1.0` keeps the
-object reachable, so keep that tag until `v0.1.0` is published. Fetch all branches and tags before
-both checks. A missing checkpoint blocks validation. Never move the
+Use full history for both checks. In a shallow clone run `git fetch --unshallow origin`
+before retrying. A missing or unrelated checkpoint blocks validation. Never move the
 baseline to the candidate automatically. After publication both selectors must reference
 the actual immutable release tag.
 

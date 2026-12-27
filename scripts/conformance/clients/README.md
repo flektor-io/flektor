@@ -21,7 +21,7 @@ client is the test `apps/cli/tests/workflow_api.rs`; it runs every scenario over
 
 `scenarios.json` describes what any remote client must observe, without a reference to a programming
 language. `remote_client.py` runs it with the Python standard library only. It is a private pilot for
-[RFC SDK-15](../../../docs/RFC/RFC-SDK-15-remote-clients-workers.md), not a supported client: it calls
+remote clients, not a supported client: it calls
 `ControlService`, which is not a public contract.
 
 Start a server on the loopback address, set its token, and run the scenarios:

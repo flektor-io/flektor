@@ -59,8 +59,6 @@ NOT_LITERAL = re.compile(r"[<>*$?|()\[\]\s]|\.\.\.|…")
 INLINE_PATH_EXCEPTION = "<!-- inline-path:"
 # These documents keep paths of removed or proposed files on purpose.
 HISTORICAL_PATHS = {
-    "docs/RFC": "proposals and records of earlier revisions",
-    "docs/analysis": "audits of earlier revisions",
     "docs/architecture/hidden-bridges.md": "retired rows keep the removed source path",
 }
 HTML_ANCHOR = re.compile(r"\b(?:id|name)=[\"']([^\"']+)[\"']", re.IGNORECASE)

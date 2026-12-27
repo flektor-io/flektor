@@ -21,8 +21,6 @@ CHANGELOG_HEADER = (
     "against version tags; the untagged 0.1.0 section is a release candidate."
 )
 FIRST_RELEASE_VERSION = "0.1.0"
-FIRST_RELEASE_HISTORY_TAG = "baseline/changelog-v0.1.0"
-SQUASHED_HISTORY_COMMIT_SUBJECT = "chore(release): prepare Flektor v0.1.0 snapshot"
 
 
 def first_release_targets() -> list[str]:
@@ -59,6 +57,8 @@ class ChangelogBuilder:
         return [commit for commit in parsed if commit is not None]
 
     def render(self, version: str, commits: list[ParsedCommit]) -> str:
+        if version == FIRST_RELEASE_VERSION:
+            return self._first_release_section()
         lines = [f"## {version}"]
         breaking_commits = [commit for commit in commits if commit.breaking]
         if breaking_commits:
@@ -70,21 +70,30 @@ class ChangelogBuilder:
                 continue
             lines.extend(("", f"### {TYPE_TITLES[commit_type]}", ""))
             lines.extend(self._entry(commit) for commit in self._ordered(typed))
-        if version == FIRST_RELEASE_VERSION:
-            targets = ", ".join(f"`{target}`" for target in first_release_targets())
-            lines.extend(
-                (
-                    "",
-                    "### Support",
-                    "",
-                    f"- Native Host runtime artifacts target {targets}.",
-                    "- Durable workflow persistence is supported with PostgreSQL.",
-                    "- Flektor makes no latency, throughput, capacity, or service-level commitment.",
-                )
-            )
         if len(lines) == 1:
             lines.extend(("", "No conventional commits in this release."))
         return "\n".join(lines).rstrip() + "\n"
+
+    def _first_release_section(self) -> str:
+        targets = ", ".join(f"`{target}`" for target in first_release_targets())
+        lines = (
+            f"## {FIRST_RELEASE_VERSION}",
+            "",
+            "First public release.",
+            "",
+            "### Included",
+            "",
+            "- TypeScript SDK and its native runtime packages.",
+            "- Rust crates for contracts, core, runtime, Host, plugin SDK and the SDK facade.",
+            "- The `flektorctl` command line tool, native Host archives and first-party connectors.",
+            "",
+            "### Support",
+            "",
+            f"- Native Host runtime artifacts target {targets}.",
+            "- Durable workflow persistence is supported with PostgreSQL.",
+            "- Flektor makes no latency, throughput, capacity, or service-level commitment.",
+        )
+        return "\n".join(lines) + "\n"
 
     def unreleased(self) -> str:
         commits = self.commits(self.tags.range_since_latest())
@@ -113,12 +122,7 @@ class ChangelogBuilder:
             errors = self._check_existing_sections()
             if errors:
                 return errors
-        revision_range = self.tags.range_since_latest()
-        commits = (
-            self._first_release_commits("HEAD")
-            if version == FIRST_RELEASE_VERSION and not latest
-            else self.commits(revision_range)
-        )
+        commits = self.commits(self.tags.range_since_latest())
         section = self.render(version, commits)
         contents = self.path.read_text(encoding="utf-8")
         existing_sections = "\n\n".join(
@@ -173,12 +177,7 @@ class ChangelogBuilder:
                 return [
                     "CHANGELOG.md may contain only the initial 0.1.0 release candidate before its tag"
                 ]
-            if self._squashed_history_commit("HEAD") is not None:
-                commits = self._first_release_commits("HEAD")
-            else:
-                revision_range = self._release_candidate_range()
-                commits = self.commits(revision_range)
-            expected = self.render(FIRST_RELEASE_VERSION, commits).strip()
+            expected = self._first_release_section().strip()
             return [] if sections[0].strip() == expected else [
                 "CHANGELOG.md 0.1.0 candidate differs from its generated commit history"
             ]
@@ -188,104 +187,15 @@ class ChangelogBuilder:
             ]
         for index, tag in enumerate(tags):
             version = self._normalize_tag(tag)
-            if (
-                version == FIRST_RELEASE_VERSION
-                and self._squashed_history_commit(tag) is not None
-            ):
-                commits = self._first_release_commits(tag)
+            if version == FIRST_RELEASE_VERSION:
+                commits = []
             else:
-                range_for_tag = self.tags.range_for_tag(tag)
-                commits = self.commits(range_for_tag)
+                commits = self.commits(self.tags.range_for_tag(tag))
             expected = self.render(version, commits).strip()
             actual = sections[len(tags) - index - 1].strip()
             if actual != expected:
                 return [f"CHANGELOG.md section for {tag} differs from generated commit history"]
         return []
-
-    def _release_candidate_range(self) -> str:
-        status = subprocess.run(
-            ["git", "status", "--porcelain", "--", CHANGELOG_PATH.as_posix()],
-            cwd=self.root,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout
-        if status:
-            return self.tags.range_since_latest()
-        result = subprocess.run(
-            ["git", "log", "-1", "--format=%H", "--", CHANGELOG_PATH.as_posix()],
-            cwd=self.root,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        changelog_commit = result.stdout.strip()
-        if not changelog_commit:
-            return self.tags.range_since_latest()
-        parents = self.history.commits(changelog_commit)
-        commit = next((item for item in parents if item.sha == changelog_commit), None)
-        if commit is None or not commit.parents:
-            return changelog_commit
-        return commit.parents[0]
-
-    def _squashed_history_commit(self, head: str) -> str | None:
-        commits = self.history.commits(head)
-        matches = [
-            commit
-            for commit in commits
-            if commit.subject == SQUASHED_HISTORY_COMMIT_SUBJECT
-        ]
-        return matches[-1].sha if matches else None
-
-    def _first_release_commits(self, head: str) -> list[ParsedCommit]:
-        snapshot = self._squashed_history_commit(head)
-        if snapshot is None:
-            return self.commits(self.tags.range_since_latest(head))
-
-        try:
-            historical = self.history.commits(FIRST_RELEASE_HISTORY_TAG)
-        except subprocess.CalledProcessError as error:
-            raise ValueError(
-                "squashed first-release history requires tag "
-                f"{FIRST_RELEASE_HISTORY_TAG}"
-            ) from error
-
-        after_snapshot = self.history.commits(f"{snapshot}..{head}")
-        changelog_commit = self._last_changelog_commit(head)
-        changelog_commits = {
-            commit.sha: commit for commit in after_snapshot
-        }
-        candidate_commit = changelog_commits.get(changelog_commit)
-        if (
-            candidate_commit is not None
-            and candidate_commit.subject == "chore(release): prepare 0.1.0"
-        ):
-            after_snapshot = [
-                commit
-                for commit in after_snapshot
-                if commit.sha != changelog_commit
-            ]
-
-        parsed = [CommitParser.parse(commit) for commit in (*historical, *after_snapshot)]
-        return [commit for commit in parsed if commit is not None]
-
-    def _last_changelog_commit(self, head: str) -> str:
-        result = subprocess.run(
-            [
-                "git",
-                "log",
-                "-1",
-                "--format=%H",
-                head,
-                "--",
-                CHANGELOG_PATH.as_posix(),
-            ],
-            cwd=self.root,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        return result.stdout.strip()
 
     def _sections(self, contents: str | None = None) -> list[str]:
         text = contents if contents is not None else self.path.read_text(encoding="utf-8")

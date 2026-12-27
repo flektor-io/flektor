@@ -1,7 +1,6 @@
 # ADR 0005: One small versioned contract for remote workflow calls
 
-**Status:** Accepted by the owner on 2026-12-23. The first version is implemented and incubating. RFC
-[SDK-14](../RFC/RFC-SDK-14-public-control-api.md) asked for this decision.
+**Status:** Accepted by the owner on 2026-12-23. The first version is implemented and incubating.
 
 ## Decision
 

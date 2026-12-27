@@ -21,7 +21,7 @@ steps, conditional approval, retries, compensation, and recovery after a restart
   to choose a supported integration.
 - [Security](security/plugin-trust-model.md) covers plugin trust and [supply chain](security/supply-chain.md).
   Report vulnerabilities through the [security policy](../SECURITY.md).
-- [Engineering architecture](../ARCHITECTURE.md), [engineering analyses](analysis/README.md),
+- [Engineering architecture](../ARCHITECTURE.md),
   [versioning policy](reference/versioning-policy.md), and the [release checklist](releasing/README.md)
   cover changes to Flektor itself.
 

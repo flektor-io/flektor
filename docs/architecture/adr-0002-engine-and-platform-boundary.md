@@ -1,7 +1,6 @@
 # ADR 0002: The engine works without a management platform
 
-**Status:** Accepted for the current source in December 2026. RFC
-[PLATFORM-01](../RFC/RFC-PLATFORM-01-engine-platform-boundary.md) asked for this decision.
+**Status:** Accepted for the current source in December 2026.
 
 ## Decision
 
@@ -62,8 +61,8 @@ control operation or pause admission.
 ## Gaps
 
 - `StartExecution`, `TakeExecutionResult`, and the other operations of ControlService belong to a
-  private protocol. An external platform has no supported wire contract for them yet. RFC
-  [SDK-14](../RFC/RFC-SDK-14-public-control-api.md) owns that decision. Until then the supported
+  private protocol. An external platform has no supported wire contract for them yet.
+  Until then the supported
   integration is one of the SDKs.
 - Host status and usage are point-in-time reads. There is no exported usage ledger for invoicing.
 

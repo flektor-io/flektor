@@ -117,8 +117,8 @@ work of uncertain provenance. Stop and ask the owner if attribution or authority
 Never credit yourself in a branch, commit, pull request or comment.
 
 1. Use [contribute.sh](scripts/README.md#autonomous-contributions) from the repository root.
-   Start one assigned RFC or focused task per clean worktree with
-   `./scripts/contribute.sh start feat/imp-02-postgres-evidence` (use a `type/slug` name for the
+   Start one assigned focused task per clean worktree with
+   `./scripts/contribute.sh start feat/postgres-evidence` (use a `type/slug` name for the
    assigned task). Resume an existing task on its own branch. Do not implement unrelated proposals
    or transfer someone else's changes into the task.
 2. Inspect the diff, confirm scope, check for private data and run the required checks below.
