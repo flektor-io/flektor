@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from check_source_concentration import check_budget
+from check_source_concentration import ConcentrationError, check_budget
 
 
 class SourceConcentrationTests(unittest.TestCase):
@@ -31,6 +31,20 @@ class SourceConcentrationTests(unittest.TestCase):
                 "new.rs": {"lines": 3, "reason": "A reviewed source owner."}
             }
             self.assertEqual(check_budget(root, budget), [])
+
+    def test_a_blank_justification_is_rejected(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "src.rs").write_text("one\ntwo\nthree\n", encoding="utf-8")
+            for reason in ("", "  \t"):
+                with self.subTest(reason=reason):
+                    budget = {
+                        "schemaVersion": 1,
+                        "thresholdLines": 3,
+                        "files": {"src.rs": {"lines": 3, "reason": reason}},
+                    }
+                    with self.assertRaisesRegex(ConcentrationError, "reason is missing"):
+                        check_budget(root, budget)
 
 
 if __name__ == "__main__":
