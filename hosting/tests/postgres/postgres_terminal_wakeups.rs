@@ -1,7 +1,5 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
-use std::env::var as EnvVar;
-use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -38,6 +36,8 @@ use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 use tokio::time::{sleep as TimeSleep, timeout as TimeTimeout};
 
+use crate::service_lane::services_requested;
+
 const WAIT: Duration = Duration::from_secs(20);
 
 struct TestSecretResolver(String);
@@ -54,19 +54,12 @@ impl SecretHandleResolver for TestSecretResolver {
     }
 }
 
+/// Starts a PostgreSQL container and applies the schema.
+///
+/// Returns `None` only for an opt-out. A requested database that cannot be provisioned fails the
+/// test.
 pub(crate) async fn start_database() -> Option<(ContainerAsync<Postgres>, String)> {
-    if EnvVar("FLEKTOR_TEST_SERVICES").as_deref() != Ok("1") {
-        eprintln!(
-            "SKIP PostgreSQL terminal wake-up tests: set FLEKTOR_TEST_SERVICES=1 to run services"
-        );
-        return None;
-    }
-    let docker_available = Command::new("docker")
-        .arg("info")
-        .output()
-        .is_ok_and(|output| output.status.success());
-    if !docker_available {
-        eprintln!("SKIP PostgreSQL terminal wake-up tests: Docker is unavailable");
+    if !services_requested("PostgreSQL shared fixture") {
         return None;
     }
     let container = FixturePort::start(Postgres::default(), 5432)

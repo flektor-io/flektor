@@ -162,6 +162,7 @@ merge or release candidate.
 The stable suite runs the workspace tests with `FLEKTOR_TEST_THREADS` (default `1`) and runs
 `flektor-contracts` separately with `FLEKTOR_HOST_API_TEST_THREADS` (default `4`). If only the
 workspace setting is provided, it also supplies the Host API thread count.
+The affected suite runs its tests with `FLEKTOR_TEST_THREADS` (default `1`) as well.
 
 The Rust quality workflow keeps the workspace coverage report informational and enforces the
 85% line floor for the core ring from the same `target/coverage/coverage.json` report. Its scope is

@@ -13,7 +13,7 @@ use crate::domain::workflow::{VersionSelector, WorkflowRegistryError};
 use crate::engine_core::internal::{
     ControlScope, ExecutionControlRequest, RemoteControlAction, StartOptions,
 };
-use crate::protocol_impl::control::ControlError;
+use crate::protocol_impl::control::{ControlError, ControlErrorCode};
 use chrono::{DateTime, Utc};
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
@@ -307,6 +307,13 @@ impl EmbeddedControlHost {
                     .map_err(EmbeddedControlHost::schedule_error);
             }
         };
+        // The port reads above can outlive the Host; the caller releases the lease on this error.
+        if self.background_cancel.is_cancelled() {
+            return Err(ControlError::new(
+                ControlErrorCode::Unavailable,
+                "embedded host is shutting down",
+            ));
+        }
         let execution = match self
             .start_registered(
                 &scope,

@@ -2,6 +2,11 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "path": "hosting/tests/postgres/postgres_backlog_alerts.rs",
+      "count": 3,
+      "reason": "The test polls the series that the Host's maintenance sweep exports and waits two sweeps to show that no series changes. Outbox ages come from the PostgreSQL clock, so Tokio virtual time cannot advance them."
+    },
+    {
       "path": "apps/cli/tests/server_profile.rs",
       "count": 2,
       "reason": "The servers and PostgreSQL are separate operating-system processes. The test polls a takeover and a readiness change under a bounded limit; Tokio virtual time cannot advance those processes."

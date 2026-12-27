@@ -165,6 +165,11 @@ pub mod names {
     pub const HOST_RETAINED_PAYLOAD_LIMIT_BYTES: &str = "flektor_host_retained_payload_limit_bytes";
     pub const DURABLE_OUTBOX_PENDING: &str = "flektor_durable_outbox_pending";
     pub const DURABLE_OUTBOX_OLDEST_AGE_SECONDS: &str = "flektor_durable_outbox_oldest_age_seconds";
+    pub const DURABLE_BACKLOG_OBSERVATION_FAILURES_TOTAL: &str =
+        "flektor_durable_backlog_observation_failures_total";
+    pub const HOST_BACKLOG_WARN_THRESHOLD_SECONDS: &str =
+        "flektor_host_backlog_warn_threshold_seconds";
+    pub const QUEUE_DELAYED_OLDEST_AGE_SECONDS: &str = "flektor_queue_delayed_oldest_age_seconds";
     pub const HOST_DRAIN_TOTAL: &str = "flektor_host_drain_total";
     pub const HOST_DRAIN_DURATION_SECONDS: &str = "flektor_host_drain_duration_seconds";
     pub const LISTENER_CONNECTIONS_CURRENT: &str = "flektor_listener_connections_current";
@@ -324,7 +329,7 @@ pub mod names {
     pub const CACHE_PROVIDER_CONFLICTS_TOTAL: &str = "flektor_cache_provider_conflicts_total";
     pub const CACHE_PROVIDER_BATCH_SIZE: &str = "flektor_cache_provider_batch_size";
 
-    pub const ALL: [&str; 180] = [
+    pub const ALL: [&str; 183] = [
         WORKFLOW_DURATION,
         WORKFLOW_TOTAL,
         WORKFLOW_NODE_DURATION,
@@ -355,6 +360,9 @@ pub mod names {
         HOST_RETAINED_PAYLOAD_LIMIT_BYTES,
         DURABLE_OUTBOX_PENDING,
         DURABLE_OUTBOX_OLDEST_AGE_SECONDS,
+        DURABLE_BACKLOG_OBSERVATION_FAILURES_TOTAL,
+        HOST_BACKLOG_WARN_THRESHOLD_SECONDS,
+        QUEUE_DELAYED_OLDEST_AGE_SECONDS,
         HOST_DRAIN_TOTAL,
         HOST_DRAIN_DURATION_SECONDS,
         LISTENER_CONNECTIONS_CURRENT,
@@ -1958,6 +1966,27 @@ impl Metrics {
         }
         #[cfg(not(feature = "metrics"))]
         let _ = (kind, pending, oldest_age_seconds);
+    }
+
+    pub fn durable_backlog_observation_failed() {
+        #[cfg(feature = "metrics")]
+        metrics::counter!(names::DURABLE_BACKLOG_OBSERVATION_FAILURES_TOTAL).increment(1);
+    }
+
+    /// Exports the configured warning age, so alert rules follow the deployment setting.
+    pub fn host_backlog_warn_threshold(seconds: f64) {
+        #[cfg(feature = "metrics")]
+        metrics::gauge!(names::HOST_BACKLOG_WARN_THRESHOLD_SECONDS).set(seconds);
+        #[cfg(not(feature = "metrics"))]
+        let _ = seconds;
+    }
+
+    /// Records the delayed-job age that admission falls back to when no outbox is pending.
+    pub fn queue_delayed_oldest_age(seconds: f64) {
+        #[cfg(feature = "metrics")]
+        metrics::gauge!(names::QUEUE_DELAYED_OLDEST_AGE_SECONDS).set(seconds);
+        #[cfg(not(feature = "metrics"))]
+        let _ = seconds;
     }
 
     pub fn host_drain(phase: &'static str, duration_seconds: Option<f64>) {

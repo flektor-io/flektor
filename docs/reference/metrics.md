@@ -2,7 +2,7 @@
 
 This page lists the versioned metric names, units, kinds, and allowed label keys. The observability guard checks production emissions and alert references against the same catalog.
 
-Contract version: `1.0.0`. Metrics: **180**.
+Contract version: `1.0.0`. Metrics: **183**.
 
 | Metric | Kind | Unit | Allowed labels |
 | --- | --- | --- | --- |
@@ -32,6 +32,7 @@ Contract version: `1.0.0`. Metrics: **180**.
 | `flektor_dependency_request_duration_seconds` | histogram | seconds | dependency |
 | `flektor_dependency_saturated_total` | counter | requests | dependency |
 | `flektor_distributed_control_operations_total` | counter | count | operation, outcome |
+| `flektor_durable_backlog_observation_failures_total` | counter | failures | — |
 | `flektor_durable_checkpoints_total` | counter | count | storage |
 | `flektor_durable_child_runs_total` | counter | count | outcome |
 | `flektor_durable_continuations_total` | counter | count | — |
@@ -69,6 +70,7 @@ Contract version: `1.0.0`. Metrics: **180**.
 | `flektor_host_admission_rejections_total` | counter | count | — |
 | `flektor_host_admission_state` | gauge | boolean | — |
 | `flektor_host_backlog_pressure` | gauge | boolean | — |
+| `flektor_host_backlog_warn_threshold_seconds` | gauge | seconds | — |
 | `flektor_host_drain_duration_seconds` | histogram | seconds | — |
 | `flektor_host_drain_total` | counter | count | phase |
 | `flektor_host_lifecycle_state` | gauge | enum | — |
@@ -128,6 +130,7 @@ Contract version: `1.0.0`. Metrics: **180**.
 | `flektor_processed_rows_swept_total` | counter | count | table |
 | `flektor_promise_wait_seconds` | histogram | seconds | — |
 | `flektor_promises_total` | counter | count | outcome |
+| `flektor_queue_delayed_oldest_age_seconds` | gauge | seconds | — |
 | `flektor_result_reservations` | gauge | reservations | — |
 | `flektor_retry_denied_by_budget_total` | counter | count | — |
 | `flektor_runtime_config_pending_restart_keys` | gauge | count | — |

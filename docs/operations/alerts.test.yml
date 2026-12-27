@@ -1,0 +1,265 @@
+# Transition tests for the backlog rules in alerts.yml. Run from this directory with
+# `promtool test rules alerts.test.yml`.
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # Default thresholds: below, warning, paused, draining, recovered.
+  - interval: 1m
+    input_series:
+      - series: 'flektor_host_backlog_warn_threshold_seconds{instance="host-1", job="flektor"}'
+        values: '300+0x60'
+      - series: 'flektor_durable_outbox_oldest_age_seconds{outbox="flow_control_release", instance="host-1", job="flektor"}'
+        values: '0 290 305 305 1805 1805 900 900 0 0'
+      - series: 'flektor_durable_outbox_pending{outbox="flow_control_release", instance="host-1", job="flektor"}'
+        values: '0 1 1 1 1 1 1 1 0 0'
+      - series: 'flektor_host_backlog_pressure{instance="host-1", job="flektor"}'
+        values: '0 0 0 0 1 1 1 1 0 0'
+      - series: 'flektor_queue_delayed_oldest_age_seconds{instance="host-1", job="flektor"}'
+        values: '0x9'
+      - series: 'flektor_runtime_event_outbox_pending{instance="host-1", job="flektor"}'
+        values: '0x9'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: FlektorDurableBacklogWarning
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: FlektorDurableBacklogWarning
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: FlektorDurableBacklogWarning
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: host-1
+              job: flektor
+              outbox: flow_control_release
+            exp_annotations:
+              summary: A durable outbox is older than the configured Host backlog warning age.
+              runbook: docs/operations/runbooks.md#durable-backlog-alerts
+      - eval_time: 3m
+        alertname: FlektorBacklogAdmissionPaused
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: FlektorBacklogAdmissionPaused
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: host-1
+              job: flektor
+            exp_annotations:
+              summary: The Host is rejecting new starts because of backlog age.
+              runbook: docs/operations/runbooks.md#durable-backlog-alerts
+      - eval_time: 5m
+        alertname: FlektorDurableBacklogWarning
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: host-1
+              job: flektor
+              outbox: flow_control_release
+            exp_annotations:
+              summary: A durable outbox is older than the configured Host backlog warning age.
+              runbook: docs/operations/runbooks.md#durable-backlog-alerts
+      - eval_time: 7m
+        alertname: FlektorBacklogAdmissionPaused
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: host-1
+              job: flektor
+            exp_annotations:
+              summary: The Host is rejecting new starts because of backlog age.
+              runbook: docs/operations/runbooks.md#durable-backlog-alerts
+      - eval_time: 7m
+        alertname: FlektorDurableBacklogWarning
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: host-1
+              job: flektor
+              outbox: flow_control_release
+            exp_annotations:
+              summary: A durable outbox is older than the configured Host backlog warning age.
+              runbook: docs/operations/runbooks.md#durable-backlog-alerts
+      - eval_time: 8m
+        alertname: FlektorDurableBacklogWarning
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: FlektorBacklogAdmissionPaused
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: FlektorDelayedJobBacklogWarning
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: FlektorBacklogUnobserved
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: FlektorRuntimeEventOutboxGrowing
+        exp_alerts: []
+
+  # Custom thresholds move the warning without a rule change.
+  - interval: 1m
+    input_series:
+      - series: 'flektor_host_backlog_warn_threshold_seconds{instance="host-1", job="flektor"}'
+        values: '60+0x60'
+      - series: 'flektor_durable_outbox_oldest_age_seconds{outbox="flow_control_release", instance="host-1", job="flektor"}'
+        values: '0 65 65 125 125 0 0'
+      - series: 'flektor_host_backlog_pressure{instance="host-1", job="flektor"}'
+        values: '0 0 0 1 1 0 0'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: FlektorDurableBacklogWarning
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: FlektorDurableBacklogWarning
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: host-1
+              job: flektor
+              outbox: flow_control_release
+            exp_annotations:
+              summary: A durable outbox is older than the configured Host backlog warning age.
+              runbook: docs/operations/runbooks.md#durable-backlog-alerts
+      - eval_time: 2m
+        alertname: FlektorBacklogAdmissionPaused
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: FlektorBacklogAdmissionPaused
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: host-1
+              job: flektor
+            exp_annotations:
+              summary: The Host is rejecting new starts because of backlog age.
+              runbook: docs/operations/runbooks.md#durable-backlog-alerts
+      - eval_time: 5m
+        alertname: FlektorDurableBacklogWarning
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: FlektorBacklogAdmissionPaused
+        exp_alerts: []
+
+  # Delayed-job fallback fires only while no durable outbox is pending.
+  - interval: 1m
+    input_series:
+      - series: 'flektor_host_backlog_warn_threshold_seconds{instance="host-1", job="flektor"}'
+        values: '300+0x60'
+      - series: 'flektor_queue_delayed_oldest_age_seconds{instance="host-1", job="flektor"}'
+        values: '0 305 305 305 305 0 0'
+      - series: 'flektor_durable_outbox_pending{outbox="flow_control_release", instance="host-1", job="flektor"}'
+        values: '0 0 0 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: FlektorDelayedJobBacklogWarning
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: FlektorDelayedJobBacklogWarning
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: host-1
+              job: flektor
+            exp_annotations:
+              summary: With no durable outbox pending, the oldest delayed job passed the backlog warning age.
+              runbook: docs/operations/runbooks.md#durable-backlog-alerts
+      - eval_time: 3m
+        alertname: FlektorDelayedJobBacklogWarning
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: FlektorDelayedJobBacklogWarning
+        exp_alerts: []
+
+  # A failing observer is reported as missing monitoring, with gauges left stale.
+  - interval: 1m
+    input_series:
+      - series: 'flektor_host_backlog_warn_threshold_seconds{instance="host-1", job="flektor"}'
+        values: '300+0x60'
+      - series: 'flektor_durable_backlog_observation_failures_total{instance="host-1", job="flektor"}'
+        values: '0 0 120 240 360 480 600 720 840 960'
+      - series: 'flektor_durable_outbox_oldest_age_seconds{outbox="flow_control_release", instance="host-1", job="flektor"}'
+        values: '0x9'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: FlektorBacklogObservationFailing
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: FlektorBacklogObservationFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: host-1
+              job: flektor
+            exp_annotations:
+              summary: Backlog observation is failing, so the backlog gauges and admission state are stale.
+              runbook: docs/operations/runbooks.md#backlog-monitoring-unavailable
+      - eval_time: 8m
+        alertname: FlektorDurableBacklogWarning
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: FlektorBacklogUnobserved
+        exp_alerts: []
+
+  # Healthy empty queue: zeros, and nothing fires.
+  - interval: 1m
+    input_series:
+      - series: 'flektor_host_backlog_warn_threshold_seconds{instance="host-1", job="flektor"}'
+        values: '300+0x60'
+      - series: 'flektor_durable_outbox_oldest_age_seconds{outbox="flow_control_release", instance="host-1", job="flektor"}'
+        values: '0x15'
+      - series: 'flektor_durable_outbox_pending{outbox="flow_control_release", instance="host-1", job="flektor"}'
+        values: '0x15'
+      - series: 'flektor_queue_delayed_oldest_age_seconds{instance="host-1", job="flektor"}'
+        values: '0x15'
+      - series: 'flektor_host_backlog_pressure{instance="host-1", job="flektor"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: FlektorDurableBacklogWarning
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: FlektorDelayedJobBacklogWarning
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: FlektorBacklogAdmissionPaused
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: FlektorBacklogObservationFailing
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: FlektorBacklogUnobserved
+        exp_alerts: []
+
+  # PostgreSQL-only profile: no observer, so only the missing-monitoring rule fires.
+  - interval: 1m
+    input_series:
+      - series: 'flektor_runtime_event_outbox_pending{instance="host-1", job="flektor"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: FlektorBacklogUnobserved
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: FlektorBacklogUnobserved
+        exp_alerts:
+          - exp_labels:
+              severity: info
+            exp_annotations:
+              summary: No Host exports backlog observations. This is missing monitoring, not a measured incident.
+              runbook: docs/operations/runbooks.md#backlog-monitoring-unavailable
+      - eval_time: 11m
+        alertname: FlektorDurableBacklogWarning
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: FlektorDelayedJobBacklogWarning
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: FlektorBacklogAdmissionPaused
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: FlektorBacklogObservationFailing
+        exp_alerts: []
