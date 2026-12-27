@@ -39,7 +39,7 @@ architecture decision or a change to execution, persistence or replay semantics.
 | One Rust package | `./scripts/check.sh fast <package>`, then a focused test | `./scripts/check.sh affected <package>` | Full suite |
 | Several Rust packages | `./scripts/check.sh plan` | `./scripts/check.sh affected <package>...` | Full suite |
 | TypeScript | `bun install` and `bun run test` in `sdk/typescript` | `bun run check` in `sdk/typescript` | SDK quality checks |
-| Scripts or repository policy | `./scripts/check.sh scripts` | The same | Full suite |
+| Scripts or repository policy | `./scripts/check.sh scripts` | The same | Repository policy check |
 
 The full suite is `./scripts/check.sh`. A change also needs `./scripts/check.sh security-static` and
 the `api`, `contracts`, `dependencies`, `generated` or `msrv` suite that matches what it touches.
@@ -47,6 +47,18 @@ These are obligations of the merge: run them locally, or let the CI run of the p
 the evidence. CI selects its jobs from the changed paths and does not run `security-static`, so run
 that one yourself. Name every check you could not run in the pull request. A skipped or pending
 check is not a pass. `fast` only compiles, so it runs zero tests.
+
+### What CI runs and when
+
+- Open a pull request as a draft while you iterate. A draft runs the guards and the Rust checks and
+  tests. Mark it ready for review to run the remaining Rust lanes and the SDK jobs. The
+  `full-suite` label runs them from the next push of a draft.
+- A pull request measures coverage of the core ring packages, compiles at the MSRV without running
+  its tests, and runs the Alpine smokes only when native packaging changes. A nightly run on `main`
+  covers the rest, so read its result after a merge.
+- A change to scripts or workflows runs the repository policy check. It selects the full suite only
+  when the file defines how packages are built or validated.
+- CodeQL analyzes Rust on `main` and weekly, and the other languages on every pull request.
 
 ## Branches, commits and authorship
 
