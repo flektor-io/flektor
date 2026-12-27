@@ -354,8 +354,10 @@ changes on 27 December, including the ones that move evidence after the merge:
   validation. A repository policy job runs the guards and script tests.
 - The affected suite runs tests once, in a job apart from the compilation checks.
 - Drafts run the fast lanes. Ready pull requests run the rest.
-- A pull request measures core ring coverage and only compiles at the MSRV. Alpine smokes run when
-  packaging changes. Nightly runs on `main` keep the workspace coverage, MSRV tests and Alpine.
+- A pull request only compiles at the MSRV. Alpine smokes run when packaging changes. Nightly runs
+  on `main` keep the MSRV tests and Alpine.
+- Measuring only the core ring packages on pull requests was tried and reverted: without the tests of
+  the other packages the ring covers 84.53% of its lines, below its 85% floor.
 - CodeQL moves to an advanced setup: Rust on `main` and weekly. The default setup has to be
   disabled when this is merged.
 - Quickstarts build release code with 16 codegen units and without LTO on pull requests. In a
