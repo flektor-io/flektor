@@ -492,16 +492,18 @@ fn event_stream_error(handle: &ExecutionHandle, message: &str) -> FlektorError {
     }
 }
 
-/// Returns the Host's own error envelope, or `EVENT_STREAM_FAILED` when the frame carries none.
 #[cfg(feature = "protocol")]
-fn host_stream_error(handle: &ExecutionHandle, data: &str) -> FlektorError {
-    let Ok(mut envelope) = serde_json::from_str::<error::FlektorError>(data) else {
-        return event_stream_error(handle, "ControlService WatchExecution returned an error");
-    };
-    envelope.sanitize_for_boundary();
-    FlektorError::Structured {
-        error: Box::new(envelope),
-        transport_status: None,
+impl ExecutionHandle {
+    /// Returns the Host's own error envelope, or `EVENT_STREAM_FAILED` when the frame carries none.
+    fn host_stream_error(&self, data: &str) -> FlektorError {
+        let Ok(mut envelope) = serde_json::from_str::<error::FlektorError>(data) else {
+            return event_stream_error(self, "ControlService WatchExecution returned an error");
+        };
+        envelope.sanitize_for_boundary();
+        FlektorError::Structured {
+            error: Box::new(envelope),
+            transport_status: None,
+        }
     }
 }
 
@@ -559,7 +561,7 @@ fn parse_execution_event(
         return Ok(None);
     }
     if event_name == "error" {
-        return Err(host_stream_error(handle, &data.join("\n")));
+        return Err(handle.host_stream_error(&data.join("\n")));
     }
     let request = event_stream_request(handle, &ExecutionEventOptions::default(), 0);
     let mut event: Value = serde_json::from_str(&data.join("\n"))
