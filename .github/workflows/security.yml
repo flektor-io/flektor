@@ -19,6 +19,9 @@ on:
       - "scripts/check.sh"
       - "scripts/internal/check_dependencies.sh"
       - "scripts/internal/audit_ecosystems.py"
+      - "scripts/internal/dependency_exceptions.py"
+      - "scripts/tests/test_dependency_exceptions.py"
+      - ".cargo/audit.toml"
       - "scripts/tests/test_audit_ecosystems.py"
       - "scripts/internal/lockfile_registry.py"
       - "scripts/tests/test_lockfile_registry.py"
@@ -71,7 +74,7 @@ jobs:
           go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.6.0
       - name: Test advisory normalization and blocking policy
         working-directory: scripts/tests
-        run: env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=../internal python3 -m unittest test_audit_ecosystems test_lockfile_registry
+        run: env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=../internal python3 -m unittest test_audit_ecosystems test_lockfile_registry test_dependency_exceptions
       - name: Audit locked dependencies
         run: python3 scripts/internal/audit_ecosystems.py --output target/security/audit-report.json
       - name: Upload cross-ecosystem audit report

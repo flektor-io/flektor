@@ -9,11 +9,10 @@ release tag, source commit, workflow run, and attempt. `PUBLISH` places that pro
 candidate digest manifest inside the release inventory before signing every release file with the
 root-certified Ed25519 key.
 
-This repository stays private on GitHub Free. GitHub documents Artifact Attestations for private
-repositories as an Enterprise Cloud feature, so the release does not depend on `actions/attest` or
-`gh attestation verify` ([GitHub Artifact Attestations](https://github.com/actions/attest)). The
-certified signature binds the public validation identity, SBOMs, and artifact digests to the complete
-downloadable inventory.
+Release verification rests on the certified signature and on byte comparison, both of which work
+from the downloaded files with the trust roots in the tagged source tree. The signature binds the
+public validation identity, SBOMs, and artifact digests to the complete downloadable inventory. It
+does not depend on the repository's visibility or on a GitHub plan.
 
 The Rust dependency graph comes from `cargo-cyclonedx`; packaged artifacts and the TypeScript lock
 graph are scanned with Syft. CycloneDX CLI merges and validates the results. `cargo-about` supplies
@@ -68,3 +67,42 @@ recorded beside each exception.
 Regenerate or check third-party notices with the commands in
 [`scripts/README.md`](../../scripts/README.md). The release workflow attaches the component license
 report; unknown identifiers and licenses outside the policy fail publication.
+
+## Advisory exceptions
+
+Three inventories suppress advisories, and each one feeds a different tool:
+
+| Inventory | Tool | What it evaluates |
+| --- | --- | --- |
+| [`deny.toml`](../../deny.toml) | cargo-deny | The compiled graph with all features, including dev dependencies. |
+| [`.cargo/audit.toml`](../../.cargo/audit.toml) | cargo audit | Every package in `Cargo.lock`. Informational advisories are warnings. |
+| [`security/audit-exceptions.toml`](../../security/audit-exceptions.toml) | OSV ecosystem audit | Findings with CVSS 7.0 or higher. Entries have an owner and expire. |
+
+The sets are allowed to differ. Never copy a suppression from one inventory to another without
+reviewing it for that tool. Compare them on the locked graph with cargo-audit and Cargo installed:
+
+```sh
+python3 scripts/internal/dependency_exceptions.py \
+  --output target/security/dependency-exceptions.json
+```
+
+The command reads the three inventories, `Cargo.lock`, `cargo tree` and a `cargo audit --json`
+receipt that it takes without any ignore list. It changes none of them and never fails because of a
+flag. Pass `--audit-report` to reuse a saved receipt. It prints the advisory feed commit and date;
+record them with the review, because passing tool tests does not show that the feed is current.
+
+Each locked package is classified as `shipped` (default features), `optional` (only with all
+features), `test-only` (only through dev dependencies or unshipped workspace members) or
+`lockfile-only`. The flags are:
+
+| Flag | Meaning | Review action |
+| --- | --- | --- |
+| `expired` | The dated entry is past its review date. | Renew with fresh evidence or remove it. |
+| `unmatched` | No locked package matches the advisory, or a dated entry names another package. | Confirm against the feed, then remove or correct the entry. |
+| `informational-difference` | An informational advisory is listed for some tools, with a recorded reason and a tool behavior that accounts for the rest. | None beyond the normal review. |
+| `unexplained-difference` | A tool that evaluates the package has no entry. | Run that tool and decide for it separately. |
+| `unknown-severity` | The receipt gives no CVSS v2 or v3 score to compare with the dated threshold. | Check the severity in the OSV audit report. |
+| `test-only-claim-reachable` | The reason says test-only, but the package is compiled in a shipped or optional profile. | Treat the justification as invalid until reassessed. |
+
+Owner, review date and removal condition are reported as missing evidence when no inventory records
+them. Only the dated policy carries an owner and a review date.

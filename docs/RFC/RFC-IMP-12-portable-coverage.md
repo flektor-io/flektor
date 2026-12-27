@@ -25,3 +25,18 @@ Require a preserved Windows drive when present, POSIX absolute paths on Linux an
 ## Compatibility and rollback
 
 Test fixture only. Keep production path normalization and coverage thresholds unchanged. WSL2 remains the documented Windows contributor environment. Revert the fixture independently if temporary path semantics differ on a supported runner.
+
+## Implementation record
+
+2026-12-26, change `2645243`: the outside-root case builds two sibling temporary directories on the
+current platform, expects the absolute fixture path with forward slashes (including its drive where
+one exists) and checks that an in-root file stays relative. The production helper and coverage
+thresholds are unchanged. The reduced macOS and Windows job (`platforms-pr.yml`) now runs the five
+modules of the baseline group with a pinned Python and PyYAML, a small addition to the fixture-only
+scope so that the native evidence can be repeated.
+
+Linux: the group ran 62 tests and passed. A temporary mutant that returns only the basename failed
+the new assertion. On the first Windows run of `2645243` the changed case passed, while the group
+stopped on a missing PyYAML in the runner. Stripping a drive is a no-op on POSIX; on Windows the
+assertion compares the full `drive/path` string, so that mutant cannot satisfy it, but it was not
+executed there. The native results for the exact head are recorded in the pull request.
