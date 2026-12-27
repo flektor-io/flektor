@@ -192,7 +192,7 @@ impl Default for LimitSet {
             max_depth: MAX_DEPTH,
             max_array_items: MAX_ARRAY_ITEMS,
             collection_items: default_collection_items(),
-            mode: LimitMode::Observe,
+            mode: LimitMode::default(),
         }
     }
 }
@@ -675,7 +675,7 @@ mod tests {
     }
 
     #[test]
-    fn the_default_limit_set_observes_and_normalizes_cleanly() {
+    fn the_default_limit_set_enforces_and_normalizes_cleanly() {
         // Arrange
         let limits = LimitSet::default();
 
@@ -683,10 +683,25 @@ mod tests {
         let normalized = limits.clone().normalize().expect("normalizes");
 
         // Assert
-        assert_eq!(limits.mode, LimitMode::Observe);
+        assert_eq!(limits.mode, LimitMode::Enforce);
         assert_eq!(LimitMode::default(), LimitMode::Enforce);
         assert_eq!(normalized.max_depth, MAX_DEPTH);
         assert_eq!(normalized.max_array_items, MAX_ARRAY_ITEMS);
+    }
+
+    #[test]
+    fn a_limit_object_enforces_unless_it_selects_observe() {
+        // Arrange
+        let unset = json!({"stateBytes": 1000});
+        let observing = json!({"stateBytes": 1000, "mode": "observe"});
+
+        // Act
+        let unset: LimitSet = serde_json::from_value(unset).expect("limits");
+        let observing: LimitSet = serde_json::from_value(observing).expect("limits");
+
+        // Assert
+        assert_eq!(unset.mode, LimitMode::Enforce);
+        assert_eq!(observing.mode, LimitMode::Observe);
     }
 
     #[test]
@@ -695,10 +710,10 @@ mod tests {
         let limits = LimitSet::default();
 
         // Act
-        let enforcing = limits.with_mode(LimitMode::Enforce);
+        let observing = limits.with_mode(LimitMode::Observe);
 
         // Assert
-        assert_eq!(enforcing.mode, LimitMode::Enforce);
+        assert_eq!(observing.mode, LimitMode::Observe);
     }
 
     #[test]
@@ -804,6 +819,7 @@ mod tests {
         let observing = LimitSet {
             jobs_per_transition: 1,
             timeline_append_entries: 1,
+            mode: LimitMode::Observe,
             ..LimitSet::default()
         };
 
@@ -956,6 +972,7 @@ mod tests {
             max_depth: 1,
             max_array_items: 1,
             transport_bytes: 1,
+            mode: LimitMode::Observe,
             ..LimitSet::default()
         };
 
@@ -1056,7 +1073,7 @@ mod tests {
             "viewBytes": 1,
             "maxDepth": 1,
             "maxArrayItems": 1,
-            "mode": "observe"
+            "mode": "enforce"
         }))
         .expect("defaults apply");
 
@@ -1106,7 +1123,7 @@ mod tests {
             limits.trace_capture_bytes, DEFAULT_TRACE_CAPTURE_BYTES,
             "failed-input capture shares the registered trace budget"
         );
-        assert_eq!(encoded["mode"], json!("observe"));
+        assert_eq!(encoded["mode"], json!("enforce"));
     }
 
     #[test]
