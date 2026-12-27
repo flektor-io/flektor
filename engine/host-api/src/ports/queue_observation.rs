@@ -136,6 +136,36 @@ pub struct DurableOutboxObservation {
 }
 
 impl QueueObservationSnapshot {
+    /// Selects the backlog that Host readiness and runtime admission assess: its kind and its age
+    /// in milliseconds.
+    ///
+    /// The oldest durable outbox with pending items and a known age wins; the last one wins a tie.
+    /// Without one, the first delayed state holding work supplies the age as a job backlog. An
+    /// unknown age stays `None`, which is not a measurement of a fresh item. The conversion to
+    /// milliseconds saturates.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn oldest_backlog_age_ms(
+        &self,
+        durable_outboxes: &[DurableOutboxObservation],
+    ) -> (DurableOutboxKind, Option<u64>) {
+        let (kind, age_seconds) = durable_outboxes
+            .iter()
+            .filter(|outbox| outbox.pending > 0)
+            .filter_map(|outbox| outbox.oldest_age_seconds.map(|age| (outbox.kind, age)))
+            .max_by_key(|(_, age)| *age)
+            .map(|(kind, age)| (kind, Some(age)))
+            .unwrap_or_else(|| {
+                let delayed = self
+                    .states
+                    .iter()
+                    .find(|state| state.state == QueueState::Delayed && state.depth > 0)
+                    .and_then(|state| state.oldest_age_seconds.value);
+                (DurableOutboxKind::Job, delayed)
+            });
+        (kind, age_seconds.map(|age| age.saturating_mul(1_000)))
+    }
+
     pub fn validate_labels(&self) -> Result<(), CoreError> {
         if self.labels.len() > MAX_LABELS
             || self.labels.iter().any(|(key, value)| {

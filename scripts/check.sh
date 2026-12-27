@@ -260,6 +260,7 @@ run_script_tests() {
       test_check_architecture \
       test_ci_affected \
       test_ci_changed_sdks \
+      test_ci_contention \
       test_control_cadence \
       test_plan_change \
       test_component_loops \

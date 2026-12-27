@@ -1039,8 +1039,11 @@ impl EmbeddedControlHost {
         } else {
             false
         };
-        let limits = runtime.host().ports().limits.clone();
         let runtime_config = runtime.runtime_config();
+        let limits = runtime_config
+            .try_config()
+            .map_err(|error| error.to_string())?
+            .limits;
         let visibility_query = runtime
             .host()
             .ports()

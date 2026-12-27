@@ -316,7 +316,7 @@ impl DurableOptions {
         &mut self,
         config: &EngineRuntimeConfig,
     ) -> Result<(), RuntimeConfigError> {
-        config.validate()?;
+        let limits = config.validated_limits()?;
         self.queue.set_capacity(config.queue.capacity);
         self.claim_lease = config.worker.claim_lease();
         self.owner_id.clone_from(&config.worker.owner_id);
@@ -326,11 +326,7 @@ impl DurableOptions {
             .clone()
             .normalize()
             .map_err(|error| RuntimeConfigError::Retention(error.to_string()))?;
-        self.ports.limits = config
-            .limits
-            .clone()
-            .normalize()
-            .map_err(|error| RuntimeConfigError::Limits(error.to_string()))?;
+        self.ports.limits = limits;
         self.ports.decision_trace_level = config.decision_trace.level;
         self.ports.decision_trace_limits = config.decision_trace.limits.clone();
         self.ports
@@ -355,7 +351,7 @@ impl InProcessOptions {
         &mut self,
         config: &EngineRuntimeConfig,
     ) -> Result<(), RuntimeConfigError> {
-        config.validate()?;
+        let limits = config.validated_limits()?;
         self.concurrency = config.worker.concurrency;
         self.ports.blob_offload = config.blob_offload.clone();
         self.ports.retention = config
@@ -363,11 +359,7 @@ impl InProcessOptions {
             .clone()
             .normalize()
             .map_err(|error| RuntimeConfigError::Retention(error.to_string()))?;
-        self.ports.limits = config
-            .limits
-            .clone()
-            .normalize()
-            .map_err(|error| RuntimeConfigError::Limits(error.to_string()))?;
+        self.ports.limits = limits;
         self.ports.decision_trace_level = config.decision_trace.level;
         self.ports.decision_trace_limits = config.decision_trace.limits.clone();
         self.ports
@@ -734,7 +726,7 @@ mod tests {
     use super::WakeReason;
     use crate::application::operators::BuiltinOperators;
     use crate::clock::TestIdGen;
-    use crate::config::EngineRuntimeConfig;
+    use crate::config::{EngineRuntimeConfig, RuntimeConfigError};
     use crate::contracts::ports::RuntimePorts;
     use crate::domain::context::ExecutionRef;
     use crate::domain::context::NodeContext;
@@ -754,7 +746,7 @@ mod tests {
     };
     use crate::restart::RestartPreview;
     use crate::runtime_config::RUNTIME_CONFIG_APPLY_TEST_LOCK;
-    use serde_json::json;
+    use serde_json::{json, to_value};
     use std::sync::Arc;
     use std::time::Duration;
 
@@ -825,6 +817,38 @@ mod tests {
         assert!(durable_kernel.supports_suspension());
         assert_eq!(in_process_sink_timeout, Duration::from_millis(250));
         assert_eq!(durable_sink_timeout, Duration::from_millis(250));
+    }
+
+    #[test]
+    fn installers_store_the_normalized_limits_and_keep_them_after_a_rejection() {
+        // Arrange
+        let _guard = RUNTIME_CONFIG_APPLY_TEST_LOCK.blocking_lock();
+        let mut requested = EngineRuntimeConfig::default();
+        requested.limits.transport_bytes = 1_000;
+        requested.limits.view_bytes = 5_000;
+        requested.limits.state_bytes = 5_000;
+        let serialized = to_value(&requested).unwrap();
+        let mut contradictory = requested.clone();
+        contradictory.limits.event_bytes = 100;
+        let effective = requested.limits.clone().normalize().unwrap();
+        let mut in_process = InProcessOptions::default();
+        let mut durable = durable_options();
+
+        // Act
+        in_process.apply_runtime_config(&requested).unwrap();
+        durable.apply_runtime_config(&requested).unwrap();
+        let in_process_rejection = in_process.apply_runtime_config(&contradictory);
+        let durable_rejection = durable.apply_runtime_config(&contradictory);
+
+        // Assert
+        let rejected = Err(RuntimeConfigError::Limits(
+            "limits are contradictory".into(),
+        ));
+        assert_eq!(in_process_rejection, rejected);
+        assert_eq!(durable_rejection, rejected);
+        assert_eq!(in_process.ports.limits, effective);
+        assert_eq!(durable.ports.limits, effective);
+        assert_eq!(to_value(&requested).unwrap(), serialized);
     }
 
     #[test]
