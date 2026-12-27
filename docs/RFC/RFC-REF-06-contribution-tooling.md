@@ -1,6 +1,6 @@
 # RFC REF-06 · Unify commit parsing across contribution checks
 
-**Proposed · P2 · M · Repository tooling**
+**Implemented · P2 · M · Repository tooling**
 
 [Refactoring roadmap](README.md#refactoring-roadmap) · Source review `f61b5da`
 
@@ -53,3 +53,31 @@ Keep the shared reader only if it removes duplicated parsing without policy swit
 Keep command flags, range semantics, stdout, exit status and publication checks stable.
 Revert the reader and restore each consumer independently using the same fixture history.
 No workflow permissions, Git identity or branch protection changes.
+
+## Implementation record (2026-12-27)
+
+Base revision `ee477fa`.
+
+- `commit_history._records` splits `git log` output into NUL-separated fields for both readers. It
+  takes only the field count. Each reader keeps its log format, range, order, typed record, message
+  trimming and, for DCO, the rejection of a whitespace-only hash.
+- Trailer scanning stays separate because the boundary cases do not give the same final block.
+- `contribute.py` calls only `CommitLinter._commit_violations`, on a subject that has no commit yet.
+  It is unchanged and no Git subprocess was added.
+
+`CommitReaderTests` in `scripts/tests/test_commit_lint.py` passed against the base readers before the
+extraction and passes after it. It compares the ordered SHAs, fields, exit codes and exact
+diagnostics of both checkers over one range with distinct author and committer, a merge, two
+trailers and non-ASCII text.
+
+Current differences, preserved and left for a separate policy decision:
+
+| Case | DCO | Commit history and lint |
+| --- | --- | --- |
+| `BREAKING CHANGE:` footer after the sign-off, same block | Sign-off not found, commit rejected | Both lines are trailers |
+| Indented sign-off as the last line | Commit rejected | Counted as a trailer |
+| Message that starts with a blank line (synthetic record) | Leading lines removed | Empty subject |
+| Whitespace-only hash (synthetic record) | Skipped | Kept |
+
+Both readers also cut a message at a literal `0x1e` byte. A sign-off before that byte is read as
+the final block even when more text follows it in Git.
