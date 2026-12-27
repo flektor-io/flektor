@@ -29,6 +29,8 @@ closing a session in an external consumer project, see the [SDK setup guides](..
 - [ ] Tests assert the expected result, relevant retry attempts, compensation, and trace fields.
 - [ ] External effects use declared connector capabilities and Host policy.
 - [ ] The application closes its session on success and failure paths.
+- [ ] A close error does not replace the error of the run. See
+      [keep the run error](consumer-tasks.md#keep-the-run-error-when-close-also-fails).
 
 See [workflow definition](../features/07-workflow-definition-and-composition.md),
 [testing and validation](../features/25-testing-and-validation.md), and the

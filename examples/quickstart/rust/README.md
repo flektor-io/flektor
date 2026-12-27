@@ -8,6 +8,11 @@ Run `cargo run` from this directory to execute the shared order workflow. To exe
 test session with manual time, a mocked payment, retries, and compensation, run
 `cargo test --test workflow_testing`.
 
+`tests/consumer_tasks.rs` checks the other tasks of an application: run them with
+`cargo test --test consumer_tasks`. The
+[consumer task guide](../../../docs/guides/consumer-tasks.md) lists them and shows how
+`src/recovery.rs` keeps the run error when `close` also fails.
+
 See the [step-by-step quickstart](../../../docs/getting-started/rust.md) for the program
 and expected result.
 

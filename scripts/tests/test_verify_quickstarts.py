@@ -102,6 +102,7 @@ class QuickstartVerificationTests(unittest.TestCase):
             quickstart_commands,
             (
                 ("cargo", "test", "--offline", "--locked", "--test", "workflow_testing"),
+                ("cargo", "test", "--offline", "--locked", "--test", "consumer_tasks"),
                 ("cargo", "run", "--offline", "--locked"),
             ),
         )
