@@ -3096,8 +3096,9 @@ async fn run_postgres_conformance() {
         .await
         .expect("restore migration checksum");
     sqlx::query(
-        "INSERT INTO flektor_schema_migrations (module, version, checksum)
-         VALUES ('core', 90001, 'sha256:newer')",
+        "INSERT INTO flektor_schema_migrations
+         (module, version, checksum, oldest_reader_version)
+         VALUES ('core', 90001, 'sha256:newer', 90001)",
     )
     .execute(store.pool())
     .await

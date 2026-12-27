@@ -7,6 +7,10 @@ use crate::storage_postgres_implementation::PostgresStorageError;
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ModuleMigration {
     pub(crate) version: i64,
+    /// The oldest module version that a binary can have and still use a database with this file.
+    /// It equals `version` when the file breaks earlier binaries. Zero means that a binary without
+    /// the module can ignore it.
+    pub(crate) oldest_reader: i64,
     pub(crate) source: &'static str,
 }
 
@@ -16,7 +20,7 @@ macro_rules! postgres_modules {
         name: $name:literal,
         requires: [$($required:ident),*],
         tables: [$($table:literal),* $(,)?],
-        migrations: [$($version:literal => $file:literal),* $(,)?],
+        migrations: [$($version:literal reads_from $oldest:literal => $file:literal),* $(,)?],
     })*) => {
         /// A group of tables that is installed, versioned, and checked together.
         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -51,6 +55,7 @@ macro_rules! postgres_modules {
                 match self {
                     $(Self::$variant => &[$(ModuleMigration {
                         version: $version,
+                        oldest_reader: $oldest,
                         source: include_str!($file),
                     }),*],)*
                 }
@@ -81,7 +86,7 @@ postgres_modules! {
             "flektor_circuit_breaker_admissions",
             "flektor_external_execution_journal",
         ],
-        migrations: [1 => "../migrations/core/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/core/0001_baseline.sql"],
     }
     /// Key-value state, which flow control and tenant policies also use.
     State {
@@ -91,7 +96,7 @@ postgres_modules! {
             "flektor_state_scopes",
             "flektor_state_entries",
         ],
-        migrations: [1 => "../migrations/state/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/state/0001_baseline.sql"],
     }
     /// Waits and one-time dispatch.
     Timers {
@@ -101,7 +106,7 @@ postgres_modules! {
             "flektor_durable_timers",
             "flektor_durable_schedules",
         ],
-        migrations: [1 => "../migrations/timers/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/timers/0001_baseline.sql"],
     }
     /// Engine membership and worker activations.
     Cluster {
@@ -112,7 +117,7 @@ postgres_modules! {
             "flektor_engine_membership_epoch",
             "flektor_durable_activations",
         ],
-        migrations: [1 => "../migrations/cluster/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/cluster/0001_baseline.sql"],
     }
     /// Source bindings, ingress events, and wakes.
     Events {
@@ -123,7 +128,7 @@ postgres_modules! {
             "flektor_event_ingress_events",
             "flektor_event_ingress_wakes",
         ],
-        migrations: [1 => "../migrations/events/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/events/0001_baseline.sql"],
     }
     /// Workflow versions, tags, and history.
     Registry {
@@ -135,7 +140,7 @@ postgres_modules! {
             "flektor_workflow_registry_tags",
             "flektor_workflow_registry_tag_history",
         ],
-        migrations: [1 => "../migrations/registry/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/registry/0001_baseline.sql"],
     }
     /// Promises, compositions, callbacks, and awakeable tokens.
     Promises {
@@ -150,7 +155,7 @@ postgres_modules! {
             "flektor_promise_wake_outbox",
             "flektor_awakeable_token_escrow",
         ],
-        migrations: [1 => "../migrations/promises/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/promises/0001_baseline.sql"],
     }
     /// Blob references, object catalog, and S3 records.
     Artifacts {
@@ -165,7 +170,7 @@ postgres_modules! {
             "flektor_s3_artifacts",
             "flektor_s3_snapshots",
         ],
-        migrations: [1 => "../migrations/artifacts/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/artifacts/0001_baseline.sql"],
     }
     /// Search index of executions.
     Visibility {
@@ -177,7 +182,7 @@ postgres_modules! {
             "flektor_visibility_index_updates",
             "flektor_visibility_scopes",
         ],
-        migrations: [1 => "../migrations/visibility/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/visibility/0001_baseline.sql"],
     }
     /// Retention policies, archives, and holds.
     Retention {
@@ -189,7 +194,7 @@ postgres_modules! {
             "flektor_retention_holds",
             "flektor_scope_retention_policies",
         ],
-        migrations: [1 => "../migrations/retention/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/retention/0001_baseline.sql"],
     }
     /// Batch recovery previews and ledger.
     Batch {
@@ -203,7 +208,7 @@ postgres_modules! {
             "flektor_batch_recovery_preview_items",
             "flektor_batch_recovery_previews",
         ],
-        migrations: [1 => "../migrations/batch/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/batch/0001_baseline.sql"],
     }
     /// Worker builds, placement, and rollouts.
     Deployments {
@@ -216,7 +221,7 @@ postgres_modules! {
             "flektor_rollout_policies",
             "flektor_worker_placements",
         ],
-        migrations: [1 => "../migrations/deployments/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/deployments/0001_baseline.sql"],
     }
     /// Recurring workflows.
     Schedules {
@@ -230,8 +235,8 @@ postgres_modules! {
             "flektor_workflow_schedule_audit",
         ],
         migrations: [
-            1 => "../migrations/schedules/0001_baseline.sql",
-            2 => "../migrations/schedules/0002_audit.sql",
+            1 reads_from 1 => "../migrations/schedules/0001_baseline.sql",
+            2 reads_from 2 => "../migrations/schedules/0002_audit.sql",
         ],
     }
     /// Resource locks and waiters.
@@ -242,7 +247,7 @@ postgres_modules! {
             "flektor_resource_locks",
             "flektor_lock_waiters",
         ],
-        migrations: [1 => "../migrations/locks/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/locks/0001_baseline.sql"],
     }
     /// Virtual queues.
     Queues {
@@ -252,7 +257,7 @@ postgres_modules! {
             "flektor_vqueues",
             "flektor_vqueue_items",
         ],
-        migrations: [1 => "../migrations/queues/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/queues/0001_baseline.sql"],
     }
     /// Entities and their command outbox.
     Entities {
@@ -262,7 +267,7 @@ postgres_modules! {
             "flektor_entities",
             "flektor_entity_command_outbox",
         ],
-        migrations: [1 => "../migrations/entities/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/entities/0001_baseline.sql"],
     }
     /// Human tasks.
     HumanTasks {
@@ -271,7 +276,7 @@ postgres_modules! {
         tables: [
             "flektor_human_tasks",
         ],
-        migrations: [1 => "../migrations/human-tasks/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/human-tasks/0001_baseline.sql"],
     }
     /// Quarantined ingress payloads.
     Quarantine {
@@ -280,7 +285,7 @@ postgres_modules! {
         tables: [
             "flektor_quarantined_ingress",
         ],
-        migrations: [1 => "../migrations/quarantine/0001_baseline.sql"],
+        migrations: [1 reads_from 1 => "../migrations/quarantine/0001_baseline.sql"],
     }
 }
 

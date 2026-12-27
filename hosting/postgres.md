@@ -34,6 +34,26 @@ role privileges, server capabilities, and the restore-reconciliation barrier bef
 Subsequent health checks ping PostgreSQL. The DSN is resolved from a secret handle; it is never
 accepted as a literal in `PostgresOptions`.
 
+### Earlier binaries after a migration
+
+Each schema file declares the oldest module version that a binary can have and still use a database
+with that file. The migrator stores it in `oldest_reader_version`. A binary accepts a file or a
+module that it does not have only when this value allows it. It still requires its own files, with the
+same checksums. This lets an earlier binary restart, or serve as a rollback, after an additive
+migration.
+
+Set the value in `postgres_modules!` when you add a file:
+
+| Change | Value |
+| --- | --- |
+| Additive: the statements of the earlier version still work and keep their meaning | The earlier value |
+| Breaking: anything else | The version of the new file |
+| New module that an earlier binary can ignore | `0` |
+
+An additive file must let an earlier binary write. For example, a new column of an existing table is
+nullable or has a default. A rule, a trigger, or a constraint that rejects earlier writes is breaking.
+Data that only a newer binary understands makes the file breaking too.
+
 ### Schema modules
 
 `PostgresOptions` selects a base and optional modules. Required modules are added automatically.

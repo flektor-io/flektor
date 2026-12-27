@@ -27,7 +27,7 @@ pub enum PostgresStorageError {
          configuration and run `flektorctl storage migrate postgres` with `--module {module}`"
     )]
     MissingModule { module: PostgresModule },
-    /// The database has a module that this binary does not know.
+    /// The database has a module that this binary does not know and cannot ignore.
     #[error("PostgreSQL has an installed module that this version does not know")]
     UnknownModule,
     /// The database has the schema of a development version before the first release.
