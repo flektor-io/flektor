@@ -44,6 +44,8 @@ use url::Url;
 mod adapter;
 mod auth;
 mod capability;
+#[cfg(test)]
+mod deadline_tests;
 mod settings;
 #[cfg(test)]
 mod tests;
