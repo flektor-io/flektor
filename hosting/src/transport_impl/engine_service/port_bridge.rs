@@ -869,6 +869,9 @@ mod conversion;
 use conversion::*;
 
 #[cfg(test)]
+mod equivalence_tests;
+
+#[cfg(test)]
 mod tests {
     use axum::http::StatusCode as HttpStatusCode;
     use std::collections::BTreeMap;
