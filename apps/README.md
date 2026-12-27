@@ -2,7 +2,7 @@
 
 ## Owns
 
-CLI, optional Console, loopback, introspection, playground, benchmark entry points, and disposable
+CLI, loopback, introspection, playground, benchmark entry points, and disposable
 size probes.
 
 ## Depends on

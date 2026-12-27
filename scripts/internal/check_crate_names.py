@@ -48,8 +48,6 @@ class CrateNameCatalog:
         parts = path.strip("/").split("/")
         if parts == ["sdk", "rust"]:
             return "flektor-sdk"
-        if parts == ["apps", "console"]:
-            return "flektor-console"
         if parts == ["apps", "tests", "cluster-tests"]:
             return "flektor-app-benchmarks-cluster-tests"
         if parts == ["apps", "tests", "runtime-loom-tests"]:

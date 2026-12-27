@@ -2424,7 +2424,6 @@ dependencies = [
  "flektor-connector-python-provider",
  "flektor-connector-s3-provider",
  "flektor-connector-sql-provider",
- "flektor-console",
  "flektor-contracts",
  "flektor-core",
  "flektor-host",
@@ -2905,26 +2904,6 @@ dependencies = [
  "tokio",
  "url",
  "zeroize",
-]
-
-[[package]]
-name = "flektor-console"
-version = "0.1.0"
-dependencies = [
- "axum",
- "bytes",
- "flektor-contracts",
- "flektor-host",
- "futures",
- "prost-types",
- "reqwest 0.13.5",
- "serde",
- "serde_json",
- "thiserror",
- "tokio",
- "tonic",
- "tower",
- "url",
 ]
 
 [[package]]

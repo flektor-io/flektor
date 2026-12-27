@@ -12,7 +12,7 @@ Flektor 0.1.0 has no published throughput, latency, or deployment-capacity guara
 and cache capacities are configured ceilings; the capacity estimator is a static check, and
 repository benchmarks have no release thresholds or production-load conclusions.
 
-For 1.0, the Wasm component runner/WIT, Console, MCP, and SQL introspection are unsupported.
+For 1.0, the Wasm component runner/WIT, MCP, and SQL introspection are unsupported.
 The WIT source path and digest remain listed in the contract bundle as compatibility inputs; its
 status is explicitly unsupported and does not advertise a runnable Wasm extension surface.
 Redis, Kafka, objects-S3, Vault, and business audit are internal
@@ -24,7 +24,7 @@ Public capabilities are classified by the [support rings](../reference/versionin
 Core includes Graph workflows, validation, canonical digests, expressions, stateless runtime,
 PostgreSQL durability, the Plugin SDK, Rust and TypeScript SDK sessions, remote workers, schedules,
 batch operations, migrations, tenancy and audit controls, and the HTTP and SQL connectors. The Code
-extension is Extended. Other connectors, HTTP ingress, the Console, authoring tools, and Wasm
+extension is Extended. Other connectors, HTTP ingress, authoring tools, and Wasm
 components are Incubating. Incubating Rust features use the `unstable-` prefix and TypeScript SDK
 entry points use `@flektor-io/sdk/unstable/*`; these names state that the capability has no
 compatibility promise. The versioned support inventory and current per-surface labels are generated

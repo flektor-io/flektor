@@ -300,7 +300,6 @@ run_script_tests() {
       test_plugin_protocol \
       test_seed_corpus \
       test_generate_sboms \
-      test_console_supply_chain \
       test_fuzz_module_visibility \
       test_audit_ecosystems \
       test_dependency_exceptions \

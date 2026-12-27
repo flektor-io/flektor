@@ -6,9 +6,7 @@
 
 Flektor is usable as an embedded Rust engine, through a TypeScript bridge or via a
 remote Host. Runtime coordinates execution and recovery. Host owns authenticated
-transport and adapters. [The optional Console](../../apps/console/README.md) is an
-internal application outside the initial release. It forwards an allow-list of Host
-methods. A future management service could add organization administration, editors,
+transport and adapters. A future management service could add organization administration, editors,
 dashboards or billing. Those are possible products, not existing engine guarantees.
 
 ## Starting point and prerequisites

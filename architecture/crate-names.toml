@@ -12,10 +12,6 @@ name = "flektor-app-cli"
 path = "apps/component-runner"
 name = "flektor-app-component-runner"
 
-[packages."apps/console/Cargo.toml"]
-path = "apps/console"
-name = "flektor-console"
-
 [packages."apps/loopback/Cargo.toml"]
 path = "apps/loopback"
 name = "flektor-app-loopback"

@@ -39,7 +39,6 @@
     "flektor-connector-sql-provider": 10,
     "flektor-connector-ssh": 4,
     "flektor-connector-ssh-provider": 6,
-    "flektor-console": 26,
     "flektor-contracts": 156,
     "flektor-core": 417,
     "flektor-host": 570,

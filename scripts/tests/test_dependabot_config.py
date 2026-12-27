@@ -13,7 +13,6 @@ class DependabotConfigTests(unittest.TestCase):
         config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
         expected = {
             ("cargo", "/"),
-            ("bun", "/apps/console/web"),
             ("bun", "/sdk/typescript"),
             ("github-actions", "/"),
             ("docker", "/"),

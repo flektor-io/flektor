@@ -10,8 +10,6 @@ on:
       - "**/Cargo.lock"
       - "sdk/typescript/**/package.json"
       - "sdk/typescript/bun.lock"
-      - "apps/console/web/package.json"
-      - "apps/console/web/bun.lock"
       - "deny.toml"
       - ".github/workflows/security.yml"
       - ".github/workflows/release.yml"

@@ -5,11 +5,6 @@ source_paths = ["apps/benchmarks/benches", "apps/cli/src", "apps/cli/tests", "ap
 package_paths = ["apps/benchmarks", "apps/cli", "apps/component-runner", "apps/loopback", "apps/playground", "apps/tests/cluster-tests", "apps/tests/runtime-loom-tests"]
 may_depend_on = ["connector_cache_provider", "connector_data_plane_provider", "connector_data_validation", "connector_dataframe_provider", "connector_decision_table", "connector_http", "connector_http_provider", "connector_messaging_provider", "connector_python", "connector_python_provider", "connector_s3_provider", "connector_sql", "connector_sql_provider", "engine_contracts", "engine_core", "engine_runtime", "hosting", "hosting_testkit", "infrastructure_control_redis", "infrastructure_identity_oidc", "infrastructure_queue_kafka", "infrastructure_telemetry", "plugins_api", "sdk_rust", "vendor_rdkafka"]
 
-[layers.apps_console]
-source_paths = ["apps/console/src"]
-package_paths = ["apps/console"]
-may_depend_on = ["engine_contracts", "hosting"]
-
 [layers.connector_cache]
 source_paths = ["connectors/cache/src"]
 package_paths = ["connectors/cache"]
@@ -342,12 +337,6 @@ transport = "hosting"
 vault_client = "infrastructure_secrets_vault"
 wasm_binding = "sdk_rust"
 workflow_ref = "engine_contracts"
-
-[exceptions.playground_console_console-cli-parity_test]
-from = "apps"
-to = "apps_console"
-source_prefix = "apps/playground"
-reason = "The Playground's Console parity integration is an explicit cross-product edge."
 
 [exceptions.hosting_provider_fault_fixtures_test]
 from = "hosting"

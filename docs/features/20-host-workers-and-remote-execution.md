@@ -648,26 +648,6 @@ keyset token, and workflow-filtered pages advance only past returned matches. Se
 Owners are `apps/cli/src/{operations/mod.rs,client.rs,admin_client.rs,commands/execution.rs}`;
 focused RPC projection tests live in `apps/cli/tests/{operations.rs,admin_operations.rs}`.
 
-## Repository-only operations console
-
-`flektor-console` is an internal repository application under `apps/console`; it is outside the
-Flektor 0.1.0 product release. It is separate from the SDK and Host composition. Its Axum server
-embeds the Vite output and proxies authenticated requests to
-the configured Host APIs. It supports execution visibility, detail, timeline, pending queue status,
-pause, resume, retry from a named node for failed executions, terminate confirmation, and
-control-receipt lookup. The Schedules view uses the existing Connect-JSON list, detail, pause, resume,
-trigger, and exact receipt lookup methods with the observed schedule revision and a unique command
-ID. When configured, a separate Host Admin gRPC endpoint supplies worker and product-scoped
-deployment pages, revision-confirmed build-state/rollout-policy changes, and durable Admin receipt
-recovery. The Host remains the authority for scope and authorization; Console owns no storage,
-queue, worker, schedule, or deployment adapter. Control and Admin credentials remain in page memory
-and are forwarded only to their configured Host API. Contract bundle version/digest negotiation
-runs before the UI opens a Host session. On narrow screens, named execution, schedule, worker, and
-deployment regions remain keyboard reachable. Build and proxy configuration are in the
-[Console guide](../operations/console.md).
-Sources and tests are in `apps/console/src/`, `apps/console/web/src/`, `apps/console/web/e2e/`, and
-`apps/playground/tests/console_cli_parity.rs`.
-
 <a id="limitaciones-y-fuentes"></a>
 ## Limitations and sources
 

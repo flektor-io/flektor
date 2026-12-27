@@ -33,20 +33,6 @@ updates:
           - openssl-src
           - rdkafka-sys
   - package-ecosystem: bun
-    directory: "/apps/console/web"
-    schedule:
-      interval: monthly
-    open-pull-requests-limit: 1
-    groups:
-      security-updates:
-        applies-to: security-updates
-        patterns:
-          - "*"
-      all-minor-patch:
-        update-types:
-          - minor
-          - patch
-  - package-ecosystem: bun
     directory: "/sdk/typescript"
     schedule:
       interval: monthly

@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
 members = [
-    "apps/console",
     "apps/cli",
     "apps/component-runner",
     "apps/process-launcher",
@@ -111,7 +110,6 @@ flektor-messaging = { package = "flektor-connector-messaging", path = "connector
 sdk-connector-messaging = { package = "flektor-connector-messaging", path = "connectors/messaging", version = "0.1.0" }
 flektor-cli = { package = "flektor-app-cli", path = "apps/cli", version = "0.1.0" }
 flektor-app-cli = { package = "flektor-app-cli", path = "apps/cli", version = "0.1.0" }
-flektor-console = { path = "apps/console", version = "0.1.0" }
 flektor-provider-http = { package = "flektor-connector-http-provider", path = "connectors/http/provider", version = "0.1.0" }
 flektor-provider-aws-s3 = { package = "flektor-connector-s3-provider", path = "connectors/s3/provider", version = "0.1.0" }
 flektor-provider-cache = { package = "flektor-connector-cache-provider", path = "connectors/cache/provider", version = "0.1.0" }

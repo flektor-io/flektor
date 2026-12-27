@@ -3,12 +3,6 @@
   "minimumGlobalLinePercent": 85.0,
   "components": [
     {
-      "name": "optional Console proxy",
-      "include": [
-        "apps/console/src/lib.rs"
-      ]
-    },
-    {
       "name": "Python Wasm provider",
       "include": [
         "connectors/python/provider/src/**/*.rs"

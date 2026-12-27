@@ -16,23 +16,6 @@ class LayerRulesTests(unittest.TestCase):
     def setUp(self):
         self.rules = check_layers.LayerRules.load(ROOT)
 
-    def test_console_depends_on_contracts_and_host(self):
-        # Arrange
-        package_path = "apps/console"
-        source_path = "apps/console/src/lib.rs"
-
-        # Act
-        package_owner = self.rules.owner_for_package(package_path)
-        source_owner = self.rules.owner_for_path(source_path)
-
-        # Assert
-        self.assertEqual(package_owner, "apps_console")
-        self.assertEqual(source_owner, "apps_console")
-        self.assertEqual(
-            self.rules.layers["apps_console"]["may_depend_on"],
-            ["engine_contracts", "hosting"],
-        )
-
     def test_negative_fixtures_cover_core_layer_and_each_connector_boundary(self):
         # Arrange
         sources = {
@@ -149,44 +132,6 @@ class LayerRulesTests(unittest.TestCase):
         # Assert
         self.assertEqual(errors, [])
 
-    def test_playground_console_exception_is_dev_dependency_only(self):
-        # Arrange
-        packages = [
-            {
-                "name": "flektor-app-playground",
-                "manifest_path": str(ROOT / "apps/playground/Cargo.toml"),
-                "dependencies": [{"name": "flektor-console", "kind": "dev"}],
-            },
-            {
-                "name": "flektor-console",
-                "manifest_path": str(ROOT / "apps/console/Cargo.toml"),
-                "dependencies": [],
-            },
-        ]
-        self.rules.exceptions = {
-            "playground_console_test": {
-                "from": "apps",
-                "to": "apps_console",
-                "source_prefix": "apps/playground",
-                "dependency_kind": "dev",
-            }
-        }
-
-        # Act
-        dev_errors = self.rules.check(packages=packages)
-        packages[0]["dependencies"][0]["kind"] = None
-        production_errors = self.rules.check(packages=packages)
-
-        # Assert
-        self.assertEqual(dev_errors, [])
-        self.assertTrue(
-            any(
-                "undeclared dependency apps -> apps_console" in error
-                for error in production_errors
-            )
-        )
-
-
 class CrateNameTests(unittest.TestCase):
     def test_operation_catalog_exporter_uses_its_fixed_internal_package_name(self):
         catalog = check_crate_names.CrateNameCatalog(ROOT, {})
@@ -194,16 +139,6 @@ class CrateNameTests(unittest.TestCase):
         name = catalog.target_name("scripts/operation-catalog")
 
         self.assertEqual(name, "flektor-operation-catalog-exporter")
-
-    def test_console_binary_uses_its_artifact_name(self):
-        # Arrange
-        catalog = check_crate_names.CrateNameCatalog(ROOT, {})
-
-        # Act
-        name = catalog.target_name("apps/console")
-
-        # Assert
-        self.assertEqual(name, "flektor-console")
 
     def test_host_http_ingress_uses_its_sdk_adapter_package_name(self):
         # Arrange

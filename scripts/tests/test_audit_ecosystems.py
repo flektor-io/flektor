@@ -238,7 +238,7 @@ class AuditEcosystemTests(unittest.TestCase):
         self.assertEqual(payload["generated_on"], "2026-10-04")
         self.assertEqual(
             payload["ecosystems"]["typescript"]["lockfiles"],
-            ["apps/console/web/bun.lock", "sdk/typescript/bun.lock"],
+            ["sdk/typescript/bun.lock"],
         )
         self.assertEqual(payload["ecosystems"]["typescript"]["counts"]["high"], 1)
         self.assertEqual(payload["tools"]["osv-scanner"], "OSV-Scanner v2.6.0")

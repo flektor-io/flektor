@@ -66,8 +66,6 @@ control operation or pause admission.
   [SDK-14](../RFC/RFC-SDK-14-public-control-api.md) owns that decision. Until then the supported
   integration is one of the SDKs.
 - Host status and usage are point-in-time reads. There is no exported usage ledger for invoicing.
-- The [Console](../../apps/console/README.md) stays internal. It is an example of a client without
-  storage access, not a released platform.
 
 A separate repository for a platform is evaluated by
 [ADR 0003](adr-0003-keep-one-repository.md).

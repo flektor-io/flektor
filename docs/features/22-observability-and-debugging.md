@@ -459,13 +459,3 @@ schema version 3 JSON with a fixed workload digest and an independently checked 
 PostgreSQL service lanes are ignored integration tests; the TypeScript envelope lane is run with
 `bun scripts/bench-envelope.ts` from `sdk/typescript`. See [benchmark lanes and measurement format](../../apps/benchmarks/README.md). Keep raw JSON under
 `target/profiling/`. These measurements describe workloads and do not create CI latency gates.
-
-The repository-only `flektor-console` UI, which is outside the Flektor 0.1.0 product release, shows
-Host visibility `indexedThrough` and `lagMs`; it warns when
-lag exceeds five seconds and advances keyset cursors only on an explicit page action. Execution
-detail includes the Host's pending queue status; the optional Admin endpoint lists workers and
-deployments with explicit pagination. The UI negotiates the contract bundle digest before opening a
-Host session. Its `/healthz` reports the Console version, while `/readyz` checks the configured Host
-readiness route. Neither endpoint includes tenant data, and the Console does not emit request or
-bearer values to logs. Evidence and operating limits are in `apps/console/src/lib.rs`,
-`apps/console/web/src/app.tsx`, and the [Console operating guide](../operations/console.md).

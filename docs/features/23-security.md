@@ -168,8 +168,8 @@ the allowlist. Evidence: `connectors/shell/provider/src/{profile,runner}.rs` and
 
 Capability egress authorization covers workflow HTTP/GraphQL, S3 and SSH/SFTP paths that use the
 Host egress policy. Separate operator-configured clients fetch OIDC JWKS, export OTLP telemetry,
-access Vault/OpenBao, resolve the signed component registry in `flektorctl`, and let the optional
-Console reach its configured Host. These destinations are controlled by deployment configuration;
+access Vault/OpenBao, and resolve the signed component registry in `flektorctl`. These destinations
+are controlled by deployment configuration;
 they do not inherit a workflow's `EgressPolicy`. Their clients use bounded timeouts and disable
 redirects. The shared Reqwest dependency is built without its system-proxy feature, so these
 requests do not follow ambient `HTTP_PROXY`/`HTTPS_PROXY` settings. Configure explicit endpoints
@@ -729,20 +729,6 @@ control contract is in `engine/host-api/src/ports/egress.rs` and
 `engine/host-api/src/ports/tenant_operator_authorization.rs`; persistence and Host admin wiring live in
 `engine/runtime/src/adapters/tenant_egress_policy.rs`,
 `engine/runtime/src/adapters/tenant_operator_authorization.rs`, and `hosting/src/admin.rs`.
-
-The repository-only `flektor-console` proxy, which is outside the Flektor 0.1.0 product release,
-requires a non-empty bearer for every forwarded ControlService
-Connect-JSON or HostAdminService gRPC call. It forwards each credential only to its configured Host
-endpoint, caps request/response bodies, disables HTTP redirect following, and uses no-store
-responses. The page keeps separate Control and Admin bearers in memory and renders only selected
-projected fields; Host authorization and redaction remain authoritative. A non-loopback listener is
-rejected unless TLS termination and authentication are declared as external; deployment must ensure
-the proxy actually enforces both on every route. These settings are operator assertions, not an
-in-process TLS or identity implementation. Remote Admin endpoints require HTTPS. Schedule writes
-use exact scoped command receipt lookup and display principal/revision metadata when the Host returns
-it. Deployment state and rollout changes require explicit confirmation and recover durable Admin
-receipts after uncertain results. Evidence: `apps/console/src/` and `apps/console/web/e2e/`; see the
-[Console operating guide](../operations/console.md).
 
 <a id="fuentes"></a>
 ## Sources

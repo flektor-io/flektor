@@ -33,9 +33,6 @@ __pycache__/
 /.tools/binaryen-133/
 /libprobe.rmeta
 /outputs/
-/apps/console/web/node_modules/
-/apps/console/web/playwright-report/
-/apps/console/web/test-results/
 testsprite_tests/tmp/
 /.turbo/cache
 

@@ -7,12 +7,6 @@ disposition = "blocking"
 reason = "Workspace dependency graph."
 
 [[lockfiles]]
-path = "apps/console/web/bun.lock"
-ecosystem = "typescript"
-disposition = "blocking"
-reason = "Console application dependency graph."
-
-[[lockfiles]]
 path = "connectors/messaging/provider/vendor/rdkafka/Cargo.lock"
 ecosystem = "rust"
 disposition = "excluded"

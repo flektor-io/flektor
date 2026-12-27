@@ -98,7 +98,7 @@ A combined proposal carries its highest finding priority. Lower-priority steps c
 
 Keep Core, PostgreSQL, the SDKs and the HTTP and SQL connectors as the proposed maintenance focus.
 The [product analysis](../analysis/product-scope-and-complexity.md) recommends pausing additional
-promotions while improving evidence. That choice remains with the owner. Keep Console outside 0.1.0.
+promotions while improving evidence. That choice remains with the owner.
 Reuse [ARCH-05](RFC-ARCH-05-repository-boundaries.md) for repository boundaries and
 [PLUGIN-02](RFC-PLUGIN-02-independent-releases.md) for independent publication.
 
