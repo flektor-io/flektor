@@ -120,6 +120,7 @@ impl Default for HostBuilder {
                 mode: HostMode::Production,
                 engine_identity: EngineIdentityOptions::default(),
                 ports: RuntimePorts::default(),
+                limits_declared: false,
                 metrics: None,
                 registry: Arc::new(BuiltinRegistry::new()),
                 expression_functions: Arc::new(UnregisteredFunctionResolver),
@@ -555,8 +556,12 @@ impl HostBuilder {
     }
 
     /// Sets execution and workflow limits for the Host.
+    ///
+    /// A runtime created without an explicit engine configuration executes with these limits.
+    /// An explicit engine configuration replaces them.
     pub fn limits(mut self, limits: LimitSet) -> Self {
         self.state.ports.limits = limits;
+        self.state.limits_declared = true;
         self
     }
 

@@ -225,6 +225,7 @@ jobs:
           version: 0.52.0
           toolchain: 1.100.1
       - name: Cache Cargo dependencies and build artifacts
+        id: cargo-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -235,6 +236,8 @@ jobs:
             ${{ runner.os }}-rust-1.100.1-${{ matrix.part }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', 'rust-toolchain.toml') }}-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-rust-1.100.1-${{ matrix.part }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', '.cargo/config.toml', 'rust-toolchain.toml') }}-
+      - name: "Cargo cache restore: ${{ steps.cargo-cache.outputs.cache-hit == 'true' && 'exact' || steps.cargo-cache.outputs.cache-hit == 'false' && 'prefix' || 'miss' }}"
+        run: "true"
       - name: Run repository validation
         if: needs.changes.outputs.full_suite == 'true'
         run: ./scripts/check.sh

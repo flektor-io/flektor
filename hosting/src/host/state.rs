@@ -171,6 +171,8 @@ pub struct HostState {
     pub mode: HostMode,
     pub engine_identity: EngineIdentityOptions,
     pub ports: RuntimePorts,
+    /// Whether the composer set `ports.limits`, rather than leaving the port default.
+    pub limits_declared: bool,
     pub metrics: Option<Arc<dyn MetricsSink>>,
     pub registry: Arc<dyn Registry>,
     pub expression_functions: Arc<dyn FunctionResolver>,
