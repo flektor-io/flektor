@@ -47,10 +47,11 @@ The owner delegates sign-off for authorized work in [AGENTS.md](../AGENTS.md#aut
 ./scripts/contribute.sh start fix/imp-02-postgres-evidence
 ./scripts/contribute.sh status
 # Implement the assigned change, inspect the diff and run focused tests.
-./scripts/contribute.sh validate affected flektor-host
+./scripts/contribute.sh check
 ./scripts/contribute.sh submit "fix(testing): require requested PostgreSQL services" affected flektor-host -- hosting/tests/postgres/postgres_terminal_wakeups.rs
-# Fill in the PR template outside the worktree, then open the PR once.
-./scripts/contribute.sh pr ../pr-body.md
+# Prepare an editable draft, review it, then open the PR once.
+./scripts/contribute.sh pr
+./scripts/contribute.sh pr .git/flektor-pr-draft.md
 ./scripts/contribute.sh monitor
 ```
 
@@ -63,8 +64,9 @@ The owner delegates sign-off for authorized work in [AGENTS.md](../AGENTS.md#aut
   For a published branch, the owner decides whether to finish its pull request or replace it. Never
   force-push or rewrite merged history.
 - `validate [suite ...]` delegates to check.sh without publishing. `submit "subject" [suite ...] -- file ...`
-  repeats the selected suite before committing. Both default to the complete stable suite.
-  Submission accepts stable, all, affected, docs and scripts. Selection does not remove any
+  repeats the selected suite before committing. `validate` defaults to the complete stable suite.
+  `check` and `submit` without a suite run `check.sh auto`. Submission accepts auto, stable, all,
+  affected, docs and scripts. Selection does not remove any
   other required checks. Use exact paths, including deletions and both sides of renames.
   Start with an empty index. Unlisted changes, a changed tree during validation and failed
   checks stop submission. Inspect the index after a failing Git hook.
@@ -75,7 +77,9 @@ The owner delegates sign-off for authorized work in [AGENTS.md](../AGENTS.md#aut
 - `submit` refuses identity overrides and assistant identities before it commits. A commit that a
   hook credits to an assistant is undone and its files are kept. `push` checks the author,
   committer and message of every branch commit.
-- `pr` uses the [PR template](../.github/PULL_REQUEST_TEMPLATE.md) you completed and targets main.
+- `pr` without a file writes a draft from the branch commits, changed paths and a current receipt
+  to the Git directory, and publishes nothing.
+- `pr <file>` uses the [PR template](../.github/PULL_REQUEST_TEMPLATE.md) you completed and targets main.
   It checks the title and body for assistant credits and requires the active `gh` account to be a
   person. Set `git config flektor.githubAccount <login>` to require one account. These checks match
   known patterns in [contribution_policy.py](internal/contribution_policy.py); review still owns

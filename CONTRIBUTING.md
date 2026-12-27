@@ -54,6 +54,13 @@ the evidence. CI selects its jobs from the changed paths and does not run `secur
 that one yourself. Name every check you could not run in the pull request. A skipped or pending
 check is not a pass. `fast` only compiles, so it runs zero tests.
 
+## Merging
+
+Maintainers prefer a squash merge for a focused pull request, with a reviewed conventional title as
+the subject. Keep a `Signed-off-by` trailer matching the author of the squash commit and every
+`Co-authored-by` trailer in its message. Use a merge commit when squashing would lose attribution,
+for example when several authors signed separate commits.
+
 ## Branches, commits and authorship
 
 - Name a branch `type/slug`, with an optional issue number in the slug: `fix/120-timer-drift`. The

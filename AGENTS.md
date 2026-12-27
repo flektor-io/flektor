@@ -122,8 +122,8 @@ Never credit yourself in a branch, commit, pull request or comment.
    assigned task). Resume an existing task on its own branch. Do not implement unrelated proposals
    or transfer someone else's changes into the task.
 2. Inspect the diff, confirm scope, check for private data and run the required checks below.
-   Use `submit` with an English Conventional Commit subject, the appropriate validation suite
-   and every intended file named after `--`. The helper signs off and pushes only to the
+   Use `submit` with an English Conventional Commit subject and every intended file named after
+   `--`. It selects the checks automatically unless you name a validation suite. The helper signs off and pushes only to the
    same named task branch. Use `push` to retry a transport failure without another commit.
 3. Use `pr` with a completed repository template and `monitor` to follow CI. Record actual
    evidence for the current SHA. Fix in-scope failures with additional signed-off commits
