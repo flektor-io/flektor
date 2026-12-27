@@ -273,7 +273,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check documentation language and links
+      - name: Install protoc
+        uses: ./.github/actions/install-protoc
+      - name: Fetch Cargo dependencies for the offline snippet checks
+        run: cargo fetch --locked
+      - name: Check documentation language, links, and snippets
         run: ./scripts/check.sh docs
 
   plugin-isolation-gate:
