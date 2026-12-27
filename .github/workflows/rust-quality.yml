@@ -115,8 +115,8 @@ jobs:
             echo "enforcement=true" >> "$GITHUB_OUTPUT"
           else
             echo "enforcement=false" >> "$GITHUB_OUTPUT"
-            message="Sandbox enforcement tests skipped: Landlock ABI $REQUIRED_LANDLOCK_ABI is required and this kernel has $abi. See RFC REL-16 for the evidence."
-            echo "::warning title=Linux sandbox::$message"
+            message="The enforcement tests run in a virtual machine: Landlock ABI $REQUIRED_LANDLOCK_ABI is required and this kernel has $abi."
+            echo "::notice title=Linux sandbox::$message"
             echo "**$message**" >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: List ignored sandbox enforcement tests
@@ -124,6 +124,11 @@ jobs:
       - name: Run ignored sandbox enforcement tests
         if: steps.kernel.outputs.enforcement == 'true'
         run: cargo test -p flektor-plugin-sdk --locked --features sandbox-linux --lib -- --ignored
+      - name: Run ignored sandbox enforcement tests in a virtual machine
+        if: steps.kernel.outputs.enforcement == 'false'
+        uses: ./.github/actions/landlock-vm
+        with:
+          required-landlock-abi: "10"
       - name: List multiuser security tests
         run: cargo test -p flektor-sdk --features plugin-host --locked --test multiuser_fixture -- --list | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run opted-in multiuser security tests
@@ -215,6 +220,8 @@ jobs:
           mapfile -t packages < <(jq -r '.[]' <<< "$CARGO_PACKAGES")
           args=(affected)
           if [[ "$DOCS_CHANGED" == "true" ]]; then
+            # The snippet checks run Cargo offline.
+            cargo fetch --locked
             args+=(--docs)
           fi
           args+=("${packages[@]}")

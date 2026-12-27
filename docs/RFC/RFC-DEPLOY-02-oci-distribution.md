@@ -133,9 +133,23 @@ The release profile needs more memory than the 8 GB of this Docker installation.
 `CARGO_PROFILE_RELEASE_LTO=off` and `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`, which left at least 2.5 GB
 free. Use a builder with 16 GB for a release build.
 
+### linux/arm64 release build, 2026-12-26
+
+The binaries were built with the unchanged release profile in an arm64 `rust:1.100.1-bookworm` container on an Apple
+M5 Pro. They take 104 MB.
+
+| Base image | Result |
+| --- | --- |
+| Debian 12 slim | The server stopped at startup, also in local mode, and hid the cause |
+| Debian 12 slim with `ca-certificates` | `smoke-container.sh` passed |
+
+The local Host creates its HTTP client at startup, and that client needs the CA certificates of the system. Local mode
+now reports the cause as the profile does, and the [guide](../../examples/deployment/server/README.md) names the
+requirement for both modes.
+
 ### Pending
 
 - **Release measurements.** Size, start time, and memory of the durable profile with release binaries.
-- **arm64 release build.** Measurements with the release profile and a slim base image.
+- **arm64 measurements.** Start time and memory with the release profile and a slim base image.
 - **Bill of materials and signature.** The release tools make them for released packages; the server is
   not one.

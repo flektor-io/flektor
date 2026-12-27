@@ -29,8 +29,9 @@ bash examples/deployment/server/scripts/stage-artifacts.sh target/release
 The second command copies the binaries, the license, and the third-party notices to `.build/` and writes
 their checksums. The image build checks them and stops if a file changed.
 
-Choose a base image with glibc 2.36 or newer and `libgcc`, such as Debian 12 slim, and pin it by
-digest. Profile mode also needs CA certificates in the base; Debian slim does not have them.
+Choose a base image with glibc 2.36 or newer, `libgcc`, and CA certificates, and pin it by digest. Both
+modes stop at startup without the certificates, even when no workflow uses the network. Debian 12 slim
+does not have them: add its `ca-certificates` package to your base first.
 The Dockerfile has no default base, so a build without a reviewed digest fails:
 
 ```sh
