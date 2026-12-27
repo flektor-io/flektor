@@ -596,6 +596,9 @@ impl EmbeddedControlHost {
             self.authorize_batch_termination_principal(&authority.principal, scope)
                 .await?;
         }
+        if cancellation.is_cancelled() {
+            return Ok(());
+        }
         let owner_id = uuid::Uuid::new_v4().to_string();
         let Some(claim) = store
             .claim_batch(scope, batch_id, &owner_id, 60_000, Utc::now())
@@ -626,7 +629,7 @@ impl EmbeddedControlHost {
                 .load_pending_batch_items(scope, batch_id, page_size, Utc::now())
                 .await
                 .map_err(Self::store_error)?;
-            if items.is_empty() {
+            if items.is_empty() || cancellation.is_cancelled() {
                 break;
             }
             let ordinals = items.iter().map(|item| item.ordinal).collect::<Vec<_>>();
