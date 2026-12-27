@@ -21,8 +21,8 @@ by annotations.
 
 The v1 catalog includes Data Plane. Its component environment metadata declares PostgreSQL 17, the
 version used by the checked-in conformance fixture, and Linux, macOS, and Windows targets. Activation
-checks the operating-system list; it does not install PostgreSQL. The nightly connector promotion
-workflow runs `connectors/data-plane/provider/tests/promotion.rs` against PostgreSQL and archives the
+checks the operating-system list; it does not install PostgreSQL. The manually started connector
+promotion workflow runs `connectors/data-plane/provider/tests/promotion.rs` against PostgreSQL and archives the
 result. Local promotion passed 9/9 against PostgreSQL 17. The package is operational when the opt-in
 `data-plane-postgres` feature is selected; it remains off by default. Provider source line coverage is
 85.05%, above the 85% promotion threshold.

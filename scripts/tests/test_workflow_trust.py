@@ -96,7 +96,11 @@ class WorkflowTrustTests(unittest.TestCase):
         for name in PUBLIC:
             workflow = self.workflows[name]
             with self.subTest(name):
-                self.assertLessEqual(workflow.events, {"pull_request", "workflow_dispatch"})
+                allowed = {"pull_request", "workflow_dispatch"}
+                # The weekly audit runs the default branch with the same read-only token.
+                if name == "security.yml":
+                    allowed.add("schedule")
+                self.assertLessEqual(workflow.events, allowed)
                 self.assertEqual(workflow.permissions, {"contents": "read"})
                 self.assertEqual(workflow.writers(), set())
                 self.assertEqual(workflow.secrets(), set())

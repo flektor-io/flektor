@@ -26,6 +26,9 @@ on:
       - "scripts/internal/lockfile_registry.py"
       - "scripts/tests/test_lockfile_registry.py"
       - "security/**"
+  schedule:
+    # Weekly audit of the default branch, so advisories published later surface without a change.
+    - cron: "23 6 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -84,3 +87,4 @@ jobs:
           name: dependency-security-audit
           path: target/security/audit-report.json
           if-no-files-found: warn
+          retention-days: 90

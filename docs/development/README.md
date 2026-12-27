@@ -8,8 +8,9 @@ repository documents to read before changing a package.
 
 The [Dev Container](../../.devcontainer/devcontainer.json) installs the pinned Rust toolchains,
 Python, C, Node, Bun, Go-based repository tools, protocol tools, and release-check utilities. Its
-post-create command fetches locked Rust dependencies and checks the environment. Scheduled CI
-builds the container and runs the environment and stable suites.
+post-create command fetches locked Rust dependencies and checks the environment. The manually
+started `Reproducible devcontainer` workflow builds the container and runs the environment and stable
+suites.
 
 ## Build output and disk use
 
