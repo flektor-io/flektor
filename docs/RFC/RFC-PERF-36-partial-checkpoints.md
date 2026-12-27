@@ -57,3 +57,12 @@ CPU and foreground p99 budgets. Reject a smaller journal that makes restarts unb
 Keep the original reader and source data throughout the experiment. Disable compaction
 first, then switch back to verified complete views. Require a separate migration plan
 and [DEPLOY-05](RFC-DEPLOY-05-recovery-upgrades.md) evidence before any destructive cleanup.
+
+## Campaign result
+
+**BLOCKED for compaction.** Keeping every event and appending dirty fragments
+in a logged 80-node model reduced WAL from 1.81 to 0.34 MB. Independent JSON
+reconstruction showed small differences in executionDurationMs. Require native
+equivalence, bounded cold recovery and safe reclamation before changing readers.
+
+See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-36).

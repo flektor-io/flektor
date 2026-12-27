@@ -61,3 +61,12 @@ stores with chains disabled before testing [PERF-30](RFC-PERF-30-chain-persisten
 threshold on a large graph and unchanged small-graph behavior. Reject a faster first pass
 that moves the cost to materialization. Revert each private step separately. No API,
 serialization or migration change.
+
+## Campaign result
+
+**REJECTED for materialization reuse alone.** Five alternating pairs on 924ffd4
+reduced 320-node unpaced B39 p50 by 11.1%. With ordinary destination spacing
+the median changed by +0.2%. Retain the original path. A future combined design
+must preserve early validation and reduce full scans as well as copying.
+
+See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-29).

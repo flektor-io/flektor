@@ -56,3 +56,12 @@ pause latency and no lease leaks. Require the shared threshold under sustained a
 with no material regression in short-flow p99, throughput or drain. Compare [PERF-32](RFC-PERF-32-volatile-segments.md) separately.
 Remove the local window and drain reservations to restore ordinary scheduling. No public
 tuning option until a stable policy and compatibility review exist.
+
+## Campaign result
+
+**REJECTED for global tuning.** Four workers saved 9.8% p50 against the first
+automatic 320-node unpaced control. Waiting moved from the execution lane to
+the queue. At equal queue capacity the preferred worker count depended on the
+HTTP budget. A pre-claim window still needs a mixed-tenant fairness experiment.
+
+See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-31).
