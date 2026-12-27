@@ -21,14 +21,35 @@ GLOBAL_PATHS = {
     "rust-toolchain.toml",
     "sdk/metadata/ci/ci-matrix.json",
     "sdk/metadata/inventory/native-host-support.json",
-    "scripts/check.sh",
+    # The Rust and SDK jobs run these, so a change to them needs the jobs themselves.
+    ".github/workflows/rust-quality.yml",
+    ".github/workflows/sdk-quality.yml",
+    "scripts/internal/artifact_sizes.py",
+    "scripts/internal/check_coverage_threshold.py",
+    "scripts/internal/check_first_release_scope.py",
+    "scripts/internal/check_postgres_service_evidence.py",
+    "scripts/internal/check_published_packages.py",
+    "scripts/internal/ci_affected.py",
+    "scripts/internal/ci_changed_sdks.py",
+    "scripts/internal/disk_inventory.py",
+    "scripts/internal/rust_toolchain.py",
+    "scripts/internal/verify_quickstarts.py",
+    "scripts/internal/wasm_size_report.py",
 }
 GLOBAL_PREFIXES = (
     ".cargo/",
-    ".github/",
+    ".github/actions/",
     "contracts/",
-    "scripts/",
+    "scripts/config/",
+    "scripts/conformance/",
+    "scripts/fixtures/",
+    "scripts/release/",
+    "scripts/schemas/",
+    "scripts/toolchain/",
 )
+# Everything else under these prefixes is repository policy and tooling. Its own tests and the
+# repository guards cover it, so it does not select the Cargo workspace.
+POLICY_PREFIXES = (".github/", "scripts/")
 DOCUMENT_PATHS = {
     "AGENTS.md",
     "CONTRIBUTING.md",
@@ -424,6 +445,18 @@ class CargoGraph:
         )
 
 
+def is_global_path(path: str, global_paths: Iterable[str] = GLOBAL_PATHS) -> bool:
+    """Whether a changed path can alter how every package is built or validated."""
+    if path in global_paths or path.startswith(GLOBAL_PREFIXES):
+        return True
+    # Shell helpers are the implementation of the validation suites.
+    return path.startswith("scripts/") and path.endswith(".sh")
+
+
+def is_policy_path(path: str) -> bool:
+    return path.startswith(POLICY_PREFIXES)
+
+
 @dataclass(frozen=True)
 class AffectedSelection:
     changed_paths: tuple[str, ...]
@@ -434,6 +467,13 @@ class AffectedSelection:
     typescript_changed: bool
     reason: str | None = None
     source_shares: tuple[SourceShare, ...] = ()
+
+    @property
+    def policy_changed(self) -> bool:
+        """Whether the repository policy lane has to run, with or without the full suite."""
+        return not self.changed_paths or any(
+            is_policy_path(path) and not path.endswith(".md") for path in self.changed_paths
+        )
 
     @classmethod
     def full(
@@ -476,8 +516,10 @@ class AffectedSelection:
                 docs_changed = True
                 continue
 
-            if path in GLOBAL_PATHS or path.startswith(GLOBAL_PREFIXES):
+            if is_global_path(path):
                 return cls.full(graph, normalized, f"global path changed: {path}")
+            if is_policy_path(path):
+                continue
 
             package_id = graph.package_for_path(path)
             if package_id is not None:
@@ -533,6 +575,7 @@ def main() -> int:
                 "packages": list(selection.packages),
                 "changed_packages": list(selection.changed_packages),
                 "docs": selection.docs_changed,
+                "policy": selection.policy_changed,
                 "docs_only": selection.docs_changed
                 and not selection.packages
                 and not selection.typescript_changed,
