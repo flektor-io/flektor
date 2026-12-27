@@ -17,6 +17,7 @@ use crate::transport_impl::port_bridge::{
     PortBridgeClientError, PortBridgeError,
 };
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use futures::stream;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -102,6 +103,7 @@ impl JsonPortBridgeClient {
         &self,
         method: &str,
         body: &RequestBody,
+        deadline_at: Option<DateTime<Utc>>,
     ) -> Result<ResponseBody, CoreError>
     where
         RequestBody: Serialize + ?Sized,
@@ -124,6 +126,7 @@ impl JsonPortBridgeClient {
             };
             request = request.header("authorization", value);
         }
+        let request = with_deadline(request, deadline_at)?;
         let response = request.send().await.map_err(|_error| CoreError::Store {
             reason: format!(
                 "JSON port bridge request failed: {error}",
@@ -165,15 +168,17 @@ impl JsonPortBridgeClient {
         offset: u64,
         payload: &[u8],
         chunk_hash: &str,
+        deadline_at: Option<DateTime<Utc>>,
     ) -> Result<JsonBlobAck, CoreError> {
-        let response = self
+        let request = self
             .authorized_request("UploadBlobChunk")
             .header("content-type", "application/octet-stream")
             .header("x-flektor-transfer-id", transfer_id)
             .header("x-flektor-sequence", sequence)
             .header("x-flektor-offset", offset)
             .header("x-flektor-chunk-hash", chunk_hash)
-            .body(payload.to_vec())
+            .body(payload.to_vec());
+        let response = with_deadline(request, deadline_at)?
             .send()
             .await
             .map_err(|_error| CoreError::Store {
@@ -205,11 +210,13 @@ impl JsonPortBridgeClient {
     async fn download_binary_chunk(
         &self,
         request: &JsonBlobChunkRequest,
+        deadline_at: Option<DateTime<Utc>>,
     ) -> Result<(Vec<u8>, String), CoreError> {
-        let response = self
+        let request = self
             .authorized_request("DownloadBlobChunk")
             .header("content-type", "application/json")
-            .json(request)
+            .json(request);
+        let response = with_deadline(request, deadline_at)?
             .send()
             .await
             .map_err(|_error| CoreError::Store {
@@ -277,6 +284,7 @@ impl JsonPortBridgeClient {
         }
         let request =
             ContractPortBridgeRequest::new(context, "blobStorePort", "putIfAbsent", Value::Null);
+        let deadline_at = request.context.deadline_at;
         let client_context = to_client_context(request.context.clone());
         let hash = BlobRef::content_hash(&blob.bytes);
         let transfer_id = blob_transfer_id(&client_context, BLOB_TRANSFER_UPLOAD, &hash);
@@ -295,11 +303,12 @@ impl JsonPortBridgeClient {
                     chunk_size: self.blob_transfer.chunk_bytes as u32,
                     after_sequence: 0,
                 },
+                deadline_at,
             )
             .await?;
         if !session.accepted || session.transfer_id != transfer_id {
             return Err(CoreError::Store {
-                reason: session.message,
+                reason: "JSON blob session was rejected".into(),
             });
         }
         let mut offset = session.received_bytes;
@@ -320,7 +329,14 @@ impl JsonPortBridgeClient {
             }
             let chunk_hash = BlobRef::content_hash(payload);
             let ack = self
-                .post_binary_chunk(&transfer_id, sequence, offset, payload, &chunk_hash)
+                .post_binary_chunk(
+                    &transfer_id,
+                    sequence,
+                    offset,
+                    payload,
+                    &chunk_hash,
+                    deadline_at,
+                )
                 .await?;
             if ack.transfer_id != transfer_id
                 || ack.highest_contiguous_sequence < sequence
@@ -341,6 +357,7 @@ impl JsonPortBridgeClient {
                     final_size: blob.bytes.len() as u64,
                     final_hash: hash.clone(),
                 },
+                deadline_at,
             )
             .await?;
         let reference = json_blob_ref(result)?;
@@ -368,6 +385,7 @@ impl JsonPortBridgeClient {
             });
         }
         let request = ContractPortBridgeRequest::new(context, "blobStorePort", "get", Value::Null);
+        let deadline_at = request.context.deadline_at;
         let client_context = to_client_context(request.context.clone());
         let transfer_id =
             blob_transfer_id(&client_context, BLOB_TRANSFER_DOWNLOAD, &reference.hash);
@@ -386,11 +404,18 @@ impl JsonPortBridgeClient {
                     chunk_size: self.blob_transfer.chunk_bytes as u32,
                     after_sequence: 0,
                 },
+                deadline_at,
             )
             .await?;
         if !session.accepted || session.transfer_id != transfer_id {
             return Err(CoreError::Store {
-                reason: session.message,
+                reason: "JSON blob session was rejected".into(),
+            });
+        }
+        // A new download holds no prefix, so any bytes the remote claims to have sent are missing.
+        if session.received_bytes != 0 {
+            return Err(CoreError::Store {
+                reason: "JSON blob session does not match the requested resume point".into(),
             });
         }
         let mut bytes = Vec::with_capacity(reference.size as usize);
@@ -398,11 +423,14 @@ impl JsonPortBridgeClient {
         let mut offset = session.received_bytes;
         while offset < reference.size {
             let (payload, chunk_hash) = self
-                .download_binary_chunk(&JsonBlobChunkRequest {
-                    transfer_id: transfer_id.clone(),
-                    sequence,
-                    max_bytes: self.blob_transfer.chunk_bytes as u32,
-                })
+                .download_binary_chunk(
+                    &JsonBlobChunkRequest {
+                        transfer_id: transfer_id.clone(),
+                        sequence,
+                        max_bytes: self.blob_transfer.chunk_bytes as u32,
+                    },
+                    deadline_at,
+                )
                 .await?;
             if payload.is_empty() || BlobRef::content_hash(&payload) != chunk_hash {
                 return Err(CoreError::Store {
@@ -418,7 +446,7 @@ impl JsonPortBridgeClient {
                 reason: "JSON blob download final integrity check failed".into(),
             });
         }
-        let _: JsonBlobResult = self
+        let result: JsonBlobResult = self
             .post_json(
                 "CompleteBlobTransfer",
                 &JsonBlobComplete {
@@ -426,9 +454,31 @@ impl JsonPortBridgeClient {
                     final_size: bytes.len() as u64,
                     final_hash: reference.hash.clone(),
                 },
+                deadline_at,
             )
             .await?;
+        if !result.accepted {
+            return Err(CoreError::Store {
+                reason: "JSON blob download completion was rejected".into(),
+            });
+        }
         Ok(bytes)
+    }
+}
+
+/// Bounds a request by the call context deadline, as the protobuf Connect client does.
+fn with_deadline(
+    request: reqwest::RequestBuilder,
+    deadline_at: Option<DateTime<Utc>>,
+) -> Result<reqwest::RequestBuilder, CoreError> {
+    let Some(deadline_at) = deadline_at else {
+        return Ok(request);
+    };
+    match (deadline_at - Utc::now()).to_std() {
+        Ok(remaining) if !remaining.is_zero() => Ok(request.timeout(remaining)),
+        _ => Err(CoreError::Store {
+            reason: "JSON port bridge request deadline expired".into(),
+        }),
     }
 }
 
@@ -599,8 +649,6 @@ struct JsonBlobSession {
     transfer_id: String,
     accepted: bool,
     #[serde(default)]
-    message: String,
-    #[serde(default)]
     next_sequence: u64,
     #[serde(default)]
     received_bytes: u64,
@@ -623,8 +671,6 @@ struct JsonBlobResult {
     location: String,
     content_type: String,
     schema_version: u32,
-    #[serde(default)]
-    message: String,
 }
 
 #[derive(Serialize)]
@@ -721,7 +767,7 @@ struct JsonStreamPollReply {
 fn json_blob_ref(result: JsonBlobResult) -> Result<BlobRef, CoreError> {
     if !result.accepted {
         return Err(CoreError::Store {
-            reason: result.message,
+            reason: "JSON blob completion was rejected".into(),
         });
     }
     let reference = BlobRef {
@@ -799,7 +845,13 @@ fn json_error(error: JsonPortError) -> PortBridgeError {
 #[async_trait]
 impl PortBridgeTransport for JsonPortBridgeClient {
     async fn invoke(&self, request: ContractPortBridgeRequest) -> Result<Value, CoreError> {
-        let response: JsonPortReply = self.post_json("Invoke", &json_request(&request)).await?;
+        let response: JsonPortReply = self
+            .post_json(
+                "Invoke",
+                &json_request(&request),
+                request.context.deadline_at,
+            )
+            .await?;
         if response.ok {
             return match response.payload {
                 JsonPayload::Present(payload) => Ok(payload),
@@ -816,7 +868,7 @@ impl PortBridgeTransport for JsonPortBridgeClient {
 
     async fn capabilities(&self) -> Result<Vec<String>, CoreError> {
         let response: JsonCapabilities = self
-            .post_json("Capabilities", &serde_json::json!({}))
+            .post_json("Capabilities", &serde_json::json!({}), None)
             .await?;
         let mut values = response.ports;
         values.extend(response.capabilities);
@@ -826,7 +878,9 @@ impl PortBridgeTransport for JsonPortBridgeClient {
     }
 
     async fn health(&self) -> Result<PortBridgeHealth, CoreError> {
-        let response: JsonHealth = self.post_json("Health", &serde_json::json!({})).await?;
+        let response: JsonHealth = self
+            .post_json("Health", &serde_json::json!({}), None)
+            .await?;
         Ok(PortBridgeHealth {
             ok: response.ok,
             status: response.status,
@@ -864,6 +918,7 @@ impl PortBridgeTransport for JsonPortBridgeClient {
                     after_sequence: 0,
                     initial_credit,
                 },
+                request.context.deadline_at,
             )
             .await?;
         if opened.stream_id.trim().is_empty() {
@@ -931,9 +986,11 @@ async fn next_json_stream(
                 stream_id: state.stream_id.clone(),
                 command,
             };
-            let command_request = state
-                .client
-                .post_json::<_, JsonStreamCommandReply>("StreamCommand", &command_body);
+            let command_request = state.client.post_json::<_, JsonStreamCommandReply>(
+                "StreamCommand",
+                &command_body,
+                None,
+            );
             match command_request.await {
                 Ok(reply) if reply.accepted => {}
                 Ok(_) => {
@@ -969,6 +1026,7 @@ async fn next_json_stream(
                 max_items: 1,
                 wait_ms: 30_000,
             },
+            None,
         )
         .await;
     match reply {
