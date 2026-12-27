@@ -220,8 +220,6 @@ jobs:
           mapfile -t packages < <(jq -r '.[]' <<< "$CARGO_PACKAGES")
           args=(affected)
           if [[ "$DOCS_CHANGED" == "true" ]]; then
-            # The snippet checks run Cargo offline.
-            cargo fetch --locked
             args+=(--docs)
           fi
           args+=("${packages[@]}")
