@@ -682,6 +682,14 @@ impl EngineRuntimeConfig {
 
     /// Validates the registered bounds first and then the structural rules of each section.
     pub fn validate(&self) -> Result<(), RuntimeConfigError> {
+        self.validated_limits().map(drop)
+    }
+
+    /// Validates like [`EngineRuntimeConfig::validate`] and returns the limits to install.
+    ///
+    /// `limits` keeps the requested values. Installers use the returned set, so that validating and
+    /// installing a configuration normalize it once.
+    pub(crate) fn validated_limits(&self) -> Result<LimitSet, RuntimeConfigError> {
         RuntimeConfigRegistry::validate(self)?;
         self.observability
             .metrics
@@ -738,7 +746,8 @@ impl EngineRuntimeConfig {
                 message: "must not exceed retryMaxMs",
             });
         }
-        self.limits
+        let limits = self
+            .limits
             .clone()
             .normalize()
             .map_err(|_| RuntimeConfigError::Limits("limits are contradictory".into()))?;
@@ -746,7 +755,7 @@ impl EngineRuntimeConfig {
             .clone()
             .normalize()
             .map_err(|error| RuntimeConfigError::Retention(error.to_string()))?;
-        Ok(())
+        Ok(limits)
     }
 }
 

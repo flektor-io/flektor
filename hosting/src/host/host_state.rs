@@ -23,7 +23,7 @@ use crate::core_runtime::internal::{
 };
 use crate::domain::context::{Clock, NodeContext};
 use crate::domain::error::CoreError;
-use crate::domain::workflow::WorkflowDocument;
+use crate::domain::workflow::{LimitSet, WorkflowDocument};
 use crate::engine_api::WorkflowExtensionRegistry;
 use crate::engine_core::host::HostDiagnosticCode;
 use crate::engine_core::host::config::HostConfig;
@@ -287,6 +287,13 @@ impl Host {
 
     pub fn readiness_handle(&self) -> HostReadinessHandle {
         self.readiness.clone()
+    }
+
+    /// Returns the limits the composer set, or `None` when the Host keeps the port default.
+    pub(crate) fn declared_limits(&self) -> Option<&LimitSet> {
+        self.state
+            .limits_declared
+            .then_some(&self.state.ports.limits)
     }
 
     pub fn config(&self) -> HostConfig {

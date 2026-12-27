@@ -18,6 +18,7 @@ from ci_affected import (
     SourceShareDiscoveryError,
     discover_source_shares,
     main,
+    read_changed_paths,
 )
 
 
@@ -89,6 +90,42 @@ class CargoGraphTests(unittest.TestCase):
     def setUp(self) -> None:
         # Arrange
         self.graph = CargoGraph.from_metadata(metadata_fixture(), Path("/repo"))
+
+    def test_multi_owner_change_selects_the_union_of_their_closures(self) -> None:
+        paths = ("connectors/leaf/src/lib.rs", "engine/runtime/src/lib.rs")
+
+        selection = AffectedSelection.from_paths(paths, self.graph)
+
+        self.assertFalse(selection.full_suite)
+        self.assertEqual(
+            set(selection.packages),
+            {"flektor-connector-leaf", "flektor-connector-leaf-provider", "flektor-app", "flektor-runtime"},
+        )
+
+    def test_rename_across_owners_selects_both_owners(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+
+            def git(*arguments: str) -> str:
+                command = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *arguments]
+                result = subprocess.run(command, cwd=directory, check=True, capture_output=True, text=True)
+                return result.stdout.strip()
+
+            source = Path(directory, "connectors/leaf/src/moved.rs")
+            source.parent.mkdir(parents=True)
+            source.write_text("pub fn moved() {}\n", encoding="utf-8")
+            git("init", "--quiet")
+            git("add", ".")
+            git("commit", "--quiet", "--no-gpg-sign", "--no-verify", "-m", "base")
+            base = git("rev-parse", "HEAD")
+            Path(directory, "engine/runtime/src").mkdir(parents=True)
+            git("mv", "connectors/leaf/src/moved.rs", "engine/runtime/src/moved.rs")
+            git("commit", "--quiet", "--no-gpg-sign", "--no-verify", "-m", "move")
+
+            with patch("ci_affected.ROOT", Path(directory)):
+                paths = read_changed_paths(base, git("rev-parse", "HEAD"))
+
+        selection = AffectedSelection.from_paths(paths, self.graph)
+        self.assertEqual(set(selection.changed_packages), {"flektor-connector-leaf", "flektor-runtime"})
 
     def test_reverse_closure_includes_build_and_development_dependencies(self) -> None:
         # Arrange
