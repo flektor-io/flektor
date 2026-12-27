@@ -67,3 +67,11 @@ workers at a fixed rate could worsen the queue. Routes are distinct. Preserve
 provider quotas and require explicit equivalence before batching reads.
 
 See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-35).
+
+### Host experiment
+
+**Keep existing quotas.** At 100 starts per second and 16 slots the synthetic 80-node
+run spent about 1003 summed milliseconds waiting for spacing and the mutex versus 0.035
+ms for permits. Semaphore wait became material at one slot with a 25 ms fixture.
+
+See the [measurements and limits](../analysis/workflow-performance-integrated.md#perf-35).

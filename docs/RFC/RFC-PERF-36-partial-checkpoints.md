@@ -66,3 +66,11 @@ reconstruction showed small differences in executionDurationMs. Require native
 equivalence, bounded cold recovery and safe reclamation before changing readers.
 
 See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-36).
+
+### Host experiment
+
+**Blocked for durable publication.** A temporary fragment reader matched 246 native
+views. Sequential compaction preserved all 240 tested suffixes. Crash publication,
+missing generations and reclamation under concurrent readers remain open.
+
+See the [measurements and limits](../analysis/workflow-performance-integrated.md#perf-36).

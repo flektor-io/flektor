@@ -64,3 +64,12 @@ existing configuration. Restore the per-step loop without changing persisted dat
 late expiry or the real transactional effects. Require native replay parity first.
 
 See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-30).
+
+### Host experiment
+
+**Blocked for production.** At 80 nodes the grouped writer halved head updates and saved
+31.2% WAL. CPU rose 9.0% in the automatic worker comparison. The rollback and retry
+probes passed. Verify live expiry, mixed duplicates and competing writers before
+rollout.
+
+See the [measurements and limits](../analysis/workflow-performance-integrated.md#perf-30).

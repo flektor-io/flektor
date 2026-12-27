@@ -65,3 +65,11 @@ the queue. At equal queue capacity the preferred worker count depended on the
 HTTP budget. A pre-claim window still needs a mixed-tenant fairness experiment.
 
 See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-31).
+
+### Host experiment
+
+**Reject a universal cap.** A local window of four saved about 6% in the 320-node
+unpaced screen. One slot more than doubled latency. A mixed workload still needs tenant
+fairness, timed job and cancellation evidence.
+
+See the [measurements and limits](../analysis/workflow-performance-integrated.md#perf-31).

@@ -65,3 +65,11 @@ projection contains sufficient facts for a claim. Isolate lock waits and test
 transactional invalidation before adding more writes.
 
 See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-33).
+
+### Host experiment
+
+**Reject full projection regeneration.** Generating a smaller JSONB column reduced
+process CPU by 19.5% on the 80-node chain but increased WAL by 18.4% and space by 29.1%.
+Investigate sparse updates only.
+
+See the [measurements and limits](../analysis/workflow-performance-integrated.md#perf-33).

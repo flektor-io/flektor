@@ -10,6 +10,15 @@ The diagnostic build adds local counters and a differential experiment to that b
 No production change qualified. There is no combined candidate. All final deltas
 remain unmeasured. The comparisons below vary existing settings or isolate costs.
 
+## Follow-up in the Host
+
+The [second experiment series](workflow-performance-integrated.md) exercises
+the Host and disposable PostgreSQL stores. It includes per-run data, direct
+snapshot comparison, versioned output storage, grouped journal publication,
+native recovery, shadow reads, queue windows and provider waits. Its controls
+are newer than the initial build. Compare inside each series. No production
+candidate passed all criteria, so cumulative validation remains pending.
+
 ## Decision rule and method
 
 Target at least 25% less end-to-end latency or 30% less CPU, allocated bytes,

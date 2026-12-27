@@ -70,3 +70,11 @@ the median changed by +0.2%. Retain the original path. A future combined design
 must preserve early validation and reduce full scans as well as copying.
 
 See the [campaign measurements and limitations](../analysis/workflow-performance-campaign.md#perf-29).
+
+### Host experiment
+
+**Below target for direct handoff.** Skipping both the intermediate delta and its
+materialization saved 19.8% p50 and 24.8% allocated bytes at 320 unpaced nodes. The 520
+successful completion comparisons matched. Final diffing still scans the view.
+
+See the [measurements and limits](../analysis/workflow-performance-integrated.md#perf-29).
