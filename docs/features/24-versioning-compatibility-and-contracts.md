@@ -231,7 +231,7 @@ observability attribute catalog and fixture when introducing exporter-visible ev
 
 Do not preserve a removed pre-release API through hidden aliases, duplicate wire fields, or legacy
 packages. Do not add dual-read behavior unless the public contract explicitly requires it. A format
-change after publication needs a major version and a tested migration strategy.
+change after publication follows the [compatibility promise](../reference/versioning-policy.md#compatibility-promise).
 
 ## Stable error behavior
 
