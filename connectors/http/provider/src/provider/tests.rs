@@ -761,21 +761,23 @@ async fn request_metrics_count_timeout_transport_error_and_unavailable() {
     let capture = HttpMetricCapture::default();
     let guard = metrics::set_default_local_recorder(&capture);
 
-    for (url, expected_code) in [
+    for (url, timeout_ms, expected_code) in [
         (
             format!("http://{timeout_address}/"),
+            50,
             "FLEKTOR.HTTP.TRANSPORT",
         ),
         (
             format!("http://{refused_address}/"),
+            5_000,
             "FLEKTOR.HTTP.TRANSPORT",
         ),
-        (unavailable, "FLEKTOR.HTTP.SERVICE_UNAVAILABLE"),
+        (unavailable, 5_000, "FLEKTOR.HTTP.SERVICE_UNAVAILABLE"),
     ] {
         let error = provider
             .invoke(
                 HTTP_REQUEST_CAPABILITY,
-                json!({"url": url, "method": "GET", "timeoutMs": 50}),
+                json!({"url": url, "method": "GET", "timeoutMs": timeout_ms}),
             )
             .await
             .expect_err("request must fail");
