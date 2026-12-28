@@ -15,4 +15,7 @@ runs:
     - name: Install PyYAML for the Python script tests
       if: inputs.script-tests == 'true'
       shell: bash
+      # pip runs `rustc --version` and stops it after half a second. Inside the repository that starts and
+      # breaks the installation of the pinned Rust toolchain.
+      working-directory: ${{ runner.temp }}
       run: python -m pip install --disable-pip-version-check 'PyYAML==6.0.4'

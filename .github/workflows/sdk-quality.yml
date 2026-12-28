@@ -290,6 +290,7 @@ jobs:
           name: sdk-linux-native-bridge
           path: target/native-host-artifacts
       - name: Install pinned Brotli encoder
+        working-directory: ${{ runner.temp }}
         run: python3 -m pip install --disable-pip-version-check Brotli==1.1.0
       - name: Install protoc
         uses: ./.github/actions/install-protoc

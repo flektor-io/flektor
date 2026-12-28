@@ -908,6 +908,7 @@ jobs:
           fi
       - name: Install pinned Brotli encoder
         if: inputs.confirm == 'VALIDATE'
+        working-directory: ${{ runner.temp }}
         run: python3 -m pip install --disable-pip-version-check Brotli==1.1.0
       - name: Measure release artifacts and enforce size budgets
         if: inputs.confirm == 'VALIDATE'

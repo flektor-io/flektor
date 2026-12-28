@@ -13,6 +13,7 @@ import yaml
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 SHARED_ACTION = "./.github/actions/setup-python"
+SHARED_ACTION_FILE = REPOSITORY_ROOT / ".github/actions/setup-python/action.yml"
 PYTHON_COMMAND = re.compile(r"\bpython3?\b|scripts/check\.sh")
 
 
@@ -44,10 +45,21 @@ class PythonVersionTests(unittest.TestCase):
 
         self.assertEqual(missing, [])
 
+    def test_pip_runs_outside_the_repository(self) -> None:
+        action = yaml.safe_load(SHARED_ACTION_FILE.read_text(encoding="utf-8"))
+        steps = [("setup-python", step) for step in action["runs"]["steps"]]
+        steps += [(name, step) for name, job_steps in _jobs() for step in job_steps]
+
+        inside = [
+            name
+            for name, step in steps
+            if "pip install" in step.get("run", "") and step.get("working-directory") != "${{ runner.temp }}"
+        ]
+
+        self.assertEqual(inside, [])
+
     def test_workflows_and_tools_name_one_version(self) -> None:
-        action = yaml.safe_load(
-            (REPOSITORY_ROOT / ".github/actions/setup-python/action.yml").read_text(encoding="utf-8")
-        )
+        action = yaml.safe_load(SHARED_ACTION_FILE.read_text(encoding="utf-8"))
         requirements = json.loads(
             (REPOSITORY_ROOT / "scripts/internal/env-requirements.json").read_text(encoding="utf-8")
         )
