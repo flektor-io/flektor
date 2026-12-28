@@ -41,14 +41,11 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("postprocess_darwin_library", postprocess["run"])
         self.assertLess(native_steps.index(build), native_steps.index(postprocess))
         self.assertLess(native_steps.index(postprocess), upload_index)
-        for job_name, step_name in (
-            ("validate", "Stage native runtime profiles for all targets"),
-            ("native-sdk-smokes", "Stage exact-revision SDK package assets"),
-        ):
-            step = next(
-                step for step in workflow["jobs"][job_name]["steps"] if step.get("name") == step_name
-            )
-            self.assertEqual(step["env"]["FLEKTOR_DARWIN_ARTIFACT_PREPARED"], "1")
+        step = next(
+            step for step in workflow["jobs"]["validate"]["steps"]
+            if step.get("name") == "Stage native runtime profiles for all targets"
+        )
+        self.assertEqual(step["env"]["FLEKTOR_DARWIN_ARTIFACT_PREPARED"], "1")
 
     def test_service_profile_e2e_packages_matching_universal_artifacts(self) -> None:
         script = (REPOSITORY_ROOT / "scripts/tests/run_service_profile_e2e.sh").read_text(
@@ -673,8 +670,47 @@ class ReleaseWorkflowTests(unittest.TestCase):
             smoke_job["strategy"]["matrix"]["include"],
             "${{ fromJSON(needs['prepare-native-matrix'].outputs.smoke_targets) }}",
         )
-        self.assertIn("for profile in runtime service testing", smoke_scripts)
+        self.assertIn("scripts/release/smoke_npm_candidate.sh", smoke_scripts)
+        smoke = (REPOSITORY_ROOT / "scripts/release/smoke_npm_candidate.sh").read_text(encoding="utf-8")
+        self.assertIn("for profile in runtime service testing", smoke)
         self.assertNotIn("profile: ${{ matrix.profile }}", json.dumps(smoke_job))
+
+    def test_sdk_smokes_install_the_staged_candidate(self) -> None:
+        # Arrange
+        jobs = yaml.safe_load((REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
+        smoke = (REPOSITORY_ROOT / "scripts/release/smoke_npm_candidate.sh").read_text(encoding="utf-8")
+
+        # Act
+        steps = jobs["native-sdk-smokes"]["steps"]
+        candidates = [step["with"]["name"] for step in steps if step.get("uses") == DOWNLOAD_ARTIFACT_REF]
+
+        # Assert
+        self.assertEqual(candidates, ["release-sbom-inputs", "release-sbom-subjects"])
+        self.assertFalse(any("bun " in step.get("run", "") for step in steps))
+        self.assertIn("*-unknown-linux-musl)", smoke)
+        self.assertIn("-alpine sh ./run.sh", smoke)
+
+    def test_validation_packages_the_approved_native_builds(self) -> None:
+        # Arrange
+        jobs = yaml.safe_load((REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
+
+        # Act
+        environment = jobs["validate"]["env"]
+
+        # Assert
+        self.assertEqual(environment["FLEKTOR_SKIP_NATIVE_BUILD"], "1")
+
+    def test_validation_installs_the_notice_tools_before_the_notices(self) -> None:
+        # Arrange
+        jobs = yaml.safe_load((REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
+
+        # Act
+        names = [step.get("name") for step in jobs["validate"]["steps"]]
+        notices = names.index("Generate one runtime notice set for each target")
+
+        # Assert
+        for tool in ("Install Rust toolchain", "Install pinned cargo-about", "Install the TypeScript dependencies"):
+            self.assertLess(names.index(tool), notices)
 
     def test_gnu_linux_binaries_use_the_glibc_baseline(self) -> None:
         # Arrange

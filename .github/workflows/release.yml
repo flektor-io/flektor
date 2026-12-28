@@ -418,6 +418,9 @@ jobs:
         (inputs.confirm == 'PUBLISH' && needs['native-hosts'].result == 'skipped' && needs['build-cli'].result == 'skipped')
       )
     runs-on: ubuntu-24.04
+    env:
+      # Package the approved builds. A local build would replace the glibc 2.28 library of this runner's target.
+      FLEKTOR_SKIP_NATIVE_BUILD: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -457,6 +460,30 @@ jobs:
           run-id: ${{ inputs.validation_run_id }}
           github-token: ${{ github.token }}
           path: target/release-artifacts
+      # The notices come from cargo-about and the installed npm packages.
+      - name: Install Rust toolchain
+        if: inputs.confirm == 'VALIDATE'
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+      - name: Install pinned cargo-about
+        if: inputs.confirm == 'VALIDATE'
+        uses: ./.github/actions/cargo-tool
+        with:
+          tool: cargo-about
+          version: 0.9.2
+          toolchain: 1.100.1
+      - name: Install Bun
+        if: inputs.confirm == 'VALIDATE'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: inputs.confirm == 'VALIDATE'
+        with:
+          node-version: 26.14.0
+      - name: Install the TypeScript dependencies
+        if: inputs.confirm == 'VALIDATE'
+        working-directory: sdk/typescript
+        run: bun install --frozen-lockfile
       - name: Generate one runtime notice set for each target
         if: inputs.confirm == 'VALIDATE'
         run: python3 scripts/internal/generate_third_party_notices.py --check --native-output-dir target/native-notices
@@ -497,9 +524,6 @@ jobs:
         run: python3 scripts/internal/changelog.py --check --tag "$RELEASE_TAG"
         env:
           RELEASE_TAG: ${{ env.RELEASE_TAG }}
-      - name: Install Rust toolchain
-        if: inputs.confirm == 'VALIDATE'
-        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt
       - name: Install pinned cargo-bloat
         if: inputs.confirm == 'VALIDATE'
         uses: ./.github/actions/cargo-tool
@@ -517,13 +541,6 @@ jobs:
           tool: wasm-bindgen-cli
           version: 0.2.130
           toolchain: 1.100.1
-      - name: Install pinned cargo-about
-        if: inputs.confirm == 'VALIDATE'
-        uses: ./.github/actions/cargo-tool
-        with:
-          tool: cargo-about
-          version: 0.9.2
-          toolchain: 1.100.1
       - name: Check and test publishable Rust SDKs
         if: inputs.confirm == 'VALIDATE'
         run: |
@@ -532,15 +549,6 @@ jobs:
             cargo +1.100.1 package -p "$package" --list --locked >/dev/null
           done
           python3 scripts/internal/check_published_packages.py
-      - name: Install Bun
-        if: inputs.confirm == 'VALIDATE'
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.5.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: inputs.confirm == 'VALIDATE'
-        with:
-          node-version: 26.14.0
       - name: Install Binaryen wasm-opt 133
         if: inputs.confirm == 'VALIDATE'
         run: |
@@ -554,7 +562,6 @@ jobs:
           RUSTUP_TOOLCHAIN: 1.100.1
           SOURCE_DATE_EPOCH: "0"
         run: |
-          bun install --frozen-lockfile
           bun run generate:wasm
           bun run generate:wasm-kernel
           bun run generate
@@ -737,15 +744,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
-          pattern: native-host-*
-          path: target/native-host-artifacts
-          merge-multiple: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: inputs.confirm == 'VALIDATE'
-        with:
-          pattern: native-process-host-*
-          path: target/native-process-host-artifacts
-          merge-multiple: false
+          name: release-sbom-inputs
+          path: target/release-artifacts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.confirm == 'PUBLISH'
         with:
@@ -753,93 +753,14 @@ jobs:
           run-id: ${{ inputs.validation_run_id }}
           github-token: ${{ github.token }}
           path: target/release-artifacts
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        if: inputs.confirm == 'VALIDATE'
-        with:
-          bun-version: 1.5.0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.14.0
-      - name: Stage exact-revision SDK package assets
-        if: inputs.confirm == 'VALIDATE'
-        run: python3 scripts/release/package_native_hosts.py
-        env:
-          FLEKTOR_REQUIRE_ALL_NATIVE_BRIDGES: "1"
-          FLEKTOR_DARWIN_ARTIFACT_PREPARED: "1"
-      - name: Check TypeScript package and local bridge lifecycle
-        if: inputs.confirm == 'VALIDATE'
-        env:
-          FLEKTOR_REQUIRE_ALL_NATIVE_BRIDGES: "1"
-        run: |
-          cd sdk/typescript
-          bun install --frozen-lockfile
-          bun run check
-      - name: Install and run the packed npm artifact outside the checkout
-        if: inputs.confirm == 'VALIDATE'
+      - name: Install and run the exact npm candidate outside the checkout
+        run: scripts/release/smoke_npm_candidate.sh "$TARGET" target/release-artifacts/typescript "$RUNNER_TEMP/flektor-npm-consumer"
         env:
           TARGET: ${{ matrix.target }}
-        run: |
-          set -euo pipefail
-          pack_dir="$RUNNER_TEMP/flektor-npm-pack"
-          consumer_dir="$RUNNER_TEMP/flektor-npm-consumer"
-          mkdir -p "$pack_dir" "$consumer_dir"
-          sdk_version="$(node -p 'require("./sdk/typescript/packages/sdk/package.json").version')"
-          runtime_package="$(python3 - "$TARGET" <<'PY'
-          import json
-          import sys
-          from pathlib import Path
 
-          support = json.loads(Path("sdk/metadata/inventory/native-host-support.json").read_text(encoding="utf-8"))
-          target = next(item for item in support["targets"] if item["triple"] == sys.argv[1])
-          print(target["npmPackage"])
-          PY
-          )"
-          (cd sdk/typescript/packages/sdk && npm pack --pack-destination "$pack_dir")
-          runtime_directory="sdk/typescript/packages/${runtime_package#*/}"
-          (cd "$runtime_directory" && npm pack --pack-destination "$pack_dir")
-          runtime_filename="${runtime_package#@}"
-          runtime_filename="${runtime_filename//\//-}-${sdk_version}.tgz"
-          cd "$consumer_dir"
-          npm init --yes
-          npm install \
-            "$pack_dir/flektor-io-sdk-${sdk_version}.tgz" \
-            "$pack_dir/$runtime_filename"
-          cp "$GITHUB_WORKSPACE/sdk/typescript/scripts/smoke-installed-package.mjs" ./smoke.mjs
-          for profile in runtime service testing; do
-            FLEKTOR_SMOKE_PROFILE="$profile" node ./smoke.mjs
-          done
-      - name: Install and run the exact validated npm tarball outside the checkout
-        if: inputs.confirm == 'PUBLISH'
-        env:
-          TARGET: ${{ matrix.target }}
-        run: |
-          set -euo pipefail
-          sdk_version="$(python3 -c 'import json; print(json.load(open("sdk/metadata/inventory/native-host-support.json", encoding="utf-8"))["sdkVersion"])')"
-          runtime_package="$(python3 - "$TARGET" <<'PY'
-          import json
-          import sys
-          from pathlib import Path
-
-          support = json.loads(Path("sdk/metadata/inventory/native-host-support.json").read_text(encoding="utf-8"))
-          target = next(item for item in support["targets"] if item["triple"] == sys.argv[1])
-          print(target["npmPackage"])
-          PY
-          )"
-          sdk_tarball="$GITHUB_WORKSPACE/target/release-artifacts/typescript/flektor-io-sdk-${sdk_version}.tgz"
-          runtime_filename="${runtime_package#@}"
-          runtime_filename="${runtime_filename//\//-}-${sdk_version}.tgz"
-          runtime_tarball="$GITHUB_WORKSPACE/target/release-artifacts/typescript/$runtime_filename"
-          test -s "$sdk_tarball"
-          test -s "$runtime_tarball"
-          consumer_dir="$RUNNER_TEMP/flektor-npm-consumer"
-          mkdir -p "$consumer_dir"
-          cd "$consumer_dir"
-          npm init --yes
-          npm install "$sdk_tarball" "$runtime_tarball"
-          cp "$GITHUB_WORKSPACE/sdk/typescript/scripts/smoke-installed-package.mjs" ./smoke.mjs
-          for profile in runtime service testing; do
-            FLEKTOR_SMOKE_PROFILE="$profile" node ./smoke.mjs
-          done
   supply-chain:
     name: Generate SBOMs and audit third-party licenses
     needs: [validate, native-sdk-smokes, package-plugin-artifacts, verify-validation-run]
