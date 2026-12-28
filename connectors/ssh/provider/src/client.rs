@@ -1,5 +1,4 @@
 use std::borrow::Cow;
-use std::ffi::OsStr;
 use std::fs;
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Component, Path, PathBuf};
@@ -39,6 +38,7 @@ use url::Url;
 use zeroize::Zeroizing;
 
 use crate::provider_ssh::profile::{SshProviderProfile, ValidatedSshTarget};
+use crate::provider_ssh::remote_path::RemotePath;
 
 const MAX_COMMAND_BYTES: usize = 64 * 1024;
 const MAX_KNOWN_HOSTS_BYTES: usize = 256 * 1024;
@@ -619,14 +619,13 @@ impl SshClient {
         {
             return Err(Self::limit_exceeded());
         }
-        let (remote_target, remote_root) =
-            Self::remote_destination(destination, &target.remote_roots)?;
+        let (remote_target, remote_root) = Self::remote_path(destination, &target.remote_roots)?;
         let canonical_root = timeout_at(deadline, sftp.canonicalize(remote_root.as_str()))
             .await
             .map_err(|_| Self::timeout_error())?
             .map_err(|_| Self::policy_denied())?;
-        let remote_parent = Self::remote_parent(&remote_target)?;
-        let canonical_parent = timeout_at(deadline, sftp.canonicalize(remote_parent.as_str()))
+        let remote_parent = remote_target.parent().ok_or_else(Self::policy_denied)?;
+        let canonical_parent = timeout_at(deadline, sftp.canonicalize(remote_parent))
             .await
             .map_err(|_| Self::timeout_error())?
             .map_err(|_| Self::policy_denied())?;
@@ -635,7 +634,7 @@ impl SshClient {
         }
         let remote_target = format!(
             "{canonical_parent}/{}",
-            Self::remote_file_name(&remote_target)?
+            remote_target.file_name().ok_or_else(Self::policy_denied)?
         );
         let temporary = format!("{remote_target}.flektor-{identity_name}.tmp");
         state.temporary_remote = Some(temporary.clone());
@@ -735,7 +734,7 @@ impl SshClient {
         state: &mut TransferState,
         deadline: Instant,
     ) -> Result<u64, OperatorError> {
-        let (remote_source, remote_root) = Self::remote_source(source, &target.remote_roots)?;
+        let (remote_source, remote_root) = Self::remote_path(source, &target.remote_roots)?;
         let canonical_root = timeout_at(deadline, sftp.canonicalize(remote_root.as_str()))
             .await
             .map_err(|_| Self::timeout_error())?
@@ -906,55 +905,20 @@ impl SshClient {
         Ok(resolved)
     }
 
-    fn remote_source(value: &str, roots: &[String]) -> Result<(String, String), OperatorError> {
-        Self::remote_path(value, roots)
-    }
-
-    fn remote_destination(
-        value: &str,
-        roots: &[String],
-    ) -> Result<(String, String), OperatorError> {
-        Self::remote_path(value, roots)
-    }
-
-    fn remote_path(value: &str, roots: &[String]) -> Result<(String, String), OperatorError> {
-        if value.contains('\0') {
-            return Err(Self::policy_denied());
-        }
-        let path = Path::new(value);
-        if path.components().any(|part| part == Component::ParentDir) {
-            return Err(Self::policy_denied());
-        }
-        let candidate = if path.is_absolute() {
-            value.to_owned()
+    fn remote_path(value: &str, roots: &[String]) -> Result<(RemotePath, String), OperatorError> {
+        let path = if RemotePath::is_absolute(value) {
+            RemotePath::parse(value)
         } else {
             let root = roots.first().ok_or_else(Self::policy_denied)?;
-            format!("{root}/{value}")
-        };
-        let normalized = Self::normalize_path(&candidate)?;
+            RemotePath::parse(&format!("{root}/{value}"))
+        }
+        .ok_or_else(Self::policy_denied)?;
         let root = roots
             .iter()
-            .find(|root| Self::path_is_within(&normalized, root))
+            .find(|root| Self::path_is_within(path.as_str(), root))
             .cloned()
             .ok_or_else(Self::policy_denied)?;
-        Ok((normalized, root))
-    }
-
-    fn normalize_path(value: &str) -> Result<String, OperatorError> {
-        let path = Path::new(value);
-        if !path.is_absolute()
-            || path
-                .components()
-                .any(|part| matches!(part, Component::ParentDir | Component::Prefix(_)))
-        {
-            return Err(Self::policy_denied());
-        }
-        let normalized = path.to_string_lossy().into_owned();
-        Ok(if normalized.len() > 1 {
-            normalized.trim_end_matches('/').to_owned()
-        } else {
-            normalized
-        })
+        Ok((path, root))
     }
 
     fn path_is_within(path: &str, root: &str) -> bool {
@@ -962,21 +926,6 @@ impl SshClient {
             || path
                 .strip_prefix(root)
                 .is_some_and(|suffix| suffix.starts_with('/'))
-    }
-
-    fn remote_parent(path: &str) -> Result<String, OperatorError> {
-        Path::new(path)
-            .parent()
-            .map(|parent| parent.to_string_lossy().into_owned())
-            .ok_or_else(Self::policy_denied)
-    }
-
-    fn remote_file_name(path: &str) -> Result<&str, OperatorError> {
-        Path::new(path)
-            .file_name()
-            .and_then(OsStr::to_str)
-            .filter(|name| !name.is_empty() && *name != "." && *name != "..")
-            .ok_or_else(Self::policy_denied)
     }
 
     fn connect_failed() -> OperatorError {
@@ -1116,7 +1065,6 @@ impl PathBufExt {
 #[cfg(test)]
 mod tests {
     use std::env::temp_dir as EnvTempDir;
-    use std::path::PathBuf;
     use std::slice::from_ref as SliceFromRef;
 
     use rand::rng;
@@ -1128,8 +1076,8 @@ mod tests {
     use flektor_ssh::SshConfig;
 
     use super::{
-        BoundedOutput, CommandLine, PathBufExt, PinnedHostKey, SshClient, SshCredentials,
-        SshProviderProfile,
+        BoundedOutput, CommandLine, PathBufExt, PinnedHostKey, RemotePath, SshClient,
+        SshCredentials, SshProviderProfile,
     };
 
     struct FixtureSecrets;
@@ -1472,33 +1420,33 @@ mod tests {
     #[test]
     fn local_and_remote_paths_stay_within_configured_roots() {
         // Arrange
-        let local_root = PathBuf::from("/tmp/ssh-profile");
+        let local_root = EnvTempDir().join("ssh-profile");
+        let absolute_path = EnvTempDir().join("file");
+        let absolute_text = absolute_path.to_string_lossy().into_owned();
         let remote_roots = vec!["/srv/ssh".to_owned()];
+        let remote_file = |path: &str| RemotePath::parse(path).expect("remote path fixture");
 
         // Act
         let local_relative = PathBufExt::resolve_local("folder/file", SliceFromRef(&local_root));
-        let local_absolute = PathBufExt::resolve_local("/var/tmp/file", &[]);
-        let remote_relative = SshClient::remote_source("folder/file", &remote_roots);
-        let remote_absolute = SshClient::remote_destination("/srv/ssh/file", &remote_roots);
-        let remote_escape = SshClient::remote_source("../outside", &remote_roots);
-        let remote_sibling = SshClient::remote_source("/srv/ssh-private/file", &remote_roots);
+        let local_absolute = PathBufExt::resolve_local(&absolute_text, &[]);
+        let remote_relative = SshClient::remote_path("folder/file", &remote_roots);
+        let remote_absolute = SshClient::remote_path("/srv/ssh/file", &remote_roots);
+        let remote_escape = SshClient::remote_path("../outside", &remote_roots);
+        let remote_sibling = SshClient::remote_path("/srv/ssh-private/file", &remote_roots);
 
         // Assert
         assert_eq!(
             local_relative.expect("relative local path"),
             local_root.join("folder/file")
         );
-        assert_eq!(
-            local_absolute.expect("absolute local path"),
-            PathBuf::from("/var/tmp/file")
-        );
+        assert_eq!(local_absolute.expect("absolute local path"), absolute_path);
         assert_eq!(
             remote_relative.expect("relative remote path"),
-            ("/srv/ssh/folder/file".into(), "/srv/ssh".into())
+            (remote_file("/srv/ssh/folder/file"), "/srv/ssh".into())
         );
         assert_eq!(
             remote_absolute.expect("absolute remote path"),
-            ("/srv/ssh/file".into(), "/srv/ssh".into())
+            (remote_file("/srv/ssh/file"), "/srv/ssh".into())
         );
         assert!(remote_escape.is_err());
         assert!(remote_sibling.is_err());

@@ -7,6 +7,8 @@ use flektor_plugin_sdk::{ConnectorErrorKind, OperatorError};
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::provider_ssh::remote_path::RemotePath;
+
 const MAX_HOSTS: usize = 64;
 const MAX_LOCAL_ROOTS: usize = 32;
 const MAX_REMOTE_ROOTS: usize = 32;
@@ -308,24 +310,9 @@ impl SshProviderProfile {
     }
 
     fn normalize_remote_root(root: &str) -> Result<String, OperatorError> {
-        let path = Path::new(root);
-        if !path.is_absolute()
-            || path.components().any(|part| {
-                matches!(
-                    part,
-                    Component::ParentDir | Component::CurDir | Component::Prefix(_)
-                )
-            })
-            || root.contains('\0')
-        {
-            return Err(Self::policy_denied());
-        }
-        let normalized = path.to_string_lossy().into_owned();
-        Ok(if normalized.len() > 1 {
-            normalized.trim_end_matches('/').to_owned()
-        } else {
-            normalized
-        })
+        RemotePath::parse(root)
+            .map(RemotePath::into_string)
+            .ok_or_else(Self::policy_denied)
     }
 
     fn policy_denied() -> OperatorError {
