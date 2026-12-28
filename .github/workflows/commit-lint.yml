@@ -20,6 +20,10 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+      # This checkout can hold a revision without the shared setup action.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
       - name: Lint commits after the historical baseline
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

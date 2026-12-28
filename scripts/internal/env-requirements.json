@@ -90,10 +90,10 @@
       "commands": [["python3", "--version"]],
       "mode": "version",
       "comparison": "minimum",
-      "expected": "3.11.0",
+      "expected": "3.15.0",
       "versionPattern": "Python (?P<version>\\d+\\.\\d+(?:\\.\\d+)?)",
       "suites": ["all", "architecture", "changelog", "contracts", "disk", "docs", "env", "evidence", "generated", "plan", "regen", "scripts", "security-static", "stable"],
-"installation": {"macos": "brew install python@3.15", "linux": "Install Python 3.11 or newer with the distribution package manager.", "windows": "Use Python inside WSL2."}
+"installation": {"macos": "brew install python@3.15", "linux": "Install Python 3.15 or newer with the distribution package manager.", "windows": "Use Python inside WSL2."}
     },
     {
       "name": "PyYAML script-test dependency",

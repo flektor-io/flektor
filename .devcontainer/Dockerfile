@@ -9,9 +9,10 @@ ENV PATH="/usr/local/cargo/bin:/usr/local/go/bin:${PATH}"
 COPY --from=python315 /usr/local/bin/python3.15 /usr/local/bin/python3.15
 COPY --from=python315 /usr/local/lib/libpython3.15.so.1.0 /usr/local/lib/libpython3.15.so.1.0
 COPY --from=python315 /usr/local/lib/python3.15 /usr/local/lib/python3.15
+RUN ldconfig && ln -s python3.15 /usr/local/bin/python3
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      build-essential ca-certificates cmake curl git libsasl2-dev python3 python3-pip \
+      build-essential ca-certificates cmake curl git libsasl2-dev \
       protobuf-compiler unzip xz-utils zip \
     && rm -rf /var/lib/apt/lists/*
 

@@ -8,6 +8,8 @@ mod client;
 #[cfg(not(target_arch = "wasm32"))]
 mod profile;
 #[cfg(not(target_arch = "wasm32"))]
+mod remote_path;
+#[cfg(not(target_arch = "wasm32"))]
 mod runner;
 
 use std::sync::Arc;

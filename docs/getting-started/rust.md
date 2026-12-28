@@ -71,7 +71,7 @@ third-party dependencies. It needs no checkout.
 
 ### Build the artifacts
 
-The builder needs Git, Python 3.11 or newer, the toolchain of
+The builder needs Git, Python 3.15 or newer, the toolchain of
 [`rust-toolchain.toml`](../../rust-toolchain.toml) through rustup, and `protoc`. From the repository
 root, run:
 

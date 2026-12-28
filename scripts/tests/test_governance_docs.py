@@ -245,7 +245,7 @@ class GovernanceDocumentationTests(unittest.TestCase):
         )
         steps = workflow["jobs"]["dco"]["steps"]
         checkout = steps[0]
-        run = steps[1]["run"]
+        run = next(step for step in steps if "run" in step)["run"]
 
         # Act
         pull_request_trigger = "pull_request" in workflow["on"]
