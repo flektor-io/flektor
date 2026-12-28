@@ -70,7 +70,12 @@ handoff files.
 ```sh
 # macOS arm64 builder
 df -h .
+# Keep personal paths out of the published binaries.
+export RUSTFLAGS="--remap-path-prefix $PWD=/flektor \
+--remap-path-prefix ${CARGO_HOME:-$HOME/.cargo}=/cargo \
+--remap-path-prefix ${RUSTUP_HOME:-$HOME/.rustup}=/rustup"
 python3.15 scripts/release/build_plugin_sidecars.py aarch64-apple-darwin
+unset RUSTFLAGS
 
 # Linux x86_64 GNU, built in Docker on a computer with an x64 processor
 scripts/release/build_plugin_sidecars_docker.sh x86_64-unknown-linux-gnu
@@ -85,7 +90,15 @@ scripts/release/build_plugin_sidecars_alpine.sh x86_64-unknown-linux-musl
 scripts/release/build_plugin_sidecars_alpine.sh aarch64-unknown-linux-musl
 
 # Windows x64 builder (run on the Windows PC)
-py -3.14 scripts/release/build_plugin_sidecars.py x86_64-pc-windows-msvc
+# Keep personal paths out of the published binaries.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
+$rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { "$env:USERPROFILE\.rustup" }
+$env:CARGO_ENCODED_RUSTFLAGS = @(
+  "$PWD=/flektor", "$cargoHome=/cargo", "$rustupHome=/rustup" |
+    ForEach-Object { "--remap-path-prefix"; $_ }
+) -join [char]0x1f
+py -3.15 scripts/release/build_plugin_sidecars.py x86_64-pc-windows-msvc
+Remove-Item Env:CARGO_ENCODED_RUSTFLAGS
 ```
 
 The Shell provider declares the four Linux targets. The build helper reads the matrix from
