@@ -1,0 +1,1 @@
+{"capabilities":["stream-activation-v1","durable-worker-activation-v1"],"clientMaxVersion":1,"clientMinVersion":1,"contractDigest":"sha256:contract","productVersion":"1.0.0"}

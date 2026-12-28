@@ -1,0 +1,39 @@
+[package]
+name = "flektor-connector-dataframe-provider"
+version.workspace = true
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/flektor-io/flektor"
+homepage = "https://flektor.io"
+description = "Host-owned DataFrame provider for Flektor"
+publish = false
+
+[features]
+default = []
+dataframe = ["flektor-dataframe/dataframe", "dep:futures", "dep:hex", "dep:polars", "dep:polars-io", "dep:sha2"]
+[dependencies]
+flektor-plugin-sdk.workspace = true
+async-trait = "0.1"
+flektor-dataframe.workspace = true
+futures = { workspace = true, optional = true }
+hex = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+polars = { version = "=0.55.2", default-features = false, features = ["csv", "dtype-decimal", "lazy", "streaming"], optional = true }
+polars-io = { version = "=0.55.2", default-features = false, features = ["csv", "dtype-decimal", "parquet"], optional = true }
+sha2 = { workspace = true, optional = true }
+tokio = { workspace = true, default-features = false, features = ["macros", "rt", "sync", "time"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flektor-host = { workspace = true, features = ["plugin-host"] }
+
+[dev-dependencies]
+flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+
+[[bin]]
+name = "flektor-dataframe-sidecar"
+path = "src/bin/sidecar.rs"
+
+[lints]
+workspace = true

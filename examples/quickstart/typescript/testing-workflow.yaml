@@ -1,0 +1,16 @@
+apiVersion: "1.0.0"
+workflow:
+  id: "quickstart-retry"
+  entry:
+    - "charge"
+nodes:
+  - id: "charge"
+    operation: "acme.payment:charge"
+    input:
+      orderId: "@event.orderId"
+    acknowledgeDuplicateEffects: true
+    retries:
+      maxAttempts: 2
+      backoffMs: 100
+      maxBackoffMs: 100
+      onMaxAttempts: "fail"

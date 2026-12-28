@@ -1,0 +1,9 @@
+rules:
+  # actionlint 1.7.12 cannot parse the `$/` syntax this audit asks for (rhysd/actionlint#711).
+  self-repository:
+    disable: true
+  # These jobs install the npm packages built in the same run, or a pinned npm, to test or publish.
+  adhoc-packages:
+    ignore:
+      - release.yml
+      - sdk-quality.yml

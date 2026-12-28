@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/error-envelopes.schema.json",
+  "type": "object",
+  "required": ["schemaVersion", "contractVersion", "cases", "negativeCases"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "contractVersion": { "const": "1.0.0" },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/case" }
+    },
+    "negativeCases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "action", "envelope", "rustDeserialization", "sdkProjection"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "action": { "const": "project_incompatible_error" },
+          "envelope": { "$ref": "#/$defs/negativeEnvelope" },
+          "rustDeserialization": { "const": "reject" },
+          "sdkProjection": {
+            "enum": ["preserve-pair-as-unknown", "derive-from-catalog", "reject"]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$defs": {
+    "origin": {
+      "type": "object",
+      "required": ["namespace", "code"],
+      "properties": {
+        "namespace": { "type": "string", "minLength": 1 },
+        "code": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "envelope": {
+      "type": "object",
+      "required": [
+        "scope", "code", "category", "retryable", "terminal", "pausable",
+        "message", "contractVersion"
+      ],
+      "properties": {
+        "scope": { "enum": ["engine", "sdk"] },
+        "code": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": ["validation", "unavailable", "conflict", "timeout", "retry", "cancelled", "internal", "unknown"]
+        },
+        "retryable": { "type": "boolean" },
+        "terminal": { "type": "boolean" },
+        "pausable": { "type": "boolean" },
+        "phase": { "type": "string" },
+        "node": { "type": "string" },
+        "message": { "type": "string" },
+        "contractVersion": { "type": "string", "minLength": 1 },
+        "correlationId": { "type": "string" },
+        "origin": { "$ref": "#/$defs/origin" },
+        "details": { "type": "object" }
+      },
+      "additionalProperties": false
+    },
+    "negativeEnvelope": {
+      "type": "object",
+      "required": [
+        "scope", "code", "category", "retryable", "terminal", "pausable",
+        "message", "contractVersion"
+      ],
+      "properties": {
+        "scope": { "type": "string", "minLength": 1 },
+        "code": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": ["validation", "unavailable", "conflict", "timeout", "retry", "cancelled", "internal", "unknown"]
+        },
+        "retryable": { "type": "boolean" },
+        "terminal": { "type": "boolean" },
+        "pausable": { "type": "boolean" },
+        "phase": { "type": "string" },
+        "node": { "type": "string" },
+        "message": { "type": "string" },
+        "contractVersion": { "type": "string", "minLength": 1 },
+        "correlationId": { "type": "string" },
+        "origin": { "$ref": "#/$defs/origin" },
+        "details": { "type": "object" }
+      },
+      "additionalProperties": false
+    },
+    "expected": {
+      "type": "object",
+      "required": ["scope", "code", "category", "retryable", "terminal", "pausable", "contractVersion"],
+      "properties": {
+        "scope": { "type": "string" },
+        "code": { "type": "string" },
+        "category": {
+          "enum": ["validation", "unavailable", "conflict", "timeout", "retry", "cancelled", "internal", "unknown"]
+        },
+        "retryable": { "type": "boolean" },
+        "terminal": { "type": "boolean" },
+        "pausable": { "type": "boolean" },
+        "phase": { "type": "string" },
+        "node": { "type": "string" },
+        "contractVersion": { "type": "string" },
+        "correlationId": { "type": "string" },
+        "origin": { "$ref": "#/$defs/origin" },
+        "deliveryState": { "enum": ["not_sent", "outcome_unknown"] },
+        "applicationCode": { "type": "string", "pattern": "^APP\\.[A-Za-z0-9._-]{1,128}$" },
+        "redactedValue": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "case": {
+      "type": "object",
+      "required": ["id", "action", "status", "envelope", "expected"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "action": { "const": "project_remote_error" },
+        "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+        "envelope": { "$ref": "#/$defs/envelope" },
+        "expected": { "$ref": "#/$defs/expected" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

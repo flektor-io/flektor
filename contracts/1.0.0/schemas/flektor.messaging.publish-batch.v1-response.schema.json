@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.messaging.publish-batch.v1-response.schema.json",
+  "title": "flektor.messaging.publish_batch.v1 ordered results",
+  "type": "object",
+  "required": ["results"],
+  "properties": {
+    "results": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["index", "effectKey", "receipt"],
+            "properties": {
+              "index": { "type": "integer", "minimum": 0 },
+              "effectKey": { "type": "string", "pattern": "^fx:v1:[a-z2-7]{52}$" },
+              "receipt": {
+                "type": "object",
+                "required": ["topic", "partition", "offset", "timestampMs", "effectKey"],
+                "properties": {
+                  "topic": { "type": "string", "minLength": 1 },
+                  "partition": { "type": "integer", "minimum": 0 },
+                  "offset": { "type": "integer", "minimum": 0 },
+                  "timestampMs": { "type": "integer", "minimum": 0 },
+                  "effectKey": { "type": "string", "pattern": "^fx:v1:[a-z2-7]{52}$" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["index", "effectKey", "error"],
+            "properties": {
+              "index": { "type": "integer", "minimum": 0 },
+              "effectKey": { "type": "string", "pattern": "^fx:v1:[a-z2-7]{52}$" },
+              "error": {
+                "type": "object",
+                "required": ["code", "message", "kind"],
+                "properties": {
+                  "code": { "type": "string", "pattern": "^[A-Z0-9_.]+$" },
+                  "message": { "type": "string", "minLength": 1 },
+                  "kind": { "type": "string", "minLength": 1 }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "additionalProperties": false
+}

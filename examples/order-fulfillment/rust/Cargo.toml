@@ -1,0 +1,17 @@
+[package]
+name = "flektor-order-fulfillment"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+flektor-sdk = { path = "../../../sdk/rust", features = ["runtime", "secret-env"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt", "time"] }
+
+[workspace]
+
+# Unoptimized dependencies need more stack than the 1 MiB main thread of a Windows program.
+[profile.dev]
+opt-level = 1

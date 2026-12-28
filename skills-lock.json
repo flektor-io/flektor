@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "rust-best-practices": {
+      "source": "pedronauck/skills",
+      "sourceType": "github",
+      "skillPath": "skills/mine/rust-best-practices/SKILL.md",
+      "computedHash": "ef919d415335546efe55950fabc95092aeee504a32f0f11ff623e7a02f003e7f"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": "1.0.0",
+  "reason": "Refresh the pre-release baseline after the SDK capability inventory changed the contract digest during 1.0.0 development",
+  "migrationGuide": null,
+  "fixtures": [
+    {
+      "path": "transcripts/negotiate.json",
+      "sha256": "sha256:beaf50b568e35668153704084b7c9cf42e58bbefd8d33d6c227e3157d2c30e67"
+    },
+    {
+      "path": "transcripts/register.json",
+      "sha256": "sha256:340f1d056e4e85f52db21407096cb361fd179ab58ce27e0745c7395b96c8efd2"
+    },
+    {
+      "path": "transcripts/start.json",
+      "sha256": "sha256:021bff6a1896281ceb3aeaa59d10cf1932a7a973da47c658cea078062879c13d"
+    },
+    {
+      "path": "transcripts/result.json",
+      "sha256": "sha256:3bf7e82d63f06dbcf8c4854f1ece085cf7a7589f4e947bc51bf3544b51defd90"
+    },
+    {
+      "path": "code/wit-1.0.0/node.wit",
+      "sha256": "sha256:0877accc174a9c0043d0a3958729894c721463d3ea0033491b04e5e51f11161d"
+    },
+    {
+      "path": "code/envelopes/envelopes.json",
+      "sha256": "sha256:ee9931bbd457630564b6bdd3dd7210711147cfef5fe607b1da7975782d79c4db"
+    }
+  ]
+}

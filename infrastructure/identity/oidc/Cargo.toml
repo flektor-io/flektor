@@ -1,0 +1,35 @@
+[package]
+name = "flektor-infrastructure-identity-oidc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "OIDC and JWKS identity verification for Flektor hosts"
+publish = false
+
+[features]
+default = []
+
+[lib]
+doctest = false
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+chrono.workspace = true
+flektor-contracts = { workspace = true, features = ["tls-provider"] }
+jsonwebtoken.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+url.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+ring.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+
+[lints]
+workspace = true

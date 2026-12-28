@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package flektor.code.v1;
+
+import "transport/proto/flektor_control_v1.proto";
+
+service CodeService {
+  rpc RegisterWorkflow(RegisterWorkflowRequest)
+      returns (flektor.control.v1.WorkflowRegistrationResponse);
+}
+
+message RegisterWorkflowRequest {
+  flektor.control.v1.Scope scope = 1;
+  string request_id = 2;
+  string idempotency_key = 3;
+  string workflow_id = 4;
+  string workflow_version = 5;
+  bytes manifest_json = 6;
+  string digest = 7;
+  string worker_id = 8;
+  bytes source_ref_json = 9;
+  bytes artifact_json = 10;
+}

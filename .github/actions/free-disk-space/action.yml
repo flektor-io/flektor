@@ -1,0 +1,14 @@
+name: Free runner disk space
+description: Remove preinstalled toolchains that the Rust and SDK jobs never use, so large cargo target directories fit on a hosted Linux runner.
+
+runs:
+  using: composite
+  steps:
+    - name: Remove unused preinstalled toolchains
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        df -h /
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+        sudo docker image prune --all --force >/dev/null 2>&1 || true
+        df -h /

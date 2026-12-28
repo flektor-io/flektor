@@ -1,0 +1,9 @@
+{
+  "authoringApiVersion": "1.0.0",
+  "catalogDigest": "sha256:e7bc7461fad675888e7c116ace65cf16d247e3df4e986f2455b478aea840e3e8",
+  "contractVersion": "1.0.0",
+  "engineVersion": "1.0.0",
+  "expressionCatalogVersion": 9,
+  "operationCatalogDigest": "sha256:cde3ecf11614ae1a26256249280a2c6ba74d75a1d269ccbd9e8d5e4c2a8d4baa",
+  "schemaVersion": 1
+}

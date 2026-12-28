@@ -1,0 +1,56 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "esnext.disposable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["bun", "node"],
+    "paths": {
+      "@flektor-io/core": ["${configDir}/../core/src/index.ts"],
+      "@flektor-io/core/testing": ["${configDir}/../core/src/testing.ts"],
+      "@flektor-io/code": ["${configDir}/../code/src/index.ts"],
+      "@flektor-io/wasm": ["${configDir}/../wasm/src/index.ts"],
+      "@flektor-io/client": ["${configDir}/../client/src/index.ts"],
+      "@flektor-io/client/code": ["${configDir}/../client/src/code.ts"],
+      "@flektor-io/plugins": ["${configDir}/../plugin-api/src/index.ts"],
+      "@flektor-io/plugin-host": ["${configDir}/../plugin-host/src/index.ts"],
+      "@flektor-io/contracts": ["${configDir}/../contracts/src/index.ts"],
+      "@flektor-io/kernel": ["${configDir}/../kernel/src/index.ts"],
+      "@flektor-io/runtime": ["${configDir}/../runtime/src/index.ts"],
+      "@flektor-io/runtime/adapter-composition": [
+        "${configDir}/../runtime/src/adapter-composition.ts"
+      ],
+      "@flektor-io/runtime/bridge": ["${configDir}/../runtime/src/bridge.ts"],
+      "@flektor-io/runtime/dispatcher": [
+        "${configDir}/../runtime/src/dispatcher.ts"
+      ],
+      "@flektor-io/runtime/execution-backend": [
+        "${configDir}/../runtime/src/execution-backend.ts"
+      ],
+      "@flektor-io/runtime/lifecycle": [
+        "${configDir}/../runtime/src/lifecycle.ts"
+      ],
+      "@flektor-io/runtime/rust-port-adapters": [
+        "${configDir}/../runtime/src/rust-port-adapters.ts"
+      ],
+      "@flektor-io/runtime/workflow-registry": [
+        "${configDir}/../runtime/src/workflow-registry.ts"
+      ],
+      "@flektor-io/runtime/testing": ["${configDir}/../runtime/src/testing.ts"],
+      "@flektor-io/nestjs": ["${configDir}/../nestjs/src/index.ts"],
+      "@flektor-io/types": ["${configDir}/../types/src/index.ts"]
+    },
+    "strict": true,
+    "declaration": true,
+    "sourceMap": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "resolveJsonModule": true,
+    "noEmit": true
+  }
+}

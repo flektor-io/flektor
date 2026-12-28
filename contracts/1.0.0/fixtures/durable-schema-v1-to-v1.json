@@ -1,0 +1,64 @@
+{
+  "fromVersion": 1,
+  "toVersion": 1,
+  "before": {
+    "schemaVersion": 1,
+    "execution": {
+      "executionId": "migration-fixture",
+      "runId": "run-0"
+    },
+    "featureDecisionCatalogDigest": "sha256:ad689c6b4befef9f813477235c622932bb2455720dad9542d311a66dded98055",
+    "featureDecisionSnapshot": {
+      "schemaVersion": 1,
+      "contextFingerprint": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "resolvedAt": "1970-01-01T00:00:00Z",
+      "decisions": [],
+      "fingerprint": "sha256:524b084ddd237c33b2b5a303e240bc7bba3ec87edda842d3010935c7be5cd94a"
+    },
+    "workflowId": "orders",
+    "version": "1.0.0",
+    "status": "running",
+    "revision": 0,
+    "event": {
+      "orderId": "order-1"
+    },
+    "context": {},
+    "variables": {},
+    "metadata": {},
+    "principal": {
+      "subject": "anonymous",
+      "kind": "system"
+    },
+    "baggage": {}
+  },
+  "after": {
+    "schemaVersion": 1,
+    "execution": {
+      "executionId": "migration-fixture",
+      "runId": "run-0"
+    },
+    "featureDecisionCatalogDigest": "sha256:ad689c6b4befef9f813477235c622932bb2455720dad9542d311a66dded98055",
+    "featureDecisionSnapshot": {
+      "schemaVersion": 1,
+      "contextFingerprint": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "resolvedAt": "1970-01-01T00:00:00Z",
+      "decisions": [],
+      "fingerprint": "sha256:524b084ddd237c33b2b5a303e240bc7bba3ec87edda842d3010935c7be5cd94a"
+    },
+    "workflowId": "orders",
+    "version": "1.0.0",
+    "status": "running",
+    "revision": 0,
+    "event": {
+      "orderId": "order-1"
+    },
+    "context": {},
+    "variables": {},
+    "metadata": {},
+    "principal": {
+      "subject": "anonymous",
+      "kind": "system"
+    },
+    "baggage": {}
+  }
+}

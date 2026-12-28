@@ -1,0 +1,24 @@
+[package]
+name = "flektor-connector-ssh"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Feature-gated SSH and SFTP connector for Flektor"
+publish = false
+autobins = false
+[lib]
+doctest = false
+
+[features]
+default = []
+ssh = []
+
+[lints]
+workspace = true
+
+[dependencies]
+flektor-plugin-sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true

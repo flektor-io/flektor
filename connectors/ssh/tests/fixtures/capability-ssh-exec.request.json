@@ -1,0 +1,21 @@
+{
+  "operatorInput": {
+    "host": "server.example",
+    "port": 22,
+    "username": "runner",
+    "knownHosts": "server.example ssh-ed25519 AAAA",
+    "hostKey": "SHA256:fingerprint",
+    "argv": ["uname", "-a"],
+    "timeoutMs": 1000
+  },
+  "capabilityRequest": {
+    "host": "server.example",
+    "port": 22,
+    "username": "runner",
+    "knownHosts": "server.example ssh-ed25519 AAAA",
+    "hostKey": "SHA256:fingerprint",
+    "argv": ["uname", "-a"],
+    "timeoutMs": 1000
+  },
+  "generatedFields": []
+}

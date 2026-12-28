@@ -1,0 +1,57 @@
+{
+  "formatVersion": 1,
+  "profiles": [
+    "debug",
+    "release",
+    "release-size",
+    "profiling"
+  ],
+  "precedenceNote": "The reports class wins for profiling paths so existing measurements are retained.",
+  "classes": [
+    {
+      "name": "release-evidence",
+      "paths": [
+        "release-artifacts",
+        "size-inputs",
+        "native-host-artifacts",
+        "native-host-build"
+      ]
+    },
+    {
+      "name": "cargo-package",
+      "paths": [
+        "package"
+      ]
+    },
+    {
+      "name": "reports",
+      "paths": [
+        "coverage",
+        "mutants",
+        "doc",
+        "conformance",
+        "timings.json",
+        "profiling"
+      ]
+    },
+    {
+      "name": "cargo-profile",
+      "paths": [
+        "debug",
+        "release",
+        "release-size",
+        "profiling"
+      ]
+    },
+    {
+      "name": "scratch-registered",
+      "paths": []
+    },
+    {
+      "name": "unknown",
+      "paths": [
+        "*"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: flektor-server
+description: Local evaluation of flektor-server. No image or chart is published.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

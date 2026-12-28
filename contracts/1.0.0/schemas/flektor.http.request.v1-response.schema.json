@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.http.request.v1-response.schema.json",
+  "title": "flektor.http.request.v1 response",
+  "type": "object",
+  "required": ["statusCode"],
+  "properties": {
+    "statusCode": { "type": "integer", "minimum": 100, "maximum": 599 },
+    "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+    "headers": { "type": "object" },
+    "body": true
+  },
+  "additionalProperties": false
+}

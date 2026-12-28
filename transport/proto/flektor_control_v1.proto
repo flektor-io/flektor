@@ -1,0 +1,1681 @@
+syntax = "proto3";
+
+package flektor.control.v1;
+
+
+
+
+service ControlService {
+  rpc GetInfo(ControlInfoRequest) returns (ControlInfoResponse);
+  rpc ListExecutions(ListExecutionsRequest) returns (ListExecutionsResponse);
+  rpc QueryExecutions(QueryExecutionsRequest) returns (QueryExecutionsResponse);
+  rpc CountExecutions(CountExecutionsRequest) returns (CountExecutionsResponse);
+  rpc PreviewBatch(PreviewBatchRequest) returns (PreviewBatchResponse);
+  rpc ApplyBatch(ApplyBatchRequest) returns (BatchCommandReceipt);
+  rpc GetBatch(GetBatchRequest) returns (GetBatchResponse);
+  rpc PauseBatch(BatchControlRequest) returns (BatchCommandReceipt);
+  rpc ResumeBatch(BatchControlRequest) returns (BatchCommandReceipt);
+  rpc CancelBatch(BatchControlRequest) returns (BatchCommandReceipt);
+  rpc GetExecution(GetExecutionRequest) returns (ExecutionDetail);
+  rpc GetPendingExecutionStatus(GetPendingExecutionStatusRequest) returns (PendingExecutionStatus);
+  rpc HoldPendingGate(HoldPendingGateRequest) returns (PendingGateReceipt);
+  rpc ReleasePendingGate(ReleasePendingGateRequest) returns (PendingGateReceipt);
+  rpc ListTimeline(ListTimelineRequest) returns (ListTimelineResponse);
+  rpc WatchExecution(WatchExecutionRequest) returns (stream ExecutionEvent);
+  rpc StartExecution(StartExecutionRequest) returns (StartExecutionResponse);
+  rpc TakeExecutionResult(TakeExecutionResultRequest) returns (TakeExecutionResultResponse);
+  rpc GetExecutionTrace(GetExecutionTraceRequest) returns (GetExecutionTraceResponse);
+  rpc SetCapture(SetCaptureRequest) returns (SetCaptureResponse);
+  rpc ExplainReadiness(ExplainReadinessRequest) returns (ExplainReadinessResponse);
+  rpc RegisterGraphWorkflow(RegisterGraphWorkflowRequest) returns (WorkflowRegistrationResponse);
+  rpc UnregisterWorkflow(UnregisterWorkflowRequest) returns (UnregisterWorkflowResponse);
+  rpc PlanMigration(PlanMigrationRequest) returns (MigrationPlan);
+  rpc ApplyMigration(ApplyMigrationRequest) returns (MigrationReceiptResponse);
+  rpc GetMigrationReceipt(GetMigrationReceiptRequest) returns (MigrationReceiptResponse);
+  rpc ValidateGraphWorkflow(ValidateGraphWorkflowRequest) returns (ValidationReportResponse);
+  rpc StartNodeTest(StartNodeTestRequest) returns (StartNodeTestResponse);
+  rpc SubmitControl(SubmitControlRequest) returns (CommandReceipt);
+  rpc GetControlReceipt(GetControlReceiptRequest) returns (CommandReceipt);
+  rpc RepinExecution(RepinExecutionRequest) returns (CommandReceipt);
+  rpc PublishEvent(PublishEventRequest) returns (PublishEventResponse);
+  rpc ExportReplay(ExportReplayRequest) returns (ExportReplayResponse);
+
+
+  rpc PreviewRestart(PreviewRestartRequest) returns (PreviewRestartResponse);
+  rpc RestartAsNew(RestartAsNewRequest) returns (RestartReceipt);
+  rpc PreviewReset(PreviewResetRequest) returns (PreviewResetResponse);
+  rpc ResetToPoint(ResetToPointRequest) returns (RestartReceipt);
+  rpc EvaluatePolicyBatch(EvaluatePolicyBatchRequest) returns (EvaluatePolicyBatchResponse);
+  rpc GetEffectiveConfig(GetEffectiveConfigRequest) returns (GetEffectiveConfigResponse);
+  rpc GetHostStatus(GetHostStatusRequest) returns (GetHostStatusResponse);
+  rpc SendSignal(SendSignalRequest) returns (SignalReceipt);
+  rpc QueryExecution(QueryExecutionRequest) returns (QueryResponse);
+  rpc SubmitUpdate(SubmitUpdateRequest) returns (UpdateReceipt);
+  rpc GetUpdateResult(GetUpdateResultRequest) returns (UpdateResultResponse);
+  rpc SettlePromise(SettlePromiseRequest) returns (SettlePromiseResponse);
+  rpc GetPromise(GetPromiseRequest) returns (GetPromiseResponse);
+  rpc CreateSchedule(CreateScheduleRequest) returns (ScheduleWriteReceipt);
+  rpc GetSchedule(GetScheduleRequest) returns (ScheduleRecord);
+  rpc GetScheduleReceipt(GetScheduleReceiptRequest) returns (GetScheduleReceiptResponse);
+  rpc ListSchedules(ListSchedulesRequest) returns (ListSchedulesResponse);
+  rpc UpdateSchedule(UpdateScheduleRequest) returns (ScheduleWriteReceipt);
+  rpc PauseSchedule(ChangeScheduleStateRequest) returns (ScheduleWriteReceipt);
+  rpc ResumeSchedule(ChangeScheduleStateRequest) returns (ScheduleWriteReceipt);
+  rpc DeleteSchedule(ChangeScheduleStateRequest) returns (ScheduleWriteReceipt);
+  rpc TriggerSchedule(TriggerScheduleRequest) returns (ScheduleOccurrencesReceipt);
+  rpc BackfillSchedule(BackfillScheduleRequest) returns (ScheduleOccurrencesReceipt);
+  rpc QueryArchive(QueryArchiveRequest) returns (QueryArchiveResponse);
+  rpc GetArchivedExecution(GetArchivedExecutionRequest) returns (GetArchivedExecutionResponse);
+  rpc RestoreArchive(RestoreArchiveRequest) returns (RestoreArchiveResponse);
+}
+
+message ArchiveScope {
+  string organization_id = 1;
+  string project_id = 2;
+  string environment = 3;
+}
+
+message QueryArchiveRequest {
+  ArchiveScope scope = 1;
+  string workflow_id = 2;
+  string archived_after = 3;
+  string archived_before = 4;
+  string terminal_status = 5;
+  string archive_id = 6;
+  uint32 page_size = 7;
+  string cursor = 8;
+}
+
+message ArchivedExecutionSummary {
+  string archive_id = 1;
+  ExecutionRef execution = 2;
+  string workflow_id = 3;
+  string terminal_status = 4;
+  string archived_at = 5;
+  string restored_at = 6;
+  string manifest_digest = 7;
+  string source = 8;
+  uint64 age_seconds = 9;
+}
+
+message QueryArchiveResponse {
+  repeated ArchivedExecutionSummary executions = 1;
+  string next_cursor = 2;
+}
+
+message GetArchivedExecutionRequest {
+  ArchiveScope scope = 1;
+  ExecutionRef execution = 2;
+}
+
+message GetArchivedExecutionResponse {
+  string archive_id = 1;
+  ExecutionRef execution = 2;
+  string workflow_id = 3;
+  string terminal_status = 4;
+  string archived_at = 5;
+  string restored_at = 6;
+  string manifest_digest = 7;
+  uint64 read_point = 8;
+  string source = 9;
+  uint64 age_seconds = 10;
+  repeated bytes events_json = 11;
+}
+
+message RestoreArchiveRequest {
+  ArchiveScope scope = 1;
+  ExecutionRef execution = 2;
+  string command_id = 3;
+}
+
+message ArchiveRestoreReceipt {
+  string archive_id = 1;
+  ExecutionRef execution = 2;
+  string command_id = 3;
+  string fingerprint = 4;
+  string restored_at = 5;
+  bool duplicate = 6;
+}
+
+message RestoreArchiveResponse {
+  ArchiveRestoreReceipt receipt = 1;
+  GetArchivedExecutionResponse execution = 2;
+}
+
+enum ScheduleStatus {
+  SCHEDULE_STATUS_UNSPECIFIED = 0;
+  SCHEDULE_STATUS_ACTIVE = 1;
+  SCHEDULE_STATUS_PAUSED = 2;
+  SCHEDULE_STATUS_DELETED = 3;
+}
+
+message ScheduleTarget {
+  oneof selector {
+    string version = 1;
+    string version_tag = 2;
+  }
+}
+
+message ScheduleRecord {
+  Scope scope = 1;
+  string schedule_id = 2;
+  string workflow_id = 3;
+  ScheduleTarget target = 4;
+  bytes spec_json = 5;
+  uint64 revision = 6;
+  ScheduleStatus status = 7;
+  string next_run_at = 8;
+  string last_occurrence_at = 9;
+  string created_at = 10;
+  string updated_at = 11;
+}
+
+message ScheduleWriteReceipt {
+  string schedule_id = 1;
+  uint64 revision = 2;
+  ScheduleStatus status = 3;
+  bool duplicate = 4;
+  optional uint64 expected_revision = 5;
+  optional string principal = 6;
+}
+
+message CreateScheduleRequest {
+  Scope scope = 1;
+  string schedule_id = 2;
+  string workflow_id = 3;
+  ScheduleTarget target = 4;
+  bytes spec_json = 5;
+  string command_id = 6;
+}
+
+message GetScheduleRequest {
+  Scope scope = 1;
+  string schedule_id = 2;
+}
+
+message GetScheduleReceiptRequest {
+  Scope scope = 1;
+  string schedule_id = 2;
+  string command_id = 3;
+  ScheduleReceiptKind receipt_kind = 4;
+}
+
+enum ScheduleReceiptKind {
+  SCHEDULE_RECEIPT_KIND_UNSPECIFIED = 0;
+  SCHEDULE_RECEIPT_KIND_WRITE = 1;
+  SCHEDULE_RECEIPT_KIND_OCCURRENCES = 2;
+}
+
+message GetScheduleReceiptResponse {
+  oneof receipt {
+    ScheduleWriteReceipt write_receipt = 1;
+    ScheduleOccurrencesReceipt occurrences_receipt = 2;
+  }
+}
+
+message ListSchedulesRequest {
+  Scope scope = 1;
+  uint32 page_size = 2;
+  string cursor = 3;
+  ScheduleStatus status = 4;
+}
+
+message ListSchedulesResponse {
+  repeated ScheduleRecord schedules = 1;
+  string next_cursor = 2;
+}
+
+message UpdateScheduleRequest {
+  Scope scope = 1;
+  string schedule_id = 2;
+  uint64 expected_revision = 3;
+  string workflow_id = 4;
+  ScheduleTarget target = 5;
+  bytes spec_json = 6;
+  string command_id = 7;
+}
+
+message ChangeScheduleStateRequest {
+  Scope scope = 1;
+  string schedule_id = 2;
+  uint64 expected_revision = 3;
+  string command_id = 4;
+  ScheduleCatchUpMode catch_up_mode = 5;
+  uint32 catch_up_count = 6;
+}
+
+enum ScheduleCatchUpMode {
+  SCHEDULE_CATCH_UP_MODE_SKIP = 0;
+  SCHEDULE_CATCH_UP_MODE_BOUNDED = 1;
+}
+
+message TriggerScheduleRequest {
+  Scope scope = 1;
+  string schedule_id = 2;
+  string trigger_id = 3;
+  string command_id = 4;
+  optional uint64 expected_revision = 5;
+}
+
+message BackfillScheduleRequest {
+  Scope scope = 1;
+  string schedule_id = 2;
+  string from = 3;
+  string to = 4;
+  uint32 max_occurrences = 5;
+  string command_id = 6;
+  uint64 expected_revision = 7;
+}
+
+enum ScheduleOccurrenceOutcome {
+  SCHEDULE_OCCURRENCE_OUTCOME_UNSPECIFIED = 0;
+  SCHEDULE_OCCURRENCE_OUTCOME_CREATED = 1;
+  SCHEDULE_OCCURRENCE_OUTCOME_DUPLICATE = 2;
+  SCHEDULE_OCCURRENCE_OUTCOME_SKIPPED = 3;
+  SCHEDULE_OCCURRENCE_OUTCOME_BUFFERED = 4;
+  SCHEDULE_OCCURRENCE_OUTCOME_PENDING = 5;
+}
+
+enum ScheduleOccurrenceSkipCode {
+  SCHEDULE_OCCURRENCE_SKIP_CODE_UNSPECIFIED = 0;
+  SCHEDULE_OCCURRENCE_SKIP_CODE_OVERLAP = 1;
+  SCHEDULE_OCCURRENCE_SKIP_CODE_BUFFERED = 2;
+  SCHEDULE_OCCURRENCE_SKIP_CODE_CATCHUP_WINDOW_EXPIRED = 3;
+  SCHEDULE_OCCURRENCE_SKIP_CODE_ALREADY_SUCCEEDED = 4;
+  SCHEDULE_OCCURRENCE_SKIP_CODE_SKIPPED_BY_ADMISSION = 5;
+  SCHEDULE_OCCURRENCE_SKIP_CODE_TARGET_DISABLED = 6;
+}
+
+message ScheduleOccurrenceSkipReason {
+  ScheduleOccurrenceSkipCode code = 1;
+  ExecutionRef execution = 2;
+  string replaced_occurrence_at = 3;
+  string finished_at = 4;
+  string resolved_version = 5;
+}
+
+message ScheduleOccurrenceResult {
+  string occurrence_at = 1;
+  ScheduleOccurrenceOutcome outcome = 2;
+  ScheduleOccurrenceSkipReason skip_reason = 3;
+  ExecutionRef execution = 4;
+  string resolved_version = 5;
+}
+
+message ScheduleOccurrencesReceipt {
+  string schedule_id = 1;
+  string command_id = 2;
+  repeated ScheduleOccurrenceResult occurrences = 3;
+  bool duplicate = 4;
+  optional uint64 expected_revision = 5;
+  optional string principal = 6;
+}
+
+message SendSignalRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string idempotency_key = 3;
+  string name = 4;
+  bytes payload = 5;
+  string content_type = 6;
+  uint64 deadline_ms = 7;
+}
+
+message SignalReceipt {
+  string signal_id = 1;
+  bool accepted = 2;
+  bool duplicate = 3;
+  uint64 sequence = 4;
+  string accepted_at = 5;
+  uint64 revision = 6;
+}
+
+message QueryExecutionRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string operation = 3;
+  bytes payload = 4;
+  string content_type = 5;
+  uint64 deadline_ms = 6;
+}
+
+message QueryResponse {
+  bytes payload = 1;
+  string content_type = 2;
+  uint64 observed_revision = 3;
+  QueryConsistency consistency = 4;
+}
+
+enum QueryConsistency {
+  QUERY_CONSISTENCY_UNSPECIFIED = 0;
+  QUERY_CONSISTENCY_SNAPSHOT_COMMITTED = 1;
+}
+
+message SubmitUpdateRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string idempotency_key = 3;
+  string operation = 4;
+  bytes payload = 5;
+  string content_type = 6;
+  uint64 deadline_ms = 7;
+}
+
+message UpdateReceipt {
+  string update_id = 1;
+  UpdateState state = 2;
+  bool duplicate = 3;
+  string accepted_at = 4;
+  uint64 revision = 5;
+}
+
+enum UpdateState {
+  UPDATE_STATE_UNSPECIFIED = 0;
+  UPDATE_STATE_ACCEPTED = 1;
+  UPDATE_STATE_COMPLETED = 2;
+  UPDATE_STATE_FAILED = 3;
+  UPDATE_STATE_REJECTED = 4;
+}
+
+message GetUpdateResultRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string update_id = 3;
+  uint64 deadline_ms = 4;
+}
+
+message UpdateResultResponse {
+  string update_id = 1;
+  UpdateState state = 2;
+  bytes payload = 3;
+  string content_type = 4;
+  string error = 5;
+}
+
+message PromiseError {
+  string code = 1;
+  string message = 2;
+}
+
+message PromiseRef {
+  ExecutionRef execution = 1;
+  string name = 2;
+}
+
+message SettlePromiseRequest {
+  Scope scope = 1;
+  string token = 2;
+  string idempotency_key = 3;
+  oneof outcome {
+    bytes value_json = 4;
+    PromiseError error = 5;
+  }
+  string content_digest = 6;
+  uint64 deadline_ms = 7;
+}
+
+message SettlePromiseResponse {
+  PromiseRef promise = 1;
+  bool duplicate = 2;
+  PromiseStatus state = 3;
+  uint32 waiter_count = 4;
+}
+
+message GetPromiseRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string name = 3;
+  uint64 deadline_ms = 4;
+}
+
+message GetPromiseResponse {
+  PromiseRef promise = 1;
+  PromiseStatus state = 2;
+  string created_at = 3;
+  string expires_at = 4;
+  bytes value_json = 5;
+  PromiseError error = 6;
+}
+
+enum PromiseStatus {
+  PROMISE_STATUS_UNSPECIFIED = 0;
+  PROMISE_STATUS_PENDING = 1;
+  PROMISE_STATUS_RESOLVED = 2;
+  PROMISE_STATUS_REJECTED = 3;
+  PROMISE_STATUS_EXPIRED = 4;
+  PROMISE_STATUS_CANCELLED = 5;
+}
+
+message Scope {
+  string organization = 1;
+  string project = 2;
+  string environment = 3;
+}
+
+message ExecutionRef {
+  string execution_id = 1;
+  string run_id = 2;
+}
+
+message ControlInfoRequest {
+  Scope scope = 1;
+}
+
+message ControlInfoResponse {
+  string protocol = 1;
+  string version = 2;
+  string status = 3;
+  repeated string capabilities = 4;
+  repeated string required_actions = 5;
+  uint32 max_page_size = 6;
+  uint64 max_wake_payload_bytes = 7;
+  uint64 event_retention_seconds = 8;
+
+
+  repeated PluginPackageSummary plugin_packages = 9;
+  HostDescriptor descriptor = 10;
+  string panic_strategy = 11;
+}
+
+message HostCapabilityDescriptor {
+  string id = 1;
+  string version = 2;
+  HostCapabilityState state = 3;
+  string evidence_digest = 4;
+  repeated string diagnostics = 5;
+}
+
+enum HostCapabilityState {
+  HOST_CAPABILITY_STATE_UNSPECIFIED = 0;
+  HOST_CAPABILITY_STATE_AVAILABLE = 1;
+  HOST_CAPABILITY_STATE_DEGRADED = 2;
+  HOST_CAPABILITY_STATE_UNAVAILABLE = 3;
+}
+
+message HostDescriptor {
+  string version = 1;
+  repeated HostCapabilityDescriptor capabilities = 2;
+  bool ready = 3;
+  repeated string required_capabilities = 4;
+  repeated string diagnostics = 5;
+  HostProfileIdentity profile = 6;
+}
+
+message HostProfileIdentity {
+  string id = 1;
+  uint32 version = 2;
+}
+
+message PluginPackageSummary {
+  string package_id = 1;
+  string version = 2;
+  string target_triple = 3;
+  string state = 4;
+  bool active = 5;
+  bool pinned = 6;
+  string installed_at = 7;
+  PluginGenerationState generation_state = 8;
+}
+
+enum PluginGenerationState {
+  PLUGIN_GENERATION_STATE_UNSPECIFIED = 0;
+  PLUGIN_GENERATION_STATE_INSTALLED = 1;
+  PLUGIN_GENERATION_STATE_VERIFIED = 2;
+  PLUGIN_GENERATION_STATE_PREPARED = 3;
+  PLUGIN_GENERATION_STATE_STARTING = 4;
+  PLUGIN_GENERATION_STATE_DESCRIBED = 5;
+  PLUGIN_GENERATION_STATE_HEALTHY = 6;
+  PLUGIN_GENERATION_STATE_ACTIVE = 7;
+  PLUGIN_GENERATION_STATE_DRAINING = 8;
+  PLUGIN_GENERATION_STATE_RETIRED = 9;
+  PLUGIN_GENERATION_STATE_FAILED = 10;
+  PLUGIN_GENERATION_STATE_QUARANTINED = 11;
+  PLUGIN_GENERATION_STATE_REJECTED = 12;
+}
+
+message ExecutionSummary {
+  ExecutionRef execution = 1;
+  string workflow_id = 2;
+  string workflow_version = 3;
+  string status = 4;
+  int64 revision = 5;
+  int64 generation = 6;
+  string started_at = 7;
+  string finished_at = 8;
+  string updated_at = 9;
+  bool history_limit_warning = 10;
+}
+
+message ListExecutionsRequest {
+  Scope scope = 1;
+  uint32 page_size = 2;
+  string page_token = 3;
+  string workflow_id = 4;
+  repeated string statuses = 5;
+}
+
+message ListExecutionsResponse {
+  repeated ExecutionSummary executions = 1;
+  string next_page_token = 2;
+  string read_at = 3;
+}
+
+message QueryExecutionsRequest {
+  Scope scope = 1;
+  ExecutionFilter filter = 2;
+  ExecutionOrder order = 3;
+  uint32 page_size = 4;
+  string cursor = 5;
+}
+
+message CountExecutionsRequest {
+  Scope scope = 1;
+  ExecutionFilter filter = 2;
+}
+
+message ExecutionFilter {
+  repeated string workflow_ids = 1;
+  repeated string workflow_versions = 2;
+  repeated string workflow_digests = 3;
+  repeated string statuses = 4;
+  TimeRange started_at = 5;
+  TimeRange updated_at = 6;
+  TimeRange finished_at = 7;
+  ExecutionRef parent = 8;
+  repeated string error_classes = 9;
+  repeated string error_codes = 10;
+  repeated AttributeTerm attributes = 11;
+  repeated string pinned_workflow_versions = 12;
+  repeated string pinned_build_ids = 13;
+}
+
+message TimeRange {
+  string from = 1;
+  string to = 2;
+}
+
+message AttributeTerm {
+  string name = 1;
+  AttributeOperator operator = 2;
+  oneof value {
+    string keyword = 3;
+    sint64 integer = 4;
+    bool boolean = 5;
+    string datetime = 6;
+  }
+}
+
+enum AttributeOperator {
+  ATTRIBUTE_OPERATOR_UNSPECIFIED = 0;
+  ATTRIBUTE_OPERATOR_EQUAL = 1;
+  ATTRIBUTE_OPERATOR_LESS_THAN = 2;
+  ATTRIBUTE_OPERATOR_LESS_THAN_OR_EQUAL = 3;
+  ATTRIBUTE_OPERATOR_GREATER_THAN = 4;
+  ATTRIBUTE_OPERATOR_GREATER_THAN_OR_EQUAL = 5;
+}
+
+message ExecutionOrder {
+  ExecutionOrderKey key = 1;
+  OrderDirection direction = 2;
+}
+
+enum ExecutionOrderKey {
+  EXECUTION_ORDER_KEY_UNSPECIFIED = 0;
+  EXECUTION_ORDER_KEY_UPDATED_AT = 1;
+  EXECUTION_ORDER_KEY_STARTED_AT = 2;
+}
+
+enum OrderDirection {
+  ORDER_DIRECTION_UNSPECIFIED = 0;
+  ORDER_DIRECTION_ASCENDING = 1;
+  ORDER_DIRECTION_DESCENDING = 2;
+}
+
+message IndexedExecutionSummary {
+  ExecutionRef execution = 1;
+  string workflow_id = 2;
+  string workflow_version = 3;
+  string workflow_digest = 4;
+  string status = 5;
+  int64 revision = 6;
+  string started_at = 7;
+  string finished_at = 8;
+  string updated_at = 9;
+  ExecutionRef parent = 10;
+  string error_class = 11;
+  string error_code = 12;
+  string redacted_attributes_json = 13;
+  string pinned_workflow_version = 14;
+  string pinned_build_id = 15;
+}
+
+message VisibilityConsistency {
+  uint64 indexed_through = 1;
+  string read_at = 2;
+  uint64 lag_ms = 3;
+}
+
+message QueryExecutionsResponse {
+  repeated IndexedExecutionSummary executions = 1;
+  string next_cursor = 2;
+  VisibilityConsistency consistency = 3;
+}
+
+message CountExecutionsResponse {
+  uint64 count = 1;
+  bool at_least = 2;
+  VisibilityConsistency consistency = 3;
+}
+
+message BatchSelector {
+  string workflow_id = 1;
+  string pinned_workflow_version = 2;
+  repeated string error_codes = 3;
+  repeated string error_classes = 4;
+  string failed_node = 5;
+  TimeRange window = 6;
+  string pinned_build_id = 7;
+  repeated string statuses = 8;
+}
+
+message PreviewBatchRequest {
+  Scope scope = 1;
+  BatchSelector selector = 2;
+  BatchAction action = 3;
+  string cursor = 4;
+  uint32 page_size = 5;
+  optional string command_id = 6;
+}
+
+message BatchAction {
+  string type = 1;
+  string target_version = 2;
+  string reason = 3;
+}
+
+message BatchWarning {
+  string kind = 1;
+  string path = 2;
+  string node = 3;
+}
+
+message BatchItem {
+  ExecutionRef execution = 1;
+  bool eligible = 2;
+  string reason = 3;
+  string action = 4;
+  int64 observed_revision = 5;
+  repeated BatchWarning warnings = 6;
+  string migration_receipt_id = 7;
+  string plan_class = 8;
+  repeated MigrationBlocker blockers = 9;
+  string unblocks_at = 10;
+}
+
+message PreviewBatchResponse {
+  string preview_id = 1;
+  string preview_digest = 2;
+  string expires_at = 3;
+  uint64 total = 4;
+  uint64 eligible = 5;
+  uint64 ineligible = 6;
+  repeated BatchItem items = 7;
+  string next_cursor = 8;
+  VisibilityConsistency consistency = 9;
+  bool visibility_lag_exceeded = 10;
+  map<string, uint64> by_plan_class = 11;
+}
+
+message ApplyBatchRequest {
+  Scope scope = 1;
+  string preview_id = 2;
+  string preview_digest = 3;
+  string command_id = 4;
+}
+
+message GetBatchRequest {
+  Scope scope = 1;
+  string batch_id = 2;
+  string cursor = 3;
+  uint32 page_size = 4;
+  string command_id = 5;
+}
+
+message BatchControlRequest {
+  Scope scope = 1;
+  string batch_id = 2;
+  string command_id = 3;
+  uint64 expected_revision = 4;
+}
+
+message BatchReceipt {
+  Scope scope = 1;
+  string batch_id = 2;
+  string command_id = 3;
+  string principal = 4;
+  BatchSelector selector = 5;
+  string preview_id = 6;
+  string preview_digest = 7;
+  BatchAction action = 8;
+  string state = 9;
+  uint64 total = 10;
+  uint64 eligible = 11;
+  uint64 restarted = 12;
+  uint64 skipped = 13;
+  uint64 conflicts = 14;
+  uint64 ineligible = 15;
+  uint64 failed = 16;
+  uint64 consecutive_failures = 17;
+  uint64 revision = 18;
+  string created_at = 19;
+  string updated_at = 20;
+  string deadline_at = 21;
+}
+
+message BatchCommandReceipt {
+  string command_id = 1;
+  BatchReceipt batch = 2;
+  bool duplicate = 3;
+}
+
+message BatchResultItem {
+  BatchItem preview = 1;
+  string command_id = 2;
+  string outcome = 3;
+  string error_code = 4;
+  string migration_receipt_id = 5;
+  repeated string blocker_codes = 6;
+  string unblocks_at = 7;
+}
+
+message GetBatchResponse {
+  BatchReceipt batch = 1;
+  repeated BatchResultItem items = 2;
+  string next_cursor = 3;
+  BatchCommandReceipt command_receipt = 4;
+}
+
+message GetExecutionRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+}
+
+message ExecutionDetail {
+  ExecutionSummary summary = 1;
+
+  bytes redacted_view_json = 2;
+
+
+  RuntimeProfileBinding runtime_profile = 3;
+  optional bytes output_json = 4;
+  ExecutionDefinitionPin definition = 5;
+}
+
+message ExecutionDefinitionPin {
+  string scope = 1;
+  string definition_id = 2;
+  string version = 3;
+  string digest = 4;
+  string version_tag = 5;
+}
+
+message GetPendingExecutionStatusRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+}
+
+message HoldPendingGateRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string gate_id = 3;
+  string reason = 4;
+  uint64 expected_revision = 5;
+  string idempotency_key = 6;
+}
+
+message ReleasePendingGateRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string gate_id = 3;
+  uint64 expected_revision = 4;
+  string idempotency_key = 5;
+}
+
+message PendingGate {
+  string gate_id = 1;
+  ExecutionRef execution = 2;
+  Scope scope = 3;
+  string state = 4;
+  string reason = 5;
+  uint64 revision = 6;
+  string created_at = 7;
+  string released_at = 8;
+}
+
+message PendingExecutionStatus {
+  ExecutionRef execution = 1;
+  int64 revision = 2;
+  PendingGate gate = 3;
+  string admission = 4;
+  string blocked_reason = 5;
+  string queue = 6;
+}
+
+message PendingGateReceipt {
+  PendingGate gate = 1;
+  bool duplicate = 2;
+}
+
+message TimelineEntry {
+  uint64 sequence = 1;
+  string kind = 2;
+  string node_id = 3;
+  string at = 4;
+  string terminal_status = 5;
+  string error_message = 6;
+  bytes redacted_details_json = 7;
+  string error_id = 8;
+  string activity = 9;
+  string error_code = 10;
+  string error_phase = 11;
+  bool error_retryable = 12;
+  string parent_error_id = 13;
+}
+
+message ListTimelineRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  uint32 page_size = 3;
+  string page_token = 4;
+  repeated string node_ids = 5;
+  repeated string event_kinds = 6;
+}
+
+message ListTimelineResponse {
+  repeated TimelineEntry entries = 1;
+  string next_page_token = 2;
+
+
+
+  uint64 available_from = 3;
+}
+
+message WatchExecutionRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  uint64 after_cursor = 3;
+  repeated string node_ids = 4;
+  repeated string event_kinds = 5;
+}
+
+message ExecutionEvent {
+  uint64 cursor = 1;
+  string observed_at = 2;
+  oneof event {
+    ExecutionDetail snapshot = 3;
+    TimelineEntry timeline = 4;
+    CommandReceipt command = 5;
+    Terminal terminal = 6;
+  }
+}
+
+message StartExecutionRequest {
+  Scope scope = 1;
+
+  string request_id = 2;
+  bytes workflow_json = 3;
+  bytes input_json = 4;
+
+
+
+  RuntimeProfileSelector profile = 5;
+  string registered_workflow_id = 6;
+  string registered_workflow_version = 7;
+  string idempotency_key = 8;
+  string execution_id = 9;
+  string run_id = 10;
+  bytes feature_decision_snapshot_json = 11;
+  string feature_decision_catalog_digest = 12;
+  bool collect_result = 13;
+  bool include_node_outputs = 14;
+  string registered_workflow_version_tag = 15;
+  optional uint64 timeout_ms = 16;
+}
+
+message TakeExecutionResultRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+}
+
+message TakeExecutionResultResponse {
+  string status = 1;
+  bytes result_json = 2;
+  string error_message = 3;
+  string trace_json = 4;
+  bytes error_envelope_json = 5;
+  string trace_id = 6;
+}
+
+message GetExecutionTraceRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+}
+
+message GetExecutionTraceResponse {
+  string trace_json = 1;
+}
+
+message SetCaptureRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  bool outputs_enabled = 3;
+  int64 expected_revision = 4;
+  string command_id = 5;
+}
+
+message SetCaptureResponse {
+  ExecutionRef execution = 1;
+  int64 revision = 2;
+  bool outputs_enabled = 3;
+}
+
+message ExplainReadinessRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string node_id = 3;
+}
+
+message ExplainReadinessResponse {
+  string readiness_json = 1;
+}
+
+message RegisterGraphWorkflowRequest {
+  Scope scope = 1;
+  string request_id = 2;
+  string idempotency_key = 3;
+  string workflow_id = 4;
+  string workflow_version = 5;
+  bytes document_json = 6;
+  string digest = 7;
+  bytes source_ref_json = 8;
+  string event_catalog_digest = 9;
+  bytes migration_map_json = 10;
+}
+
+message UnregisterWorkflowRequest {
+  Scope scope = 1;
+  string workflow_id = 2;
+  string workflow_version = 3;
+}
+
+message UnregisterWorkflowResponse {
+  bool removed = 1;
+}
+
+message PlanMigrationRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string target_version = 3;
+  string transform_digest = 4;
+}
+
+message MigrationVersionDigest {
+  string workflow_id = 1;
+  string version = 2;
+  string digest = 3;
+}
+
+message MigrationPlanStep {
+  string node = 1;
+  string source_node = 2;
+  string status = 3;
+  string classification = 4;
+  string code = 5;
+  string explanation = 6;
+}
+
+message MigrationWaitSummary {
+  string node = 1;
+  string kind = 2;
+  string deadline = 3;
+  bool preserved = 4;
+  string code = 5;
+}
+
+message MigrationActivationSummary {
+  string node = 1;
+  string lease_expires_at = 2;
+}
+
+message MigrationBlocker {
+  string code = 1;
+  string node = 2;
+  string unblocks_at = 3;
+  string explanation = 4;
+}
+
+message MigrationPlan {
+  int64 revision = 1;
+  MigrationVersionDigest source = 2;
+  MigrationVersionDigest target = 3;
+  string transform_digest = 4;
+  string classification = 5;
+  repeated MigrationPlanStep steps = 6;
+  repeated MigrationWaitSummary waits = 7;
+  repeated MigrationWaitSummary timers = 8;
+  repeated MigrationActivationSummary activations = 9;
+  repeated string required_values = 10;
+  repeated MigrationBlocker blockers = 11;
+  string expires_at = 12;
+  string plan_digest = 13;
+  string pin_digest_before = 14;
+  string pin_digest_after = 15;
+}
+
+message ApplyMigrationRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string plan_digest = 3;
+  int64 expected_revision = 4;
+  string command_id = 5;
+  string plan_expires_at = 6;
+  string target_version = 7;
+  string transform_digest = 8;
+}
+
+message GetMigrationReceiptRequest {
+  Scope scope = 1;
+  string migration_id = 2;
+  ExecutionRef execution = 3;
+  string command_id = 4;
+}
+
+message MigrationReceiptResponse {
+  string migration_id = 1;
+  ExecutionRef execution = 2;
+  MigrationVersionDigest source = 3;
+  MigrationVersionDigest target = 4;
+  string plan_digest = 5;
+  string transform_id = 6;
+  uint32 transform_version = 7;
+  bool duplicate = 8;
+  string applied_at = 9;
+  int64 applied_revision = 10;
+  string command_id = 11;
+  Scope scope = 12;
+  optional int64 expected_revision = 13;
+  optional string principal = 14;
+  string pin_digest_before = 15;
+  string pin_digest_after = 16;
+}
+
+message ValidateGraphWorkflowRequest {
+  Scope scope = 1;
+  string request_id = 2;
+  bytes document_json = 3;
+}
+
+message ValidationDiagnostic {
+  string code = 1;
+  string message = 2;
+  string path = 3;
+  string subject = 4;
+  string severity = 5;
+  string source = 6;
+}
+
+message ValidationReportResponse {
+  bool valid = 1;
+  repeated ValidationDiagnostic diagnostics = 2;
+  bool structural_only = 3;
+}
+
+message WorkflowRegistrationResponse {
+  string workflow_id = 1;
+  string workflow_version = 2;
+  string digest = 3;
+  string status = 4;
+  bool duplicate = 5;
+  string outcome = 6;
+}
+
+
+
+
+message RuntimeProfileSelector {
+  string profile_id = 1;
+
+  uint64 version = 2;
+  string namespace = 3;
+}
+
+
+
+message RuntimeProfileBinding {
+  string profile_id = 1;
+  uint64 version = 2;
+  string scope = 3;
+  string fingerprint = 4;
+  string config_fingerprint = 5;
+
+  repeated string secret_targets = 6;
+  string resolved_at = 7;
+}
+
+message StartExecutionResponse {
+  ExecutionRef execution = 1;
+  string status = 2;
+  string submitted_at = 3;
+}
+
+
+
+message StartNodeTestRequest {
+  Scope scope = 1;
+  string request_id = 2;
+  string draft_id = 3;
+  int64 expected_revision = 4;
+  string node_id = 5;
+  bytes event_json = 6;
+  bytes context_json = 7;
+  bytes config_override_json = 8;
+  bytes variables_json = 9;
+  bytes upstream_outputs_json = 10;
+  uint64 timeout_ms = 11;
+  bool use_node_policy = 12;
+}
+
+message StartNodeTestResponse {
+  ExecutionRef execution = 1;
+  string status = 2;
+  string submitted_at = 3;
+}
+
+message Terminal {
+  string status = 1;
+}
+
+message SubmitControlRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string command_id = 3;
+  int64 expected_revision = 4;
+  string reason = 5;
+  ControlAction action = 6;
+}
+
+message ControlAction {
+  oneof action {
+    Pause pause = 1;
+    Resume resume = 2;
+    Cancel cancel = 3;
+    Terminate terminate = 4;
+    RerunFrom rerun_from = 5;
+    ResumeSaga resume_saga = 6;
+    WakeWait wake_wait = 7;
+    CompleteHumanTask complete_human_task = 8;
+    RejectHumanTask reject_human_task = 9;
+    CancelHumanTask cancel_human_task = 10;
+    RestartFromPrefix restart_from_prefix = 12;
+    Reschedule reschedule = 13;
+    Dequeue dequeue = 14;
+    ResumeFromBreakpoint resume_from_breakpoint = 15;
+    RestartAsNew restart_as_new = 16;
+    ResetToPoint reset_to_point = 17;
+  }
+}
+
+message Pause {}
+message Resume {}
+message Cancel {}
+message Terminate {}
+message ResumeSaga {}
+
+message RerunFrom {
+  string node = 1;
+}
+
+message ResumeFromBreakpoint {
+  string execution_id = 1;
+  string node_id = 2;
+  string mode = 3;
+}
+
+
+
+
+
+
+
+message PreviewRestartRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  uint64 up_to_sequence = 3;
+  bytes target_definition_json = 4;
+  string target_version = 5;
+}
+
+message PreviewRestartResponse {
+  bytes preview_json = 1;
+}
+
+message RestartFromPrefix {
+  uint64 up_to_sequence = 1;
+  bytes target_definition_json = 2;
+  string target_version = 3;
+
+
+  string preview_digest = 4;
+  string preview_expires_at = 5;
+}
+
+message RestartDeriveSelector {
+  repeated string state_keys = 1;
+  repeated string invocation_outputs = 2;
+  repeated string promise_views = 3;
+}
+
+message RestartAsNew {
+  RestartDeriveSelector derive = 1;
+  bytes target_definition_json = 2;
+  string target_version = 3;
+}
+
+message ResetToPoint {
+  uint64 up_to_sequence = 1;
+  string preview_digest = 2;
+  string preview_expires_at = 3;
+}
+
+message RestartAsNewRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string command_id = 3;
+  int64 expected_revision = 4;
+  string reason = 5;
+  RestartDeriveSelector derive = 6;
+  bytes target_definition_json = 7;
+  string target_version = 8;
+}
+
+message RestartReceipt {
+  ExecutionRef source_execution = 1;
+  ExecutionRef new_execution = 2;
+  string outcome = 3;
+  string dedupe_key = 4;
+}
+
+message PreviewResetRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  uint64 up_to_sequence = 3;
+}
+
+message PreviewResetResponse {
+  bytes preview_json = 1;
+}
+
+message ResetToPointRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string command_id = 3;
+  int64 expected_revision = 4;
+  string reason = 5;
+  uint64 up_to_sequence = 6;
+  string preview_digest = 7;
+  string preview_expires_at = 8;
+}
+
+
+
+message Reschedule {
+  string item_id = 1;
+  int64 expected_revision = 2;
+  string run_at = 3;
+  string reason = 4;
+  string actor = 5;
+  string idempotency_key = 6;
+}
+
+message Dequeue {
+  string item_id = 1;
+  int64 expected_revision = 2;
+  string reason = 3;
+  string actor = 4;
+  string idempotency_key = 5;
+}
+
+message WakeWait {
+  string node = 1;
+  bytes payload_json = 2;
+}
+
+
+
+
+
+message HumanPrincipal {
+  string subject_digest = 1;
+  string label = 2;
+  string audience = 3;
+}
+
+message CompleteHumanTask {
+  string task_id = 1;
+  bytes input_json = 2;
+  HumanPrincipal principal = 3;
+
+
+  string form_fingerprint = 4;
+}
+
+message RejectHumanTask {
+  string task_id = 1;
+  bytes input_json = 2;
+  string reason = 3;
+  HumanPrincipal principal = 4;
+}
+
+message CancelHumanTask {
+  string task_id = 1;
+  string reason = 2;
+}
+
+enum CommandStatus {
+  COMMAND_STATUS_UNSPECIFIED = 0;
+  COMMAND_STATUS_ACCEPTED = 1;
+  COMMAND_STATUS_APPLIED = 2;
+  COMMAND_STATUS_DUPLICATE = 3;
+  COMMAND_STATUS_REJECTED = 4;
+}
+
+message CommandReceipt {
+  string command_id = 1;
+  CommandStatus status = 2;
+  ExecutionRef execution = 3;
+  int64 applied_revision = 4;
+  string actor = 5;
+  string reason = 6;
+  string received_at = 7;
+  string applied_at = 8;
+  string message = 9;
+}
+
+message GetControlReceiptRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string command_id = 3;
+}
+
+message RepinExecutionRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+  string command_id = 3;
+  int64 expected_revision = 4;
+  string reason = 5;
+}
+
+message PublishEventRequest {
+  Scope scope = 1;
+  string event_id = 2;
+  string event_name = 3;
+  string correlation_key = 4;
+  bytes payload_json = 5;
+  string occurred_at = 6;
+}
+
+message PublishEventResponse {
+  string event_id = 1;
+  uint64 delivered_waits = 2;
+  bool duplicate = 3;
+}
+
+message ExportReplayRequest {
+  Scope scope = 1;
+  ExecutionRef execution = 2;
+}
+
+message ExportReplayResponse {
+  bytes replay_json = 1;
+  bool history_complete = 2;
+  string exported_at = 3;
+}
+
+message PolicyAssetRef {
+  string id = 1;
+  uint64 version = 2;
+  string digest = 3;
+}
+
+message PolicyInput {
+  string reference = 1;
+  bytes values_json = 2;
+}
+
+message EvaluatePolicyBatchRequest {
+  Scope scope = 1;
+  PolicyAssetRef baseline = 2;
+  PolicyAssetRef candidate = 3;
+  repeated PolicyInput inputs = 4;
+  repeated string compare_keys = 5;
+}
+
+message EvaluatePolicyBatchResponse {
+  bytes report_json = 1;
+}
+
+message GetEffectiveConfigRequest {
+  Scope scope = 1;
+}
+
+message EffectiveConfigEntry {
+  string path = 1;
+  string value_json = 2;
+  string origin = 3;
+  string mutability = 4;
+  bool pending_restart = 5;
+  string desired_value_json = 6;
+  HostStatusObservation observation = 7;
+}
+
+message GetEffectiveConfigResponse {
+  string revision = 1;
+  string fingerprint = 2;
+  repeated EffectiveConfigEntry entries = 3;
+  string desired_revision = 4;
+  uint64 reloads_applied = 5;
+  uint64 reloads_rejected = 6;
+  string last_error = 7;
+  repeated string pending_restart_paths = 8;
+  RuntimeConfigRejection last_rejection = 9;
+  string generated_at = 10;
+  HostStatusObservation observation = 11;
+}
+
+message HostStatusObservation {
+  string observed_at = 1;
+  string source = 2;
+  optional uint64 max_age_ms = 3;
+}
+
+message HostDrainOutcomeStatus {
+  string outcome = 1;
+  uint64 deadline_ms = 2;
+  uint64 pending = 3;
+  uint64 aborted = 4;
+  string finished_at = 5;
+  HostStatusObservation observation = 6;
+}
+
+message RuntimeConfigRejection {
+  string code = 1;
+  repeated string keys = 2;
+}
+
+message GetHostStatusRequest {
+  Scope scope = 1;
+}
+
+message GetHostStatusResponse {
+  string lifecycle = 1;
+  string admission = 2;
+  HostConfigStatus config = 3;
+  HostRegistryStatus registry = 4;
+  HostWorkerStatus worker = 5;
+  HostMembershipStatus membership = 6;
+  HostReadinessStatus readiness = 7;
+  repeated HostPackageStatus packages = 8;
+  repeated string process_scoped_keys = 9;
+  bool packages_truncated = 10;
+  HostProfileIdentity profile = 11;
+  HostScheduleStatus schedules = 12;
+  HostClusterStatus cluster = 13;
+  repeated HostPluginPackageStatus plugin_packages = 14;
+  bool plugin_packages_truncated = 15;
+  string generated_at = 16;
+  HostStatusObservation lifecycle_observation = 17;
+  HostStatusObservation admission_observation = 18;
+  HostStatusObservation packages_observation = 19;
+  HostStatusObservation process_scoped_keys_observation = 20;
+  HostStatusObservation profile_observation = 21;
+  HostStatusObservation plugin_packages_observation = 22;
+  HostDrainOutcomeStatus last_drain = 23;
+  string audit_mode = 24;
+  HostRetainedPayloadStatus retained_payloads = 25;
+  string panic_strategy = 26;
+}
+
+message HostRetainedPayloadStatus {
+  uint64 current_bytes = 1;
+  optional uint64 limit_bytes = 2;
+}
+
+message HostClusterStatus {
+  bool membership_available = 1;
+  uint32 active_hosts = 2;
+  uint32 starting_hosts = 3;
+  uint32 draining_hosts = 4;
+  uint32 terminated_hosts = 5;
+  uint32 stale_hosts = 6;
+  string self_owner_fingerprint = 7;
+  string self_membership_state = 8;
+  uint64 self_epoch = 9;
+  bool self_epoch_available = 10;
+  bool hosts_truncated = 11;
+  uint32 stale_claims_recent = 12;
+  bool stale_claims_recent_available = 13;
+  HostStatusObservation observation = 14;
+}
+
+message HostScheduleStatus {
+  bool durable = 1;
+  uint32 active = 2;
+  uint32 paused = 3;
+  string next_occurrence_at = 4;
+  bool truncated = 5;
+  HostStatusObservation observation = 6;
+}
+
+message HostConfigStatus {
+  string revision = 1;
+  string fingerprint = 2;
+  string loaded_at = 3;
+  string desired_revision = 4;
+  repeated string pending_restart_paths = 5;
+  uint64 reloads_applied = 6;
+  uint64 reloads_rejected = 7;
+  string last_error_code = 8;
+  string last_error_field = 9;
+  uint64 apply_failed_reloads = 10;
+  uint64 configuration_revision = 11;
+  RuntimeConfigRejection last_rejection = 12;
+  HostStatusObservation observation = 13;
+  repeated string dynamic_paths = 14;
+  repeated string after_drain_paths = 15;
+  repeated string restart_paths = 16;
+}
+
+message HostWorkflowTag {
+  string registry_key = 1;
+  string tag = 2;
+  string version = 3;
+}
+
+message HostRegistryStatus {
+  string catalog_fingerprint = 1;
+  repeated HostWorkflowTag workflow_tags = 2;
+  bool workflow_tags_truncated = 3;
+  repeated HostWorkflowUsage workflow_usage = 4;
+  repeated HostPackageUsage package_usage = 5;
+  bool usage_approximate = 6;
+  bool usage_truncated = 7;
+  HostStatusObservation observation = 8;
+  HostStatusObservation workflow_tags_observation = 9;
+  HostStatusObservation usage_observation = 10;
+}
+
+message HostWorkflowUsage {
+  string workflow_id = 1;
+  string version = 2;
+  uint64 active_executions = 3;
+}
+
+message HostPackageUsage {
+  string package_id = 1;
+  string version = 2;
+  uint64 active_executions = 3;
+}
+
+message HostWorkerStatus {
+  string lifecycle = 1;
+  uint64 in_flight = 2;
+  uint64 concurrency_effective = 3;
+  bool concurrency_available = 4;
+  uint64 active_workers = 5;
+  uint64 draining_workers = 6;
+  uint64 stale_workers = 7;
+  uint64 credit_stalled_streams = 8;
+  HostStatusObservation observation = 9;
+  HostStatusObservation placement_observation = 10;
+  HostStatusObservation credit_stalls_observation = 11;
+}
+
+message HostMembershipStatus {
+  bool configured = 1;
+  string state = 2;
+  uint64 epoch = 3;
+  bool epoch_available = 4;
+  HostStatusObservation observation = 5;
+}
+
+message HostReadinessStatus {
+  bool ready = 1;
+  repeated string reasons = 2;
+  map<string, uint64> listener_connections = 3;
+  HostStatusObservation observation = 4;
+}
+
+message HostPackageStatus {
+  string package_id = 1;
+  string version = 2;
+  string state = 3;
+}
+
+message HostPluginPackageIdentity {
+  string package_id = 1;
+  string version = 2;
+  string target_triple = 3;
+  string artifact_sha256 = 4;
+}
+
+message HostPluginPackageStatus {
+  HostPluginPackageIdentity desired_identity = 1;
+  HostPluginPackageIdentity applied_identity = 2;
+  string state = 3;
+  bool installed = 4;
+  bool verified = 5;
+  bool active = 6;
+  bool failed = 7;
+  uint64 pin_count = 8;
+  bool pins_available = 9;
+}

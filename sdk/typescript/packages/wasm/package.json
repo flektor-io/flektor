@@ -1,0 +1,27 @@
+{
+  "name": "@flektor-io/wasm",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "bunx --no-install --bun tsdown && bun ../../scripts/package-wasm.ts wasm",
+    "test": "bun test --preload ../../scripts/test-engine-preload.ts",
+    "typecheck": "bunx --no-install --bun tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@flektor-io/code": "workspace:*",
+    "@flektor-io/core": "workspace:*",
+    "@flektor-io/types": "workspace:*"
+  }
+}

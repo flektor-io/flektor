@@ -1,0 +1,29 @@
+{
+  "version": "connector-v1",
+  "name": "catalog-lookup",
+  "scenarios": [
+    {
+      "name": "cache-hit",
+      "input": {"itemId": "42"},
+      "cache": {"values": {"catalog:item:42": {"id": "42"}}},
+      "expect": {"output": {"source": "cache"}, "httpCalls": 0}
+    },
+    {
+      "name": "http-retry",
+      "input": {"itemId": "42"},
+      "http": {
+        "responses": [
+          {"statusCode": 503, "body": {"error": "busy"}},
+          {"statusCode": 200, "body": {"id": "42"}}
+        ]
+      },
+      "expect": {"output": {"source": "http"}, "httpCalls": 2}
+    },
+    {
+      "name": "circuit-open",
+      "input": {"itemId": "42"},
+      "breaker": {"failuresBeforeOpen": 5},
+      "expect": {"error": {"code": "CIRCUIT_OPEN"}, "httpCalls": 0}
+    }
+  ]
+}

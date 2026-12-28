@@ -1,0 +1,14 @@
+{
+  "capabilityResponse": {
+    "hit": true,
+    "value": {
+      "orderId": 7
+    }
+  },
+  "operatorOutput": {
+    "hit": true,
+    "value": {
+      "orderId": 7
+    }
+  }
+}

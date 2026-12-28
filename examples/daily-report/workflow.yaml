@@ -1,0 +1,19 @@
+apiVersion: "1.0.0"
+workflow:
+  id: "daily-sales-report"
+  entry: ["summarize"]
+
+nodes:
+  - id: "summarize"
+    operation: "APP.SALES:SUMMARIZE"
+    input: {}
+
+  - id: "send"
+    operation: "APP.REPORT:SEND"
+    input:
+      orders: "@node.summarize.output.orders"
+      revenue: "@node.summarize.output.revenue"
+
+edges:
+  - from: "summarize"
+    to: "send"

@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": "1.0.0",
+  "languages": [
+    "rust",
+    "typescript"
+  ],
+  "core": {
+    "operations": [
+      "create",
+      "connect",
+      "register",
+      "run",
+      "runWithOptions",
+      "start",
+      "startWithOptions",
+      "close"
+    ],
+    "sessionOwnership": {
+      "managedLocal": "The session owns the Host and resources it creates; close is idempotent.",
+      "remote": "The session owns only its client connection; close never stops the remote Host or cancels its workflows."
+    },
+    "run": {
+      "behavior": "Start once and await one terminal result without registering again or retrying.",
+      "result": [
+        "execution",
+        "status",
+        "output",
+        "error",
+        "trace"
+      ],
+      "workflowFailure": "A terminal workflow failure is returned as an ExecutionResult outcome.",
+      "transportFailure": "A transport or registration failure is returned as a call error.",
+      "waitCancellation": "Cancelling the wait does not cancel or terminate the workflow."
+    },
+    "registrationReference": {
+      "source": "WorkflowRegistration",
+      "fields": [
+        "digest",
+        "workflowId",
+        "workflowVersion",
+        "status",
+        "scope"
+      ],
+      "serialization": "SDK object only; no registration RPC field is added."
+    },
+    "startOptions": {
+      "typeName": "StartOptions",
+      "fields": [
+        "scope",
+        "profile",
+        "featureDecisionSnapshot",
+        "idempotencyKey",
+        "requestId",
+        "executionId",
+        "runId",
+        "includeNodeOutputs"
+      ],
+      "waitDeadline": {
+        "rust": "future cancellation or timeout",
+        "typescript": "AbortSignal"
+      },
+      "identifierRetry": "Generated requestId and idempotencyKey values are created once per call and retained by the handle/result."
+    }
+  },
+  "families": [
+    {
+      "id": "workflows",
+      "hostCapabilities": [
+        "graph-workflow-lifecycle"
+      ],
+      "operations": [
+        "validate",
+        "register",
+        "catalog",
+        "schedules.create",
+        "schedules.get",
+        "schedules.list",
+        "schedules.update",
+        "schedules.pause",
+        "schedules.resume",
+        "schedules.delete",
+        "schedules.trigger",
+        "schedules.backfill"
+      ]
+    },
+    {
+      "id": "executions",
+      "hostCapabilities": [
+        "execution-control",
+        "control-observation",
+        "execution-visibility",
+        "control-streaming",
+        "advanced-control",
+        "replay-restart-reset",
+        "messages",
+        "execution-migration"
+      ],
+      "operations": [
+        "list",
+        "search",
+        "count",
+        "get",
+        "pendingStatus",
+        "holdPendingGate",
+        "releasePendingGate",
+        "timeline",
+        "trace",
+        "control",
+        "controlReceipt",
+        "exportReplay",
+        "previewRestart",
+        "restartAsNew",
+        "previewReset",
+        "resetToPoint",
+        "handle.snapshot",
+        "handle.status",
+        "handle.result",
+        "handle.events",
+        "handle.pause",
+        "handle.resume",
+        "handle.cancel",
+        "handle.terminate",
+        "signal",
+        "query",
+        "update",
+        "updateResult",
+        "handle.signal",
+        "handle.query",
+        "handle.update",
+        "migrations.plan",
+        "migrations.apply",
+        "migrations.receipt",
+        "migrations.receiptByMigrationId"
+      ]
+    },
+    {
+      "id": "events",
+      "hostCapabilities": [
+        "events-and-policy"
+      ],
+      "operations": [
+        "publish"
+      ]
+    },
+    {
+      "id": "activations",
+      "hostCapabilities": [
+        "durable-code-workers"
+      ],
+      "operations": [
+        "receive",
+        "ack",
+        "cancel",
+        "reconnect",
+        "lease",
+        "fence",
+        "blobRef"
+      ]
+    },
+    {
+      "id": "plugins",
+      "hostCapabilities": [
+        "plugin-clients",
+        "plugin-protocol"
+      ],
+      "operations": [
+        "registerOperator",
+        "invoke",
+        "invokeLongRunning",
+        "resolveSecret",
+        "readArtifact"
+      ]
+    },
+    {
+      "id": "diagnostics",
+      "hostCapabilities": [
+        "engine-negotiation",
+        "graph-workflow-lifecycle",
+        "events-and-policy",
+        "host-status"
+      ],
+      "operations": [
+        "health",
+        "info",
+        "effectiveConfig",
+        "capabilities",
+        "negotiate",
+        "startNodeTest",
+        "startNodeTestHandle",
+        "evaluatePolicyBatch",
+        "hostStatus"
+      ]
+    }
+  ],
+  "familyAccessors": {
+    "rust": {
+      "accessor": "app.{family}()",
+      "operation": "{snake_case_method}()"
+    },
+    "typescript": {
+      "accessor": "app.{family}",
+      "operation": "{camelCaseMethod}()"
+    }
+  },
+  "nestedFamilyAccessors": {
+    "workflows.schedules": {
+      "rust": "app.workflows().schedules()",
+      "typescript": "app.workflows.schedules"
+    },
+    "events.promises": {
+      "rust": "app.events().promises()",
+      "typescript": "app.events.promises"
+    },
+    "executions.migrations": {
+      "rust": "app.executions().migrations()",
+      "typescript": "app.executions.migrations"
+    }
+  },
+  "entrypointRoutes": {
+    "rust": "Flektor::{operation}()",
+    "typescript": "Flektor.{operation}()"
+  },
+  "optionalSurfaces": {
+    "admin": {
+      "status": "available",
+      "introducedBy": "host-admin",
+      "operations": [
+        "status",
+        "pauseAdmission",
+        "resumeAdmission",
+        "drain",
+        "receipt"
+      ],
+      "availability": "opt-in for managed Hosts; requires a separate administrative endpoint and bearer and is excluded from the default quickstart"
+    }
+  },
+  "requiredScenarioIds": [
+    "session.local-register-run",
+    "session.remote-register-run",
+    "session.remote-close-keeps-host-running",
+    "session.failed-workflow-is-outcome",
+    "session.cancel-wait-keeps-workflow",
+    "session.retry-preserves-identifiers",
+    "session.reference-options-conflict",
+    "session.close-is-idempotent",
+    "session.code-registration-rolls-back"
+  ]
+}

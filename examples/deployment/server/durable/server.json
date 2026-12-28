@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "listener": {"grpcBind": "0.0.0.0:50051", "httpBind": "0.0.0.0:3000"},
+  "durability": {
+    "backend": "postgres",
+    "connection": {"type": "secret_ref", "ref": "env:FLEKTOR_DATABASE_URL"}
+  },
+  "identity": {
+    "issuer": "https://issuer",
+    "jwksUrl": "https://issuer:8443/jwks.json",
+    "caFile": "/run/secrets/authority"
+  },
+  "callers": [
+    {"subject": "orders", "grants": [{"organization": "acme", "role": "workflow_user"}]}
+  ],
+  "workflowApi": true
+}

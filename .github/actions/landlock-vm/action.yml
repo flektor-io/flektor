@@ -1,0 +1,41 @@
+name: Run the Linux sandbox tests in a virtual machine
+description: Run the sandbox enforcement tests on a kernel with the required Landlock ABI when the kernel of the runner is older.
+
+inputs:
+  required-landlock-abi:
+    description: Lowest Landlock ABI that the guest kernel must report.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install the virtual machine tools
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+        sudo chmod 0666 /dev/kvm
+    - name: Cache the guest image
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/flektor-landlock-vm
+        key: landlock-vm-${{ hashFiles('.github/actions/landlock-vm/image.env') }}
+    - name: Run the enforcement tests in the guest
+      shell: bash
+      env:
+        REQUIRED_LANDLOCK_ABI: ${{ inputs.required-landlock-abi }}
+      run: |
+        set -euo pipefail
+        test_binary() {
+          cargo test -p flektor-plugin-sdk --locked --no-run --message-format=json "$@" |
+            jq -r 'select(.reason == "compiler-artifact" and .profile.test and .executable) | .executable'
+        }
+        probe="$(test_binary --features security-test-support --test sandbox_linux_kernel_capabilities)"
+        enforcement="$(test_binary --features sandbox-linux --lib)"
+        "$GITHUB_ACTION_PATH/run.sh" "$probe" "$enforcement" | tee "$RUNNER_TEMP/landlock-vm.txt"
+        {
+          echo "### Sandbox enforcement in the virtual machine"
+          echo '```'
+          cat "$RUNNER_TEMP/landlock-vm.txt"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"

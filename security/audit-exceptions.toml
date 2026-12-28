@@ -1,0 +1,22 @@
+
+[[exceptions]]
+id = "RUSTSEC-2026-0194"
+package = "quick-xml"
+reason = "The DataFrame provider accepts inline and artifact bytes and does not expose object-store clients or parse cloud XML responses. Polars 0.55.2 includes this optional cloud dependency, and no compatible released Polars update removes it. This mirrors the scoped cargo-deny exceptions; remove when a compatible Polars release uses quick-xml 0.41 or later."
+expires = "2027-02-12"
+owner = "Flektor maintainers"
+
+[[exceptions]]
+id = "RUSTSEC-2026-0195"
+package = "quick-xml"
+reason = "The DataFrame provider accepts inline and artifact bytes and does not expose object-store clients or parse cloud XML responses. Polars 0.55.2 includes this optional cloud dependency, and no compatible released Polars update removes it. This mirrors the scoped cargo-deny exceptions; remove when a compatible Polars release uses quick-xml 0.41 or later."
+expires = "2027-02-12"
+owner = "Flektor maintainers"
+
+[[exceptions]]
+id = "RUSTSEC-2026-0459"
+package = "libsqlite3-sys"
+reason = "libsqlite3-sys 0.38 is recorded in Cargo.lock only through sqlx-sqlite, which sqlx lists as an optional dependency; cargo tree with all features shows no compiled consumer, so no shipped artifact bundles C SQLite. No compatible upgrade exists: cargo update locks no newer version. Remove when sqlx-sqlite accepts libsqlite3-sys 0.39 or leaves the lockfile."
+expires = "2027-02-12"
+owner = "Flektor maintainers"
+

@@ -1,0 +1,29 @@
+{
+  "operatorInput": {
+    "resource": "orders",
+    "destination": "orders.created",
+    "payload": {
+      "kind": "inline",
+      "value": {
+        "orderId": 7
+      }
+    }
+  },
+  "capabilityRequest": {
+    "resource": "orders",
+    "destination": "orders.created",
+    "key": null,
+    "partitioner": "key_hash",
+    "partition": null,
+    "headers": {},
+    "payload": {
+      "kind": "inline",
+      "value": {
+        "orderId": 7
+      }
+    }
+  },
+  "generatedFields": [
+    "effect_key"
+  ]
+}

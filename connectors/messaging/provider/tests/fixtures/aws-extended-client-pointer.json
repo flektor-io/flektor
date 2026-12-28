@@ -1,0 +1,7 @@
+[
+  "software.amazon.payloadoffloading.PayloadS3Pointer",
+  {
+    "s3BucketName": "extended-client-bucket",
+    "s3Key": "xxxx-xxxxx-xxxxx-xxxxxx"
+  }
+]

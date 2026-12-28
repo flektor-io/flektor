@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/feature-decision-snapshot.schema.json",
+  "title": "Feature decision snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "contextFingerprint", "resolvedAt", "decisions", "fingerprint"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "contextFingerprint": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "resolvedAt": {
+      "type": "string",
+      "format": "date-time",
+      "minLength": 20,
+      "maxLength": 30,
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{0,8}[1-9])?Z$"
+    },
+    "decisions": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "type", "value"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$", "maxLength": 128 },
+          "type": { "enum": ["boolean", "string", "integer", "number", "object"] },
+          "value": {},
+          "variant": { "type": "string", "maxLength": 128 },
+          "reason": { "type": "string", "maxLength": 256 },
+          "provider": { "type": "string", "maxLength": 64 },
+          "sourceRevision": { "type": "string", "maxLength": 128 }
+        },
+        "allOf": [
+          { "if": { "properties": { "type": { "const": "boolean" } } }, "then": { "properties": { "value": { "type": "boolean" } } } },
+          { "if": { "properties": { "type": { "const": "string" } } }, "then": { "properties": { "value": { "type": "string" } } } },
+          { "if": { "properties": { "type": { "const": "integer" } } }, "then": { "properties": { "value": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 } } } },
+          { "if": { "properties": { "type": { "const": "number" } } }, "then": { "properties": { "value": { "type": "number" } } } },
+          { "if": { "properties": { "type": { "const": "object" } } }, "then": { "properties": { "value": { "type": "object" } } } }
+        ]
+      }
+    },
+    "fingerprint": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}

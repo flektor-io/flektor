@@ -1,0 +1,66 @@
+[package]
+name = "flektor-plugin-sdk"
+description = "Transport-neutral contracts for Flektor plugin authors and hosts"
+documentation = "https://docs.rs/flektor-plugin-sdk"
+keywords = ["plugin", "connector", "sdk", "contracts"]
+categories = ["api-bindings", "development-tools"]
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+[features]
+default = []
+json-schema = ["dep:regex-lite"]
+json-schema-derive = ["json-schema", "dep:schemars"]
+plugin-manager = []
+plugin-host = []
+protocol = []
+sandbox-linux = ["dep:libc", "dep:tokio", "dep:uuid"]
+security-test-support = ["sandbox-linux"]
+
+[lib]
+doctest = false
+
+[dependencies]
+async-trait.workspace = true
+futures.workspace = true
+hex.workspace = true
+hmac.workspace = true
+regex-lite = { workspace = true, optional = true }
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_path_to_error.workspace = true
+schemars = { workspace = true, optional = true }
+sha2.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["process"], optional = true }
+uuid = { workspace = true, optional = true }
+
+[[test]]
+name = "sandbox_linux_kernel_capabilities"
+path = "tests/sandbox_linux_kernel_capabilities.rs"
+required-features = ["security-test-support"]
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
+
+[lints.rust]
+unsafe_code = "allow"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("metrics", "math", "postgres", "mysql"))', 'cfg(docsrs)', 'cfg(flektor_embedded)', 'cfg(flektor_host_composition)', 'cfg(fuzzing)', 'cfg(loom)'] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+disallowed_methods = "allow"
+unwrap_used = "warn"
+expect_used = "warn"
+large_futures = "warn"

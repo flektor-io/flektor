@@ -1,0 +1,41 @@
+{
+  "operatorInput": {
+    "image": "alpine@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "args": [],
+    "command": [
+      "true"
+    ],
+    "environment": {},
+    "secretEnvironment": {},
+    "pullPolicy": "never",
+    "daemonSocket": "/var/run/docker.sock",
+    "memoryBytes": 134217728,
+    "cpuNanoCpus": 500000000,
+    "pidsLimit": 32,
+    "writableBytes": 16777216,
+    "mounts": [],
+    "networkMode": "none",
+    "timeoutMs": 1000,
+    "maxOutputBytes": 32
+  },
+  "capabilityRequest": {
+    "image": "alpine@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "args": [],
+    "command": [
+      "true"
+    ],
+    "environment": {},
+    "secretEnvironment": {},
+    "pullPolicy": "never",
+    "daemonSocket": "/var/run/docker.sock",
+    "memoryBytes": 134217728,
+    "cpuNanoCpus": 500000000,
+    "pidsLimit": 32,
+    "writableBytes": 16777216,
+    "mounts": [],
+    "networkMode": "none",
+    "timeoutMs": 1000,
+    "maxOutputBytes": 32
+  },
+  "generatedFields": []
+}

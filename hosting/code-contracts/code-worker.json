@@ -1,0 +1,116 @@
+{
+  "version": "3.0.0",
+  "protocol": "durable-code-worker-v3",
+  "capability": "durable-code-worker-v3",
+  "limits": {
+    "maxCommands": 256,
+    "maxBoundaries": 64,
+    "maxHistory": 100000,
+    "maxInlineBytes": 4194304,
+    "maxBatchBytes": 8388608,
+    "maxIdentifierBytes": 256,
+    "maxVersionChangeIdBytes": 128
+  },
+  "types": [
+    {
+      "name": "CodeInvocationIdentity",
+      "fields": [
+        "scope",
+        "execution",
+        "nodeId",
+        "attempt",
+        "invocationId",
+        "idempotencyKey"
+      ]
+    },
+    {
+      "name": "CodeInvocationRequest",
+      "fields": [
+        "identity",
+        "activationId",
+        "workflowId",
+        "workflowVersion",
+        "documentDigest",
+        "manifestDigest",
+        "entrypoint",
+        "language",
+        "input",
+        "replayCommands",
+        "notifications",
+        "boundaryHistory",
+        "versionHistory",
+        "observedCursor",
+        "deadlineAt",
+        "traceContext",
+        "cancellationRequested"
+      ]
+    },
+    {
+      "name": "CodeNotification",
+      "fields": [
+        "completionId",
+        "result"
+      ]
+    },
+    {
+      "name": "CodeCommandBatch",
+      "fields": [
+        "baseCommandIndex",
+        "commands",
+        "boundaries",
+        "versionDecisions",
+        "progress",
+        "observedCursor",
+        "resultDigest"
+      ]
+    },
+    {
+      "name": "CodeVersionDecision",
+      "fields": [
+        "changeId",
+        "version",
+        "commandIndex"
+      ]
+    },
+    {
+      "name": "CodeBoundaryInvocation",
+      "fields": [
+        "boundaryId",
+        "invocationId",
+        "handler",
+        "input"
+      ]
+    },
+    {
+      "name": "CodeBoundaryOutcome",
+      "fields": [
+        "boundaryId",
+        "invocationId",
+        "result",
+        "error",
+        "resultDigest"
+      ]
+    },
+    {
+      "name": "CodeProgress",
+      "fields": [
+        "state",
+        "nextCommandIndex",
+        "waitKey",
+        "output",
+        "error"
+      ]
+    },
+    {
+      "name": "CodeWorkerError",
+      "fields": [
+        "code",
+        "category",
+        "message",
+        "retryable",
+        "terminal",
+        "details"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+# A local PostgreSQL for the examples. Flektor always verifies the certificate of the database,
+# so the container creates its own authority and leaves it in ./certs/ca.crt.
+services:
+  postgres:
+    image: "postgres:16-alpine"
+    environment:
+      POSTGRES_PASSWORD: "flektor"
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["./certs:/certs"]
+    entrypoint: ["/bin/sh", "-euc"]
+    command:
+      - |
+        apk add --no-cache openssl
+        mkdir -p /tls && cd /tls
+
+        openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
+          -subj "/CN=Flektor examples" -keyout ca.key -out ca.crt
+        openssl req -newkey rsa:2048 -nodes \
+          -subj "/CN=localhost" -keyout server.key -out server.csr
+        printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' > server.ext
+        openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+          -days 365 -extfile server.ext -out server.crt
+
+        cp ca.crt /certs/ca.crt
+        chown postgres server.key server.crt && chmod 600 server.key
+
+        exec docker-entrypoint.sh postgres \
+          -c ssl=on -c ssl_cert_file=/tls/server.crt -c ssl_key_file=/tls/server.key

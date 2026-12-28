@@ -1,0 +1,34 @@
+{
+  "method": "/flektor.control.v1.ControlService/StartExecution",
+  "request": {
+    "collectResult": true,
+    "executionId": "compat-execution",
+    "inputJson": "e30=",
+    "registeredWorkflowId": "compat-baseline",
+    "registeredWorkflowVersion": "1.0.0",
+    "requestId": "compat-start",
+    "runId": "run-0",
+    "scope": {
+      "environment": "default",
+      "organization": "local",
+      "project": "default"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "execution": {
+        "executionId": "compat-execution",
+        "runId": "run-0"
+      },
+      "executionId": "compat-execution",
+      "runId": "run-0",
+      "status": "submitted",
+      "submittedAt": "2026-12-08T22:53:42.212538+00:00"
+    }
+  },
+  "normalize": [
+    "/request/requestId",
+    "/response/body/submittedAt"
+  ]
+}

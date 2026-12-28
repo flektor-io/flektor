@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/node-manifest.schema.json",
+  "title": "Flektor Node Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["role", "execution", "protocolVersion"],
+  "properties": {
+    "role": { "enum": ["control", "worker"] },
+    "execution": { "enum": ["local", "remote"] },
+    "ownership": { "enum": ["local", "remote"] },
+    "protocolVersion": { "type": "string", "minLength": 1 },
+    "nodeId": { "type": "string", "minLength": 1 },
+    "capabilities": { "type": "array", "items": { "type": "string" } },
+    "transport": { "type": "string", "minLength": 1 },
+    "authentication": { "enum": ["disabled", "optional", "required"] }
+  }
+}

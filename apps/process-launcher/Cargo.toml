@@ -1,0 +1,23 @@
+[package]
+name = "flektor-app-process-launcher"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Private thin launcher for the Flektor managed process Host"
+publish = false
+
+[[bin]]
+name = "flektor-process-host"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+libloading.workspace = true
+
+[dev-dependencies]
+flektor-app-loopback = { version = "0.1.0", path = "../loopback", default-features = false, features = ["universal"] }
+serde_json.workspace = true

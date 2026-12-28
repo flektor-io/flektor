@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "rejected": {
+    "commandId": "config-reject-1",
+    "expectedRevision": 0,
+    "reason": "reject invalid configuration",
+    "snapshot": {
+      "schemaVersion": 1,
+      "revision": "config-invalid",
+      "values": {
+        "limits": {
+          "documentBytes": 9999999999
+        }
+      }
+    },
+    "expected": {
+      "state": "REJECTED",
+      "code": "OUT_OF_RANGE",
+      "keys": ["limits.documentBytes"]
+    }
+  },
+  "sensitive": {
+    "commandId": "config-sensitive-1",
+    "expectedRevision": 0,
+    "reason": "reject credential configuration",
+    "snapshot": {
+      "schemaVersion": 1,
+      "revision": "config-sensitive",
+      "values": {
+        "credentials": {
+          "token": "must-not-appear-in-receipts"
+        }
+      }
+    },
+    "expected": {
+      "state": "REJECTED",
+      "code": "SCHEMA",
+      "keys": []
+    }
+  },
+  "pendingRestart": {
+    "commandId": "config-pending-1",
+    "expectedRevision": 0,
+    "reason": "change worker identity",
+    "snapshot": {
+      "schemaVersion": 1,
+      "revision": "config-pending",
+      "values": {
+        "worker": {
+          "ownerId": "next-worker"
+        }
+      }
+    },
+    "expected": {
+      "state": "PENDING_RESTART",
+      "paths": ["worker.ownerId"]
+    }
+  },
+  "apply": {
+    "commandId": "config-apply-1",
+    "expectedRevision": 0,
+    "reason": "runtime tuning",
+    "snapshot": {
+      "schemaVersion": 1,
+      "revision": "config-2",
+      "values": {
+        "worker": {
+          "ownerId": "flektor-runtime"
+        },
+        "telemetry": {
+          "spans": {
+            "enabled": true
+          }
+        }
+      }
+    }
+  },
+  "rollback": {
+    "commandId": "config-rollback-1",
+    "expectedRevision": 1,
+    "reason": "restore prior config",
+    "revision": "static"
+  },
+  "expected": {
+    "applyState": "APPLIED",
+    "applyRevision": 1,
+    "rollbackState": "ROLLED_BACK",
+    "rollbackRevision": 2,
+    "rejectionState": "REJECTED",
+    "rejectionCode": "OUT_OF_RANGE",
+    "rejectionKeys": ["limits.documentBytes"],
+    "pendingRestartState": "PENDING_RESTART",
+    "pendingRestartPaths": ["worker.ownerId"]
+  }
+}

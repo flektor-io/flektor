@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 1,
+  "contractVersion": "1.0.0",
+  "docker": "optional",
+  "credentials": [
+    "engine",
+    "bridge",
+    "plugin",
+    "provider",
+    "secrets"
+  ],
+  "firstReleaseIntegrations": {
+    "supported": [
+      "postgresql",
+      "oidc",
+      "telemetry-otlp",
+      "telemetry-stdout",
+      "secret-env",
+      "secret-file"
+    ],
+    "notAnnounced": [
+      "redis",
+      "kafka",
+      "objects-s3",
+      "vault",
+      "audit"
+    ]
+  },
+  "hostProfiles": [
+    {
+      "id": "stateless",
+      "version": 1,
+      "availability": "available",
+      "requiredProviders": []
+    },
+    {
+      "id": "durable-production",
+      "version": 1,
+      "availability": "available",
+      "requiredProviders": [
+        "PostgreSQL 16 or later"
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "id": "conformance",
+      "developmentOnly": true,
+      "os": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "architectures": [
+        "x86_64",
+        "aarch64"
+      ],
+      "docker": "required-for-compose",
+      "sidecarEnforcement": "host-policy",
+      "durableAuthority": "host-owned",
+      "hostProfiles": [
+        "stateless"
+      ],
+      "highAvailability": "unsupported",
+      "kernel": [],
+      "notes": "Normative local matrix with first-party Rust providers and ephemeral dependencies. Not a production deployment profile."
+    },
+    {
+      "id": "remote-production-engine",
+      "developmentOnly": false,
+      "os": [
+        "linux"
+      ],
+      "architectures": [
+        "x86_64",
+        "aarch64"
+      ],
+      "docker": "optional",
+      "sidecarEnforcement": "linux-cgroup-v2-landlock",
+      "durableAuthority": "host-injected",
+      "hostProfiles": [
+        "durable-production"
+      ],
+      "highAvailability": "host-owned",
+      "kernel": [
+        "cgroups-v2",
+        "landlock-abi-10"
+      ],
+      "notes": "Recommended for Rust and TypeScript applications. Non-loopback listeners require an authenticator."
+    },
+    {
+      "id": "local-single-node-development",
+      "developmentOnly": true,
+      "os": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "architectures": [
+        "x86_64",
+        "aarch64"
+      ],
+      "docker": "optional",
+      "sidecarEnforcement": "unverified-development",
+      "durableAuthority": "in-memory-only",
+      "hostProfiles": [
+        "stateless"
+      ],
+      "highAvailability": "unsupported",
+      "kernel": [],
+      "notes": "Stateless local development only. Durable execution requires a configured PostgreSQL service and explicit schema migrations; this profile is not high-availability or production isolation."
+    },
+    {
+      "id": "native-sidecar-production",
+      "developmentOnly": false,
+      "os": [
+        "linux"
+      ],
+      "architectures": [
+        "x86_64",
+        "aarch64"
+      ],
+      "docker": "optional",
+      "sidecarEnforcement": "linux-cgroup-v2-landlock",
+      "durableAuthority": "host-injected",
+      "hostProfiles": [
+        "durable-production"
+      ],
+      "highAvailability": "host-owned",
+      "kernel": [
+        "cgroups-v2",
+        "landlock-abi-10"
+      ],
+      "notes": "Isolated native posture. Fails closed without delegated cgroups v2 and Landlock ABI 10; macOS and Windows do not claim equivalent native isolation."
+    },
+    {
+      "id": "native-sidecar-trusted",
+      "developmentOnly": false,
+      "os": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "architectures": [
+        "x86_64",
+        "aarch64"
+      ],
+      "docker": "optional",
+      "sidecarEnforcement": "trusted-native-signed-consented-no-sandbox",
+      "durableAuthority": "host-injected",
+      "hostProfiles": [
+        "durable-production"
+      ],
+      "highAvailability": "host-owned",
+      "kernel": [],
+      "notes": "Requires a signed, target-matched package, verified digests, and explicit permission consent. Native code runs with Host-user privileges without an OS sandbox claim."
+    },
+    {
+      "id": "docker-oci-packaging",
+      "developmentOnly": false,
+      "os": [
+        "linux"
+      ],
+      "architectures": [
+        "x86_64",
+        "aarch64"
+      ],
+      "docker": "optional",
+      "sidecarEnforcement": "host-policy",
+      "durableAuthority": "host-injected",
+      "hostProfiles": [
+        "durable-production"
+      ],
+      "highAvailability": "host-owned",
+      "kernel": [],
+      "notes": "Docker is packaging, not the security contract. Docker socket access is high-risk and must be declared."
+    },
+    {
+      "id": "external-provider-host",
+      "developmentOnly": false,
+      "os": [
+        "linux",
+        "macos",
+        "windows"
+      ],
+      "architectures": [
+        "x86_64",
+        "aarch64"
+      ],
+      "docker": "optional",
+      "sidecarEnforcement": "bridge-conformance",
+      "durableAuthority": "not-applicable",
+      "hostProfiles": [],
+      "highAvailability": "not-applicable",
+      "kernel": [],
+      "notes": "Trusted provider host through the capability bridge. It is not a second durable engine."
+    }
+  ]
+}

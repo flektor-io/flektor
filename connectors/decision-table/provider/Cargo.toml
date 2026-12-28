@@ -1,0 +1,23 @@
+[package]
+name = "flektor-connector-decision-table-provider"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Sidecar wrapper for the Flektor decision table connector"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+flektor-decision-table.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flektor-host = { workspace = true, features = ["plugin-host"] }
+
+[[bin]]
+name = "flektor-decision-table-sidecar"
+path = "src/bin/sidecar.rs"

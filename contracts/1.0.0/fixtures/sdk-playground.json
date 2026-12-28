@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "scenarios": [
+    {
+      "id": "sdk-graph-authoring",
+      "mode": "authoring",
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "sdk-playground",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "mapping",
+            "input": {
+              "message": "hello Flektor"
+            }
+          }
+        ]
+      },
+      "input": {
+        "requestId": "sdk-42"
+      },
+      "expect": {
+        "workflowId": "sdk-playground",
+        "valid": true
+      }
+    },
+    {
+      "id": "sdk-graph-invalid",
+      "mode": "authoring",
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "entry": [
+            "missing"
+          ]
+        },
+        "nodes": []
+      },
+      "input": {},
+      "expect": {
+        "workflowId": "sdk-playground-invalid",
+        "valid": false
+      }
+    },
+    {
+      "id": "sdk-test-session-terminal",
+      "mode": "test-session",
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "sdk-test-session",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "mapping",
+            "input": {
+              "value": "simulated"
+            }
+          }
+        ]
+      },
+      "input": {
+        "requestId": "simulation-42"
+      },
+      "expect": {
+        "workflowId": "sdk-test-session",
+        "status": "succeeded"
+      }
+    },
+    {
+      "id": "sdk-remote-terminal",
+      "mode": "remote",
+      "document": {
+        "apiVersion": "1.0.0",
+        "workflow": {
+          "id": "sdk-remote",
+          "entry": [
+            "start"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "start",
+            "operation": "mapping",
+            "input": {
+              "value": "remote"
+            }
+          }
+        ]
+      },
+      "input": {
+        "requestId": "remote-42"
+      },
+      "expect": {
+        "workflowId": "sdk-remote",
+        "status": "succeeded"
+      }
+    }
+  ]
+}

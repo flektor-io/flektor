@@ -1,0 +1,12 @@
+[
+  "@config",
+  "@consts",
+  "@context",
+  "@event",
+  "@execution",
+  "@item",
+  "@node",
+  "@outcome",
+  "@secret",
+  "@variables"
+]
