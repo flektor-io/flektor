@@ -50,6 +50,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
+        with:
+          script-tests: "true"
       - name: Resolve affected Cargo packages
         id: selection
         env:
@@ -103,11 +106,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python
         with:
-          python-version: "3.15.2"
-      - name: Install PyYAML for the Python script tests
-        run: python3 -m pip install 'PyYAML==6.0.4'
+          script-tests: "true"
       - name: Install protoc
         uses: ./.github/actions/install-protoc
       - name: Install pinned Rust toolchain
@@ -148,6 +149,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
       - uses: ./.github/actions/free-disk-space
       - uses: ./.github/actions/runner-memory
       - uses: ./.github/actions/allow-user-namespaces
@@ -231,6 +233,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
+        with:
+          script-tests: "true"
       - uses: ./.github/actions/free-disk-space
       - uses: ./.github/actions/runner-memory
       - uses: ./.github/actions/allow-user-namespaces
@@ -366,6 +371,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-python
+        with:
+          script-tests: "true"
       - name: Install protoc
         uses: ./.github/actions/install-protoc
       - name: Fetch Cargo dependencies for the offline snippet checks
@@ -383,6 +391,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
+        with:
+          script-tests: "true"
       - name: Install protoc
         uses: ./.github/actions/install-protoc
       - name: Install pinned Rust toolchain
@@ -449,6 +460,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-python
+        with:
+          script-tests: "true"
       - uses: ./.github/actions/free-disk-space
       - uses: ./.github/actions/runner-memory
       - uses: ./.github/actions/allow-user-namespaces
@@ -479,6 +493,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-python
+        with:
+          script-tests: "true"
       - uses: ./.github/actions/free-disk-space
       - name: Install protoc
         uses: ./.github/actions/install-protoc
@@ -511,6 +528,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
+        with:
+          script-tests: "true"
       - uses: ./.github/actions/free-disk-space
       - name: Install protoc
         uses: ./.github/actions/install-protoc
@@ -537,6 +557,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-python
+        with:
+          script-tests: "true"
       - uses: ./.github/actions/free-disk-space
       - name: Install protoc
         uses: ./.github/actions/install-protoc
@@ -560,6 +583,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-python
       - uses: ./.github/actions/free-disk-space
       - uses: ./.github/actions/runner-memory
       - name: Install protoc
@@ -587,6 +611,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-python
+        with:
+          script-tests: "true"
       - uses: ./.github/actions/free-disk-space
       - uses: ./.github/actions/runner-memory
       - uses: ./.github/actions/allow-user-namespaces

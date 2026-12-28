@@ -24,6 +24,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
       - name: Install pinned Rust toolchain
         run: |
           rustup toolchain install 1.100.1 --profile minimal --target wasm32-unknown-unknown

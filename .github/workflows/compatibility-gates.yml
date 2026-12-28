@@ -20,6 +20,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
+        with:
+          script-tests: "true"
       - name: Install protoc
         uses: ./.github/actions/install-protoc
       - name: Install pinned Rust toolchain

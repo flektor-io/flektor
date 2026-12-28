@@ -70,7 +70,7 @@ handoff files.
 ```sh
 # macOS arm64 builder
 df -h .
-python3.14 scripts/release/build_plugin_sidecars.py aarch64-apple-darwin
+python3.15 scripts/release/build_plugin_sidecars.py aarch64-apple-darwin
 
 # Linux x86_64 GNU, built in Docker on a computer with an x64 processor
 scripts/release/build_plugin_sidecars_docker.sh x86_64-unknown-linux-gnu
@@ -114,7 +114,7 @@ continuity, then build all 87 archives and the index. The package command fails 
 catalog target is missing, if sidecar identity differs from the catalog, or if production roots are
 invalid.
 
-**Trust validation:** `python3.14 scripts/internal/publish_plugin_packages.py --check --for-release`
+**Trust validation:** `python3.15 scripts/internal/publish_plugin_packages.py --check --for-release`
 passes with OpenSSL 3.5.10 and validates all 15 catalog entries and the checked-in root-certified
 release key. Running the check with macOS `/usr/bin/openssl` (LibreSSL 3.3.6) reports a misleading
 certificate mismatch because that implementation cannot verify this Ed25519 signature. Keep
@@ -123,7 +123,7 @@ that the corresponding release private key is available for signing. Do not bypa
 certificate validation.
 
 ```sh
-python3.14 scripts/internal/publish_plugin_packages.py --check --for-release
+python3.15 scripts/internal/publish_plugin_packages.py --check --for-release
 python3 scripts/internal/fetch_plugin_registry.py --output-dir target/previous-plugin-index
 
 previous_args=()
@@ -131,7 +131,7 @@ if test -s target/previous-plugin-index/index.json; then
   previous_args+=(--previous-index target/previous-plugin-index/index.json)
 fi
 
-  python3.14 scripts/internal/publish_plugin_packages.py \
+  python3.15 scripts/internal/publish_plugin_packages.py \
   --output "$OUT" \
   --archives-dir "$OUT/packages" \
   --builds-dir dist/plugin-builds \
@@ -299,7 +299,7 @@ A provider can release a fix without a new build of the others. Raise the versio
 and in the catalog, build its targets, and name it with `--update-package`:
 
 ```sh
-python3.14 scripts/internal/publish_plugin_packages.py \
+python3.15 scripts/internal/publish_plugin_packages.py \
   --output "$OUT" \
   --archives-dir "$OUT/packages" \
   --builds-dir dist/plugin-builds \

@@ -53,6 +53,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-python
       - id: matrix
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
@@ -94,6 +95,7 @@ jobs:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
       - name: Confirm that no prior run is needed for VALIDATE
         if: inputs.confirm == 'VALIDATE'
         run: echo "VALIDATE builds the release candidate in this run."
@@ -244,6 +246,7 @@ jobs:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
       - name: Install protoc on native runners
         if: ${{ !endsWith(matrix.target, '-unknown-linux-musl') && !endsWith(matrix.target, '-unknown-linux-gnu') }}
         uses: ./.github/actions/install-protoc
@@ -355,6 +358,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-python
       - name: Install Rust toolchain and target
         if: inputs.confirm == 'VALIDATE'
         run: |
@@ -413,6 +417,7 @@ jobs:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
       - uses: ./.github/actions/install-protoc
       - name: Download all native bridge builds
         if: inputs.confirm == 'VALIDATE'
@@ -669,6 +674,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dependency-security-audit
@@ -718,6 +724,7 @@ jobs:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
@@ -737,9 +744,6 @@ jobs:
           run-id: ${{ inputs.validation_run_id }}
           github-token: ${{ github.token }}
           path: target/release-artifacts
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15.2"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: inputs.confirm == 'VALIDATE'
         with:
@@ -844,6 +848,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
@@ -901,9 +906,6 @@ jobs:
           if [[ "$RELEASE_TAG" == "v0.1.0" ]]; then
             python3 scripts/internal/check_first_release_scope.py --staged target/release-artifacts
           fi
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15.2"
       - name: Install pinned Brotli encoder
         if: inputs.confirm == 'VALIDATE'
         run: python3 -m pip install --disable-pip-version-check Brotli==1.1.0
@@ -1002,9 +1004,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15.2"
+      - uses: ./.github/actions/setup-python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-sbom-subjects
@@ -1044,6 +1044,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-sbom-subjects
@@ -1098,9 +1099,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15.2"
+      - uses: ./.github/actions/setup-python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-sbom-subjects
@@ -1172,9 +1171,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15.2"
+      - uses: ./.github/actions/setup-python
       - id: state
         name: Generate release notes and create or inspect the release
         env:
@@ -1216,9 +1213,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15.2"
+      - uses: ./.github/actions/setup-python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-signed-assets
@@ -1310,6 +1305,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-sbom-subjects
@@ -1504,6 +1500,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-python
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.14.0
@@ -1661,6 +1658,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-python
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.14.0
@@ -1720,6 +1718,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-python
       - id: matrix
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
@@ -1768,6 +1767,7 @@ jobs:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
       - name: Install pinned Rust toolchain and target
         if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl')
         run: |
@@ -1814,6 +1814,7 @@ jobs:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.confirm == 'VALIDATE'
         with:
@@ -1929,6 +1930,7 @@ jobs:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
       - name: Download exact validated plugin package subjects
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -2237,6 +2239,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup-python
       - name: Verify the complete signed inventory after every publication
         env:
           GH_TOKEN: ${{ github.token }}
@@ -2302,6 +2305,7 @@ jobs:
         with:
           ref: ${{ env.RELEASE_TAG }}
           persist-credentials: false
+      - uses: ./.github/actions/setup-python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-api-reference-${{ env.RELEASE_TAG }}

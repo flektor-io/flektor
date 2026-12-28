@@ -63,7 +63,7 @@ Use stable IDs and certify the delegated release public key with the primary roo
 UTC expiry; this example matches the current certificate's 2028-12-17 expiry.
 
 ```sh
-python3.14 scripts/internal/certify_plugin_release_key.py \
+python3.15 scripts/internal/certify_plugin_release_key.py \
   --root-id flektor-root-2026 \
   --key-id flektor-release-2026 \
   --root-private-key "$TRUST_DIR/flektor-root-private.pem" \
@@ -76,7 +76,7 @@ Build the public bundle from the two raw 32-byte Ed25519 public keys and the sig
 Run this from the repository root. It writes no private key to the repository:
 
 ```sh
-python3.14 - \
+python3.15 - \
   "$TRUST_DIR/flektor-root-public.pem" \
   "$TRUST_DIR/flektor-recovery-root-public.pem" \
   "$TRUST_DIR/flektor-release-key.json" <<'PY'
@@ -121,7 +121,7 @@ Validate the bundle before committing it:
 
 ```sh
 PATH="$(brew --prefix openssl@3)/bin:$PATH" \
-python3.14 scripts/internal/publish_plugin_packages.py --check --for-release
+python3.15 scripts/internal/publish_plugin_packages.py --check --for-release
 ```
 
 After review, commit only `first-party.json`. Transfer only the delegated release PEM to the
@@ -147,7 +147,7 @@ key is active, unexpired, and not revoked, reuse it. For every signed release, r
 
 ```sh
 PATH="$(brew --prefix openssl@3)/bin:$PATH" \
-  python3.14 scripts/internal/publish_plugin_packages.py --check --for-release
+  python3.15 scripts/internal/publish_plugin_packages.py --check --for-release
 ```
 
 Confirm the public bundle is in the tagged commit, and confirm `PLUGIN_INDEX_SIGNING_KEY` and
