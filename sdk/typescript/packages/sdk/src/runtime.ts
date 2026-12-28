@@ -6,6 +6,8 @@ export type {
   StartOptions,
   WorkflowTarget,
 } from './session.js';
+export type { ApplicationFunctions } from './expression-functions.js';
+export type { ManagedNativeProfile } from './native-host-package.js';
 export type {
   FlektorConnection,
   ComponentBootstrapOptions,
@@ -195,6 +197,7 @@ export type {
   HostLimitsOptions,
   HostRetentionOptions,
   HostWorkerOptions,
+  HostQueueOptions,
   HostCacheOptions,
   HostCasRetryOptions,
   HostListenerOptions,

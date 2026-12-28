@@ -1,6 +1,6 @@
 import type { JsonValue } from '@flektor-io/types';
 
-type HandlerReply =
+export type HandlerReply =
   | { readonly kind: 'output'; readonly value: JsonValue }
   | { readonly kind: 'failure'; readonly code: string };
 

@@ -1,13 +1,15 @@
 import type { JsonObject, JsonValue } from '@flektor-io/types';
-import type { ComponentBootstrap } from '../native-runtime.js';
-import type { ExecutionStatus } from '../runtime-api.js';
+import type {
+  ComponentBootstrapOptions,
+  ExecutionStatus,
+} from '../runtime-api.js';
 import type { Handler } from './handler.js';
 
 export type TestSessionOptions = {
   readonly handlers?: Readonly<Record<string, Handler>>;
   readonly secrets?: Readonly<Record<string, string>>;
   readonly seed?: number;
-  readonly bootstrap?: ComponentBootstrap;
+  readonly bootstrap?: ComponentBootstrapOptions;
   readonly signal?: AbortSignal;
 };
 

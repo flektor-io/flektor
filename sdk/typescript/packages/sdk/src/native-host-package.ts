@@ -22,8 +22,7 @@ export const NATIVE_BRIDGE_SUPPORTED_TARGETS = [
 ] as const;
 const NATIVE_BRIDGE_PROFILE = 'runtime' as const;
 const NATIVE_SERVICE_PROFILE = 'service' as const;
-export type ManagedNativeProfile =
-  typeof NATIVE_BRIDGE_PROFILE | typeof NATIVE_SERVICE_PROFILE;
+export type ManagedNativeProfile = 'runtime' | 'service';
 
 export function isManagedNativeProfile(
   value: unknown,

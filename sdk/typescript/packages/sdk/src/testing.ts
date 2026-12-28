@@ -1,4 +1,5 @@
 export { Handler } from './testing/handler.js';
+export type { HandlerReply } from './testing/handler.js';
 export type {
   TestExecutionRef,
   TestExecutionResult,

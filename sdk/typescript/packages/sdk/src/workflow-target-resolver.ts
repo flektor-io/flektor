@@ -1,4 +1,4 @@
-import type { Scope } from '@flektor-io/client';
+import type { FeatureDecisionSnapshot, Scope } from '@flektor-io/client';
 import { FlektorError, WorkflowRef } from '@flektor-io/core';
 import type {
   RuntimeProfileSelector,
@@ -11,7 +11,7 @@ export type WorkflowTarget = WorkflowRegistration | WorkflowRef | string;
 export type StartOptions = {
   readonly scope?: Scope;
   readonly profile?: RuntimeProfileSelector;
-  readonly featureDecisionSnapshot?: StartExecutionRequest['featureDecisionSnapshot'];
+  readonly featureDecisionSnapshot?: FeatureDecisionSnapshot;
   readonly executionId?: string;
   readonly runId?: string;
   readonly requestId?: string;

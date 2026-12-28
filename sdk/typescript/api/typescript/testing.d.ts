@@ -1,6 +1,6 @@
 import { JsonObject, JsonValue } from "./index-<chunk>.js";
+import { ComponentBootstrapOptions, ExecutionStatus, Workflow } from "./runtime-<chunk>.js";
 import { ManagedNativeProfile, NativeBridgeProfile, PreparedBridge } from "./native-<chunk>.js";
-import { ExecutionStatus, Workflow } from "./runtime-<chunk>.js";
 import { AuthoringDocument } from "./index-<chunk>.js";
 import { CodeWorkflowDefinition } from "./code-<chunk>.js";
 type HandlerReply = {
@@ -19,17 +19,11 @@ export declare class Handler {
   static fail(code: string): Handler;
   toJSON(): readonly HandlerReply[];
 }
-type ComponentBootstrap = {
-  readonly project?: string;
-  readonly componentCache?: string;
-  readonly offline?: boolean;
-  readonly profile?: ManagedNativeProfile;
-};
 type TestSessionOptions = {
   readonly handlers?: Readonly<Record<string, Handler>>;
   readonly secrets?: Readonly<Record<string, string>>;
   readonly seed?: number;
-  readonly bootstrap?: ComponentBootstrap;
+  readonly bootstrap?: ComponentBootstrapOptions;
   readonly signal?: AbortSignal;
 };
 type TestWorkflowRegistration = {
@@ -94,6 +88,12 @@ interface NativeBridge {
   dispatchTestSessionAsync(handle: TestSessionBridgeHandle, request: Uint8Array): Promise<unknown>;
   freeTestSession(handle: TestSessionBridgeHandle): void;
 }
+type ComponentBootstrap = {
+  readonly project?: string;
+  readonly componentCache?: string;
+  readonly offline?: boolean;
+  readonly profile?: ManagedNativeProfile;
+};
 type NativeBridgeDependencies = {
   readonly assetRoot: string;
   readonly target: string;
@@ -147,4 +147,4 @@ export declare class TestSession {
   private driveWithCode;
   private executeCodeActivation;
 }
-export type { TestExecutionRef, TestExecutionResult, TestHandlerDelivery, TestSessionOptions, TestWorkflowRegistration };
+export type { HandlerReply, TestExecutionRef, TestExecutionResult, TestHandlerDelivery, TestSessionOptions, TestWorkflowRegistration };
