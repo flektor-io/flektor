@@ -676,17 +676,25 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("for profile in runtime service testing", smoke_scripts)
         self.assertNotIn("profile: ${{ matrix.profile }}", json.dumps(smoke_job))
 
-    def test_linux_provider_tests_receive_delegated_cgroups(self) -> None:
+    def test_gnu_linux_binaries_use_the_glibc_baseline(self) -> None:
         # Arrange
-        workflow = (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        jobs = yaml.safe_load((REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
+        builders = {
+            "build-cli": "build_cli_glibc_docker.sh",
+            "build-plugin-sidecars": "build_plugin_sidecars_docker.sh",
+        }
 
-        # Act
-        delegation = workflow.find("uses: ./.github/actions/delegate-cgroups")
-        providers = workflow.find("Test, build, and stage every provider for the target")
+        for job, script in builders.items():
+            with self.subTest(job=job):
+                # Act
+                step = next(step for step in jobs[job]["steps"] if script in step.get("run", ""))
+                direct = next(step for step in jobs[job]["steps"] if "on hosted runners" in step.get("name", "")
+                              or "build_plugin_sidecars.py" in step.get("run", ""))
 
-        # Assert
-        self.assertNotEqual(delegation, -1)
-        self.assertLess(delegation, providers)
+                # Assert
+                self.assertIn("endsWith(matrix.target, '-unknown-linux-gnu')", step["if"])
+                self.assertIn("check_glibc_floor.py --maximum 2.28", step["run"])
+                self.assertIn("runner.os != 'Linux'", direct["if"])
 
     def test_heavy_linux_jobs_prepare_the_runner(self) -> None:
         # Arrange

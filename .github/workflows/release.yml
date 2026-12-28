@@ -368,15 +368,22 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
       - name: Install protoc on hosted runners
-        if: ${{ !endsWith(matrix.target, '-unknown-linux-musl') }}
+        if: runner.os != 'Linux'
         uses: ./.github/actions/install-protoc
       - name: Build the release CLI
         if: inputs.confirm == 'VALIDATE' && endsWith(matrix.target, '-unknown-linux-musl')
         run: scripts/release/build_cli_alpine.sh "$TARGET"
         env:
           TARGET: ${{ matrix.target }}
+      - name: Build the release CLI on the glibc 2.28 baseline
+        if: inputs.confirm == 'VALIDATE' && endsWith(matrix.target, '-unknown-linux-gnu')
+        run: |
+          scripts/release/build_cli_glibc_docker.sh "$TARGET"
+          python3 scripts/release/check_glibc_floor.py --maximum 2.28 "target/cli-builds/$TARGET/flektorctl"
+        env:
+          TARGET: ${{ matrix.target }}
       - name: Build the release CLI on hosted runners
-        if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl')
+        if: inputs.confirm == 'VALIDATE' && runner.os != 'Linux'
         run: cargo build --package flektor-app-cli --bin flektorctl --target "$TARGET" --release --locked
         env:
           TARGET: ${{ matrix.target }}
@@ -1774,7 +1781,7 @@ jobs:
       - uses: ./.github/actions/free-disk-space
       - uses: ./.github/actions/runner-memory
       - name: Install pinned Rust toolchain and target
-        if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl')
+        if: inputs.confirm == 'VALIDATE' && runner.os != 'Linux'
         run: |
           rustup toolchain install 1.100.1 --profile minimal
           rustup default 1.100.1
@@ -1782,9 +1789,7 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
       - uses: ./.github/actions/install-protoc
-        if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl')
-      - uses: ./.github/actions/delegate-cgroups
-        if: inputs.confirm == 'VALIDATE' && runner.os == 'Linux' && !endsWith(matrix.target, '-unknown-linux-musl')
+        if: inputs.confirm == 'VALIDATE' && runner.os != 'Linux'
       - name: Select the complete Perl for the OpenSSL build
         if: inputs.confirm == 'VALIDATE' && runner.os == 'Windows'
         run: |
@@ -1793,10 +1798,17 @@ jobs:
           "$perl" -MLocale::Maketext::Simple -MIPC::Cmd -e 1
           echo "OPENSSL_SRC_PERL=$perl" >> "$GITHUB_ENV"
       - name: Test, build, and stage every provider for the target
-        if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl')
+        if: inputs.confirm == 'VALIDATE' && runner.os != 'Linux'
         run: python3 scripts/release/build_plugin_sidecars.py "$TARGET"
         env:
           CARGO_PROFILE_DEV_DEBUG: "0"
+          TARGET: ${{ matrix.target }}
+      - name: Test, build, and stage every GNU provider on the glibc 2.28 baseline
+        if: inputs.confirm == 'VALIDATE' && endsWith(matrix.target, '-unknown-linux-gnu')
+        run: |
+          scripts/release/build_plugin_sidecars_docker.sh "$TARGET"
+          python3 scripts/release/check_glibc_floor.py --maximum 2.28 dist/plugin-builds/*/"$TARGET"/binary
+        env:
           TARGET: ${{ matrix.target }}
       - name: Test, build, and stage every musl provider in Alpine
         if: inputs.confirm == 'VALIDATE' && endsWith(matrix.target, '-unknown-linux-musl')
