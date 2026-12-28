@@ -51,6 +51,8 @@ class CargoToolInventoryTests(unittest.TestCase):
         self.assertIn("inputs.version", cache_key)
         self.assertIn("inputs.toolchain", cache_key)
         self.assertIn("--locked", install_step["run"])
+        self.assertIn("--features", install_step["run"])
+        self.assertIn("install --list | grep", install_step["run"])
 
 
 if __name__ == "__main__":
