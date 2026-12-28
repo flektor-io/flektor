@@ -688,6 +688,26 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotEqual(delegation, -1)
         self.assertLess(delegation, providers)
 
+    def test_heavy_linux_jobs_prepare_the_runner(self) -> None:
+        # Arrange
+        jobs = yaml.safe_load((REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
+
+        # Act
+        actions = {
+            name: [step.get("uses") for step in jobs[name]["steps"]] for name in ("validate", "build-plugin-sidecars")
+        }
+        provider_build = next(
+            step
+            for step in jobs["build-plugin-sidecars"]["steps"]
+            if "build_plugin_sidecars.py" in step.get("run", "")
+        )
+
+        # Assert
+        for uses in actions.values():
+            self.assertIn("./.github/actions/free-disk-space", uses)
+            self.assertIn("./.github/actions/runner-memory", uses)
+        self.assertEqual(provider_build["env"]["CARGO_PROFILE_DEV_DEBUG"], "0")
+
     def test_plugin_build_plan_preserves_provider_features_and_runner_checks(self) -> None:
         catalog = json.loads((REPOSITORY_ROOT / "plugins/manager/publication-catalog.json").read_text(encoding="utf-8"))
         linux = PLUGIN_BUILD.packages_for_target(catalog, "x86_64-unknown-linux-gnu")

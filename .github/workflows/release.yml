@@ -418,6 +418,8 @@ jobs:
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
       - uses: ./.github/actions/setup-python
+      - uses: ./.github/actions/free-disk-space
+      - uses: ./.github/actions/runner-memory
       - uses: ./.github/actions/install-protoc
       - name: Download all native bridge builds
         if: inputs.confirm == 'VALIDATE'
@@ -1769,6 +1771,8 @@ jobs:
           ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
       - uses: ./.github/actions/setup-python
+      - uses: ./.github/actions/free-disk-space
+      - uses: ./.github/actions/runner-memory
       - name: Install pinned Rust toolchain and target
         if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl')
         run: |
@@ -1785,6 +1789,7 @@ jobs:
         if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl')
         run: python3 scripts/release/build_plugin_sidecars.py "$TARGET"
         env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
           TARGET: ${{ matrix.target }}
       - name: Test, build, and stage every musl provider in Alpine
         if: inputs.confirm == 'VALIDATE' && endsWith(matrix.target, '-unknown-linux-musl')
