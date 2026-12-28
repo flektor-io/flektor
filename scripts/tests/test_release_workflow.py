@@ -118,6 +118,9 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("build_cli_alpine.sh", cli_musl_build["run"])
         self.assertIn("protobuf-dev", cli_alpine_script)
         self.assertIn("cargo build --package flektor-app-cli", cli_alpine_script)
+        for script in (alpine_script, cli_alpine_script):
+            self.assertIn('trap "chown -R $HOST_UID:$HOST_GID', script)
+            self.assertIn('--env HOST_UID="$(id -u)"', script)
         self.assertIn("protoc-33.0-linux-$protoc_arch.zip", glibc_script)
         self.assertIn("4b96bc91f8b54d829b8c3ca2207ff1ceb774843321e4fa5a68502faece584272", glibc_script)
         self.assertIn('grep -Fx "libprotoc 33.0"', glibc_script)
