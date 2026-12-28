@@ -52,6 +52,32 @@ class ThirdPartyLicenseTests(unittest.TestCase):
             [ComponentIdentity("alpha", "1.0.0")],
         )
 
+    def test_typescript_notices_do_not_depend_on_the_host(self) -> None:
+        # Arrange
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            packages = {
+                "sdk/typescript/packages/sdk": {"dependencies": {"native": "1.0.0"}},
+                "sdk/typescript/node_modules/native": {
+                    "name": "native", "version": "1.0.0", "license": "MIT",
+                    "optionalDependencies": {"native-linux-x64": "1.0.0"},
+                },
+                "sdk/typescript/node_modules/native-linux-x64": {
+                    "name": "native-linux-x64", "version": "1.0.0", "license": "MIT",
+                    "os": ["linux"], "cpu": ["x64"],
+                },
+            }
+            for directory, package in packages.items():
+                (root / directory).mkdir(parents=True)
+                (root / directory / "package.json").write_text(json.dumps(package), encoding="utf-8")
+                (root / directory / "LICENSE").write_text("MIT License", encoding="utf-8")
+
+            # Act
+            components = TypeScriptCollector(root, LicensePolicy(("MIT",)), {}).collect()
+
+        # Assert
+        self.assertEqual([component.identity.name for component in components], ["native"])
+
     def test_license_inference_and_policy_select_allowed_spdx_choices(self) -> None:
         texts = {
             "MIT-0": "MIT No Attribution\n\nPermission is hereby granted, free of charge.",

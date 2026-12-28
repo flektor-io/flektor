@@ -609,6 +609,9 @@ class TypeScriptCollector:
             if not package_manifest.is_file():
                 continue
             package = json.loads(package_manifest.read_text(encoding="utf-8"))
+            if package.get("os") or package.get("cpu"):
+                # Only the binaries of the current host are installed. The package that selects them is listed.
+                continue
             version = str(package.get("version", ""))
             key = (name, version)
             if key in visited:
