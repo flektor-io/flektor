@@ -6,13 +6,12 @@ first-release package allowlist, native SDK inventory, CLI manifest, and first-p
 catalog. Native Host packages include every released TypeScript target; plugin artifacts retain
 their separate signed target catalog.
 
-Use the [0.1.0 manual release runbook](0.1.0-manual-runbook.md) as the single procedure for the
-first release. It builds and publishes the six supported npm runtime targets and the connector
-catalog without GitHub Actions. The owner publishes the six Cargo packages from their
-staged archives. [Release modes and stages](release-stages.md)
-explains the stages and how to resume an interrupted publication. The detailed
-[connector signing procedure](manual-plugin-publication.md) is an appendix to that runbook; the
-workflow-based guides below are for a later release when GitHub Actions is available.
+Use the [0.1.0 release guide](0.1.0-release-guide.md) for the first release. The workflow builds, signs, and
+publishes the six supported targets and the connector catalog. The owner uploads the first version of the
+npm and Cargo packages from the validated candidate. [Release modes and stages](release-stages.md)
+explains the stages and how to resume an interrupted publication. The
+[0.1.0 manual release runbook](0.1.0-manual-runbook.md) is the fallback without GitHub Actions, and the
+detailed [connector signing procedure](manual-plugin-publication.md) is its appendix.
 
 Run `python3 scripts/internal/check_first_release_scope.py --json` before freezing a candidate.
 The checked scope below reconciles the registry allowlist, native inventory and plugin catalog.
@@ -127,7 +126,7 @@ the CLI or Host, now `1.0.0`, and not with the package version `0.1.0`.
 
 ## Prepare and validate
 
-1. Confirm registry access and use the first-release [manual runbook](0.1.0-manual-runbook.md).
+1. Confirm registry access and follow the first-release [guide](0.1.0-release-guide.md).
 2. Set package versions with `python3 scripts/internal/release_version.py --set X.Y.Z`.
 3. Generate release notes and the changelog with `scripts/internal/release_notes.py` and
    `./scripts/check.sh changelog --release X.Y.Z`.
@@ -137,9 +136,8 @@ the CLI or Host, now `1.0.0`, and not with the package version `0.1.0`.
    generated-file, dependency, and MSRV checks.
 6. Build the native Rust profiles and test clean TypeScript consumers on the six first-release targets.
 
-The first release uses direct npm publication with owner 2FA and a locally signed connector index.
-It does not use GitHub Actions provenance. Keep the repository private during upload if desired;
-connector assets become anonymously downloadable only after the repository is made public.
+The first npm upload uses the owner's 2FA, so those versions have no GitHub Actions provenance. The workflow
+signs the connector index and the release inventory.
 
 Include the current Core, Extended, and Incubating support statement in the release notes and verify
 that its labels match `contracts/1.0.0/sdk-capability-matrix.json` and
@@ -150,8 +148,8 @@ integration merely because its source is present in the workspace.
 
 ## Publish
 
-The workflow-based release procedure is not used for version 0.1.0. For future releases after
-Actions is available, follow [1.0 manual runbook](1.0-manual-runbook.md).
+Follow the [0.1.0 release guide](0.1.0-release-guide.md). For later versions, follow the
+[workflow runbook](1.0-manual-runbook.md).
 
 Review the npm package, checksums, provenance, SBOMs, signed connector metadata, release assets,
 and clean-consumer installation results. Never overwrite an immutable registry version. If

@@ -7,8 +7,8 @@ stage needs, and what can be resumed safely.
 
 | Mode | Use it for | Procedure |
 | --- | --- | --- |
-| `manual` | Version 0.1.0, which does not use GitHub Actions | [0.1.0 manual runbook](0.1.0-manual-runbook.md) |
-| `workflow` | A later release, once Actions is available | [Workflow runbook](1.0-manual-runbook.md) and `.github/workflows/release.yml` |
+| `workflow` | Version 0.1.0 and later releases | [0.1.0 release guide](0.1.0-release-guide.md), then the [workflow runbook](1.0-manual-runbook.md) |
+| `manual` | A release while GitHub Actions is not available | [0.1.0 manual runbook](0.1.0-manual-runbook.md) |
 
 Do not mix them. A candidate frozen in one mode is a different candidate from the other mode.
 

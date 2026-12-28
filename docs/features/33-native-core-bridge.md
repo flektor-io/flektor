@@ -186,8 +186,8 @@ directory takes precedence. The ZIP release assets and `native-host-manifest.jso
 The manual 0.1.0 release builds all four Linux targets in Docker on the M5: GNU artifacts use the
 manylinux 2.28 images and musl artifacts use Alpine. It rejects GNU libraries or process Hosts that
 require a newer `GLIBC_*` symbol version, verifies package digests against the runtime archive
-manifest and signed release inventory, and smokes each Linux target in its matching container. The
-release procedure does not use GitHub Actions.
+manifest and signed release inventory, and smokes each Linux target in its matching container. That
+procedure is the fallback of the [release workflow](../releasing/0.1.0-release-guide.md).
 `scripts/release/package_native_hosts.py` creates the release assets, target runtime packages, and
 SDK manifest from the release build matrix. The SDK manifest uses package-relative paths; a
 separate release manifest may carry URLs for GitHub release assets. `generate_third_party_notices.py`
@@ -302,9 +302,8 @@ contained a 52,731,664-byte bridge library and a 50,249,712-byte process Host ex
   value is in [`limits.json`](../../contracts/1.0.0/limits.json).
 - The 0.1.0 release matrix lists six publication targets: macOS arm64, Linux x64 and arm64 GNU,
   Linux x64 and arm64 musl, and Windows x64 MSVC. macOS Intel and Windows ARM64 local Host startup
-  return `NATIVE_BRIDGE_TARGET_UNSUPPORTED`; remote `Flektor.connect` remains available. Build and
-  consumer-smoke evidence is collected manually on the MacBook, in Docker, and on the Windows PC
-  because GitHub Actions is unavailable for this release. Linux target selection uses process
+  return `NATIVE_BRIDGE_TARGET_UNSUPPORTED`; remote `Flektor.connect` remains available. The
+  release workflow collects the build and consumer-smoke evidence for each target. Linux target selection uses process
   architecture, libc, and loader and rejects an unrecognized Linux loader.
 - Local package staging records the checked-out `HEAD`; it does not fingerprint unrelated dirty
   worktree changes. Release builds set the source revision from the release commit.
