@@ -332,6 +332,10 @@ clap_builder 4.6.10 (Rust)
   License: MIT
   Copyright: No copyright statement supplied in package metadata or license text.
 
+clap_complete 4.6.12 (Rust)
+  License: MIT
+  Copyright: No copyright statement supplied in package metadata or license text.
+
 clap_derive 4.6.9 (Rust)
   License: MIT
   Copyright: No copyright statement supplied in package metadata or license text.
@@ -2115,6 +2119,10 @@ tempfile 3.27.0 (Rust)
 termcolor 1.4.1 (Rust)
   License: MIT
   Copyright: Copyright (c) 2015 Andrew Gallant; Copyright holders listed by Cargo: Andrew Gallant <jamslam@gmail.com>
+
+terminal_size 0.4.4 (Rust)
+  License: MIT
+  Copyright: Copyright (c) 2015 The terminal-size Developers; Copyright holders listed by Cargo: Andrew Chin <achin@eminence32.net>
 
 testcontainers 0.27.3 (Rust)
   License: MIT
@@ -10734,6 +10742,28 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+[MIT]
+
+Copyright (c) 2015 The terminal-size Developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 [MIT]
 
