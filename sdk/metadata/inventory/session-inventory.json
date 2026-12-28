@@ -39559,7 +39559,7 @@
         "type",
         "",
         "root.HostOperatorError",
-        "sdk/typescript/packages/core/src/host-operators.ts",
+        "sdk/typescript/packages/core/src/host-operator-errors.ts",
         "integration.root.HostOperatorError",
         "surface.typescript.root.HostOperatorError"
       ],
@@ -40837,7 +40837,7 @@
         "type",
         "",
         "root.HostOperatorErrorOptions",
-        "sdk/typescript/packages/core/src/host-operators.ts",
+        "sdk/typescript/packages/core/src/host-operator-errors.ts",
         "integration.root.HostOperatorErrorOptions",
         "surface.typescript.root.HostOperatorErrorOptions"
       ],
@@ -40930,6 +40930,51 @@
         "sdk/typescript/packages/sdk/src/schedules.ts",
         "integration.runtime.UpdateScheduleOptions",
         "surface.typescript.runtime.UpdateScheduleOptions"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "runtime.ApplicationFunctions",
+        "sdk/typescript/packages/sdk/src/expression-functions.ts",
+        "integration.runtime.ApplicationFunctions",
+        "surface.typescript.runtime.ApplicationFunctions"
+      ],
+      [
+        "typescript",
+        "method",
+        "runtime.ApplicationFunctions",
+        "register",
+        "sdk/typescript/packages/sdk/src/expression-functions.ts",
+        "integration.runtime.ApplicationFunctions.register",
+        "surface.typescript.runtime.ApplicationFunctions.register"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "runtime.ManagedNativeProfile",
+        "sdk/typescript/packages/sdk/src/native-host-package.ts",
+        "integration.runtime.ManagedNativeProfile",
+        "surface.typescript.runtime.ManagedNativeProfile"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "runtime.HostQueueOptions",
+        "sdk/typescript/packages/sdk/src/host-options-types.generated.ts",
+        "integration.runtime.HostQueueOptions",
+        "surface.typescript.runtime.HostQueueOptions"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "testing.HandlerReply",
+        "sdk/typescript/packages/sdk/src/testing/handler.ts",
+        "integration.testing.HandlerReply",
+        "surface.typescript.testing.HandlerReply"
       ]
     ],
     "scope": {
