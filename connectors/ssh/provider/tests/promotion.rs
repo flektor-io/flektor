@@ -13,6 +13,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Result as IoResult;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::SocketAddr;
+#[cfg(unix)]
 use std::os::unix::fs::symlink as OsUnixFsSymlink;
 use std::path::Component as PathComponent;
 use std::path::{Path, PathBuf};
@@ -26,6 +27,7 @@ use async_trait::async_trait;
 use flektor_connector_ssh_provider::SshProvider;
 use flektor_contracts::ports::{EgressPolicy, OriginRule};
 use flektor_host::external_execution::{ExternalConnector, InvocationIdentity};
+#[cfg(unix)]
 use flektor_hosting_testkit::RedactionProbe;
 use flektor_plugin_sdk::{
     CancellationContext, ConnectorHostContext, ConnectorPackage, Invocation,
