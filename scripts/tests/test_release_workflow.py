@@ -708,6 +708,18 @@ class ReleaseWorkflowTests(unittest.TestCase):
             self.assertIn("./.github/actions/runner-memory", uses)
         self.assertEqual(provider_build["env"]["CARGO_PROFILE_DEV_DEBUG"], "0")
 
+    def test_windows_providers_use_the_complete_perl(self) -> None:
+        # Arrange
+        workflow = (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+
+        # Act
+        selection = workflow.find("OPENSSL_SRC_PERL=")
+        providers = workflow.find("Test, build, and stage every provider for the target")
+
+        # Assert
+        self.assertNotEqual(selection, -1)
+        self.assertLess(selection, providers)
+
     def test_plugin_build_plan_preserves_provider_features_and_runner_checks(self) -> None:
         catalog = json.loads((REPOSITORY_ROOT / "plugins/manager/publication-catalog.json").read_text(encoding="utf-8"))
         linux = PLUGIN_BUILD.packages_for_target(catalog, "x86_64-unknown-linux-gnu")

@@ -1785,6 +1785,13 @@ jobs:
         if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl')
       - uses: ./.github/actions/delegate-cgroups
         if: inputs.confirm == 'VALIDATE' && runner.os == 'Linux' && !endsWith(matrix.target, '-unknown-linux-musl')
+      - name: Select the complete Perl for the OpenSSL build
+        if: inputs.confirm == 'VALIDATE' && runner.os == 'Windows'
+        run: |
+          # The Perl of Git Bash lacks modules that the OpenSSL configuration needs.
+          perl='C:\Strawberry\perl\bin\perl.exe'
+          "$perl" -MLocale::Maketext::Simple -MIPC::Cmd -e 1
+          echo "OPENSSL_SRC_PERL=$perl" >> "$GITHUB_ENV"
       - name: Test, build, and stage every provider for the target
         if: inputs.confirm == 'VALIDATE' && !endsWith(matrix.target, '-unknown-linux-musl')
         run: python3 scripts/release/build_plugin_sidecars.py "$TARGET"
