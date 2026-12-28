@@ -48,6 +48,9 @@ python3 scripts/internal/generate_sboms.py --plan release \
 The dry run checks the artifact matrix. A full run requires the staged Rust and npm packages,
 native runtime archives, connector packages, and CLI archives. The generator reconciles the SBOM
 with package metadata and fails if a locked component is missing or the CycloneDX validation fails.
+The Rust SBOMs cover the complete `Cargo.lock`. The npm SBOM covers the dependencies that the published
+SDK installs, without the development tools of the workspace. The generator is offline: run
+`cargo fetch --locked` and, in `sdk/typescript`, `bun install --frozen-lockfile --os='*' --cpu='*'` first.
 
 ## Licenses
 

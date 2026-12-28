@@ -38,6 +38,12 @@ RUST_PUBLIC_PACKAGES = {
 }
 
 
+# Every subject of a release SBOM is a first-party MIT artifact.
+FIRST_PARTY_LICENSES = [{"license": {"id": "MIT"}}]
+TYPESCRIPT_WORKSPACE = "sdk/typescript"
+TYPESCRIPT_SDK_WORKSPACE = "packages/sdk"
+
+
 class Ecosystem(str, Enum):
     RUST = "rust"
     TYPESCRIPT = "typescript"
@@ -263,27 +269,88 @@ class LockfileInventory:
                     if package.get("source"):
                         packages.add(ComponentIdentity(ComponentIdentity.normalize(package["name"]), package["version"]))
             elif relative.endswith("bun.lock"):
-                source = re.sub(r",(\s*[}\]])", r"\1", path.read_text(encoding="utf-8"))
-                data = json.loads(source)
-                for package in data.get("packages", {}).values():
-                    if not isinstance(package, list) or not package or not isinstance(package[0], str):
-                        continue
-                    name, separator, version = package[0].rpartition("@")
-                    if separator and name and version and not version.startswith("workspace:"):
-                        packages.add(ComponentIdentity(ComponentIdentity.normalize(name), version))
+                packages.update(self._published_typescript_packages(path))
+        return packages
+
+    @staticmethod
+    def _published_typescript_packages(path: Path) -> set[ComponentIdentity]:
+        """Follow the published SDK dependencies. The lockfile also holds the development tools."""
+        source = re.sub(r",(\s*[}\]])", r"\1", path.read_text(encoding="utf-8"))
+        lock = json.loads(source)
+        locked = lock.get("packages", {})
+        sdk = lock["workspaces"][TYPESCRIPT_SDK_WORKSPACE]
+        packages: set[ComponentIdentity] = set()
+        visited: set[tuple[str, ...]] = set()
+        pending = [((), name) for field in ("dependencies", "optionalDependencies") for name in sdk.get(field, {})]
+        while pending:
+            parent, name = pending.pop()
+            # Bun nests a package under its parent only when the hoisted version does not match.
+            candidates = [(*parent[:depth], name) for depth in range(len(parent), -1, -1)]
+            key = next((item for item in candidates if "/".join(item) in locked), None)
+            if key is None:
+                raise ValueError(f"TypeScript lockfile does not contain {name}")
+            if key in visited:
+                continue
+            visited.add(key)
+            entry = locked["/".join(key)]
+            package, _, version = entry[0].rpartition("@")
+            if version.startswith("workspace:"):
+                continue
+            packages.add(ComponentIdentity(ComponentIdentity.normalize(package), version))
+            metadata = next((item for item in entry[1:] if isinstance(item, dict)), {})
+            pending.extend(
+                (key, dependency)
+                for field in ("dependencies", "optionalDependencies")
+                for dependency in metadata.get(field, {})
+            )
         return packages
 
     def missing(self, ecosystem: Ecosystem, document: dict[str, Any]) -> list[ComponentIdentity]:
-        return self.missing_components(ecosystem, SbomDocument.components(document))
-
-    def missing_components(
-        self, ecosystem: Ecosystem, actual: set[ComponentIdentity]
-    ) -> list[ComponentIdentity]:
+        actual = SbomDocument.components(document)
         expected = self.expected(ecosystem)
         return sorted(
             item for item in expected
             if not any(item.matches(candidate) for candidate in actual)
         )
+
+
+@dataclass(frozen=True)
+class LockedLicenses:
+    """Read the license that each locked package declares. The lockfiles do not record it."""
+
+    repository_root: Path
+    cargo: str = "cargo"
+
+    def read(self, ecosystem: Ecosystem) -> dict[ComponentIdentity, str]:
+        return self._cargo() if ecosystem is Ecosystem.RUST else self._typescript()
+
+    def _cargo(self) -> dict[ComponentIdentity, str]:
+        result = subprocess.run(
+            [self.cargo, "metadata", "--format-version", "1", "--locked", "--offline", "--all-features"],
+            cwd=self.repository_root, check=True, capture_output=True, text=True,
+        )
+        return {
+            # Older crates separate alternative licenses with a slash.
+            ComponentIdentity(ComponentIdentity.normalize(package["name"]), package["version"]): re.sub(
+                r"\s*/\s*", " OR ", package["license"]
+            )
+            for package in json.loads(result.stdout)["packages"]
+            if package.get("license")
+        }
+
+    def _typescript(self) -> dict[ComponentIdentity, str]:
+        licenses: dict[ComponentIdentity, str] = {}
+        for manifest in (self.repository_root / TYPESCRIPT_WORKSPACE).glob("**/node_modules/**/package.json"):
+            try:
+                package = json.loads(manifest.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(package, dict):
+                continue
+            name, version, declared = (package.get(field) for field in ("name", "version", "license"))
+            if all(isinstance(value, str) and value for value in (name, version, declared)):
+                licenses[ComponentIdentity(ComponentIdentity.normalize(name), version)] = declared
+        return licenses
 
 
 @dataclass(frozen=True)
@@ -378,6 +445,8 @@ class SbomDocument:
             )
             for root in roots:
                 try:
+                    # Keep the relative path of a local package: its reference must stay unique.
+                    value = value.replace(f"file://{root}/", "").replace(f"file://{root.resolve()}/", "")
                     value = value.replace(str(root), ".").replace(str(root.resolve()), ".")
                 except OSError:
                     continue
@@ -426,7 +495,7 @@ class SbomGenerator:
         inventory = LockfileInventory(self.repository_root)
         documents = SbomDocument(self.repository_root)
         native_sboms: dict[str, Path] = {}
-        lockfile_boms: dict[Ecosystem, tuple[Path, ...]] = {}
+        lockfile_boms: dict[Ecosystem, Path] = {}
         matrix: list[dict[str, str]] = []
         for artifact in plan.artifacts:
             inputs: list[Path] = []
@@ -448,12 +517,13 @@ class SbomGenerator:
                 inputs.append(self._syft_bom(artifact.artifact, artifact.identifier, plan.output_root))
             if artifact.include_lockfiles:
                 if artifact.ecosystem not in lockfile_boms:
-                    lockfile_boms[artifact.ecosystem] = self._lockfile_boms(
+                    lockfile_boms[artifact.ecosystem] = self._lockfile_bom(
                         artifact.ecosystem, inventory, plan.output_root
                     )
-                inputs.extend(lockfile_boms[artifact.ecosystem])
+                inputs.append(lockfile_boms[artifact.ecosystem])
             self._merge(inputs, artifact, plan)
             document = json.loads(artifact.output.read_text(encoding="utf-8"))
+            document["metadata"]["component"]["licenses"] = FIRST_PARTY_LICENSES
             normalized = documents.prepare(document)
             missing = (
                 inventory.missing(artifact.ecosystem, normalized)
@@ -481,36 +551,19 @@ class SbomGenerator:
             raise ValueError("native SBOM generation did not cover the release target/profile matrix")
         return matrix
 
-    def _lockfile_boms(
+    def _lockfile_bom(
         self,
         ecosystem: Ecosystem,
         inventory: LockfileInventory,
-        output_root: Path,
-    ) -> tuple[Path, ...]:
-        paths: list[Path] = []
-        actual: set[ComponentIdentity] = set()
-        for relative in ecosystem.lockfiles:
-            lock_path = self.repository_root / relative
-            bom = self._syft_bom(lock_path, f"lock-{relative.replace('/', '-')}", output_root)
-            paths.append(bom)
-            actual.update(SbomDocument.components(json.loads(bom.read_text(encoding="utf-8"))))
-        missing = inventory.missing_components(ecosystem, actual)
-        if missing:
-            paths.append(self._lockfile_supplement(ecosystem, missing, output_root))
-        return tuple(paths)
-
-    def _lockfile_supplement(
-        self,
-        ecosystem: Ecosystem,
-        missing: Sequence[ComponentIdentity],
         output_root: Path,
     ) -> Path:
         purl_type = {
             Ecosystem.RUST: "cargo",
             Ecosystem.TYPESCRIPT: "npm",
         }[ecosystem]
+        licenses = LockedLicenses(self.repository_root, self.cargo).read(ecosystem)
         components: list[dict[str, Any]] = []
-        for identity in missing:
+        for identity in sorted(inventory.expected(ecosystem)):
             name = quote(identity.name, safe=".-_/")
             purl = f"pkg:{purl_type}/{name}@{quote(identity.version, safe='.-_+')}"
             components.append(
@@ -520,7 +573,9 @@ class SbomGenerator:
                     "name": identity.name,
                     "version": identity.version,
                     "purl": purl,
-                    "licenses": [{"license": {"name": "NOASSERTION"}}],
+                    "licenses": [{"expression": licenses[identity]}]
+                    if identity in licenses
+                    else [{"license": {"name": "NOASSERTION"}}],
                 }
             )
         document = {
@@ -534,7 +589,7 @@ class SbomGenerator:
                     "type": "file",
                     "name": f"{ecosystem.value} dependency lock inventory",
                     "version": "1",
-                    "licenses": [{"license": {"name": "NOASSERTION"}}],
+                    "licenses": FIRST_PARTY_LICENSES,
                 },
             },
             "components": components,
@@ -580,7 +635,12 @@ class SbomGenerator:
                 raise FileNotFoundError("cargo-cyclonedx did not produce its JSON document")
             destination = output_root / "intermediate" / f"{artifact.identifier}.cargo.cdx.json"
             destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(generated, destination)
+            document = json.loads(generated.read_text(encoding="utf-8"))
+            package = document["metadata"]["component"]
+            for target in package.get("components", []):
+                # The library and binary targets have the license of their package.
+                target.setdefault("licenses", package.get("licenses", []))
+            destination.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             return destination
         finally:
             generated.unlink(missing_ok=True)
@@ -594,7 +654,7 @@ class SbomGenerator:
             "type": "file",
             "name": artifact.artifact.name,
             "version": sdk_version,
-            "licenses": [{"license": {"name": "NOASSERTION"}}],
+            "licenses": FIRST_PARTY_LICENSES,
             "properties": [
                 {"name": "flektor.target", "value": artifact.cargo_target or ""},
                 {
@@ -627,6 +687,7 @@ class SbomGenerator:
             check=True,
         )
         document = json.loads(destination.read_text(encoding="utf-8"))
+        document["metadata"]["component"]["licenses"] = FIRST_PARTY_LICENSES
         destination.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return destination
 

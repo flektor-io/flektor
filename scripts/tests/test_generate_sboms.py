@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -11,6 +12,7 @@ from generate_sboms import (
     ComponentIdentity,
     Ecosystem,
     ArtifactSbom,
+    LockedLicenses,
     SbomGeneratorKind,
     LockfileInventory,
     SbomDocument,
@@ -241,13 +243,17 @@ class GenerateSbomsTests(unittest.TestCase):
         # Assert
         self.assertEqual(missing, [ComponentIdentity("alpha", "1.0.0")])
 
-    def test_bun_inventory_parses_scoped_packages_and_trailing_commas(self) -> None:
+    def test_bun_inventory_follows_only_the_published_sdk_dependencies(self) -> None:
         # Arrange
         bun_lock = self.repository / "sdk/typescript/bun.lock"
         bun_lock.parent.mkdir(parents=True, exist_ok=True)
         bun_lock.write_text(
-            '{"packages":{"@scope/lib":["@scope/lib@1.2.3","",{},"hash"],'
-            '"alpha":["alpha@2.0.0","",{},"hash"],},}',
+            '{"workspaces":{"packages/sdk":{"dependencies":{"@scope/lib":"^1"},'
+            '"optionalDependencies":{"@flektor-io/runtime":"0.1.0"},"devDependencies":{"tool":"^9"},},},'
+            '"packages":{"@scope/lib":["@scope/lib@1.2.3","",{"dependencies":{"alpha":"^2"}},"hash"],'
+            '"@scope/lib/alpha":["alpha@2.0.0","",{},"hash"],"alpha":["alpha@1.0.0","",{},"hash"],'
+            '"@flektor-io/runtime":["@flektor-io/runtime@workspace:packages/runtime"],'
+            '"tool":["tool@9.0.0","",{},"hash"],},}',
             encoding="utf-8",
         )
 
@@ -260,23 +266,28 @@ class GenerateSbomsTests(unittest.TestCase):
             {ComponentIdentity("@scope/lib", "1.2.3"), ComponentIdentity("alpha", "2.0.0")},
         )
 
-    def test_lockfile_components_omitted_by_scanner_can_be_added_from_the_lock(self) -> None:
+    def test_lockfile_components_have_the_license_of_their_package(self) -> None:
         # Arrange
         (self.repository / "Cargo.lock").write_text(
             '[[package]]\nname = "alpha"\nversion = "1.0.0"\nsource = "registry+https://example.test"\n',
             encoding="utf-8",
         )
         inventory = LockfileInventory(self.repository)
-        missing = inventory.expected(Ecosystem.RUST)
+        metadata = json.dumps(
+            {"packages": [{"name": "alpha", "version": "1.0.0", "license": "MIT/Apache-2.0"}]}
+        )
 
         # Act
-        supplement = SbomGenerator(self.repository)._lockfile_supplement(
-            Ecosystem.RUST, sorted(missing), self.output
-        )
-        document = json.loads(supplement.read_text(encoding="utf-8"))
+        with patch(
+            "generate_sboms.subprocess.run",
+            return_value=subprocess.CompletedProcess([], 0, stdout=metadata),
+        ):
+            bom = SbomGenerator(self.repository)._lockfile_bom(Ecosystem.RUST, inventory, self.output)
+        document = json.loads(bom.read_text(encoding="utf-8"))
 
         # Assert
         self.assertEqual(inventory.missing(Ecosystem.RUST, document), [])
+        self.assertEqual(document["components"][0]["licenses"], [{"expression": "MIT OR Apache-2.0"}])
         self.assertEqual(
             document["metadata"]["component"]["name"],
             "rust dependency lock inventory",
@@ -332,6 +343,36 @@ class GenerateSbomsTests(unittest.TestCase):
         self.assertEqual(nested["name"], "beta")
         self.assertEqual(nested["version"], "NOASSERTION")
         self.assertTrue(nested["licenses"])
+
+    def test_prepare_keeps_the_references_of_local_packages_unique(self) -> None:
+        # Arrange
+        document = self.document()
+        document["dependencies"] = [
+            {
+                "ref": "root",
+                "dependsOn": [f"path+file://{self.repository}/{name}#0.1.0" for name in ("engine/core", "hosting")],
+            }
+        ]
+
+        # Act
+        prepared = self.sbom_document.prepare(document)
+
+        # Assert
+        self.assertEqual(
+            prepared["dependencies"][0]["dependsOn"], ["path+engine/core#0.1.0", "path+hosting#0.1.0"]
+        )
+
+    def test_typescript_licenses_come_from_the_installed_packages(self) -> None:
+        # Arrange
+        manifest = self.repository / "sdk/typescript/node_modules/alpha/package.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text('{"name":"alpha","version":"1.0.0","license":"MIT"}', encoding="utf-8")
+
+        # Act
+        licenses = LockedLicenses(self.repository).read(Ecosystem.TYPESCRIPT)
+
+        # Assert
+        self.assertEqual(licenses, {ComponentIdentity("alpha", "1.0.0"): "MIT"})
 
     def test_prepare_rejects_credential_like_values(self) -> None:
         # Arrange
