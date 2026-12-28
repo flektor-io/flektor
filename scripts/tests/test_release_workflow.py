@@ -688,13 +688,16 @@ class ReleaseWorkflowTests(unittest.TestCase):
             with self.subTest(job=job):
                 # Act
                 step = next(step for step in jobs[job]["steps"] if script in step.get("run", ""))
-                direct = next(step for step in jobs[job]["steps"] if "on hosted runners" in step.get("name", "")
-                              or "build_plugin_sidecars.py" in step.get("run", ""))
+                direct = [step["if"] for step in jobs[job]["steps"]
+                          if step.get("name") == "Build the release CLI on hosted runners"
+                          or "build_plugin_sidecars.py" in step.get("run", "")]
 
                 # Assert
                 self.assertIn("endsWith(matrix.target, '-unknown-linux-gnu')", step["if"])
                 self.assertIn("check_glibc_floor.py --maximum 2.28", step["run"])
-                self.assertIn("runner.os != 'Linux'", direct["if"])
+                self.assertTrue(direct)
+                for condition in direct:
+                    self.assertRegex(condition, r"runner\.os (!= 'Linux'|== 'macOS'|== 'Windows')")
 
     def test_heavy_linux_jobs_prepare_the_runner(self) -> None:
         # Arrange
@@ -727,6 +730,19 @@ class ReleaseWorkflowTests(unittest.TestCase):
         # Assert
         self.assertNotEqual(selection, -1)
         self.assertLess(selection, providers)
+
+    def test_windows_connector_builds_load_the_msvc_environment(self) -> None:
+        # Arrange
+        jobs = yaml.safe_load((REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))["jobs"]
+
+        # Act
+        steps = [step for step in jobs["build-plugin-sidecars"]["steps"]
+                 if "build_plugin_sidecars.py" in step.get("run", "") and "Windows" in step["if"]]
+
+        # Assert
+        self.assertEqual(len(steps), 1)
+        self.assertEqual(steps[0]["shell"], "cmd")
+        self.assertLess(steps[0]["run"].index("vcvars64.bat"), steps[0]["run"].index("build_plugin_sidecars.py"))
 
     def test_plugin_build_plan_preserves_provider_features_and_runner_checks(self) -> None:
         catalog = json.loads((REPOSITORY_ROOT / "plugins/manager/publication-catalog.json").read_text(encoding="utf-8"))

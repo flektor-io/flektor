@@ -89,7 +89,7 @@ scripts/release/build_plugin_sidecars_alpine.sh x86_64-unknown-linux-musl
 # Linux arm64 musl, built natively in Alpine Docker from the M5 MacBook
 scripts/release/build_plugin_sidecars_alpine.sh aarch64-unknown-linux-musl
 
-# Windows x64 builder (run on the Windows PC)
+# Windows x64 builder (run on the Windows PC, in PowerShell with the x64 Visual Studio environment)
 # Keep personal paths out of the published binaries.
 $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
 $rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { "$env:USERPROFILE\.rustup" }
