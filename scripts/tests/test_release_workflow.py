@@ -41,11 +41,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("postprocess_darwin_library", postprocess["run"])
         self.assertLess(native_steps.index(build), native_steps.index(postprocess))
         self.assertLess(native_steps.index(postprocess), upload_index)
-        step = next(
-            step for step in workflow["jobs"]["validate"]["steps"]
-            if step.get("name") == "Stage native runtime profiles for all targets"
-        )
-        self.assertEqual(step["env"]["FLEKTOR_DARWIN_ARTIFACT_PREPARED"], "1")
+        self.assertEqual(workflow["jobs"]["validate"]["env"]["FLEKTOR_DARWIN_ARTIFACT_PREPARED"], "1")
 
     def test_service_profile_e2e_packages_matching_universal_artifacts(self) -> None:
         script = (REPOSITORY_ROOT / "scripts/tests/run_service_profile_e2e.sh").read_text(

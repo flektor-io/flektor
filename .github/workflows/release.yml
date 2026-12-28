@@ -421,6 +421,8 @@ jobs:
     env:
       # Package the approved builds. A local build would replace the glibc 2.28 library of this runner's target.
       FLEKTOR_SKIP_NATIVE_BUILD: "1"
+      # The macOS build job already prepared its library. The SDK build packages it again.
+      FLEKTOR_DARWIN_ARTIFACT_PREPARED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -496,7 +498,6 @@ jobs:
         run: python3 scripts/release/package_native_hosts.py
         env:
           FLEKTOR_REQUIRE_ALL_NATIVE_BRIDGES: "1"
-          FLEKTOR_DARWIN_ARTIFACT_PREPARED: "1"
           FLEKTOR_RELEASE_TAG: ${{ env.RELEASE_TAG }}
       - name: Validate release tag
         run: |
