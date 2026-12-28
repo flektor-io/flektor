@@ -15,7 +15,7 @@ from commit_history import ALLOWED_TYPES, HEADER, CommitHistory, GitCommit
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 BASELINE_PATH = Path("scripts/internal/commit-lint-baseline.txt")
-IMPERATIVE_EXCEPTIONS = {"seed", "speed", "read", "spread", "lead"}
+IMPERATIVE_EXCEPTIONS = {"bring", "seed", "speed", "read", "spread", "lead"}
 
 
 @dataclass(frozen=True)

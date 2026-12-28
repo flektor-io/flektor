@@ -66,6 +66,16 @@ class CommitLinterTests(unittest.TestCase):
         self.assertIn("subject exceeds 72 characters", reasons)
         self.assertNotIn("breaking changes require one Migration footer", reasons)
 
+    def test_linter_accepts_imperative_verbs_that_end_in_ing(self) -> None:
+        # Arrange
+        self._commit("chore: bring the branch up to date with main")
+
+        # Act
+        violations = self.linter.violations(self.base, "HEAD")
+
+        # Assert
+        self.assertEqual(violations, [])
+
     def test_linter_accepts_a_breaking_change_without_a_legacy_migration_footer(self) -> None:
         # Arrange
         head = self._commit(
