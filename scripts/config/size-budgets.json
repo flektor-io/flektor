@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "toleranceRatio": 0.02,
-  "baselineRevision": "2e1060f2b1024b09e90923046a78f467ddb0427e",
+  "baselineRevision": "153178db5685b012468d8d7b28682500c03d2c18",
   "baselineStatus": "active-mixed-measured-and-hard-ceilings",
   "artifacts": {
     "bridge/aarch64-apple-darwin/universal": {
@@ -77,37 +77,37 @@
     "rust/flektor-contracts": {
       "mode": "measured",
       "limitsBytes": {
-        "tarballBytes": 739446
+        "tarballBytes": 749147
       }
     },
     "rust/flektor-core": {
       "mode": "measured",
       "limitsBytes": {
-        "tarballBytes": 566718
+        "tarballBytes": 576241
       }
     },
     "rust/flektor-runtime": {
       "mode": "measured",
       "limitsBytes": {
-        "tarballBytes": 932108
+        "tarballBytes": 956378
       }
     },
     "rust/flektor-host": {
       "mode": "measured",
       "limitsBytes": {
-        "tarballBytes": 1419392
+        "tarballBytes": 1449657
       }
     },
     "rust/flektor-sdk": {
       "mode": "measured",
       "limitsBytes": {
-        "tarballBytes": 494441
+        "tarballBytes": 503935
       }
     },
     "rust/flektor-plugin-sdk": {
       "mode": "measured",
       "limitsBytes": {
-        "tarballBytes": 117386
+        "tarballBytes": 119096
       }
     },
     "npm/@flektor-io/sdk": {
