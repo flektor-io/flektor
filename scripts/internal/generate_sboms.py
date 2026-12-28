@@ -296,8 +296,11 @@ class LockfileInventory:
             package, _, version = entry[0].rpartition("@")
             if version.startswith("workspace:"):
                 continue
-            packages.add(ComponentIdentity(ComponentIdentity.normalize(package), version))
             metadata = next((item for item in entry[1:] if isinstance(item, dict)), {})
+            if metadata.get("cpu") == "none":
+                # Bun records an architecture that it cannot install, and Flektor has no runtime for it.
+                continue
+            packages.add(ComponentIdentity(ComponentIdentity.normalize(package), version))
             pending.extend(
                 (key, dependency)
                 for field in ("dependencies", "optionalDependencies")
@@ -523,7 +526,9 @@ class SbomGenerator:
                 inputs.append(lockfile_boms[artifact.ecosystem])
             self._merge(inputs, artifact, plan)
             document = json.loads(artifact.output.read_text(encoding="utf-8"))
-            document["metadata"]["component"]["licenses"] = FIRST_PARTY_LICENSES
+            document["metadata"]["component"].update(
+                name=artifact.component_name, licenses=FIRST_PARTY_LICENSES
+            )
             normalized = documents.prepare(document)
             missing = (
                 inventory.missing(artifact.ecosystem, normalized)
@@ -696,12 +701,14 @@ class SbomGenerator:
             raise ValueError(f"no SBOM inputs were produced for {artifact.identifier}")
         artifact.output.parent.mkdir(parents=True, exist_ok=True)
         command = self._cyclonedx_prefix(plan.repository_root)
+        # The CycloneDX CLI reads an argument that starts with "@" as a response file.
+        name = artifact.component_name.removeprefix("@")
         command.extend(
             (
                 "merge", "--input-files", *(self._container_path(path, plan.repository_root) for path in inputs),
                 "--output-file", self._container_path(artifact.output, plan.repository_root),
                 "--output-format", "json", "--output-version", "v1_5", "--hierarchical",
-                "--group", "io.flektor", "--name", artifact.component_name, "--version", plan.sdk_version,
+                "--group", "io.flektor", "--name", name, "--version", plan.sdk_version,
             )
         )
         subprocess.run(command, cwd=plan.repository_root, check=True)

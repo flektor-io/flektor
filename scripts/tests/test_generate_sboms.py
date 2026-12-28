@@ -250,7 +250,8 @@ class GenerateSbomsTests(unittest.TestCase):
         bun_lock.write_text(
             '{"workspaces":{"packages/sdk":{"dependencies":{"@scope/lib":"^1"},'
             '"optionalDependencies":{"@flektor-io/runtime":"0.1.0"},"devDependencies":{"tool":"^9"},},},'
-            '"packages":{"@scope/lib":["@scope/lib@1.2.3","",{"dependencies":{"alpha":"^2"}},"hash"],'
+            '"packages":{"@scope/lib":["@scope/lib@1.2.3","",{"dependencies":{"alpha":"^2"},"optionalDependencies":{"native":"1.0.0"}},"hash"],'
+            '"native":["native@1.0.0","",{"os":"linux","cpu":"none"},"hash"],'
             '"@scope/lib/alpha":["alpha@2.0.0","",{},"hash"],"alpha":["alpha@1.0.0","",{},"hash"],'
             '"@flektor-io/runtime":["@flektor-io/runtime@workspace:packages/runtime"],'
             '"tool":["tool@9.0.0","",{},"hash"],},}',
@@ -373,6 +374,20 @@ class GenerateSbomsTests(unittest.TestCase):
 
         # Assert
         self.assertEqual(licenses, {ComponentIdentity("alpha", "1.0.0"): "MIT"})
+
+    def test_merge_does_not_pass_a_scoped_name_as_a_response_file(self) -> None:
+        # Arrange
+        self.make_release_artifacts()
+        plan = SbomPlan.for_release(self.repository, self.artifacts, self.repository / "output")
+        artifact = next(item for item in plan.artifacts if item.identifier == "npm-sdk")
+
+        # Act
+        with patch("generate_sboms.subprocess.run") as run:
+            SbomGenerator(self.repository)._merge([self.repository / "input.cdx.json"], artifact, plan)
+
+        # Assert
+        command = run.call_args.args[0]
+        self.assertFalse([argument for argument in command if argument.startswith("@")])
 
     def test_prepare_rejects_credential_like_values(self) -> None:
         # Arrange
