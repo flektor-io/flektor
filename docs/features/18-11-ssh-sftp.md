@@ -87,7 +87,8 @@ Its value has this shape:
 
 The profile allows at most 64 exact host/port grants and 32 local and remote roots. Local roots
 must exist and are canonicalized at profile load. Remote roots and transfer paths are normalized;
-`..`, symlink escapes, and out-of-root paths are denied. File and transfer ceilings are nonzero,
+`..`, symlink escapes, and out-of-root paths are denied. Remote paths always use `/`, also when the Host
+runs on Windows; local paths use the syntax of the Host. File and transfer ceilings are nonzero,
 with a 2 GiB maximum transfer ceiling. Buffers range from 4 KiB to 1 MiB; each output stream is
 capped at 1 MiB; concurrency is at most 256. Workflow `timeoutMs` is capped at 300 seconds and by
 the profile ceiling. Algorithm allowlists default to the provider's modern KEX, cipher, and MAC
@@ -121,7 +122,7 @@ reconciliation.
 ## Source and evidence
 
 The workflow-facing contract is in `connectors/ssh/src/lib.rs`. The Host provider is in
-`connectors/ssh/provider/src/{lib.rs,profile.rs,client.rs,runner.rs}`; the runtime profile route is
+`connectors/ssh/provider/src/{lib.rs,profile.rs,client.rs,remote_path.rs,runner.rs}`; the runtime profile route is
 in `sdk/rust/src/runtime/builder.rs`, and SSH egress matching is in
 `engine/host-api/src/ports/egress.rs`. Local SSH/SFTP conformance is in
 `connectors/ssh/provider/tests/promotion.rs`; provider unit tests cover profile, algorithm,
