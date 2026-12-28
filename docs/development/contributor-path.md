@@ -4,8 +4,8 @@ Use this short path to find the owner, make a focused change, and choose the rig
 
 ## Set up
 
-Install the Rust toolchain pinned in [`rust-toolchain.toml`](../../rust-toolchain.toml), Python 3.11 or
-newer, and PyYAML 6.0.3. From the repository root, check which repository tools are available:
+Install the Rust toolchain pinned in [`rust-toolchain.toml`](../../rust-toolchain.toml), Python 3.15 or
+newer, and PyYAML 6.0.4. From the repository root, check which repository tools are available:
 
 ```sh
 ./scripts/check.sh env

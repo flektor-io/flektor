@@ -101,7 +101,7 @@ class RepositorySetupTests(unittest.TestCase):
         guide = (ROOT / "docs/development/README.md").read_text(encoding="utf-8")
 
         # Act
-        has_python_floor = re.search(r"Python\s+3\.11 or newer", guide) is not None
+        has_python_floor = re.search(r"Python\s+3\.15 or newer", guide) is not None
         has_env_command = "./scripts/check.sh env" in guide
         has_devcontainer = "../.devcontainer/devcontainer.json" in guide
 

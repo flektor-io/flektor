@@ -342,7 +342,7 @@ requested toolchain is unavailable instead of using the machine's global default
 
 ### First release tools
 
-Use Python 3.11 or newer for the repository checks and the pinned release toolchain for
+Use Python 3.15 or newer for the repository checks and the pinned release toolchain for
 publication. On Windows choose a Git Bash shell with a working Python interpreter.
 Shell scripts use LF on checkout. Do not rewrite other contributors' worktrees.
 PowerShell can invoke the Python checks directly with `python` instead of `python3`.

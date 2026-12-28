@@ -100,7 +100,7 @@ third-party dependencies. It needs no checkout and no Rust.
 
 ### Build the artifacts
 
-The builder needs Git, Python 3.11 or newer, the toolchain of
+The builder needs Git, Python 3.15 or newer, the toolchain of
 [`rust-toolchain.toml`](../../rust-toolchain.toml) through rustup, `protoc`, Bun 1.4 or newer and
 Node.js 22.13 or newer with npm. From the repository root, install the pinned Wasm tools once, then
 build:

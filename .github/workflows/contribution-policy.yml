@@ -22,6 +22,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
+      # This checkout can hold a revision without the shared setup action.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
       - name: Fetch the pull request commits
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}

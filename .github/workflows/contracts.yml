@@ -51,6 +51,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
+        with:
+          script-tests: "true"
       - uses: ./.github/actions/free-disk-space
       - uses: ./.github/actions/runner-memory
       - name: Install SASL development headers
@@ -133,6 +136,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-python
+        with:
+          script-tests: "true"
       - uses: ./.github/actions/free-disk-space
       - uses: ./.github/actions/runner-memory
       - uses: ./.github/actions/allow-user-namespaces
@@ -154,15 +160,10 @@ jobs:
         run: |
           ./scripts/toolchain/install_binaryen.sh "$RUNNER_TEMP/binaryen-133"
           echo "$RUNNER_TEMP/binaryen-133/bin" >> "$GITHUB_PATH"
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.15.2"
       - name: Install verified uv 0.13.8
         run: |
           ./scripts/toolchain/install_uv.sh "$RUNNER_TEMP/uv"
           echo "$RUNNER_TEMP/uv" >> "$GITHUB_PATH"
-      - name: Install PyYAML for the Python script tests
-        run: python3 -m pip install 'PyYAML==6.0.4'
       - name: Install TypeScript workspace dependencies
         working-directory: sdk/typescript
         run: bun install --frozen-lockfile

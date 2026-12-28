@@ -31,7 +31,7 @@ materials, connector signatures, and the [npm comparison](#resume-an-interrupted
 Before the first command of a runbook, run:
 
 ```sh
-python3.14 scripts/internal/release_prepare.py --tag v0.1.0
+python3.15 scripts/internal/release_prepare.py --tag v0.1.0
 ```
 
 It checks the source, the disk, the tools, and the version, scope, baseline, changelog, and trust gates.
@@ -47,7 +47,7 @@ After section 8 of the runbook, freeze the signed asset directory:
 
 ```sh
 STATE=target/release-state/v0.1.0
-python3.14 scripts/internal/release_state.py freeze \
+python3.15 scripts/internal/release_state.py freeze \
   --tag "$TAG" --mode manual --artifacts "$ASSET_ROOT" --state "$STATE"
 ```
 
@@ -59,11 +59,11 @@ Record each finished stage with a reference to its evidence. A stage is refused 
 missing:
 
 ```sh
-python3.14 scripts/internal/release_state.py record validate \
+python3.15 scripts/internal/release_state.py record validate \
   --evidence "<consumer check record>" --artifacts "$ASSET_ROOT" --state "$STATE"
-python3.14 scripts/internal/release_state.py record approve \
+python3.15 scripts/internal/release_state.py record approve \
   --evidence "<owner decision>" --artifacts "$ASSET_ROOT" --state "$STATE"
-python3.14 scripts/internal/release_state.py status --artifacts "$ASSET_ROOT" --state "$STATE"
+python3.15 scripts/internal/release_state.py status --artifacts "$ASSET_ROOT" --state "$STATE"
 ```
 
 Evidence text is stored as written. Do not put credentials or private paths in it.
@@ -73,7 +73,7 @@ Evidence text is stored as written. Do not put credentials or private paths in i
 Ask the registry before the first upload and after each interruption:
 
 ```sh
-python3.14 scripts/internal/release_state.py reconcile-npm \
+python3.15 scripts/internal/release_state.py reconcile-npm \
   --artifacts "$ASSET_ROOT" --state "$STATE"
 ```
 
@@ -87,7 +87,7 @@ python3.14 scripts/internal/release_state.py reconcile-npm \
 A candidate that contains `.crate` files also needs the Cargo index:
 
 ```sh
-python3.14 scripts/internal/release_state.py reconcile-cargo \
+python3.15 scripts/internal/release_state.py reconcile-cargo \
   --artifacts "$ASSET_ROOT" --state "$STATE"
 ```
 

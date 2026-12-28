@@ -22,6 +22,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: ./.github/actions/setup-python
       - name: Detect changes that touch sockets, permissions, or file paths
         id: selection
         env:
@@ -64,12 +65,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python
         with:
-          python-version: "3.15.2"
-      - name: Install Python tooling test dependencies
-        run: python -m pip install --disable-pip-version-check PyYAML==6.0.3
+          script-tests: "true"
       - name: Verify release version resolution
         run: |
           set -euo pipefail

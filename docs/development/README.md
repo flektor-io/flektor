@@ -1,7 +1,7 @@
 # Development
 
 Flektor is a Rust workspace with Rust and TypeScript SDKs. The repository scripts require Python
-3.11 or newer and PyYAML 6.0.3. Run `./scripts/check.sh env` to see which checks the installed
+3.15 or newer and PyYAML 6.0.4. Run `./scripts/check.sh env` to see which checks the installed
 tools can run; it reports missing tools and does not install them.
 The [contributor path](contributor-path.md) lists the five first-feedback commands and the three
 repository documents to read before changing a package.

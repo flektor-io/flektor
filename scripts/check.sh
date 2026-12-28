@@ -324,6 +324,7 @@ run_script_tests() {
       test_clippy_replacements \
       test_tooling_inventory \
       test_platform_workflows \
+      test_python_version \
       test_workflow_trust \
       test_doc_links \
       test_check_doc_language \
@@ -728,7 +729,7 @@ case $suite in
   env)
     shift
     if ! command -v python3 >/dev/null 2>&1; then
-      printf '%s\n' "Python 3.11 or newer is required; install it to run the environment checker." >&2
+      printf '%s\n' "Python 3.15 or newer is required; install it to run the environment checker." >&2
       exit 1
     fi
     run_step "development environment" python3 "$internal/check_env.py" "$@"
