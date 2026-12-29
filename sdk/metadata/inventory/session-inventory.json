@@ -40993,6 +40993,24 @@
         "sdk/typescript/packages/sdk/src/testing/handler.ts",
         "integration.testing.HandlerReply",
         "surface.typescript.testing.HandlerReply"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "runtime.BundledConnector",
+        "sdk/typescript/packages/sdk/src/runtime-api.ts",
+        "integration.runtime.BundledConnector",
+        "surface.typescript.runtime.BundledConnector"
+      ],
+      [
+        "typescript",
+        "type",
+        "",
+        "runtime.BundledConnectorName",
+        "sdk/typescript/packages/sdk/src/runtime-api.ts",
+        "integration.runtime.BundledConnectorName",
+        "surface.typescript.runtime.BundledConnectorName"
       ]
     ],
     "scope": {
