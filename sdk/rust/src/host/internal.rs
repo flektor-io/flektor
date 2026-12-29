@@ -168,8 +168,8 @@ pub enum HostServerError {
     #[error("host runtime startup failed: <redacted>")]
     RuntimeStartup(String),
     /// Package and service names come from signed package metadata.
-    #[error("connector packages need services that this Host does not provide: {}", .0.join(", "))]
-    MissingServices(Vec<String>),
+    #[error("connector packages need services that this Host does not provide: {}", missing.join(", "))]
+    MissingServices { missing: Vec<String> },
     #[error("engine listener failed: <redacted>")]
     EngineListener(#[source] IoError),
     #[error("control listener failed: <redacted>")]
@@ -339,7 +339,7 @@ impl HostServer {
         profile: Option<(String, u32)>,
     ) -> Result<Self, HostServerError> {
         let token = token.into();
-        let missing_services = runtime
+        let missing = runtime
             .host()
             .package_diagnostics()
             .into_iter()
@@ -348,8 +348,8 @@ impl HostServer {
                 None => diagnostic.selector,
             })
             .collect::<Vec<_>>();
-        if !missing_services.is_empty() {
-            return Err(HostServerError::MissingServices(missing_services));
+        if !missing.is_empty() {
+            return Err(HostServerError::MissingServices { missing });
         }
         runtime
             .serve()

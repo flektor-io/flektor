@@ -4853,7 +4853,8 @@ pub flektor_sdk::host::native::HostServerError::EngineTransportConfiguration(all
 pub flektor_sdk::host::native::HostServerError::InvalidAdminToken
 pub flektor_sdk::host::native::HostServerError::InvalidScopeCredentials
 pub flektor_sdk::host::native::HostServerError::InvalidToken
-pub flektor_sdk::host::native::HostServerError::MissingServices(alloc::vec::Vec<alloc::string::String>)
+pub flektor_sdk::host::native::HostServerError::MissingServices
+pub flektor_sdk::host::native::HostServerError::MissingServices::missing: alloc::vec::Vec<alloc::string::String>
 pub flektor_sdk::host::native::HostServerError::NonLoopbackWithoutAuthenticator
 pub flektor_sdk::host::native::HostServerError::RuntimeStartup(alloc::string::String)
 pub flektor_sdk::host::native::HostServerError::ServerTask
