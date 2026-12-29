@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/authoring-profile.schema.json",
+  "title": "Flektor authoring profile",
+  "description": "Names and document limits deliberately selected by an application for offline workflow authoring. This profile contains no secret values and is never served by Flektor.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": "1.0.0"
+    },
+    "catalogDigest": {
+      "$ref": "#/$defs/digest"
+    },
+    "builtAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "operations": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "functions": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "$ref": "#/$defs/function"
+      }
+    },
+    "connectionProfiles": {
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/names"
+      }
+    },
+    "messaging": {
+      "$ref": "#/$defs/messaging"
+    },
+    "bindings": {
+      "$ref": "#/$defs/names"
+    },
+    "secrets": {
+      "$ref": "#/$defs/names"
+    },
+    "egress": {
+      "$ref": "#/$defs/egress"
+    },
+    "limits": {
+      "$ref": "#/$defs/limits"
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "version",
+        "catalogDigest"
+      ],
+      "properties": {
+        "version": {
+          "const": "1.0.0"
+        }
+      }
+    },
+    {
+      "anyOf": [
+        {
+          "required": [
+            "bindings"
+          ]
+        },
+        {
+          "required": [
+            "secrets"
+          ]
+        }
+      ],
+      "not": {
+        "required": [
+          "version"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "function": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "args"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "args": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "argsSchema": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": [
+              "object",
+              "boolean"
+            ]
+          }
+        },
+        "resultSchema": {
+          "type": [
+            "object",
+            "boolean"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "names": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "messaging": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "resources": {
+          "$ref": "#/$defs/names"
+        },
+        "subscriptions": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/names"
+          }
+        }
+      }
+    },
+    "egress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "originCount",
+        "originsIncluded"
+      ],
+      "properties": {
+        "originCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "originsIncluded": {
+          "type": "boolean"
+        },
+        "allowedOrigins": {
+          "$ref": "#/$defs/origins"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "originsIncluded": {
+                "const": true
+              }
+            },
+            "required": [
+              "originsIncluded"
+            ]
+          },
+          "then": {
+            "required": [
+              "allowedOrigins"
+            ]
+          },
+          "else": {
+            "properties": {
+              "allowedOrigins": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "origins": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https?://[^/?#]+$"
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "documentBytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "nodes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

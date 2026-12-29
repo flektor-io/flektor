@@ -1,0 +1,10 @@
+{
+  "capabilityResponse": {
+    "acknowledged": 1,
+    "committedOffsets": []
+  },
+  "operatorOutput": {
+    "acknowledged": 1,
+    "committedOffsets": []
+  }
+}

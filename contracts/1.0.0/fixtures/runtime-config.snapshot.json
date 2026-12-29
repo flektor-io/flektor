@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "revision": "fixture-1",
+  "values": {
+    "worker": {
+      "concurrency": 8,
+      "claimLeaseMs": 30000,
+      "deliveryRetryDelayMs": 250
+    },
+    "workflowCompilerCapacity": 64,
+    "validatedDocumentCapacity": 64,
+    "casRetryPolicy": {
+      "maxAttempts": 8,
+      "baseDelayMs": 1,
+      "maxDelayMs": 250
+    }
+  },
+  "fingerprint": "sha256:f002cf1dd37a0125092fd6ab35c02597681e997d8e26b53c9d92506022451714"
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.s3.transfer.v1-response.schema.json",
+  "title": "flektor.s3.transfer.v1 response",
+  "type": "object",
+  "properties": {
+    "uri": { "type": "string" },
+    "body": { "type": "string" },
+    "bodyBase64": { "type": "string", "contentEncoding": "base64" },
+    "bytes": { "type": "integer", "minimum": 0 },
+    "contentType": { "type": ["string", "null"] },
+    "digest": { "type": "string" }
+  },
+  "additionalProperties": false
+}

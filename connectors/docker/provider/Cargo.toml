@@ -1,0 +1,37 @@
+[package]
+name = "flektor-connector-docker-provider"
+version.workspace = true
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/flektor-io/flektor"
+description = "Host-owned Docker provider for Flektor"
+publish = false
+[dependencies]
+bytes.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["client", "http1"] }
+hyper-util = { workspace = true, features = ["tokio"] }
+flektor-plugin-sdk.workspace = true
+async-trait = "0.1"
+flektor-docker = { workspace = true }
+serde.workspace = true
+serde_json = { workspace = true }
+tempfile.workspace = true
+tokio = { workspace = true, default-features = false, features = ["macros", "rt", "time", "net"] }
+zeroize.workspace = true
+
+[dev-dependencies]
+flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+flektor-host = { workspace = true, features = ["external-execution", "plugin-host"] }
+testcontainers = "0.27.3"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flektor-host = { workspace = true, features = ["external-execution", "plugin-host"] }
+
+[[bin]]
+name = "flektor-docker-sidecar"
+path = "src/bin/sidecar.rs"
+
+[lints]
+workspace = true

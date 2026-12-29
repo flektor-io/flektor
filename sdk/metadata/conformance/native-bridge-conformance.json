@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "description": "Shared native bridge conformance fixture. Rust and TypeScript TestSession plus the managed Host run the same Graph and Code workflow results.",
+  "errorCodes": {
+    "targetUnsupported": "NATIVE_BRIDGE_TARGET_UNSUPPORTED",
+    "libraryMissing": "NATIVE_BRIDGE_LIBRARY_MISSING",
+    "abiIncompatible": "NATIVE_BRIDGE_ABI_INCOMPATIBLE",
+    "contractIncompatible": "NATIVE_BRIDGE_CONTRACT_INCOMPATIBLE",
+    "startFailed": "HOST_START_FAILED",
+    "startTimeout": "HOST_START_TIMEOUT"
+  },
+  "bridgeAbi": { "major": 2, "minimumMinor": 4 },
+  "admin": {
+    "option": "hostConfig.admin.enabled",
+    "endpointFunction": "flektor_loopback_host_admin_endpoint",
+    "tokenFunction": "flektor_loopback_host_admin_token",
+    "endpointField": "adminEndpoint",
+    "tokenField": "adminToken",
+    "tokenSeparatedFromExecution": true
+  },
+  "manifestCases": [
+    { "id": "abi-version", "override": { "abiVersion": 1 }, "code": "abiIncompatible" },
+    { "id": "bridge-id", "override": { "bridge": "other" }, "code": "abiIncompatible" },
+    { "id": "schema-version", "override": { "schemaVersion": 1 }, "code": "abiIncompatible" },
+    { "id": "sdk-version", "override": { "sdkVersion": "0.9.0" }, "code": "contractIncompatible" },
+    { "id": "contract-version", "override": { "contractVersion": "2.0.0" }, "code": "contractIncompatible" },
+    { "id": "compatible-sdk-major", "override": { "compatibleSdkMajor": 9 }, "code": "contractIncompatible" },
+    { "id": "unknown-matrix-target", "override": { "supportedTargets": ["unknown"] }, "code": "libraryMissing" },
+    { "id": "entries-not-a-list", "override": { "entries": "not-a-list" }, "code": "libraryMissing" }
+  ],
+  "assetCases": [
+    { "id": "invalid-payload-digest", "entry": { "payload": { "library": { "sha256": "short" } } }, "code": "libraryMissing" },
+    { "id": "invalid-payload-length", "entry": { "payload": { "library": { "bytes": 0 } } }, "code": "libraryMissing" },
+    { "id": "path-traversal", "entry": { "payload": { "library": { "file": "../escape.br" } } }, "code": "libraryMissing" },
+    { "id": "absolute-path", "entry": { "payload": { "library": { "file": "/absolute.br" } } }, "code": "libraryMissing" },
+    { "id": "wrong-file-name", "entry": { "payload": { "library": { "file": "payload/other.br" } } }, "code": "libraryMissing" },
+    { "id": "invalid-library-digest", "entry": { "librarySha256": "short" }, "code": "libraryMissing" }
+  ],
+  "identityCases": [
+    { "id": "abi-version", "override": { "abiVersion": 9 }, "code": "abiIncompatible" },
+    { "id": "bridge-id", "override": { "bridge": "other" }, "code": "abiIncompatible" },
+    { "id": "contract-version", "override": { "contractVersion": "9.9.9" }, "code": "contractIncompatible" },
+    { "id": "sdk-version", "override": { "sdkVersion": "9.9.9" }, "code": "contractIncompatible" },
+    { "id": "source-revision", "override": { "sourceRevision": "not-hex" }, "code": "contractIncompatible" },
+    { "id": "target", "override": { "targetTriple": "aarch64-apple-darwin" }, "code": "targetUnsupported" }
+  ],
+  "optionCases": [
+    { "id": "zero-timeout", "options": { "startupTimeoutMs": 0 }, "code": "startFailed" },
+    { "id": "timeout-above-maximum", "options": { "startupTimeoutMs": 300001 }, "code": "startFailed" },
+    { "id": "startup-id-too-long", "options": { "startupIdLength": 129 }, "code": "startFailed" },
+    { "id": "options-too-large", "options": { "paddingBytes": 65536 }, "code": "startFailed" }
+  ],
+  "nativeRejections": [
+    { "id": "unknown-field", "options": { "surprise": true }, "code": "startFailed" }
+  ],
+  "unsupportedTargets": [
+    "x86_64-apple-darwin",
+    "aarch64-pc-windows-msvc"
+  ],
+  "supportedTargets": [
+    "aarch64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-musl",
+    "x86_64-pc-windows-msvc"
+  ],
+  "limits": { "maxOptionsBytes": 65536, "maxStartupTimeoutMs": 300000, "maxStartupIdLength": 128, "stopDeadlineMs": 30000 },
+  "workflow": {
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": { "id": "bridge-conformance", "entry": ["finish"] },
+      "nodes": [{ "id": "finish", "operation": "core.end", "input": { "answer": 42 } }]
+    },
+    "expectedStatus": "succeeded",
+    "expectedOutput": { "answer": 42 }
+  },
+  "codeWorkflow": {
+    "child": {
+      "id": "bridge-code-child",
+      "version": "1.0.0",
+      "inputSchema": {
+        "type": "object",
+        "required": ["value"],
+        "properties": { "value": { "type": "number" } },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["value"],
+        "properties": { "value": { "type": "number" } },
+        "additionalProperties": false
+      }
+    },
+    "document": {
+      "apiVersion": "1.0.0",
+      "workflow": { "id": "bridge-code-parent", "entry": ["call"] },
+      "nodes": [
+        {
+          "id": "call",
+          "operation": "core.workflow_call",
+          "input": {
+            "workflowId": "bridge-code-child",
+            "version": "1.0.0",
+            "input": { "map": { "value": "@event.value" } }
+          }
+        },
+        {
+          "id": "finish",
+          "operation": "core.end",
+          "input": { "value": "@node.call.output.value" }
+        }
+      ],
+      "edges": [{ "from": { "node": "call", "on": "succeeded" }, "to": "finish" }]
+    },
+    "input": { "value": 42 },
+    "expectedOutput": { "value": 42 }
+  },
+  "lifecycle": {
+    "concurrentHosts": 3,
+    "repeatedStops": 2,
+    "mustRefuseConnectionsAfterStop": true
+  }
+}

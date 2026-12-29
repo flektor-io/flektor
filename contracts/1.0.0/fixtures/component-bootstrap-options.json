@@ -1,0 +1,5 @@
+{
+  "project": "flektor.json",
+  "componentCache": ".flektor/components",
+  "offline": true
+}

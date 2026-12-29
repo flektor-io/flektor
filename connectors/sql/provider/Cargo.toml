@@ -1,0 +1,71 @@
+[package]
+name = "flektor-connector-sql-provider"
+version.workspace = true
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/flektor-io/flektor"
+homepage = "https://flektor.io"
+description = "Host-owned SQL provider for Flektor"
+publish = false
+
+[features]
+default = []
+sql-postgres = [
+    "dep:flektor-contracts",
+    "dep:sqlx",
+    "flektor-contracts/egress",
+    "dep:futures",
+    "dep:url",
+    "dep:base64",
+    "dep:chrono",
+    "dep:metrics",
+    "flektor-contracts/metrics",
+    "sqlx/postgres",
+    "sqlx/chrono",
+    "sqlx/json",
+    "sqlx/tls-rustls-ring-webpki",
+]
+sql-mysql = [
+    "dep:flektor-contracts",
+    "dep:sqlx",
+    "flektor-contracts/egress",
+    "dep:futures",
+    "dep:url",
+    "dep:base64",
+    "dep:chrono",
+    "dep:metrics",
+    "flektor-contracts/metrics",
+    "sqlx/mysql",
+    "sqlx/chrono",
+    "sqlx/json",
+    "sqlx/tls-rustls-ring-webpki",
+]
+[dependencies]
+flektor-plugin-sdk.workspace = true
+async-trait = "0.1"
+flektor-sql.workspace = true
+flektor-contracts = { workspace = true, optional = true }
+futures = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
+base64 = { workspace = true, optional = true }
+chrono = { workspace = true, optional = true }
+metrics = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sqlx = { workspace = true, features = ["runtime-tokio"], optional = true }
+tokio = { workspace = true, default-features = false, features = ["macros", "rt", "sync", "time"] }
+
+[dev-dependencies]
+flektor-hosting-testkit = { workspace = true, features = ["testing"] }
+testcontainers-modules = { version = "0.15.0", features = ["mysql", "postgres"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flektor-host = { workspace = true, features = ["plugin-host"] }
+
+[[bin]]
+name = "flektor-sql-sidecar"
+path = "src/bin/sidecar.rs"
+
+[lints]
+workspace = true

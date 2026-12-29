@@ -1,0 +1,58 @@
+apiVersion: "1.0.0"
+workflow:
+  id: "expense-approval"
+  entry: ["submit"]
+
+nodes:
+  - id: "submit"
+    operation: "core.set"
+    input:
+      set:
+        status: "pending"
+
+  # The expense stays here until somebody sends the "approve" signal.
+  - id: "wait_approval"
+    operation: "core.wait_event"
+    input:
+      eventName: "expense.approval"
+      correlationKey: "@event.expenseId"
+      timeoutMs: 86400000
+
+  - id: "finish"
+    operation: "core.end"
+    input:
+      expenseId: "@event.expenseId"
+      amount: "@event.amount"
+      approvedBy: "@node.wait_approval.output.event.approvedBy"
+
+edges:
+  - from: "submit"
+    to: "wait_approval"
+  - from: "wait_approval"
+    to: "finish"
+
+# What the application can ask or tell a running expense.
+handlers:
+  - kind: "query"
+    name: "status"
+    result: { expression: "path", value: "$.snapshot.variables.status" }
+
+  - kind: "update"
+    name: "startReview"
+    result: { expression: "path", value: "$.payload.status" }
+    variables: { expression: "path", value: "$.payload" }
+
+  - kind: "signal"
+    name: "approve"
+    node: "wait_approval"
+    payload: { expression: "path", value: "$.payload" }
+
+eventCatalog:
+  revision: "1"
+  events:
+    expense.approval:
+      name: "expense.approval"
+      schema:
+        type: "object"
+        required: ["approvedBy"]
+        properties: { approvedBy: { type: "string" } }

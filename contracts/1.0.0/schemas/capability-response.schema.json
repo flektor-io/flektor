@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/capability-response.schema.json",
+  "title": "Flektor versioned capability response",
+  "type": "object",
+  "required": ["capability", "output"],
+  "properties": {
+    "capability": { "type": "string", "pattern": "^flektor\\.[a-z0-9]+(?:\\.[a-z0-9]+)*\\.[a-z0-9]+\\.v[0-9]+$" },
+    "output": {}
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,17 @@
+{
+  "operatorInput": {
+    "subscriptionId": "orders-subscription",
+    "pipelineId": "orders",
+    "sourceProfile": "postgres.orders",
+    "shard": "0",
+    "maxChanges": 100
+  },
+  "capabilityRequest": {
+    "subscriptionId": "orders-subscription",
+    "pipelineId": "orders",
+    "sourceProfile": "postgres.orders",
+    "shard": "0",
+    "maxChanges": 100
+  },
+  "generatedFields": []
+}

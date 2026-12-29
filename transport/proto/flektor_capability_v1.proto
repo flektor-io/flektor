@@ -1,0 +1,102 @@
+syntax = "proto3";
+
+package flektor.capability.v1;
+
+service CapabilityProviderService {
+  rpc Describe(DescribeRequest) returns (DescribeResponse);
+  rpc Health(HealthRequest) returns (HealthResponse);
+  rpc Invoke(InvokeRequest) returns (InvokeResponse);
+}
+
+message DescribeRequest {
+  string contract_version = 1;
+  string engine_contract_digest = 2;
+}
+
+message ProviderIdentity {
+  string id = 1;
+  string version = 2;
+}
+
+message CapabilityDescriptor {
+  string name = 1;
+  string operation = 2;
+  string descriptor_version = 3;
+  string label = 4;
+  string description = 5;
+  string owner = 6;
+  string package_id = 7;
+  string request_schema = 8;
+  string response_schema = 9;
+  string request_schema_digest = 10;
+  string response_schema_digest = 11;
+  string secrets = 12;
+  bool egress = 13;
+  bool retryable = 14;
+  bool cancellable = 15;
+  uint64 max_payload_bytes = 16;
+  string digest = 17;
+  repeated string permissions = 18;
+  string idempotency = 19;
+  string redaction = 20;
+  string persistence = 21;
+  optional bool awaits_external = 22;
+}
+
+message DescribeResponse {
+  string protocol = 1;
+  string contract_version = 2;
+  ProviderIdentity provider = 3;
+  repeated CapabilityDescriptor capabilities = 4;
+}
+
+message HealthRequest {
+  string request_id = 1;
+}
+
+message HealthResponse {
+  string status = 1;
+  string message = 2;
+}
+
+message CapabilityInvocationContext {
+  string request_id = 1;
+  string invocation_id = 2;
+  uint32 attempt = 3;
+  uint64 deadline_unix_ms = 4;
+  string idempotency_key = 5;
+  string traceparent = 6;
+  string tracestate = 7;
+  string baggage = 8;
+  string principal = 9;
+  bool hermetic = 10;
+  bytes egress_policy_json = 11;
+  bytes metadata_json = 12;
+  repeated string secret_handles = 13;
+  repeated string resource_refs = 14;
+}
+
+message InvokeRequest {
+  string capability = 1;
+  string operation = 2;
+  string descriptor_digest = 3;
+  string request_schema_digest = 4;
+  string response_schema_digest = 5;
+  bytes input_json = 6;
+  CapabilityInvocationContext context = 7;
+}
+
+message CapabilityError {
+  string code = 1;
+  string message = 2;
+  string kind = 3;
+  uint64 retry_after_seconds = 4;
+  bytes details_json = 5;
+  string correlation_id = 6;
+}
+
+message InvokeResponse {
+  bytes output_json = 1;
+  CapabilityError error = 2;
+  string correlation_id = 3;
+}

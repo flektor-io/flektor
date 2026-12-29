@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "lane": "decision_stages",
+  "responseBytes": 10240,
+  "samples": 50,
+  "warmup": 5,
+  "tolerance": 0.1,
+  "slopeTolerance": 0.1,
+  "rounds": 2,
+  "cells": {
+    "40": {
+      "workloadDigest": "sha256:74ccac3ba8e676a24d7d2e85e52dff9c91de18ac71b10ccf5829c68e30814316",
+      "blocksPerExecution": 886554.7,
+      "bytesPerExecution": 155782819.5,
+      "roundSpread": {
+        "blocksPerExecution": 0.00271,
+        "bytesPerExecution": 0.00146
+      }
+    },
+    "80": {
+      "workloadDigest": "sha256:82da4caa165ca9fd2303f43c13a34ba597595b488fdf3e73bca767a0784ea5a2",
+      "blocksPerExecution": 2506661.6,
+      "bytesPerExecution": 410402665.8,
+      "roundSpread": {
+        "blocksPerExecution": 0.00118,
+        "bytesPerExecution": 0.00148
+      }
+    },
+    "160": {
+      "workloadDigest": "sha256:3ac3d96e626b73a877da2027a8c00d12a61fb3ebb4c75cd0089af5a611103fff",
+      "blocksPerExecution": 7623307.5,
+      "bytesPerExecution": 1194061696.8,
+      "roundSpread": {
+        "blocksPerExecution": 0.00499,
+        "bytesPerExecution": 0.00195
+      }
+    },
+    "320": {
+      "workloadDigest": "sha256:1b1046f3722ca3cdd758fe8f68dc74adbec6104b6ff4c589ad2986127be8b48f",
+      "blocksPerExecution": 23978600.4,
+      "bytesPerExecution": 3689393010.9,
+      "roundSpread": {
+        "blocksPerExecution": 0.00312,
+        "bytesPerExecution": 0.00152
+      }
+    }
+  },
+  "slope": {
+    "fromNodes": 40,
+    "toNodes": 320,
+    "blocksPerExecution": 1.586,
+    "bytesPerExecution": 1.522
+  }
+}

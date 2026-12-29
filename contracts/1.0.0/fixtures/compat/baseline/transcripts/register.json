@@ -1,0 +1,29 @@
+{
+  "method": "/flektor.control.v1.ControlService/RegisterGraphWorkflow",
+  "request": {
+    "documentJson": "eyJhcGlWZXJzaW9uIjoiMS4wLjAiLCJub2RlcyI6W3siaWQiOiJmaW5pc2giLCJpbnB1dCI6eyJjb21wYXQiOnRydWV9LCJvcGVyYXRpb24iOiJjb3JlLmVuZCJ9XSwid29ya2Zsb3ciOnsiZW50cnkiOlsiZmluaXNoIl0sImlkIjoiY29tcGF0LWJhc2VsaW5lIn19",
+    "idempotencyKey": "flektor-rust-sdk-register-compat-baseline-1.0.0",
+    "requestId": "compat-register",
+    "scope": {
+      "environment": "default",
+      "organization": "local",
+      "project": "default"
+    },
+    "workflowId": "compat-baseline",
+    "workflowVersion": "1.0.0"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "digest": "sha256:8721f331f103c640f483e6a6145f13850400dc4ca647cc3f102f29ffdcb8c17a",
+      "duplicate": false,
+      "outcome": "Created",
+      "status": "registered",
+      "workflowId": "compat-baseline",
+      "workflowVersion": "1.0.0"
+    }
+  },
+  "normalize": [
+    "/request/requestId"
+  ]
+}

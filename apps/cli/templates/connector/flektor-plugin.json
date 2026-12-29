@@ -1,0 +1,16 @@
+{
+  "engineCompatibility": "^1.0.0",
+  "protocolCompatibility": "^1",
+  "permissions": {
+    "network": [],
+    "filesystemRead": [],
+    "filesystemWrite": [],
+    "environment": [],
+    "subprocess": false,
+    "secrets": []
+  },
+  "provenance": {
+    "sourceRevision": "uncommitted",
+    "repository": "local"
+  }
+}

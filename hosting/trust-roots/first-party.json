@@ -1,0 +1,26 @@
+{
+  "roots": [
+    {
+      "id": "flektor-root-2026",
+      "publicKey": "IKxWlUYdsgEUKv9kBtdDneyrKi2Ub+wVC2Q6TSUMXr4=",
+      "status": "active",
+      "notAfter": null
+    },
+    {
+      "id": "flektor-recovery-root-2026",
+      "publicKey": "8Ppecp7GDRiuTdNJvwesV0qlxZ42opUrQEfQUhTUSKs=",
+      "status": "active",
+      "notAfter": null
+    }
+  ],
+  "releaseKeys": [
+    {
+      "id": "flektor-release-2026",
+      "publicKey": "5mn0nATzs5R8wyCkiI/s2sa7z9maArYvWczvfsWjIeY=",
+      "rootId": "flektor-root-2026",
+      "signature": "Mj8PBjsZNKD8J1e+4UN+9Rq8dse2DECy/4Zqn+ir0Xflv0piqSQSQn0tyIEEt8od0ELH+8G2U8DOFFbhl6HlAQ==",
+      "status": "active",
+      "notAfter": "2028-12-17T00:00:00Z"
+    }
+  ]
+}

@@ -1,0 +1,1252 @@
+{
+  "version": "1.0.0",
+  "workflowPermissions": [
+    "workflow.start",
+    "workflow.read",
+    "workflow.control"
+  ],
+  "adminRoles": [
+    {
+      "name": "workflow_user",
+      "permissions": [
+        "workflow.start",
+        "workflow.read",
+        "workflow.control"
+      ]
+    },
+    {
+      "name": "tenant_operator",
+      "permissions": [
+        "host.status.read",
+        "host.admission.control",
+        "registry.tag.move",
+        "registry.version.disable",
+        "ingress.reprocess",
+        "deployment.read",
+        "deployment.rollout"
+      ]
+    },
+    {
+      "name": "migration_operator",
+      "permissions": [
+        "execution.migrate.apply",
+        "execution.migrate.plan",
+        "execution.migrate.read",
+        "execution.repin"
+      ]
+    },
+    {
+      "name": "host_administrator",
+      "permissions": [
+        "config.apply",
+        "credential.rotate",
+        "deployment.read",
+        "deployment.rollout",
+        "egress.control",
+        "execution.migrate.apply",
+        "execution.migrate.read",
+        "execution.repin",
+        "host.admission.control",
+        "host.drain",
+        "host.organization.offboard",
+        "host.quota.configure",
+        "host.status.read",
+        "ingress.reprocess",
+        "plugin.activate",
+        "plugin.retire",
+        "execution.bulk",
+        "execution.terminate",
+        "registry.tag.move",
+        "registry.version.disable",
+        "registry.versions.read",
+        "schedule.backfill",
+        "schedule.control",
+        "worker.drain"
+      ]
+    }
+  ],
+  "adminPermissions": [
+    {
+      "name": "host.status.read",
+      "stability": "stable"
+    },
+    {
+      "name": "host.admission.control",
+      "stability": "stable"
+    },
+    {
+      "name": "host.drain",
+      "stability": "stable"
+    },
+    {
+      "name": "host.quota.configure",
+      "stability": "experimental"
+    },
+    {
+      "name": "host.organization.offboard",
+      "stability": "experimental"
+    },
+    {
+      "name": "config.apply",
+      "stability": "experimental"
+    },
+    {
+      "name": "registry.tag.move",
+      "stability": "stable"
+    },
+    {
+      "name": "registry.version.disable",
+      "stability": "experimental"
+    },
+    {
+      "name": "registry.versions.read",
+      "stability": "stable"
+    },
+    {
+      "name": "worker.drain",
+      "stability": "experimental"
+    },
+    {
+      "name": "plugin.activate",
+      "stability": "experimental"
+    },
+    {
+      "name": "plugin.retire",
+      "stability": "experimental"
+    },
+    {
+      "name": "credential.rotate",
+      "stability": "experimental"
+    },
+    {
+      "name": "egress.control",
+      "stability": "experimental"
+    },
+    {
+      "name": "schedule.control",
+      "stability": "experimental"
+    },
+    {
+      "name": "schedule.backfill",
+      "stability": "experimental"
+    },
+    {
+      "name": "ingress.reprocess",
+      "stability": "experimental"
+    },
+    {
+      "name": "deployment.read",
+      "stability": "stable"
+    },
+    {
+      "name": "deployment.rollout",
+      "stability": "stable"
+    },
+    {
+      "name": "execution.migrate.plan",
+      "stability": "experimental"
+    },
+    {
+      "name": "execution.migrate.apply",
+      "stability": "experimental"
+    },
+    {
+      "name": "execution.migrate.read",
+      "stability": "experimental"
+    },
+    {
+      "name": "execution.repin",
+      "stability": "experimental"
+    },
+    {
+      "name": "execution.bulk",
+      "stability": "experimental"
+    },
+    {
+      "name": "execution.terminate",
+      "stability": "experimental"
+    }
+  ],
+  "hostAdminOperations": [
+    {
+      "name": "host.admin_receipt.read",
+      "permission": "host.status.read",
+      "stability": "stable",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.admission.pause",
+      "permission": "host.admission.control",
+      "stability": "stable",
+      "changeClass": "reversible_containment",
+      "rollback": "resume_admission",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "local",
+        "remote"
+      ]
+    },
+    {
+      "name": "host.admission.resume",
+      "permission": "host.admission.control",
+      "stability": "stable",
+      "changeClass": "reversible_containment",
+      "rollback": "pause_admission",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "local",
+        "remote"
+      ]
+    },
+    {
+      "name": "host.config.apply",
+      "permission": "config.apply",
+      "stability": "experimental",
+      "changeClass": "reversible_containment",
+      "rollback": "rollback_config",
+      "auditPolicy": "required",
+      "nature": [
+        "local",
+        "remote"
+      ]
+    },
+    {
+      "name": "host.config.rollback",
+      "permission": "config.apply",
+      "stability": "experimental",
+      "changeClass": "reversible_containment",
+      "rollback": "apply_config",
+      "auditPolicy": "required",
+      "nature": [
+        "local",
+        "remote"
+      ]
+    },
+    {
+      "name": "host.quota.set",
+      "permission": "host.quota.configure",
+      "stability": "experimental",
+      "changeClass": "registry",
+      "rollback": "not_applicable",
+      "auditPolicy": "required",
+      "nature": [
+        "local",
+        "remote"
+      ]
+    },
+    {
+      "name": "host.usage.read",
+      "permission": "host.status.read",
+      "stability": "experimental",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.organization.offboard.preview",
+      "permission": "host.organization.offboard",
+      "stability": "experimental",
+      "changeClass": "destructive",
+      "rollback": "not_applicable",
+      "auditPolicy": "required",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.organization.offboard.apply",
+      "permission": "host.organization.offboard",
+      "stability": "experimental",
+      "changeClass": "destructive",
+      "rollback": "not_applicable",
+      "auditPolicy": "required",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.organization.offboard.receipt.read",
+      "permission": "host.organization.offboard",
+      "stability": "experimental",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "required",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.credential.session.revoke",
+      "permission": "credential.rotate",
+      "stability": "experimental",
+      "changeClass": "reversible_containment",
+      "rollback": "not_applicable",
+      "auditPolicy": "required",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.credential.token.set_accepted",
+      "permission": "credential.rotate",
+      "stability": "experimental",
+      "changeClass": "reversible_containment",
+      "rollback": "set_accepted_tokens",
+      "auditPolicy": "required",
+      "nature": [
+        "local",
+        "remote"
+      ]
+    },
+    {
+      "name": "host.deployment.build.set_state",
+      "permission": "deployment.rollout",
+      "stability": "experimental",
+      "changeClass": "registry",
+      "rollback": "not_applicable",
+      "auditPolicy": "required",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.deployment.read",
+      "permission": "deployment.read",
+      "stability": "stable",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.deployment.rollout.set_policy",
+      "permission": "deployment.rollout",
+      "stability": "stable",
+      "changeClass": "registry",
+      "rollback": "not_applicable",
+      "auditPolicy": "required",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.drain",
+      "permission": "host.drain",
+      "stability": "stable",
+      "changeClass": "reversible_containment",
+      "rollback": "resume_admission",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "local",
+        "remote"
+      ]
+    },
+    {
+      "name": "host.egress.policy.apply",
+      "permission": "egress.control",
+      "stability": "experimental",
+      "changeClass": "reversible_containment",
+      "rollback": "apply_previous_policy",
+      "auditPolicy": "required",
+      "nature": [
+        "local",
+        "remote"
+      ]
+    },
+    {
+      "name": "host.egress.policy.read",
+      "permission": "host.status.read",
+      "stability": "experimental",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "local",
+        "remote"
+      ]
+    },
+    {
+      "name": "host.operators.allow_set.read",
+      "permission": "host.status.read",
+      "stability": "experimental",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "local",
+        "remote"
+      ]
+    },
+    {
+      "name": "host.operators.allow",
+      "permission": "plugin.activate",
+      "stability": "experimental",
+      "changeClass": "registry",
+      "rollback": "not_applicable",
+      "auditPolicy": "required",
+      "nature": [
+        "local",
+        "remote"
+      ]
+    },
+    {
+      "name": "host.ingress.quarantine.reprocess",
+      "permission": "ingress.reprocess",
+      "stability": "experimental",
+      "changeClass": "reversible_containment",
+      "rollback": "not_applicable",
+      "auditPolicy": "required",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.schedule.backfill",
+      "permission": "schedule.backfill",
+      "stability": "experimental",
+      "changeClass": "reversible_containment",
+      "rollback": "not_applicable",
+      "auditPolicy": "required",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.schedule.trigger",
+      "permission": "schedule.control",
+      "stability": "experimental",
+      "changeClass": "reversible_containment",
+      "rollback": "not_applicable",
+      "auditPolicy": "required",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.status",
+      "permission": "host.status.read",
+      "stability": "stable",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.workers.list",
+      "permission": "host.status.read",
+      "stability": "experimental",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.workflow.tag.move",
+      "permission": "registry.tag.move",
+      "stability": "stable",
+      "changeClass": "registry",
+      "rollback": "restore_previous_tag",
+      "auditPolicy": "required",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.workflow.tag_history.read",
+      "permission": "host.status.read",
+      "stability": "stable",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.workflow.version.disable",
+      "permission": "registry.version.disable",
+      "stability": "experimental",
+      "changeClass": "reversible_containment",
+      "rollback": "enable_version",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.workflow.version.enable",
+      "permission": "registry.version.disable",
+      "stability": "experimental",
+      "changeClass": "registry",
+      "rollback": "disable_version",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.workflow.versions.read",
+      "permission": "registry.versions.read",
+      "stability": "stable",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.execution.migration.apply",
+      "permission": "execution.migrate.apply",
+      "stability": "experimental",
+      "changeClass": "registry",
+      "rollback": "not_applicable",
+      "auditPolicy": "required",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.execution.pins.repin",
+      "permission": "execution.repin",
+      "stability": "experimental",
+      "changeClass": "registry",
+      "rollback": "not_applicable",
+      "auditPolicy": "required",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.execution.migration.receipt.read",
+      "permission": "execution.migrate.read",
+      "stability": "experimental",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "remote"
+      ]
+    },
+    {
+      "name": "host.execution.migration.plan",
+      "permission": "execution.migrate.plan",
+      "stability": "experimental",
+      "changeClass": "read_only",
+      "rollback": "not_applicable",
+      "auditPolicy": "best_effort",
+      "nature": [
+        "remote"
+      ]
+    }
+  ],
+  "controlReadOperations": [
+    {
+      "name": "flektor.control.v1.ControlService.QueryExecutions",
+      "stability": "experimental",
+      "idempotent": true,
+      "dataSource": "indexed_visibility_projection"
+    },
+    {
+      "name": "flektor.control.v1.ControlService.CountExecutions",
+      "stability": "experimental",
+      "idempotent": true,
+      "dataSource": "indexed_visibility_projection"
+    },
+    {
+      "name": "flektor.control.v1.ControlService.PreviewBatch",
+      "stability": "experimental",
+      "idempotent": true,
+      "dataSource": "indexed_visibility_projection"
+    },
+    {
+      "name": "flektor.control.v1.ControlService.GetBatch",
+      "stability": "experimental",
+      "idempotent": true,
+      "dataSource": "durable_execution_store"
+    },
+    {
+      "name": "flektor.control.v1.ControlService.QueryArchive",
+      "stability": "experimental",
+      "idempotent": true,
+      "dataSource": "archive_store"
+    },
+    {
+      "name": "flektor.control.v1.ControlService.GetArchivedExecution",
+      "stability": "experimental",
+      "idempotent": true,
+      "dataSource": "archive_store"
+    },
+    {
+      "name": "flektor.control.v1.ControlService.GetSchedule",
+      "stability": "experimental",
+      "idempotent": true,
+      "dataSource": "durable_schedule_store"
+    },
+    {
+      "name": "flektor.control.v1.ControlService.ListSchedules",
+      "stability": "experimental",
+      "idempotent": true,
+      "dataSource": "durable_schedule_store"
+    },
+    {
+      "name": "flektor.control.v1.ControlService.PlanMigration",
+      "stability": "experimental",
+      "idempotent": true,
+      "dataSource": "durable_execution_store"
+    },
+    {
+      "name": "flektor.control.v1.ControlService.GetMigrationReceipt",
+      "stability": "experimental",
+      "idempotent": true,
+      "dataSource": "durable_execution_store"
+    }
+  ],
+  "controlOperations": [
+    {
+      "name": "flektor.control.v1.ControlService.SettlePromise",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "idempotency_key"
+      ]
+    },
+    {
+      "name": "flektor.control.v1.ControlService.GetPromise",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": false,
+      "keyFields": []
+    },
+    {
+      "name": "flektor.control.v1.ControlService.RestoreArchive",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    {
+      "name": "flektor.control.v1.ControlService.CreateSchedule",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    {
+      "name": "flektor.control.v1.ControlService.DeleteSchedule",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    {
+      "name": "flektor.control.v1.ControlService.PauseSchedule",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    {
+      "name": "flektor.control.v1.ControlService.ResumeSchedule",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    {
+      "name": "flektor.control.v1.ControlService.UpdateSchedule",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    {
+      "name": "flektor.control.v1.ControlService.TriggerSchedule",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "schedule_id",
+        "trigger_id"
+      ]
+    },
+    {
+      "name": "flektor.control.v1.ControlService.BackfillSchedule",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    {
+      "name": "flektor.control.v1.ControlService.ApplyMigration",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    {
+      "name": "flektor.control.v1.ControlService.ApplyBatch",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    {
+      "name": "flektor.control.v1.ControlService.PauseBatch",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    {
+      "name": "flektor.control.v1.ControlService.ResumeBatch",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    },
+    {
+      "name": "flektor.control.v1.ControlService.CancelBatch",
+      "stability": "experimental",
+      "idempotent": true,
+      "receipt": true,
+      "keyFields": [
+        "command_id"
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "capabilities": [
+        "timer"
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "durationMs"
+            ]
+          },
+          {
+            "required": [
+              "until"
+            ]
+          }
+        ],
+        "properties": {
+          "durationMs": {
+            "maximum": 86400000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "until": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "limits": {
+        "effectBytes": 16777216,
+        "inputBytes": 4194304,
+        "outputBytes": 16777216,
+        "stateBytes": 4194304
+      },
+      "name": "core.delay",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "waitedMs": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "label": "Delay",
+      "description": "Wait for a duration or timestamp before continuing.",
+      "descriptorVersion": "1.0.0",
+      "executionModes": [
+        "in-process"
+      ],
+      "packageId": "flektor-core",
+      "owner": "flektor-domain",
+      "digest": "sha256:d7007624222d8187a3a6e14a9c9fe90b1fc2739d8be60349a3b5e2719afc51d3",
+      "effect": {
+        "class": "idempotent"
+      },
+      "effectVariants": {}
+    },
+    {
+      "capabilities": [
+        "terminal"
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {},
+          "eventType": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "kind": {
+            "enum": [
+              "http",
+              "event",
+              "data",
+              "none"
+            ],
+            "type": "string"
+          },
+          "payload": {
+            "type": "object"
+          },
+          "result": {},
+          "statusCode": {
+            "maximum": 599,
+            "minimum": 100,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "limits": {
+        "effectBytes": 16777216,
+        "inputBytes": 4194304,
+        "outputBytes": 16777216,
+        "stateBytes": 4194304
+      },
+      "name": "core.end",
+      "outputSchema": {
+        "additionalProperties": true,
+        "properties": {},
+        "type": "object"
+      },
+      "label": "End",
+      "description": "Emit a terminal workflow result.",
+      "descriptorVersion": "1.0.0",
+      "executionModes": [
+        "in-process"
+      ],
+      "packageId": "flektor-core",
+      "owner": "flektor-domain",
+      "digest": "sha256:09aaf6838a9dd670128334876732c2ec570ab4f05439d1b76c02cec5dc1fa6f5",
+      "effect": {
+        "class": "pure"
+      },
+      "effectVariants": {}
+    },
+    {
+      "capabilities": [
+        "internal"
+      ],
+      "inputSchema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "limits": {
+        "effectBytes": 16777216,
+        "inputBytes": 4194304,
+        "outputBytes": 16777216,
+        "stateBytes": 4194304
+      },
+      "name": "core.mapping",
+      "outputSchema": {
+        "additionalProperties": true,
+        "properties": {},
+        "type": "object"
+      },
+      "label": "Mapping",
+      "description": "Pure in-process data mapping.",
+      "descriptorVersion": "1.0.0",
+      "executionModes": [
+        "in-process"
+      ],
+      "packageId": "flektor-core",
+      "owner": "flektor-domain",
+      "digest": "sha256:11fb6a661e3d85446ef3c1e8c5c6977f47948bab9eb9db3e223e1f6612ecd646",
+      "effect": {
+        "class": "pure"
+      },
+      "effectVariants": {}
+    },
+    {
+      "capabilities": [
+        "deterministic",
+        "variables"
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "set": {
+            "type": "object"
+          },
+          "unset": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "limits": {
+        "effectBytes": 16777216,
+        "inputBytes": 4194304,
+        "outputBytes": 16777216,
+        "stateBytes": 4194304
+      },
+      "name": "core.set",
+      "outputSchema": {
+        "additionalProperties": true,
+        "properties": {},
+        "type": "object"
+      },
+      "label": "Set",
+      "description": "Assign workflow variables.",
+      "descriptorVersion": "1.0.0",
+      "executionModes": [
+        "in-process"
+      ],
+      "packageId": "flektor-core",
+      "owner": "flektor-domain",
+      "digest": "sha256:1750a6520d037707ef985d0d2ddabb20c53c53b4c66fee16f10e2973e06565ed",
+      "effect": {
+        "class": "idempotent"
+      },
+      "effectVariants": {}
+    },
+    {
+      "capabilities": [
+        "durable_state",
+        "optimistic_concurrency"
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "createOnly": {
+            "type": "boolean"
+          },
+          "default": {},
+          "expectedRevision": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "includeValues": {
+            "type": "boolean"
+          },
+          "key": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 1024,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "namespace": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "get",
+              "set",
+              "delete",
+              "list",
+              "diff"
+            ],
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "scope": {
+            "enum": [
+              "execution",
+              "root_execution",
+              "entity",
+              "workflow",
+              "namespace"
+            ],
+            "type": "string"
+          },
+          "update": {
+            "type": "boolean"
+          },
+          "value": {}
+        },
+        "required": [
+          "scope"
+        ],
+        "type": "object"
+      },
+      "limits": {
+        "effectBytes": 16777216,
+        "inputBytes": 4194304,
+        "outputBytes": 16777216,
+        "stateBytes": 4194304
+      },
+      "name": "core.state",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "boolean"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "found": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "previous": {},
+          "revision": {
+            "type": "integer"
+          },
+          "value": {},
+          "values": {
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "label": "State",
+      "description": "Read or write durable execution state.",
+      "descriptorVersion": "1.0.0",
+      "executionModes": [
+        "in-process"
+      ],
+      "packageId": "flektor-core",
+      "owner": "flektor-domain",
+      "digest": "sha256:9b5c0e8ba8a7598c7ec418366d13c974d1ad1216048a4f5f45e0f535bfc08683",
+      "effect": {
+        "class": "idempotent"
+      },
+      "effectVariants": {}
+    },
+    {
+      "capabilities": [
+        "event_wait"
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "match": {
+            "type": "object"
+          },
+          "onTimeout": {
+            "enum": [
+              "resume",
+              "fail",
+              "skip"
+            ],
+            "type": "string"
+          },
+          "resource": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "correlationKey": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "eventName": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "timeoutMs": {
+            "maximum": 86400000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "eventName",
+          "correlationKey",
+          "timeoutMs"
+        ],
+        "type": "object"
+      },
+      "limits": {
+        "effectBytes": 16777216,
+        "inputBytes": 4194304,
+        "outputBytes": 16777216,
+        "stateBytes": 4194304
+      },
+      "name": "core.wait_event",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "correlationKey": {
+            "type": "string"
+          },
+          "event": {
+            "type": "object"
+          },
+          "eventName": {
+            "type": "string"
+          },
+          "matched": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "label": "Wait Event",
+      "description": "Suspend until a correlated event arrives.",
+      "descriptorVersion": "1.0.0",
+      "executionModes": [
+        "in-process"
+      ],
+      "packageId": "flektor-core",
+      "owner": "flektor-domain",
+      "digest": "sha256:f8b533d5614839756f31c2c0b4f7a3452cace5aca714cda8a6d4dacc6942391e",
+      "effect": {
+        "class": "idempotent"
+      },
+      "effectVariants": {}
+    },
+    {
+      "capabilities": [
+        "cross_workflow",
+        "orchestration"
+      ],
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "async": {
+            "type": "boolean"
+          },
+          "context": {
+            "type": "object"
+          },
+          "event": {
+            "type": "object"
+          },
+          "version": {
+            "type": "string"
+          },
+          "workflowId": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "workflowId"
+        ],
+        "type": "object"
+      },
+      "limits": {
+        "effectBytes": 16777216,
+        "inputBytes": 4194304,
+        "outputBytes": 16777216,
+        "stateBytes": 4194304
+      },
+      "name": "core.workflow_call",
+      "outputSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "executionId": {
+            "type": "string"
+          },
+          "receiptOutcome": {},
+          "runId": {
+            "type": "string"
+          },
+          "variables": {
+            "type": "object"
+          },
+          "version": {
+            "type": "string"
+          },
+          "workflowId": {
+            "type": "string"
+          },
+          "workflowStatus": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "label": "Workflow Call",
+      "description": "Start a child workflow by stable identity.",
+      "descriptorVersion": "1.0.0",
+      "executionModes": [
+        "in-process"
+      ],
+      "packageId": "flektor-core",
+      "owner": "flektor-domain",
+      "digest": "sha256:38de950b06b000e4baa2663d9689664cd3f04396d6fbcfddd78d43b0d4d5352b",
+      "effect": {
+        "class": "idempotent"
+      },
+      "effectVariants": {}
+    }
+  ]
+}

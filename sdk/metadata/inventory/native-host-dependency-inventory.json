@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "checkedOn": "2026-11-25",
+  "profile": "runtime",
+  "cargoPackage": "flektor-app-loopback",
+  "cargoFeatures": ["runtime"],
+  "dependencyGraphCommand": "cargo tree -p flektor-app-loopback --no-default-features --features runtime --locked --target all -e normal --prefix none",
+  "firstPartyCode": {
+    "runsInHostProcess": [
+      {
+        "area": "Graph workflow engine",
+        "owner": "engine/runtime",
+        "reason": "Workflow planning, scheduling, execution, and persistence coordination run in the Host."
+      },
+      {
+        "area": "Code extension runtime",
+        "owner": "extensions/code",
+        "reason": "The Code worker and VM are composed by the runtime Host."
+      },
+      {
+        "area": "PostgreSQL durability",
+        "owner": "infrastructure/storage/postgres and support/sqlx-postgres",
+        "reason": "The Host owns the PostgreSQL adapter and its connection pool."
+      },
+      {
+        "area": "Plugin manager and sidecar supervisor",
+        "owner": "plugins/manager and plugins/host",
+        "reason": "Package verification and child lifecycle supervision run in the Host; configured plugin operators run in their sidecar processes."
+      }
+    ],
+    "runsInEmbeddingApplication": [
+      {
+        "area": "TypeScript defineHostOperator handlers and PortBridge callbacks",
+        "owner": "sdk/typescript/packages/sdk",
+        "reason": "Handlers stay in the parent application in both isolation modes."
+      }
+    ],
+    "unsafeOwners": [
+      {
+        "path": "apps/loopback/src/ffi.rs",
+        "scope": "Private C ABI for in-process TypeScript lifecycle and the opt-in test-session ABI. Process mode does not call this ABI.",
+        "policy": "Allowed FFI owner recorded in AGENTS.md."
+      },
+      {
+        "path": "plugins/sandbox-linux/src/lib.rs",
+        "scope": "Linux process-enforcement syscalls used to constrain native plugin sidecars.",
+        "policy": "Allowed Linux sandbox owner recorded in AGENTS.md."
+      }
+    ]
+  },
+  "transitiveNativeOrUnsafeBoundaryPackages": [
+    {
+      "package": "ring 0.17.14",
+      "scope": "TLS and cryptographic operations through rustls; native assembly is target-specific.",
+      "targets": ["macOS", "Linux", "Windows"]
+    },
+    {
+      "package": "zstd-sys 2.1.2+zstd.1.5.7",
+      "scope": "Bundled native Zstandard implementation behind zstd for verified plugin archive handling.",
+      "targets": ["macOS", "Linux", "Windows"]
+    },
+    {
+      "package": "libc 0.2.191",
+      "scope": "Operating-system FFI used by platform support and process enforcement.",
+      "targets": ["macOS", "Linux"]
+    },
+    {
+      "package": "linux-raw-sys 0.12.1",
+      "scope": "Linux syscall constants and bindings in the sidecar-enforcement dependency path.",
+      "targets": ["Linux"]
+    },
+    {
+      "package": "core-foundation-sys 0.8.7 and security-framework-sys 2.17.0",
+      "scope": "Apple platform APIs used by the TLS and system-framework dependency path.",
+      "targets": ["macOS"]
+    },
+    {
+      "package": "windows-sys 0.52.0 and 0.61.2",
+      "scope": "Windows API bindings in the platform dependency graph.",
+      "targets": ["Windows"]
+    },
+    {
+      "package": "unsafe-libyaml-norway 0.2.15",
+      "scope": "Unsafe-marked YAML parser in the runtime configuration dependency graph.",
+      "targets": ["macOS", "Linux", "Windows"]
+    }
+  ],
+  "scopeNote": "This records the locked runtime-profile Cargo graph and identified native or unsafe boundaries; package names alone do not prove that every transitive crate is free of unsafe code. It is not a source-level unsafe audit of third-party crates. Re-run the dependencyGraphCommand after changing the runtime feature graph and review new platform or FFI packages."
+}

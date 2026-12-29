@@ -1,0 +1,6 @@
+{
+  "workflowId": "code-workflow",
+  "workflowVersion": "2.0.0",
+  "workerId": "worker-1",
+  "activities": ["activity-1"]
+}

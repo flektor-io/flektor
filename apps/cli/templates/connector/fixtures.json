@@ -1,0 +1,7 @@
+{
+  "operator": "@OPERATOR_NAMESPACE@:ECHO",
+  "cases": [
+    { "name": "returns the value", "input": { "value": "hello" }, "output": { "value": "hello" } },
+    { "name": "rejects a missing value", "input": {}, "errorCode": "FLEKTOR.OPERATOR.INVALID_INVOCATION" }
+  ]
+}

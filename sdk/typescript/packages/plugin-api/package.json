@@ -1,0 +1,35 @@
+{
+  "name": "@flektor-io/plugins",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./package": {
+      "types": "./dist/package.d.ts",
+      "import": "./dist/package.js",
+      "require": "./dist/package.cjs"
+    },
+    "./sidecar": {
+      "types": "./dist/sidecar-entry.d.ts",
+      "import": "./dist/sidecar-entry.js",
+      "require": "./dist/sidecar-entry.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "bunx --no-install --bun tsdown",
+    "test": "bun test --preload ../../scripts/test-engine-preload.ts",
+    "typecheck": "bunx --no-install --bun tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@flektor-io/types": "workspace:*"
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://flektor.io/contracts/1.0.0/schemas/kernel-profile.schema.json",
+  "$id": "https://flektor.io/contracts/1.0.0/profiles/kernel.v1.json",
+  "profileId": "kernel.v1",
+  "contractVersion": "1.0.0",
+  "acceptedPureOperations": [
+    "MAPPING",
+    "MATCH",
+    "SET",
+    "ASSERT",
+    "END"
+  ],
+  "externalOperations": {
+    "registration": "application-supplied",
+    "inputAndOutputSchemas": "descriptor-defined",
+    "effects": "descriptor-defined"
+  },
+  "nodePolicies": {
+    "retries": false,
+    "timeouts": false,
+    "cache": false,
+    "circuitBreaker": false,
+    "idempotency": false
+  },
+  "references": {
+    "standalone": [
+      "@event",
+      "@context",
+      "@variables",
+      "@consts"
+    ],
+    "workflow": [
+      "@event",
+      "@context",
+      "@variables",
+      "@consts",
+      "@node",
+      "@execution.id"
+    ],
+    "rejected": [
+      "@secret",
+      "@outcome",
+      "@item",
+      "@accumulator"
+    ],
+    "time": "caller-supplied"
+  },
+  "expressionLimits": {
+    "maxDepth": 64,
+    "maxOutputBytes": 1048576
+  },
+  "runLimits": {
+    "maxSteps": 1000,
+    "maxOutputBytes": 16777216,
+    "maxPendingCalls": 64,
+    "maxInputBytes": 4194304,
+    "maxRetainedBytes": 16777216,
+    "maxConcurrency": 8
+  },
+  "hostFree": true,
+  "durable": false,
+  "includesFirstPartyConnectors": false
+}

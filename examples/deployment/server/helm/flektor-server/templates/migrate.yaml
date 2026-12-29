@@ -1,0 +1,31 @@
+{{- if and (eq .Values.mode "durable") .Values.migrate }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: flektor-migrate
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "flektor-server.podSecurity" . | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ .Values.image | quote }}
+          command: ["/usr/local/bin/flektorctl"]
+          args: ["storage", "migrate", "postgres", "--connection-ref", "env:FLEKTOR_DATABASE_URL"]
+          env:
+            {{- include "flektor-server.databaseUrl" . | nindent 12 }}
+          securityContext:
+            {{- include "flektor-server.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - {name: authority, mountPath: /etc/flektor/authority, readOnly: true}
+      volumes:
+        - name: authority
+          configMap: {name: {{ .Values.existing.authorityConfigMap }}}
+{{- end }}

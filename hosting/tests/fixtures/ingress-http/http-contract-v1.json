@@ -1,0 +1,31 @@
+{
+  "contractVersion": 1,
+  "accepted": {
+    "status": 202,
+    "body": {
+      "contractVersion": 1,
+      "deliveryId": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "duplicate": {
+    "status": 200,
+    "body": {
+      "contractVersion": 1,
+      "deliveryId": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "errors": [
+    { "status": 400, "code": "INVALID_CLOUD_EVENT", "retryable": false },
+    { "status": 401, "code": "AUTHENTICATION_FAILED", "retryable": false },
+    { "status": 403, "code": "NETWORK_POLICY_DENIED", "retryable": false },
+    { "status": 404, "code": "SOURCE_NOT_FOUND", "retryable": false },
+    { "status": 404, "code": "ENDPOINT_NOT_FOUND", "retryable": false },
+    { "status": 405, "code": "METHOD_NOT_ALLOWED", "retryable": false },
+    { "status": 409, "code": "SOURCE_DIGEST_CONFLICT", "retryable": false },
+    { "status": 413, "code": "PAYLOAD_TOO_LARGE", "retryable": false },
+    { "status": 415, "code": "UNSUPPORTED_MEDIA_TYPE", "retryable": false },
+    { "status": 429, "code": "RATE_LIMITED", "retryable": true },
+    { "status": 503, "code": "SOURCE_UNAVAILABLE", "retryable": true },
+    { "status": 504, "code": "DEADLINE_EXCEEDED", "retryable": true }
+  ]
+}

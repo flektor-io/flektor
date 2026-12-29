@@ -1,0 +1,38 @@
+{
+  "apiVersion": "1.0.42",
+  "workflow": {
+    "id": "orders",
+    "entry": [
+      "download",
+      "stream"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "download",
+      "operation": "FLEKTOR.S3:GET",
+      "input": {
+        "bucket": "orders",
+        "key": "orders.json"
+      }
+    },
+    {
+      "id": "stream",
+      "operation": "stream",
+      "input": {
+        "mode": "finite",
+        "source": {
+          "schemaVersion": 1,
+          "provider": "artifact-window-source",
+          "configuration": {}
+        },
+        "destination": {
+          "schemaVersion": 1,
+          "provider": "artifact-window-destination",
+          "configuration": {}
+        },
+        "body": []
+      }
+    }
+  ]
+}

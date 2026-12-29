@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/connector-status.schema.json",
+  "title": "Flektor connector operating status",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "schemaVersion",
+    "contractVersion",
+    "connectors"
+  ],
+  "properties": {
+    "version": {
+      "const": "1.0.0"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "contractVersion": {
+      "const": "1.0.0"
+    },
+    "connectors": {
+      "type": "array",
+      "minItems": 15,
+      "maxItems": 15,
+      "items": {
+        "$ref": "#/$defs/connector"
+      }
+    }
+  },
+  "$defs": {
+    "ring": {
+      "enum": ["core", "extended", "incubating"]
+    },
+    "status": {
+      "enum": [
+        "operational",
+        "partial",
+        "capability-forwarding",
+        "contract-only"
+      ]
+    },
+    "gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary",
+        "resolution"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolution": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "connector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "packageId",
+        "ring",
+        "status",
+        "providerEvidence",
+        "documentation",
+        "evidence"
+      ],
+      "properties": {
+        "packageId": {
+          "type": "string",
+          "pattern": "^flektor-[a-z0-9-]+$"
+        },
+        "ring": {
+          "$ref": "#/$defs/ring"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "providerEvidence": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "real-service-ci",
+              "local-fake",
+              "mock-only",
+              "none"
+            ]
+          }
+        },
+        "documentation": {
+          "type": "string",
+          "pattern": "^docs/features/18-[a-z0-9-]+\\.md$"
+        },
+        "requiredCapability": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "serviceTests": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(?:connectors|crates/connectors)/.+\\.rs$"
+          }
+        },
+        "declaredOperations": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(?:connectors|crates/connectors)/.+\\.rs$"
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/gap"
+          }
+        },
+        "operations": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^FLEKTOR\\.[A-Z0-9_]+:[A-Z0-9_]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/status"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "packageId": {
+                "enum": [
+                  "flektor-sql",
+                  "flektor-cache",
+                  "flektor-dataframe",
+                  "flektor-data-plane"
+                ]
+              }
+            },
+            "required": [
+              "packageId"
+            ]
+          },
+          "then": {
+            "required": [
+              "declaredOperations"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "operational"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "serviceTests"
+            ],
+            "properties": {
+              "serviceTests": {
+                "type": "array",
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "partial"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "gaps"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "capability-forwarding"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "requiredCapability"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

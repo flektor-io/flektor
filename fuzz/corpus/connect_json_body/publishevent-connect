@@ -1,0 +1,1 @@
+){"correlationKey":"order-42","eventId":"evt-42","eventName":"orders.created","occurredAt":"2026-01-02T03:04:05Z","payloadJson":"eyJvcmRlcklkIjoib3JkZXItNDIifQ==","scope":{"environment":"production","namespace":"payments"}}

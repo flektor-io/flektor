@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.http.graphql.v1-request.schema.json",
+  "title": "flektor.http.graphql.v1 request",
+  "type": "object",
+  "required": ["endpoint", "operationType"],
+  "properties": {
+    "endpoint": { "type": "string", "minLength": 1, "maxLength": 8192 },
+    "operationType": { "enum": ["query", "mutation"] },
+    "operationName": { "type": "string" },
+    "document": { "type": "string" },
+    "persistedQuery": { "type": "object" },
+    "variables": { "type": "object" },
+    "response": { "type": "object" },
+    "pagination": { "type": "object" },
+    "auth": { "type": "object" },
+    "effect_key": { "type": "string" }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,36 @@
+{
+  "contractVersion": 1,
+  "requestHeaders": [
+    "Content-Type",
+    "X-Hub-Signature-256",
+    "X-GitHub-Delivery",
+    "X-GitHub-Event"
+  ],
+  "sourceEventIdentity": {
+    "default": "lowercase-sha256-hex-of-verified-body",
+    "exception": "X-GitHub-Delivery-for-DeliveryGuid-events"
+  },
+  "responses": {
+    "accepted": { "status": 202, "code": null, "retryable": false },
+    "duplicate": { "status": 200, "code": null, "retryable": false },
+    "signature_rejected": { "status": 401, "code": "AUTHENTICATION_FAILED", "retryable": false },
+    "invalid_delivery": { "status": 400, "code": "INVALID_GITHUB_DELIVERY", "retryable": false },
+    "missing_event": { "status": 400, "code": "MISSING_GITHUB_EVENT", "retryable": false },
+    "event_rejected": { "status": 403, "code": "EVENT_NOT_ALLOWED", "retryable": false },
+    "invalid_payload": { "status": 400, "code": "INVALID_GITHUB_PAYLOAD", "retryable": false },
+    "event_payload_mismatch": { "status": 400, "code": "GITHUB_EVENT_PAYLOAD_MISMATCH", "retryable": false },
+    "installation_rejected": { "status": 403, "code": "INSTALLATION_NOT_ALLOWED", "retryable": false },
+    "unsupported_media_type": { "status": 415, "code": "UNSUPPORTED_MEDIA_TYPE", "retryable": false },
+    "payload_too_large": { "status": 413, "code": "PAYLOAD_TOO_LARGE", "retryable": false },
+    "source_not_found": { "status": 404, "code": "SOURCE_NOT_FOUND", "retryable": false },
+    "payload_conflict": { "status": 409, "code": "SOURCE_DIGEST_CONFLICT", "retryable": false },
+    "rate_limited": { "status": 429, "code": "RATE_LIMITED", "retryable": true },
+    "source_unavailable": { "status": 503, "code": "SOURCE_UNAVAILABLE", "retryable": true },
+    "deadline_exceeded": { "status": 504, "code": "DEADLINE_EXCEEDED", "retryable": true },
+    "endpoint_not_found": { "status": 404, "code": "ENDPOINT_NOT_FOUND", "retryable": false },
+    "network_policy_denied": { "status": 403, "code": "NETWORK_POLICY_DENIED", "retryable": false },
+    "method_not_allowed": { "status": 405, "code": "METHOD_NOT_ALLOWED", "retryable": false },
+    "invalid_ingress_event": { "status": 400, "code": "INVALID_INGRESS_EVENT", "retryable": false },
+    "invalid_runtime_event": { "status": 400, "code": "INVALID_CLOUD_EVENT", "retryable": false }
+  }
+}

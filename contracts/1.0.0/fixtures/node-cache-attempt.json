@@ -1,0 +1,11 @@
+{
+  "attempt": 1,
+  "status": "succeeded",
+  "source": "cache",
+  "cache": {
+    "result": "hit",
+    "storedAtMs": 1796256000000,
+    "originExecutionId": "execution-cache-1"
+  },
+  "at": "2026-12-03T00:00:00Z"
+}

@@ -1,0 +1,32 @@
+{
+  "executions": [
+    {
+      "execution_id": "execution-1",
+      "run_id": "run-0",
+      "workflow_id": "workflow-1",
+      "status": "STUCK",
+      "attempts": 2,
+      "tenant": "tenant-a"
+    }
+  ],
+  "activities": [],
+  "timeline": [],
+  "promises": [],
+  "claims": [],
+  "queues": [],
+  "incidents": [
+    {
+      "incident_id": 1,
+      "execution_id": "execution-1",
+      "type": "retry_exhausted",
+      "node_id": "charge-card",
+      "activity": "charge-card",
+      "invocation_id": "invocation-1",
+      "state": "open",
+      "message": "charge failed",
+      "first_transition_id": 4,
+      "last_transition_id": 4,
+      "resolved_at": null
+    }
+  ]
+}

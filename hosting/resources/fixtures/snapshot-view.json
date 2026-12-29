@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "execution": {
+    "executionId": "snapshot-1",
+    "runId": "run-0"
+  },
+  "definition": {
+    "api_version": "1.0.0",
+    "workflow": {
+      "id": "snapshot-test",
+      "event_schema": {
+        "type": "object"
+      }
+    },
+    "nodes": []
+  },
+  "event": {},
+  "context": {},
+  "feature_decision_catalog_digest": "sha256:ad689c6b4befef9f813477235c622932bb2455720dad9542d311a66dded98055",
+  "feature_decision_snapshot": {
+    "schemaVersion": 1,
+    "contextFingerprint": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "resolvedAt": "1970-01-01T00:00:00Z",
+    "decisions": [],
+    "fingerprint": "sha256:524b084ddd237c33b2b5a303e240bc7bba3ec87edda842d3010935c7be5cd94a"
+  },
+  "state": {
+    "token": "top-secret"
+  },
+  "variables": {
+    "secret": "top-secret"
+  },
+  "metadata": {
+    "now": "2026-01-02T03:04:05Z",
+    "namespace": "orders",
+    "environment": "prod",
+    "featureDecisionCatalogDigest": "sha256:ad689c6b4befef9f813477235c622932bb2455720dad9542d311a66dded98055",
+    "featureDecisionSnapshot": {
+      "schemaVersion": 1,
+      "contextFingerprint": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "resolvedAt": "1970-01-01T00:00:00Z",
+      "decisions": [],
+      "fingerprint": "sha256:524b084ddd237c33b2b5a303e240bc7bba3ec87edda842d3010935c7be5cd94a"
+    }
+  },
+  "status": "running",
+  "revision": 7,
+  "pending_invocations": {},
+  "timeline": [],
+  "nodes": {}
+}

@@ -1,0 +1,208 @@
+syntax = "proto3";
+
+package flektor.plugin.v1;
+
+
+
+
+
+service PluginService {
+  rpc Handshake (HandshakeRequest) returns (HandshakeResponse);
+  rpc Describe (DescribeRequest) returns (DescribeResponse);
+  rpc Execute (ExecuteRequest) returns (stream ExecuteEvent);
+  rpc Health (HealthRequest) returns (HealthResponse);
+  rpc ResolveSecret (ResolveSecretRequest) returns (ResolveSecretResponse);
+  rpc Shutdown (ShutdownRequest) returns (ShutdownResponse);
+}
+
+
+
+service PluginHostService {
+  rpc ResolveSecret (PluginHostResolveSecretRequest)
+      returns (ResolveSecretResponse);
+  rpc InvokeCapability (CapabilityInvocation)
+      returns (CapabilityResult);
+}
+
+
+
+service PluginDataService {
+  rpc OpenArtifactRead (ArtifactReadRequest) returns (stream ArtifactChunk);
+  rpc WriteArtifact (stream ArtifactChunk) returns (ArtifactWriteResponse);
+}
+
+message HandshakeRequest {
+  string auth_token = 1;
+  string protocol = 2;
+  string host_version = 3;
+  string package_id = 4;
+  string package_version = 5;
+  string nonce = 6;
+  repeated string required_features = 7;
+}
+
+message HandshakeResponse {
+  string plugin_id = 1;
+  string protocol = 2;
+  string version = 3;
+  repeated string capabilities = 4;
+  string nonce = 5;
+  string execution_mode = 6;
+  // Versioned transport identifiers supported by this sidecar (`tcp.v1`, `unix.v1`).
+  repeated string supported_transports = 7;
+}
+
+message DescribeRequest {
+  string auth_token = 1;
+  string package_id = 2;
+  string package_version = 3;
+}
+
+message DescribeResponse {
+  string package_id = 1;
+  string package_version = 2;
+  bytes operator_descriptors_json = 3;
+  string descriptors_sha256 = 4;
+}
+
+message ExecuteRequest {
+  string auth_token = 1;
+  string execution_id = 2;
+  string invocation_id = 3;
+  string node_id = 4;
+  string extension_id = 5;
+  string extension_version = 6;
+  int32 attempt = 7;
+  uint64 deadline_ms = 8;
+  string idempotency_key = 9;
+  bytes resolved_input = 10;
+  bytes extension_state = 11;
+  ResumeSignal resume_signal = 12;
+  repeated string capabilities = 13;
+  bytes redacted_context = 14;
+  repeated string secret_handles = 15;
+  string operator_kind = 16;
+  int32 schema_version = 17;
+  string invocation_token = 18;
+  string traceparent = 19;
+  string tracestate = 20;
+  string baggage = 21;
+  bool hermetic = 22;
+  bytes egress_policy_json = 23;
+}
+
+message ResumeSignal {
+  string topic = 1;
+  string correlation_digest = 2;
+  bytes payload = 3;
+}
+
+message ExecuteEvent {
+  oneof event {
+    bytes progress = 1;
+    bytes complete = 2;
+    bytes suspend = 3;
+    bytes fail = 4;
+  }
+}
+
+message HealthRequest {
+  string auth_token = 1;
+  string plugin_id = 2;
+}
+
+message HealthResponse {
+  bool ready = 1;
+  string message = 2;
+}
+
+message ResolveSecretRequest {
+  string auth_token = 1;
+  string handle = 2;
+}
+
+message PluginHostResolveSecretRequest {
+  string auth_token = 1;
+  string plugin_id = 2;
+  string invocation_id = 3;
+  string handle = 4;
+  string invocation_token = 5;
+}
+
+
+
+
+message CapabilityInvocation {
+  string auth_token = 1;
+  string plugin_id = 2;
+  string invocation_id = 3;
+  string capability = 4;
+  string operation = 5;
+  uint64 deadline_ms = 6;
+  string idempotency_key = 7;
+  string content_type = 8;
+  bytes payload = 9;
+  string invocation_token = 10;
+  string traceparent = 11;
+  string tracestate = 12;
+  string baggage = 13;
+  bool hermetic = 14;
+  bytes egress_policy_json = 15;
+  string request_schema_digest = 16;
+  string response_schema_digest = 17;
+}
+
+message CapabilityResult {
+  string content_type = 1;
+  bytes payload = 2;
+  CapabilityError error = 3;
+}
+
+message CapabilityError {
+  string code = 1;
+  string message = 2;
+  bool retryable = 3;
+  bool terminal = 4;
+}
+
+message ArtifactReadRequest {
+  string auth_token = 1;
+  string plugin_id = 2;
+  string invocation_id = 3;
+  string scope_tenant = 4;
+  string scope_namespace = 5;
+  bytes artifact_ref_json = 6;
+  uint64 deadline_ms = 7;
+}
+
+message ArtifactChunk {
+  string auth_token = 1;
+  string plugin_id = 2;
+  string invocation_id = 3;
+  string scope_tenant = 4;
+  string scope_namespace = 5;
+  string handle_id = 6;
+  uint64 sequence = 7;
+  bytes checksum = 8;
+  bytes payload = 9;
+  bool end_of_stream = 10;
+}
+
+message ArtifactWriteResponse {
+  bytes part_json = 1;
+  CapabilityError error = 2;
+}
+
+message ResolveSecretResponse {
+  bytes value = 1;
+}
+
+message ShutdownRequest {
+  string auth_token = 1;
+  uint64 deadline_ms = 2;
+}
+
+message ShutdownResponse {
+  bool accepted = 1;
+  string message = 2;
+}

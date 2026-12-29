@@ -1,0 +1,39 @@
+name: Contribution policy
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contribution-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  contribution-policy:
+    name: Contribution policy (advisory)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # The policy comes from the base branch. The pull request is fetched only as Git objects.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+      # This checkout can hold a revision without the shared setup action.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
+      - name: Fetch the pull request commits
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+      - name: Inspect the branch, actor, title, body and commits
+        run: |
+          if [ ! -f scripts/internal/check_contribution_policy.py ]; then
+            echo "::notice::The base branch has no contribution policy yet."
+            exit 0
+          fi
+          python3 scripts/internal/check_contribution_policy.py --event "$GITHUB_EVENT_PATH" --advisory

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/kernel-profile.schema.json",
+  "title": "Flektor kernel profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "$id",
+    "profileId",
+    "contractVersion",
+    "acceptedPureOperations",
+    "externalOperations",
+    "nodePolicies",
+    "references",
+    "expressionLimits",
+    "runLimits",
+    "hostFree",
+    "durable",
+    "includesFirstPartyConnectors"
+  ],
+  "properties": {
+    "$schema": {"const": "https://flektor.io/contracts/1.0.0/schemas/kernel-profile.schema.json"},
+    "$id": {"const": "https://flektor.io/contracts/1.0.0/profiles/kernel.v1.json"},
+    "profileId": {"const": "kernel.v1"},
+    "contractVersion": {"const": "1.0.0"},
+    "acceptedPureOperations": {
+      "const": ["MAPPING", "MATCH", "SET", "ASSERT", "END"]
+    },
+    "externalOperations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["registration", "inputAndOutputSchemas", "effects"],
+      "properties": {
+        "registration": {"const": "application-supplied"},
+        "inputAndOutputSchemas": {"const": "descriptor-defined"},
+        "effects": {"const": "descriptor-defined"}
+      }
+    },
+    "nodePolicies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["retries", "timeouts", "cache", "circuitBreaker", "idempotency"],
+      "properties": {
+        "retries": {"const": false},
+        "timeouts": {"const": false},
+        "cache": {"const": false},
+        "circuitBreaker": {"const": false},
+        "idempotency": {"const": false}
+      }
+    },
+    "references": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["standalone", "workflow", "rejected", "time"],
+      "properties": {
+        "standalone": {"const": ["@event", "@context", "@variables", "@consts"]},
+        "workflow": {"const": ["@event", "@context", "@variables", "@consts", "@node", "@execution.id"]},
+        "rejected": {"const": ["@secret", "@outcome", "@item", "@accumulator"]},
+        "time": {"const": "caller-supplied"}
+      }
+    },
+    "expressionLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxDepth", "maxOutputBytes"],
+      "properties": {
+        "maxDepth": {"const": 64},
+        "maxOutputBytes": {"const": 1048576}
+      }
+    },
+    "runLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxSteps", "maxOutputBytes", "maxPendingCalls", "maxInputBytes", "maxRetainedBytes", "maxConcurrency"],
+      "properties": {
+        "maxSteps": {"const": 1000},
+        "maxOutputBytes": {"const": 16777216},
+        "maxPendingCalls": {"const": 64},
+        "maxInputBytes": {"const": 4194304},
+        "maxRetainedBytes": {"const": 16777216},
+        "maxConcurrency": {"const": 8}
+      }
+    },
+    "hostFree": {"const": true},
+    "durable": {"const": false},
+    "includesFirstPartyConnectors": {"const": false}
+  }
+}

@@ -1,0 +1,41 @@
+apiVersion: "1.0.0"
+workflow:
+  id: "user-signup"
+  entry: ["send_verification"]
+
+nodes:
+  - id: "send_verification"
+    operation: "APP.EMAIL:SEND_VERIFICATION"
+    input: { userId: "@event.userId", email: "@event.email" }
+
+  # Waits for the click on the link. The time limit keeps the signup from waiting forever.
+  - id: "wait_click"
+    operation: "core.wait_event"
+    input:
+      eventName: "email.verified"
+      correlationKey: "@event.userId"
+      timeoutMs: 3000
+
+  - id: "activate"
+    operation: "APP.ACCOUNT:ACTIVATE"
+    input: { userId: "@event.userId" }
+
+  - id: "expire"
+    operation: "APP.ACCOUNT:EXPIRE"
+    input: { userId: "@event.userId" }
+
+edges:
+  - from: "send_verification"
+    to: "wait_click"
+  - from: "wait_click"
+    to: "activate"
+  # Runs only when the time limit passes without a click.
+  - from: { node: "wait_click", on: "timed_out" }
+    to: "expire"
+
+eventCatalog:
+  revision: "1"
+  events:
+    email.verified:
+      name: "email.verified"
+      schema: { type: "object" }

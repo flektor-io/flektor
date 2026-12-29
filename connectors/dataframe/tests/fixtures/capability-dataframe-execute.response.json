@@ -1,0 +1,36 @@
+{
+  "capabilityResponse": {
+    "artifact": {
+      "kind": "artifact",
+      "reference": "fixture-output",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "sizeBytes": 16,
+      "mediaType": "text/csv"
+    },
+    "rowCount": 1,
+    "columnCount": 2,
+    "columns": ["id", "value"],
+    "byteCount": 16,
+    "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "engineVersion": "polars-0.55.2",
+    "planFingerprint": "fixture-plan-fingerprint",
+    "schemaFingerprint": "fixture-schema-fingerprint"
+  },
+  "operatorOutput": {
+    "artifact": {
+      "kind": "artifact",
+      "reference": "fixture-output",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "sizeBytes": 16,
+      "mediaType": "text/csv"
+    },
+    "rowCount": 1,
+    "columnCount": 2,
+    "columns": ["id", "value"],
+    "byteCount": 16,
+    "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "engineVersion": "polars-0.55.2",
+    "planFingerprint": "fixture-plan-fingerprint",
+    "schemaFingerprint": "fixture-schema-fingerprint"
+  }
+}

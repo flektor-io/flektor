@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package flektor.execution.v1;
+
+service ExecutionService {
+  rpc Negotiate(ExecutionNegotiateRequest) returns (ExecutionNegotiateResponse);
+  rpc Append(ExecutionAppendRequest) returns (ExecutionJsonResponse);
+}
+
+message ExecutionNegotiateRequest {
+  string protocol_version = 1;
+  repeated string operations = 2;
+}
+
+message ExecutionNegotiateResponse {
+  string protocol_version = 1;
+  uint64 max_payload_bytes = 2;
+  repeated string operations = 3;
+}
+
+message ExecutionAppendRequest {
+  bytes envelope_json = 1;
+  bytes decision_json = 2;
+}
+
+message ExecutionFailure {
+  string code = 1;
+  string message = 2;
+  bool retryable = 3;
+}
+
+message ExecutionJsonResponse {
+  bytes payload_json = 1;
+  ExecutionFailure failure = 2;
+}

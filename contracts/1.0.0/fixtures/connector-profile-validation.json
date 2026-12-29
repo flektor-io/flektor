@@ -1,0 +1,15 @@
+{
+  "contractVersion": "1.0.0",
+  "packages": [
+    {
+      "packageId": "flektor-data-validation",
+      "namespace": "flektor.data",
+      "version": "1.0.0",
+      "descriptorDigest": "sha256:d78f2aeac9a7a28de20e0fd947eadddb590c55b49df1c30cb642efe082f1c20e",
+      "kinds": ["FLEKTOR.DATA:VALIDATE"]
+    }
+  ],
+  "bindings": [],
+  "permissions": ["schema.resolve"],
+  "allowEgress": false
+}

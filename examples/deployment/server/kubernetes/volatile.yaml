@@ -1,0 +1,84 @@
+# One server in memory. A replaced pod loses every execution, so it must never have a second replica.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flektor-server-volatile
+data:
+  server.json: |
+    {
+      "schemaVersion": 1,
+      "listener": {"grpcBind": "0.0.0.0:50051", "httpBind": "0.0.0.0:3000"},
+      "durability": {"backend": "stateless"},
+      "identity": {
+        "issuer": "https://issuer",
+        "jwksUrl": "https://issuer:8443/jwks.json",
+        "caFile": "/etc/flektor/authority/authority.pem"
+      },
+      "callers": [
+        {"subject": "orders", "grants": [{"organization": "acme", "role": "workflow_user"}]}
+      ],
+      "workflowApi": true
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flektor-server-volatile
+  labels: {app: flektor-server-volatile}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: flektor-server-volatile}
+  template:
+    metadata:
+      labels: {app: flektor-server-volatile}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: server
+          image: flektor-server:local
+          args: ["--config", "/etc/flektor/server/server.json"]
+          ports:
+            - {name: grpc, containerPort: 50051}
+            - {name: http, containerPort: 3000}
+          startupProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 1
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /livez, port: http}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 2
+            failureThreshold: 2
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: server, mountPath: /etc/flektor/server, readOnly: true}
+            - {name: authority, mountPath: /etc/flektor/authority, readOnly: true}
+      volumes:
+        - name: server
+          configMap: {name: flektor-server-volatile}
+        - name: authority
+          configMap: {name: flektor-authority}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flektor-server-volatile
+spec:
+  selector: {app: flektor-server-volatile}
+  ports:
+    - {name: grpc, port: 50051, targetPort: grpc, appProtocol: kubernetes.io/h2c}
+    - {name: http, port: 3000, targetPort: http}

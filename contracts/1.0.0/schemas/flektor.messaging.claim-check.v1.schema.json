@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flektor.io/contracts/1.0.0/schemas/flektor.messaging.claim-check.v1.schema.json",
+  "title": "flektor.messaging claim-check v1 envelope",
+  "type": "object",
+  "required": ["flektor.claimCheck.v1"],
+  "properties": {
+    "flektor.claimCheck.v1": {
+      "type": "object",
+      "required": ["bucket", "key", "sizeBytes", "sha256", "contentType"],
+      "properties": {
+        "bucket": { "type": "string", "minLength": 1 },
+        "key": { "type": "string", "minLength": 1 },
+        "sizeBytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "contentType": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,443 @@
+{
+  "schemaVersion": 1,
+  "fixtureGlob": "contracts/1.0.0/fixtures/**/*.json",
+  "extensionFixtureGlobs": [
+    "hosting/code-contracts/fixtures/**/*.json"
+  ],
+  "requiredFixtures": [
+    "contracts/1.0.0/fixtures/authoring-structural.json",
+    "contracts/1.0.0/fixtures/durable-schema-v1-to-v1.json",
+    "contracts/1.0.0/fixtures/durable-schema-v1.json",
+    "contracts/1.0.0/fixtures/node-cache-attempt.json",
+    "contracts/1.0.0/fixtures/error-envelopes.json",
+    "contracts/1.0.0/fixtures/event-ingress.json",
+    "contracts/1.0.0/fixtures/for-each-combinations.json",
+    "contracts/1.0.0/fixtures/incident-upgrade.json",
+    "contracts/1.0.0/fixtures/node-manifest.json",
+    "contracts/1.0.0/fixtures/runtime-config.snapshot.json",
+    "contracts/1.0.0/fixtures/runtime-config-admin-conformance.json",
+    "contracts/1.0.0/fixtures/source-binding.json",
+    "contracts/1.0.0/fixtures/sdk-playground.json",
+    "contracts/1.0.0/fixtures/plugin-protocol.json",
+    "contracts/1.0.0/fixtures/worker-protocol.json",
+    "contracts/1.0.0/fixtures/connector-pilot.json",
+    "contracts/1.0.0/fixtures/workflow-ref.json"
+  ],
+  "scenarioSource": "apps/playground/src/scenario_tests.rs",
+  "lanes": [
+    {
+      "name": "rust-fixtures",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "flektor-sdk",
+        "--lib",
+        "shared_structural_fixtures_match_serde_and_semantic_expectations",
+        "--all-features",
+        "--locked"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/rust-fixtures.json",
+      "fixtureGlob": "contracts/1.0.0/fixtures/**/*.json",
+      "fixtures": [
+        "hosting/code-contracts/fixtures/code-worker.json",
+        "hosting/code-contracts/fixtures/workflow-call.json",
+        "contracts/1.0.0/fixtures/node-cache-attempt.json"
+      ]
+    },
+    {
+      "name": "rust-runtime-config-admin",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "flektor-sdk",
+        "--lib",
+        "runtime_config_snapshot_is_bounded_before_wire_conversion",
+        "--all-features",
+        "--locked"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/rust-runtime-config-admin.json",
+      "fixtures": [
+        "contracts/1.0.0/fixtures/runtime-config-admin-conformance.json"
+      ]
+    },
+    {
+      "name": "protocol-embedded-host",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "flektor-sdk",
+        "--test",
+        "protocol_embedded_host",
+        "--all-features",
+        "--locked"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/protocol-embedded-host.json"
+    },
+    {
+      "name": "rust-code-workflow-call-fixture",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "flektor-sdk",
+        "--features",
+        "code,testing",
+        "--lib",
+        "shared_workflow_call_fixture_matches_rust_notification_and_replay_contract",
+        "--locked"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/rust-code-workflow-call-fixture.json",
+      "fixtures": [
+        "hosting/code-contracts/fixtures/workflow-call.json"
+      ]
+    },
+    {
+      "name": "rust-worker-protocol-fixture",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "flektor-sdk",
+        "--features",
+        "protocol,testing",
+        "--lib",
+        "shared_worker_protocol_fixture_covers_the_fenced_lifecycle",
+        "--locked"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/rust-worker-protocol-fixture.json",
+      "fixtures": [
+        "contracts/1.0.0/fixtures/worker-protocol.json"
+      ]
+    },
+    {
+      "name": "capability-provider-http",
+      "command": [
+        "cargo",
+        "test",
+        "--manifest-path",
+        "connectors/http/provider/Cargo.toml",
+        "--all-features",
+        "--locked"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/capability-provider-http.json"
+    },
+    {
+      "name": "active-active-ownership",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "flektor-sdk",
+        "--lib",
+        "ten_engines_claim_and_commit_ten_thousand_units_without_duplicate_fences",
+        "--all-features",
+        "--locked"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/active-active-ownership.json"
+    },
+    {
+      "name": "typescript-fixtures",
+      "command": [
+        "bun",
+        "run",
+        "--cwd",
+        "sdk/typescript",
+        "check:contract-fixtures"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/typescript-fixtures.json",
+      "fixtureGlob": "contracts/1.0.0/fixtures/**/*.json",
+      "fixtures": [
+        "hosting/code-contracts/fixtures/code-worker.json",
+        "hosting/code-contracts/fixtures/workflow-call.json",
+        "contracts/1.0.0/fixtures/runtime-config-admin-conformance.json"
+      ]
+    },
+    {
+      "name": "sdk-rust-playground",
+      "command": [
+        "python3",
+        "scripts/internal/sdk_playground.py",
+        "--language",
+        "rust",
+        "--",
+        "cargo",
+        "run",
+        "-p",
+        "flektor-sdk",
+        "--example",
+        "playground",
+        "--all-features",
+        "--locked"
+      ],
+      "expectedExitCode": 0,
+      "timeoutSeconds": 600,
+      "artifact": "target/conformance/sdk-rust-playground.json",
+      "fixtures": [
+        "contracts/1.0.0/fixtures/sdk-playground.json"
+      ]
+    },
+    {
+      "name": "sdk-typescript-playground",
+      "command": [
+        "sh",
+        "-c",
+        "bun run --cwd sdk/typescript build && python3 scripts/internal/sdk_playground.py --language typescript -- bun run sdk/typescript/examples/playground.ts"
+      ],
+      "expectedExitCode": 0,
+      "timeoutSeconds": 600,
+      "artifact": "target/conformance/sdk-typescript-playground.json",
+      "fixtures": [
+        "contracts/1.0.0/fixtures/sdk-playground.json"
+      ]
+    },
+    {
+      "name": "playground-scenarios",
+      "command": [
+        "cargo",
+        "test",
+        "--manifest-path",
+        "apps/playground/Cargo.toml",
+        "--all-targets",
+        "--all-features",
+        "--locked"
+      ],
+      "expectedExitCode": 0,
+      "timeoutSeconds": 900,
+      "artifact": "target/conformance/playground-scenarios.json",
+      "scenarioSource": "apps/playground/src/scenario_tests.rs",
+      "scenarioIds": [
+        "scn-0101-hello-workflow",
+        "scn-0102-parse-json-yaml",
+        "scn-0103-canonical-digest",
+        "scn-0104-dag-dependencies",
+        "scn-0201-math-numeric",
+        "scn-0202-collections-filtering",
+        "scn-0203-string-manipulation",
+        "scn-0204-logic-conditions",
+        "scn-0205-expression-edge-cases",
+        "scn-0301-all-references",
+        "scn-0302-state-crud",
+        "scn-0303-delay-fake-clock",
+        "scn-0304-wait-event-resumption",
+        "scn-0305-workflow-call-sync-async",
+        "scn-0401-code-imperative-run",
+        "scn-0402-combinator-all-any",
+        "scn-0403-combinator-race-quorum",
+        "scn-0404-code-timeout",
+        "scn-0405-durable-replay",
+        "scn-0406-graph-code-local-host",
+        "scn-0501-exponential-retries",
+        "scn-0502-circuit-breaker",
+        "scn-0503-node-caching",
+        "scn-0504-sagas-compensation",
+        "scn-0505-decision-budget-limit",
+        "scn-0601-custom-operator-manifest",
+        "scn-0602-inprocess-operator",
+        "scn-0603-manifest-validation-errors",
+        "scn-0604-plugin-cancellation",
+        "scn-0701-http-connector",
+        "scn-0702-sql-connector",
+        "scn-0703-cache-connector",
+        "scn-0704-data-validation-connector",
+        "scn-0705-decision-table-connector",
+        "scn-0706-dataframe-connector",
+        "scn-0707-python-wasm-connector",
+        "scn-0801-host-readiness-pass",
+        "scn-0802-host-diagnose-missing-ports",
+        "scn-0803-observability-sinks",
+        "scn-0804-data-redaction",
+        "scn-0901-engine-negotiate",
+        "scn-0902-stream-flow-control",
+        "scn-0903-envelope-codec",
+        "scn-0904-typed-error-envelope",
+        "scn-1001-control-builtins",
+        "scn-1002-event-signal-promise",
+        "scn-1003-lock-human-task",
+        "scn-1004-foreach-try-compensation",
+        "scn-1005-continue-cancel-rerun",
+        "scn-1006-lifecycle-hooks-child-workflow",
+        "scn-1007-durable-event-ingress",
+        "scn-1008-deferred-child-workflow",
+        "scn-1101-engine-kernel-transitions",
+        "scn-1102-retry-deadline-cancellation",
+        "scn-1103-queue-delivery-checkpoint-heartbeat-outbox",
+        "scn-1104-schedules-cron-calendar",
+        "scn-1105-restart-preview-reuse",
+        "scn-1106-simulation-batch-entity",
+        "scn-1107-entity-command-idempotency",
+        "scn-1201-semantic-validation-schema-limits",
+        "scn-1202-templates-graph-diff",
+        "scn-1203-manifest-registration-program",
+        "scn-1204-terminal-results-status",
+        "scn-1205-durable-code-complete-api",
+        "scn-1206-semantic-diff-migration-suite",
+        "scn-1207-native-entity-event-authoring",
+        "scn-1301-runtime-policy-enforcement",
+        "scn-1302-admission-environment-rules",
+        "scn-1303-static-bulkhead-queue-policy",
+        "scn-1304-experiments-versioning",
+        "scn-1305-profiles-secrets-auth-placement",
+        "scn-1401-host-durable-lifecycle",
+        "scn-1402-host-persistence-admission",
+        "scn-1403-execution-control-rpc-auth",
+        "scn-1404-worker-activation-placement",
+        "scn-1405-stream-framing-limits",
+        "scn-1501-plugin-package-lifecycle",
+        "scn-1502-connector-variants-failures",
+        "scn-1601-cdc-lease-checkpoint-recovery",
+        "scn-1602-etl-batch-quality-ledger",
+        "scn-1603-declarative-data-plane-contract",
+        "scn-1701-feature-showcase",
+        "scn-1801-host-free-kernel"
+      ]
+    },
+    {
+      "name": "wasm-runtime",
+      "command": [
+        "bun",
+        "run",
+        "--cwd",
+        "sdk/typescript",
+        "test:wasm"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/wasm-runtime.json"
+    },
+    {
+      "name": "typescript-quality",
+      "command": [
+        "bun",
+        "run",
+        "--cwd",
+        "sdk/typescript",
+        "check"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/typescript-quality.json",
+      "fixtures": [
+        "hosting/code-contracts/fixtures/code-worker.json",
+        "hosting/code-contracts/fixtures/workflow-call.json"
+      ],
+      "timeoutSeconds": 900
+    },
+    {
+      "name": "typescript-code-worker-e2e",
+      "command": [
+        "bun",
+        "run",
+        "--cwd",
+        "sdk/typescript",
+        "test:conformance:code-worker"
+      ],
+      "expectedExitCode": 0,
+      "timeoutSeconds": 600,
+      "artifact": "target/conformance/typescript-code-worker-e2e.json",
+      "fixtures": [
+        "hosting/code-contracts/fixtures/code-worker.json",
+        "hosting/code-contracts/fixtures/workflow-call.json",
+        "contracts/1.0.0/fixtures/worker-protocol.json",
+        "contracts/1.0.0/fixtures/workflow-ref.json"
+      ]
+    },
+    {
+      "name": "ga-evidence",
+      "command": [
+        "python3",
+        "scripts/internal/check_ga_evidence.py"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/ga-evidence.json"
+    },
+    {
+      "name": "first-party-catalog",
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/tests",
+        "-p",
+        "test_first_party_catalog.py"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/first-party-catalog.json"
+    },
+    {
+      "name": "sdk-capability-matrix",
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/tests",
+        "-p",
+        "test_ga_evidence.py"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/sdk-capability-matrix.json"
+    },
+    {
+      "name": "facade-corpus-schema",
+      "command": [
+        "python3",
+        "scripts/internal/check_facade_corpus.py"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/facade-corpus-schema.json"
+    },
+    {
+      "name": "facade-typescript",
+      "command": [
+        "bun",
+        "test",
+        "--preload",
+        "./sdk/typescript/scripts/test-engine-preload.ts",
+        "sdk/typescript/packages/sdk/src/__tests__/facade-corpus.test.ts"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/facade-typescript.json"
+    },
+    {
+      "name": "facade-rust",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "-p",
+        "flektor-sdk",
+        "--features",
+        "protocol,code",
+        "--test",
+        "facade_corpus",
+        "--",
+        "--nocapture"
+      ],
+      "expectedExitCode": 0,
+      "timeoutSeconds": 900,
+      "artifact": "target/conformance/facade-rust.json"
+    },
+    {
+      "name": "facade-corpus-coverage",
+      "command": [
+        "python3",
+        "scripts/internal/check_facade_corpus.py",
+        "--coverage"
+      ],
+      "expectedExitCode": 0,
+      "artifact": "target/conformance/facade-corpus-coverage.json"
+    }
+  ]
+}
