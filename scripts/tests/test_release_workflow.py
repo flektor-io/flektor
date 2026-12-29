@@ -12,6 +12,18 @@ import yaml
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DOWNLOAD_ARTIFACT_REF = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
 UPLOAD_ARTIFACT_REF = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+PUBLICATION_JOBS = {
+    "prepare-draft-release",
+    "sign-release-artifacts",
+    "publish-release-assets",
+    "publish-native-runtimes",
+    "publish-audit-report",
+    "publish-npm",
+    "publish-plugins",
+    "verify-published-artifacts",
+    "deploy-plugin-registry",
+    "finalize-release",
+}
 PLUGIN_BUILD_SPEC = importlib.util.spec_from_file_location(
     "flektor_build_plugin_sidecars",
     Path(__file__).resolve().parents[1] / "release/build_plugin_sidecars.py",
@@ -19,6 +31,51 @@ PLUGIN_BUILD_SPEC = importlib.util.spec_from_file_location(
 assert PLUGIN_BUILD_SPEC is not None and PLUGIN_BUILD_SPEC.loader is not None
 PLUGIN_BUILD = importlib.util.module_from_spec(PLUGIN_BUILD_SPEC)
 PLUGIN_BUILD_SPEC.loader.exec_module(PLUGIN_BUILD)
+
+
+def simulate_release_jobs(
+    jobs: dict[str, dict], confirm: str, failed: frozenset[str] = frozenset()
+) -> dict[str, str]:
+    """Return each job result under the GitHub Actions rules for `needs` and `if`.
+
+    Without a status function, GitHub adds `success()`, which also inspects indirect dependencies:
+    one skipped ancestor skips the job.
+    """
+    results: dict[str, str] = {}
+    ancestors: dict[str, set[str]] = {}
+
+    def run(name: str) -> None:
+        if name in results:
+            return
+        needs = jobs[name].get("needs", [])
+        needs = [needs] if isinstance(needs, str) else needs
+        for need in needs:
+            run(need)
+        ancestors[name] = set(needs).union(*(ancestors[need] for need in needs))
+        succeeded = all(results[ancestor] == "success" for ancestor in ancestors[name])
+        condition = str(jobs[name].get("if", "success()")).strip()
+        condition = condition.removeprefix("${{").removesuffix("}}").strip()
+        if not re.search(r"\b(always|cancelled|failure|success)\(\)", condition):
+            condition = f"success() && ({condition})"
+        condition = re.sub(r"needs(?:\.([\w-]+)|\['([\w-]+)'\])\.result", r"needs['\1\2']", condition)
+        condition = condition.replace("inputs.confirm", "confirm")
+        condition = condition.replace("&&", " and ").replace("||", " or ")
+        condition = re.sub(r"!(?!=)", " not ", condition)
+        scope = {
+            "__builtins__": {},
+            "always": lambda: True,
+            "cancelled": lambda: False,
+            "failure": lambda: any(results[ancestor] == "failure" for ancestor in ancestors[name]),
+            "success": lambda: succeeded,
+            "confirm": confirm,
+            "needs": {need: results[need] for need in needs},
+        }
+        selected = eval(" ".join(condition.split()), scope)
+        results[name] = "skipped" if not selected else "failure" if name in failed else "success"
+
+    for job in jobs:
+        run(job)
+    return results
 
 
 class ReleaseWorkflowTests(unittest.TestCase):
@@ -378,6 +435,60 @@ class ReleaseWorkflowTests(unittest.TestCase):
         # Assert
         self.assertTrue(checks_declared_matrix)
         self.assertNotIn('len(manifest["entries"]) != 6', publish_script)
+
+    def test_publish_runs_every_publication_job_although_the_builds_are_skipped(self) -> None:
+        jobs = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )["jobs"]
+        validation_only = {
+            "native-hosts",
+            "build-cli",
+            "build-plugin-sidecars",
+            "package-plugin-artifacts",
+            "validate-release-signature",
+            "publish-validation-proof",
+        }
+
+        for confirm, skipped in (("PUBLISH", validation_only), ("VALIDATE", PUBLICATION_JOBS)):
+            with self.subTest(confirm=confirm):
+                results = simulate_release_jobs(jobs, confirm)
+                self.assertEqual({name for name in jobs if results[name] == "skipped"}, skipped)
+                self.assertNotIn("failure", results.values())
+
+    def test_a_failed_job_stops_every_publication_job_that_depends_on_it(self) -> None:
+        jobs = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )["jobs"]
+
+        def depends_on(name: str, target: str) -> bool:
+            needs = jobs[name].get("needs", [])
+            needs = [needs] if isinstance(needs, str) else needs
+            return any(need == target or depends_on(need, target) for need in needs)
+
+        completed = simulate_release_jobs(jobs, "PUBLISH")
+        for failed in (name for name, result in completed.items() if result == "success"):
+            with self.subTest(failed=failed):
+                results = simulate_release_jobs(jobs, "PUBLISH", frozenset({failed}))
+                dependents = {name for name in PUBLICATION_JOBS if depends_on(name, failed)}
+                self.assertEqual({name for name in dependents if results[name] != "skipped"}, set())
+
+    def test_the_final_check_reads_the_flat_layout_of_release_assets(self) -> None:
+        jobs = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )["jobs"]
+        script = jobs["finalize-release"]["steps"][-1]["run"]
+        self.assertIn('"$verify_dir/validation-run.json"', script)
+        self.assertIn('"$verify_dir/candidate-digests.json"', script)
+        self.assertNotIn("$verify_dir/provenance/", script)
+
+    def test_plugin_publication_reads_the_release_once_instead_of_once_per_asset(self) -> None:
+        jobs = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )["jobs"]
+        for step in jobs["publish-plugins"]["steps"]:
+            loops = re.findall(r"^for .*?^done", step.get("run", ""), re.MULTILINE | re.DOTALL)
+            with self.subTest(step=step.get("name")):
+                self.assertFalse([loop for loop in loops if "gh release" in loop])
 
     def test_registry_publication_jobs_require_successful_target_validation(self) -> None:
         # Arrange
