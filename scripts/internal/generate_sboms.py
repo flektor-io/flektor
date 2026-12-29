@@ -490,7 +490,7 @@ class SbomGenerator:
     repository_root: Path
     syft: str = "syft"
     cargo: str = "cargo"
-    cyclonedx_image: str = "cyclonedx/cyclonedx-cli:0.33.1"
+    cyclonedx_image: str = "cyclonedx/cyclonedx-cli@sha256:252c2e26f468c25fea1e63ecde1bc3198ad6e9dbb57f5ed3236bddcb2281b3a7"
     docker: str = "docker"
 
     def run(self, plan: SbomPlan) -> list[dict[str, str]]:
@@ -727,8 +727,10 @@ class SbomGenerator:
         executable = shutil.which("cyclonedx-cli")
         if executable:
             return [executable]
+        # On Linux the merged document belongs to the container user, and this process rewrites it.
         return [
-            self.docker, "run", "--rm", "--volume", f"{repository_root.resolve()}:/workspace",
+            self.docker, "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
+            "--volume", f"{repository_root.resolve()}:/workspace",
             "--workdir", "/workspace", self.cyclonedx_image,
         ]
 

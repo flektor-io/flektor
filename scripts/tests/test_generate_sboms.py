@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -388,6 +389,18 @@ class GenerateSbomsTests(unittest.TestCase):
         # Assert
         command = run.call_args.args[0]
         self.assertFalse([argument for argument in command if argument.startswith("@")])
+
+    def test_the_container_writes_as_the_current_user_with_the_pinned_image(self) -> None:
+        # Arrange
+        installer = Path(__file__).resolve().parents[1] / "internal" / "install_release_tools.sh"
+
+        # Act
+        with patch("generate_sboms.shutil.which", return_value=None):
+            command = SbomGenerator(self.repository)._cyclonedx_prefix(self.repository)
+
+        # Assert
+        self.assertEqual(command[command.index("--user") + 1], f"{os.getuid()}:{os.getgid()}")
+        self.assertIn(f"docker pull '{command[-1]}'", installer.read_text(encoding="utf-8"))
 
     def test_prepare_rejects_credential_like_values(self) -> None:
         # Arrange
