@@ -308,7 +308,7 @@ class GenerateSbomsTests(unittest.TestCase):
 
         # Act
         with patch("generate_sboms.subprocess.run", side_effect=write_syft_document):
-            result = generator._syft_bom(source, "sdk-package", self.output)
+            result = generator._syft_bom(source, "sdk-package", self.output, "0.1.0")
         document = json.loads(result.read_text(encoding="utf-8"))
 
         # Assert
@@ -375,6 +375,27 @@ class GenerateSbomsTests(unittest.TestCase):
 
         # Assert
         self.assertEqual(licenses, {ComponentIdentity("alpha", "1.0.0"): "MIT"})
+
+    def test_the_windows_executable_is_described_as_our_own_component(self) -> None:
+        # Arrange
+        document = {
+            "components": [
+                {"type": "application", "name": "flektorctl", "version": "UNKNOWN"},
+                {"type": "file", "name": "/tmp/syft-archive-contents-1/flektorctl.exe"},
+                {"type": "application", "name": "other", "version": "UNKNOWN"},
+            ]
+        }
+
+        # Act
+        SbomGenerator._describe_cli_executable(document, "0.1.0")
+
+        # Assert
+        package, executable, other = document["components"]
+        self.assertEqual((package["name"], package["version"]), ("flektorctl", "0.1.0"))
+        self.assertEqual((executable["name"], executable["version"]), ("flektorctl.exe", "0.1.0"))
+        self.assertEqual(package["licenses"], [{"license": {"id": "MIT"}}])
+        self.assertEqual(executable["licenses"], package["licenses"])
+        self.assertEqual(other, {"type": "application", "name": "other", "version": "UNKNOWN"})
 
     def test_merge_does_not_pass_a_scoped_name_as_a_response_file(self) -> None:
         # Arrange

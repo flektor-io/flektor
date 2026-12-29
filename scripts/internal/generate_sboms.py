@@ -38,6 +38,7 @@ RUST_PUBLIC_PACKAGES = {
 }
 
 
+CLI_EXECUTABLES = frozenset({"flektorctl", "flektorctl.exe"})
 # Every subject of a release SBOM is a first-party MIT artifact.
 FIRST_PARTY_LICENSES = [{"license": {"id": "MIT"}}]
 TYPESCRIPT_WORKSPACE = "sdk/typescript"
@@ -517,7 +518,9 @@ class SbomGenerator:
                         for index, manifest in enumerate(artifact.additional_cargo_manifests)
                     )
             else:
-                inputs.append(self._syft_bom(artifact.artifact, artifact.identifier, plan.output_root))
+                inputs.append(
+                    self._syft_bom(artifact.artifact, artifact.identifier, plan.output_root, plan.sdk_version)
+                )
             if artifact.include_lockfiles:
                 if artifact.ecosystem not in lockfile_boms:
                     lockfile_boms[artifact.ecosystem] = self._lockfile_bom(
@@ -674,7 +677,7 @@ class SbomGenerator:
         destination.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return destination
 
-    def _syft_bom(self, source: Path, name: str, output_root: Path) -> Path:
+    def _syft_bom(self, source: Path, name: str, output_root: Path, sdk_version: str) -> Path:
         destination = output_root / "intermediate" / f"{self._safe_name(name)}.syft.cdx.json"
         destination.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
@@ -693,8 +696,18 @@ class SbomGenerator:
         )
         document = json.loads(destination.read_text(encoding="utf-8"))
         document["metadata"]["component"]["licenses"] = FIRST_PARTY_LICENSES
+        self._describe_cli_executable(document, sdk_version)
         destination.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return destination
+
+    @staticmethod
+    def _describe_cli_executable(document: dict[str, Any], sdk_version: str) -> None:
+        # Syft lists our own Windows executable as a package without a version or license.
+        for component in document.get("components", []):
+            name = Path(component.get("name", "")).name
+            if component.get("purl") or name not in CLI_EXECUTABLES:
+                continue
+            component.update(name=name, version=sdk_version, licenses=FIRST_PARTY_LICENSES)
 
     def _merge(self, inputs: Sequence[Path], artifact: ArtifactSbom, plan: SbomPlan) -> None:
         if not inputs:
