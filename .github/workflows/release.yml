@@ -682,7 +682,14 @@ jobs:
     name: Add dependency audit summary to the release notes
     needs: [validate, native-sdk-smokes, supply-chain, prepare-draft-release, publish-release-assets]
     environment: release-publication
-    if: (inputs.confirm == 'PUBLISH') && needs.validate.result == 'success' && needs['native-sdk-smokes'].result == 'success' && needs['supply-chain'].result == 'success'
+    if: >-
+      !cancelled() &&
+      inputs.confirm == 'PUBLISH' &&
+      needs.validate.result == 'success' &&
+      needs['native-sdk-smokes'].result == 'success' &&
+      needs['supply-chain'].result == 'success' &&
+      needs['prepare-draft-release'].result == 'success' &&
+      needs['publish-release-assets'].result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -1033,7 +1040,11 @@ jobs:
   sign-release-artifacts:
     name: Sign release inventory with the certified production key
     needs: [supply-chain, prepare-draft-release]
-    if: inputs.confirm == 'PUBLISH'
+    if: >-
+      !cancelled() &&
+      inputs.confirm == 'PUBLISH' &&
+      needs['supply-chain'].result == 'success' &&
+      needs['prepare-draft-release'].result == 'success'
     runs-on: ubuntu-24.04
     environment: release-signing
     permissions:
@@ -1103,8 +1114,15 @@ jobs:
 
   prepare-draft-release:
     name: Create or reuse the verified draft release
-    needs: [validate, native-sdk-smokes, supply-chain, verify-validation-run]
-    if: inputs.confirm == 'PUBLISH'
+    needs: [validate, native-sdk-smokes, prepare-plugin-matrix, supply-chain, verify-validation-run]
+    if: >-
+      !cancelled() &&
+      inputs.confirm == 'PUBLISH' &&
+      needs.validate.result == 'success' &&
+      needs['native-sdk-smokes'].result == 'success' &&
+      needs['prepare-plugin-matrix'].result == 'success' &&
+      needs['supply-chain'].result == 'success' &&
+      needs['verify-validation-run'].result == 'success'
     environment: release-publication
     runs-on: ubuntu-24.04
     outputs:
@@ -1149,7 +1167,11 @@ jobs:
     name: Upload and verify signed release assets
     needs: [prepare-draft-release, sign-release-artifacts]
     environment: release-publication
-    if: inputs.confirm == 'PUBLISH'
+    if: >-
+      !cancelled() &&
+      inputs.confirm == 'PUBLISH' &&
+      needs['prepare-draft-release'].result == 'success' &&
+      needs['sign-release-artifacts'].result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -1240,7 +1262,13 @@ jobs:
     name: Publish verified native runtime archives
     needs: [validate, native-sdk-smokes, publish-release-assets, verify-validation-run]
     environment: release-publication
-    if: (inputs.confirm == 'PUBLISH') && needs.validate.result == 'success' && needs['native-sdk-smokes'].result == 'success'
+    if: >-
+      !cancelled() &&
+      inputs.confirm == 'PUBLISH' &&
+      needs.validate.result == 'success' &&
+      needs['native-sdk-smokes'].result == 'success' &&
+      needs['publish-release-assets'].result == 'success' &&
+      needs['verify-validation-run'].result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -1591,7 +1619,13 @@ jobs:
   publish-npm:
     name: Publish npm packages
     needs: [validate, native-sdk-smokes, publish-native-runtimes, verify-validation-run]
-    if: (inputs.confirm == 'PUBLISH') && needs.validate.result == 'success' && needs['native-sdk-smokes'].result == 'success'
+    if: >-
+      !cancelled() &&
+      inputs.confirm == 'PUBLISH' &&
+      needs.validate.result == 'success' &&
+      needs['native-sdk-smokes'].result == 'success' &&
+      needs['publish-native-runtimes'].result == 'success' &&
+      needs['verify-validation-run'].result == 'success'
     runs-on: ubuntu-24.04
     environment: npm
     permissions:
@@ -1887,7 +1921,15 @@ jobs:
   publish-plugins:
     name: Publish plugin packages
     needs: [validate, native-sdk-smokes, prepare-plugin-matrix, publish-release-assets, publish-native-runtimes, publish-audit-report]
-    if: (inputs.confirm == 'PUBLISH') && needs.validate.result == 'success' && needs['native-sdk-smokes'].result == 'success'
+    if: >-
+      !cancelled() &&
+      inputs.confirm == 'PUBLISH' &&
+      needs.validate.result == 'success' &&
+      needs['native-sdk-smokes'].result == 'success' &&
+      needs['prepare-plugin-matrix'].result == 'success' &&
+      needs['publish-release-assets'].result == 'success' &&
+      needs['publish-native-runtimes'].result == 'success' &&
+      needs['publish-audit-report'].result == 'success'
     runs-on: ubuntu-24.04
     environment: plugin-registry
     concurrency:
@@ -2082,10 +2124,12 @@ jobs:
             echo "::error::No plugin publication assets were produced"
             exit 1
           fi
+          published="$RUNNER_TEMP/plugin-published-assets"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '.assets[].name' > "$published"
           for asset in "${assets[@]}"; do
             asset_name="${asset##*/}"
-            if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-              --json assets --jq '.assets[].name' | grep --fixed-strings --line-regexp --quiet "$asset_name"; then
+            if grep --fixed-strings --line-regexp --quiet "$asset_name" "$published"; then
               echo "::notice::Keeping immutable release asset $asset_name"
             else
               echo "::error::Signed release inventory is missing $asset_name"
@@ -2100,10 +2144,10 @@ jobs:
           set -euo pipefail
           downloaded="$RUNNER_TEMP/plugin-release-assets"
           mkdir -p "$downloaded"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern '*.tar.zst' --dir "$downloaded"
           for asset in target/release-artifacts/plugins/*.tar.zst; do
             asset_name="${asset##*/}"
-            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-              --pattern "$asset_name" --dir "$downloaded"
             cmp --silent "$asset" "$downloaded/$asset_name" || {
               echo "::error::Public release asset differs from the verified local bytes: $asset_name"
               exit 1
@@ -2231,8 +2275,8 @@ jobs:
           python3 scripts/internal/sign_release_artifacts.py verify \
             --root "$verify_dir" \
             --trust-roots hosting/trust-roots/first-party.json
-          python3 - "$verify_dir/provenance/validation-run.json" \
-            "$verify_dir/provenance/candidate-digests.json" \
+          python3 - "$verify_dir/validation-run.json" \
+            "$verify_dir/candidate-digests.json" \
             "$RELEASE_TAG" "$(git rev-parse HEAD)" "$VALIDATION_RUN_ID" <<'PY'
           import json
           import sys
@@ -2259,7 +2303,11 @@ jobs:
   deploy-plugin-registry:
     name: Deploy signed plugin registry to GitHub Pages
     needs: [publish-plugins, verify-published-artifacts]
-    if: inputs.confirm == 'PUBLISH'
+    if: >-
+      !cancelled() &&
+      inputs.confirm == 'PUBLISH' &&
+      needs['publish-plugins'].result == 'success' &&
+      needs['verify-published-artifacts'].result == 'success'
     runs-on: ubuntu-24.04
     concurrency:
       group: github-pages
