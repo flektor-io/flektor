@@ -18,9 +18,10 @@ CHANGELOG_PATH = Path("CHANGELOG.md")
 CHANGELOG_HEADER = (
     "# Changelog\n\n"
     "Release notes are generated from Conventional Commits. Published sections are verified "
-    "against version tags; the untagged 0.1.0 section is a release candidate."
+    "against version tags; an untagged first section is a release candidate."
 )
 FIRST_RELEASE_VERSION = "0.1.0"
+NOTES_DIRECTORY = Path("docs/releasing/notes")
 
 
 def first_release_targets() -> list[str]:
@@ -60,6 +61,9 @@ class ChangelogBuilder:
         if version == FIRST_RELEASE_VERSION:
             return self._first_release_section()
         lines = [f"## {version}"]
+        notes = self.root / NOTES_DIRECTORY / f"{version}.md"
+        if notes.is_file():
+            lines.extend(("", notes.read_text(encoding="utf-8").strip()))
         breaking_commits = [commit for commit in commits if commit.breaking]
         if breaking_commits:
             lines.extend(("", "### Breaking changes", ""))
@@ -126,10 +130,10 @@ class ChangelogBuilder:
             None,
         )
         refresh_candidate = (
-            not self.tags.tags()
-            and version == FIRST_RELEASE_VERSION
-            and existing is not None
-            and len(sections) == 1
+            existing is not None
+            and existing == sections[0]
+            and f"v{version}" not in self.tags.tags()
+            and (bool(self.tags.tags()) or (version == FIRST_RELEASE_VERSION and len(sections) == 1))
         )
         if existing is not None and not refresh_candidate:
             return [f"CHANGELOG.md already contains version {version}"]
@@ -199,6 +203,10 @@ class ChangelogBuilder:
             return [] if sections[0].strip() == expected else [
                 "CHANGELOG.md 0.1.0 candidate differs from its generated commit history"
             ]
+        if len(actual_versions) == len(expected_versions) + 1:
+            errors = self._check_candidate(actual_versions.pop(0), sections.pop(0), tags[-1])
+            if errors:
+                return errors
         if actual_versions != list(reversed(expected_versions)):
             return [
                 "CHANGELOG.md sections must match published version tags in newest-first order"
@@ -214,6 +222,16 @@ class ChangelogBuilder:
             if actual != expected:
                 return [f"CHANGELOG.md section for {tag} differs from generated commit history"]
         return []
+
+    def _check_candidate(self, version: str, section: str, latest: str) -> list[str]:
+        if not VERSION.fullmatch(version) or self.tags.parse(f"v{version}") <= self.tags.parse(latest):
+            return [f"CHANGELOG.md may contain only a version newer than {latest} before its tag"]
+        # The commit that writes the section cannot list its own hash.
+        writers = self.history.touching(self.path.relative_to(self.root), f"{latest}..HEAD")
+        heads = ["HEAD", *(f"{writer}^" for writer in writers)]
+        if any(self.render(version, self.commits(f"{latest}..{head}")).strip() == section for head in heads):
+            return []
+        return [f"CHANGELOG.md {version} candidate differs from its generated commit history"]
 
     def _sections(self, contents: str | None = None) -> list[str]:
         text = contents if contents is not None else self.path.read_text(encoding="utf-8")

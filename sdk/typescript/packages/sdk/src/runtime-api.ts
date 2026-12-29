@@ -303,6 +303,17 @@ export type FlektorOperatorDefinition = OperatorDefinition & {
   readonly remote?: RemoteAdapter;
 };
 
+export type BundledConnectorName =
+  'http' | 'cache' | 'data-validation' | 'decision-table';
+
+/** A connector that ships with the SDK, by name or with its connection settings. */
+export type BundledConnector =
+  | BundledConnectorName
+  | {
+      readonly name: BundledConnectorName;
+      readonly settings?: JsonObject;
+    };
+
 export type HostOptions = {
   readonly hostProfile?: HostProfileSelection;
   readonly durability?: HostDurabilityOptions;
@@ -313,7 +324,14 @@ export type HostOptions = {
   readonly operators?: Readonly<Record<string, FlektorOperatorDefinition>>;
   readonly hostOperators?: readonly DefinedHostOperator[];
   readonly hostSecretResolver?: HostOperatorSecretResolver;
-  readonly connectors?: readonly JsonObject[];
+  /**
+   * Connectors that ship with the SDK, selected by name: `connectors: ['http']`.
+   *
+   * The Host completes their versions and digests. Selecting one uses the `service` profile and
+   * grants the permissions that the connector declares; network access also needs
+   * `egressOrigins`. An object with an `adapter` binds a custom connector port instead.
+   */
+  readonly connectors?: readonly (BundledConnector | JsonObject)[];
   readonly connectorProfile?: JsonObject;
   readonly workers?: readonly JsonObject[];
   readonly runtime?: HostRuntimeOptions;
@@ -850,6 +868,7 @@ export namespace HostOptionsProjection {
       options.hostOperators === undefined
         ? []
         : validateHostOperators(options.hostOperators);
+    const connectorPorts = (options.connectors ?? []).filter(isConnectorPort);
     const hostConfig: Record<string, unknown> = {
       ...(options.hostProfile === undefined
         ? {}
@@ -864,9 +883,7 @@ export namespace HostOptionsProjection {
       ...(hostOperatorDescriptors.length === 0
         ? {}
         : { hostOperators: hostOperatorDescriptors }),
-      ...(options.connectors === undefined
-        ? {}
-        : { connectors: options.connectors }),
+      ...(connectorPorts.length === 0 ? {} : { connectors: connectorPorts }),
       ...(options.connectorProfile === undefined
         ? {}
         : { connectorProfile: options.connectorProfile }),
@@ -1006,7 +1023,13 @@ export namespace SessionRuntimeFactory {
         undefined,
       );
     HostOptionsProjection.validateSections(options);
-    const nativeProfile = bootstrap?.profile ?? 'runtime';
+    const bundledConnectors = selectBundledConnectors(options);
+    const nativeProfile = await selectNativeProfile(
+      bootstrap,
+      bundledConnectors.length > 0,
+    );
+    if (nativeProfile !== (bootstrap?.profile ?? 'runtime'))
+      bootstrap = { ...bootstrap, profile: nativeProfile };
     validateNativeProfileHostOptions(options, nativeProfile);
     const responseLimits = new ResponseLimits(
       options.responseMaxBytes,
@@ -1210,6 +1233,7 @@ export namespace SessionRuntimeFactory {
           ? {}
           : { errorResponseMaxBytes: responseLimits.errorResponseMaxBytes }),
         ...(hostConfig === undefined ? {} : { hostConfig }),
+        ...(bundledConnectors.length === 0 ? {} : { bundledConnectors }),
         ...(bootstrap === undefined ? {} : { bootstrap }),
       };
       if (portBridge !== undefined) {
@@ -3470,6 +3494,71 @@ function normalizeGraph(definition: WorkflowDefinition):
     document,
     version: definition.version ?? '1.0.0',
   };
+}
+
+const BUNDLED_CONNECTOR_NAMES: ReadonlySet<string> =
+  new Set<BundledConnectorName>([
+    'http',
+    'cache',
+    'data-validation',
+    'decision-table',
+  ]);
+
+function isConnectorPort(
+  connector: BundledConnector | JsonObject,
+): connector is JsonObject {
+  return typeof connector !== 'string' && 'adapter' in connector;
+}
+
+function selectBundledConnectors(options: HostOptions): JsonObject[] {
+  const selected = (options.connectors ?? [])
+    .filter((connector) => !isConnectorPort(connector))
+    .map((connector) =>
+      typeof connector === 'string'
+        ? { name: connector }
+        : (connector as JsonObject),
+    );
+  const names = new Set<string>();
+  for (const { name } of selected) {
+    if (typeof name !== 'string' || !BUNDLED_CONNECTOR_NAMES.has(name))
+      throw new FlektorError(
+        'INVALID_INPUT',
+        `connectors accepts these names: ${[...BUNDLED_CONNECTOR_NAMES].join(', ')}`,
+        { path: 'connectors' },
+      );
+    if (names.has(name))
+      throw new FlektorError(
+        'INVALID_INPUT',
+        `connector ${name} is selected more than once`,
+        { path: 'connectors' },
+      );
+    names.add(name);
+  }
+  if (selected.length > 0 && options.connectorProfile !== undefined)
+    throw new FlektorError(
+      'INVALID_INPUT',
+      'select connectors by name or with connectorProfile, not with both',
+      { path: 'connectors' },
+    );
+  return selected;
+}
+
+/** The profile that the application, its component project or its connectors ask for. */
+async function selectNativeProfile(
+  bootstrap: ComponentBootstrapOptions | undefined,
+  usesBundledConnectors: boolean,
+): Promise<ManagedNativeProfile> {
+  const declared =
+    bootstrap?.project === undefined
+      ? bootstrap?.profile
+      : (await import('./native-runtime.js')).runtimeProfile(bootstrap);
+  if (usesBundledConnectors && declared === 'runtime')
+    throw new FlektorError(
+      'CAPABILITY_UNAVAILABLE',
+      'the connectors that ship with the SDK require the service profile',
+      { capability: 'service connector profile' },
+    );
+  return declared ?? (usesBundledConnectors ? 'service' : 'runtime');
 }
 
 function validateNativeProfileHostOptions(

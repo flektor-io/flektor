@@ -141,11 +141,6 @@ class CompatibilityBaselineTests(unittest.TestCase):
             with self.assertRaisesRegex(baseline.CompatibilityBaselineError, "does not match"):
                 baseline.validate_baseline(root, for_release_tag="v0.1.1")
 
-    def test_repository_uses_the_shared_initial_tag(self) -> None:
-        actual = baseline.validate_baseline()
-
-        self.assertEqual(actual, baseline.INITIAL_BASELINE)
-
     def test_protocol_surface_uses_its_reviewed_checkpoint(self) -> None:
         root = self.write_repository(self.initial_manifest(), baseline.INITIAL_BASELINE)
         success = subprocess.CompletedProcess([], 0, "", "")
@@ -155,15 +150,20 @@ class CompatibilityBaselineTests(unittest.TestCase):
 
         self.assertEqual(actual, baseline.INITIAL_PROTOCOL_BASELINE)
 
-    def test_repository_selects_the_consolidated_checkpoint_for_both_surfaces(self) -> None:
-        self.assertEqual(baseline.validate_baseline(), baseline.INITIAL_BASELINE)
-        self.assertEqual(
-            baseline.validate_baseline(surface="protobuf"),
-            baseline.INITIAL_PROTOCOL_BASELINE,
-        )
+    def test_repository_compares_both_surfaces_with_the_latest_published_release(self) -> None:
+        # Act
+        references = {baseline.validate_baseline(surface=surface) for surface in baseline.SURFACES}
 
-    def test_repository_phase_is_explicitly_prepublication(self) -> None:
-        self.assertEqual(baseline.compatibility_phase(), "pre-publication")
+        # Assert
+        self.assertEqual(references, {"v0.1.0"})
+
+    def test_semver_gate_skips_only_before_the_first_publication(self) -> None:
+        # Act
+        script = (baseline.ROOT / "scripts/internal/check_semver.sh").read_text(encoding="utf-8")
+
+        # Assert
+        self.assertIn(f'if [ "$baseline_ref" = "{baseline.INITIAL_BASELINE}" ]; then', script)
+        self.assertNotIn("--phase", script)
 
 
 if __name__ == "__main__":

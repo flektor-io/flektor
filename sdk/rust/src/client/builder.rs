@@ -9,19 +9,7 @@ use std::time::Duration;
     feature = "plugin-manager",
     not(target_arch = "wasm32")
 ))]
-use tokio::task::spawn_blocking as TaskSpawnBlocking;
-#[cfg(all(
-    feature = "plugin-host",
-    feature = "plugin-manager",
-    not(target_arch = "wasm32")
-))]
 use tokio::time::Instant as TimeInstant;
-#[cfg(all(
-    feature = "plugin-host",
-    feature = "plugin-manager",
-    not(target_arch = "wasm32")
-))]
-use tokio::time::timeout_at as TimeTimeoutAt;
 
 #[cfg(all(feature = "plugin-manager", not(target_arch = "wasm32")))]
 use crate::adapters::remote::{PortBridgeAdapterService, PortBridgeRouter};
@@ -72,18 +60,9 @@ use super::random_host_token;
     feature = "plugin-manager",
     not(target_arch = "wasm32")
 ))]
-use flektor_host::plugin_host::{
-    ActivatedPluginSet, PluginActivation, PluginActivationSpec, PluginProcessSupervisor,
-    PluginSecurityMode,
-};
+use flektor_host::plugin_host::{ActivatedPluginSet, PluginProcessSupervisor};
 #[cfg(all(feature = "plugin-manager", not(target_arch = "wasm32")))]
 use flektor_host::plugin_manager::ComponentHostProfileId;
-#[cfg(all(
-    feature = "plugin-host",
-    feature = "plugin-manager",
-    not(target_arch = "wasm32")
-))]
-use flektor_host::plugin_manager::PreparedComponent;
 #[cfg(feature = "plugin-manager")]
 use flektor_host::plugin_manager::{ComponentBootstrapOptions, ComponentProject};
 
@@ -845,56 +824,8 @@ impl FlektorBuilder {
         if !project.is_some_and(|project| !project.packages.is_empty()) {
             return Ok(None);
         }
-        let preparation_deadline = deadline.into_std();
-        let options = bootstrap.clone();
-        let preparation =
-            TaskSpawnBlocking(move || options.prepare_components_until(preparation_deadline));
-        let prepared = TimeTimeoutAt(deadline, preparation)
+        ActivatedPluginSet::start_components(bootstrap, deadline)
             .await
-            .map_err(|_| {
-                FlektorError::Host("component activation startup deadline exceeded".into())
-            })?
-            .map_err(|_| FlektorError::Host("component preparation task failed".into()))?
-            .map_err(|error| FlektorError::Host(error.to_string()))?;
-        let mut specs = Vec::with_capacity(prepared.len());
-        for component in prepared {
-            match component {
-                PreparedComponent::Native(component) => {
-                    let (installed, executable, receipt) = (*component).into_parts();
-                    let manifest = installed.manifest().clone();
-                    let spec = PluginActivationSpec::verified_native(
-                        installed, executable, receipt, manifest,
-                    )
-                    .map_err(|error| FlektorError::Host(error.to_string()))?;
-                    specs.push(spec);
-                }
-                PreparedComponent::Wasm(component) => {
-                    let (
-                        installed,
-                        component_path,
-                        component_receipt,
-                        runner,
-                        runner_receipt,
-                        runner_metadata_json,
-                    ) = (*component).into_parts();
-                    let manifest = installed.manifest().clone();
-                    let spec = PluginActivationSpec::verified_wasm(
-                        installed,
-                        component_path,
-                        component_receipt,
-                        runner,
-                        runner_receipt,
-                        runner_metadata_json,
-                        manifest,
-                    )
-                    .map_err(|error| FlektorError::Host(error.to_string()))?;
-                    specs.push(spec);
-                }
-            }
-        }
-        PluginActivation::start_until(specs, PluginSecurityMode::EnforceSha256, deadline)
-            .await
-            .map(Some)
             .map_err(|error| FlektorError::Host(error.to_string()))
     }
 }
@@ -1096,12 +1027,8 @@ impl ManagedRuntimeBuild {
         )
         .await?
         {
-            let (packages, supervisor) = activated.into_parts();
-            for (installed, package) in packages {
-                builder = builder.install_verified_plugin_connector(installed, Box::new(package));
-            }
-            plugin_processes.supervisor = Some(Arc::clone(&supervisor));
-            builder = builder.plugin_supervisor(supervisor);
+            plugin_processes.supervisor = Some(Arc::clone(activated.supervisor()));
+            builder = builder.with_activated_plugins(activated, Vec::new());
         }
         let provider_context =
             ConnectorProviderContext::new(Arc::clone(&egress_authorizer), provider_settings);

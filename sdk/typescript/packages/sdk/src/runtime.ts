@@ -208,6 +208,8 @@ export type {
   HostSchemaConnectorBinding,
 } from './host-options-types.generated.js';
 export type {
+  BundledConnector,
+  BundledConnectorName,
   HostOptions,
   HostCapacityOptions,
   AdminRole,

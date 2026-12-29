@@ -1736,7 +1736,8 @@ impl RedisCacheProvider {
         }
     }
 
-    fn capability_catalog() -> Result<CapabilityProviderCatalog, ConnectorError> {
+    /// The capabilities that this provider offers, before any connection is configured.
+    pub fn capability_catalog() -> Result<CapabilityProviderCatalog, ConnectorError> {
         #[derive(Deserialize)]
         struct CapabilityDescriptorFile {
             capabilities: Vec<CapabilityDescriptor>,

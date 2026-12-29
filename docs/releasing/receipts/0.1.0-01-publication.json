@@ -1,0 +1,1812 @@
+{
+  "schemaVersion": 1,
+  "candidate": "0.1.0",
+  "revision": "e7f2b1dab69aff9c5a4db5e59fa074a463c7cc72",
+  "artifacts": [
+    {
+      "kind": "npm",
+      "name": "@flektor-io/runtime-darwin-arm64",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:f27ec1b8c4fb7a8c9a6ac23291154016c2dd0f5c38e5a350d67d4cf709bc5814",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52576507688, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "https://github.com/flektor-io/flektor/actions/runs/52576507688, job \"SDK package and bridge smoke (aarch64-apple-darwin)\""
+    },
+    {
+      "kind": "npm",
+      "name": "@flektor-io/runtime-linux-arm64-gnu",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:2cf64883aa283aad0ce23a5bfeb1b473aadbb112f2fad0a8e0df1ba48d7ce7b7",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52576507688, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "https://github.com/flektor-io/flektor/actions/runs/52576507688, job \"SDK package and bridge smoke (aarch64-unknown-linux-gnu)\""
+    },
+    {
+      "kind": "npm",
+      "name": "@flektor-io/runtime-linux-arm64-musl",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:acecd1f5558c27d6bde747c761d6f022c3d589b88181079222558d88fdcf2a37",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52576507688, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "https://github.com/flektor-io/flektor/actions/runs/52576507688, job \"SDK package and bridge smoke (aarch64-unknown-linux-musl)\""
+    },
+    {
+      "kind": "npm",
+      "name": "@flektor-io/runtime-win32-x64-msvc",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:f2c384b5a28f734937135a8a5d88ad6d5ee144257f00443b197c1e06ada2d5f9",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52576507688, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "https://github.com/flektor-io/flektor/actions/runs/52576507688, job \"SDK package and bridge smoke (x86_64-pc-windows-msvc)\""
+    },
+    {
+      "kind": "npm",
+      "name": "@flektor-io/runtime-linux-x64-gnu",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:353c297e18c4c1cf4b30750a5d0ebc5f537370f4e51a48cf4cd5a454fda0eb7b",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52576507688, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "https://github.com/flektor-io/flektor/actions/runs/52576507688, job \"SDK package and bridge smoke (x86_64-unknown-linux-gnu)\""
+    },
+    {
+      "kind": "npm",
+      "name": "@flektor-io/runtime-linux-x64-musl",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:684c030fdbda1b6ef338fd1b4ef2f0dae5bac7a682a5004408736521e7e535a8",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52576507688, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "https://github.com/flektor-io/flektor/actions/runs/52576507688, job \"SDK package and bridge smoke (x86_64-unknown-linux-musl)\""
+    },
+    {
+      "kind": "npm",
+      "name": "@flektor-io/sdk",
+      "target": null,
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:79c9b5362abfe1eb974eee0ae4a2276268b92a3c38c37104981238a38200e409",
+      "evidence": "npm registry; https://github.com/flektor-io/flektor/actions/runs/52576507688, job \"Verify published registry artifacts against the signed candidate\"",
+      "consumerCheck": "2026-12-29, macOS arm64: npm install in an empty project, then a workflow with the HTTP connector of the service profile"
+    },
+    {
+      "kind": "cargo",
+      "name": "flektor-contracts",
+      "target": null,
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:4ee60feae94050a90e334d5e1e038d68d5a2a52da9146da500df4d24ceb403fc",
+      "evidence": "crates.io checksum",
+      "consumerCheck": "2026-12-29, macOS arm64: new Cargo project with flektor-sdk 0.1.0 from crates.io, then a workflow"
+    },
+    {
+      "kind": "cargo",
+      "name": "flektor-plugin-sdk",
+      "target": null,
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:b5c07a334dd8f30d01818df966e768f3658668463fb227c064e1e66966ef3772",
+      "evidence": "crates.io checksum",
+      "consumerCheck": "2026-12-29, macOS arm64: new Cargo project with flektor-sdk 0.1.0 from crates.io, then a workflow"
+    },
+    {
+      "kind": "cargo",
+      "name": "flektor-core",
+      "target": null,
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:3c38a493dfc47358824774768fe341137aa14072af275e7b572aa6222f9f8bbb",
+      "evidence": "crates.io checksum",
+      "consumerCheck": "2026-12-29, macOS arm64: new Cargo project with flektor-sdk 0.1.0 from crates.io, then a workflow"
+    },
+    {
+      "kind": "cargo",
+      "name": "flektor-runtime",
+      "target": null,
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:628458c4d9c3af761afd57d6016866cb8bf636710a5d0c5b665ccdb30682f847",
+      "evidence": "crates.io checksum",
+      "consumerCheck": "2026-12-29, macOS arm64: new Cargo project with flektor-sdk 0.1.0 from crates.io, then a workflow"
+    },
+    {
+      "kind": "cargo",
+      "name": "flektor-host",
+      "target": null,
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:b5379cd2bc4cd3b25f8a26c2c1b5601d6acae4f3805350f8deb8ef3b9f2e9098",
+      "evidence": "crates.io checksum",
+      "consumerCheck": "2026-12-29, macOS arm64: new Cargo project with flektor-sdk 0.1.0 from crates.io, then a workflow"
+    },
+    {
+      "kind": "cargo",
+      "name": "flektor-sdk",
+      "target": null,
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:d64f51303cfe4db7674542e219cc5b19f48df6a4c0b871d86a7c779e3a50dac7",
+      "evidence": "crates.io checksum",
+      "consumerCheck": "2026-12-29, macOS arm64: new Cargo project with flektor-sdk 0.1.0 from crates.io, then a workflow"
+    },
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:ba4c74204460f9cb356d465be7309ba33b988cfff8b0d4526ca847e069d52d03",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0",
+      "consumerCheck": "2026-12-29, macOS arm64: downloaded release archive, then components prepare against the public registry"
+    },
+    {
+      "kind": "native-host",
+      "name": "flektor-native-host",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:d1444bf99aa77534e9525a449c011f7bc511e31fb1c6a4f59ac5b07e1878dfc7",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; consumers use the npm runtime package of this target"
+    },
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:8b07970974d5552de443f60898f3c21a8a58be1b6c8c9ea874d666b7e7034fdf",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; no clean consumer check on this target"
+    },
+    {
+      "kind": "native-host",
+      "name": "flektor-native-host",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:1b41d3048ff6284c19ea8420d44b6f747278271f4353efe383331f7418365179",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; consumers use the npm runtime package of this target"
+    },
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:1d2ca4ff03b2ba70c26a05e630a09de6a98ba63af548474b71b4957445c28ee3",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; no clean consumer check on this target"
+    },
+    {
+      "kind": "native-host",
+      "name": "flektor-native-host",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:15b09200dbd70a722c936381df65ad8f085a8571ed0c0109465cbb3e15ff19e8",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; consumers use the npm runtime package of this target"
+    },
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:37dddf182fef4353191aaf53b16705f3fe5c99c9ed7567072fb53f9d9f77b753",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; no clean consumer check on this target"
+    },
+    {
+      "kind": "native-host",
+      "name": "flektor-native-host",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:4d105f322636638c7b454475b2fb110d967730c375ca6298dc8cc635a9a3570d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; consumers use the npm runtime package of this target"
+    },
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:ccf1ca8e439db734fa940044f6a72b1bed902cbc69567199d3b1d963ac837e19",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; no clean consumer check on this target"
+    },
+    {
+      "kind": "native-host",
+      "name": "flektor-native-host",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:4bed7fa1b2f461695b5c5cca9d02342038eda52e358e470f0b23353a48d46487",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; consumers use the npm runtime package of this target"
+    },
+    {
+      "kind": "cli",
+      "name": "flektorctl",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:c2dda4a039b12ba4e4e1f4ee56c12b6aba984ada8dffd9ae0be9e3cf25651d85",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; no clean consumer check on this target"
+    },
+    {
+      "kind": "native-host",
+      "name": "flektor-native-host",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:a504c2c8f2918ba43552c1cb490fd1f8c9d7d24db1ff6c9cd40340a96dd4d927",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; consumers use the npm runtime package of this target"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-cache",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:91b703aa06cb544d22c6dab1540153e51ae5cf0cc83f9c915dfe6b44f8ed1894",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-cache",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:96724eb3a5dd5b6f10e6eb829c850a2b43feb9a50a0879f43fecbc7c2e3a28de",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-cache",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:ac524903c28d3dee57043913a2ac3778d339ee78b1a37b41a7b500208810e492",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-cache",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:de5b0187860a676bb08f92e6d2c9527ffd57881953e06de3e0142234101adad8",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-cache",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:19d82f3027f4c548a6c437c11064ceb55586092bf19cec44921f47b4f4a330ae",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-cache",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:4670927eacd6dd2361990cb42b259f74274be1f2fb2ae88ca0f7a100eff66713",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-cache",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:53953fc6c3202191bc9c60c7cccbb9a61e3c2cb418e87bf6a1f49a422fb2701c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-cache",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:8d483981f88dd9eec1f77082f6cf486858dd6a5468747806c366dd86e0bee594",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-cache",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:36967a6bae56b7225a398ff7a8b91c2bf2780fdb6f88300ac338a5d1dad131dc",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-cache",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:a39c1cf3e6254c1f94e68cd48440a2895b1d222f64f28a353f3f6015e95d3aff",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-cache",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:96aacdcbfd9e87386e65870e4473f0f51accc53a0b26e1a45a47462c97b477f5",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-cache",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:a8c2eba14ce14b76ffc7c0f457d2f2edde9e15bdbfd26933cac0b978aa09bcd1",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-plane",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:4eeeebda7fcd371e773c59faf9af1d35d4a42e4536da8ba739f611e225e32a8c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-plane",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:b46c432162c6c199f3360bde5cb8069970787f752954f90646bf56019af21a3a",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-plane",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:e5fe9978f62686720a59102db10839bc547d7a3639c44c23a8463e3521e5b76f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-plane",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:2eee7efb9ff457a3b8e34fcea7269ac3bd9130b5595fc345495a42c99ce65963",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-plane",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:3b180def94093b6109eb064f0257d2fbda4f6c5ab74f4c882e63c4f0fbf93c7b",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-plane",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:edf0abcae9baed9a253f88ad053d8aa76855f4235e53dcb0937593a70580ea0c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-plane",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:4cc5141be21b4d598a882f10ad1ddaf4486f8b62ff31b8a31fbe777581466a09",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-plane",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:a740e7a5a0d46ede3a7c07b2b1e849bf036dae219414ec3f183160324c8ee8a0",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-plane",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:172c063fd3471b07ad80cd7a1f43d7a34beff62c382fc431c202a64d2aaeb730",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-plane",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:ebf5cac0601304af2e859970ac7f9d62cf6902b6856919d9aaf4822e1c4c9344",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-plane",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:b76eabc5e32c3c464df902c10ac3dc93f6924d1b9bb7157327c8d9aee74f2ace",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-plane",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:d3b634eb0dd973501c953d9f0f321f5884b80bb24855a2eb557d4592da746739",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-validation",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:82925467e89649dbb3238240e2516f5cf3f4ee7c0a2695672cb5586e9360d854",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-validation",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:71e500d63e4eeb459b923bb480eb07aae2fb4649a48e84179ec42580b680333e",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-validation",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:3ca2481775cbe0fc6077a00f79985e02f53ae76dda798570126bd9a1b97cfe4d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-validation",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:f28a3b83b051d2f9f137e2f53a9ec13ea5a95321dcb7f8664c1fa45bdb544c6e",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-validation",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:99cd2524f27a9e9fc38aa26ee234d060bbc8afb042cc7fadc95ad02c4f7482aa",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-validation",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:517ba9d7a8f9965a3877d7ed3b6877092af7f76523f4839e32a548ea09f631c9",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-validation",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:7f485a7ca4be8d529d0ccc0893cd935f1553d881c0c73df8d94e5c486fcc505a",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-validation",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:9de2afcf7e0f4e75738f824409f7bbb4a5084200282a1dffbc2de18e0766d470",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-validation",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:47b0f8f1ccd36cfb9780c237be90da745ae7641e0a58113325a907c27d4d3fbc",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-validation",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:9ae4bbe58af7093f3e32916843293e673a12e79dd81b3bb7d914b0e1e0672f00",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-data-validation",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:d2d2e0aae7899d19f90c10309e80a5983829173e7065ea86bbc85af6d363e4c6",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-data-validation",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:f7f36882bd6c158c71ee4e42391c1c772d2f65aeef62f66764864a5b9d75379f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-dataframe",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:b55e2aa96f827ef0dd86b80336b36ca559f646b228d4083e63c4176a0532a6e8",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-dataframe",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:4d03359e716716bb6d9dbdc93cf7218cbac391055533e9c730ba534e8b7b0905",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-dataframe",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:2a5e1a93320c162d2c7faed8aa28814cadd05387d064479d687124da4874cae3",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-dataframe",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:cf350f02c18dd63400b9f7d92202aa46a71077a405cf7f79d9ffa4d94d1abac4",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-dataframe",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:367a91d37c6865efe181ca8cd544cdd869f07cc068bef737626918cdff604d39",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-dataframe",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:c5ac6554101749a2f737766e5adc412eb7ae707cf1a503aa586dcc6c3e20c5d2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-dataframe",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:091d9865082762117c7e21888ac6dec59af29f69254c5266054bcf0e1b08fdc7",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-dataframe",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:2bf25f65ea772f826ed61a0ecf45597d3cd995156dc18259eab72c2335473dce",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-dataframe",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:68689edbe5b937f17111b2392c0b4593f779e22fd0e12b23ac0ed4fab46fa203",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-dataframe",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:463902c722716f80771b426a341a91f4c5e02b2b1bd81b295af0238e67f15275",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-dataframe",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:5f23cff8b02089cd4bfe9a5f9dc15e9cb7e489a56631a3b70041e5548dc6cfdd",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-dataframe",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:d195932ad4a4a5ae28bd6de39edc7f3335012375a6ce1ea3440ce9a0b792bcf2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-decision-table",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:687be26f3c5d2c4ce8cbd252260dc2c682d4149938997a3bcc34d3d0c13692e6",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-decision-table",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:acd3edcc3b6d963fcb7954a53d2638f54720956b7d3aa3e84ed2dc43cdc4fee8",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-decision-table",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:b32a7ae69db78f7898dd014afd9020cd8a54e5cc0c00c603074c58adfff3f768",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-decision-table",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:b8fe6a03fd2f06baeeb025a24eb7b74ba6f5942a4799ad84a51320ddd2ff890d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-decision-table",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:977fa3a543f4fac7434eee9ae4e3c86691f47ff3c30f2239b4fe9c3906de599b",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-decision-table",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:d20f342ec96fd90c3a73e239961e3023d3235ac24efc324f57bddfa015e7aced",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-decision-table",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:e58cb69bf28b6aac631c372a1793aa36265bde0e4c0281b089295596584b176d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-decision-table",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:dde2cba2936970322dfe5aa59596978562f861412eab4466854cc2f16293b214",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-decision-table",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:edd2341efe0b0cde9f6919b084b60585cb866b11dda96483f44250aec2006ae6",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-decision-table",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:42cd2f1ed429a6c079b4d56fab190cff18bee1c26c89426b11f3e31dc304fe78",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-decision-table",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:c3c1f474208578cac849929aa1fb14eff718fac7ea8af498b4df5595e48be3ba",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-decision-table",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:9bf729c61d6c33fb39abb3b6ad4c7eb0dbdcf925e64410fcb849ad0c4e2ac90d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-docker",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:eb38b742ab7a36e97608faafc89fd4fc2ce98ae126929466f240c1750d0b6565",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-docker",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:afc2da0bf7b7b3b9eb3f00850fa4f1c693b5916f56740247ec163f45c0f4f449",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-docker",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:4a58fcb5cfc5c846416aaf92b7711072b4a06c9af0ec4c5a2720983352cc8803",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-docker",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:d19b0dcc45b9439231a3e5621acddae195734c5a54206bf8e166c6fb4782913f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-docker",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:a7504e61f5fb729931dab30c526b7f1501f4eb11fb45da96898cab5d7de75a3b",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-docker",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:be5ec3d8d7fdb655fb0843018408731de8cb62e47d1d623028c82bcd621c6e98",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-docker",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:ccd812e10f88d6bcaf253855889b18dd6b570a41f3f39907386a3edc4fea9d99",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-docker",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:11ca4de5939d122f76145ad8707af3046ee7aeaa2f62ea866dfbd4ac854f0bbe",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-docker",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:4c4a869c0c424ef2f69d491721937f7221d70b3b812258bdf8448cc80f103bec",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-docker",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:cffa978da2f866d0cd9e66f8fd5c67c49a23ae4494a7af0e476cca1591eddd3e",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-http",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:262635afcd6ed351cacda8867e43cf6e44c66f252b423f8c6288a9d8f0d072c4",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-http",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:fdcd4b5bd887ae81a2f744e3afb463f912d226c87a30477b64a72fa846b36e29",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-http",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:feced4703a923a91ef8d1fb67f4f7bb9cf99a964ac523a835a1d4a26d6731af4",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-http",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:30524c1b5ec3bfb749bb3121093ab3ff2a9599235389a9fe44269822a0965ecc",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-http",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:b5aacf291ee919035d263df271e507924dfd8533b2be6d73a30f2be5b91932f0",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-http",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:dc63cec705b4e666ba1ff9915d7b1a433bc0ce687fe04ef96afae2582d6613f1",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-http",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:7f0f7f86c8754292a9a5f16f79942900ce20c1ba60b2dbce58f083f9a7e53ede",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-http",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:866026cf7ce6280895daf8b19b2aa3b57b82ad2b34db66af8073c3008b4084b4",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-http",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:2b04be435bddc10cdbeda1d9066fa851c4de84e948bb287b41ad7988c070c082",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-http",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:3afcb5d7187a80d9f2ec424e8426c94c1694093120b2b2874de82128db216e79",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-http",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:e82dc52b371ea1b604fa01f8f69b1bbfd9c0ad49d9b90ecee671a6743839ae25",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-http",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:75a24766d133a1e4b383845283e35d756c1993dbaf4bbb13ffbee251b5f1123f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-kubernetes",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:22c5c368dca579486ed78ad212a9b5dea3a54f76779314b9c712fb6d268ae5af",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-kubernetes",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:722e7dc1e3539981815b0837cdbbd4d402c9aa45fa5a9298775eb1cdfd61f24f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-kubernetes",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:8be3086ea924d636f43f6e85ba9195ae6652e07c28fe9daef109637f519a6250",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-kubernetes",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:b702e891180e2b9b9d9c6c9896b22b769f8e7ddd28b98dcbaabafb15267e8ab0",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-kubernetes",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:5de7be5f4e560a5705139736dd9e9e6e272b4efc88d3879f57516e6e21764ac7",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-kubernetes",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:e3c1b8216af3fc22beda5db3b32138a25bfbd8354a77c5fb8f62bac54ee3d171",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-kubernetes",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:4bf319a66beeec2bc0aab147d80017d85424b810978dc79db40ee0433e6c57ac",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-kubernetes",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:3c4aca0a5bd3ab72cdb24820eb219155af2d5ed3b40c670226831306857afd43",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-kubernetes",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:5ed4f73c1adf28ceeef53f429c705cc1047af2b878b7d8ac6b03434bd109fd2d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-kubernetes",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:af6576dc84dc13a3a184565d561c383c1b52c8a394ba8e15ba73a4dd2eb5f3f9",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-kubernetes",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:c2dbe8e926e6657918713505c7f9f3bcd1eeb2fdf76f99adf10b6d7d1ce9141a",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-kubernetes",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:3bc6b2fc72ee9f0a3061514a6e322e1d604d90c115257aecaab5f18d7e5f1494",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-messaging",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:cca05df761f9e32b1963df54ff3fa1be12167cad7f1d86f00609145bf61cb798",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-messaging",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:7c9289e698f1f48b1f6eef7a9422438f74ef6585eba87fc662f86f8eb87109f4",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-messaging",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:759e4c2da96290fcc2c80f02aea35cec54371df735bcc31e892de4f877669e04",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-messaging",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:b645f63cacaf3496c678a600b8bde38f382bf76ba0904bea7aa4e1d4c3aee31c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-messaging",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:6b9f82db6d935dc8ef943227567d6c2b31cbe9250924f75290f0a97c2921f9ce",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-messaging",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:162a7ec2e1481accbc3afa7407d2e38a03f697d8c8c8a76f83732c01c62cd969",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-messaging",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:b313c2787d88d62c7100bcc473dc5c95e1aa5edc2391cbde9c72b0c81c890b2b",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-messaging",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:b1dcca3c03d0845418b08852c54d34920b10d1cd987519ebd2a5042ab1caea34",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-messaging",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:5cc06b32bde47185827e1b975319915faf7231203cfac1d252764c83ed16f0be",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-messaging",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:836c33fedcda924ed7f5e2af514872031eb3f6379a41c2dfbea8cf84d8f907e9",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-messaging",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:ec43acff308cb4b1251f4c045f49bbd85f1422c3010446c896db714fa3fbcb2e",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-messaging",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:32edbe47f0245c774b28d38273c9dfd985730d2bc33e5ad9e53a0a01099e6126",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-python",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:a2250566a5c324b567786e394ed0ee8ba65d887b9e51a14bec4a1119c000f400",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-python",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:db6320458c3cd86e6d35e2657ab6be9ddf5c1b2df1701174105d92ef7056dad5",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-python",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:07219f0240be0de558fe83d3875dc6dbd82557f595a83c4fdacfb20994f51406",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-python",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:cc061c87e2aac644f135f82926d9a2470dff677d81169c3508b24dae0d1aa054",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-python",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:05d13f07f7bd940345d219c1e27fa3471932883c53f1fe63d5f896dcc35ea9d7",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-python",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:88d92eeb2a1b3a3a732f3f2a6800fc8e6fb86a9accbcd409617cafe797be1b10",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-python",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:f6986d34dea80bb41d07b62a2d35c63f12d52ce43f52afa7ffc2e28036169dcd",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-python",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:016b178371b5a9f104fb6384b6abc691cdabd8a2e3d0c2117757852af06df247",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-python",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:86f700780e9eeec84876ecbbc083d88abf273e10fb2a6b1c1335d62bc66478bc",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-python",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:2d00ac7ef5680023f02bfe252ff1515dc4f757829b84a3ee66739c59c807ed72",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-python",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:da11720efcff8a0ffc80da65b5c9e4d04a9b7dc6eed775f05c5b11316e94e079",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-python",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:c87265bc50ca0c87188d5a70c3d80e5cd1daaa331ba41c2cf5cf3af4ad602bd2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-reconcile",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:981c280826ddac6e6bc764a6c36d7deb6385f2a8622bcab3c90f17fc8d4084ab",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-reconcile",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:1287f851b6cb64c73b589ee6cd9246bbb445eba4ee6f1f39356bab2e6884c228",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-reconcile",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:c91b4a98c9609b4c8cc10164f11dd595172946afbca12d6eb63417e42684ac7b",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-reconcile",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:18c78427e60a1b62d605c0d29dc8e750da654223b9d48037de0ac66521f0548f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-reconcile",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:878b9d28da72732134ea9d923b38d0dbb0e8de804493f089ea0202bf3ec3b163",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-reconcile",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:16855056f4f21b29439b7eeef472a11e9d74ef3a9315dca60b0d7f844e09aa51",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-reconcile",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:71762a41e163a86c2a25b5b6a63897ea723cf7b049f57e5d818f2e5af218053a",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-reconcile",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:1ab0e57155df498eb33d804d4ebea0655bd605978e5ec9d3735127dde30b95be",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-reconcile",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:1b9c18b4609e44ba9e9763f06210f64becb4b67639704f51059d41ca8f6b6fd7",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-reconcile",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:d5a0a5b46b718a4fec87808b43c48fa2af3839a8bd9002a8c47155b7e35bb823",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-reconcile",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:7118dc08c1fa85b4ad2a86b13b5c367caffb30fdb029e5ab8d4953336cda8110",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-reconcile",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:5b9e01c9e77518e73502c46cff84447a0b915b5e811565e54b792aa9905c3ab1",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-s3",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:16d6a9b9023f0ddf3cda12f2839ae59bdc31a3f721e4cba36093ca0aa45040da",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-s3",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:b957b25ddc3136b3f4b997123674efbd6e4b3ca0571292a84b6b6a3e972aaa4e",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-s3",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:b59d9e70e90409cbfb7f5142d8639736c0f850b9d19f6f626ac1bdae62d189bf",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-s3",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:aab30e8dd925144db37700336c04d728f3e2c540a41f29d3ea2abfc3297cc7c2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-s3",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:4a05fccb7da0e16709a1b66897e940e90c596c6245ca60bf399a9b534aa942f2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-s3",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:693bb8e54e07e40af7ad2d431b6415226aceac843d017bc64e5cb8996dc63995",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-s3",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:4de0ccaac7ce540a21aed09df1b9f1dc4875e9978eb64df35b2ff9d2e8a01163",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-s3",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:bb86055afc61654675cbc627daf0565f212b1a4ec172c24bd33619552d0a58ed",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-s3",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:6107de8662df8ee4f5e9f214d0cf08fe81275b6e66287438d25424f8464cc4be",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-s3",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:d855ac4ee0f71aa3471ed08b712648dfce4c85b9dd8b5a37261262b17650e485",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-s3",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:e048c6f57fea599107e5f6c78022f4cec0b834880e5494dea86037e78bd82eb9",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-s3",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:22861722f1d8719b2646b70baa363493fd2c7f1919e829dabb9df9422a8fab7e",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-shell",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:69c7c2df8480e737df2a096c4ced872be2703f5be7f6cd9f4a178330c716835f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-shell",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:02855d089341adc2dd0c1b91f5833bf8f8104c541e93e3f239067687210e5a50",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-shell",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:7c3f16d501979a42052ac5b19394105083e7fbfea1911799ab09735621eb2c48",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-shell",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:5a39f3b615f3d550e67672be3abff7a1acb525a56ee7928d43db2d735e0119e3",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-shell",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:2ca4f52e4464f2ca97bbbc752d0b1964a3bf57845b1789538c8fc8af0cd0d85b",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-shell",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:60baf8173dae27a76e788348f38add6f7ed57525fa888ea9fe9d20d4a44d9bf8",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-shell",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:2d22e6c08a4418286defa3ac66965c24802569dc5f0eca4d87fbe63ffb2ceee6",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-shell",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:6c43638b929d7d0cc065399c41d0140a9317fcc8e66c080474e5db8e19f1adda",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-sql",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:d478faa4abf4603841ab94b1743ec563644982f9c5a07a454f7f46a3c0ea29c2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-sql",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:063224137fd67d36afa0b2e088b7b70f2a250d7675dfb62c66f51bbdf09f1987",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-sql",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:58e2ad41cb86434426988901d0cec1f196e7c01664c76a0301f68c779adfa2d3",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-sql",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:88bc18f37468e7ae334d71d14018ca1a074ac3c3a04af8885240336ef502d7db",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-sql",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:3c34383431dbc1ac1129376788c6df3135c3c6aa9138c247459eb7cf9c09495d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-sql",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:0c9af7b6f8648ef50d09cfb0c0d6d4b38d47b148f6357ea8b8905c1697e4956f",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-sql",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:b3585dead3b9f168946f360847d656bd47c1809fdd4909acc1d2a008c147541d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-sql",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:31c093193aba6a26cd2a284c8afd608eab52002bc31906574084627b5c1605eb",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-sql",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:783d04b0b082dcbc9734a26f688d221f73500724f92d0bb10d429fa6eb90d271",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-sql",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:cbb4fc6e914f308138ca7d594f7f5fc92c620bee5801da648782ac6730f92c0d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-sql",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:73d6478194b280458403af3062a6707b6a75b5a3aa539b5731a24801829b4af2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-sql",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:2c7f551548eb5a60ff618cd4aef6d7266b583060155c1b59523e843e840fa5e0",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-ssh",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:a735f9609049c494eb7ae47f1ea549c69400db93e31095c9e4b37f6917e1df10",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-ssh",
+      "target": "aarch64-apple-darwin",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:aa12d4e5fcdcb68b655479ca1fb3eca5a709dc972b8f3c37ac1ef39d89f2171d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-ssh",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:c881c179e58db0d5b8c04a3e3185c74dea58014c6bee1d2ef37ad7d0c7ce5f1d",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-ssh",
+      "target": "aarch64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:a54b742865c0fa8543253ff3b357daa8d5858127fcc5a3e09d546306402d7480",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-ssh",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:c05e55c0b7f6246fa3327f46c4c8d75bf4d17697dd65ee3233792d1909de4a9b",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-ssh",
+      "target": "aarch64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:2edd9611ee941ded4d1013ec185c25a6d3b563f815c594d745ac2b554788290c",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-ssh",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:d8e668eca6b92f6fea7c57fd563ca61cc41c451c3e38de20f8195a9a34ce4710",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-ssh",
+      "target": "x86_64-pc-windows-msvc",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:c0a68af41526676864501c9057e2df8c3c57bb436b0a5b7559015498b6f40f00",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-ssh",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:6c80547756429d9bfea24a6ce7d5e017e0b2f9569bfb7362094368529a665974",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-ssh",
+      "target": "x86_64-unknown-linux-gnu",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:dcc813813740da81ad270e313856874c41ea8503456b90b3299d685c37e7ecc6",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    },
+    {
+      "kind": "connector",
+      "name": "flektor-ssh",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "validated",
+      "digest": "sha256:86a03c71580082acba1456721424ee91390fe7ecca2abedd84a80b34d6f9f6b2",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0; the clean consumer check of 2026-12-29 could not activate a component project, fixed in 0.1.1"
+    },
+    {
+      "kind": "connector-sbom",
+      "name": "flektor-ssh",
+      "target": "x86_64-unknown-linux-musl",
+      "version": "0.1.0",
+      "state": "published",
+      "digest": "sha256:b12d56fe40e2e7c981de656ea6f2d055c7c3df2741a6286d68912bbe64c790a8",
+      "evidence": "https://github.com/flektor-io/flektor/releases/tag/v0.1.0"
+    }
+  ]
+}

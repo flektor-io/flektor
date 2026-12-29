@@ -1,7 +1,10 @@
 //! Validation and translation of the versioned loopback host configuration.
 
+#[cfg(feature = "service")]
+use crate::bundled_connectors::BundledConnector;
 use crate::profile_startup_error;
 use crate::{LoopbackOptions, MAX_STARTUP_TIMEOUT_MS, STATUS_INVALID_ARGUMENT};
+use flektor_contracts::domain::error::CoreError;
 use flektor_host::protocol_impl::ResultReservationWindow;
 use flektor_runtime::operational_limits::CloseTimeout;
 use flektor_sdk::ResponseLimits;
@@ -9,7 +12,7 @@ use flektor_sdk::host::{
     HostConfigEnvelope, HostConfigInputs, HostConfigNormalizer, NormalizedHostConfig,
     PortBridgeProtocol,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 impl LoopbackOptions {
     pub(super) fn validate(&self) -> Result<(), (i32, String)> {
@@ -80,9 +83,38 @@ impl LoopbackOptions {
         Ok(())
     }
 
+    fn bundled_connector_config(&self, host_config: &Value) -> Result<Option<Value>, CoreError> {
+        if self.bundled_connectors.is_empty() {
+            return Ok(None);
+        }
+        if host_config
+            .get("connectorProfile")
+            .is_some_and(|profile| !profile.is_null())
+        {
+            return Err(CoreError::InvalidCommand {
+                reason: "select connectors by name or with connectorProfile, not with both".into(),
+            });
+        }
+        #[cfg(feature = "service")]
+        {
+            let mut host_config = host_config.clone();
+            host_config["connectorProfile"] =
+                json!(BundledConnector::profile(&self.bundled_connectors)?);
+            Ok(Some(host_config))
+        }
+        #[cfg(not(feature = "service"))]
+        Err(CoreError::CapabilityUnavailable {
+            capability: "service profile".into(),
+        })
+    }
+
     pub(super) fn normalized_host_config(&self) -> Result<NormalizedHostConfig, (i32, String)> {
         let empty_config = json!({});
         let value = self.host_config.as_ref().unwrap_or(&empty_config);
+        let with_bundled_connectors = self
+            .bundled_connector_config(value)
+            .map_err(|error| (STATUS_INVALID_ARGUMENT, profile_startup_error(error)))?;
+        let value = with_bundled_connectors.as_ref().unwrap_or(value);
         let envelope = HostConfigEnvelope::parse_managed(value).map_err(|error| {
             (
                 STATUS_INVALID_ARGUMENT,

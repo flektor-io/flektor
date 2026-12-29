@@ -23,7 +23,13 @@ The opt-in Rust component bootstrap is separate from host profiles. When `plugin
 `plugin-manager` are selected, `FlektorBuilder` activates the exact native packages from the
 project lock before it constructs the Host. The sidecar supervisor is a Host lifecycle resource;
 shutdown drains and stops only processes owned by that Host. This does not install packages in the
-default composition or change remote worker activation semantics..
+default composition or change remote worker activation semantics.
+
+The native bridge that the TypeScript SDK loads activates a component project in the same way. The
+runtime resolves the external service of an activated package when the Host provides all the
+capabilities that the package declares; otherwise startup fails with `CAPABILITY_UNAVAILABLE` and
+names the package. The bridge provides the HTTP capabilities. A Rust Host registers its own provider
+with `HostComposition::provide_capability`.
 
 ## SDK embedding model
 
@@ -288,7 +294,9 @@ The Rust SDK exposes `Flektor::builder` with `HostComposition::stateless` or
 `Flektor::connect(FlektorConnection)` returns the same session type for an existing endpoint. The
 session owns the internal Host and Worker when managed and exposes borrowed families for workflow,
 execution, event, activation, plugin, and diagnostic operations. The Host does not install the HTTP
-business connector when `connectorProfile` is absent. With a connector profile, the caller installs
+business connector when neither `connectorProfile` nor a connector name selects it. In TypeScript,
+`connectors: ['http']` selects a connector that ships inside the native Host, which completes its
+pins and digests. With a connector profile, the caller installs
 the pinned packages with `HostComposition::install_connector` and registers each bound provider
 with `HostComposition::register_connector_provider`. The Host calls each provider factory once
 during the build with a `ConnectorProviderContext` whose `egress_authorizer` applies the configured

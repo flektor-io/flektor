@@ -1136,8 +1136,12 @@ def select_updated_packages(catalog: dict, previous: dict, updated: set[str]) ->
 
 
 def carry_published_packages(index: dict, previous: dict) -> dict:
-    """Put every published package record, unchanged, before the new ones."""
-    packages = [*previous["packages"], *index["packages"]]
+    """Put every earlier package version, unchanged, before the new ones."""
+    renewed = {(entry["packageId"], entry["version"]) for entry in index["packages"]}
+    earlier = [
+        entry for entry in previous.get("packages", []) if (entry["packageId"], entry["version"]) not in renewed
+    ]
+    packages = [*earlier, *index["packages"]]
     assets = [artifact["assetName"] for entry in packages for artifact in entry["artifacts"]]
     if len(assets) != len(set(assets)):
         raise PublicationError("updated package reuses the asset name of a published package")
@@ -1302,7 +1306,7 @@ def main(argv: list[str] | None = None) -> int:
         revoked_roots=list(dict.fromkeys([*previous_revoked_roots, *args.revoke_root])),
         next_roots=list(dict.fromkeys([*previous_next_roots, *args.next_root])),
     )
-    if args.update_package:
+    if previous:
         index = carry_published_packages(index, previous)
     write_publication(
         published_catalog,

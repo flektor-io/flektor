@@ -28,6 +28,7 @@ import {
   HostOptionsProjection,
   SessionRuntimeFactory,
   enforceNativeProfile,
+  type HostOptions,
   type Worker,
 } from '../runtime-api.js';
 import { Executions } from '../families.js';
@@ -363,6 +364,42 @@ describe('public runtime facade', () => {
     // Assert
     expect(failure).toMatchObject({ code: 'OPERATOR_NOT_CONFIGURED' });
     expect(closeCalls).toBe(1);
+  });
+
+  it.each([
+    [{ connectors: ['github' as never] }, 'INVALID_INPUT'],
+    [{ connectors: ['http', { name: 'http' }] }, 'INVALID_INPUT'],
+    [{ connectors: ['http'], connectorProfile: {} }, 'INVALID_INPUT'],
+  ] satisfies ReadonlyArray<readonly [HostOptions, string]>)(
+    'rejects an invalid selection of bundled connectors %#',
+    async (options, code) => {
+      // Act
+      const failure = await SessionRuntimeFactory.createManaged(options, {
+        organization: 'test-org',
+        project: 'test-project',
+        environment: 'test',
+      }).catch((error: unknown) => error);
+
+      // Assert
+      expect(failure).toMatchObject({ code });
+    },
+  );
+
+  it('rejects bundled connectors in the runtime profile', async () => {
+    // Act
+    const failure = await SessionRuntimeFactory.createManaged(
+      { connectors: ['data-validation'] },
+      {
+        organization: 'test-org',
+        project: 'test-project',
+        environment: 'test',
+      },
+      undefined,
+      { profile: 'runtime' },
+    ).catch((error: unknown) => error);
+
+    // Assert
+    expect(failure).toMatchObject({ code: 'CAPABILITY_UNAVAILABLE' });
   });
 
   it('closes a Host composition exactly once after repeated close calls', async () => {

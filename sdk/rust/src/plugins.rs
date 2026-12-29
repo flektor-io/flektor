@@ -5,6 +5,15 @@
 pub use flektor_plugin_sdk as api;
 pub use flektor_plugin_sdk::{TypedHandler, TypedOperator};
 
+/// Options of the component project that [`FlektorBuilder::bootstrap`](crate::FlektorBuilder::bootstrap)
+/// activates.
+#[cfg(all(
+    feature = "plugin-host",
+    feature = "plugin-manager",
+    not(target_arch = "wasm32")
+))]
+pub use flektor_host::plugin_manager::ComponentBootstrapOptions;
+
 /// Operator authoring and registration APIs.
 #[cfg(feature = "runtime")]
 pub mod operators {

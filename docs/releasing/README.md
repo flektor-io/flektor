@@ -122,13 +122,15 @@ A receipt states what a person or a job observed. The check does not query a reg
 
 A connector may ship with its own version and receipt. Its catalog ranges decide whether a Host
 accepts it: `engineCompatibility` and `abiCompatibility` are compared with the contract version of
-the CLI or Host, now `1.0.0`, and not with the package version `0.1.0`.
+the CLI or Host, now `1.0.0`, and not with the package version.
 
 ## Prepare and validate
 
 1. Confirm registry access and follow the first-release [guide](0.1.0-release-guide.md).
-2. Set package versions with `python3 scripts/internal/release_version.py --set X.Y.Z`.
-3. Generate release notes and the changelog with `scripts/internal/release_notes.py` and
+2. Set package versions with `python3 scripts/internal/release_version.py --set X.Y.Z`. The command also
+   moves the npm runtime pins, the native Host inventory, and the connector catalog. Refresh the Cargo and
+   Bun lockfiles afterwards.
+3. Write the summary in `docs/releasing/notes/X.Y.Z.md`. Generate release notes and the changelog with `scripts/internal/release_notes.py` and
    `./scripts/check.sh changelog --release X.Y.Z`.
 4. Build the complete artifact set and verify it with
    `python3 scripts/internal/artifact_sizes.py --profile release --check`.

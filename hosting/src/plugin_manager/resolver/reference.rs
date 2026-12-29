@@ -9,9 +9,9 @@ use crate::plugin_manager::project::{
     ComponentSignedMetadata, LockedArtifactMode,
 };
 use crate::plugin_manager::{
-    ComponentExecutionPolicy, ConsentPlatform, NormalizedPluginPermissions, PluginArtifact,
-    PluginArtifactLane, PluginConsentKey, PluginConsentStore, PluginError, PluginIndexEntry,
-    PluginPackageType, PluginPermissions, VerifiedPluginIndex,
+    ComponentExecutionPolicy, NormalizedPluginPermissions, PluginArtifact, PluginArtifactLane,
+    PluginConsentKey, PluginConsentStore, PluginError, PluginIndexEntry, PluginPackageType,
+    PluginPermissions, VerifiedPluginIndex,
 };
 
 #[derive(Clone, Debug)]
@@ -153,12 +153,7 @@ impl ComponentResolver {
                     project_permission_digest.as_str(),
                 )?;
                 let has_consent = consent_store
-                    .find_component_grants(
-                        &package.registry,
-                        &key,
-                        &grants_digest,
-                        ConsentPlatform::current(),
-                    )?
+                    .find_component(&package.registry, &key, &grants_digest, target)?
                     .is_some();
                 if !has_consent {
                     consent_requests.push(ComponentConsentRequest {

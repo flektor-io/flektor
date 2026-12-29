@@ -126,6 +126,12 @@ pub enum OperationError {
     ComponentIncompatible,
     #[error("component project, lock, or cache validation failed")]
     ComponentInvalid,
+    #[error("the permissions of {} component(s) are not accepted on this machine", grants.len())]
+    ComponentConsentRequired {
+        grants: Vec<String>,
+        /// The machine gives no isolation, so a hash is not enough.
+        needs_terminal: bool,
+    },
     #[error("JSONPath did not match a value")]
     JsonPathNotFound,
     /// The author's own package failed its checks. The report is JSON without input values.
@@ -296,6 +302,7 @@ impl OperationError {
             | Self::Sidecar { .. }
             | Self::ComponentIncompatible
             | Self::ComponentInvalid
+            | Self::ComponentConsentRequired { .. }
             | Self::InvalidWorkflowDigest
             | Self::DecisionTableCoverage { .. }
             | Self::JsonPathNotFound
@@ -360,6 +367,7 @@ impl OperationError {
             Self::ComponentTrust => "COMPONENT_UNTRUSTED",
             Self::ComponentIncompatible => "COMPONENT_INCOMPATIBLE",
             Self::ComponentInvalid => "COMPONENT_INVALID",
+            Self::ComponentConsentRequired { .. } => "COMPONENT_CONSENT_REQUIRED",
             Self::JsonPathNotFound => "JSONPATH_NOT_FOUND",
             Self::PluginChecks { .. } => "PLUGIN_CHECKS_FAILED",
         }
@@ -389,6 +397,18 @@ impl OperationError {
             }
             Self::Sidecar { .. } => {
                 "If this is your plugin, run: flektorctl plugin test <project>".into()
+            }
+            Self::ComponentConsentRequired {
+                needs_terminal: true,
+                ..
+            } => "Run the same command once in a terminal, read the permissions and answer \"y\". This machine keeps the answer.".into(),
+            Self::ComponentConsentRequired { grants, .. } => {
+                let mut hint = String::from("If you accept the permissions shown above, add:");
+                for hash in grants {
+                    hint.push_str(" --accept-grants-hash ");
+                    hint.push_str(hash);
+                }
+                hint
             }
             Self::HostUnavailable => {
                 "Check the endpoint with: flektorctl doctor\nStart a local Host with: flektorctl dev"

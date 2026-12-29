@@ -20,6 +20,7 @@ use std::thread::spawn as ThreadSpawn;
 use tokio::runtime::Builder as RuntimeBuilder;
 use tokio::sync::oneshot::channel as SyncOneshotChannel;
 use tokio::sync::watch::channel as SyncWatchChannel;
+use tokio::time::Instant as TokioInstant;
 use tokio::time::timeout;
 
 use flektor_contracts::domain::error::CoreError;
@@ -35,6 +36,8 @@ use flektor_sdk::runtime::RuntimeProfile;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+#[cfg(feature = "service")]
+use std::collections::BTreeSet;
 use std::{
     io::Read,
     net::TcpListener,
@@ -503,6 +506,124 @@ fn abi_version_and_generated_token_are_stable() {
     assert_eq!(generate_token().len(), 128);
 }
 
+fn startup_deadline() -> TokioInstant {
+    TokioInstant::now() + Duration::from_millis(DEFAULT_STARTUP_TIMEOUT_MS)
+}
+
+#[cfg(feature = "service")]
+#[test]
+fn bundled_connectors_selected_by_name_match_the_versions_inside_the_host() {
+    // Arrange
+    let options: LoopbackOptions = serde_json::from_value(json!({
+        "egressOrigins": ["https://api.example.com"],
+        "bundledConnectors": [
+            {"name": "http"},
+            {"name": "cache", "settings": {
+                "bindings": {"primary": {
+                    "urlHandle": "@secret.REDIS_URL",
+                    "passwordHandle": "@secret.REDIS_PASSWORD"
+                }}
+            }},
+            {"name": "data-validation"},
+            {"name": "decision-table"}
+        ]
+    }))
+    .expect("connector names");
+
+    // Act
+    let profile = options
+        .normalized_host_config()
+        .expect("normalized connectors")
+        .connector_profile
+        .expect("connector profile");
+
+    // Assert
+    profile.validate().expect("valid profile");
+    assert_eq!(
+        profile
+            .packages
+            .iter()
+            .map(|package| package.package_id.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "flektor-http",
+            "flektor-cache",
+            "flektor-data-validation",
+            "flektor-decision-table"
+        ]
+    );
+    assert_eq!(
+        profile
+            .bindings
+            .iter()
+            .map(|binding| binding.capability.as_str())
+            .collect::<BTreeSet<_>>(),
+        BTreeSet::from([
+            "flektor.cache.operation.v1",
+            "flektor.http.graphql.v1",
+            "flektor.http.request.v1"
+        ])
+    );
+    assert!(profile.allow_egress);
+    assert!(profile.provider_settings.contains_key("flektor-cache"));
+}
+
+#[cfg(feature = "service")]
+#[tokio::test]
+async fn bundled_connectors_selected_by_name_start_with_the_host() {
+    // Arrange
+    let options: LoopbackOptions = serde_json::from_value(json!({
+        "nativeProfile": "service",
+        "egressOrigins": ["https://api.example.com"],
+        "bundledConnectors": [
+            {"name": "http"},
+            {"name": "data-validation"},
+            {"name": "decision-table"}
+        ]
+    }))
+    .expect("connector names");
+
+    // Act
+    let result = build_control(&options, generate_token(), startup_deadline()).await;
+
+    // Assert
+    assert!(result.is_ok(), "{:?}", result.err());
+}
+
+#[cfg(feature = "service")]
+#[test]
+fn a_network_connector_selected_by_name_still_needs_an_egress_origin() {
+    // Arrange
+    let options: LoopbackOptions = serde_json::from_value(json!({
+        "bundledConnectors": [{"name": "http"}]
+    }))
+    .expect("connector name");
+
+    // Act
+    let (_, message) = options.validate().expect_err("egress is denied by default");
+
+    // Assert
+    let envelope: Value = serde_json::from_str(&message).expect("neutral envelope");
+    assert_eq!(envelope["code"], "POLICY_REJECTED");
+}
+
+#[test]
+fn connector_names_and_a_connector_profile_are_exclusive() {
+    // Arrange
+    let options: LoopbackOptions = serde_json::from_value(json!({
+        "bundledConnectors": [{"name": "http"}],
+        "hostConfig": {"connectorProfile": {"allowEgress": false}}
+    }))
+    .expect("options");
+
+    // Act
+    let (_, message) = options.validate().expect_err("two selections");
+
+    // Assert
+    let envelope: Value = serde_json::from_str(&message).expect("neutral envelope");
+    assert_eq!(envelope["code"], "INVALID_INPUT");
+}
+
 #[cfg(feature = "secret-env")]
 #[tokio::test]
 async fn connector_profile_startup_errors_preserve_core_envelopes() {
@@ -515,7 +636,7 @@ async fn connector_profile_startup_errors_preserve_core_envelopes() {
         host_config: Some(json!({"connectorProfile": profile})),
         ..Default::default()
     };
-    let message = build_control(&options, generate_token())
+    let message = build_control(&options, generate_token(), startup_deadline())
         .await
         .err()
         .expect("missing package");
@@ -552,7 +673,7 @@ async fn connector_profile_without_secret_resolver_returns_capability_unavailabl
     };
 
     // Act
-    let message = build_control(&options, generate_token())
+    let message = build_control(&options, generate_token(), startup_deadline())
         .await
         .err()
         .expect("profile needs an enabled environment secret resolver");
@@ -569,7 +690,7 @@ async fn build_control_mounts_the_product_graph_code_extension() {
     let options = LoopbackOptions::default();
 
     // Act
-    let result = build_control(&options, generate_token()).await;
+    let result = build_control(&options, generate_token(), startup_deadline()).await;
 
     // Assert
     assert!(result.is_ok(), "Graph-Code bridge should compose");
@@ -1220,8 +1341,8 @@ async fn build_control_composes_the_default_and_conformance_profiles() {
     };
 
     // Act
-    let default_host = build_control(&default_options, generate_token()).await;
-    let conformance_host = build_control(&conformance, generate_token()).await;
+    let default_host = build_control(&default_options, generate_token(), startup_deadline()).await;
+    let conformance_host = build_control(&conformance, generate_token(), startup_deadline()).await;
 
     // Assert
     assert!(default_host.is_ok(), "{:?}", default_host.err());
@@ -1238,7 +1359,7 @@ async fn build_control_reports_uncompiled_conformance_as_capability_unavailable(
     };
 
     // Act
-    let error = build_control(&options, generate_token())
+    let error = build_control(&options, generate_token(), startup_deadline())
         .await
         .err()
         .expect("uncompiled conformance must fail closed");
@@ -1259,7 +1380,7 @@ async fn build_control_rejects_a_durable_profile_without_matching_durability() {
     };
 
     // Act
-    let error = build_control(&options, generate_token())
+    let error = build_control(&options, generate_token(), startup_deadline())
         .await
         .err()
         .expect("durable profile must fail closed without providers");
@@ -1287,12 +1408,12 @@ async fn build_control_reports_an_unreachable_port_bridge_for_both_protocols() {
     // Act
     let json = timeout(
         Duration::from_secs(10),
-        build_control(&options("json"), generate_token()),
+        build_control(&options("json"), generate_token(), startup_deadline()),
     )
     .await;
     let connect = timeout(
         Duration::from_secs(10),
-        build_control(&options("connect"), generate_token()),
+        build_control(&options("connect"), generate_token(), startup_deadline()),
     )
     .await;
 
@@ -1350,7 +1471,7 @@ async fn stateless_host_operator_bridge_does_not_select_durable_storage() {
         ..LoopbackOptions::default()
     };
 
-    let result = build_control(&options, generate_token()).await;
+    let result = build_control(&options, generate_token(), startup_deadline()).await;
 
     if let Err(error) = result {
         panic!(

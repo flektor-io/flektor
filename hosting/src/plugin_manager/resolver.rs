@@ -7,9 +7,9 @@ use crate::plugin_manager::project::{
     ComponentSignedMetadata, LockedArtifactMode,
 };
 use crate::plugin_manager::{
-    ConsentPlatform, NormalizedPluginPermissions, PluginArtifact, PluginArtifactLane,
-    PluginConsentKey, PluginConsentStore, PluginError, PluginIndexEntry, PluginPackageType,
-    PluginPermissions, VerifiedPluginIndex,
+    ConsentDisclosure, NormalizedPluginPermissions, PluginArtifact, PluginArtifactLane,
+    PluginConsent, PluginConsentKey, PluginConsentStore, PluginError, PluginIndexEntry,
+    PluginPackageType, PluginPermissions, VerifiedPluginIndex,
 };
 
 #[derive(Clone, Debug)]
@@ -22,6 +22,25 @@ pub struct ComponentConsentRequest {
     pub version: String,
     pub target: String,
     pub permissions: PluginPermissions,
+}
+
+impl ComponentConsentRequest {
+    /// The isolation that this machine does not give the component. The user must accept it
+    /// interactively, because the grants hash does not cover it.
+    #[must_use]
+    pub fn disclosure(&self) -> Option<ConsentDisclosure> {
+        ConsentDisclosure::for_this_host(&self.target)
+    }
+
+    /// Records that the user accepted the permissions and the disclosure of this request.
+    pub fn approve(&self) -> Result<PluginConsent, PluginError> {
+        PluginConsent::approved_for_component(
+            self.key.clone(),
+            self.registry.clone(),
+            self.grants_digest.clone(),
+            &self.target,
+        )
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -152,12 +171,7 @@ impl ComponentResolver {
                     project_permission_digest.as_str(),
                 )?;
                 let has_consent = consent_store
-                    .find_component_grants(
-                        package.registry,
-                        &key,
-                        &grants_digest,
-                        ConsentPlatform::current(),
-                    )?
+                    .find_component(package.registry, &key, &grants_digest, target)?
                     .is_some();
                 if !has_consent {
                     consent_requests.push(ComponentConsentRequest {

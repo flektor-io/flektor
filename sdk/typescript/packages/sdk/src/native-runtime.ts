@@ -337,7 +337,10 @@ function waitForSignal<T>(
   });
 }
 
-function runtimeProfile(bootstrap: ComponentBootstrap): ManagedNativeProfile {
+/** The runtime profile that the component project or the application selects. */
+export function runtimeProfile(
+  bootstrap: ComponentBootstrap,
+): ManagedNativeProfile {
   if (
     bootstrap.profile !== undefined &&
     !isManagedNativeProfile(bootstrap.profile)

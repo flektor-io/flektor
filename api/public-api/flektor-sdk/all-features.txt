@@ -4853,6 +4853,7 @@ pub flektor_sdk::host::native::HostServerError::EngineTransportConfiguration(all
 pub flektor_sdk::host::native::HostServerError::InvalidAdminToken
 pub flektor_sdk::host::native::HostServerError::InvalidScopeCredentials
 pub flektor_sdk::host::native::HostServerError::InvalidToken
+pub flektor_sdk::host::native::HostServerError::MissingServices(alloc::vec::Vec<alloc::string::String>)
 pub flektor_sdk::host::native::HostServerError::NonLoopbackWithoutAuthenticator
 pub flektor_sdk::host::native::HostServerError::RuntimeStartup(alloc::string::String)
 pub flektor_sdk::host::native::HostServerError::ServerTask
@@ -6322,6 +6323,7 @@ impl core::panic::unwind_safe::RefUnwindSafe for flektor_sdk::host::TelemetrySpa
 impl core::panic::unwind_safe::UnwindSafe for flektor_sdk::host::TelemetrySpansOptions
 pub fn flektor_sdk::host::connector_profile_startup_error(flektor_plugin_sdk::api::neutral::invocation::OperatorError) -> flektor_contracts::domain::error::core::CoreError
 pub mod flektor_sdk::plugins
+pub use flektor_sdk::plugins::ComponentBootstrapOptions
 pub use flektor_sdk::plugins::TypedHandler
 pub use flektor_sdk::plugins::TypedOperator
 pub use flektor_sdk::plugins::api
@@ -7512,6 +7514,7 @@ pub fn flektor_sdk::runtime::RuntimeBuilder::new() -> Self
 pub fn flektor_sdk::runtime::RuntimeBuilder::provide_capability(self, flektor_host::support::capability_binding::CapabilityBinding) -> Self
 pub fn flektor_sdk::runtime::RuntimeBuilder::register_connector_provider(self, alloc::sync::Arc<dyn flektor_plugin_sdk::api::neutral::capability::CapabilityProvider>) -> Self
 pub fn flektor_sdk::runtime::RuntimeBuilder::remote_operator_port(self, alloc::sync::Arc<dyn flektor_contracts::ports::runtime::RemoteOperatorPort>) -> Self
+pub fn flektor_sdk::runtime::RuntimeBuilder::with_activated_plugins(self, flektor_host::plugin_host::activation::ActivatedPluginSet, alloc::vec::Vec<alloc::sync::Arc<dyn flektor_plugin_sdk::api::neutral::capability::CapabilityProvider>>) -> Self
 pub fn flektor_sdk::runtime::RuntimeBuilder::with_artifact_store(self, alloc::sync::Arc<dyn flektor_contracts::ports::artifact::store::ArtifactStorePort>) -> Self
 pub fn flektor_sdk::runtime::RuntimeBuilder::with_asset_registry(self, alloc::sync::Arc<dyn flektor_contracts::ports::asset::AssetResolverPort>) -> Self
 pub fn flektor_sdk::runtime::RuntimeBuilder::with_authorization(self, alloc::sync::Arc<dyn flektor_contracts::ports::authorization::AuthorizationPort>) -> Self

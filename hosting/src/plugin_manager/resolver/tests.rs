@@ -2,10 +2,9 @@ use super::{ComponentResolver, reference};
 use crate::plugin_manager::{
     ComponentExecutionPolicy, ComponentPackageRequest, ComponentProject,
     ComponentProjectPermissions, PluginAdapterServiceDescriptor, PluginArtifact,
-    PluginArtifactLane, PluginArtifactMode, PluginConsent, PluginConsentStore, PluginDependency,
-    PluginError, PluginIndex, PluginIndexEntry, PluginPackageMetadata, PluginPackageType,
-    PluginPermissions, PluginProvenance, PluginTrustStore, RootStatus, TrustRoot,
-    VerifiedPluginIndex,
+    PluginArtifactLane, PluginArtifactMode, PluginConsentStore, PluginDependency, PluginError,
+    PluginIndex, PluginIndexEntry, PluginPackageMetadata, PluginPackageType, PluginPermissions,
+    PluginProvenance, PluginTrustStore, RootStatus, TrustRoot, VerifiedPluginIndex,
 };
 use chrono::{Duration, Utc};
 use ring::rand::SystemRandom as RandSystemRandom;
@@ -346,12 +345,7 @@ fn resolver_selects_a_version_satisfying_all_transitive_constraints() {
             .all(|request| request.target == TARGET)
     );
     for request in &resolution.consent_requests {
-        let consent = PluginConsent::approved_for_component_grants(
-            request.key.clone(),
-            request.registry.clone(),
-            request.grants_digest.clone(),
-        )
-        .expect("scoped package consent");
+        let consent = request.approve().expect("scoped package consent");
         consent_store.save(&consent).expect("persist consent");
     }
     assert!(
@@ -472,12 +466,7 @@ fn resolver_locks_local_adapter_packages_and_checks_bound_authorities() {
         ["ExecutionAuthority", "InternalQueue"]
     );
     for request in &resolution.consent_requests {
-        let consent = PluginConsent::approved_for_component_grants(
-            request.key.clone(),
-            request.registry.clone(),
-            request.grants_digest.clone(),
-        )
-        .expect("scoped adapter consent");
+        let consent = request.approve().expect("scoped adapter consent");
         consent_store.save(&consent).expect("persist consent");
     }
     assert!(

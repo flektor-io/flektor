@@ -13,6 +13,8 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DOWNLOAD_ARTIFACT_REF = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"
 UPLOAD_ARTIFACT_REF = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
 PUBLICATION_JOBS = {
+    "publish-crates",
+    "promote-npm",
     "prepare-draft-release",
     "sign-release-artifacts",
     "publish-release-assets",
@@ -246,7 +248,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
             },
         )
 
-    def test_first_publication_stages_rust_and_leaves_the_crate_upload_to_the_owner(self) -> None:
+    def test_validation_stages_the_exact_npm_and_cargo_candidates(self) -> None:
         # Arrange
         workflow = yaml.safe_load(
             (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
@@ -292,6 +294,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
             if "release_version.py --check --tag \"$RELEASE_TAG\"" in step.get("run", "")
         ]
         publish_jobs = (
+            "publish-crates",
             "publish-npm",
             "publish-plugins",
         )
@@ -311,6 +314,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(
             registry_permissions,
             {
+                "publish-crates": {"actions": "read", "contents": "read", "id-token": "write"},
                 "publish-npm": {"actions": "read", "contents": "read", "id-token": "write"},
                 "publish-plugins": {
                     "actions": "read",
@@ -321,6 +325,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(
             {job for job in workflow["jobs"] if job.startswith("publish-")},
             {
+                "publish-crates",
                 "publish-npm",
                 "publish-plugins",
                 "publish-native-runtimes",
@@ -500,6 +505,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         jobs = workflow["jobs"]
         publishers = (
             "publish-native-runtimes",
+            "publish-crates",
             "publish-npm",
             "publish-plugins",
         )
@@ -634,7 +640,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         for job_name in ("native-hosts", "build-cli", "build-plugin-sidecars"):
             self.assertEqual(jobs[job_name]["if"], "inputs.confirm == 'VALIDATE'")
 
-        for job_name in ("validate", "native-sdk-smokes", "supply-chain", "publish-npm"):
+        for job_name in ("validate", "native-sdk-smokes", "supply-chain", "publish-crates", "publish-npm"):
             steps = jobs[job_name]["steps"]
             candidate_downloads = [
                 step for step in steps
@@ -642,7 +648,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 and step.get("if") == "inputs.confirm == 'PUBLISH'"
                 and step.get("with", {}).get("name") == "release-sbom-subjects"
             ]
-            if job_name == "publish-npm":
+            if job_name in ("publish-crates", "publish-npm"):
                 candidate_downloads = [
                     step for step in steps
                     if step.get("uses") == DOWNLOAD_ARTIFACT_REF
@@ -768,7 +774,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
             + len(catalog["targets"])
         )
         estimated_validation_jobs = len(jobs) - 4 + matrix_count
-        self.assertEqual(estimated_validation_jobs, 42)
+        self.assertEqual(estimated_validation_jobs, 44)
         self.assertNotIn("for profile in support[\"profiles\"]", "\n".join(step.get("run", "") for step in jobs["prepare-native-matrix"]["steps"]))
 
         smoke_job = jobs["native-sdk-smokes"]
@@ -1101,11 +1107,14 @@ class ReleaseWorkflowTests(unittest.TestCase):
 
         self.assertIn("publish-release-assets", before("publish-native-runtimes"))
         self.assertIn("sign-release-artifacts", before("publish-release-assets"))
-        for name in ("publish-npm", "publish-plugins"):
+        for name in ("publish-crates", "publish-npm", "publish-plugins"):
             self.assertIn("publish-native-runtimes", before(name))
         self.assertLessEqual(
-            {"publish-npm", "publish-plugins", "verify-published-artifacts"}, before("deploy-plugin-registry")
+            {"publish-crates", "publish-npm", "publish-plugins", "verify-published-artifacts"},
+            before("deploy-plugin-registry"),
         )
+        self.assertIn("verify-published-artifacts", before("promote-npm"))
+        self.assertIn("deploy-plugin-registry", before("promote-npm"))
         for name in before("publish-native-runtimes"):
             script = "\n".join(step.get("run", "") for step in jobs[name].get("steps", []))
             self.assertNotIn("-F draft=false", script)
@@ -1218,6 +1227,50 @@ class ReleaseWorkflowTests(unittest.TestCase):
         for job_name, job in workflow["jobs"].items():
             if job.get("permissions", {}).get("contents") == "write":
                 self.assertEqual(job.get("environment"), "release-publication", job_name)
+
+    def test_crates_use_a_temporary_token_only_when_an_upload_is_pending(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+        job = workflow["jobs"]["publish-crates"]
+        steps = {step.get("name", ""): step for step in job["steps"]}
+        pending = "steps.cargo-check.outputs.crates != ''"
+
+        # Act
+        names = list(steps)
+        script = "\n".join(step.get("run", "") for step in job["steps"])
+
+        # Assert
+        self.assertEqual(job["environment"], "release-publication")
+        self.assertLess(
+            names.index("Verify exact validated Cargo candidate"),
+            names.index("Request a temporary crates.io token"),
+        )
+        self.assertEqual(steps["Request a temporary crates.io token"]["if"], pending)
+        self.assertEqual(steps["Publish the exact validated crates"]["if"], pending)
+        self.assertNotIn("secrets.", str(job))
+        self.assertNotRegex(script, r"cargo (publish|package)")
+
+    def test_latest_moves_only_after_the_release_is_verified(self) -> None:
+        # Arrange
+        workflow = yaml.safe_load(
+            (REPOSITORY_ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        )
+
+        # Act
+        jobs_that_move_tags = {
+            name
+            for name, job in workflow["jobs"].items()
+            if "npm dist-tag" in "\n".join(step.get("run", "") for step in job.get("steps", []))
+        }
+        job = workflow["jobs"]["promote-npm"]
+
+        # Assert
+        self.assertEqual(jobs_that_move_tags, {"promote-npm"})
+        self.assertEqual(job["needs"], "finalize-release")
+        self.assertEqual(job["environment"], "npm")
+        self.assertIn("npm-latest-plan", job["steps"][-1]["run"])
 
     def test_manual_first_release_runbook_publishes_the_declared_packages(self) -> None:
         runbook = (REPOSITORY_ROOT / "docs/releasing/0.1.0-manual-runbook.md").read_text(

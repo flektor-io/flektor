@@ -33,6 +33,7 @@ class DisposableRegistry:
         self.versions: dict[str, bytes] = {}
         self.status = 200
         self.index: dict[str, str] = {}
+        self.latest: dict[str, str] = {}
         registry = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -44,6 +45,14 @@ class DisposableRegistry:
                     self.send_header("Content-Length", str(len(lines)))
                     self.end_headers()
                     self.wfile.write(lines.encode())
+                    return
+                tagged = requested.removeprefix("-/package/").removesuffix("/dist-tags")
+                if tagged in registry.latest and registry.status == 200:
+                    body = json.dumps({"latest": registry.latest[tagged]}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
                     return
                 contents = registry.versions.get(requested)
                 status = registry.status if registry.status != 200 else (200 if contents else 404)
@@ -112,7 +121,7 @@ class ReleaseStateTests(unittest.TestCase):
 
     def _run(self, command: str, *extra: str, now: datetime = NOW) -> str:
         arguments = [command, *extra, "--artifacts", str(self.artifacts)]
-        if command != "npm-plan":
+        if command not in ("npm-plan", "cargo-plan"):
             arguments += ["--state", str(self.state)]
         return release_state.run(release_state._parser().parse_args(arguments), self.root, now)
 
@@ -275,6 +284,44 @@ class ReleaseStateTests(unittest.TestCase):
         pending = [line.split()[-1] for line in status.splitlines() if line.endswith(".crate")]
         self.assertEqual(pending, [f"{name}-0.1.0.crate" for name in release_state.CRATES[1:]])
         self.assertIn("publish  pending", status)
+
+    def _latest_plan(self) -> list[str]:
+        arguments = release_state._parser().parse_args(["npm-latest-plan", "--registry", self.registry.url])
+        return release_state.run(arguments, self.root, NOW).splitlines()
+
+    def test_cargo_plan_lists_the_missing_crates_in_dependency_order(self) -> None:
+        self._stage_crates()
+        self._publish_crate("flektor-plugin-sdk")
+
+        planned = self._run("cargo-plan", "--tag", "v0.1.0", "--index", self.registry.url).splitlines()
+
+        self.assertEqual(planned, [f"{name}-0.1.0.crate" for name in release_state.CRATES[1:]])
+
+    def test_latest_plan_moves_only_the_packages_behind_the_release(self) -> None:
+        self.registry.latest = {RUNTIMES[0]: "0.1.0", RUNTIMES[1]: "0.0.9", SDK: "0.0.10"}
+
+        planned = self._latest_plan()
+
+        self.assertEqual(planned, [f"{RUNTIMES[1]}@0.1.0", f"{SDK}@0.1.0"])
+
+    def test_latest_never_moves_back_or_to_a_prerelease(self) -> None:
+        self.registry.latest = {name: "0.2.0" for name in (*RUNTIMES, SDK)}
+        self.assertEqual(self._latest_plan(), [])
+        self.registry.latest = {name: "0.0.9" for name in (*RUNTIMES, SDK)}
+        self._write(
+            "sdk/metadata/inventory/native-host-support.json",
+            json.dumps({"sdkVersion": "0.1.0-rc.1", "targets": [{"npmPackage": name} for name in RUNTIMES]}),
+        )
+        for name in (*RUNTIMES, SDK):
+            self._write(
+                f"sdk/typescript/packages/{name.split('/')[1]}/package.json",
+                json.dumps({"name": name, "version": "0.1.0-rc.1"}),
+            )
+
+        self.assertEqual(self._latest_plan(), [])
+
+    def test_latest_plan_stops_when_a_package_is_not_published(self) -> None:
+        self.assert_rejected("is not published", self._latest_plan)
 
     def test_a_published_crate_with_other_bytes_stops_the_release(self) -> None:
         self._stage_crates()

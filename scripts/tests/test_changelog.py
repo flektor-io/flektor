@@ -166,6 +166,67 @@ class ChangelogBuilderTests(unittest.TestCase):
         self.assertEqual(clean_errors, [])
         self.assertTrue(any("initial 0.1.0 release candidate" in error for error in stale_errors))
 
+    def test_the_next_release_section_is_valid_before_and_after_its_squashed_commit_is_tagged(self) -> None:
+        # Arrange
+        self._commit("feat(runtime): preserve ordered replay", {"runtime.txt": "feature\n"})
+        self.assertEqual(self.builder.release("0.1.0"), [])
+        self._commit("chore(release): prepare 0.1.0", {"release.txt": "release\n"})
+        self._git("add", "CHANGELOG.md")
+        self._git("commit", "--amend", "--no-edit")
+        self._git("tag", "v0.1.0")
+        self._commit("fix(storage): retain committed receipts", {"storage.txt": "fix\n"})
+        notes = self.root / "docs/releasing/notes/0.1.1.md"
+        notes.parent.mkdir(parents=True)
+        notes.write_text("- Connectors are selected by name.\n", encoding="utf-8")
+
+        # Act
+        release_errors = self.builder.release("0.1.1")
+        refresh_errors = self.builder.release("0.1.1")
+        uncommitted_errors = self.builder.check()
+        self._git("add", ".")
+        self._git("commit", "-m", "fix(connectors): select connectors by name")
+        self._commit("fix(ci): correct a check", {"ci.txt": "fix\n"})
+        branch_errors = self.builder.check()
+        self._git("reset", "--soft", "HEAD~2")
+        self._git("commit", "-m", "fix(connectors): select connectors by name")
+        squashed_errors = self.builder.check()
+        self._git("tag", "v0.1.1")
+        tagged_errors = self.builder.check("v0.1.1")
+        contents = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
+
+        # Assert
+        for errors in (
+            release_errors,
+            refresh_errors,
+            uncommitted_errors,
+            branch_errors,
+            squashed_errors,
+            tagged_errors,
+        ):
+            self.assertEqual(errors, [])
+        self.assertLess(contents.index("- Connectors are selected by name."), contents.index("### Fixes"))
+        self.assertIn("retain committed receipts", contents)
+
+    def test_a_candidate_section_must_be_newer_and_match_its_history(self) -> None:
+        # Arrange
+        self.assertEqual(self.builder.release("0.1.0"), [])
+        self._git("add", ".")
+        self._git("commit", "-m", "chore(release): prepare 0.1.0")
+        self._git("tag", "v0.1.0")
+        changelog = self.root / "CHANGELOG.md"
+        published = changelog.read_text(encoding="utf-8")
+
+        # Act
+        observed = []
+        for section in ("## Unreleased", "## 0.0.9", "## 0.1.1\n\n- An invented change."):
+            changelog.write_text(published.replace("## 0.1.0", f"{section}\n\n## 0.1.0"), encoding="utf-8")
+            observed.append(self.builder.check())
+
+        # Assert
+        self.assertIn("newer than v0.1.0", observed[0][0])
+        self.assertIn("newer than v0.1.0", observed[1][0])
+        self.assertIn("differs from its generated commit history", observed[2][0])
+
     def test_changelog_header_sync_preserves_release_sections(self) -> None:
         # Arrange
         self._commit("feat(runtime): preserve ordered replay", {"runtime.txt": "feature\n"})

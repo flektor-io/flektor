@@ -120,6 +120,11 @@ impl Host {
         }
     }
 
+    /// The services that installed connector packages need and this Host does not have.
+    pub fn package_diagnostics(&self) -> Vec<ReadinessDiagnostic> {
+        self.state.package_diagnostics()
+    }
+
     pub fn ports(&self) -> &RuntimePorts {
         &self.state.ports
     }

@@ -275,7 +275,7 @@ impl CliCommand {
                 }
             },
             Self::Plugin { command } => plugin::execute(session, command).await?,
-            Self::Components { command } => components::execute(command).await?,
+            Self::Components { command } => components::execute(session, command).await?,
         };
         Ok(Outcome::Show(value))
     }

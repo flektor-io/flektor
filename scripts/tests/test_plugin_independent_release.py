@@ -103,6 +103,27 @@ class IndependentReleaseTests(unittest.TestCase):
         for name, content in archives_before.items():
             self.assertEqual((self.public / name).read_bytes(), content)
 
+    def test_a_complete_release_keeps_the_earlier_versions_and_can_be_repeated(self) -> None:
+        # Arrange
+        before = self.public_index()
+        for entry in self.catalog["packages"]:
+            entry["version"] = "1.0.1"
+
+        # Act
+        release = self.prepare("release", "rev-2", self.public / "index.json", [])
+        self.promote(release, "release")
+        after = self.public_index()
+        repeated = self.prepare("repeated", "rev-2", self.public / "index.json", [])
+
+        # Assert
+        identities = [(entry["packageId"], entry["version"]) for entry in after["packages"]]
+        repeated_index = json.loads((repeated / "index.json").read_text(encoding="utf-8"))
+        self.assertEqual(after["packages"][: len(before["packages"])], before["packages"])
+        self.assertEqual([version for _, version in identities], ["1.0.0", "1.0.0", "1.0.1", "1.0.1"])
+        self.assertEqual(
+            [(entry["packageId"], entry["version"]) for entry in repeated_index["packages"]], identities
+        )
+
     def test_a_published_version_and_an_unselected_change_are_refused(self) -> None:
         # Arrange
         current = self.public / "index.json"

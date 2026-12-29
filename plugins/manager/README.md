@@ -80,6 +80,8 @@ revocations still block verification. The CLI does not expose `components gc` un
 Consent remains local to the destination user and platform and is never copied into a bundle. When
 preparing an existing lock on a new machine, `--accept-grants-hash` or interactive confirmation
 records the exact signed grants in that destination's consent store before the lock is accepted.
+On macOS and Windows a component for the local target always needs the interactive confirmation,
+because the grants hash does not cover the missing isolation of those platforms.
 Official publication is
 `scripts/internal/publish_plugin_packages.py` and the `publish-plugins` release job; it is not an
 SDK registry upload.

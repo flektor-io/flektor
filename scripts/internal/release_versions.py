@@ -19,6 +19,15 @@ from release_version_schema import (
 )
 
 
+NATIVE_HOST_SUPPORT_PATH = "sdk/metadata/inventory/native-host-support.json"
+SDK_PACKAGE_PATH = "sdk/typescript/packages/sdk/package.json"
+RUNTIME_PIN = re.compile(r'"(?P<name>@flektor-io/runtime-[a-z0-9-]+)": "(?P<version>[^"]+)"')
+VERSIONED_INVENTORIES = (
+    (NATIVE_HOST_SUPPORT_PATH, "sdkVersion"),
+    ("plugins/manager/publication-catalog.json", "version"),
+)
+
+
 class ReleaseVersions:
     def __init__(self, root: Path = REPOSITORY_ROOT) -> None:
         self.root = root
@@ -100,7 +109,7 @@ class ReleaseVersions:
         )
         return errors
 
-    def check(self, tag: str | None = None, first_release: bool = False) -> list[str]:
+    def check(self, tag: str | None = None) -> list[str]:
         errors = self.registry_errors()
         if errors:
             return errors
@@ -171,8 +180,16 @@ class ReleaseVersions:
                         "release tag "
                         f"{tag} does not match flektor-sdk version {expected}"
                     )
-        if first_release and expected is not None:
-            errors.extend(self._first_release_errors(expected, product_versions))
+        errors.extend(
+            f"{SDK_PACKAGE_PATH}: {name} uses {pinned}; expected {expected}"
+            for name, pinned in self._runtime_pins()
+            if pinned != expected
+        )
+        support_path = self.root / NATIVE_HOST_SUPPORT_PATH
+        if expected is not None and support_path.is_file():
+            native = json.loads(ReleaseManifest._read_text(support_path)).get("sdkVersion")
+            if native != expected:
+                errors.append(f"{NATIVE_HOST_SUPPORT_PATH}: sdkVersion uses {native}; expected {expected}")
         return errors
 
     def version(self) -> str:
@@ -196,6 +213,17 @@ class ReleaseVersions:
         for manifest in manifests:
             path = self.root / manifest.path
             contents_by_path[path] = manifest.write(contents_by_path[path], version)
+        current = self.version()
+        for relative_path, field in VERSIONED_INVENTORIES:
+            path = self.root / relative_path
+            if path.is_file():
+                contents_by_path[path] = ReleaseManifest._read_text(path).replace(
+                    f'"{field}": "{current}"', f'"{field}": "{version}"'
+                )
+        package_path = self.root / SDK_PACKAGE_PATH
+        contents_by_path[package_path] = RUNTIME_PIN.sub(
+            rf'"\g<name>": "{version}"', contents_by_path[package_path]
+        )
         changes = [
             FileChange(path=path, before=ReleaseManifest._read_text(path), after=contents)
             for path, contents in contents_by_path.items()
@@ -245,6 +273,10 @@ class ReleaseVersions:
         AtomicManifestWriter.write(changes)
         return changes
 
+    def _runtime_pins(self) -> list[tuple[str, str]]:
+        contents = ReleaseManifest._read_text(self.root / SDK_PACKAGE_PATH)
+        return [(match["name"], match["version"]) for match in RUNTIME_PIN.finditer(contents)]
+
     def _normalize(self, version: str) -> str:
         VersionMapping.parts(version)
         return version
@@ -256,26 +288,6 @@ class ReleaseVersions:
         version = tag[1:]
         VersionMapping.parts(version)
         return version
-
-    def _first_release_errors(
-        self, version: str, product_versions: dict[str, str]
-    ) -> list[str]:
-        errors = []
-        if version != "0.1.0":
-            errors.append(
-                f"the first release from this tree must use version 0.1.0; found {version}"
-            )
-        for product in (
-            "flektor-plugin-sdk",
-            "@flektor-io/sdk",
-        ):
-            product_version = product_versions.get(product)
-            if product_version is not None and product_version != "0.1.0":
-                errors.append(
-                    f"the first release of {product} must use version 0.1.0; "
-                    f"found {product_version}"
-                )
-        return errors
 
     def _unregistered_published_paths(
         self,

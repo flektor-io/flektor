@@ -6,9 +6,9 @@ script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repository_root=$(CDPATH= cd -- "$script_dir/../.." && pwd)
 cd "$repository_root"
 
-baseline_phase=$(python3 "$script_dir/compatibility_baseline.py" --phase)
-if [ "$baseline_phase" = "pre-publication" ]; then
-  printf '%s\n' "SKIP SemVer comparison: Flektor 0.1.0 has not been published, so there is no released Rust API to compare against. The versioned API snapshots remain enforced by ./scripts/check.sh api; this gate activates against v0.1.0 after publication."
+baseline_ref=$(python3 "$script_dir/compatibility_baseline.py")
+if [ "$baseline_ref" = "baseline/v0.1.0" ]; then
+  printf '%s\n' "SKIP SemVer comparison: Flektor 0.1.0 has not been published, so there is no released Rust API to compare against. The versioned API snapshots remain enforced by ./scripts/check.sh api; this gate activates once the baseline is a published version tag."
   exit 0
 fi
 
@@ -23,8 +23,6 @@ if [ "$installed_version" != "$required_version" ]; then
   printf '%s\n' "cargo-semver-checks $required_version is required; found $installed_version." >&2
   exit 1
 fi
-
-baseline_ref=$(python3 "$script_dir/compatibility_baseline.py")
 
 run_check() {
   feature_set=$1

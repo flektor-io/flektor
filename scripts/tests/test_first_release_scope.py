@@ -23,6 +23,7 @@ from check_first_release_scope import (
     runtime_manifests,
 )
 from release_version_schema import ReleaseVersionError
+from release_versioning import ReleaseVersions
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -82,10 +83,9 @@ class FirstReleaseScopeTests(unittest.TestCase):
 
     def test_public_readback_covers_every_staged_owner_archive(self) -> None:
         staged = cargo_rows(ROOT)
-        self.assertEqual(cargo_rows(ROOT, "v0.1.0"), staged)
         self.assertEqual(len(staged), 6)
         self.assertEqual(staged, cargo_rows(ROOT, "v0.2.0"))
-        self.assertTrue(all(row.split("\t")[2] == "0.1.0" for row in staged))
+        self.assertEqual({row.split("\t")[2] for row in staged}, {ReleaseVersions(ROOT).version()})
 
     def test_release_scope_matches_prd_and_source_manifests(self) -> None:
         # Arrange
@@ -253,7 +253,7 @@ class ReleaseReceiptTests(unittest.TestCase):
         return apply_receipts(
             self.report,
             [
-                {"schemaVersion": 1, "candidate": "0.1.0", "revision": "a" * 40, "artifacts": rows}
+                {"schemaVersion": 1, "candidate": self.report["candidate"], "revision": "a" * 40, "artifacts": rows}
                 for rows in claims
             ],
         )
@@ -287,18 +287,18 @@ class ReleaseReceiptTests(unittest.TestCase):
     def test_a_plugin_can_be_updated_apart_from_the_candidate(self) -> None:
         for row in self.report["artifacts"]:
             if row["name"] == "flektor-cache":
-                row["version"] = "0.1.1"
+                row["version"] = "9.9.9"
         updated = [claim for claim in self.claims("connector", "published") if claim["name"] == "flektor-cache"]
         self.assertTrue(updated)
         self.assertEqual(self.apply(updated), [])
         page = render_availability(self.report)
-        self.assertRegex(page, r"\| connector \| `flektor-cache` \| 0\.1\.1 \|.*published")
-        self.assertIn("| cli | `flektorctl` | 0.1.0 |", page)
+        self.assertRegex(page, r"\| connector \| `flektor-cache` \| 9\.9\.9 \|.*published")
+        self.assertIn(f"| cli | `flektorctl` | {self.report['candidate']} |", page)
 
     def test_contradictory_receipts_are_rejected(self) -> None:
         claim = self.claims("cli", "published")[0]
         cases = {
-            "differs from 0.1.0": {"version": "0.2.0"},
+            f"differs from {claim['version']}": {"version": "9.9.9"},
             "SHA-256 digest": {"digest": "latest"},
             "evidence reference": {"evidence": " "},
             "clean consumer check": {"consumerCheck": None},
@@ -313,6 +313,17 @@ class ReleaseReceiptTests(unittest.TestCase):
         errors = self.apply([claim | {"state": "withdrawn", "digest": "sha256:" + "0" * 64}])
         self.assertEqual(len(errors), 1)
         self.assertIn("different digests", errors[0])
+
+    def test_receipts_of_an_earlier_release_do_not_describe_the_candidate(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            receipt = {"schemaVersion": 1, "candidate": "0.0.1", "revision": "a" * 40, "artifacts": []}
+            Path(directory, "0.0.1-01.json").write_text(json.dumps(receipt), encoding="utf-8")
+            report = release_availability(ROOT, Path(directory))[1]
+            self.assertTrue(all(row["availability"] == "unknown" for row in report["artifacts"]))
+            self.assertIn("Earlier releases with receipts, not repeated below: `0.0.1`.", render_availability(report))
+            Path(directory, "9.9.9-01.json").write_text(json.dumps(receipt | {"candidate": "9.9.9"}), encoding="utf-8")
+            with self.assertRaisesRegex(ReleaseVersionError, "receipt names candidate 9.9.9"):
+                release_availability(ROOT, Path(directory))
 
     def test_the_latest_state_wins_in_any_receipt_order(self) -> None:
         built, published = self.claims("cli", "built"), self.claims("cli", "published")
@@ -346,14 +357,14 @@ class ReleaseReceiptTests(unittest.TestCase):
 
     def test_receipt_files_are_read_with_a_closed_schema(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "0.1.0.json"
-            receipt = {"schemaVersion": 1, "candidate": "0.1.0", "revision": "a" * 40,
+            path = Path(directory) / "receipt.json"
+            receipt = {"schemaVersion": 1, "candidate": self.report["candidate"], "revision": "a" * 40,
                        "artifacts": self.claims("cli", "built")}
             path.write_text(json.dumps(receipt), encoding="utf-8")
             report = release_availability(ROOT, Path(directory))[1]
             self.assertEqual(sum(row["availability"] == "built" for row in report["artifacts"]), 6)
             path.write_text(json.dumps(receipt | {"note": "x"}), encoding="utf-8")
-            with self.assertRaisesRegex(ReleaseVersionError, "0.1.0.json"):
+            with self.assertRaisesRegex(ReleaseVersionError, "receipt.json"):
                 load_receipts(Path(directory))
 
 

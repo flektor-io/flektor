@@ -432,7 +432,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-contracts"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -463,7 +463,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -479,7 +479,6 @@ dependencies = [
  "hashlink",
  "hex",
  "hmac",
- "metrics",
  "percent-encoding",
  "quick-xml",
  "regex",
@@ -510,7 +509,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-host"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "axum",
@@ -534,7 +533,6 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
- "serde_path_to_error",
  "sha2",
  "tar",
  "tempfile",
@@ -554,7 +552,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-plugin-sdk"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "futures",
@@ -564,6 +562,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "sha2",
  "subtle",
  "thiserror",
@@ -571,7 +570,7 @@ dependencies = [
 
 [[package]]
 name = "flektor-runtime"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -597,16 +596,12 @@ dependencies = [
 
 [[package]]
 name = "flektor-sdk"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "axum",
  "base64 0.23.1",
- "blake3",
  "chrono",
- "chrono-tz",
- "crc32fast",
- "fasteval",
  "flektor-contracts",
  "flektor-core",
  "flektor-host",
@@ -615,19 +610,9 @@ dependencies = [
  "futures",
  "getrandom 0.2.17",
  "getrandom 0.4.3",
- "hashlink",
  "hex",
- "hmac",
- "hyper",
- "hyper-util",
- "libc",
- "percent-encoding",
- "pin-project-lite",
  "prost",
  "prost-types",
- "quick-xml",
- "rand",
- "regex",
  "reqwest",
  "ring",
  "rustls",
@@ -637,25 +622,16 @@ dependencies = [
  "serde_norway",
  "serde_path_to_error",
  "sha2",
- "sha3",
- "smallvec",
- "subtle",
  "sysinfo",
  "thiserror",
  "tokio",
  "tokio-stream",
  "tokio-util",
  "tonic",
- "tonic-prost",
  "tower",
  "tracing",
- "unicode-normalization",
- "unicode-segmentation",
  "url",
  "uuid",
- "xxhash-rust",
- "zeroize",
- "zstd",
 ]
 
 [[package]]
@@ -1596,9 +1572,9 @@ dependencies = [
 
 [[package]]
 name = "quick-xml"
-version = "0.41.0"
+version = "0.42.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1"
+checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
 dependencies = [
  "memchr",
 ]

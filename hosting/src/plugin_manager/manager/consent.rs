@@ -1,5 +1,5 @@
 use crate::plugin_manager::manager::{
-    ConsentPlatform, PluginConsent, PluginConsentKey, PluginError,
+    ConsentDisclosure, ConsentPlatform, PluginConsent, PluginConsentKey, PluginError,
 };
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -41,6 +41,32 @@ impl PluginConsentStore {
             .into_iter()
             .filter(|consent| {
                 consent.registry == registry && &consent.key == key && consent.platform == platform
+            })
+            .max_by_key(|consent| consent.approved_at))
+    }
+
+    /// Finds the newest approval that lets this machine run a component for `target_triple`.
+    ///
+    /// An approval that lacks the isolation disclosure of the target does not count, so the user is
+    /// asked again.
+    pub fn find_component(
+        &self,
+        registry: &str,
+        key: &PluginConsentKey,
+        component_grants_sha256: &str,
+        target_triple: &str,
+    ) -> Result<Option<PluginConsent>, PluginError> {
+        let platform = ConsentPlatform::current();
+        let disclosure = ConsentDisclosure::for_this_host(target_triple);
+        Ok(self
+            .records()?
+            .into_iter()
+            .filter(|consent| {
+                consent.registry == registry
+                    && &consent.key == key
+                    && consent.component_grants_sha256.as_deref() == Some(component_grants_sha256)
+                    && consent.platform == platform
+                    && consent.disclosure == disclosure
             })
             .max_by_key(|consent| consent.approved_at))
     }
@@ -147,7 +173,7 @@ fn sync_directory(path: &Path) -> Result<(), PluginError> {
 #[cfg(test)]
 mod tests {
     use crate::plugin_manager::manager::{
-        ConsentPlatform, PluginConsent, PluginConsentKey, PluginConsentStore,
+        ConsentDisclosure, ConsentPlatform, PluginConsent, PluginConsentKey, PluginConsentStore,
     };
     use std::env::temp_dir as EnvTempDir;
     use std::fs;
@@ -242,5 +268,57 @@ mod tests {
         assert!(different_platform.is_none());
         assert!(different_permissions.is_none());
         assert!(different_major.is_none());
+    }
+
+    #[test]
+    fn an_approval_without_the_disclosure_of_the_target_is_asked_again() {
+        // Arrange
+        let directory = tempfile::tempdir().expect("consent directory");
+        let store = PluginConsentStore::new(directory.path());
+        let key = PluginConsentKey::new("demo", 1, format!("sha256:{}", "a".repeat(64)))
+            .expect("consent key");
+        let grants = format!("sha256:{}", "b".repeat(64));
+        let target = match ConsentPlatform::current() {
+            ConsentPlatform::Windows => "x86_64-pc-windows-msvc",
+            _ => "aarch64-apple-darwin",
+        };
+        let approval =
+            PluginConsent::approved_for_component(key.clone(), "registry-a", &grants, target)
+                .expect("component approval");
+        let undisclosed = PluginConsent {
+            disclosure: None,
+            ..approval.clone()
+        };
+
+        // Act
+        store.save(&undisclosed).expect("save the old approval");
+        let before = store
+            .find_component("registry-a", &key, &grants, target)
+            .expect("find the old approval");
+        store.save(&approval).expect("save the new approval");
+        let after = store
+            .find_component("registry-a", &key, &grants, target)
+            .expect("find the new approval");
+
+        // Assert
+        let disclosure = ConsentDisclosure::for_this_host(target);
+        assert_eq!(before.is_some(), disclosure.is_none());
+        assert_eq!(after.map(|consent| consent.disclosure), Some(disclosure));
+    }
+
+    #[test]
+    fn a_target_of_another_platform_records_no_disclosure() {
+        // Arrange
+        let foreign = match ConsentPlatform::current() {
+            ConsentPlatform::Windows => "aarch64-apple-darwin",
+            _ => "x86_64-pc-windows-msvc",
+        };
+
+        // Act
+        let disclosures = [foreign, "x86_64-unknown-linux-gnu", "wasm32-wasip2"]
+            .map(ConsentDisclosure::for_this_host);
+
+        // Assert
+        assert_eq!(disclosures, [None; 3]);
     }
 }

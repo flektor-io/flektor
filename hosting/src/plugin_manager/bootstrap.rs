@@ -13,11 +13,10 @@ use serde::Serialize;
 
 use super::cache::{ComponentCache, ComponentCacheError};
 use super::manager::{
-    COMPONENT_RUNNER_PACKAGE_ID, ConsentPlatform, PluginArtifact, PluginArtifactLane,
-    PluginArtifactMode, PluginConsentKey, PluginConsentStore, PluginDependency, PluginError,
-    PluginIndexEntry, PluginInstaller, PluginPackageManifest, PluginPackageType, PluginPermissions,
-    PluginTrustStore, PluginVersionRef, RootStatus, TrustRoot, VerifiedInstalledPlugin,
-    VerifiedPluginIndex,
+    COMPONENT_RUNNER_PACKAGE_ID, PluginArtifact, PluginArtifactLane, PluginArtifactMode,
+    PluginConsentKey, PluginConsentStore, PluginDependency, PluginError, PluginIndexEntry,
+    PluginInstaller, PluginPackageManifest, PluginPackageType, PluginPermissions, PluginTrustStore,
+    PluginVersionRef, RootStatus, TrustRoot, VerifiedInstalledPlugin, VerifiedPluginIndex,
 };
 use super::project::{
     ComponentBootstrapOptions, ComponentLock, ComponentLockPackage, ComponentProject,
@@ -307,16 +306,28 @@ impl ComponentBootstrap {
             cached.bytes(),
         )?;
         Self::check_deadline(context.deadline)?;
-        let consent_key = PluginConsentKey::for_index(entry)?;
+        // The user approves the permissions of the whole project. `validate_locked_artifact` already
+        // checked that this package stays inside them.
+        let package_key = PluginConsentKey::for_index(entry)?;
+        let project_key = PluginConsentKey::new(
+            package_key.package_id.clone(),
+            package_key.package_major,
+            context
+                .project
+                .permissions
+                .as_plugin_permissions()
+                .normalized_hash()?,
+        )?;
         let consent = context
             .consent_store
-            .find_component_grants(
+            .find_component(
                 &package.registry,
-                &consent_key,
+                &project_key,
                 &package.grants_digest,
-                ConsentPlatform::current(),
+                &package.target,
             )?
-            .ok_or_else(|| PluginError::Invalid("component consent is missing".into()))?;
+            .ok_or_else(|| PluginError::Invalid("component consent is missing".into()))?
+            .narrowed_to(package_key);
         context
             .installer
             .install_verified_indexed_tar_zst_with_trust(

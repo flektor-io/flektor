@@ -117,8 +117,10 @@ are separate product behavior and do not imply general compatibility with pre-re
 
 ## Changelog and commits
 
-`CHANGELOG.md` is generated from Conventional Commits and verified against release tags. The untagged
-`0.1.0` section is the initial release candidate. Do not edit it by
+`CHANGELOG.md` is generated from Conventional Commits and verified against release tags. A first
+section without a tag is the candidate of the next release. Write the summary for users in
+`docs/releasing/notes/X.Y.Z.md`; the generator puts it before the list of commits. The commit that
+writes the section cannot list itself, so describe its change in that summary. Do not edit the changelog by
 hand or add an `Unreleased` section. Preview pending changes with
 `./scripts/check.sh changelog --unreleased`; generate a release section with
 `./scripts/check.sh changelog --release X.Y.Z`. The checker validates the generated sections

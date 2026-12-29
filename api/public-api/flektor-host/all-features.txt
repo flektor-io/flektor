@@ -3292,6 +3292,7 @@ pub fn flektor_host::host::host_state::Host::is_in_memory(&self) -> bool
 pub fn flektor_host::host::host_state::Host::jobs(&self) -> core::option::Option<&alloc::sync::Arc<dyn flektor_contracts::ports::execution::queue::JobQueue>>
 pub fn flektor_host::host::host_state::Host::lifecycle_state(&self) -> flektor_contracts::host::readiness::HostLifecycleState
 pub fn flektor_host::host::host_state::Host::metrics(&self) -> core::option::Option<&alloc::sync::Arc<dyn flektor_contracts::ports::runtime::MetricsSink>>
+pub fn flektor_host::host::host_state::Host::package_diagnostics(&self) -> alloc::vec::Vec<flektor_contracts::host::diagnostics::ReadinessDiagnostic>
 pub fn flektor_host::host::host_state::Host::placement(&self) -> core::option::Option<&alloc::sync::Arc<dyn flektor_contracts::ports::placement::PlacementPort>>
 pub fn flektor_host::host::host_state::Host::ports(&self) -> &flektor_contracts::ports::runtime::port_set::runtime_ports::RuntimePorts
 pub fn flektor_host::host::host_state::Host::quiesce(&mut self) -> core::result::Result<(), flektor_host::host::host_state::HostError>
@@ -4140,6 +4141,7 @@ pub fn flektor_host::host::host_state::Host::is_in_memory(&self) -> bool
 pub fn flektor_host::host::host_state::Host::jobs(&self) -> core::option::Option<&alloc::sync::Arc<dyn flektor_contracts::ports::execution::queue::JobQueue>>
 pub fn flektor_host::host::host_state::Host::lifecycle_state(&self) -> flektor_contracts::host::readiness::HostLifecycleState
 pub fn flektor_host::host::host_state::Host::metrics(&self) -> core::option::Option<&alloc::sync::Arc<dyn flektor_contracts::ports::runtime::MetricsSink>>
+pub fn flektor_host::host::host_state::Host::package_diagnostics(&self) -> alloc::vec::Vec<flektor_contracts::host::diagnostics::ReadinessDiagnostic>
 pub fn flektor_host::host::host_state::Host::placement(&self) -> core::option::Option<&alloc::sync::Arc<dyn flektor_contracts::ports::placement::PlacementPort>>
 pub fn flektor_host::host::host_state::Host::ports(&self) -> &flektor_contracts::ports::runtime::port_set::runtime_ports::RuntimePorts
 pub fn flektor_host::host::host_state::Host::quiesce(&mut self) -> core::result::Result<(), flektor_host::host::host_state::HostError>
@@ -9701,6 +9703,28 @@ pub use flektor_host::plugin_host::ExtensionExecutionMode
 pub use flektor_host::plugin_host::PROTOCOL_NAME
 pub use flektor_host::plugin_host::SidecarPackageManifest
 pub mod flektor_host::plugin_host::activation
+#[non_exhaustive] pub enum flektor_host::plugin_host::activation::ComponentActivationError
+pub flektor_host::plugin_host::activation::ComponentActivationError::Activation(flektor_host::plugin_host::activation::PluginActivationError)
+pub flektor_host::plugin_host::activation::ComponentActivationError::DeadlineExceeded
+pub flektor_host::plugin_host::activation::ComponentActivationError::Interrupted
+pub flektor_host::plugin_host::activation::ComponentActivationError::Preparation(flektor_host::plugin_manager::PluginError)
+impl core::convert::From<flektor_host::plugin_host::activation::PluginActivationError> for flektor_host::plugin_host::activation::ComponentActivationError
+pub fn flektor_host::plugin_host::activation::ComponentActivationError::from(flektor_host::plugin_host::activation::PluginActivationError) -> Self
+impl core::convert::From<flektor_host::plugin_manager::PluginError> for flektor_host::plugin_host::activation::ComponentActivationError
+pub fn flektor_host::plugin_host::activation::ComponentActivationError::from(flektor_host::plugin_manager::PluginError) -> Self
+impl core::error::Error for flektor_host::plugin_host::activation::ComponentActivationError
+pub fn flektor_host::plugin_host::activation::ComponentActivationError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for flektor_host::plugin_host::activation::ComponentActivationError
+pub fn flektor_host::plugin_host::activation::ComponentActivationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for flektor_host::plugin_host::activation::ComponentActivationError
+pub fn flektor_host::plugin_host::activation::ComponentActivationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for flektor_host::plugin_host::activation::ComponentActivationError
+impl core::marker::Send for flektor_host::plugin_host::activation::ComponentActivationError
+impl core::marker::Sync for flektor_host::plugin_host::activation::ComponentActivationError
+impl core::marker::Unpin for flektor_host::plugin_host::activation::ComponentActivationError
+impl core::marker::UnsafeUnpin for flektor_host::plugin_host::activation::ComponentActivationError
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::plugin_host::activation::ComponentActivationError
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_host::activation::ComponentActivationError
 pub enum flektor_host::plugin_host::activation::PluginActivationError
 pub flektor_host::plugin_host::activation::PluginActivationError::DeadlineExceeded
 pub flektor_host::plugin_host::activation::PluginActivationError::DescriptorEncoding(serde_json::error::Error)
@@ -9714,6 +9738,8 @@ pub flektor_host::plugin_host::activation::PluginActivationError::UnsupportedOpe
 pub flektor_host::plugin_host::activation::PluginActivationError::UnsupportedOperatingSystem::package_id: alloc::string::String
 impl core::convert::From<core::io::error::Error> for flektor_host::plugin_host::activation::PluginActivationError
 pub fn flektor_host::plugin_host::activation::PluginActivationError::from(core::io::error::Error) -> Self
+impl core::convert::From<flektor_host::plugin_host::activation::PluginActivationError> for flektor_host::plugin_host::activation::ComponentActivationError
+pub fn flektor_host::plugin_host::activation::ComponentActivationError::from(flektor_host::plugin_host::activation::PluginActivationError) -> Self
 impl core::convert::From<flektor_host::plugin_host::supervisor::SupervisorError> for flektor_host::plugin_host::activation::PluginActivationError
 pub fn flektor_host::plugin_host::activation::PluginActivationError::from(flektor_host::plugin_host::supervisor::SupervisorError) -> Self
 impl core::convert::From<flektor_host::plugin_host::tonic_transport::LoopbackTransportError> for flektor_host::plugin_host::activation::PluginActivationError
@@ -9738,6 +9764,9 @@ impl !core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_host::activa
 pub struct flektor_host::plugin_host::activation::ActivatedPluginSet
 impl flektor_host::plugin_host::activation::ActivatedPluginSet
 pub fn flektor_host::plugin_host::activation::ActivatedPluginSet::into_parts(self) -> (alloc::vec::Vec<(VerifiedInstalledPlugin, flektor_plugin_sdk::api::neutral::StaticConnectorPackage)>, alloc::sync::Arc<flektor_host::plugin_host::supervisor::PluginProcessSupervisor>)
+pub fn flektor_host::plugin_host::activation::ActivatedPluginSet::packages(&self) -> impl core::iter::traits::iterator::Iterator<Item = &flektor_plugin_sdk::api::neutral::package::ConnectorPackageManifest>
+pub async fn flektor_host::plugin_host::activation::ActivatedPluginSet::start_components(&flektor_host::plugin_manager::ComponentBootstrapOptions, tokio::time::instant::Instant) -> core::result::Result<core::option::Option<Self>, flektor_host::plugin_host::activation::ComponentActivationError>
+pub fn flektor_host::plugin_host::activation::ActivatedPluginSet::supervisor(&self) -> &alloc::sync::Arc<flektor_host::plugin_host::supervisor::PluginProcessSupervisor>
 impl core::marker::Freeze for flektor_host::plugin_host::activation::ActivatedPluginSet
 impl core::marker::Send for flektor_host::plugin_host::activation::ActivatedPluginSet
 impl core::marker::Sync for flektor_host::plugin_host::activation::ActivatedPluginSet
@@ -9759,6 +9788,9 @@ pub struct flektor_host::plugin_host::activation::PluginActivationSpec
 impl flektor_host::plugin_host::activation::PluginActivationSpec
 pub fn flektor_host::plugin_host::activation::PluginActivationSpec::verified_native(VerifiedInstalledPlugin, std::path::PathBuf, flektor_plugin_sdk::api::neutral::credential::VerifiedPluginInstall, flektor_host::plugin_manager::PluginPackageManifest) -> core::result::Result<Self, flektor_host::plugin_host::activation::PluginActivationError>
 pub fn flektor_host::plugin_host::activation::PluginActivationSpec::verified_wasm(VerifiedInstalledPlugin, std::path::PathBuf, flektor_plugin_sdk::api::neutral::credential::VerifiedPluginInstall, std::path::PathBuf, flektor_plugin_sdk::api::neutral::credential::VerifiedPluginInstall, alloc::string::String, flektor_host::plugin_manager::PluginPackageManifest) -> core::result::Result<Self, flektor_host::plugin_host::activation::PluginActivationError>
+impl core::convert::TryFrom<flektor_host::plugin_manager::PreparedComponent> for flektor_host::plugin_host::activation::PluginActivationSpec
+pub type flektor_host::plugin_host::activation::PluginActivationSpec::Error = flektor_host::plugin_host::activation::PluginActivationError
+pub fn flektor_host::plugin_host::activation::PluginActivationSpec::try_from(flektor_host::plugin_manager::PreparedComponent) -> core::result::Result<Self, Self::Error>
 impl core::marker::Freeze for flektor_host::plugin_host::activation::PluginActivationSpec
 impl core::marker::Send for flektor_host::plugin_host::activation::PluginActivationSpec
 impl core::marker::Sync for flektor_host::plugin_host::activation::PluginActivationSpec
@@ -10772,6 +10804,28 @@ pub fn flektor_host::plugin_host::wasm::SecretCapability::get(&self, &str) -> co
 pub fn flektor_host::plugin_host::wasm::SecretCapability::get_for_organization(&self, &str, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn flektor_host::plugin_host::wasm::canonical_capability(&str) -> alloc::string::String
 pub type flektor_host::plugin_host::wasm::InvocationContext = flektor_host::plugin_host::wasm::bindings::exports::flektor::node::node::InvocationContext
+#[non_exhaustive] pub enum flektor_host::plugin_host::ComponentActivationError
+pub flektor_host::plugin_host::ComponentActivationError::Activation(flektor_host::plugin_host::activation::PluginActivationError)
+pub flektor_host::plugin_host::ComponentActivationError::DeadlineExceeded
+pub flektor_host::plugin_host::ComponentActivationError::Interrupted
+pub flektor_host::plugin_host::ComponentActivationError::Preparation(flektor_host::plugin_manager::PluginError)
+impl core::convert::From<flektor_host::plugin_host::activation::PluginActivationError> for flektor_host::plugin_host::activation::ComponentActivationError
+pub fn flektor_host::plugin_host::activation::ComponentActivationError::from(flektor_host::plugin_host::activation::PluginActivationError) -> Self
+impl core::convert::From<flektor_host::plugin_manager::PluginError> for flektor_host::plugin_host::activation::ComponentActivationError
+pub fn flektor_host::plugin_host::activation::ComponentActivationError::from(flektor_host::plugin_manager::PluginError) -> Self
+impl core::error::Error for flektor_host::plugin_host::activation::ComponentActivationError
+pub fn flektor_host::plugin_host::activation::ComponentActivationError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Debug for flektor_host::plugin_host::activation::ComponentActivationError
+pub fn flektor_host::plugin_host::activation::ComponentActivationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for flektor_host::plugin_host::activation::ComponentActivationError
+pub fn flektor_host::plugin_host::activation::ComponentActivationError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Freeze for flektor_host::plugin_host::activation::ComponentActivationError
+impl core::marker::Send for flektor_host::plugin_host::activation::ComponentActivationError
+impl core::marker::Sync for flektor_host::plugin_host::activation::ComponentActivationError
+impl core::marker::Unpin for flektor_host::plugin_host::activation::ComponentActivationError
+impl core::marker::UnsafeUnpin for flektor_host::plugin_host::activation::ComponentActivationError
+impl !core::panic::unwind_safe::RefUnwindSafe for flektor_host::plugin_host::activation::ComponentActivationError
+impl !core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_host::activation::ComponentActivationError
 pub enum flektor_host::plugin_host::LoopbackTransportError
 pub flektor_host::plugin_host::LoopbackTransportError::Connect(tonic::transport::error::Error)
 pub flektor_host::plugin_host::LoopbackTransportError::EmptyToken
@@ -10827,6 +10881,8 @@ pub flektor_host::plugin_host::PluginActivationError::UnsupportedOperatingSystem
 pub flektor_host::plugin_host::PluginActivationError::UnsupportedOperatingSystem::package_id: alloc::string::String
 impl core::convert::From<core::io::error::Error> for flektor_host::plugin_host::activation::PluginActivationError
 pub fn flektor_host::plugin_host::activation::PluginActivationError::from(core::io::error::Error) -> Self
+impl core::convert::From<flektor_host::plugin_host::activation::PluginActivationError> for flektor_host::plugin_host::activation::ComponentActivationError
+pub fn flektor_host::plugin_host::activation::ComponentActivationError::from(flektor_host::plugin_host::activation::PluginActivationError) -> Self
 impl core::convert::From<flektor_host::plugin_host::supervisor::SupervisorError> for flektor_host::plugin_host::activation::PluginActivationError
 pub fn flektor_host::plugin_host::activation::PluginActivationError::from(flektor_host::plugin_host::supervisor::SupervisorError) -> Self
 impl core::convert::From<flektor_host::plugin_host::tonic_transport::LoopbackTransportError> for flektor_host::plugin_host::activation::PluginActivationError
@@ -11092,6 +11148,9 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_host::wasm::W
 pub struct flektor_host::plugin_host::ActivatedPluginSet
 impl flektor_host::plugin_host::activation::ActivatedPluginSet
 pub fn flektor_host::plugin_host::activation::ActivatedPluginSet::into_parts(self) -> (alloc::vec::Vec<(VerifiedInstalledPlugin, flektor_plugin_sdk::api::neutral::StaticConnectorPackage)>, alloc::sync::Arc<flektor_host::plugin_host::supervisor::PluginProcessSupervisor>)
+pub fn flektor_host::plugin_host::activation::ActivatedPluginSet::packages(&self) -> impl core::iter::traits::iterator::Iterator<Item = &flektor_plugin_sdk::api::neutral::package::ConnectorPackageManifest>
+pub async fn flektor_host::plugin_host::activation::ActivatedPluginSet::start_components(&flektor_host::plugin_manager::ComponentBootstrapOptions, tokio::time::instant::Instant) -> core::result::Result<core::option::Option<Self>, flektor_host::plugin_host::activation::ComponentActivationError>
+pub fn flektor_host::plugin_host::activation::ActivatedPluginSet::supervisor(&self) -> &alloc::sync::Arc<flektor_host::plugin_host::supervisor::PluginProcessSupervisor>
 impl core::marker::Freeze for flektor_host::plugin_host::activation::ActivatedPluginSet
 impl core::marker::Send for flektor_host::plugin_host::activation::ActivatedPluginSet
 impl core::marker::Sync for flektor_host::plugin_host::activation::ActivatedPluginSet
@@ -11407,6 +11466,9 @@ pub struct flektor_host::plugin_host::PluginActivationSpec
 impl flektor_host::plugin_host::activation::PluginActivationSpec
 pub fn flektor_host::plugin_host::activation::PluginActivationSpec::verified_native(VerifiedInstalledPlugin, std::path::PathBuf, flektor_plugin_sdk::api::neutral::credential::VerifiedPluginInstall, flektor_host::plugin_manager::PluginPackageManifest) -> core::result::Result<Self, flektor_host::plugin_host::activation::PluginActivationError>
 pub fn flektor_host::plugin_host::activation::PluginActivationSpec::verified_wasm(VerifiedInstalledPlugin, std::path::PathBuf, flektor_plugin_sdk::api::neutral::credential::VerifiedPluginInstall, std::path::PathBuf, flektor_plugin_sdk::api::neutral::credential::VerifiedPluginInstall, alloc::string::String, flektor_host::plugin_manager::PluginPackageManifest) -> core::result::Result<Self, flektor_host::plugin_host::activation::PluginActivationError>
+impl core::convert::TryFrom<flektor_host::plugin_manager::PreparedComponent> for flektor_host::plugin_host::activation::PluginActivationSpec
+pub type flektor_host::plugin_host::activation::PluginActivationSpec::Error = flektor_host::plugin_host::activation::PluginActivationError
+pub fn flektor_host::plugin_host::activation::PluginActivationSpec::try_from(flektor_host::plugin_manager::PreparedComponent) -> core::result::Result<Self, Self::Error>
 impl core::marker::Freeze for flektor_host::plugin_host::activation::PluginActivationSpec
 impl core::marker::Send for flektor_host::plugin_host::activation::PluginActivationSpec
 impl core::marker::Sync for flektor_host::plugin_host::activation::PluginActivationSpec
@@ -12048,6 +12110,7 @@ pub flektor_host::plugin_manager::ConsentDisclosure::NoResourceAndFilesystemIsol
 pub flektor_host::plugin_manager::ConsentDisclosure::NoResourceAndFilesystemIsolation::platform: flektor_host::plugin_manager::ConsentPlatform
 impl flektor_host::plugin_manager::ConsentDisclosure
 pub fn flektor_host::plugin_manager::ConsentDisclosure::for_target(&str) -> core::option::Option<Self>
+pub fn flektor_host::plugin_manager::ConsentDisclosure::for_this_host(&str) -> core::option::Option<Self>
 pub const fn flektor_host::plugin_manager::ConsentDisclosure::statement(self) -> &'static str
 impl core::clone::Clone for flektor_host::plugin_manager::ConsentDisclosure
 pub fn flektor_host::plugin_manager::ConsentDisclosure::clone(&self) -> flektor_host::plugin_manager::ConsentDisclosure
@@ -12263,6 +12326,8 @@ pub const fn flektor_host::plugin_manager::PluginError::code(&self) -> core::opt
 pub const fn flektor_host::plugin_manager::PluginError::is_terminal(&self) -> bool
 impl core::convert::From<core::io::error::Error> for flektor_host::plugin_manager::PluginError
 pub fn flektor_host::plugin_manager::PluginError::from(core::io::error::Error) -> Self
+impl core::convert::From<flektor_host::plugin_manager::PluginError> for flektor_host::plugin_host::activation::ComponentActivationError
+pub fn flektor_host::plugin_host::activation::ComponentActivationError::from(flektor_host::plugin_manager::PluginError) -> Self
 impl core::convert::From<flektor_host::plugin_manager::PluginError> for flektor_host::plugin_manager::ComponentCacheError
 pub fn flektor_host::plugin_manager::ComponentCacheError::from(flektor_host::plugin_manager::PluginError) -> Self
 impl core::convert::From<serde_json::error::Error> for flektor_host::plugin_manager::PluginError
@@ -12392,6 +12457,9 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_manager::Plug
 pub enum flektor_host::plugin_manager::PreparedComponent
 pub flektor_host::plugin_manager::PreparedComponent::Native(alloc::boxed::Box<flektor_host::plugin_manager::PreparedNativeComponent>)
 pub flektor_host::plugin_manager::PreparedComponent::Wasm(alloc::boxed::Box<flektor_host::plugin_manager::PreparedWasmComponent>)
+impl core::convert::TryFrom<flektor_host::plugin_manager::PreparedComponent> for flektor_host::plugin_host::activation::PluginActivationSpec
+pub type flektor_host::plugin_host::activation::PluginActivationSpec::Error = flektor_host::plugin_host::activation::PluginActivationError
+pub fn flektor_host::plugin_host::activation::PluginActivationSpec::try_from(flektor_host::plugin_manager::PreparedComponent) -> core::result::Result<Self, Self::Error>
 impl core::marker::Freeze for flektor_host::plugin_manager::PreparedComponent
 impl core::marker::Send for flektor_host::plugin_manager::PreparedComponent
 impl core::marker::Sync for flektor_host::plugin_manager::PreparedComponent
@@ -12656,6 +12724,9 @@ pub flektor_host::plugin_manager::ComponentConsentRequest::permissions: flektor_
 pub flektor_host::plugin_manager::ComponentConsentRequest::registry: alloc::string::String
 pub flektor_host::plugin_manager::ComponentConsentRequest::target: alloc::string::String
 pub flektor_host::plugin_manager::ComponentConsentRequest::version: alloc::string::String
+impl flektor_host::plugin_manager::ComponentConsentRequest
+pub fn flektor_host::plugin_manager::ComponentConsentRequest::approve(&self) -> core::result::Result<flektor_host::plugin_manager::PluginConsent, flektor_host::plugin_manager::PluginError>
+pub fn flektor_host::plugin_manager::ComponentConsentRequest::disclosure(&self) -> core::option::Option<flektor_host::plugin_manager::ConsentDisclosure>
 impl core::clone::Clone for flektor_host::plugin_manager::ComponentConsentRequest
 pub fn flektor_host::plugin_manager::ComponentConsentRequest::clone(&self) -> flektor_host::plugin_manager::ComponentConsentRequest
 impl core::fmt::Debug for flektor_host::plugin_manager::ComponentConsentRequest
@@ -13294,6 +13365,7 @@ pub flektor_host::plugin_manager::PluginConsent::platform: flektor_host::plugin_
 pub flektor_host::plugin_manager::PluginConsent::registry: alloc::string::String
 impl flektor_host::plugin_manager::PluginConsent
 pub fn flektor_host::plugin_manager::PluginConsent::approved(flektor_host::plugin_manager::PluginConsentKey) -> Self
+pub fn flektor_host::plugin_manager::PluginConsent::approved_for_component(flektor_host::plugin_manager::PluginConsentKey, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, &str) -> core::result::Result<Self, flektor_host::plugin_manager::PluginError>
 pub fn flektor_host::plugin_manager::PluginConsent::approved_for_component_grants(flektor_host::plugin_manager::PluginConsentKey, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, flektor_host::plugin_manager::PluginError>
 pub fn flektor_host::plugin_manager::PluginConsent::approved_for_current_install(flektor_host::plugin_manager::PluginConsentKey, impl core::convert::Into<alloc::string::String>, core::option::Option<flektor_host::plugin_manager::ConsentDisclosure>) -> core::result::Result<Self, flektor_host::plugin_manager::PluginError>
 pub fn flektor_host::plugin_manager::PluginConsent::approved_for_install(flektor_host::plugin_manager::PluginConsentKey, impl core::convert::Into<alloc::string::String>, core::option::Option<flektor_host::plugin_manager::ConsentDisclosure>, impl core::convert::Into<alloc::string::String>, flektor_host::plugin_manager::ConsentPlatform) -> core::result::Result<Self, flektor_host::plugin_manager::PluginError>
@@ -13351,6 +13423,7 @@ impl core::panic::unwind_safe::UnwindSafe for flektor_host::plugin_manager::Plug
 pub struct flektor_host::plugin_manager::PluginConsentStore
 impl flektor_host::plugin_manager::PluginConsentStore
 pub fn flektor_host::plugin_manager::PluginConsentStore::find(&self, &str, &flektor_host::plugin_manager::PluginConsentKey, flektor_host::plugin_manager::ConsentPlatform) -> core::result::Result<core::option::Option<flektor_host::plugin_manager::PluginConsent>, flektor_host::plugin_manager::PluginError>
+pub fn flektor_host::plugin_manager::PluginConsentStore::find_component(&self, &str, &flektor_host::plugin_manager::PluginConsentKey, &str, &str) -> core::result::Result<core::option::Option<flektor_host::plugin_manager::PluginConsent>, flektor_host::plugin_manager::PluginError>
 pub fn flektor_host::plugin_manager::PluginConsentStore::find_component_grants(&self, &str, &flektor_host::plugin_manager::PluginConsentKey, &str, flektor_host::plugin_manager::ConsentPlatform) -> core::result::Result<core::option::Option<flektor_host::plugin_manager::PluginConsent>, flektor_host::plugin_manager::PluginError>
 pub fn flektor_host::plugin_manager::PluginConsentStore::new(impl core::convert::Into<std::path::PathBuf>) -> Self
 pub fn flektor_host::plugin_manager::PluginConsentStore::save(&self, &flektor_host::plugin_manager::PluginConsent) -> core::result::Result<(), flektor_host::plugin_manager::PluginError>

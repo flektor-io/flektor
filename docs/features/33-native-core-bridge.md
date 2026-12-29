@@ -32,7 +32,9 @@ entry point without changing the process protocol. ABI 2.2 added the test-sessio
 composition and does not search parent directories. The TypeScript SDK resolves the `runtime`
 profile for `Flektor.create` and the separate `testing` profile for `TestSession` from packaged
 metadata before loading Core. Rust receives normalized bootstrap data and owns later component
-resolution.
+resolution, activation, and shutdown. The top-level `bundledConnectors` array carries the names and
+settings of the connectors that the application selected; the Host builds their profile and rejects
+the array together with `hostConfig.connectorProfile`.
 
 In TypeScript, importing the package root exports the `Flektor` facade without eagerly loading the
 native bridge. The bridge loader is reached by managed `Flektor.create`; `Flektor.connect` uses
