@@ -1042,6 +1042,9 @@ mod tests {
         );
         let serialized = serde_json::to_string(&batch).expect("OTLP JSON");
         let mut normalized = batch;
+        let scope_version =
+            normalized["resourceSpans"][0]["scopeSpans"][0]["scope"]["version"].take();
+        normalized["resourceSpans"][0]["scopeSpans"][0]["scope"]["version"] = json!("<version>");
         normalized["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["startTimeUnixNano"] =
             json!("<timestamp>");
         normalized["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["endTimeUnixNano"] =
@@ -1056,6 +1059,7 @@ mod tests {
         assert!(encoded["startTimeUnixNano"].is_string());
         assert!(encoded["endTimeUnixNano"].is_string());
         assert!(serialized.contains("resourceSpans"));
+        assert_eq!(scope_version, env!("CARGO_PKG_VERSION"));
         assert_eq!(normalized, expected);
     }
 
