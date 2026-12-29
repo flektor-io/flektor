@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,12 +39,39 @@ class GateSelfTestTests(unittest.TestCase):
         self.assertNotEqual(first_target, second_target)
         self.assertIn("gates-selftest", first_target.parts)
 
-    def test_prepublication_semver_gate_reports_an_explicit_skip(self) -> None:
-        result = CompatibilityGate.SEMVER.run(ROOT, CommandRunner(ROOT))
+    def test_semver_gate_skips_only_before_the_first_publication(self) -> None:
+        # Arrange
+        outputs = {}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            internal = root / "scripts/internal"
+            internal.mkdir(parents=True)
+            shutil.copy(ROOT / "scripts/internal/check_semver.sh", internal)
+            tools = root / "tools"
+            tools.mkdir()
+            tool = tools / "cargo-semver-checks"
+            tool.write_text("#!/bin/sh\necho cargo-semver-checks 0.0.0\n", encoding="utf-8")
+            tool.chmod(0o755)
+            environment = {**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"}
 
-        self.assertEqual(result.return_code, 0)
-        self.assertIn("SKIP SemVer comparison:", result.output)
-        self.assertIn("API snapshots remain enforced", result.output)
+            # Act
+            for reference in ("baseline/v0.1.0", "v0.1.0"):
+                (internal / "compatibility_baseline.py").write_text(f"print({reference!r})\n", encoding="utf-8")
+                result = subprocess.run(
+                    ["sh", str(internal / "check_semver.sh")],
+                    env=environment,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+                outputs[reference] = (result.returncode, result.stdout + result.stderr)
+
+        # Assert
+        self.assertEqual(outputs["baseline/v0.1.0"][0], 0)
+        self.assertIn("SKIP SemVer comparison:", outputs["baseline/v0.1.0"][1])
+        self.assertIn("API snapshots remain enforced", outputs["baseline/v0.1.0"][1])
+        self.assertEqual(outputs["v0.1.0"][0], 1)
+        self.assertNotIn("SKIP", outputs["v0.1.0"][1])
 
     def test_contract_breakages_mutate_their_canonical_sources(self) -> None:
         # Arrange

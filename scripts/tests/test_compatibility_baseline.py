@@ -157,14 +157,6 @@ class CompatibilityBaselineTests(unittest.TestCase):
         # Assert
         self.assertEqual(references, {"v0.1.0"})
 
-    def test_semver_gate_skips_only_before_the_first_publication(self) -> None:
-        # Act
-        script = (baseline.ROOT / "scripts/internal/check_semver.sh").read_text(encoding="utf-8")
-
-        # Assert
-        self.assertIn(f'if [ "$baseline_ref" = "{baseline.INITIAL_BASELINE}" ]; then', script)
-        self.assertNotIn("--phase", script)
-
 
 if __name__ == "__main__":
     raise SystemExit(unittest.main())
