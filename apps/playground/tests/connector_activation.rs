@@ -53,7 +53,10 @@ use flektor_sdk::{EgressPolicy, Flektor, OriginRule, Scope};
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::json;
 use sha2::{Digest, Sha256};
+use tokio::sync::Mutex as AsyncMutex;
 use url::Url;
+
+static SIDECAR_TURN: AsyncMutex<()> = AsyncMutex::const_new(());
 
 const REGISTRY_ID: &str = "connector-activation-test-registry";
 const ASSET_NAME: &str = "activation-sidecar.tar.zst";
@@ -519,6 +522,7 @@ fn activation_invocation(
 async fn verified_native_package_activates_factory_and_stops_on_host_shutdown()
 -> Result<(), Box<dyn ErrorError>> {
     // Arrange
+    let _turn = SIDECAR_TURN.lock().await;
     let fixture = signed_sidecar_fixture();
     let temporary = tempfile::tempdir()?;
     let installer = PluginInstaller::new(temporary.path().join("installed"));
@@ -589,6 +593,7 @@ async fn verified_native_package_activates_factory_and_stops_on_host_shutdown()
 async fn activation_failure_on_second_package_rolls_back_started_processes()
 -> Result<(), Box<dyn ErrorError>> {
     // Arrange
+    let _turn = SIDECAR_TURN.lock().await;
     let nonce = format!("{}-{}", ProcessId(), Utc::now().timestamp_micros());
     let first_package_id = format!("connector-activation.rollback.first.{nonce}");
     let second_package_id = format!("connector-activation.rollback.second.{nonce}");
@@ -633,6 +638,7 @@ async fn activation_failure_on_second_package_rolls_back_started_processes()
 async fn an_activated_http_package_runs_a_workflow_through_the_host_provider()
 -> Result<(), Box<dyn ErrorError>> {
     // Arrange
+    let _turn = SIDECAR_TURN.lock().await;
     let temporary = tempfile::tempdir()?;
     let activated = start_fixture(http_sidecar_fixture(), temporary.path()).await?;
     let http_server = FaultyHttpServer::start(vec![(
@@ -707,6 +713,7 @@ async fn an_activated_http_package_runs_a_workflow_through_the_host_provider()
 async fn an_activated_http_package_without_a_provider_names_the_package_and_capability()
 -> Result<(), Box<dyn ErrorError>> {
     // Arrange
+    let _turn = SIDECAR_TURN.lock().await;
     let temporary = tempfile::tempdir()?;
     let activated = start_fixture(http_sidecar_fixture(), temporary.path()).await?;
 
@@ -738,6 +745,7 @@ fn http_sidecar_fixture() -> SignedSidecarFixture {
 async fn first_party_http_and_s3_run_from_verified_sidecar_artifacts()
 -> Result<(), Box<dyn ErrorError>> {
     // Arrange
+    let _turn = SIDECAR_TURN.lock().await;
     let temporary = tempfile::tempdir()?;
     let http_fixture = http_sidecar_fixture();
     let s3_definition = s3_package();
