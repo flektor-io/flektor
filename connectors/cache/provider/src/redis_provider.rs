@@ -1743,15 +1743,12 @@ impl RedisCacheProvider {
             capabilities: Vec<CapabilityDescriptor>,
         }
 
-        let file: CapabilityDescriptorFile = from_str(include_str!(
+        let mut file: CapabilityDescriptorFile = from_str(include_str!(
             "../../../../contracts/1.0.0/capability-descriptors.json"
         ))
         .map_err(|error| ConnectorError::InvalidManifest(error.to_string()))?;
-        let capabilities = file
-            .capabilities
-            .into_iter()
-            .filter(|descriptor| descriptor.name == CACHE_CAPABILITY)
-            .collect::<Vec<_>>();
+        file.capabilities
+            .retain(|descriptor| descriptor.name == CACHE_CAPABILITY);
         Ok(CapabilityProviderCatalog {
             protocol: CAPABILITY_PROVIDER_PROTOCOL.into(),
             contract_version: CAPABILITY_PROVIDER_CONTRACT_VERSION.into(),
@@ -1759,7 +1756,7 @@ impl RedisCacheProvider {
                 id: PROVIDER_ID.into(),
                 version: env!("CARGO_PKG_VERSION").into(),
             },
-            capabilities,
+            capabilities: file.capabilities,
         })
     }
 }
