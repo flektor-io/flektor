@@ -191,7 +191,7 @@ The stable suite runs the workspace tests with `FLEKTOR_TEST_THREADS` (default `
 workspace setting is provided, it also supplies the Host API thread count.
 The affected suite runs its tests with `FLEKTOR_TEST_THREADS` (default `1`) as well.
 
-The Rust quality workflow keeps the workspace coverage report informational and enforces the
+The nightly Rust quality run keeps the workspace coverage report informational and enforces the
 85% line floor for the core ring from the same `target/coverage/coverage.json` report. Its scope is
 declared in `scripts/config/coverage-core-targets.json`; other components remain informational.
 `./scripts/check.sh mutants` runs the focused domain state and application planner pilots with

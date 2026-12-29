@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ArtifactSizeWorkflowTests(unittest.TestCase):
-    def test_sdk_quality_measures_one_bridge_and_both_wasm_packages_on_pull_requests(self) -> None:
+    def test_sdk_quality_measures_one_bridge_and_both_wasm_packages(self) -> None:
         # Arrange
         workflow = yaml.safe_load((ROOT / ".github/workflows/sdk-quality.yml").read_text(encoding="utf-8"))
         job = workflow["jobs"]["sdk-size"]

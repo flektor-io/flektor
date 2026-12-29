@@ -353,7 +353,7 @@ flektor-sdk = { version = \"=1.0.0\", default-features = false, features = [\"pr
         # Assert
         self.assertTrue(all(linked))
 
-    def test_quickstarts_workflow_runs_stable_sdks_on_pull_requests(self) -> None:
+    def test_quickstarts_workflow_runs_stable_sdks_in_the_nightly_run(self) -> None:
         # Arrange
         workflow = (ROOT / ".github/workflows/sdk-quality.yml").read_text(encoding="utf-8")
         quickstarts_job = workflow.split("  quickstarts:\n", maxsplit=1)[1].split(
@@ -361,14 +361,16 @@ flektor-sdk = { version = \"=1.0.0\", default-features = false, features = [\"pr
         )[0]
 
         # Act
-        triggered_for_pull_requests = "on:\n  pull_request:\n" in workflow
+        runs_nightly = "\n  schedule:\n" in workflow
+        skips_pull_requests = "github.event_name != 'pull_request'" in quickstarts_job
         verifies_stable_sdks = (
             "run: python3 scripts/internal/verify_quickstarts.py --languages rust typescript"
             in quickstarts_job
         )
 
         # Assert
-        self.assertTrue(triggered_for_pull_requests)
+        self.assertTrue(runs_nightly)
+        self.assertTrue(skips_pull_requests)
         self.assertTrue(verifies_stable_sdks)
 
 

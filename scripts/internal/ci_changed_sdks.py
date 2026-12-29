@@ -29,14 +29,7 @@ GLOBAL_PATHS = {
     "sdk/metadata/inventory/native-host-support.json",
     "scripts/release/package_native_hosts.py",
 }
-# Alpine smokes are slow, so a pull request runs them only when it changes how they are built.
-MUSL_PACKAGING_PATHS = (
-    ".github/workflows/sdk-quality.yml",
-    "scripts/release/",
-    "scripts/tests/run_musl_sdk_smoke.sh",
-    "sdk/metadata/inventory/native-host-support.json",
-    "sdk/typescript/packages/runtime-",
-)
+VERSION_MATRIX_PATHS = ("sdk/metadata/ci/ci-matrix.json",)
 RUST_SOURCE_PREFIXES = (
     "apps/",
     "connectors/",
@@ -147,6 +140,12 @@ class SdkCiMatrix:
         if "flektor-app-loopback" in selection.packages:
             affected.add("typescript")
         affected_sdks = tuple(sdk for sdk in SDK_NAMES if sdk in affected)
+        every_version = force_full or changed_paths.affects(VERSION_MATRIX_PATHS)
+        typescript_jobs = [
+            job
+            for job in self.jobs_for("typescript")
+            if every_version or job["version"] == "current"
+        ]
 
         consumer_smokes = []
         if selection.full_suite or "flektor-sdk" in selection.packages:
@@ -154,7 +153,7 @@ class SdkCiMatrix:
         if "typescript" in affected_sdks:
             consumer_smokes.extend(
                 {"sdk": "typescript", **{key: value for key, value in job.items() if key != "version"}}
-                for job in self.jobs_for("typescript")
+                for job in typescript_jobs
             )
 
         run_quickstarts = bool(
@@ -169,9 +168,7 @@ class SdkCiMatrix:
             {"target": target["triple"], "runner": target["runner"]}
             for target in support["targets"]
             if target["abi"] == "musl"
-        ] if run_quickstarts and (
-            force_full or changed_paths.affects(MUSL_PACKAGING_PATHS)
-        ) else []
+        ] if run_quickstarts and force_full else []
         return {
             "sdks": list(affected_sdks),
             "cargo_packages": list(selection.packages),
@@ -181,7 +178,7 @@ class SdkCiMatrix:
             and not selection.packages
             and "typescript" not in affected_sdks,
             "quickstarts": run_quickstarts,
-            "matrices": {"typescript": {"include": self.jobs_for("typescript")}},
+            "matrices": {"typescript": {"include": typescript_jobs}},
             "consumer_smokes": {"include": consumer_smokes},
             "musl_smokes": {"include": musl_smokes},
         }

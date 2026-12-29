@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import unittest
 from pathlib import Path
 
@@ -33,23 +34,49 @@ class ContractWorkflowPathTests(unittest.TestCase):
         missing = [path for path in paths if not any(ROOT.glob(path))]
         self.assertEqual(missing, [])
 
-    def test_conformance_lanes_reuse_the_native_host_from_the_build_step(self) -> None:
+    def test_typescript_conformance_reuses_the_native_host_of_the_bridge_job(self) -> None:
         # Arrange
         workflow = yaml.safe_load(
-            (ROOT / ".github/workflows/contracts.yml").read_text(encoding="utf-8")
+            (ROOT / ".github/workflows/sdk-quality.yml").read_text(encoding="utf-8")
         )
-        steps = [step for job in workflow["jobs"].values() for step in job["steps"]]
+        job = workflow["jobs"]["conformance-typescript"]
 
         # Act
-        names = [step.get("name") for step in steps]
+        names = [step.get("name") for step in job["steps"]]
         lanes = names.index("Run conformance matrix")
 
         # Assert
-        self.assertLess(names.index("Build the TypeScript packages that the lanes import"), lanes)
-        self.assertEqual(
-            steps[lanes]["env"]["FLEKTOR_SKIP_NATIVE_BUILD"],
-            "${{ matrix.group == 'typescript' && '1' || '0' }}",
+        self.assertIn("package-native-bridge", job["needs"])
+        self.assertEqual(job["env"]["FLEKTOR_SKIP_NATIVE_BUILD"], "1")
+        self.assertLess(
+            names.index("Stage native SDK assets"),
+            names.index("Build the TypeScript packages that the lanes import"),
         )
+        self.assertLess(names.index("Build the TypeScript packages that the lanes import"), lanes)
+
+    def test_pull_requests_run_every_lane_that_no_other_job_covers(self) -> None:
+        # Arrange
+        covered_elsewhere = {"playground-scenarios", "typescript-quality"}
+        manifest = json.loads(
+            (ROOT / "contracts/1.0.0/conformance-matrix.json").read_text(encoding="utf-8")
+        )
+        declared = {lane["name"] for lane in manifest["lanes"]}
+
+        # Act
+        selected = set()
+        for path, job in (
+            ("contracts.yml", "conformance"),
+            ("sdk-quality.yml", "conformance-typescript"),
+        ):
+            workflow = yaml.safe_load(
+                (ROOT / ".github/workflows" / path).read_text(encoding="utf-8")
+            )
+            for step in workflow["jobs"][job]["steps"]:
+                lanes = step.get("env", {}).get("CONFORMANCE_LANES", "")
+                selected.update(word for word in lanes.split() if word != "--lane")
+
+        # Assert
+        self.assertEqual(selected, declared - covered_elsewhere)
 
 
 if __name__ == "__main__":

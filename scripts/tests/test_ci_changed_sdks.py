@@ -70,18 +70,42 @@ class SdkCiMatrixTests(unittest.TestCase):
             ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"),
         )
 
-    def test_a_pull_request_runs_alpine_only_when_packaging_changes(self) -> None:
-        for path, alpine in (
-            ("contracts/1.0.0/proto/flektor_engine_v1.proto", False),
-            ("scripts/release/build_native_host_alpine.sh", True),
-        ):
-            with self.subTest(path=path):
-                outputs = self.matrix.action_outputs(
-                    ChangedPaths((path,)), AffectedSelection.from_paths((path,), self.graph)
-                )
+    def test_a_pull_request_leaves_alpine_and_older_versions_to_the_nightly_run(self) -> None:
+        # Arrange
+        paths = ("scripts/release/build_native_host_alpine.sh",)
+        changed = ChangedPaths(paths)
+        selection = AffectedSelection.from_paths(paths, self.graph)
 
-                self.assertTrue(outputs["quickstarts"])
+        for force_full, versions, alpine in (
+            (False, ["current"], False),
+            (True, ["minimum", "current"], True),
+        ):
+            with self.subTest(force_full=force_full):
+                # Act
+                outputs = self.matrix.action_outputs(changed, selection, force_full)
+
+                # Assert
+                jobs = outputs["matrices"]["typescript"]["include"]
+                smokes = [
+                    smoke for smoke in outputs["consumer_smokes"]["include"]
+                    if smoke["sdk"] == "typescript"
+                ]
+                self.assertEqual([job["version"] for job in jobs], versions)
+                self.assertEqual([smoke["node"] for smoke in smokes], [job["node"] for job in jobs])
                 self.assertEqual(bool(outputs["musl_smokes"]["include"]), alpine)
+
+    def test_a_version_matrix_change_runs_every_version(self) -> None:
+        # Arrange
+        paths = ("sdk/metadata/ci/ci-matrix.json",)
+
+        # Act
+        outputs = self.matrix.action_outputs(
+            ChangedPaths(paths), AffectedSelection.from_paths(paths, self.graph)
+        )
+
+        # Assert
+        jobs = outputs["matrices"]["typescript"]["include"]
+        self.assertEqual([job["version"] for job in jobs], ["minimum", "current"])
 
     def test_policy_change_skips_sdk_jobs(self) -> None:
         paths = ("scripts/internal/check_dco.py",)
